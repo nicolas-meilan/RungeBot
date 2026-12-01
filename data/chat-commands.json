@@ -100,5 +100,55 @@
     ],
     "value": "🧠 Ryzen 9 9950X3D | 🔥 RTX 5080 MSI Ventus 3X | 🧩 32GB DDR5 XPG Lancer Neon | 🛠️ Asus TUF X870-Plus WiFi | ❄️ ROG Strix LC III 360 ARGB | ⚡ XPG Core Reactor II 1200W 80+ Gold | 🖥️ Antec C5 ARGB",
     "description": "mostrar las especificaciones de la computadora del streamer"
+  },
+  {
+    "aliases": [
+      "!categoria",
+      "!game"
+    ],
+    "kind": "endpoint",
+    "requiredRole": "MOD",
+    "replaceExisting": true,
+    "value": {
+      "method": "PATCH",
+      "url": "https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_USER_CLIENT_ID}",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "broadcaster_language": "es",
+        "game_id": "!gameid {game}",
+        "title": "{title}",
+        "tags": "{tags}"
+      },
+      "optionalArguments": [
+        "title",
+        "tags"
+      ],
+      "response": "Categoría actualizada.",
+      "error": "No se pudo actualizar la categoría: ENDPOINT_ERROR.status"
+    },
+    "description": "actualizar categoría usando el nombre del juego; título y tags son opcionales"
+  },
+  {
+    "aliases": [
+      "!gameid"
+    ],
+    "kind": "endpoint",
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "method": "GET",
+      "url": "https://api.twitch.tv/helix/search/categories?query={game}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+      },
+      "response": "ENDPOINT_RESPONSE.data.0.id",
+      "error": "No se pudo buscar la categoría: ENDPOINT_ERROR.status"
+    },
+    "description": "resolver internamente el ID de una categoría de Twitch por nombre"
   }
 ]

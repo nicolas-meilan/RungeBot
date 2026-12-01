@@ -2,6 +2,7 @@ export const VIP_TIME_ADVANTAGE = 5;
 export const SUB_TIME_ADVANTAGE = 10;
 
 import { PLAYERS_QUEUE_PRIORITY_BENEFITS } from '../configuration/chat';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
@@ -58,7 +59,7 @@ class GameQueue {
   }
 
   #normalizeUsername(username: string) {
-    return (username || '').toLowerCase().trim().replace(/@/g, '');
+    return normalizeTwitchUsername(username || '') || '';
   }
 
   #isBroadcaster(username: string) {
@@ -106,7 +107,7 @@ class GameQueue {
 
     const username = this.#normalizeUsername(user.username);
 
-    if (this.#isBroadcaster(username) || this.#findUserInQueue(username)) return false;
+    if (!username || this.#isBroadcaster(username) || this.#findUserInQueue(username)) return false;
 
     this.#gameQueue.push({
       ...user,
@@ -167,8 +168,8 @@ class GameQueue {
   }
 
   joinQueueManually(value: string, maxPriority?: boolean) {
-    const rawUsername = value.split(' ')[0]?.trim() || '';
-    const username = this.#normalizeUsername(rawUsername);
+    const username = this.#normalizeUsername(value);
+    if (!username) return false;
     const alreadyExists = !!this.#findUserInQueue(username);
 
     if (alreadyExists && !maxPriority) return false;

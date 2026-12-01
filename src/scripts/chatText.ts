@@ -4,15 +4,16 @@ dotenv.config();
 import tmi from 'tmi.js';
 import db from '../db';
 import { initializeDatabase } from '../db/schema';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BOT_USERNAME = process.env.BOT_USERNAME || '';
 
 const sendChatText = async () => {
   try {
-    const username = process.argv[2]?.trim().toLowerCase();
+    const username = normalizeTwitchUsername(process.argv[2] || '');
     const message = process.argv.slice(3).join(' ').trim();
-    if (!username || !/^[a-z0-9_]{1,25}$/.test(username)) {
-      throw new Error('Usage: yarn run chat-text <twitch-username> "message".');
+    if (!username) {
+      throw new Error('Usage: yarn run chat-text <twitch-username> "message". Usernames may include an optional leading @.');
     }
     if (!message) {
       throw new Error('Provide the message to send, for example: yarn run chat-text rungekutta93 "hello".');

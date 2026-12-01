@@ -1,17 +1,10 @@
 import { sendEventClip, sendEventTTS, sendEventLotteryWinner } from '../services/botEvents';
-import { BASE_TAGS, Game, GAMES } from '../configuration/games';
-import { getGameId, updateChannelInfo } from '../services/twitch/channel';
 import { getBotTokens, getBroadcastTokens, refreshBroadcastTokens } from '../services/twitch/auth';
 import { getClipInformation } from '../services/twitch/clip';
 import lottery from '../services/Lottery';
 import {
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
   BAN_KEY,
-  CHANGE_CHANNEL_INFORMATION_KEY,
-  CHANGE_CHANNEL_INFORMATION_KEY_2,
-  CHANNEL_INFO_ACTION_ERROR,
-  CHANNEL_INFO_ACTION_GAME_NOT_AVAILABLE,
-  CHANNEL_INFO_ACTION_SUCCESS,
   CLEAN_PLAYERS_QUEUE_KEY,
   CLIP_ACTION_ERROR,
   CLIP_ACTION_SUCCESS,
@@ -55,6 +48,7 @@ import gameQueue from '../services/GameQueue';
 import { delay } from '../utils/system';
 import { getUserIdByUsername } from '../services/twitch/user';
 import { banUser } from '../services/twitch/mod';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 const PLAYERS_QUEUE_PRIORITY_KEY = [
@@ -95,80 +89,13 @@ const parseTimeoutDuration = (duration?: string): TimeoutAction | null => {
   return seconds > MAX_TIMEOUT_SECONDS ? { permanent: true } : { duration: seconds };
 };
 
-const changeGameCategory: ActionsType = async ({ chat, value }) => {
-  if (!value) {
-    chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_ERROR);
-    return;
-  }
-
-  const token = await getBroadcastTokens({ avoidLogin: true });
-  if (!token || !token.access_token) {
-    chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_ERROR);
-    return;
-  }
-
-  const [gameNamePart, gameTitle, gameTags] = value.split(COMMAND_DELIMITER);
-  const gameName = gameNamePart.trim();
-  let gameData: Game | undefined = GAMES[value] || Object.entries(GAMES)
-    .find(([key]) => key.toLowerCase() === gameName.toLowerCase())?.[1];
-
-  if (!gameData) {
-    try {
-      const game = await getGameId(token.access_token, gameName, async () => {
-        const newToken = await refreshBroadcastTokens(token.refresh_token);
-        return await getGameId(newToken.access_token, gameName);
-      });
-
-      if (!game) {
-        chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_GAME_NOT_AVAILABLE);
-        return;
-      }
-
-      gameData = Object.values(GAMES).find(({ gameId }) => game.id === gameId);
-
-      if (!gameData) {
-        const extraTags = gameTags?.trim()
-          ? gameTags?.split(' ')
-            .filter((currentTag) => currentTag)
-            .map((currentTag) => currentTag.trim())
-          : [gameName.split(' ').join('')];
-
-        gameData = {
-          title: (gameTitle || game.name).trim(),
-          gameId: game.id,
-          tags: [...BASE_TAGS, ...extraTags],
-        };
-      }
-    } catch {
-      chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_GAME_NOT_AVAILABLE);
-      return;
-    }
-  }
-
-  gameData = {
-    ...gameData,
-    title: gameTitle?.trim() || gameData.title,
-    tags: gameTags?.split(',') || gameData.tags,
-  };
-
-  try {
-    await updateChannelInfo(token.access_token, gameData, async () => {
-      const newToken = await refreshBroadcastTokens(token.refresh_token);
-      updateChannelInfo(newToken.access_token, gameData);
-    });
-
-    chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_SUCCESS);
-  } catch {
-    chat.say(BROADCAST_USERNAME, CHANNEL_INFO_ACTION_ERROR);
-  }
-};
 const MOD_ACTIONS: {
   [command: string]: ActionsType;
 } = {
   [BAN_KEY]: async ({ chat, value }) => {
-    const username = value?.trim();
+    const username = normalizeTwitchUsername(value || '');
     if (!username) {
-      chat.say(BROADCAST_USERNAME, 'Necesito el usuario al que querés banear.');
+      chat.say(BROADCAST_USERNAME, 'Necesito un usuario válido al que querés banear. Podés usarlo con o sin @.');
       return;
     }
 
@@ -187,9 +114,15 @@ const MOD_ACTIONS: {
     }
   },
   [TIMEOUT_KEY]: async ({ chat, value }) => {
-    const [username, duration] = value?.trim().split(/\s+/, 2) || [];
+    const parts = value?.split(COMMAND_DELIMITER).map((part) => part.trim()) || [];
+    if (parts.length > 2) {
+      chat.say(BROADCAST_USERNAME, 'Usá el formato !timeout usuario / duración.');
+      return;
+    }
+    const username = normalizeTwitchUsername(parts[0] || '');
+    const duration = parts[1];
     if (!username) {
-      chat.say(BROADCAST_USERNAME, 'Necesito el usuario al que querés silenciar.');
+      chat.say(BROADCAST_USERNAME, 'Necesito un usuario válido al que querés silenciar. Podés usarlo con o sin @.');
       return;
     }
 
@@ -235,10 +168,20 @@ const MOD_ACTIONS: {
   [ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY]: async ({ chat, value }) => {
     if (!value) return;
 
-    const [username, extraValue] = value.split(' ');
+    const parts = value.split(COMMAND_DELIMITER).map((part) => part.trim());
+    if (parts.length > 2) {
+      chat.say(BROADCAST_USERNAME, `Usá el formato ${ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY} usuario / prioritario.`);
+      return;
+    }
+    const [rawUsername, extraValue] = parts;
+    const username = normalizeTwitchUsername(rawUsername || '');
+    if (!username) {
+      chat.say(BROADCAST_USERNAME, 'Necesito un usuario válido para agregar a la lista. Podés usarlo con o sin @.');
+      return;
+    }
     const withPriority = PLAYERS_QUEUE_PRIORITY_KEY.includes(extraValue?.trim()?.toLowerCase());
 
-    gameQueue.joinQueueManually(username.trim(), withPriority);
+    gameQueue.joinQueueManually(username, withPriority);
     const list = gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
   },
@@ -294,8 +237,6 @@ const MOD_ACTIONS: {
       chat.say(BROADCAST_USERNAME, CLIP_ACTION_ERROR);
     }
   },
-  [CHANGE_CHANNEL_INFORMATION_KEY]: changeGameCategory,
-  [CHANGE_CHANNEL_INFORMATION_KEY_2]: changeGameCategory,
   [LOTTERY_START_COMMAND]: async ({ chat }) => {
     const winner = lottery.start(() => {
       chat.say(BROADCAST_USERNAME, LOTTERY_PAUSED);
@@ -322,12 +263,16 @@ const MOD_ACTIONS: {
     chat.say(BROADCAST_USERNAME, LOTTERY_CLEAN_SUCCESS);
   },
   [LOTTERY_REMOVE_COMMAND]: ({ chat, value }) => {
-    if (!value) return;
-    const removed = lottery.remove(value);
+    const username = normalizeTwitchUsername(value || '');
+    if (!username) {
+      chat.say(BROADCAST_USERNAME, 'Necesito un usuario válido para quitar del sorteo. Podés usarlo con o sin @.');
+      return;
+    }
+    const removed = lottery.remove(username);
     if (removed) {
-      chat.say(BROADCAST_USERNAME, LOTTERY_REMOVE_SUCCESS.replace('__PARAM__', value));
+      chat.say(BROADCAST_USERNAME, LOTTERY_REMOVE_SUCCESS.replace('__PARAM__', username));
     } else {
-      chat.say(BROADCAST_USERNAME, LOTTERY_REMOVE_FAIL.replace('__PARAM__', value));
+      chat.say(BROADCAST_USERNAME, LOTTERY_REMOVE_FAIL.replace('__PARAM__', username));
     }
   },
   [LOTTERY_PAUSE_COMMAND]: ({ chat }) => {
@@ -340,7 +285,10 @@ const MOD_ACTIONS: {
   },
   [FRIDGE_KEY]: ({ chat, value }) => {
     const rawName = (value || '').trim();
-    const cleanName = rawName.replace(/^@/, '').trim();
+    const cleanName = rawName.replace(/^@/, '').split('').filter((character) => {
+      const code = character.charCodeAt(0);
+      return code > 0x1f && (code < 0x7f || code > 0x9f);
+    }).join('').trim().slice(0, 25);
 
     if (!cleanName) {
       chat.say(BROADCAST_USERNAME, FRIDGE_JOKE_ERROR_MESSAGE);

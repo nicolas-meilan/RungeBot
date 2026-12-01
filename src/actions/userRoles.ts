@@ -74,3 +74,9 @@ export const userHasAccess = (userTags: tmi.ChatUserstate, roleToCompare: UserRo
 
   return USER_ROLE_ACCESS_CONFIG[roleToCompare].includes(userRole);
 };
+
+export const isCommandRoleCompatible = (commandRole: UserRole, referencedCommandRole: UserRole): boolean => (
+  USER_ROLE_ACCESS_CONFIG[commandRole].every(
+    (role) => USER_ROLE_ACCESS_CONFIG[referencedCommandRole].includes(role),
+  )
+);

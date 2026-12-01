@@ -2,6 +2,14 @@ import { COMMANDS_SEPARATOR } from '../configuration/chat';
 
 const TWITCH_CHAT_MESSAGE_MAX_LENGTH = 400;
 
+export const sanitizeChatMessageText = (message: string): string => message
+  .split('')
+  .filter((character) => {
+    const code = character.charCodeAt(0);
+    return code > 0x1f && (code < 0x7f || code > 0x9f);
+  })
+  .join('');
+
 export const splitChatMessage = (message: string): string[] => {
   const commandParts = message.split(COMMANDS_SEPARATOR);
   if (commandParts.length === 1) return [message];

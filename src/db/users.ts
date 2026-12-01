@@ -1,4 +1,5 @@
 import db from './index';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 export type TwitchUser = {
   id: number;
@@ -39,15 +40,17 @@ export const getUserByTwitchId = async (twitchId: string): Promise<TwitchUser | 
   ),
 );
 
-export const getUserByUsername = async (username: string): Promise<TwitchUser | undefined> => mapUser(
-  await get<{ id: number; twitch_id: string; username: string }>(
+export const getUserByUsername = async (username: string): Promise<TwitchUser | undefined> => {
+  const normalizedUsername = normalizeTwitchUsername(username);
+  if (!normalizedUsername) return undefined;
+  return mapUser(await get<{ id: number; twitch_id: string; username: string }>(
     'SELECT id, twitch_id, username FROM "user" WHERE username = ? COLLATE NOCASE',
-    [username.trim()],
-  ),
-);
+    [normalizedUsername],
+  ));
+};
 
 export const ensureUser = async (twitchId: string, username: string): Promise<TwitchUser> => {
-  const normalizedUsername = username.trim().toLowerCase();
+  const normalizedUsername = normalizeTwitchUsername(username) || '';
   if (!twitchId.trim() || !normalizedUsername) {
     throw new Error('A Twitch user ID and username are required.');
   }

@@ -5,12 +5,13 @@ import db from '../db';
 import { initializeDatabase } from '../db/schema';
 import { initializeChatCommands } from '../db/chatCommands';
 import logger from '../utils/logger';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const initialize = async () => {
   try {
-    const username = process.argv[2]?.trim().toLowerCase();
-    if (!username || !/^[a-z0-9_]{1,25}$/.test(username)) {
-      throw new Error('Usage: yarn initializeChatCommands <twitch-username>');
+    const username = normalizeTwitchUsername(process.argv[2] || '');
+    if (!username) {
+      throw new Error('Usage: yarn initializeChatCommands <twitch-username>. Usernames may include an optional leading @.');
     }
     process.env.BROADCAST_USERNAME = username;
 

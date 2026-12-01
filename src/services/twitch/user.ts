@@ -1,6 +1,7 @@
 import axios from 'axios';
 import logger from '../../utils/logger';
 import { BASE_URL } from '../../configuration/constants';
+import { normalizeTwitchUsername } from '../../utils/twitchUsername';
 
 const CLIENT_ID = process.env.CLIENT_ID || '';
 const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
@@ -15,12 +16,15 @@ export const getUserIdByUsername = async (
   accessToken: string,
   username: string,
 ): Promise<string | null> => {
+  const normalizedUsername = normalizeTwitchUsername(username);
+  if (!normalizedUsername) throw new Error('Invalid Twitch username.');
+
   try {
-    logger.info(`Fetching user ID for username: ${username}...`);
+    logger.info(`Fetching Twitch user ID for ${normalizedUsername}...`);
     const response = await axios.get<{ data: User[] }>(
       `${BASE_URL}/helix/users`,
       {
-        params: { login: username },
+        params: { login: normalizedUsername },
         headers: {
           'Authorization': `Bearer ${accessToken}`,
           'Client-Id': CLIENT_ID,
@@ -30,14 +34,14 @@ export const getUserIdByUsername = async (
 
     const user = response.data.data[0];
     if (!user) {
-      logger.warn(`No user found with username: ${username}`);
+      logger.warn(`No Twitch user found for ${normalizedUsername}.`);
       return null;
     }
 
-    logger.info(`User ID for username ${username}: ${user.id}`);
+    logger.info(`Twitch user ID resolved for ${normalizedUsername}.`);
     return user.id;
   } catch (error) {
-    logger.error(`Error fetching user ID for username: ${username}`);
+    logger.error(`Error fetching Twitch user ID for ${normalizedUsername}.`);
     throw error;
   }
 };

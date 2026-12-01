@@ -3,7 +3,9 @@ import { BASE_STREAM_START_TIME_MIN } from './botEvents';
 import {
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
   ADD_COMMAND_KEY,
+  ADD_DEFAULT_VALUE_KEY,
   REMOVE_COMMAND_KEY,
+  REMOVE_DEFAULT_VALUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
   BAN_KEY,
@@ -11,8 +13,6 @@ import {
   AI_EXTERNAL_INFORMATION_ON_KEY,
   BOT_MESSAGES_CONFIG,
   BROADCASTER_MESSAGES_CONFIG,
-  CHANGE_CHANNEL_INFORMATION_KEY,
-  CHANGE_CHANNEL_INFORMATION_KEY_2,
   CLEAN_PLAYERS_QUEUE_KEY,
   COMMANDS_KEY,
   CREATE_CLIP_KEY,
@@ -62,9 +62,10 @@ import {
 } from './chat';
 import {
   getChatCommand,
-  getChatCommandAliases,
+  getChatCommands,
   getConfiguredChatCommandOwnerTwitchId,
 } from '../db/chatCommands';
+import { UserRole } from '../actions/userRoles';
 
 export type CommandDescription = {
   description: string;
@@ -99,12 +100,20 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
   [JOKE_KEY]: noArguments('mostrar un chiste'),
   [JOKE_ALIAS_KEY]: noArguments('mostrar un chiste'),
   [ADD_COMMAND_KEY]: withArguments(
-    'agregar un comando de texto con uno o varios alias. Separá los alias y la respuesta con /; indicá la descripción con /description:',
-    `${ADD_COMMAND_KEY} !comando [!alias ...] / respuesta /description: descripción`,
+    'agregar un comando de texto o endpoint. Separá secciones con / y arrays con coma; los endpoints pueden referenciar comandos con !alias {argument}; el permiso por defecto es BASIC y los subcomandos ocultos se marcan con / subcommand',
+    `${ADD_COMMAND_KEY} !comando,!alias / respuesta o $(urlfetch ...) / descripción / permission=MOD / subcommand`,
   ),
   [REMOVE_COMMAND_KEY]: withArguments(
-    'eliminar un alias de comando de texto. Si era el último alias asociado a la respuesta, también se elimina esa respuesta',
+    'eliminar un alias de comando; si era el último alias, también se eliminan el comando y sus valores predeterminados',
     `${REMOVE_COMMAND_KEY} !alias`,
+  ),
+  [ADD_DEFAULT_VALUE_KEY]: withArguments(
+    'guardar valores predeterminados asociados a una clave de búsqueda; los aliases comparten la misma configuración',
+    `${ADD_DEFAULT_VALUE_KEY} !comando[.campo] / clave / valor [ / valor ... ]`,
+  ),
+  [REMOVE_DEFAULT_VALUE_KEY]: withArguments(
+    'eliminar valores predeterminados de un comando, de un campo o de una clave de búsqueda',
+    `${REMOVE_DEFAULT_VALUE_KEY} !comando[.campo] [/ clave]`,
   ),
   [CREATE_CLIP_KEY]: noArguments('crear un clip del directo'),    
   [ADD_TO_PLAYERS_QUEUE_KEY]: noArguments(`sumar al usuario que lo solicita a la lista para jugar. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
@@ -119,14 +128,12 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
   [AI_EXTERNAL_INFORMATION_ON_KEY]: noArguments('activar información externa / fuentes externas de la IA'),
   [AI_EXTERNAL_INFORMATION_OFF_KEY]: noArguments('desactivar información externa / fuentes externas de la IA'),
   [VALORANT_RANDOM_AGENT_KEY]: noArguments('elegir un agente aleatorio de Valorant'),    
-  [CHANGE_CHANNEL_INFORMATION_KEY]: withArguments('cambiar la categoría, título y tags del stream. Categoría obligatoria en texto plano; título y tags opcionales. Si faltan, usa los valores por defecto. Máximo 140 caracteres en título y 10 tags de hasta 25 caracteres, separados por comas, sin # ni símbolos. El tag twitch esta prohibido..', `${CHANGE_CHANNEL_INFORMATION_KEY} [CATEGORIA] [/ TITULO] [/ TAG1,TAG2,TAGX]`),     
-  [CHANGE_CHANNEL_INFORMATION_KEY_2]: withArguments('cambiar la categoría, título y tags del stream. Categoría obligatoria en texto plano; título y tags opcionales. Si faltan, usa los valores por defecto. Máximo 140 caracteres en título y 10 tags de hasta 25 caracteres, separados por comas, sin # ni símbolos. El tag twitch esta prohibido..', `${CHANGE_CHANNEL_INFORMATION_KEY_2} [CATEGORIA] [/ TITULO] [/ TAG1,TAG2,TAGX]`),   
-  [TIMEOUT_KEY]: withArguments('silenciar temporalmente a un usuario. Acepta un usuario y una duración opcional', `${TIMEOUT_KEY} usuario [duración]`),    
+  [TIMEOUT_KEY]: withArguments('silenciar temporalmente a un usuario. Acepta un nombre con o sin @ y una duración opcional', `${TIMEOUT_KEY} usuario [/ duración]`),
   [BAN_KEY]: withArguments('bloquear permanentemente a un usuario', `${BAN_KEY} usuario`),    
   [MOST_POPULAR_CLIP_KEY]: noArguments('mostrar el clip más popular del canal'),    
   [MOVE_PLAYER_FROM_QUEUE_KEY]: withArguments('mover un usuario a otra posición dentro de la lista de jugadores', `${MOVE_PLAYER_FROM_QUEUE_KEY} usuario`),    
   [DELETE_PLAYER_FROM_QUEUE_KEY]: withArguments('quitar un usuario de la lista de jugadores', `${DELETE_PLAYER_FROM_QUEUE_KEY} usuario`),    
-  [ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY]: withArguments('agregar manualmente un usuario a la lista de jugadores. Acepta un indicador prioritario opcional', `${ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY} usuario [prioritario]`),    
+  [ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY]: withArguments('agregar manualmente un usuario a la lista de jugadores. Acepta un nombre con o sin @ y un indicador prioritario opcional', `${ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY} usuario [/ prioritario]`),
   [CLEAN_PLAYERS_QUEUE_KEY]: noArguments('vaciar completamente la lista de jugadores'),    
   [PLAYERS_QUEUE_ON]: noArguments('abrir o activar la lista de jugadores'),    
   [PLAYERS_QUEUE_OFF]: noArguments('cerrar o desactivar la lista de jugadores'),    
@@ -145,9 +152,20 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
   }
 };
 
+const getRoleDescription = (role: UserRole): string => ({
+  [UserRole.BASIC]: 'todos',
+  [UserRole.SUBSCRIPTOR]: 'suscriptor o superior',
+  [UserRole.VIP]: 'VIP o superior',
+  [UserRole.MOD]: 'moderador o superior',
+  [UserRole.BOT]: 'bot o broadcaster',
+  [UserRole.BROADCASTER]: 'broadcaster',
+})[role];
+
 export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwitchId()) => {
   const commands = new Map<string, string>();
-  addCommands(commands, getChatCommandAliases(userId), 'todos');
+  for (const command of getChatCommands(userId)) {
+    addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(command.requiredRole));
+  }
   addCommands(commands, USERS_ACTIONS_CONFIG, 'todos');
   addCommands(commands, VIP_ACTIONS_CONFIG, 'VIP o superior');
   addCommands(commands, MODS_ACTIONS_CONFIG, 'moderador o broadcaster');
@@ -161,10 +179,20 @@ export const getCommandDescription = (
   userId = getConfiguredChatCommandOwnerTwitchId(),
 ): CommandDescription => {
   const chatCommand = getChatCommand(userId, command);
-  if (chatCommand) {
+  if (chatCommand && !chatCommand.isSubcommand) {
+    const endpointArguments = chatCommand.kind === 'endpoint'
+      ? [...new Set(
+        [...chatCommand.value.matchAll(/\{([a-z][a-z0-9_]*)\}/gi)]
+          .map((match) => match[1].toLowerCase())
+          .filter((name) => !name.startsWith('twitch_')),
+      )].map((name) => `${name}=...`).join(' / ')
+      : '';
     const description = {
       description: chatCommand.description,
-      usage: chatCommand.aliases.map((alias) => `!${alias}`).join(' | '),
+      usage: [
+        chatCommand.aliases.map((alias) => `!${alias}`).join(', '),
+        endpointArguments,
+      ].filter(Boolean).join(' '),
     };
     COMMAND_DESCRIPTIONS[command] = description;
     return description;

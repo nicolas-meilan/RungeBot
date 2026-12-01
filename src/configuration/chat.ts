@@ -31,6 +31,8 @@ export const START_STREAM_KEY = '!online';
 export const VIP_KEY = '!vip';
 export const ADD_COMMAND_KEY = '!addcommand';
 export const REMOVE_COMMAND_KEY = '!removecommand';
+export const ADD_DEFAULT_VALUE_KEY = '!adddefaultvalue';
+export const REMOVE_DEFAULT_VALUE_KEY = '!removedefaultvalue';
 export const HELP_COMMAND = '!help';
 export const COMMANDS_KEY = '!comandos';
 export const MOD_COMMANDS_KEY = '!comandosmod';
@@ -57,6 +59,8 @@ export const BROADCASTER_MESSAGES_CONFIG = [
   VIP_KEY,
   ADD_COMMAND_KEY,
   REMOVE_COMMAND_KEY,
+  ADD_DEFAULT_VALUE_KEY,
+  REMOVE_DEFAULT_VALUE_KEY,
   AI_EXTERNAL_INFORMATION_ON_KEY,
   AI_EXTERNAL_INFORMATION_OFF_KEY,
 ];
@@ -65,8 +69,6 @@ export const BOT_MESSAGES_CONFIG = [
   START_STREAM_KEY,
 ];
 
-export const CHANGE_CHANNEL_INFORMATION_KEY = '!categoria';
-export const CHANGE_CHANNEL_INFORMATION_KEY_2 = '!game';
 export const MOST_POPULAR_CLIP_KEY = '!topclip';
 export const TTS_KEY = '!tts';
 export const FULL_TTS_ON_KEY = '!iattson';
@@ -131,8 +133,6 @@ export const VIP_ACTIONS_CONFIG = [
 ];
 
 export const MODS_ACTIONS_CONFIG = [
-  CHANGE_CHANNEL_INFORMATION_KEY,
-  CHANGE_CHANNEL_INFORMATION_KEY_2,
   TIMEOUT_KEY,
   BAN_KEY,
   TTS_KEY,
@@ -198,10 +198,6 @@ export const FRIDGE_JOKE_ERROR_MESSAGE = 'Necesito un nombre o nick para el chis
 export const VALORANT_USER_NOT_FOUND_MESSAGE = `No encontré al usuario ${STRING_PARAM}. Revisá que exista y que el tag sea válido.`;
 export const VALORANT_INVALID_TAG_MESSAGE = `Tag inválido. Usá solo el valor que va después del #, con hasta 5 caracteres alfanuméricos, por ejemplo: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG}.`;
 export const VALORANT_LOOKUP_ERROR_MESSAGE = `No pude consultar el valor de ${STRING_PARAM}. Probá con otro usuario o tag.`;
-
-export const CHANNEL_INFO_ACTION_GAME_NOT_AVAILABLE = 'El juego no está disponible';
-export const CHANNEL_INFO_ACTION_SUCCESS = '¡Información del canal actualizada con éxito!';
-export const CHANNEL_INFO_ACTION_ERROR = 'No pudimos actualizar la info del canal';
 
 export const CLIP_ACTION_ERROR = 'Error con el clip';
 export const PROCESSING_CLIP_ERROR = '⏳ Estamos procesando el clip, bancanos un toque...';

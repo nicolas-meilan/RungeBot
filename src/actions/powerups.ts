@@ -18,18 +18,23 @@ import {
 } from '../configuration/chat';
 import { banUser } from '../services/twitch/mod';
 import lottery from '../services/Lottery';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
 export const twoWeeksVipRequest = async (chat: tmi.Client, userName?: string) => {
-  if (!userName) return;
+  const username = normalizeTwitchUsername(userName || '');
+  if (!username) {
+    chat.say(BROADCAST_USERNAME, 'Necesito un usuario válido para solicitar el VIP. Podés usarlo con o sin @.');
+    return;
+  }
   try {
     let vipDone = false;
     let vipStored = false;
 
     const tokens = await getBroadcastTokens({ avoidLogin: true });
     const userId = tokens
-      ? await getUserIdByUsername(tokens.access_token, userName)
+      ? await getUserIdByUsername(tokens.access_token, username)
       : null;
 
     try {
@@ -38,10 +43,10 @@ export const twoWeeksVipRequest = async (chat: tmi.Client, userName?: string) =>
       const expirationTimestamp = Date.now() + 2 * 7 * 24 * 60 * 60 * 1000; // 2 weeks
       await giveVip(tokens.access_token, userId);
       vipDone = true;
-      await storeVipRequest(BROADCAST_USERNAME, userId, userName, expirationTimestamp);
+      await storeVipRequest(BROADCAST_USERNAME, userId, username, expirationTimestamp);
       vipStored = true;
       const successMessage = VIP_REQUEST_ACTION_SUCCESS
-        .replace(STRING_PARAM, userName);
+        .replace(STRING_PARAM, username);
       chat.say(BROADCAST_USERNAME, successMessage);
 
       logger.info(successMessage);
@@ -54,14 +59,14 @@ export const twoWeeksVipRequest = async (chat: tmi.Client, userName?: string) =>
         }
       }
       const errorMessage = VIP_REQUEST_ACTION_ERROR
-        .replace(STRING_PARAM, userName);
+        .replace(STRING_PARAM, username);
       chat.say(BROADCAST_USERNAME, errorMessage);
 
       logger.error(errorMessage);
     }
   } catch {
     const errorMessage = VIP_REQUEST_ACTION_ERROR
-      .replace(STRING_PARAM, userName);
+      .replace(STRING_PARAM, username);
     chat.say(BROADCAST_USERNAME, errorMessage);
 
     logger.error(errorMessage);

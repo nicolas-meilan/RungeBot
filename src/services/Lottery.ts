@@ -1,3 +1,5 @@
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
+
 class Lottery {
   #users: string[] = [];
   #winner: string | null = null;
@@ -8,7 +10,7 @@ class Lottery {
       onLotteryPaused?.();
       return false;
     }
-    const uname = username.trim().toLowerCase();
+    const uname = normalizeTwitchUsername(username) || '';
     if (!uname || this.#users.includes(uname)) return false;
     this.#users.push(uname);
     return true;
@@ -19,14 +21,14 @@ class Lottery {
       onLotteryPaused?.();
       return false;
     }
-    const uname = username.trim().toLowerCase();
+    const uname = normalizeTwitchUsername(username) || '';
     if (!uname || this.#users.includes(uname)) return false;
     this.#users.push(uname);
     return true;
   }
 
   remove(username: string) {
-    const uname = username.trim().toLowerCase();
+    const uname = normalizeTwitchUsername(username) || '';
     const idx = this.#users.indexOf(uname);
     if (idx === -1) return false;
     this.#users.splice(idx, 1);
@@ -79,7 +81,8 @@ class Lottery {
       onLotteryPaused?.();
       return false;
     }
-    return this.#users.includes(username.trim().toLowerCase());
+    const normalizedUsername = normalizeTwitchUsername(username);
+    return !!normalizedUsername && this.#users.includes(normalizedUsername);
   }
 
   getAllUsers(onLotteryPaused?: () => void) {

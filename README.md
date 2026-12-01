@@ -168,17 +168,64 @@ yarn lint:fix
 
 ## Chat commands
 
-Text-only chat commands belong to a Twitch user and are stored in `database.db` with their aliases, response, and help description. Dynamic commands such as command/player lists and jokes remain built-in actions, not database text responses. The schema has a `user` table with an auto-generated internal ID, Twitch ID, and username; `oauth_tokens` and `vip_status` reference that user. `bot_tokens` stores the bot's credentials independently. `chat_command_alias` maps a user and unique alias to a shared `chat_command_value`. At startup, the bot ensures the current tables exist and imports the initial text-command catalog from `data/chat-commands.json` without overwriting existing values or descriptions. Run the initializer manually with `yarn initializeChatCommands <twitch-username>`.
+Text and endpoint chat commands belong to a Twitch user and are stored in `database.db` with their aliases, value, description, kind, required execution role, and subcommand flag. Defaults are stored against the canonical command value, so aliases share them; SQLite removes them when the final alias and its command are deleted. Existing text commands remain text commands. At startup, schema migrations add the new fields to older databases and give existing commands the most permissive role (`BASIC`). The subcommand migration updates the previous seeded `!categoria`/`!game` definition and adds hidden `!gameid`; later custom edits are preserved. Run the initializer manually with `yarn initializeChatCommands <twitch-username>`.
 
-The selected broadcaster can add a command with one or more aliases, a response, and a description:
+The selected broadcaster can add a text command with aliases, a response, a description, and an optional permission:
 
 ```text
-!addcommand !kick / https://kick.com/rungekutta93 /description: Enlace del canal de Kick
+!addcommand !kick,!starvios / Síganme en https://starvios.com/rungekutta93 / description: Enlace del canal / permission=BASIC
 ```
 
-Remove one alias with `!removecommand !hello` or `!removecommand hello`. If it was the last alias pointing to that response, the response is deleted too; otherwise it remains available through its other aliases. Removing a catalog-provided alias persists across restarts, while adding that alias again enables it.
+Use `/` between command sections and `,` between aliases or array values. The supported permission values are `BASIC`, `SUBSCRIPTOR`, `VIP`, `MOD`, `BOT`, and `BROADCASTER`; `BASIC` (any chat user) is the default. For compatibility with text responses containing URLs, the labeled form `/description:` is also supported.
 
-Aliases in `!addcommand` and `!removecommand` accept either form, with or without `!`, and are stored as lowercase letters and numbers only. To execute a command in chat, prefix its alias with `!`. Separate aliases from the response with `/` and introduce the description with ` /description:`; this allows response text to contain URLs and other slashes. The aliases, response, and description are all required. Existing aliases and built-in action commands cannot be overwritten. New aliases are immediately available to chat, `!help`, `!comandos`, and the AI without restarting.
+Endpoint commands use a `$(urlfetch ...)` response. Arguments supplied when invoking an endpoint command use `name=value` sections separated by `/`; comma-separated values become arrays. A single first argument may be positional when the endpoint has a primary input. `optional="title,tags"` marks body fields that are omitted if not provided. Request fields and URL arguments are substituted only after validation. The supported credentials are:
+
+- `TWITCH_BOT_ACCESS_TOKEN` and `TWITCH_USER_ACCESS_TOKEN` (loaded from the bot's encrypted token store at request time)
+- `TWITCH_BOT_CLIENT_ID`, `TWITCH_USER_CLIENT_ID`, and `TWITCH_CLIENT_ID` (from `CLIENT_ID`)
+- `TWITCH_BROADCASTER_ID`/`TWITCH_USER_ID` and `TWITCH_BOT_USER_ID` (from the configured Twitch account IDs)
+
+Credential placeholders can be written bare or inside braces. Do not put access tokens or client secrets directly in command definitions. Endpoint requests require HTTPS, reject literal IPs and local hostnames, do not follow redirects, and have bounded time and response size. `response` can reference values such as `ENDPOINT_RESPONSE.data.object1.value2`; `error` can reference `ENDPOINT_ERROR.status` or `ENDPOINT_ERROR.data.message`.
+
+Subcommands are created with the normal `!addcommand` syntax and a final `/ subcommand` option (or `/ subcommand=true`). They are persisted in the same table, but are excluded from help, command listings, and AI command discovery. Writing their alias directly in chat is a silent no-op. In endpoint request bodies, reference a stored command directly with `!alias {argument}`; for example, `"game_id":"!gameid {game}"`. A bare `"!alias"` forwards matching input arguments. When argument names differ or multiple inputs are needed, use an explicit mapping such as `{"$command":"!command2","arguments":{"query":"{game}"}}`. Use `$subcommand` when the target must specifically be a hidden subcommand.
+
+The referenced command runs internally without posting its response to chat. Its permission must be compatible with the parent command: every viewer allowed to run the parent must also be allowed to run the referenced command. The viewer's actual role is checked at runtime too. For example, a VIP command cannot reference a MOD-only command, while a MOD command can reference a VIP command.
+
+The seeded `!categoria` and `!game` commands use the broadcaster's user token because Twitch requires broadcaster authorization to update channel information. They use stored defaults for known games and resolve other category names through the hidden `!gameid` endpoint subcommand. This accepts the simple form:
+
+```text
+!categoria valorant
+```
+
+The category is searched through Twitch's category API before the channel update. Optional title and comma-separated tags can also be supplied:
+
+```text
+!categoria valorant / title=Valorant en directo / tags=spanish,gaming,valorant
+```
+
+Defaults are looked up case-insensitively after sanitization. All persisted lookup keys and default values are lowercased; command descriptions retain their casing while extra whitespace is collapsed. For the single-input `!gameid` subcommand, use:
+
+```text
+!adddefaultvalue gameid / valorant / 516575
+```
+
+A matching internal invocation returns the stored ID without making the category-search request. For endpoint body defaults, provide a lookup key followed by values for body fields in declaration order beginning at the named field:
+
+```text
+!adddefaultvalue categoria.game_id / valorant / 516575 / Valorant en directo / spanish,gaming,valorant
+```
+
+For the seeded category command, these values map to `game_id`, `title`, and `tags`; `.game` is also accepted as an alias for the `game_id` body field. Comma-separated tags are stored as an array. Explicit `title` or `tags` arguments supplied to `!categoria` override their stored defaults. `!categoria` and its `!game` alias share the same records, so `categoria.game` and `game.game` address the same defaults. The initializer seeds `!gameid` and `!categoria`/`!game` for every entry in `GAMES`.
+
+Remove one entry with `!removedefaultvalue categoria.game_id / valorant`. Omitting the key removes all entries for that field; omitting both field and key removes all defaults for the command:
+
+```text
+!removedefaultvalue categoria.game_id
+!removedefaultvalue categoria
+```
+
+Username arguments for Twitch-user commands accept a username with or without a leading `@`; values are normalized and validated before lookup. Multi-part built-in arguments such as `!timeout usuario / 5m` and `!agregar usuario / prioritario` also use `/`.
+
+Remove one alias with `!removecommand !hello` or `!removecommand hello`. If it was the last alias pointing to that response, the response is deleted too; otherwise it remains available through its other aliases. Removing a catalog-provided alias persists across restarts, while adding that alias again enables it. Aliases accept either form, with or without `!`, and are stored as lowercase letters and numbers only. Existing aliases and built-in action commands cannot be overwritten. New aliases are immediately available to chat, `!help`, command lists, and the AI without restarting.
 Use `!help addcommand` in chat to see the accepted syntax.
 
 ## Data and generated files

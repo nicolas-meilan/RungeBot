@@ -33,15 +33,18 @@ import {
 } from './aiConfig';
 import { AiResult } from './types';
 
-export const AI_EXECUTABLE_COMMANDS = new Set([
+const BUILTIN_AI_EXECUTABLE_COMMANDS = [
   ...USERS_ACTIONS_CONFIG,
   ...VIP_ACTIONS_CONFIG,
   ...MODS_ACTIONS_CONFIG,
   ...BOT_MESSAGES_CONFIG,
   ...BROADCASTER_MESSAGES_CONFIG,
-]);
+];
+export const AI_EXECUTABLE_COMMANDS = new Set(BUILTIN_AI_EXECUTABLE_COMMANDS);
 
 const getAiExecutableCommands = (): Set<string> => {
+  AI_EXECUTABLE_COMMANDS.clear();
+  BUILTIN_AI_EXECUTABLE_COMMANDS.forEach((command) => AI_EXECUTABLE_COMMANDS.add(command));
   getChatCommandAliases(getConfiguredChatCommandOwnerTwitchId())
     .forEach((alias) => AI_EXECUTABLE_COMMANDS.add(alias));
   return AI_EXECUTABLE_COMMANDS;

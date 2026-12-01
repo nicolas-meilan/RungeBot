@@ -1,14 +1,12 @@
 import dotenv from 'dotenv';
+import { normalizeTwitchUsername } from './utils/twitchUsername';
 
 dotenv.config();
 
 const start = async (): Promise<void> => {
-  const username = process.argv[2]?.trim().toLowerCase();
+  const username = normalizeTwitchUsername(process.argv[2] || '');
   if (!username) {
-    throw new Error('Usage: yarn start <twitch-username>');
-  }
-  if (!/^[a-z0-9_]{1,25}$/.test(username)) {
-    throw new Error('Twitch usernames must contain 1-25 letters, numbers, or underscores.');
+    throw new Error('Usage: yarn start <twitch-username>. Usernames may include an optional leading @.');
   }
 
   process.env.BROADCAST_USERNAME = username;

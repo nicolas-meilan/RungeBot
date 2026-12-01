@@ -18,7 +18,7 @@ type BaseGame = {
   name: string;
 };
 
-const sanitizeTitle = (title: string): string => {
+export const sanitizeTitle = (title: string): string => {
   if (!title) return '';
 
   return title
@@ -47,7 +47,7 @@ const sanitizeTag = (tag: string): string => {
     .slice(0, MAX_TAG_LENGTH);
 };
 
-const sanitizeTags = (tags: string[]): string[] => {
+export const sanitizeTags = (tags: string[]): string[] => {
   if (!Array.isArray(tags)) return [];
 
   const sanitizedTags = tags
