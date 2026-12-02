@@ -1,0 +1,61 @@
+[
+  {
+    "name": "TWITCH_BOT_ACCESS_TOKEN",
+    "source": "botAccessToken",
+    "sensitive": true,
+    "authorizationScheme": "Bearer"
+  },
+  {
+    "name": "TWITCH_USER_ACCESS_TOKEN",
+    "source": "userAccessToken",
+    "sensitive": true,
+    "authorizationScheme": "Bearer"
+  },
+  {
+    "name": "TWITCH_BOT_CLIENT_ID",
+    "source": "environment",
+    "key": "CLIENT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "TWITCH_USER_CLIENT_ID",
+    "source": "environment",
+    "key": "CLIENT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "TWITCH_CLIENT_ID",
+    "source": "environment",
+    "key": "CLIENT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "TWITCH_BROADCASTER_ID",
+    "source": "environment",
+    "key": "BROADCAST_ACCOUNT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "TWITCH_USER_ID",
+    "source": "environment",
+    "key": "BROADCAST_ACCOUNT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "TWITCH_BOT_USER_ID",
+    "source": "environment",
+    "key": "BOT_ACCOUNT_ID",
+    "sensitive": false
+  },
+  {
+    "name": "VALORANT_API_KEY",
+    "source": "environment",
+    "key": "VALORANT_API_KEY",
+    "sensitive": true
+  },
+  {
+    "name": "STREAM_IS_ONLINE",
+    "source": "runtime",
+    "sensitive": false
+  }
+]

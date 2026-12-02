@@ -22,12 +22,21 @@
     const OFFLINE_COUNTDOWN_ITEM_NAME = "OfflineCountdown"; 
     const DEFAULT_CLIP_TIME = 30000; 
     const CLIP_PLUS_TIME = 2150; 
+    const CLIP_PROCESSING_DELAY = 15000;
  
     const VALORANT_RANDOM_PICKER_ITEM_NAME = "VALORANT_RANDOM_PICKER"; 
     const VALORANT_RANDOM_PICKER_VISIBLE_TIME = 8000; 
     const LOTTERY_ITEM_NAME = "LOTTERY"; 
     const LOTTERY_VISIBLE_TIME = 40000; 
     const AITUM_START_DELAY = 5000;
+    const CHAT_EVENT_DATA_ARGUMENT = "{DATA}";
+
+    function getEventActionCommand(action) {
+      if (typeof action !== 'string') return '';
+      const dataArgumentPattern = CHAT_EVENT_DATA_ARGUMENT.replace(/[{}]/g, '\\$&');
+      const match = new RegExp(`^!?([a-z0-9]+)(?:\\s+${dataArgumentPattern})?$`, 'i').exec(action.trim());
+      return match ? `!${match[1].toLowerCase()}` : '';
+    }
  
     let ws; 
     let obs; 
@@ -169,6 +178,57 @@
         return false;
       }
     }
+
+    async function showClip(url, duration) {
+      if (!obs || !url) return;
+
+      try {
+        const embedUrl = `${url}&parent=localhost&autoplay=true&controls=false`;
+        await obs.call('SetInputSettings', {
+          inputName: OBS_CLIPS_FONT_NAME,
+          inputSettings: {
+            url: embedUrl,
+            is_local_file: false,
+          }
+        });
+
+        const videoTimeMs = (Number(duration || '0') * 1000) || DEFAULT_CLIP_TIME;
+        setTimeout(async () => {
+          await obs.call('SetInputSettings', {
+            inputName: OBS_CLIPS_FONT_NAME,
+            inputSettings: {
+              url: '',
+              is_local_file: false,
+            }
+          });
+        }, videoTimeMs + CLIP_PLUS_TIME);
+      } catch (error) {
+        console.error('Error changing obs font for clips', error);
+      }
+    }
+
+    async function showValorantRandomPicker() {
+      if (!obs) return;
+
+      try {
+        const currentScene = await obs.call('GetCurrentProgramScene');
+        await ensureBrowserItemExists(
+          currentScene.currentProgramSceneName,
+          VALORANT_RANDOM_PICKER_ITEM_NAME,
+          VALORANT_RANDOM_PICKER_URL,
+          { width: 600, height: 600, centered: true }
+        );
+
+        setTimeout(async () => {
+          await obs.call('SetInputSettings', {
+            inputName: VALORANT_RANDOM_PICKER_ITEM_NAME,
+            inputSettings: { url: '' }
+          });
+        }, VALORANT_RANDOM_PICKER_VISIBLE_TIME);
+      } catch (error) {
+        console.error('Error handling VALORANT_RANDOM_PICKER', error);
+      }
+    }
  
     function connectBotWebSocket() { 
       ws = new WebSocket(WEBSOCKET_URL); 
@@ -178,6 +238,60 @@
       ws.onmessage = async function (event) { 
         const data = JSON.parse(event.data); 
         const { type } = data; 
+        if (type === "COMMAND_EXECUTED") {
+          const command = data.command || data.key;
+          if (data.source === 'event') {
+            window.dispatchEvent(new CustomEvent('bot-event-executed', {
+              detail: {
+                ...data,
+                key: data.event?.key,
+                action: data.event?.action,
+                sourceType: data.event?.sourceType,
+                eventData: data.data,
+              },
+            }));
+          } else {
+            window.dispatchEvent(new CustomEvent('bot-command-executed', {
+              detail: { ...data, key: command, params: data.data },
+            }));
+          }
+          const clipId = data.endpointResponse?.data?.[0]?.id;
+          if (command === "!clip" && typeof clipId === 'string') {
+            await new Promise(resolve => setTimeout(resolve, CLIP_PROCESSING_DELAY));
+            const embedUrl = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}`;
+            await showClip(embedUrl, '0');
+          }
+          if (command === "!topclip") {
+            const clip = data.endpointResponse?.data?.[0];
+            if (typeof clip?.embed_url === 'string') {
+              await showClip(clip.embed_url, clip.duration);
+            }
+          }
+          if (command === "!agenterandom") {
+            await showValorantRandomPicker();
+          }
+          return;
+        }
+        if (type === "EVENT_EXECUTED") {
+          window.dispatchEvent(new CustomEvent('bot-event-executed', { detail: data }));
+          const actionCommand = getEventActionCommand(data.action);
+          const clipId = data.endpointResponse?.data?.[0]?.id;
+          if (actionCommand === "!clip" && typeof clipId === 'string') {
+            await new Promise(resolve => setTimeout(resolve, CLIP_PROCESSING_DELAY));
+            const embedUrl = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}`;
+            await showClip(embedUrl, '0');
+          }
+          if (actionCommand === "!topclip") {
+            const clip = data.endpointResponse?.data?.[0];
+            if (typeof clip?.embed_url === 'string') {
+              await showClip(clip.embed_url, clip.duration);
+            }
+          }
+          if (actionCommand === "!agenterandom") {
+            await showValorantRandomPicker();
+          }
+          return;
+        }
         if (type === "TTS" && data.message) { 
           const utterance = new SpeechSynthesisUtterance(data.message); 
           utterance.voice = voices.find(voice => voice.name.includes("Sabina")) || voices[0]; 
@@ -186,55 +300,12 @@
         } 
  
         if (type === "CLIP" && data.url) { 
-          if (!obs) return; 
- 
-          try { 
-            const url = `${data.url}&parent=localhost&autoplay=true&controls=false`; 
-            await obs.call('SetInputSettings', { 
-              inputName: OBS_CLIPS_FONT_NAME, 
-              inputSettings: { 
-                url, 
-                is_local_file: false, 
-              } 
-            }); 
- 
-            const videoTimeMs = (Number(data.duration || '0') * 1000) || DEFAULT_CLIP_TIME; 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: OBS_CLIPS_FONT_NAME, 
-                inputSettings: { 
-                  url: '', 
-                  is_local_file: false, 
-                } 
-              }); 
-            }, videoTimeMs + CLIP_PLUS_TIME); 
-          } catch (error) { 
-            console.error('Error changing obs font for clips', error); 
-          } 
+          await showClip(data.url, data.duration);
           return; 
         } 
  
         if (type === "VALORANT_RANDOM_PICKER") { 
-          if (!obs) return; 
- 
-          try { 
-            const currentScene = await obs.call('GetCurrentProgramScene'); 
-            const valorantPicker = await ensureBrowserItemExists( 
-              currentScene.currentProgramSceneName, 
-              VALORANT_RANDOM_PICKER_ITEM_NAME, 
-              VALORANT_RANDOM_PICKER_URL, 
-              { width: 600, height: 600, centered: true } 
-            ); 
- 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: VALORANT_RANDOM_PICKER_ITEM_NAME, 
-                inputSettings: { url: '' } 
-              }); 
-            }, VALORANT_RANDOM_PICKER_VISIBLE_TIME); 
-          } catch (error) { 
-            console.error('Error handling VALORANT_RANDOM_PICKER', error); 
-          } 
+          await showValorantRandomPicker();
           return; 
         } 
  

@@ -4,8 +4,9 @@ import axios from 'axios';
 import logger from '../../utils/logger';
 import { getBroadcastTokens } from './auth';
 import { BASE_URL } from '../../configuration/constants';
-import EVENT_ACTIONS from '../../actions/eventActions';
+import executeTwitchEvent from '../../actions/eventActions';
 import TwitchChatService from './TwitchChatService';
+import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
 
@@ -15,6 +16,8 @@ const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
 const RECONNECTION_TIME = 10000; // 10 seconds
 const RECONNECTION_RETRIES = 3;
 let reconnectionCurrentRetries = 0;
+const processedMessageIds = new Set<string>();
+const processedMessageOrder: string[] = [];
 
 const REGISTER_EVENT_SUBSCRIPTION_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
 const LIST_EVENT_SUBSCRIPTIONS_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
@@ -41,6 +44,9 @@ const EVENT_SUB_SUBSCRIPTIONS: {
 }, {
   type: 'channel.raid',
   version: '1',
+}, {
+  type: 'channel.update',
+  version: '2',
 }, {
   type: 'stream.online',
   version: '1',
@@ -125,14 +131,19 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
 
 const connectToEvents = async () => {
   try {
-    const runHandler = (subscriptionType: string = '', event?: any) => {
-      const action = EVENT_ACTIONS[subscriptionType as keyof typeof EVENT_ACTIONS];
-      if (!action) return;
+    const runHandler = async (
+      subscriptionType: string = '',
+      event?: unknown,
+      messageId?: string,
+    ): Promise<void> => {
+      if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[subscriptionType]) return;
 
-      logger.info(subscriptionType);
-      action({
+      logger.info(`Received Twitch event ${subscriptionType}.`);
+      await executeTwitchEvent({
         chat: TwitchChatService.chat,
+        subscriptionType,
         event,
+        messageId,
       });
     };
 
@@ -160,10 +171,26 @@ const connectToEvents = async () => {
           await registerEventSubSubscriptions(token.access_token, sessionId);
         }
 
+        if (data.metadata?.message_type !== 'notification') return;
+
+        const messageId = typeof data.metadata.message_id === 'string'
+          ? data.metadata.message_id
+          : undefined;
+        if (messageId) {
+          if (processedMessageIds.has(messageId)) return;
+          processedMessageIds.add(messageId);
+          processedMessageOrder.push(messageId);
+          if (processedMessageOrder.length > 1_000) {
+            const oldestMessageId = processedMessageOrder.shift();
+            if (oldestMessageId) processedMessageIds.delete(oldestMessageId);
+          }
+        }
+
         const event = data?.payload?.event;
-        runHandler(data.payload?.subscription?.type, event);
-      } catch {
-        logger.error('Error processing websocket message');
+        await runHandler(data.payload?.subscription?.type, event, messageId);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown websocket processing error.';
+        logger.error(`Error processing Twitch websocket message: ${errorMessage}`);
       }
     });
 

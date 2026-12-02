@@ -1,7 +1,10 @@
 import { sendEventStartStream } from '../services/botEvents';
 import {
+  ADD_EVENT_KEY,
+  REMOVE_EVENT_KEY,
   ADD_COMMAND_KEY,
-  ADD_DEFAULT_VALUE_KEY,
+  ADD_COMMAND_DESCRIPTION_KEY,
+  ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_COMMAND_KEY,
   REMOVE_DEFAULT_VALUE_KEY,
   STREAM_START_ALERT_LONG,
@@ -9,13 +12,16 @@ import {
   START_ACTION_SUCCESS,
   START_STREAM_KEY,
   STRING_PARAM,
-  COMMAND_DELIMITER,
   VIP_KEY,
   AI_EXTERNAL_INFORMATION_DISABLED_MESSAGE,
   AI_EXTERNAL_INFORMATION_ENABLED_MESSAGE,
   AI_EXTERNAL_INFORMATION_OFF_KEY,
   AI_EXTERNAL_INFORMATION_ON_KEY,
+  MODS_ACTIONS_CONFIG,
+  USERS_ACTIONS_CONFIG,
+  VIP_ACTIONS_CONFIG,
 } from '../configuration/chat';
+import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
 import Stream from '../Stream';
 import { BASE_STREAM_START_TIME_MIN } from '../configuration/botEvents';
@@ -25,24 +31,34 @@ import { twoWeeksVipRequest } from './powerups';
 import { setAiExternalInformationEnabled } from '../services/aiService/aiConfig';
 import { getCommandHelp } from '../configuration/commandDescriptions';
 import { UserRole } from './userRoles';
+import { parseCommandPermissionRole } from '../db/commandPermissions';
 import {
   addChatCommand,
   addChatCommandDefaultValue,
+  CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
   CHAT_COMMAND_DEFAULT_RESULT_FIELD,
+  CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
   ChatCommandError,
   getChatCommand,
   getConfiguredChatCommandOwnerTwitchId,
   removeChatCommandDefaultValue,
   removeChatCommand,
+  updateChatCommandDescription,
 } from '../db/chatCommands';
+import { addChatEvent, ChatEventError, removeChatEvent } from '../db/chatEvents';
+import {
+  CHAT_EVENT_DATA_ARGUMENT,
+  CHAT_EVENT_DATA_ARGUMENT_PATTERN,
+} from '../configuration/chatCommandContext';
 import {
   ChatCommandEndpoint,
   getChatCommandEndpointArgumentNames,
   getChatCommandEndpointDefaultValues,
-  parseUrlFetchDirective,
-  parseStoredChatCommandEndpoint,
+  getChatCommandEndpointPositionalArgumentNames,
+  parseEndpointDirective,
+  parseChatCommandEndpointValue,
   splitTopLevelCommandSections,
-} from '../services/chatCommandEndpoints';
+} from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
@@ -54,87 +70,70 @@ const parseCommandPermission = (value?: string): UserRole => {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase();
-  const aliases: Record<string, UserRole> = {
-    ALL: UserRole.BASIC,
-    TODOS: UserRole.BASIC,
-    PUBLIC: UserRole.BASIC,
-    PUBLICO: UserRole.BASIC,
-    SUB: UserRole.SUBSCRIPTOR,
-    SUBSCRIBER: UserRole.SUBSCRIPTOR,
-    SUSCRIPTOR: UserRole.SUBSCRIPTOR,
-    MODERATOR: UserRole.MOD,
-    MODERADOR: UserRole.MOD,
-    BROADCASTER: UserRole.BROADCASTER,
-    STREAMER: UserRole.BROADCASTER,
-  };
-  const normalized = aliases[permission] || permission;
-  if (!Object.values(UserRole).includes(normalized as UserRole)) {
+  const role = parseCommandPermissionRole(permission);
+  if (!role) {
     throw new ChatCommandError('Permiso inválido. Usá BASIC, SUBSCRIPTOR, VIP, MOD, BOT o BROADCASTER.');
   }
-  return normalized as UserRole;
+  return role;
+};
+
+const isCommandOption = (value: string): boolean => {
+  if (!value.trim()) return false;
+  if (/^subcommand(?:\s*[:=]\s*(?:true|false))?$/i.test(value)) return true;
+  if (/^(?:permission|role)\s*[:=]/i.test(value)) return true;
+  try {
+    parseCommandPermission(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const splitTrailingCommandOptions = (value: string): { response: string; options: string[] } => {
+  let response = value.trim();
+  const options: string[] = [];
+  while (true) {
+    const separatorIndex = response.lastIndexOf('/');
+    if (separatorIndex < 0) break;
+    const option = response.slice(separatorIndex + 1).trim();
+    if (!isCommandOption(option)) break;
+    options.unshift(option);
+    response = response.slice(0, separatorIndex).trim();
+  }
+  return { response, options };
 };
 
 const parseAddCommand = (value: string): {
   aliases: string[];
   response: string | ChatCommandEndpoint;
   description: string;
-  kind: 'text' | 'endpoint';
   requiredRole: UserRole;
   isSubcommand: boolean;
 } => {
-  const firstSeparatorIndex = value.indexOf(COMMAND_DELIMITER);
+  let aliasesText: string;
+  let responseText: string;
+  let optionSections: string[];
+  const firstSeparatorIndex = value.indexOf('/');
   const startsWithEndpoint = firstSeparatorIndex >= 0
-    && value.slice(firstSeparatorIndex + 1).trimStart().startsWith('$(');
-  const descriptionMarker = startsWithEndpoint ? undefined : value.match(/\/\s*description\s*:/i);
-  let aliasesText = '';
-  let responseText = '';
-  let descriptionParts: string[] = [];
-  let permission: UserRole | undefined;
-  let isSubcommand = false;
-  let subcommandFlagWasSet = false;
-
-  const parseDescriptionAndOptions = (sections: string[]): string => {
-    let lastDescriptionIndex = sections.length;
-    for (let index = sections.length - 1; index > 0; index -= 1) {
-      const option = sections[index].trim();
-      const subcommandMatch = option.match(/^subcommand(?:\s*[:=]\s*(true|false))?$/i);
-      if (subcommandMatch) {
-        if (subcommandFlagWasSet) throw new ChatCommandError('La opción subcommand está duplicada.');
-        subcommandFlagWasSet = true;
-        isSubcommand = subcommandMatch[1]?.toLowerCase() !== 'false';
-        lastDescriptionIndex = index;
-        continue;
-      }
-
-      if (/^(?:permission|role)\s*[:=]/i.test(option)) {
-        if (permission) throw new ChatCommandError('El permiso de ejecución está duplicado.');
-        permission = parseCommandPermission(option);
-        lastDescriptionIndex = index;
-        continue;
-      }
-
-      try {
-        const parsedPermission = parseCommandPermission(option);
-        if (permission) throw new ChatCommandError('El permiso de ejecución está duplicado.');
-        permission = parsedPermission;
-        lastDescriptionIndex = index;
-      } catch (error) {
-        if (error instanceof ChatCommandError && /duplicado/.test(error.message)) throw error;
-        break;
-      }
-    }
-    return sections.slice(0, lastDescriptionIndex).join(' / ').trim();
-  };
-
-  if (descriptionMarker?.index !== undefined) {
-    const prefix = value.slice(0, descriptionMarker.index);
-    const responseSeparatorIndex = prefix.indexOf(COMMAND_DELIMITER);
+    && /^url\s*=/i.test(value.slice(firstSeparatorIndex + 1).trimStart());
+  const legacyDescriptionMarker = startsWithEndpoint ? undefined : value.match(/\/\s*description\s*:\s*/i);
+  if (legacyDescriptionMarker?.index !== undefined) {
+    const prefix = value.slice(0, legacyDescriptionMarker.index);
+    const responseSeparatorIndex = prefix.indexOf('/');
     if (responseSeparatorIndex < 0) throw new ChatCommandError('Falta separar los alias y la respuesta con /.');
     aliasesText = prefix.slice(0, responseSeparatorIndex).trim();
-    responseText = prefix.slice(responseSeparatorIndex + 1).trim();
-    descriptionParts = splitTopLevelCommandSections(value.slice(
-      descriptionMarker.index + descriptionMarker[0].length,
-    ));
+    const { response, options } = splitTrailingCommandOptions(prefix.slice(responseSeparatorIndex + 1));
+    responseText = response;
+    try {
+      optionSections = [
+        ...options,
+        ...splitTopLevelCommandSections(value.slice(
+          legacyDescriptionMarker.index + legacyDescriptionMarker[0].length,
+        )),
+      ];
+    } catch (error) {
+      throw new ChatCommandError(error instanceof Error ? error.message : 'Formato de comando inválido.');
+    }
   } else {
     let sections: string[];
     try {
@@ -142,27 +141,67 @@ const parseAddCommand = (value: string): {
     } catch (error) {
       throw new ChatCommandError(error instanceof Error ? error.message : 'Formato de comando inválido.');
     }
-    if (sections.length < 3) {
-      throw new ChatCommandError('Usá alias / respuesta o endpoint / descripción / opciones opcionales.');
+    if (sections.length < 2) {
+      throw new ChatCommandError('Usá alias / respuesta o endpoint / opciones opcionales / descripción.');
     }
     [aliasesText, responseText] = sections;
-    descriptionParts = sections.slice(2);
+    optionSections = sections.slice(2);
   }
 
-  const description = parseDescriptionAndOptions(descriptionParts);
+  const descriptionParts: string[] = [];
+  let permission: UserRole | undefined;
+  let isSubcommand = false;
+  let subcommandFlagWasSet = false;
+
+  for (const rawSection of optionSections) {
+    const option = rawSection.trim();
+    if (!option) continue;
+
+    const descriptionMatch = option.match(/^description\s*:\s*([\s\S]*)$/i);
+    if (descriptionMatch) {
+      if (descriptionMatch[1]) descriptionParts.push(descriptionMatch[1].trim());
+      continue;
+    }
+
+    const subcommandMatch = option.match(/^subcommand(?:\s*[:=]\s*(true|false))?$/i);
+    if (subcommandMatch) {
+      if (subcommandFlagWasSet) throw new ChatCommandError('La opción subcommand está duplicada.');
+      subcommandFlagWasSet = true;
+      isSubcommand = subcommandMatch[1]?.toLowerCase() !== 'false';
+      continue;
+    }
+
+    if (/^(?:permission|role)\s*[:=]/i.test(option)) {
+      if (permission) throw new ChatCommandError('El permiso de ejecución está duplicado.');
+      permission = parseCommandPermission(option);
+      continue;
+    }
+
+    try {
+      const parsedPermission = parseCommandPermission(option);
+      if (permission) throw new ChatCommandError('El permiso de ejecución está duplicado.');
+      permission = parsedPermission;
+    } catch (error) {
+      if (error instanceof ChatCommandError && /duplicado/.test(error.message)) throw error;
+      descriptionParts.push(option);
+    }
+  }
+
+  const description = sanitizeChatMessageText(descriptionParts.join(' / '))
+    .replace(/\s+/g, ' ')
+    .trim();
   const aliases = aliasesText.split(',').map((alias) => alias.trim());
-  if (!aliases.length || aliases.some((alias) => !alias) || !responseText || !description) {
-    throw new ChatCommandError('Los alias, la respuesta y la descripción son obligatorios.');
+  if (!aliases.length || aliases.some((alias) => !alias) || !responseText) {
+    throw new ChatCommandError('Los alias y la respuesta son obligatorios.');
   }
 
   const requiredRole = permission || UserRole.BASIC;
-  if (responseText.startsWith('$(')) {
+  if (/^url\s*=/i.test(responseText)) {
     try {
       return {
         aliases,
-        response: parseUrlFetchDirective(responseText),
+        response: parseEndpointDirective(responseText),
         description,
-        kind: 'endpoint',
         requiredRole,
         isSubcommand,
       };
@@ -171,7 +210,65 @@ const parseAddCommand = (value: string): {
     }
   }
 
-  return { aliases, response: responseText, description, kind: 'text', requiredRole, isSubcommand };
+  return { aliases, response: responseText, description, requiredRole, isSubcommand };
+};
+
+const parseAddEvent = (value: string): {
+  eventKey: string;
+  sourceType: 'eventsub' | 'powerup';
+  action: string;
+  description: string;
+} => {
+  let sections: string[];
+  try {
+    sections = splitTopLevelCommandSections(value);
+  } catch (error) {
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Formato de evento inválido.');
+  }
+  if (sections.length < 2 || sections.length > 3) {
+    throw new ChatCommandError('Usá evento / acción [ / descripción ].');
+  }
+
+  const eventKey = sanitizeChatMessageText(sections[0] || '').trim();
+  let action = sanitizeChatMessageText(sections[1] || '').trim();
+  const description = sanitizeChatMessageText(sections[2] || '').trim();
+  if (!eventKey || !action) throw new ChatCommandError('El evento y su acción son obligatorios.');
+
+  if (/^url\s*=/i.test(action)) {
+    try {
+      action = JSON.stringify(parseEndpointDirective(action));
+    } catch (error) {
+      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de endpoint inválida.');
+    }
+  } else if (action.startsWith('!')) {
+    const dataArgumentPattern = new RegExp(
+      `^!([a-z0-9]+)(?:\\s+${CHAT_EVENT_DATA_ARGUMENT_PATTERN})?$`,
+      'i',
+    );
+    const commandMatch = dataArgumentPattern.exec(action);
+    if (!commandMatch) {
+      throw new ChatCommandError(`Para ejecutar un comando existente, indicá su alias, por ejemplo !onsub ${CHAT_EVENT_DATA_ARGUMENT}.`);
+    }
+    const alias = `!${commandMatch[1].toLowerCase()}`;
+    const builtin = [
+      ...USERS_ACTIONS_CONFIG,
+      ...VIP_ACTIONS_CONFIG,
+      ...MODS_ACTIONS_CONFIG,
+    ].includes(alias);
+    if (!getChatCommand(getConfiguredChatCommandOwnerTwitchId(), alias) && !builtin) {
+      throw new ChatCommandError(`No encontré el comando ${alias}.`);
+    }
+    action = action.toUpperCase().includes(CHAT_EVENT_DATA_ARGUMENT)
+      ? `${alias} ${CHAT_EVENT_DATA_ARGUMENT}`
+      : alias;
+  }
+
+  const trigger = getChatEventSourceType(eventKey);
+  return {
+    ...trigger,
+    action,
+    description,
+  };
 };
 
 const parseDefaultValueParts = (value: string): {
@@ -209,7 +306,8 @@ const parseDefaultValueParts = (value: string): {
   const lookupValue = parsePart(sections[1], false);
   if (Array.isArray(lookupValue)) throw new ChatCommandError('La clave de búsqueda debe ser un único valor.');
   const values = sections.slice(2).map((part) => parsePart(part, true));
-  if (!targetMatch[2] && (values.length !== 1 || Array.isArray(values[0]))) {
+  const isVoidArguments = lookupValue.toLowerCase() === CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP;
+  if (!targetMatch[2] && !isVoidArguments && (values.length !== 1 || Array.isArray(values[0]))) {
     throw new ChatCommandError('Un comando sin .campo debe tener un único parámetro y un solo valor de respuesta.');
   }
   return {
@@ -245,6 +343,24 @@ const parseDefaultValueRemoval = (value: string): {
     ...(targetMatch[2] ? { targetField: targetMatch[2] } : {}),
     ...(lookupValue ? { lookupValue } : {}),
   };
+};
+
+const parseCommandDescription = (value: string): { alias: string; description: string } => {
+  let sections: string[];
+  try {
+    sections = splitTopLevelCommandSections(value);
+  } catch (error) {
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Formato de descripción inválido.');
+  }
+  const alias = sections[0]?.trim() || '';
+  if (!/^!?[a-z0-9]+$/i.test(alias)) {
+    throw new ChatCommandError('Indicá un alias válido para el comando.');
+  }
+  const description = sanitizeChatMessageText(sections.slice(1).join(' / '))
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!description) throw new ChatCommandError('La descripción no puede estar vacía.');
+  return { alias, description };
 };
 
 const BROADCASTER_ACTIONS: {
@@ -292,7 +408,6 @@ const BROADCASTER_ACTIONS: {
         aliases,
         response,
         description,
-        kind,
         requiredRole,
         isSubcommand,
       } = parseAddCommand(value || '');
@@ -302,7 +417,6 @@ const BROADCASTER_ACTIONS: {
         aliases,
         response,
         description,
-        kind,
         requiredRole,
         isSubcommand,
       );
@@ -313,7 +427,7 @@ const BROADCASTER_ACTIONS: {
         return;
       }
 
-      if (error instanceof Error && /urlfetch|endpoint/i.test(error.message)) {
+      if (error instanceof Error && /endpoint/i.test(error.message)) {
         chat.say(BROADCAST_USERNAME, error.message);
         return;
       }
@@ -322,7 +436,66 @@ const BROADCASTER_ACTIONS: {
       chat.say(BROADCAST_USERNAME, 'No pude guardar el comando por un error interno.');
     }
   },
-  [ADD_DEFAULT_VALUE_KEY]: async ({ chat, value }) => {
+  [ADD_EVENT_KEY]: async ({ chat, value }) => {
+    try {
+      const event = parseAddEvent(value || '');
+      const savedEvent = await addChatEvent(
+        getConfiguredChatCommandOwnerTwitchId(),
+        event.sourceType,
+        event.eventKey,
+        event.action,
+        event.description,
+      );
+      chat.say(BROADCAST_USERNAME, `Evento agregado: ${savedEvent.eventKey}.`);
+    } catch (error) {
+      if (error instanceof ChatCommandError || error instanceof ChatEventError) {
+        chat.say(BROADCAST_USERNAME, error.message);
+        return;
+      }
+
+      logger.error('Failed to add chat event:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude guardar el evento por un error interno.');
+    }
+  },
+  [REMOVE_EVENT_KEY]: async ({ chat, value }) => {
+    try {
+      const eventKey = sanitizeChatMessageText(value || '').trim();
+      if (!eventKey) throw new ChatEventError('Indicá el evento que querés eliminar.');
+      const { sourceType, eventKey: normalizedKey } = getChatEventSourceType(eventKey);
+      await removeChatEvent(getConfiguredChatCommandOwnerTwitchId(), sourceType, normalizedKey);
+      chat.say(BROADCAST_USERNAME, `Evento eliminado: ${normalizedKey}.`);
+    } catch (error) {
+      if (error instanceof ChatEventError) {
+        chat.say(BROADCAST_USERNAME, error.message);
+        return;
+      }
+      logger.error('Failed to remove chat event:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude eliminar el evento por un error interno.');
+    }
+  },
+  [ADD_COMMAND_DESCRIPTION_KEY]: async ({ chat, value }) => {
+    try {
+      const { alias, description } = parseCommandDescription(value || '');
+      const command = await updateChatCommandDescription(
+        getConfiguredChatCommandOwnerTwitchId(),
+        alias,
+        description,
+      );
+      chat.say(
+        BROADCAST_USERNAME,
+        `Descripción actualizada para ${command.aliases.map((commandAlias) => `!${commandAlias}`).join(', ')}.`,
+      );
+    } catch (error) {
+      if (error instanceof ChatCommandError) {
+        chat.say(BROADCAST_USERNAME, error.message);
+        return;
+      }
+
+      logger.error('Failed to update chat command description:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude actualizar la descripción por un error interno.');
+    }
+  },
+  [ADD_COMMAND_DEFAULT_VALUE_KEY]: async ({ chat, value }) => {
     try {
       const { alias, targetField, lookupValue, values } = parseDefaultValueParts(value || '');
       const ownerId = getConfiguredChatCommandOwnerTwitchId();
@@ -331,13 +504,37 @@ const BROADCASTER_ACTIONS: {
 
       let storedValues: Record<string, string | string[]>;
       let storedTargetField: string;
-      if (targetField) {
-        if (command.kind !== 'endpoint') {
+      const endpoint = parseChatCommandEndpointValue(command.value);
+      if (lookupValue.toLowerCase() === CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
+        if (targetField || !endpoint) {
+          throw new ChatCommandError('VOID_ARGUMENTS requiere un comando endpoint y no acepta .campo.');
+        }
+        const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
+        const requiredArguments = getChatCommandEndpointPositionalArgumentNames(endpoint)
+          .filter((name) => !optionalArguments.has(name));
+        if (
+          requiredArguments.length === 0
+          || requiredArguments.length !== values.length
+          || values.some((argument) => Array.isArray(argument))
+        ) {
+          throw new ChatCommandError('VOID_ARGUMENTS requiere un valor por cada argumento obligatorio, en el orden del endpoint.');
+        }
+        storedValues = {};
+        requiredArguments.forEach((name, index) => {
+          const argument = values[index];
+          if (typeof argument !== 'string') {
+            throw new ChatCommandError('VOID_ARGUMENTS solo acepta valores de texto individuales.');
+          }
+          storedValues[name] = argument;
+        });
+        storedTargetField = CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD;
+      } else if (targetField) {
+        if (!endpoint) {
           throw new ChatCommandError('Los valores asociados a .campo requieren un comando endpoint.');
         }
         try {
           storedValues = getChatCommandEndpointDefaultValues(
-            parseStoredChatCommandEndpoint(command.value),
+            endpoint,
             targetField,
             values,
           );
@@ -346,10 +543,9 @@ const BROADCASTER_ACTIONS: {
         }
         storedTargetField = targetField;
       } else {
-        if (command.kind !== 'endpoint') {
+        if (!endpoint) {
           throw new ChatCommandError('Los valores sin .campo requieren un comando endpoint de un solo parámetro.');
         }
-        const endpoint = parseStoredChatCommandEndpoint(command.value);
         const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
         const argumentNames = getChatCommandEndpointArgumentNames(endpoint);
         const requiredArguments = [...argumentNames]

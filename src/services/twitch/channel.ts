@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { BASE_URL } from '../../configuration/constants';
-import { Game } from '../../configuration/games';
 import logger from '../../utils/logger';
 
 const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
@@ -16,6 +15,12 @@ const MAX_TAG_LENGTH = 25;
 type BaseGame = {
   id: string;
   name: string;
+};
+
+type ChannelGame = {
+  title: string;
+  gameId: string;
+  tags: string[];
 };
 
 export const sanitizeTitle = (title: string): string => {
@@ -112,7 +117,7 @@ export const getGameId = async (
 
 export const updateChannelInfo = async (
   accessToken: string,
-  game: Game,
+  game: ChannelGame,
   onAccessTokenExpired?: () => void,
 ) => {
   try {

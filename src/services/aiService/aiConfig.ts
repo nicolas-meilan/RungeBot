@@ -1,6 +1,7 @@
 import { PLAYERS_QUEUE_PRIORITY_BENEFITS } from '../../configuration/chat';
 
 import { UserRole } from '../../actions/userRoles';
+import { getCommandPermissionDescription } from '../../db/commandPermissions';
 
 import gameQueue from '../../services/GameQueue';
 
@@ -117,12 +118,9 @@ export const getAiUnknownExternalActionMessage = (action: string): string => (
   `ERROR: acción desconocida "${action}".`
 );
 
-export const getAiRequiredRoleDescription = (role: UserRole): string => {
-  if (role === UserRole.VIP) return 'VIP, moderador o broadcaster';
-  if (role === UserRole.MOD) return 'moderador o broadcaster';
-  if (role === UserRole.BOT) return 'bot o broadcaster';
-  return 'broadcaster';
-};
+export const getAiRequiredRoleDescription = (role: UserRole): string => (
+  getCommandPermissionDescription(role)
+);
 
 export const getAiAccessDeniedMessage = (actionNotAllowed: string, role: UserRole, command: string): string => (
   `${actionNotAllowed}: necesitás ser ${getAiRequiredRoleDescription(role)} para usar ${command}.`

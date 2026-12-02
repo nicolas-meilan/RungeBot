@@ -27,8 +27,8 @@
     "aliases": [
       "!kick"
     ],
-    "value": "🚀 ¡Seguime también en Starvios! 👉 https://starvios.com/rungekutta93 🎮 ¡Nos vemos ahí!",
-    "description": "mostrar el enlace del canal de Starvios del streamer"
+    "value": "🚀 ¡Seguime también en Kick! 👉 https://kick.com/rungekutta93 🎮 ¡Nos vemos ahí!",
+    "description": "mostrar el enlace del canal de Kick del streamer"
   },
   {
     "aliases": [
@@ -95,6 +95,74 @@
   },
   {
     "aliases": [
+      "!heladera"
+    ],
+    "requiredRole": "VIP",
+    "value": "{if=({VALUE} == \"\" / \"Necesito un nombre o nick para el chiste. Ejemplo: !heladera @bazinga6701\" / \"¿Cuál es la diferencia entre @{VALUE} y una heladera? Que la heladera no se queja cuando le sacás la carne.\")}",
+    "description": "decir un chiste pasado de tono sobre una heladera y carne usando un username o nick"
+  },
+  {
+    "aliases": [
+      "!rangovalorant",
+      "!rango",
+      "!elo",
+      "!valorantrango",
+      "!valorant",
+      "!id"
+    ],
+    "requiredRole": "BASIC",
+    "value": {
+      "method": "GET",
+      "url": "https://api.henrikdev.xyz/valorant/v1/mmr/latam/{username}/{tag}",
+      "headers": {
+        "Authorization": "{VALORANT_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "argumentSeparator": "#",
+      "response": "🎮 {ENDPOINT_ARGUMENT.username}#{ENDPOINT_ARGUMENT.tag} - {ENDPOINT_RESPONSE.data.currenttierpatched}",
+      "error": "No pude consultar el valor de {ENDPOINT_ARGUMENT.username}#{ENDPOINT_ARGUMENT.tag}. Probá con otro usuario o tag."
+    },
+    "description": "mostrar el rango actual de Valorant; acepta usuario#tag de LATAM y usa el default configurado si no se indican argumentos"
+  },
+  {
+    "aliases": [
+      "!ultimarankedvalo",
+      "!ultimarankedvalorant",
+      "!ultimaranked",
+      "!ultimapartida"
+    ],
+    "requiredRole": "BASIC",
+    "value": {
+      "method": "GET",
+      "url": "https://api.henrikdev.xyz/valorant/v1/mmr/latam/{username}/{tag}",
+      "headers": {
+        "Authorization": "{VALORANT_API_KEY}",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "argumentSeparator": "#",
+      "response": "🎮 {ENDPOINT_ARGUMENT.username}#{ENDPOINT_ARGUMENT.tag} terminó con {if=({ENDPOINT_RESPONSE.data.mmr_change_to_last_game} >= 0 / \"📈\" / \"📉\")} {if=({ENDPOINT_RESPONSE.data.mmr_change_to_last_game} >= 0 / {ENDPOINT_RESPONSE.data.mmr_change_to_last_game} / {math=(0 - {ENDPOINT_RESPONSE.data.mmr_change_to_last_game})})} puntos 📊",
+      "error": "No pude consultar la última partida de {ENDPOINT_ARGUMENT.username}#{ENDPOINT_ARGUMENT.tag}. Probá de nuevo más tarde."
+    },
+    "description": "mostrar la variación de puntos de la última partida de Valorant sin indicar el resultado; acepta usuario#tag y usa el default configurado si no se indican argumentos"
+  },
+  {
+    "aliases": [
+      "!chiste",
+      "!chistes"
+    ],
+    "value": {
+      "method": "GET",
+      "url": "https://v2.jokeapi.dev/joke/Any?lang=es",
+      "headers": {},
+      "response": "{if=({ENDPOINT_RESPONSE.type} == \"single\" / {ENDPOINT_RESPONSE.joke} / {ENDPOINT_RESPONSE.setup} ➡️ {ENDPOINT_RESPONSE.delivery} 🤣)}",
+      "error": "No pude traer un chiste ahora. Probá de nuevo en un rato."
+    },
+    "description": "mostrar un chiste"
+  },
+  {
+    "aliases": [
       "!pc",
       "!computadora"
     ],
@@ -106,9 +174,7 @@
       "!categoria",
       "!game"
     ],
-    "kind": "endpoint",
     "requiredRole": "MOD",
-    "replaceExisting": true,
     "value": {
       "method": "PATCH",
       "url": "https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}",
@@ -128,7 +194,7 @@
         "tags"
       ],
       "response": "Categoría actualizada.",
-      "error": "No se pudo actualizar la categoría: ENDPOINT_ERROR.status"
+      "error": "No se pudo actualizar la categoría: {ENDPOINT_ERROR.status}"
     },
     "description": "actualizar categoría usando el nombre del juego; título y tags son opcionales"
   },
@@ -136,19 +202,115 @@
     "aliases": [
       "!gameid"
     ],
-    "kind": "endpoint",
     "requiredRole": "BASIC",
     "isSubcommand": true,
     "value": {
       "method": "GET",
-      "url": "https://api.twitch.tv/helix/search/categories?query={game}",
+      "url": "https://api.twitch.tv/helix/search/categories?query={join=({game}, ' ')}",
       "headers": {
         "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
         "Client-Id": "{TWITCH_USER_CLIENT_ID}"
       },
-      "response": "ENDPOINT_RESPONSE.data.0.id",
-      "error": "No se pudo buscar la categoría: ENDPOINT_ERROR.status"
+      "response": "{ENDPOINT_RESPONSE.data.0.id}",
+      "error": "No se pudo buscar la categoría: {ENDPOINT_ERROR.status}"
     },
     "description": "resolver internamente el ID de una categoría de Twitch por nombre"
+  },
+  {
+    "aliases": [
+      "!topclip"
+    ],
+    "requiredRole": "MOD",
+    "value": {
+      "method": "GET",
+      "url": "https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}&first=1",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+      },
+      "response": "🎥 ¡Acá tenés el clip! 👉 {ENDPOINT_RESPONSE.data.0.url}",
+      "error": "Error con el clip"
+    },
+    "description": "mostrar el clip más popular del canal"
+  },
+  {
+    "aliases": [
+      "!agenterandom"
+    ],
+    "requiredRole": "VIP",
+    "value": "🎰 ¡Girando, girando! 🔥 ¿Quién sale esta vez? 👀 ¡A meterle con todo! 💪🎮",
+    "description": "elegir un agente aleatorio de Valorant"
+  },
+  {
+    "aliases": [
+      "!clip"
+    ],
+    "requiredRole": "BASIC",
+    "value": "{if=({STREAM_IS_ONLINE} == true / !cliprequest / 🚫 No puedo crear un clip porque el stream está offline. 🔴)}",
+    "description": "crear un clip del directo si el stream está en vivo",
+    "isSubcommand": false
+  },
+  {
+    "aliases": [
+      "!cliprequest"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "method": "POST",
+      "url": "https://api.twitch.tv/helix/clips",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "broadcaster_id": "{TWITCH_BROADCASTER_ID}",
+        "has_delay": false
+      },
+      "response": "🎥 ¡Acá tenés el clip! 👉 https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id} | 📝 Editá el clip acá: {ENDPOINT_RESPONSE.data.0.edit_url}",
+      "error": "Error con el clip"
+    },
+    "description": "crear un clip por medio del endpoint de Twitch"
+  },
+  {
+    "aliases": [
+      "!onfollow"
+    ],
+    "value": "🎉 ¡Mil gracias @{DATA.user_name}, por la buena onda y el follow! 🙌✨ ¡Bienvenido/a a la comunidad! 🎮🚀",
+    "description": "mensaje de bienvenida al recibir un follow",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!onsub"
+    ],
+    "value": "{if=({DATA.is_gift} == true / {if=({DATA.recipient_user_name} != \"\" / 🎁 ¡@{DATA.gifter_name} le regaló una sub a @{DATA.recipient_user_name}! 🙌✨ ¡Bienvenido a la banda! 💜 / 🎁 ¡@{DATA.gifter_name} regaló {DATA.gift_count} sub(s) a la comunidad! 🙌✨ ¡Gracias por el aguante! 💜)} / 🎉 ¡Mil gracias @{DATA.user_name} por esa suscripción! 🙌✨ ¡Bienvenido a la banda de subs! 💜)}",
+    "description": "mensaje de bienvenida a una suscripción, individual o regalada",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!ongift"
+    ],
+    "value": "{if=({DATA.recipient_user_name} != \"\" / 🎁 ¡@{DATA.user_name} le regaló una sub a @{DATA.recipient_user_name}! 🙌✨ ¡Bienvenido a la banda! 💜 / 🎁 ¡@{DATA.user_name} regaló {DATA.total} sub(s) a la comunidad! 🙌✨ ¡Gracias por el aguante! 💜)}",
+    "description": "mensaje para suscripciones regaladas",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!onraid"
+    ],
+    "value": "🚀 ¡Tremenda raid de @{DATA.from_broadcaster_user_name}! 🙌🔥 Bienvenidos los {DATA.viewers} que vienen con la manada 🐺. ¡También pueden seguir su canal en https://twitch.tv/{DATA.from_broadcaster_user_login}! 💜",
+    "description": "mensaje de bienvenida al recibir una raid",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!onbits"
+    ],
+    "value": "🎉 ¡Mil gracias @{DATA.user_name} por tirar esos {DATA.bits} bits! 💎✨ ¡Se re valora! 🔥",
+    "description": "mensaje al recibir bits",
+    "isSubcommand": true
   }
 ]

@@ -3,14 +3,14 @@ dotenv.config();
 
 import './db/jobsdb';
 
-import { initializeChatCommands } from './db/chatCommands';
+import { initializeChatCommandRuntime } from './db/chatCommands';
 import startBot from './bot';
 import startObsViewsServer from './services/obsViewsServer';
 import Stream from './Stream';
 import logger from './utils/logger';
 
 const startApplication = async () => {
-  await initializeChatCommands();
+  await initializeChatCommandRuntime();
   await Stream.shared.initialize();
   startBot().catch((error: unknown) => {
     logger.error('Bot startup failed:', error);

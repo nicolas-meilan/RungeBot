@@ -1,9 +1,11 @@
-import { DEFAULT_VALORANT_TAG, DEFAULT_VALORANT_USERNAME } from '../services/valorant';
 import { BASE_STREAM_START_TIME_MIN } from './botEvents';
 import {
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
   ADD_COMMAND_KEY,
-  ADD_DEFAULT_VALUE_KEY,
+  ADD_EVENT_KEY,
+  REMOVE_EVENT_KEY,
+  ADD_COMMAND_DESCRIPTION_KEY,
+  ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_COMMAND_KEY,
   REMOVE_DEFAULT_VALUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY,
@@ -18,6 +20,7 @@ import {
   CREATE_CLIP_KEY,
   DELETE_PLAYER_FROM_QUEUE_KEY,
   HELP_COMMAND,
+  SHOW_COMMAND_SYNTAX_KEY,
   JOKE_ALIAS_KEY,
   JOKE_KEY,
   MOD_COMMANDS_KEY,
@@ -34,9 +37,6 @@ import {
   LOTTERY_RESUME_COMMAND,
   LOTTERY_START_COMMAND,
   LOTTERY_STATUS_COMMAND,
-  LAST_GAME_KEY,
-  LAST_RANKED_ALIAS_KEY,
-  LAST_RANKED_KEY,
   MODS_ACTIONS_CONFIG,
   MOST_POPULAR_CLIP_KEY,
   MOVE_PLAYER_FROM_QUEUE_KEY,
@@ -58,7 +58,6 @@ import {
   VIP_ACTIONS_CONFIG,
   VIP_COMMANDS_KEY,
   VIP_KEY,
-  LAST_RANKED_2_KEY,
 } from './chat';
 import {
   getChatCommand,
@@ -66,6 +65,16 @@ import {
   getConfiguredChatCommandOwnerTwitchId,
 } from '../db/chatCommands';
 import { UserRole } from '../actions/userRoles';
+import {
+  getBuiltinCommandRole,
+  getCommandPermissionDescription,
+} from '../db/commandPermissions';
+import {
+  getChatCommandEndpointArgumentNames,
+  getChatCommandEndpointPositionalArgumentNames,
+  parseChatCommandEndpointValue,
+} from '../services/chatCommandExecutor';
+import { CHAT_COMMAND_DATA_KEY } from './chatCommandContext';
 
 export type CommandDescription = {
   description: string;
@@ -80,18 +89,15 @@ const noArguments = (description: string): CommandDescription => ({
 const withArguments = (description: string, usage: string): CommandDescription => ({ description, usage });
 
 export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {    
-  [VALORANT_RANK_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_KEY} [usuario#tag]`),    
-  [VALORANT_RANK_ALIAS_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_ALIAS_KEY} [usuario#tag]`),    
-  [VALORANT_ELO_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_ELO_KEY} [usuario#tag]`),    
-  [VALORANT_RANK_ALIAS_2_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_ALIAS_2_KEY} [usuario#tag]`),    
-  [VALORANT_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_KEY} [usuario#tag]`),    
-  [VALORANT_ID_ALIAS_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_ID_ALIAS_KEY} [usuario#tag]`),    
-  [LAST_RANKED_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_KEY} [usuario#tag]`),    
-  [LAST_RANKED_ALIAS_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_ALIAS_KEY} [usuario#tag]`),  
-  [LAST_RANKED_2_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_2_KEY} [usuario#tag]`),  
-  [LAST_GAME_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_GAME_KEY} [usuario#tag]`),  
+  [VALORANT_RANK_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_KEY} [usuario#tag]`),
+  [VALORANT_RANK_ALIAS_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_ALIAS_KEY} [usuario#tag]`),
+  [VALORANT_ELO_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_ELO_KEY} [usuario#tag]`),
+  [VALORANT_RANK_ALIAS_2_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_ALIAS_2_KEY} [usuario#tag]`),
+  [VALORANT_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_KEY} [usuario#tag]`),
+  [VALORANT_ID_ALIAS_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_ID_ALIAS_KEY} [usuario#tag]`),
   [FRIDGE_KEY]: withArguments('decir un chiste pasado de tono sobre una heladera y carne usando un username o nick', `${FRIDGE_KEY} usuario`),    
   [HELP_COMMAND]: withArguments('mostrar la descripción y forma de uso de un comando específico', `${HELP_COMMAND} !comando`),    
+  [SHOW_COMMAND_SYNTAX_KEY]: withArguments('desglosar los argumentos y datos que recibe un comando', `${SHOW_COMMAND_SYNTAX_KEY} !comando`),
   [COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para todos los usuarios'),
   [MOD_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para moderadores'),
   [VIP_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para VIPs'),
@@ -100,16 +106,28 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
   [JOKE_KEY]: noArguments('mostrar un chiste'),
   [JOKE_ALIAS_KEY]: noArguments('mostrar un chiste'),
   [ADD_COMMAND_KEY]: withArguments(
-    'agregar un comando de texto o endpoint. Separá secciones con / y arrays con coma; los endpoints pueden referenciar comandos con !alias {argument}; el permiso por defecto es BASIC y los subcomandos ocultos se marcan con / subcommand',
-    `${ADD_COMMAND_KEY} !comando,!alias / respuesta o $(urlfetch ...) / descripción / permission=MOD / subcommand`,
+    'agregar un comando de texto o endpoint. Separá secciones con / y arrays con coma; configurá permiso y subcommand antes de la descripción final, que es opcional; también podés agregarla luego con !addcommanddescription',
+    `${ADD_COMMAND_KEY} !comando,!alias / respuesta o url=(https://api.example.com PATCH body={campo=valor} response="Listo") / MOD / subcommand / descripción`,
+  ),
+  [ADD_EVENT_KEY]: withArguments(
+    'asociar una acción de texto, endpoint o comando existente a un evento de Twitch o Power Up; el evento se normaliza en minúsculas',
+    `${ADD_EVENT_KEY} onsub / !onsub {DATA}`,
+  ),
+  [REMOVE_EVENT_KEY]: withArguments(
+    'eliminar una acción configurada para un evento de Twitch o Power Up',
+    `${REMOVE_EVENT_KEY} onsub`,
+  ),
+  [ADD_COMMAND_DESCRIPTION_KEY]: withArguments(
+    'agregar o cambiar la descripción de un comando existente; la descripción conserva mayúsculas y minúsculas',
+    `${ADD_COMMAND_DESCRIPTION_KEY} !comando / descripción`,
   ),
   [REMOVE_COMMAND_KEY]: withArguments(
     'eliminar un alias de comando; si era el último alias, también se eliminan el comando y sus valores predeterminados',
     `${REMOVE_COMMAND_KEY} !alias`,
   ),
-  [ADD_DEFAULT_VALUE_KEY]: withArguments(
-    'guardar valores predeterminados asociados a una clave de búsqueda; los aliases comparten la misma configuración',
-    `${ADD_DEFAULT_VALUE_KEY} !comando[.campo] / clave / valor [ / valor ... ]`,
+  [ADD_COMMAND_DEFAULT_VALUE_KEY]: withArguments(
+    'guardar valores predeterminados asociados a una clave de búsqueda o argumentos para cuando no se envía ninguno; VOID_ARGUMENTS recibe un valor por argumento obligatorio, en orden',
+    `${ADD_COMMAND_DEFAULT_VALUE_KEY} !comando[.campo] / clave / valor [ / valor ... ] | !comando / VOID_ARGUMENTS / argumento1 / argumento2`,
   ),
   [REMOVE_DEFAULT_VALUE_KEY]: withArguments(
     'eliminar valores predeterminados de un comando, de un campo o de una clave de búsqueda',
@@ -152,25 +170,25 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
   }
 };
 
-const getRoleDescription = (role: UserRole): string => ({
-  [UserRole.BASIC]: 'todos',
-  [UserRole.SUBSCRIPTOR]: 'suscriptor o superior',
-  [UserRole.VIP]: 'VIP o superior',
-  [UserRole.MOD]: 'moderador o superior',
-  [UserRole.BOT]: 'bot o broadcaster',
-  [UserRole.BROADCASTER]: 'broadcaster',
-})[role];
+const getRoleDescription = (role: UserRole): string => getCommandPermissionDescription(role);
 
 export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwitchId()) => {
   const commands = new Map<string, string>();
   for (const command of getChatCommands(userId)) {
     addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(command.requiredRole));
   }
-  addCommands(commands, USERS_ACTIONS_CONFIG, 'todos');
-  addCommands(commands, VIP_ACTIONS_CONFIG, 'VIP o superior');
-  addCommands(commands, MODS_ACTIONS_CONFIG, 'moderador o broadcaster');
-  addCommands(commands, BOT_MESSAGES_CONFIG, 'bot o broadcaster');
-  addCommands(commands, BROADCASTER_MESSAGES_CONFIG, 'broadcaster');
+  const builtinCommands = [
+    ...USERS_ACTIONS_CONFIG,
+    ...VIP_ACTIONS_CONFIG,
+    ...MODS_ACTIONS_CONFIG,
+    ...BOT_MESSAGES_CONFIG,
+    ...BROADCASTER_MESSAGES_CONFIG,
+  ];
+  for (const command of builtinCommands) {
+    const role = getBuiltinCommandRole(command);
+    if (!role) throw new Error(`Built-in command "${command}" has no configured permission role.`);
+    addCommands(commands, [command], getRoleDescription(role));
+  }
   return commands;
 };
 
@@ -180,15 +198,13 @@ export const getCommandDescription = (
 ): CommandDescription => {
   const chatCommand = getChatCommand(userId, command);
   if (chatCommand && !chatCommand.isSubcommand) {
-    const endpointArguments = chatCommand.kind === 'endpoint'
-      ? [...new Set(
-        [...chatCommand.value.matchAll(/\{([a-z][a-z0-9_]*)\}/gi)]
-          .map((match) => match[1].toLowerCase())
-          .filter((name) => !name.startsWith('twitch_')),
-      )].map((name) => `${name}=...`).join(' / ')
+    const endpoint = parseChatCommandEndpointValue(chatCommand.value);
+    const endpointArguments = endpoint
+      ? [...getChatCommandEndpointArgumentNames(endpoint)]
+        .map((name) => `${name}=...`).join(' / ')
       : '';
     const description = {
-      description: chatCommand.description,
+      description: chatCommand.description || 'sin descripción configurada',
       usage: [
         chatCommand.aliases.map((alias) => `!${alias}`).join(', '),
         endpointArguments,
@@ -210,4 +226,56 @@ export const getCommandHelp = (command: string) => {
 
   const { description, usage } = getCommandDescription(normalizedCommand, userId);
   return `${normalizedCommand}: ${description}; uso: ${usage}; permiso: ${permission}.`;
+};
+
+export const getCommandSyntax = (rawCommand: string): string => {
+  const requested = rawCommand.trim().split(/\s+/, 1)[0] || '';
+  const alias = requested.startsWith('!') ? requested : `!${requested}`;
+  const normalizedAlias = alias.toLowerCase();
+  if (!/^![a-z0-9]+$/.test(normalizedAlias)) {
+    return `Uso: ${SHOW_COMMAND_SYNTAX_KEY} !comando.`;
+  }
+
+  const command = getChatCommand(getConfiguredChatCommandOwnerTwitchId(), normalizedAlias);
+  if (!command) return `No encontré el comando ${normalizedAlias}.`;
+
+  const endpoint = parseChatCommandEndpointValue(command.value);
+  if (endpoint) {
+    const required = getChatCommandEndpointPositionalArgumentNames(endpoint);
+    const optional = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
+    const positionalUsage = endpoint.argumentSeparator && required.length > 1
+      ? required.map((name) => `<${name}>`).join(endpoint.argumentSeparator)
+      : required.slice(0, 1).map((name) => `<${name}>`).join('');
+    const namedUsage = [
+      ...(!endpoint.argumentSeparator ? required.slice(1) : []).map((name) => `${name}=...`),
+      ...[...optional].map((name) => `${name}=...`),
+    ];
+    const usage = [
+      positionalUsage,
+      ...namedUsage.map((argument) => `/ ${argument}`),
+    ].filter(Boolean).join(' ');
+    const dataPaths = [...new Set(
+      [...JSON.stringify({ body: endpoint.body, response: endpoint.response })
+        .matchAll(new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}\\.([A-Za-z0-9_.]+)\\}`, 'g'))]
+        .map((match) => match[1]),
+    )];
+    const dataUsage = dataPaths.length
+      ? ` JSON en {${CHAT_COMMAND_DATA_KEY}}: ${dataPaths.join(', ')}.`
+      : '';
+    return `${command.aliases.map((name) => `!${name}`).join(', ')} ${usage || 'sin argumentos'}.${dataUsage}`;
+  }
+
+  const source = command.value;
+  const acceptsText = /\{VALUE\}/i.test(source);
+  const dataPaths = [...new Set(
+    [...source.matchAll(new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}\\.([A-Za-z0-9_.]+)\\}`, 'g'))]
+      .map((match) => match[1]),
+  )];
+  const acceptsData = new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}(?:\\.|\\})`).test(source);
+  const syntax = command.aliases.map((name) => `!${name}`).join(', ');
+  const usage = acceptsData
+    ? `${syntax} {"${dataPaths[0] || 'campo'}":"..."}${acceptsText ? ` o ${syntax} [texto]` : ''}`
+    : acceptsText ? `${syntax} [texto]` : `${syntax} sin argumentos`;
+  const dataDetails = dataPaths.length ? ` Campos JSON usados: ${dataPaths.join(', ')}.` : '';
+  return `${usage}.${dataDetails}`;
 };

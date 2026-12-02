@@ -30,7 +30,103 @@ const createBaseTables = async (): Promise<void> => {
   `);
 };
 
-const createTables = async (): Promise<void> => {
+const createPermissionTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_permission_role (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role_key TEXT NOT NULL UNIQUE
+        CHECK (role_key = lower(role_key) AND length(role_key) > 0),
+      description TEXT NOT NULL,
+      sort_order INTEGER NOT NULL UNIQUE
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_permission_role_alias (
+      alias TEXT PRIMARY KEY
+        CHECK (alias = lower(alias) AND length(alias) > 0),
+      role_id INTEGER NOT NULL,
+      FOREIGN KEY (role_id) REFERENCES chat_permission_role(id) ON DELETE CASCADE
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_permission_access (
+      required_role_id INTEGER NOT NULL,
+      viewer_role_id INTEGER NOT NULL,
+      PRIMARY KEY (required_role_id, viewer_role_id),
+      FOREIGN KEY (required_role_id) REFERENCES chat_permission_role(id) ON DELETE CASCADE,
+      FOREIGN KEY (viewer_role_id) REFERENCES chat_permission_role(id) ON DELETE CASCADE
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_builtin_command_permission (
+      alias TEXT PRIMARY KEY
+        CHECK (alias = lower(alias) AND length(alias) > 0),
+      required_role_id INTEGER NOT NULL,
+      FOREIGN KEY (required_role_id) REFERENCES chat_permission_role(id) ON DELETE CASCADE
+    )
+  `);
+};
+
+const createChatCommandTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_command_value (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      value TEXT NOT NULL,
+      description TEXT NOT NULL,
+      required_role TEXT NOT NULL DEFAULT 'basic',
+      required_role_id INTEGER NOT NULL REFERENCES chat_permission_role(id),
+      is_subcommand INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_command_alias (
+      user_id INTEGER NOT NULL,
+      alias TEXT NOT NULL,
+      chat_command_value_id INTEGER NOT NULL,
+      CHECK (alias = lower(alias) AND length(alias) > 0 AND alias NOT GLOB '*[^a-z0-9]*'),
+      PRIMARY KEY (user_id, alias),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
+      FOREIGN KEY (chat_command_value_id) REFERENCES chat_command_value(id) ON DELETE CASCADE
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_command_alias_exclusion (
+      user_id INTEGER NOT NULL,
+      alias TEXT NOT NULL,
+      CHECK (alias = lower(alias) AND length(alias) > 0 AND alias NOT GLOB '*[^a-z0-9]*'),
+      PRIMARY KEY (user_id, alias),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )
+  `);
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_command_default_value (
+      chat_command_value_id INTEGER NOT NULL,
+      lookup_value TEXT NOT NULL,
+      target_field TEXT NOT NULL,
+      values_json TEXT NOT NULL,
+      PRIMARY KEY (chat_command_value_id, lookup_value, target_field),
+      FOREIGN KEY (chat_command_value_id) REFERENCES chat_command_value(id) ON DELETE CASCADE
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_alias_value ON chat_command_alias(chat_command_value_id)');
+  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
+};
+
+const createChatEventTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_event (
+      user_id INTEGER NOT NULL,
+      source_type TEXT NOT NULL CHECK (source_type IN ('eventsub', 'powerup')),
+      event_key TEXT NOT NULL CHECK (event_key = lower(trim(event_key)) AND length(event_key) BETWEEN 1 AND 120),
+      action TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (user_id, source_type, event_key),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )
+  `);
+};
+
+const createApplicationTables = async (): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       user_id INTEGER PRIMARY KEY,
@@ -63,7 +159,10 @@ export const initializeDatabase = async (): Promise<void> => {
   await run('BEGIN IMMEDIATE');
   try {
     await createBaseTables();
-    await createTables();
+    await createPermissionTables();
+    await createChatCommandTables();
+    await createChatEventTables();
+    await createApplicationTables();
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');

@@ -39,9 +39,6 @@ import {
   LOTTERY_RESUMED,
   LOTTERY_NO_USERS,
   LOTTERY_START_WINNER,
-  FRIDGE_KEY,
-  FRIDGE_JOKE_MESSAGE,
-  FRIDGE_JOKE_ERROR_MESSAGE,
 } from '../configuration/chat';
 import { ActionsType } from './type';
 import gameQueue from '../services/GameQueue';
@@ -282,20 +279,6 @@ const MOD_ACTIONS: {
   [LOTTERY_RESUME_COMMAND]: ({ chat }) => {
     lottery.resume();
     chat.say(BROADCAST_USERNAME, LOTTERY_RESUMED);
-  },
-  [FRIDGE_KEY]: ({ chat, value }) => {
-    const rawName = (value || '').trim();
-    const cleanName = rawName.replace(/^@/, '').split('').filter((character) => {
-      const code = character.charCodeAt(0);
-      return code > 0x1f && (code < 0x7f || code > 0x9f);
-    }).join('').trim().slice(0, 25);
-
-    if (!cleanName) {
-      chat.say(BROADCAST_USERNAME, FRIDGE_JOKE_ERROR_MESSAGE);
-      return;
-    }
-
-    chat.say(BROADCAST_USERNAME, FRIDGE_JOKE_MESSAGE.replace(STRING_PARAM, cleanName));
   },
 };
 

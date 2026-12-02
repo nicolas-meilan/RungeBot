@@ -2,9 +2,11 @@ import axios from 'axios';
 import logger from '../../utils/logger';
 import { BASE_URL } from '../../configuration/constants';
 import { delay } from '../../utils/system';
+import { getBotTokens, refreshBotTokens } from './auth';
 
-const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
 const CLIENT_ID = process.env.CLIENT_ID || '';
+
+const getBroadcasterAccountId = (): string => process.env.BROADCAST_ACCOUNT_ID?.trim() || '';
 
 export type Clip = {
   id: string;
@@ -28,7 +30,7 @@ export const getClipInformation = async (
       params: clipId ? {
         id: clipId,
       } : {
-        broadcaster_id: BROADCAST_ACCOUNT_ID,
+        broadcaster_id: getBroadcasterAccountId(),
         first: 1,
       },
       headers: {
@@ -65,7 +67,7 @@ export const getClips = async (
       pagination: { cursor?: string };
     }>(`${BASE_URL}/helix/clips`, {
       params: {
-        broadcaster_id: BROADCAST_ACCOUNT_ID,
+        broadcaster_id: getBroadcasterAccountId(),
         first: 100,
         ...(thisWeek ? {
           started_at: week.toISOString(),
@@ -120,7 +122,7 @@ export const createClip = async (
     const response = await axios.post<{
       data: { id: string, edit_url: string }[];
     }>(`${BASE_URL}/helix/clips`, {
-      broadcaster_id: BROADCAST_ACCOUNT_ID,
+      broadcaster_id: getBroadcasterAccountId(),
       has_delay: !!withDelay,
     }, {
       headers: {
@@ -157,4 +159,22 @@ export const createClip = async (
     logger.error('Error generating clip');
     throw new Error('Error generating clip');
   }
+};
+
+export const createClipForCommand = async (): Promise<Clip> => {
+  const token = await getBotTokens({ avoidLogin: true });
+  if (!token?.access_token) throw new Error('The bot access token is unavailable.');
+
+  const clip = await createClip(
+    token.access_token,
+    false,
+    async () => {
+      const newToken = await refreshBotTokens(token.refresh_token);
+      return createClip(newToken.access_token);
+    },
+  );
+  if (!clip?.url || !clip.embed_url) {
+    throw new Error('Twitch did not return complete clip information.');
+  }
+  return clip;
 };

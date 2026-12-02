@@ -1,5 +1,3 @@
-import { DEFAULT_VALORANT_TAG, DEFAULT_VALORANT_USERNAME } from '../services/valorant';
-
 export const KEY_DELIMITER = '__';
 export const STRING_PARAM = '__PARAM__';
 
@@ -10,18 +8,12 @@ export const COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}COMMANDS${KEY_DELIMITER}`;
 export const MOD_COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}MOD_COMMANDS${KEY_DELIMITER}`;
 export const VIP_COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}VIP_COMMANDS${KEY_DELIMITER}`;
 
-export const VALORANT_RANK_RESPONSE_KEY = `${KEY_DELIMITER}VALORANT_RANK${KEY_DELIMITER}`;
-export const VALORANT_LAST_RANKED_RESPONSE_KEY = `${KEY_DELIMITER}VALORANT_LAST_RANKED${KEY_DELIMITER}`;
-export const JOKES_KEY = `${KEY_DELIMITER}JOKES${KEY_DELIMITER}`;
 export const PLAYERS_KEY = `${KEY_DELIMITER}PLAYERS${KEY_DELIMITER}`;
 
 export const RESPONSES_KEYS = [
-  VALORANT_RANK_RESPONSE_KEY,
-  VALORANT_LAST_RANKED_RESPONSE_KEY,
   COMMANDS_RESPONSE_KEY,
   MOD_COMMANDS_RESPONSE_KEY,
   VIP_COMMANDS_RESPONSE_KEY,
-  JOKES_KEY,
   PLAYERS_KEY,
 ];
 
@@ -30,10 +22,14 @@ export const COMMAND_DELIMITER = '/';
 export const START_STREAM_KEY = '!online';
 export const VIP_KEY = '!vip';
 export const ADD_COMMAND_KEY = '!addcommand';
+export const ADD_EVENT_KEY = '!addevent';
+export const REMOVE_EVENT_KEY = '!removeevent';
 export const REMOVE_COMMAND_KEY = '!removecommand';
-export const ADD_DEFAULT_VALUE_KEY = '!adddefaultvalue';
+export const ADD_COMMAND_DESCRIPTION_KEY = '!addcommanddescription';
+export const ADD_COMMAND_DEFAULT_VALUE_KEY = '!addcommanddefaultvalue';
 export const REMOVE_DEFAULT_VALUE_KEY = '!removedefaultvalue';
 export const HELP_COMMAND = '!help';
+export const SHOW_COMMAND_SYNTAX_KEY = '!showcommandsintax';
 export const COMMANDS_KEY = '!comandos';
 export const MOD_COMMANDS_KEY = '!comandosmod';
 export const VIP_COMMANDS_KEY = '!comandosvip';
@@ -46,10 +42,6 @@ export const VALORANT_ELO_KEY = '!elo';
 export const VALORANT_RANK_ALIAS_2_KEY = '!valorantrango';
 export const VALORANT_KEY = '!valorant';
 export const VALORANT_ID_ALIAS_KEY = '!id';
-export const LAST_RANKED_KEY = '!ultimarankedvalo';
-export const LAST_RANKED_2_KEY = '!ultimaranked';
-export const LAST_RANKED_ALIAS_KEY = '!ultimarankedvalorant';
-export const LAST_GAME_KEY = '!ultimapartida';
 export const FRIDGE_KEY = '!heladera';
 export const AI_EXTERNAL_INFORMATION_ON_KEY = '!infoexternaon';
 export const AI_EXTERNAL_INFORMATION_OFF_KEY = '!infoexternaoff';
@@ -58,8 +50,11 @@ export const BROADCASTER_MESSAGES_CONFIG = [
   START_STREAM_KEY,
   VIP_KEY,
   ADD_COMMAND_KEY,
+  ADD_EVENT_KEY,
+  REMOVE_EVENT_KEY,
   REMOVE_COMMAND_KEY,
-  ADD_DEFAULT_VALUE_KEY,
+  ADD_COMMAND_DESCRIPTION_KEY,
+  ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_DEFAULT_VALUE_KEY,
   AI_EXTERNAL_INFORMATION_ON_KEY,
   AI_EXTERNAL_INFORMATION_OFF_KEY,
@@ -100,36 +95,22 @@ export const LOTTERY_RESUME_COMMAND = '!sorteoon';
 
 export const USERS_ACTIONS_CONFIG = [
   HELP_COMMAND,
+  SHOW_COMMAND_SYNTAX_KEY,
   COMMANDS_KEY,
   MOD_COMMANDS_KEY,
   VIP_COMMANDS_KEY,
   PLAYERS_LIST_KEY,
   PLAYERS_LIST_ALIAS_KEY,
-  JOKE_KEY,
-  JOKE_ALIAS_KEY,
-  CREATE_CLIP_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
   LEAVE_PLAYERS_QUEUE_KEY,
   LOTTERY_COMMAND,
   LOTTERY_STATUS_COMMAND,
   LOTTERY_LIST_COMMAND,
-  VALORANT_RANK_KEY,
-  VALORANT_RANK_ALIAS_KEY,
-  VALORANT_ELO_KEY,
-  VALORANT_RANK_ALIAS_2_KEY,
-  VALORANT_KEY,
-  VALORANT_ID_ALIAS_KEY,
-  LAST_RANKED_KEY,
-  LAST_RANKED_ALIAS_KEY,
-  LAST_GAME_KEY,
-  LAST_RANKED_2_KEY,
 ];
 
 export const VIP_ACTIONS_CONFIG = [
   TTS_KEY,
-  VALORANT_RANDOM_AGENT_KEY,
-  FRIDGE_KEY,
 ];
 
 export const MODS_ACTIONS_CONFIG = [
@@ -138,8 +119,6 @@ export const MODS_ACTIONS_CONFIG = [
   TTS_KEY,
   FULL_TTS_ON_KEY,
   FULL_TTS_OFF_KEY,
-  MOST_POPULAR_CLIP_KEY,
-  VALORANT_RANDOM_AGENT_KEY,
   MOVE_PLAYER_FROM_QUEUE_KEY,
   DELETE_PLAYER_FROM_QUEUE_KEY,
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
@@ -152,8 +131,6 @@ export const MODS_ACTIONS_CONFIG = [
   LOTTERY_PAUSE_COMMAND,
   LOTTERY_RESUME_COMMAND,
 ];
-
-export const GAME_SYMBOL = '🎮';
 
 export const NEW_FOLLOWER_MESSAGE = `🎉 ¡Mil Gracias @${STRING_PARAM}1, por la buena onda y el follow! 🙌✨ ¡Bienvenido/a a la comunidad! 🎮🚀 ¡Se vienen cosas piolas!`;
 
@@ -193,14 +170,7 @@ export const FULL_TTS_ENABLED_MESSAGE = 'Modo TTS completo activo para la IA. La
 export const FULL_TTS_DISABLED_MESSAGE = 'Modo TTS completo desactivado para la IA. Volvió al TTS normal.';
 export const AI_EXTERNAL_INFORMATION_ENABLED_MESSAGE = 'Información externa de la IA activada.';
 export const AI_EXTERNAL_INFORMATION_DISABLED_MESSAGE = 'Información externa de la IA desactivada. La IA usará comandos y conversación breve.';
-export const FRIDGE_JOKE_MESSAGE = `¿Cuál es la diferencia entre ${STRING_PARAM} y una heladera? Que la heladera no se queja cuando le sacás la carne.`;
-export const FRIDGE_JOKE_ERROR_MESSAGE = 'Necesito un nombre o nick para el chiste. Ejemplo: !heladera @bazinga6701';
-export const VALORANT_USER_NOT_FOUND_MESSAGE = `No encontré al usuario ${STRING_PARAM}. Revisá que exista y que el tag sea válido.`;
-export const VALORANT_INVALID_TAG_MESSAGE = `Tag inválido. Usá solo el valor que va después del #, con hasta 5 caracteres alfanuméricos, por ejemplo: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG}.`;
-export const VALORANT_LOOKUP_ERROR_MESSAGE = `No pude consultar el valor de ${STRING_PARAM}. Probá con otro usuario o tag.`;
-
 export const CLIP_ACTION_ERROR = 'Error con el clip';
-export const PROCESSING_CLIP_ERROR = '⏳ Estamos procesando el clip, bancanos un toque...';
 export const CLIP_ACTION_SUCCESS = `🎥 ¡Acá tenés el clip! 👉 ${STRING_PARAM}`;
 export const CLIP_ACTION_SUCCESS_EDIT_AVAILABLE = `🎥 ¡Acá tenés el clip! 👉 ${STRING_PARAM}1 | 📝 Editá el clip acá: ${STRING_PARAM}2`;
 

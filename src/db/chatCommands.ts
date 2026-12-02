@@ -1,7 +1,6 @@
-import fs from 'fs';
-import path from 'path';
 import db from './index';
 import { ensureUser as ensureTwitchUser } from './users';
+import { loadSeedCommands } from './seeds/chatCommandData';
 import {
   BOT_MESSAGES_CONFIG,
   BROADCASTER_MESSAGES_CONFIG,
@@ -9,22 +8,30 @@ import {
   USERS_ACTIONS_CONFIG,
   VIP_ACTIONS_CONFIG,
 } from '../configuration/chat';
-import logger from '../utils/logger';
-import { UserRole, USER_ROLE_ACCESS_CONFIG } from '../actions/userRoles';
+import { UserRole } from '../actions/userRoles';
+import {
+  getAllowedViewerRoles,
+  getBuiltinCommandRoleGroups,
+  getCommandPermissionRoleId,
+  initializeCommandPermissions,
+  isCommandPermissionRole,
+  parseCommandPermissionRole,
+} from './commandPermissions';
 import {
   ChatCommandEndpoint,
-  parseStoredChatCommandEndpoint,
+  getChatCommandEndpointPositionalArgumentNames,
+  parseChatCommandEndpointValue,
   validateChatCommandEndpoint,
-} from '../services/chatCommandEndpoints';
+} from '../services/chatCommandExecutor';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
-import { GAMES } from '../configuration/games';
-import { sanitizeTags, sanitizeTitle } from '../services/twitch/channel';
 
 export const CHAT_COMMAND_DEFAULT_RESULT_FIELD = '$result';
+export const CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD = '$arguments';
+export const CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP = 'void_arguments';
 const DEFAULT_VALUE_RESULT_FIELD = CHAT_COMMAND_DEFAULT_RESULT_FIELD;
+const DEFAULT_ARGUMENTS_FIELD = CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD;
 
-export type ChatCommandKind = 'text' | 'endpoint';
 export type ChatCommand = {
   id: number;
   userId: number;
@@ -33,12 +40,12 @@ export type ChatCommand = {
   aliases: string[];
   value: string;
   description: string;
-  kind: ChatCommandKind;
   requiredRole: UserRole;
   isSubcommand: boolean;
 };
 export type ChatCommandDefaultValues = {
   result?: string;
+  arguments?: Record<string, string | string[]>;
   body: Record<string, string | string[]>;
 };
 
@@ -50,25 +57,15 @@ type AliasRow = {
   username: string;
   value: string;
   description: string;
-  kind: ChatCommandKind;
-  required_role: UserRole;
+  required_role: string | null;
   is_subcommand: number;
-};
-
-type SeedCommand = {
-  aliases: string[];
-  value: string | ChatCommandEndpoint;
-  description: string;
-  kind?: ChatCommandKind;
-  requiredRole?: UserRole;
-  isSubcommand?: boolean;
-  replaceExisting?: boolean;
 };
 
 export class ChatCommandError extends Error {}
 
 const commandByUserAndAlias = new Map<string, ChatCommand>();
 let initialization: Promise<void> | undefined;
+let permissionInitialization: Promise<void> | undefined;
 let mutationQueue = Promise.resolve();
 
 const reservedAliases = new Set([
@@ -79,7 +76,7 @@ const reservedAliases = new Set([
   ...BROADCASTER_MESSAGES_CONFIG,
 ].map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
 
-const getConfiguredOwner = () => {
+export const getConfiguredChatCommandOwner = () => {
   const twitchId = process.env.BROADCAST_ACCOUNT_ID?.trim() || '';
   const username = normalizeTwitchUsername(process.env.BROADCAST_USERNAME || '') || '';
   if (!twitchId || !username) {
@@ -124,68 +121,38 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
   });
 });
 
-const ensureSchema = async (): Promise<boolean> => {
-  await run(`
-    CREATE TABLE IF NOT EXISTS "user" (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      twitch_id TEXT NOT NULL UNIQUE,
-      username TEXT NOT NULL COLLATE NOCASE UNIQUE
-    )
-  `);
-  await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_value (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      value TEXT NOT NULL,
-      description TEXT NOT NULL,
-      kind TEXT NOT NULL DEFAULT 'text',
-      required_role TEXT NOT NULL DEFAULT 'BASIC',
-      is_subcommand INTEGER NOT NULL DEFAULT 0
-    )
-  `);
-  const commandValueColumns = await all<{ name: string }>('PRAGMA table_info(chat_command_value)');
-  const isSubcommandColumnMissing = !commandValueColumns.some(({ name }) => name === 'is_subcommand');
-  if (!commandValueColumns.some(({ name }) => name === 'kind')) {
-    await run("ALTER TABLE chat_command_value ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
+const getBuiltinCommandPermissionSeeds = (): Array<{ alias: string; requiredRole: UserRole }> => {
+  const permissions = new Map<string, UserRole>();
+  const commandGroups: Record<string, string[]> = {
+    vip: VIP_ACTIONS_CONFIG,
+    moderators: MODS_ACTIONS_CONFIG,
+    bot: BOT_MESSAGES_CONFIG,
+    broadcaster: BROADCASTER_MESSAGES_CONFIG,
+    users: USERS_ACTIONS_CONFIG,
+  };
+  for (const { group, requiredRole } of getBuiltinCommandRoleGroups()) {
+    const aliases = commandGroups[group];
+    if (!aliases) throw new Error(`Unknown built-in command group "${group}".`);
+    for (const alias of aliases) {
+      const normalizedAlias = alias.trim().toLowerCase().replace(/^!/, '');
+      if (!permissions.has(normalizedAlias)) permissions.set(normalizedAlias, requiredRole);
+    }
   }
-  if (!commandValueColumns.some(({ name }) => name === 'required_role')) {
-    await run("ALTER TABLE chat_command_value ADD COLUMN required_role TEXT NOT NULL DEFAULT 'BASIC'");
-  }
-  if (isSubcommandColumnMissing) {
-    await run('ALTER TABLE chat_command_value ADD COLUMN is_subcommand INTEGER NOT NULL DEFAULT 0');
-  }
-  await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_alias (
-      user_id INTEGER NOT NULL,
-      alias TEXT NOT NULL,
-      chat_command_value_id INTEGER NOT NULL,
-      CHECK (alias = lower(alias) AND length(alias) > 0 AND alias NOT GLOB '*[^a-z0-9]*'),
-      PRIMARY KEY (user_id, alias),
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
-      FOREIGN KEY (chat_command_value_id) REFERENCES chat_command_value(id) ON DELETE CASCADE
-    )
-  `);
-  await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_alias_exclusion (
-      user_id INTEGER NOT NULL,
-      alias TEXT NOT NULL,
-      CHECK (alias = lower(alias) AND length(alias) > 0 AND alias NOT GLOB '*[^a-z0-9]*'),
-      PRIMARY KEY (user_id, alias),
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
-    )
-  `);
-  await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_default_value (
-      chat_command_value_id INTEGER NOT NULL,
-      lookup_value TEXT NOT NULL,
-      target_field TEXT NOT NULL,
-      values_json TEXT NOT NULL,
-      PRIMARY KEY (chat_command_value_id, lookup_value, target_field),
-      FOREIGN KEY (chat_command_value_id) REFERENCES chat_command_value(id) ON DELETE CASCADE
-    )
-  `);
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_alias_value ON chat_command_alias(chat_command_value_id)');
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
-  return isSubcommandColumnMissing;
+  return [...permissions].map(([alias, requiredRole]) => ({ alias, requiredRole }));
+};
+
+export const initializeChatCommandPermissions = (): Promise<void> => {
+  permissionInitialization ||= (async () => {
+    await run('BEGIN IMMEDIATE');
+    try {
+      await initializeCommandPermissions(getBuiltinCommandPermissionSeeds());
+      await run('COMMIT');
+    } catch (error) {
+      await run('ROLLBACK');
+      throw error;
+    }
+  })();
+  return permissionInitialization;
 };
 
 const ensureUser = async (twitchId: string, username: string): Promise<number> => (
@@ -199,227 +166,44 @@ const getUserId = async (twitchId: string): Promise<number> => {
 };
 
 const ensureConfiguredOwner = async (): Promise<void> => {
-  const { twitchId, username } = getConfiguredOwner();
+  const { twitchId, username } = getConfiguredChatCommandOwner();
   await ensureUser(twitchId, username);
 };
 
-const loadSeedCommands = (): SeedCommand[] => {
-  const seedPath = path.resolve(__dirname, '../../data/chat-commands.json');
-  const parsed: unknown = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
-  if (!Array.isArray(parsed)) throw new Error('Chat command seed file must contain an array.');
-
-  return parsed.map((entry: unknown) => {
-    if (!entry || typeof entry !== 'object') throw new Error('Invalid chat command in seed file.');
-    const command = entry as Partial<SeedCommand>;
-    if (
-      !Array.isArray(command.aliases)
-      || command.aliases.some((alias) => typeof alias !== 'string')
-      || (typeof command.value !== 'string' && (!command.value || typeof command.value !== 'object'))
-      || typeof command.description !== 'string'
-      || !command.description.trim()
-    ) {
-      throw new Error('Seeded chat commands require aliases, a value, and a description.');
-    }
-    const kind = command.kind || 'text';
-    const requiredRole = command.requiredRole || UserRole.BASIC;
-    const isSubcommand = command.isSubcommand || false;
-    if (kind !== 'text' && kind !== 'endpoint') {
-      throw new Error(`Unsupported seeded chat command kind "${kind}".`);
-    }
-    if (!Object.values(UserRole).includes(requiredRole)) {
-      throw new Error(`Unsupported permission "${requiredRole}" in chat command seed.`);
-    }
-    if (typeof isSubcommand !== 'boolean') {
-      throw new Error('Seeded chat command subcommand flags must be booleans.');
-    }
-    if (kind === 'text' && (typeof command.value !== 'string' || !command.value.trim())) {
-      throw new Error('Text chat commands require a non-empty string value.');
-    }
-    if (kind === 'endpoint') {
-      if (typeof command.value === 'string') throw new Error('Endpoint chat commands require an endpoint object.');
-      validateChatCommandEndpoint(command.value);
-    }
-
-    return {
-      aliases: command.aliases.map(normalizeAlias),
-      value: command.value,
-      description: command.description,
-      kind,
-      requiredRole,
-      isSubcommand,
-      replaceExisting: command.replaceExisting,
-    };
-  });
-};
-
-const isLegacyCategoryCommand = (kind: ChatCommandKind, value: string): boolean => {
-  if (kind !== 'endpoint') return false;
-  const endpoint = parseStoredChatCommandEndpoint(value);
-  const body = endpoint.body as Record<string, unknown> | undefined;
-  return endpoint.method === 'PATCH'
-    && endpoint.url === 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}'
-    && endpoint.headers.Authorization === 'Bearer {TWITCH_USER_ACCESS_TOKEN}'
-    && endpoint.headers['Client-Id'] === '{TWITCH_USER_CLIENT_ID}'
-    && body?.broadcaster_language === 'es'
-    && body.game_id === '{game}'
-    && body.title === '{title}'
-    && body.tags === '{tags}'
-    && endpoint.response === 'Categoría, título y tags actualizados.'
-    && endpoint.error === 'No se pudo actualizar la categoría: ENDPOINT_ERROR.status';
-};
-
-const seedCommandsForOwner = async (migrateSubcommandSeeds: boolean): Promise<void> => {
-  const { twitchId } = getConfiguredOwner();
-  const userId = await getUserId(twitchId);
-  for (const command of loadSeedCommands()) {
-    const placeholders = command.aliases.map(() => '?').join(', ');
-    const excludedAliases = await all<{ alias: string }>(`
-      SELECT alias FROM chat_command_alias_exclusion
-      WHERE user_id = ? AND alias IN (${placeholders})
-    `, [userId, ...command.aliases]);
-    const excluded = new Set(excludedAliases.map(({ alias }) => alias));
-    const seedAliases = command.aliases.filter((alias) => !excluded.has(alias));
-    if (seedAliases.length === 0) continue;
-
-    const seedPlaceholders = seedAliases.map(() => '?').join(', ');
-    const existing = await all<{
-      alias: string;
-      chat_command_value_id: number;
-      value: string;
-      kind: ChatCommandKind;
-    }>(`
-      SELECT aliases.alias, aliases.chat_command_value_id, values_table.value, values_table.kind
-      FROM chat_command_alias AS aliases
-      JOIN chat_command_value AS values_table
-        ON values_table.id = aliases.chat_command_value_id
-      WHERE aliases.user_id = ? AND aliases.alias IN (${seedPlaceholders})
-    `, [userId, ...seedAliases]);
-
-    if (existing.length === 0) {
-      const value = typeof command.value === 'string' ? command.value : JSON.stringify(command.value);
-      const { lastID } = await run(
-        'INSERT INTO chat_command_value (value, description, kind, required_role, is_subcommand) VALUES (?, ?, ?, ?, ?)',
-        [value, command.description, command.kind, command.requiredRole, Number(command.isSubcommand)],
-      );
-      for (const alias of seedAliases) {
-        await run(
-          'INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (?, ?, ?)',
-          [userId, alias, lastID],
-        );
-      }
-      continue;
-    }
-
-    const valueIds = new Set(existing.map(({ chat_command_value_id }) => chat_command_value_id));
-    if (valueIds.size !== 1) {
-      logger.warn(`Skipping conflicting seeded command aliases: ${command.aliases.join(', ')}`);
-      continue;
-    }
-
-    const valueId = existing[0].chat_command_value_id;
-    if (
-      migrateSubcommandSeeds
-      && command.replaceExisting
-      && existing.every(({ kind, value }) => isLegacyCategoryCommand(kind, value))
-    ) {
-      const value = typeof command.value === 'string' ? command.value : JSON.stringify(command.value);
-      await run(`
-        UPDATE chat_command_value
-        SET value = ?, description = ?, kind = ?, required_role = ?, is_subcommand = ?
-        WHERE id = ?
-      `, [
-        value,
-        command.description,
-        command.kind,
-        command.requiredRole,
-        Number(command.isSubcommand),
-        valueId,
-      ]);
-    }
-    for (const alias of seedAliases) {
-      if (!existing.some((entry) => entry.alias === alias)) {
-        await run(
-          'INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (?, ?, ?)',
-          [userId, alias, valueId],
-        );
-      }
-    }
-  }
-};
-
-const normalizeDefaultText = (value: string): string => sanitizeChatMessageText(value)
+export const sanitizeChatCommandDefaultText = (value: string): string => sanitizeChatMessageText(value)
   .replace(/\s+/g, ' ')
-  .trim()
-  .toLowerCase();
+  .trim();
 
-const seedDefaultValuesForOwner = async (): Promise<void> => {
-  const { twitchId } = getConfiguredOwner();
-  const userId = await getUserId(twitchId);
-  const aliases = await all<{ alias: string; chat_command_value_id: number }>(`
-    SELECT alias, chat_command_value_id
-    FROM chat_command_alias
-    WHERE user_id = ? AND alias IN ('categoria', 'game', 'gameid')
-  `, [userId]);
-  const commandValueIds = new Map(aliases.map(({ alias, chat_command_value_id }) => [alias, chat_command_value_id]));
-  const categoryCommandId = commandValueIds.get('categoria') || commandValueIds.get('game');
-  const gameIdCommandId = commandValueIds.get('gameid');
-  if (!categoryCommandId && !gameIdCommandId) return;
+export const normalizeChatCommandDefaultLookup = (value: string): string =>
+  sanitizeChatCommandDefaultText(value).toLowerCase();
 
-  for (const [gameKey, game] of Object.entries(GAMES)) {
-    const lookupValues = new Set([normalizeDefaultText(gameKey), normalizeDefaultText(game.title)]);
-    const categoryValues = {
-      game_id: normalizeDefaultText(game.gameId),
-      title: normalizeDefaultText(sanitizeTitle(game.title)),
-      tags: sanitizeTags(game.tags).map(normalizeDefaultText),
-    };
-    for (const lookupValue of lookupValues) {
-      if (!lookupValue) continue;
-      if (categoryCommandId) {
-        await run(`
-          INSERT OR IGNORE INTO chat_command_default_value
-            (chat_command_value_id, lookup_value, target_field, values_json)
-          VALUES (?, ?, 'game_id', ?)
-        `, [categoryCommandId, lookupValue, JSON.stringify(categoryValues)]);
-      }
-      if (gameIdCommandId) {
-        await run(`
-          INSERT OR IGNORE INTO chat_command_default_value
-            (chat_command_value_id, lookup_value, target_field, values_json)
-          VALUES (?, ?, ?, ?)
-        `, [
-          gameIdCommandId,
-          lookupValue,
-          DEFAULT_VALUE_RESULT_FIELD,
-          JSON.stringify({ [DEFAULT_VALUE_RESULT_FIELD]: normalizeDefaultText(game.gameId) }),
-        ]);
-      }
-    }
-  }
-};
-
-const refreshCommandCache = async (): Promise<void> => {
+export const refreshChatCommandCache = async (): Promise<void> => {
   const rows = await all<AliasRow>(`
     SELECT aliases.user_id, users.twitch_id, users.username, aliases.alias,
       aliases.chat_command_value_id AS command_value_id,
-      values_table.value, values_table.description, values_table.kind,
-      values_table.required_role, values_table.is_subcommand
+      values_table.value, values_table.description,
+      permission_role.role_key AS required_role, values_table.is_subcommand
     FROM chat_command_alias AS aliases
     JOIN chat_command_value AS values_table
       ON values_table.id = aliases.chat_command_value_id
+    LEFT JOIN chat_permission_role AS permission_role
+      ON permission_role.id = values_table.required_role_id
     JOIN "user" AS users ON users.id = aliases.user_id
     ORDER BY aliases.alias
   `);
   const commandsById = new Map<string, ChatCommand>();
 
   for (const row of rows) {
+    const requiredRole = row.required_role
+      ? parseCommandPermissionRole(row.required_role)
+      : undefined;
     if (
-      (row.kind !== 'text' && row.kind !== 'endpoint')
-      || !Object.values(UserRole).includes(row.required_role)
+      !requiredRole
       || (row.is_subcommand !== 0 && row.is_subcommand !== 1)
     ) {
-      throw new Error(`Chat command ${row.command_value_id} has invalid type or permission metadata.`);
+      throw new Error(`Chat command ${row.command_value_id} has invalid permission metadata.`);
     }
-    if (row.kind === 'endpoint') parseStoredChatCommandEndpoint(row.value);
+    parseChatCommandEndpointValue(row.value);
     if (reservedAliases.has(row.alias)) continue;
     const key = `${row.twitch_id}:${row.command_value_id}`;
     const command = commandsById.get(key) || {
@@ -430,8 +214,7 @@ const refreshCommandCache = async (): Promise<void> => {
       aliases: [],
       value: row.value,
       description: row.description,
-      kind: row.kind,
-      requiredRole: row.required_role,
+      requiredRole,
       isSubcommand: row.is_subcommand === 1,
     };
     command.aliases.push(row.alias);
@@ -444,23 +227,21 @@ const refreshCommandCache = async (): Promise<void> => {
   }
 };
 
-const initialize = async (): Promise<void> => {
+const initializeRuntime = async (): Promise<void> => {
+  await initializeChatCommandPermissions();
   await run('BEGIN IMMEDIATE');
   try {
-    const migrateSubcommandSeeds = await ensureSchema();
     await ensureConfiguredOwner();
-    await seedCommandsForOwner(migrateSubcommandSeeds);
-    await seedDefaultValuesForOwner();
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');
     throw error;
   }
-  await refreshCommandCache();
+  await refreshChatCommandCache();
 };
 
-export const initializeChatCommands = (): Promise<void> => {
-  initialization ||= initialize();
+export const initializeChatCommandRuntime = (): Promise<void> => {
+  initialization ||= initializeRuntime();
   return initialization;
 };
 
@@ -472,8 +253,12 @@ export const getChatCommand = (twitchId: string, alias: string): ChatCommand | u
 };
 
 const normalizeDefaultTargetField = (rawTargetField: string): string => {
-  const targetField = normalizeDefaultText(rawTargetField);
-  if (targetField !== DEFAULT_VALUE_RESULT_FIELD && !/^[a-z][a-z0-9_]*$/.test(targetField)) {
+  const targetField = normalizeChatCommandDefaultLookup(rawTargetField);
+  if (
+    targetField !== DEFAULT_VALUE_RESULT_FIELD
+    && targetField !== DEFAULT_ARGUMENTS_FIELD
+    && !/^[a-z][a-z0-9_]*$/.test(targetField)
+  ) {
     throw new ChatCommandError('El campo del valor predeterminado no es válido.');
   }
   return targetField;
@@ -487,29 +272,28 @@ const normalizeDefaultValues = (
     if (field === DEFAULT_VALUE_RESULT_FIELD) {
       throw new ChatCommandError('El campo de respuesta interna está reservado.');
     }
-    const normalizeValue = (value: string, field: string): string => {
+    const normalizeValue = (value: unknown): string => {
       if (typeof value !== 'string') {
         throw new ChatCommandError('Los valores predeterminados deben ser texto.');
       }
-      const sanitized = field === 'title' ? sanitizeTitle(value) : normalizeDefaultText(value);
-      const normalized = normalizeDefaultText(sanitized);
+      const sanitized = sanitizeChatMessageText(value).trim();
+      const normalized = sanitizeChatCommandDefaultText(sanitized);
       if (!normalized || normalized.length > 500) {
         throw new ChatCommandError('Los valores predeterminados deben contener entre 1 y 500 caracteres.');
       }
-      if (field === 'game_id' && !/^\d{1,20}$/.test(normalized)) {
-        throw new ChatCommandError('El valor predeterminado para "game_id" debe ser un ID de categoría de Twitch.');
-      }
       return normalized;
     };
-    let value: string | string[];
-    if (field === 'tags') {
-      const tags = sanitizeTags(Array.isArray(rawValue) ? rawValue : [rawValue]);
-      value = tags.map((tag) => normalizeValue(tag, field));
-    } else if (Array.isArray(rawValue)) {
-      value = rawValue.map((item) => normalizeValue(item, field));
-    } else {
-      value = normalizeValue(rawValue, field);
+    const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
+    if (rawValues.some((value) => typeof value !== 'string')) {
+      throw new ChatCommandError('Los valores predeterminados deben ser texto.');
     }
+    const sanitizedInput = rawValues.map((value) => sanitizeChatMessageText(value).trim());
+    if (sanitizedInput.some((value) => !value)) {
+      throw new ChatCommandError('Los valores predeterminados deben contener entre 1 y 500 caracteres.');
+    }
+    const value = Array.isArray(rawValue)
+      ? sanitizedInput.map(normalizeValue)
+      : normalizeValue(sanitizedInput[0]);
     if (Array.isArray(value) && value.length === 0) {
       throw new ChatCommandError('Los arrays de valores predeterminados no pueden estar vacíos.');
     }
@@ -532,7 +316,8 @@ export const addChatCommandDefaultValue = (
   const command = getChatCommand(twitchId, rawAlias);
   if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
   const targetField = normalizeDefaultTargetField(rawTargetField);
-  const lookupValue = normalizeDefaultText(rawLookupValue);
+  const endpoint = parseChatCommandEndpointValue(command.value);
+  const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
   if (!lookupValue || lookupValue.length > 500) {
     throw new ChatCommandError('La clave de búsqueda debe contener entre 1 y 500 caracteres.');
   }
@@ -542,11 +327,29 @@ export const addChatCommandDefaultValue = (
     if (typeof result !== 'string') {
       throw new ChatCommandError('Los comandos de un solo parámetro requieren un único valor de respuesta.');
     }
-    const normalizedResult = normalizeDefaultText(result);
+    const normalizedResult = sanitizeChatCommandDefaultText(result);
     if (!normalizedResult || normalizedResult.length > 500) {
       throw new ChatCommandError('La respuesta predeterminada debe contener entre 1 y 500 caracteres.');
     }
     values = { [DEFAULT_VALUE_RESULT_FIELD]: normalizedResult };
+  } else if (targetField === DEFAULT_ARGUMENTS_FIELD) {
+    if (!endpoint || lookupValue !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
+      throw new ChatCommandError('Los valores VOID_ARGUMENTS requieren un comando endpoint.');
+    }
+    const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
+    const requiredArguments = getChatCommandEndpointPositionalArgumentNames(endpoint)
+      .filter((name) => !optionalArguments.has(name));
+    const normalizedValues = normalizeDefaultValues(rawValues);
+    if (
+      requiredArguments.length === 0
+      || requiredArguments.length !== Object.keys(normalizedValues).length
+      || requiredArguments.some((name) => (
+        typeof normalizedValues[name] !== 'string'
+      ))
+    ) {
+      throw new ChatCommandError('VOID_ARGUMENTS debe incluir un valor para cada argumento obligatorio, en el orden del endpoint.');
+    }
+    values = Object.fromEntries(requiredArguments.map((name) => [name, normalizedValues[name]]));
   } else {
     values = normalizeDefaultValues(rawValues);
   }
@@ -567,7 +370,7 @@ export const getChatCommandDefaultValues = async (
   if (!initialization) throw new Error('Chat commands have not been initialized.');
   await initialization;
 
-  const lookupValue = normalizeDefaultText(rawLookupValue);
+  const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
   if (!lookupValue) return undefined;
   const rows = await all<{ target_field: string; values_json: string }>(`
     SELECT target_field, values_json
@@ -595,6 +398,16 @@ export const getChatCommandDefaultValues = async (
         throw new Error(`Chat command ${commandValueId} has an invalid default response.`);
       }
       defaults.result = result;
+      continue;
+    }
+    if (row.target_field === DEFAULT_ARGUMENTS_FIELD) {
+      defaults.arguments = {};
+      for (const [field, value] of Object.entries(values)) {
+        if (typeof value !== 'string') {
+          throw new Error(`Chat command ${commandValueId} has an invalid argument default for "${field}".`);
+        }
+        defaults.arguments[field] = value;
+      }
       continue;
     }
     for (const [field, value] of Object.entries(values)) {
@@ -629,7 +442,7 @@ export const removeChatCommandDefaultValue = (
     params.push(normalizeDefaultTargetField(rawTargetField));
   }
   if (rawLookupValue !== undefined) {
-    const lookupValue = normalizeDefaultText(rawLookupValue);
+    const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
     if (!lookupValue) throw new ChatCommandError('La clave de búsqueda no es válida.');
     conditions.push('lookup_value = ?');
     params.push(lookupValue);
@@ -648,7 +461,7 @@ export const getChatCommandAliases = (twitchId: string, viewerRole?: UserRole): 
         .filter((command) => (
           command.twitchId === twitchId
           && !command.isSubcommand
-          && (!viewerRole || USER_ROLE_ACCESS_CONFIG[command.requiredRole].includes(viewerRole))
+          && (!viewerRole || getAllowedViewerRoles(command.requiredRole).has(viewerRole))
         ))
         .map((command) => [command.id, command]),
     ).values()]
@@ -675,8 +488,7 @@ export const addChatCommand = (
   username: string,
   rawAliases: string[],
   value: string | ChatCommandEndpoint,
-  description: string,
-  kind: ChatCommandKind = 'text',
+  description = '',
   requiredRole: UserRole = UserRole.BASIC,
   isSubcommand = false,
 ): Promise<ChatCommand> => withMutationLock(async () => {
@@ -686,30 +498,23 @@ export const addChatCommand = (
   const aliases = rawAliases.map(normalizeAlias);
   const normalizedUsername = normalizeTwitchUsername(username);
   if (!normalizedUsername) throw new ChatCommandError('El nombre de usuario de Twitch no es válido.');
-  if (kind !== 'text' && kind !== 'endpoint') {
-    throw new ChatCommandError('El tipo de comando no es válido.');
-  }
-  if (!Object.values(UserRole).includes(requiredRole)) {
+  if (!isCommandPermissionRole(requiredRole)) {
     throw new ChatCommandError('El permiso de ejecución no es válido.');
   }
+  const requiredRoleId = getCommandPermissionRoleId(requiredRole);
   if (typeof isSubcommand !== 'boolean') {
     throw new ChatCommandError('La marca de subcomando no es válida.');
   }
-  if (kind === 'endpoint') {
-    if (typeof value === 'string') throw new ChatCommandError('La definición del endpoint no es válida.');
-    validateChatCommandEndpoint(value);
-  } else if (typeof value !== 'string') {
-    throw new ChatCommandError('La respuesta de texto no es válida.');
-  }
-  const normalizedValue = typeof value === 'string'
-    ? sanitizeChatMessageText(value).trim()
-    : JSON.stringify(value);
+  const endpoint = typeof value === 'string' ? parseChatCommandEndpointValue(value) : value;
+  if (endpoint) validateChatCommandEndpoint(endpoint);
+  const normalizedValue = endpoint
+    ? JSON.stringify(endpoint)
+    : typeof value === 'string' ? sanitizeChatMessageText(value).trim() : '';
   const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
   if (aliases.length === 0 || new Set(aliases).size !== aliases.length) {
     throw new ChatCommandError('Proporcioná alias de comando únicos.');
   }
   if (!normalizedValue) throw new ChatCommandError('El texto de respuesta no puede estar vacío.');
-  if (!normalizedDescription) throw new ChatCommandError('La descripción no puede estar vacía.');
 
   const reservedAlias = aliases.find((alias) => reservedAliases.has(alias));
   if (reservedAlias) throw new ChatCommandError(`${reservedAlias} está reservado para un comando integrado.`);
@@ -728,8 +533,10 @@ export const addChatCommand = (
       );
     }
     const { lastID } = await run(
-      'INSERT INTO chat_command_value (value, description, kind, required_role, is_subcommand) VALUES (?, ?, ?, ?, ?)',
-      [normalizedValue, normalizedDescription, kind, requiredRole, Number(isSubcommand)],
+      `INSERT INTO chat_command_value
+        (value, description, required_role, required_role_id, is_subcommand)
+      VALUES (?, ?, ?, ?, ?)`,
+      [normalizedValue, normalizedDescription, requiredRole.toLowerCase(), requiredRoleId, Number(isSubcommand)],
     );
     for (const alias of aliases) {
       await run(
@@ -746,7 +553,6 @@ export const addChatCommand = (
       aliases,
       value: normalizedValue,
       description: normalizedDescription,
-      kind,
       requiredRole,
       isSubcommand,
     };
@@ -756,6 +562,27 @@ export const addChatCommand = (
   }
 
   aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(twitchId, alias), command));
+  return command;
+});
+
+export const updateChatCommandDescription = (
+  twitchId: string,
+  rawAlias: string,
+  description: string,
+): Promise<ChatCommand> => withMutationLock(async () => {
+  if (!initialization) throw new Error('Chat commands have not been initialized.');
+  await initialization;
+
+  const command = getChatCommand(twitchId, rawAlias);
+  if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
+  const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
+  if (!normalizedDescription) throw new ChatCommandError('La descripción no puede estar vacía.');
+
+  await run('UPDATE chat_command_value SET description = ? WHERE id = ?', [
+    normalizedDescription,
+    command.id,
+  ]);
+  command.description = normalizedDescription;
   return command;
 });
 
@@ -823,4 +650,4 @@ export const removeChatCommand = (
   }
 });
 
-export const getConfiguredChatCommandOwnerTwitchId = (): string => getConfiguredOwner().twitchId;
+export const getConfiguredChatCommandOwnerTwitchId = (): string => getConfiguredChatCommandOwner().twitchId;

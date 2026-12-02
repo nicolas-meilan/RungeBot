@@ -3,7 +3,6 @@ import logger from './utils/logger';
 import { BASE_URL } from './configuration/constants';
 import { getBroadcastTokens, getBotTokens } from './services/twitch/auth';
 
-const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
 const CLIENT_ID = process.env.CLIENT_ID || '';
 
 class Stream {
@@ -21,9 +20,11 @@ class Stream {
     logger.info('Validating stream status...');
 
     try {
+      const broadcasterAccountId = process.env.BROADCAST_ACCOUNT_ID?.trim();
+      if (!broadcasterAccountId) throw new Error('The broadcaster account ID is unavailable.');
       const response = await axios.get<{
         data: { started_at: string }[];
-      }>(`${BASE_URL}/helix/streams?user_id=${BROADCAST_ACCOUNT_ID}`, {
+      }>(`${BASE_URL}/helix/streams?user_id=${broadcasterAccountId}`, {
         headers: {
           'Client-ID': CLIENT_ID,
           'Authorization': `Bearer ${tokens.access_token}`,
@@ -43,7 +44,7 @@ class Stream {
     try {
       await getBroadcastTokens();
       await getBotTokens();
-      Stream.shared.fetchStreamOnline();
+      await Stream.shared.fetchStreamOnline();
     } catch {/* empty */}
   }
 }

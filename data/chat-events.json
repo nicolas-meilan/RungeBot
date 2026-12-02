@@ -1,0 +1,50 @@
+[
+  {
+    "sourceType": "eventsub",
+    "eventKey": "onfollow",
+    "action": "!onfollow {DATA}",
+    "description": "cuando alguien sigue el canal"
+  },
+  {
+    "sourceType": "eventsub",
+    "eventKey": "onsub",
+    "action": "!onsub {DATA}",
+    "description": "cuando alguien se suscribe"
+  },
+  {
+    "sourceType": "eventsub",
+    "eventKey": "ongift",
+    "action": "!ongift {DATA}",
+    "description": "cuando regalan suscripciones"
+  },
+  {
+    "sourceType": "eventsub",
+    "eventKey": "onraid",
+    "action": "!onraid {DATA}",
+    "description": "cuando llega una raid"
+  },
+  {
+    "sourceType": "eventsub",
+    "eventKey": "onbits",
+    "action": "!onbits {DATA}",
+    "description": "cuando alguien envía bits"
+  },
+  {
+    "sourceType": "powerup",
+    "eventKey": "🔥 el clip más épico en pantalla 🎥👑",
+    "action": "!topclip {DATA}",
+    "description": "mostrar el clip más popular del canal como Power Up"
+  },
+  {
+    "sourceType": "powerup",
+    "eventKey": "¡creá un clip épico! 🎬",
+    "action": "!clip {DATA}",
+    "description": "crear un clip como Power Up"
+  },
+  {
+    "sourceType": "powerup",
+    "eventKey": "⚡ agente random: ¡a romperla con todo! 💣",
+    "action": "!agenterandom {DATA}",
+    "description": "elegir un agente aleatorio como Power Up"
+  }
+]

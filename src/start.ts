@@ -15,6 +15,9 @@ const start = async (): Promise<void> => {
   const { initializeDatabase } = await import('./db/schema');
   await initializeDatabase();
 
+  const { initializeChatCommandPermissions } = await import('./db/chatCommands');
+  await initializeChatCommandPermissions();
+
   const { initializeBroadcastSession } = await import('./services/twitch/auth');
   await initializeBroadcastSession();
 
