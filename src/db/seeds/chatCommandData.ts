@@ -57,7 +57,11 @@ export const loadSeedCommands = (): SeedCommand[] => {
       throw new Error('Seeded command definitions must be text or a URL request object.');
     }
     const value = endpoint || command.value;
-    if (typeof value === 'string' && !value.trim()) {
+    if (
+      typeof value === 'string'
+      && !value.trim()
+      && !command.aliases.some((alias) => alias.trim().toLowerCase().replace(/^!/, '') === 'tts')
+    ) {
       throw new Error('Seeded text commands require a non-empty value.');
     }
 

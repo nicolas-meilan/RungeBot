@@ -27,13 +27,16 @@ export type ChatCommandEndpointResult = {
   error?: unknown;
 };
 export type ChatCommandEndpointObserver = (result: ChatCommandEndpointResult) => void;
-export type ChatCommandReferenceKind = 'alias' | 'command' | 'subcommand';
 export type ChatCommandReferenceResolver = (
   alias: string,
   argumentsByName: ChatCommandEndpointArguments,
-  referenceKind: ChatCommandReferenceKind,
   forwardAllArguments?: boolean,
 ) => Promise<string>;
+export type TemplateCommandResolver = (
+  alias: string,
+  rawArguments: string,
+  renderValue: (template: string) => Promise<string>,
+) => Promise<unknown>;
 
 export const splitTopLevelCommandSections = (value: string): string[] => {
   const sections: string[] = [];
@@ -91,12 +94,13 @@ const MAX_TEMPLATE_DEPTH = 10;
 const MAX_TEMPLATE_OPERATIONS = 200;
 const DEFAULT_ENDPOINT_ERROR = 'Ocurrió un error al ejecutar el endpoint.';
 const RESERVED_TEMPLATE_VARIABLES = new Set([
-  'USERNAME',
-  'DISPLAY_NAME',
+  'USER',
   'VALUE',
   'ENDPOINT_RESPONSE',
   'ENDPOINT_ERROR',
   'ENDPOINT_ARGUMENT',
+  'LIST',
+  'TIMESTAMP',
 ]);
 const DISALLOWED_HEADER_NAMES = new Set([
   'connection',
@@ -285,15 +289,20 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
     if (parsed.next !== value.length) throw new Error('Endpoint directive has trailing text after a quoted value.');
     return sanitizeText(parsed.value);
   }
+  if (/^\{\s*command\s*=\s*\(/i.test(value)) {
+    if (!parseAliasReference(value)) {
+      throw new Error('Use {command=(!alias ...)} for endpoint command references.');
+    }
+    return value;
+  }
   if (
     value.startsWith('{')
     && value.endsWith('}')
+    && findClosingDelimiter(value, 0, '{', '}') === value.length - 1
     && (
       /^\{[a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)*\}$/i.test(value)
-      || (value.startsWith('{')
-        && value.endsWith('}')
-        && findChatCommandVariableReferences(value).length === 1)
-      || /^\{(?:math|random|if|truncate)\s*=/i.test(value)
+      || findChatCommandVariableReferences(value).length === 1
+      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist)\s*=/i.test(value)
     )
   ) return value;
   if (value.startsWith('{')) return parseDirectiveObject(value, field);
@@ -377,7 +386,7 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
   typeof value === 'string'
   && value.length === 1
   && !/[A-Za-z0-9\s]/.test(value)
-  && !['/', ',', '=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
+  && ![',', '=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
 );
 
 export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void => {
@@ -416,12 +425,11 @@ export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void
     throw new Error('Endpoint argument separator must be one punctuation character.');
   }
   const argumentNames = getEndpointArgumentNames(endpoint);
-  const optionalArgumentNames = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
   if (
     endpoint.argumentSeparator !== undefined
-    && [...argumentNames].filter((name) => !optionalArgumentNames.has(name)).length < 2
+    && argumentNames.size < 2
   ) {
-    throw new Error('Endpoint argument separators require at least two required arguments.');
+    throw new Error('Endpoint argument separators require at least two positional arguments.');
   }
   validateEndpointUrl(endpoint.url);
   const requestDefinition = JSON.stringify({
@@ -472,36 +480,16 @@ export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void
       value.forEach(validateCommandReferences);
       return;
     }
-    if (typeof value === 'string') return;
-    if (!value || typeof value !== 'object') return;
-    const record = value as Record<string, unknown>;
-    const referenceKey = '$subcommand' in record
-      ? '$subcommand'
-      : '$command' in record ? '$command' : undefined;
-    if (referenceKey) {
-      const keys = Object.keys(record);
-      if (
-        keys.length !== 2
-        || !keys.includes('arguments')
-        || typeof record[referenceKey] !== 'string'
-        || !/^![a-z0-9]+$/i.test(record[referenceKey] as string)
-        || !record.arguments
-        || typeof record.arguments !== 'object'
-        || Array.isArray(record.arguments)
-        || Object.keys(record.arguments).length === 0
-      ) {
-        throw new Error('Endpoint command references require an alias and named arguments.');
-      }
-      for (const [name, argument] of Object.entries(record.arguments)) {
-        if (
-          !/^[a-z][a-z0-9_]*$/i.test(name)
-          || (typeof argument !== 'string'
-            && (!Array.isArray(argument) || argument.some((item) => typeof item !== 'string')))
-        ) {
-          throw new Error('Endpoint command arguments must be named strings or string arrays.');
-        }
+    if (typeof value === 'string') {
+      if (/^\{\s*command\s*=/i.test(value.trim()) && !parseAliasReference(value)) {
+        throw new Error('Use {command=(!alias ...)} for endpoint command references.');
       }
       return;
+    }
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if ('$command' in record || '$subcommand' in record) {
+      throw new Error('Use {command=(!alias ...)} for endpoint command references.');
     }
     Object.values(record).forEach(validateCommandReferences);
   };
@@ -625,10 +613,9 @@ export const parseEndpointArguments = (
   if (
     argumentSeparator
     && positionalArgumentNames?.length
-    && sections.length === 1
-    && !sections[0].match(/^([a-z][a-z0-9_]*)\s*=/i)
+    && !value.match(/^\s*([a-z][a-z0-9_]*)\s*=/i)
   ) {
-    const positionalValues = sections[0].split(argumentSeparator);
+    const positionalValues = value.split(argumentSeparator);
     if (positionalValues.length > positionalArgumentNames.length) {
       throw new Error('Endpoint received too many positional arguments.');
     }
@@ -723,15 +710,52 @@ const parseAliasReference = (
 ): {
   alias: string;
   argumentsByName?: Record<string, string>;
+  rawArguments?: string;
 } | undefined => {
-  const match = value.trim().match(
-    /^(![a-z0-9]+)(?:\s+(?:([a-z][a-z0-9_]*)=)?\{([a-z][a-z0-9_]*)\})?$/i,
-  );
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined;
+  try {
+    if (findClosingDelimiter(trimmed, 0, '{', '}') !== trimmed.length - 1) return undefined;
+  } catch {
+    return undefined;
+  }
+  const inner = trimmed.slice(1, -1).trim();
+  const prefixMatch = inner.match(/^command\s*=\s*\(/i);
+  if (!prefixMatch) return undefined;
+  try {
+    if (findClosingDelimiter(inner, prefixMatch[0].length - 1, '(', ')') !== inner.length - 1) {
+      return undefined;
+    }
+  } catch {
+    return undefined;
+  }
+  const commandBody = inner.slice(prefixMatch[0].length, -1).trim();
+  const match = commandBody.match(/^(![a-z0-9]+)(?:\s+([\s\S]+))?$/i);
   if (!match) return undefined;
-  if (!match[3]) return { alias: match[1] };
+  const alias = match[1];
+  if (!match[2]) return { alias };
+  const rawArguments = match[2].trim();
+  let args: string[];
+  try {
+    args = splitTopLevelCommandSections(rawArguments);
+  } catch {
+    return { alias, rawArguments };
+  }
+  const argumentsByName: Record<string, string> = {};
+  for (const argument of args) {
+    const named = argument.match(/^([a-z][a-z0-9_]*)\s*=\s*([\s\S]+)$/i);
+    const placeholder = argument.match(/^\{([a-z][a-z0-9_]*)\}$/i);
+    if (named) {
+      argumentsByName[named[1]] = named[2].trim();
+    } else if (placeholder) {
+      argumentsByName[placeholder[1]] = argument;
+    } else {
+      return { alias, rawArguments };
+    }
+  }
   return {
-    alias: match[1],
-    argumentsByName: { [match[2] || match[3]]: match[3] },
+    alias,
+    argumentsByName,
   };
 };
 
@@ -811,6 +835,12 @@ const resolveTemplateVariable = (path: string, context: Record<string, unknown>)
     if (segment === '__proto__' || segment === 'prototype' || segment === 'constructor') return undefined;
     if (Array.isArray(current) && /^\d+$/.test(segment)) {
       current = current[Number(segment)];
+    } else if (Array.isArray(current)) {
+      current = current.map((item) => (
+        item && typeof item === 'object' && Object.prototype.hasOwnProperty.call(item, segment)
+          ? (item as Record<string, unknown>)[segment] ?? 'void'
+          : 'void'
+      ));
     } else if (current && typeof current === 'object'
       && Object.prototype.hasOwnProperty.call(current, segment)) {
       current = (current as Record<string, unknown>)[segment];
@@ -849,54 +879,116 @@ const findComparison = (source: string): { index: number; operator: string } | u
   return undefined;
 };
 
-const evaluateCommandExpression = (
+const evaluateCommandExpression = async (
   rawExpression: string,
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): unknown => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown> => {
   consumeTemplateOperation(state, depth);
   const expression = rawExpression.trim();
   if (!expression) return '';
 
-  const functionMatch = expression.match(/^(math|random|if|join|split|truncate)\s*=\s*\(([\s\S]*)\)$/i);
-  if (functionMatch) {
-    const [, functionName, body] = functionMatch;
-    const normalizedFunctionName = functionName.toLowerCase();
-    if (normalizedFunctionName === 'join' || normalizedFunctionName === 'split') {
+  const functionPrefixMatch = expression.match(
+    /^(math|random|if|join|separator|split|truncate|sortlist|command)\s*=\s*\(/i,
+  );
+  if (
+    functionPrefixMatch
+    && findClosingDelimiter(expression, functionPrefixMatch[0].length - 1, '(', ')') === expression.length - 1
+  ) {
+    const normalizedFunctionName = functionPrefixMatch[1].toLowerCase();
+    const body = expression.slice(functionPrefixMatch[0].length, -1);
+    if (normalizedFunctionName === 'command') {
+      if (!resolveTemplateCommand) {
+        throw new Error('Command references are not available in this context.');
+      }
+      const match = body.trim().match(/^!([a-z0-9]+)(?:\s+([\s\S]*))?$/i);
+      if (!match) {
+        throw new Error('Command references must use {command=(!alias ...)} syntax.');
+      }
+      const alias = `!${match[1].toLowerCase()}`;
+      const rawArguments = match[2]?.trim() || '';
+      return resolveTemplateCommand(
+        alias,
+        rawArguments,
+        (templateText) => renderTemplateInternal(
+          templateText,
+          context,
+          state,
+          depth + 1,
+          resolveTemplateCommand,
+        ),
+      );
+    }
+    if (normalizedFunctionName === 'join' || normalizedFunctionName === 'separator' || normalizedFunctionName === 'split') {
       const parameters = splitTopLevelValues(body);
       if (parameters.length !== 2) {
         throw new Error(`${normalizedFunctionName} expressions require a value and a separator.`);
       }
-      const value = evaluateCommandExpression(parameters[0], context, state, depth + 1);
-      const separator = evaluateCommandExpression(parameters[1], context, state, depth + 1);
+      const value = await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand);
+      const separator = await evaluateCommandExpression(parameters[1], context, state, depth + 1, resolveTemplateCommand);
       if (typeof separator !== 'string' || separator.length === 0) {
         throw new Error(`${normalizedFunctionName} expressions require a non-empty string separator.`);
       }
-      if (normalizedFunctionName === 'join') {
+      if (normalizedFunctionName === 'join' || normalizedFunctionName === 'separator') {
         return Array.isArray(value) ? value.map(String).join(separator) : String(value ?? '');
       }
       return String(value ?? '').split(separator);
+    }
+    if (normalizedFunctionName === 'sortlist') {
+      const parameters = splitTopLevelValues(body);
+      if (parameters.length < 4 || parameters.length > 5) {
+        throw new Error('sortlist requires values, sort property, separator, direction, and optional text or number type.');
+      }
+      const values = await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand);
+      const sortKeys = await evaluateCommandExpression(parameters[1], context, state, depth + 1, resolveTemplateCommand);
+      const separator = await evaluateCommandExpression(parameters[2], context, state, depth + 1, resolveTemplateCommand);
+      const readOption = (input: string): string => {
+        const trimmed = input.trim();
+        const quoted = trimmed.match(/^(['"])([\s\S]*)\1$/);
+        return (quoted ? quoted[2] : trimmed).toLowerCase();
+      };
+      const direction = readOption(parameters[3]);
+      const sortType = parameters[4] ? readOption(parameters[4]) : 'text';
+      if (!Array.isArray(values) || !Array.isArray(sortKeys) || values.length !== sortKeys.length) {
+        throw new Error('sortlist values and sort property must be arrays of equal length.');
+      }
+      if (typeof separator !== 'string' || !separator) throw new Error('sortlist requires a non-empty separator.');
+      if (!['asc', 'desc'].includes(direction)) throw new Error('sortlist direction must be asc or desc.');
+      if (!['text', 'number'].includes(sortType)) throw new Error('sortlist type must be text or number.');
+      const indexed = values.map((value, index) => ({ value, key: sortKeys[index], index }));
+      indexed.sort((left, right) => {
+        const leftMissing = left.key === 'void' || left.key === null || left.key === undefined || (sortType === 'number' && !Number.isFinite(Number(left.key)));
+        const rightMissing = right.key === 'void' || right.key === null || right.key === undefined || (sortType === 'number' && !Number.isFinite(Number(right.key)));
+        if (leftMissing !== rightMissing) return leftMissing ? 1 : -1;
+        let compared = sortType === 'number'
+          ? Number(left.key) - Number(right.key)
+          : String(left.key ?? '').localeCompare(String(right.key ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+        if (direction === 'desc') compared *= -1;
+        return compared || left.index - right.index;
+      });
+      return indexed.map(({ value }) => value).join(separator);
     }
     if (normalizedFunctionName === 'truncate') {
       const parameters = splitTopLevelCommandSections(body);
       if (parameters.length !== 2) {
         throw new Error('truncate requires a string and a character limit separated by /.');
       }
-      const value = evaluateCommandExpression(parameters[0], context, state, depth + 1);
-      const limit = parseNumberExpressionValue(parameters[1], context, state, depth + 1);
+      const value = await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand);
+      const limit = await parseNumberExpressionValue(parameters[1], context, state, depth + 1, resolveTemplateCommand);
       if (typeof value !== 'string' || !Number.isSafeInteger(limit) || limit < 0) {
         throw new Error('truncate requires a string and a non-negative integer character limit.');
       }
       return [...value].slice(0, limit).join('');
     }
     if (normalizedFunctionName === 'math') {
-      return evaluateMathExpression(body, context, state, depth + 1);
+      return evaluateMathExpression(body, context, state, depth + 1, resolveTemplateCommand);
     }
     if (normalizedFunctionName === 'random') {
-      return evaluateRandomExpression(body, context, state, depth + 1);
+      return evaluateRandomExpression(body, context, state, depth + 1, resolveTemplateCommand);
     }
-    return evaluateIfExpression(body, context, state, depth + 1);
+    return evaluateIfExpression(body, context, state, depth + 1, resolveTemplateCommand);
   }
 
   if (expression.startsWith('{') && expression.endsWith('}')) {
@@ -907,8 +999,12 @@ const evaluateCommandExpression = (
         context,
         state,
         depth + 1,
+        resolveTemplateCommand,
       );
     }
+  }
+  if (/^\s*"(?:\\.|[^"\\])*"\s*:/.test(expression)) {
+    return `{${await renderTemplateInternal(expression, context, state, depth + 1, resolveTemplateCommand)}}`;
   }
   const quoted = expression.match(/^(['"])([\s\S]*)\1$/);
   if (quoted) {
@@ -917,6 +1013,7 @@ const evaluateCommandExpression = (
       context,
       state,
       depth + 1,
+      resolveTemplateCommand,
     );
   }
   if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(expression)) return Number(expression);
@@ -925,16 +1022,17 @@ const evaluateCommandExpression = (
   if (/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(expression)) {
     return resolveTemplateVariable(expression, context) ?? '';
   }
-  return renderTemplateInternal(expression, context, state, depth + 1);
+  return renderTemplateInternal(expression, context, state, depth + 1, resolveTemplateCommand);
 };
 
-const parseNumberExpressionValue = (
+const parseNumberExpressionValue = async (
   source: string,
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): number => {
-  const value = evaluateCommandExpression(source, context, state, depth + 1);
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<number> => {
+  const value = await evaluateCommandExpression(source, context, state, depth + 1, resolveTemplateCommand);
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error('Math and random expressions require finite numeric values.');
   }
@@ -949,12 +1047,13 @@ class MathExpressionParser {
     private readonly context: Record<string, unknown>,
     private readonly state: TemplateEvaluationState,
     private readonly depth: number,
+    private readonly resolveTemplateCommand?: TemplateCommandResolver,
   ) {
     if (source.length > MAX_TEMPLATE_LENGTH) throw new Error('Math expression is too long.');
   }
 
-  parse(): number {
-    const result = this.parseExpression();
+  async parse(): Promise<number> {
+    const result = await this.parseExpression();
     this.skipWhitespace();
     if (this.index !== this.source.length || !Number.isFinite(result)) {
       throw new Error('Math expression is invalid or does not produce a finite number.');
@@ -962,44 +1061,44 @@ class MathExpressionParser {
     return result;
   }
 
-  private parseExpression(): number {
-    let result = this.parseTerm();
+  private async parseExpression(): Promise<number> {
+    let result = await this.parseTerm();
     while (true) {
       this.skipWhitespace();
       const operator = this.source[this.index];
       if (operator !== '+' && operator !== '-') return result;
       this.index += 1;
       consumeTemplateOperation(this.state, this.depth);
-      const right = this.parseTerm();
+      const right = await this.parseTerm();
       result = operator === '+' ? result + right : result - right;
     }
   }
 
-  private parseTerm(): number {
-    let result = this.parseFactor();
+  private async parseTerm(): Promise<number> {
+    let result = await this.parseFactor();
     while (true) {
       this.skipWhitespace();
       const operator = this.source[this.index];
       if (operator !== '*' && operator !== '/') return result;
       this.index += 1;
       consumeTemplateOperation(this.state, this.depth);
-      const right = this.parseFactor();
+      const right = await this.parseFactor();
       if (operator === '/' && right === 0) throw new Error('Math expression cannot divide by zero.');
       result = operator === '*' ? result * right : result / right;
     }
   }
 
-  private parseFactor(): number {
+  private async parseFactor(): Promise<number> {
     this.skipWhitespace();
     const character = this.source[this.index];
     if (character === '+' || character === '-') {
       this.index += 1;
-      const operand = this.parseFactor();
+      const operand = await this.parseFactor();
       return character === '-' ? -operand : operand;
     }
     if (character === '(') {
       this.index += 1;
-      const result = this.parseExpression();
+      const result = await this.parseExpression();
       this.skipWhitespace();
       if (this.source[this.index] !== ')') throw new Error('Math expression contains an unclosed parenthesis.');
       this.index += 1;
@@ -1009,7 +1108,13 @@ class MathExpressionParser {
       const closingIndex = findClosingDelimiter(this.source, this.index, '{', '}');
       const expression = this.source.slice(this.index, closingIndex + 1);
       this.index = closingIndex + 1;
-      return parseNumberExpressionValue(expression, this.context, this.state, this.depth + 1);
+      return parseNumberExpressionValue(
+        expression,
+        this.context,
+        this.state,
+        this.depth + 1,
+        this.resolveTemplateCommand,
+      );
     }
     const numberMatch = this.source.slice(this.index).match(/^(?:\d+\.?\d*|\.\d+)/);
     if (!numberMatch) throw new Error('Math expression contains an invalid value.');
@@ -1027,40 +1132,62 @@ const evaluateMathExpression = (
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): number => new MathExpressionParser(source, context, state, depth).parse();
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<number> => new MathExpressionParser(source, context, state, depth, resolveTemplateCommand).parse();
 
-const evaluateIfExpression = (
+const parseBooleanComparable = (value: unknown): boolean | undefined => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string' && /^(?:true|false)$/i.test(value.trim())) {
+    return value.trim().toLowerCase() === 'true';
+  }
+  return undefined;
+};
+
+const evaluateIfExpression = async (
   source: string,
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): unknown => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown> => {
   const sections = splitTopLevelCommandSections(source);
   if (sections.length !== 3) throw new Error('if requires a condition and true/false values separated by /.');
   const comparison = findComparison(sections[0]);
   if (!comparison) throw new Error('if conditions require a comparison operator.');
-  const left = evaluateCommandExpression(
+  const left = await evaluateCommandExpression(
     sections[0].slice(0, comparison.index),
     context,
     state,
     depth + 1,
+    resolveTemplateCommand,
   );
-  const right = evaluateCommandExpression(
+  const right = await evaluateCommandExpression(
     sections[0].slice(comparison.index + comparison.operator.length),
     context,
     state,
     depth + 1,
+    resolveTemplateCommand,
   );
   let order: number;
-  if (typeof left === 'number' && typeof right === 'number') {
+  const leftMissing = left === undefined || left === null || left === 'void';
+  const rightMissing = right === undefined || right === null || right === 'void';
+  const leftBoolean = parseBooleanComparable(left);
+  const rightBoolean = parseBooleanComparable(right);
+  if (leftMissing || rightMissing) {
+    order = leftMissing === rightMissing ? 0 : leftMissing ? -1 : 1;
+  } else if (typeof left === 'number' && typeof right === 'number') {
     order = left === right ? 0 : left < right ? -1 : 1;
   } else if (typeof left === 'string' && typeof right === 'string') {
     order = left.trim().toLocaleLowerCase('es').localeCompare(
       right.trim().toLocaleLowerCase('es'),
       'es',
     );
-  } else if (typeof left === 'boolean' && typeof right === 'boolean') {
-    order = left === right ? 0 : left ? 1 : -1;
+  } else if (
+    (typeof left === 'boolean' || typeof right === 'boolean')
+    && leftBoolean !== undefined
+    && rightBoolean !== undefined
+  ) {
+    order = leftBoolean === rightBoolean ? 0 : leftBoolean ? 1 : -1;
   } else {
     throw new Error('if comparisons require two numbers, strings, or booleans of the same type.');
   }
@@ -1072,19 +1199,26 @@ const evaluateIfExpression = (
     '>=': order >= 0,
     '<=': order <= 0,
   }[comparison.operator];
-  return evaluateCommandExpression(sections[isMatch ? 1 : 2], context, state, depth + 1);
+  return evaluateCommandExpression(
+    sections[isMatch ? 1 : 2],
+    context,
+    state,
+    depth + 1,
+    resolveTemplateCommand,
+  );
 };
 
-const evaluateRandomExpression = (
+const evaluateRandomExpression = async (
   source: string,
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): unknown => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown> => {
   const choices = splitTopLevelValues(source);
   if (choices.length === 2 && choices.every((choice) => !findTopLevelAssignment(choice))) {
-    const min = parseNumberExpressionValue(choices[0], context, state, depth + 1);
-    const max = parseNumberExpressionValue(choices[1], context, state, depth + 1);
+    const min = await parseNumberExpressionValue(choices[0], context, state, depth + 1, resolveTemplateCommand);
+    const max = await parseNumberExpressionValue(choices[1], context, state, depth + 1, resolveTemplateCommand);
     if (
       !Number.isSafeInteger(min)
       || !Number.isSafeInteger(max)
@@ -1099,21 +1233,23 @@ const evaluateRandomExpression = (
     throw new Error('Weighted random requires between two and twenty choices.');
   }
 
-  const weightedChoices = choices.map((choice, index) => {
+  const weightedChoices: Array<{ value: unknown; weight: number }> = [];
+  for (const [index, choice] of choices.entries()) {
     const colon = findTopLevelCharacter(choice, ':');
     if (index === choices.length - 1) {
       if (colon >= 0) throw new Error('The final weighted random choice receives the remaining probability.');
-      return {
-        value: evaluateCommandExpression(choice, context, state, depth + 1),
+      weightedChoices.push({
+        value: await evaluateCommandExpression(choice, context, state, depth + 1, resolveTemplateCommand),
         weight: 0,
-      };
+      });
+      continue;
     }
     if (colon < 0) throw new Error('Each weighted random choice except the last requires value:probability.');
-    const value = evaluateCommandExpression(choice.slice(0, colon), context, state, depth + 1);
-    const weight = parseNumberExpressionValue(choice.slice(colon + 1), context, state, depth + 1);
+    const value = await evaluateCommandExpression(choice.slice(0, colon), context, state, depth + 1, resolveTemplateCommand);
+    const weight = await parseNumberExpressionValue(choice.slice(colon + 1), context, state, depth + 1, resolveTemplateCommand);
     if (weight <= 0 || weight > 100) throw new Error('Random probabilities must be greater than 0 and at most 100.');
-    return { value, weight };
-  });
+    weightedChoices.push({ value, weight });
+  }
   const declaredWeight = weightedChoices.slice(0, -1).reduce((total, choice) => total + choice.weight, 0);
   if (declaredWeight >= 100) {
     throw new Error('The declared random probabilities must total less than 100 so the final choice has a chance.');
@@ -1149,12 +1285,13 @@ const findTopLevelCharacter = (source: string, soughtCharacter: string): number 
   return -1;
 };
 
-const renderTemplateInternal = (
+const renderTemplateInternal = async (
   template: string,
   context: Record<string, unknown>,
   state: TemplateEvaluationState,
   depth: number,
-): string => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<string> => {
   if (template.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
   let result = '';
   for (let index = 0; index < template.length; index += 1) {
@@ -1164,7 +1301,13 @@ const renderTemplateInternal = (
     }
     const closingIndex = findClosingDelimiter(template, index, '{', '}');
     const expression = template.slice(index + 1, closingIndex);
-    const value = evaluateCommandExpression(expression, context, state, depth + 1);
+    const value = await evaluateCommandExpression(
+      expression,
+      context,
+      state,
+      depth + 1,
+      resolveTemplateCommand,
+    );
     if (value !== undefined && value !== null) {
       result += Array.isArray(value) ? value.join(', ') : String(value);
     }
@@ -1173,20 +1316,27 @@ const renderTemplateInternal = (
   return result;
 };
 
-const evaluateTemplateValue = (
+const evaluateTemplateValue = async (
   template: string,
   context: Record<string, unknown>,
-): unknown => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown> => {
   const exactExpression = template.match(/^\{([\s\S]*)\}$/);
   const state: TemplateEvaluationState = { operations: 0 };
   if (exactExpression && findClosingDelimiter(template, 0, '{', '}') === template.length - 1) {
-    return evaluateCommandExpression(exactExpression[1], context, state, 0);
+    return evaluateCommandExpression(exactExpression[1], context, state, 0, resolveTemplateCommand);
   }
-  return renderTemplateInternal(template, context, state, 0);
+  return renderTemplateInternal(template, context, state, 0, resolveTemplateCommand);
 };
 
-const renderTemplate = (template: string, context: Record<string, unknown>): string => {
-  const rendered = sanitizeText(renderTemplateInternal(template, context, { operations: 0 }, 0))
+const renderTemplate = async (
+  template: string,
+  context: Record<string, unknown>,
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<string> => {
+  const rendered = sanitizeText(
+    await renderTemplateInternal(template, context, { operations: 0 }, 0, resolveTemplateCommand),
+  )
     .replace(/@{2,}/g, '@');
   const characters = [...rendered];
   return characters.length > MAX_CHAT_RESPONSE_LENGTH
@@ -1194,10 +1344,11 @@ const renderTemplate = (template: string, context: Record<string, unknown>): str
     : rendered;
 };
 
-const replaceUrlTemplates = (
+const replaceUrlTemplates = async (
   value: string,
   context: Record<string, unknown>,
-): string => {
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<string> => {
   const output: string[] = [];
   let textStart = 0;
   for (let index = 0; index < value.length; index += 1) {
@@ -1205,7 +1356,7 @@ const replaceUrlTemplates = (
     output.push(value.slice(textStart, index));
     const closingIndex = findClosingDelimiter(value, index, '{', '}');
     const expression = value.slice(index, closingIndex + 1);
-    const resolved = evaluateTemplateValue(expression, context);
+    const resolved = await evaluateTemplateValue(expression, context, resolveTemplateCommand);
     if (resolved === undefined || resolved === null) {
       throw new Error('Endpoint URL placeholders must resolve to a value.');
     }
@@ -1220,10 +1371,13 @@ const replaceUrlTemplates = (
   return output.join('');
 };
 
-const replaceHeaderTemplates = (
+const replaceHeaderTemplates = async (
   value: string,
   context: Record<string, unknown>,
-): string => sanitizeText(renderTemplateInternal(value, context, { operations: 0 }, 0));
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<string> => sanitizeText(
+  await renderTemplateInternal(value, context, { operations: 0 }, 0, resolveTemplateCommand),
+);
 
 const replaceBodyTemplates = async (
   value: unknown,
@@ -1235,6 +1389,7 @@ const replaceBodyTemplates = async (
   runtimeContext: Record<string, unknown>,
   resolveDefaultBodyValues: ((lookupValue: string) => Promise<Record<string, string | string[]> | undefined>) | undefined,
   resolvedBodyDefaults: Record<string, string | string[]>,
+  resolveTemplateCommand?: TemplateCommandResolver,
   fieldPath = '',
 ): Promise<unknown> => {
   if (Array.isArray(value)) {
@@ -1248,6 +1403,7 @@ const replaceBodyTemplates = async (
       runtimeContext,
       resolveDefaultBodyValues,
       resolvedBodyDefaults,
+      resolveTemplateCommand,
       fieldPath,
     )));
     if (items.some((item) => item === undefined)) {
@@ -1257,38 +1413,6 @@ const replaceBodyTemplates = async (
   }
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
-    const referenceKey = '$subcommand' in record
-      ? '$subcommand'
-      : '$command' in record ? '$command' : undefined;
-    if (referenceKey) {
-      if (!resolveCommandReference) throw new Error('Endpoint command references are not available in this context.');
-      const childArguments = Object.fromEntries(
-        Object.entries(record.arguments as Record<string, string | string[]>).map(([name, argument]) => {
-          const resolveArgument = (item: string): string => {
-            const exactPlaceholder = item.match(/^\{([A-Za-z][A-Za-z0-9_]*)\}$/);
-            if (exactPlaceholder) {
-              const resolved = argumentsByName[exactPlaceholder[1].toLowerCase()];
-              if (resolved === undefined) {
-                throw new Error(`Missing endpoint argument "${exactPlaceholder[1].toLowerCase()}".`);
-              }
-              if (Array.isArray(resolved)) {
-                throw new Error('Endpoint command arguments must resolve to scalar values.');
-              }
-              return resolved;
-            }
-            const sanitized = sanitizeText(item);
-            if (!sanitized) throw new Error('Endpoint command arguments cannot be empty.');
-            return sanitized;
-          };
-          return [name, Array.isArray(argument) ? argument.map(resolveArgument) : resolveArgument(argument)];
-        }),
-      ) as ChatCommandEndpointArguments;
-      const alias = record[referenceKey] as string;
-      const referenceKind: ChatCommandReferenceKind = referenceKey === '$subcommand' ? 'subcommand' : 'command';
-      const result = sanitizeText(await resolveCommandReference(alias, childArguments, referenceKind));
-      if (!result) throw new Error(`Command "${alias}" returned an empty value.`);
-      return result;
-    }
     const entries: Array<[string, unknown]> = [];
     for (const [key, child] of Object.entries(record)) {
       const path = fieldPath ? `${fieldPath}.${key}` : key;
@@ -1309,6 +1433,7 @@ const replaceBodyTemplates = async (
         runtimeContext,
         resolveDefaultBodyValues,
         resolvedBodyDefaults,
+        resolveTemplateCommand,
         path,
       );
       entries.push([key, resolvedChild]);
@@ -1322,24 +1447,50 @@ const replaceBodyTemplates = async (
     return value;
   }
 
+  const bodyContext = {
+    ...runtimeContext,
+    ...credentials,
+    ...argumentsByName,
+    ENDPOINT_ARGUMENT: argumentsByName,
+  };
   const aliasReference = parseAliasReference(value);
-  if (aliasReference) {
+  if (aliasReference?.rawArguments === undefined && aliasReference) {
     if (!resolveCommandReference) throw new Error('Endpoint command references are not available in this context.');
     const isArgumentForwarding = aliasReference.argumentsByName === undefined;
-    const childArguments = aliasReference.argumentsByName
-      ? Object.fromEntries(
-        Object.entries(aliasReference.argumentsByName).map(([name, template]) => {
-          const argumentName = template.toLowerCase();
-          const argument = argumentsByName[argumentName];
-          if (argument === undefined) throw new Error(`Missing endpoint argument "${argumentName}".`);
-          return [name, argument];
-        }),
-      ) as ChatCommandEndpointArguments
-      : argumentsByName;
+    let childArguments: ChatCommandEndpointArguments = argumentsByName;
+    if (aliasReference.argumentsByName) {
+      const resolvedEntries: Array<[string, string | string[]]> = [];
+      for (const [name, template] of Object.entries(aliasReference.argumentsByName)) {
+        const exactPlaceholder = template.match(/^\{([a-z][a-z0-9_]*)\}$/i);
+        const directArgument = exactPlaceholder
+          ? argumentsByName[exactPlaceholder[1].toLowerCase()]
+          : undefined;
+        if (directArgument !== undefined) {
+          resolvedEntries.push([name, directArgument]);
+          continue;
+        }
+        if (exactPlaceholder && !getChatCommandVariableDefinition(exactPlaceholder[1]) && !RESERVED_TEMPLATE_VARIABLES.has(exactPlaceholder[1].toUpperCase())) {
+          const runtimeValue = resolveTemplateVariable(exactPlaceholder[1], bodyContext);
+          if (runtimeValue === undefined) {
+            throw new Error(`Missing endpoint argument "${exactPlaceholder[1].toLowerCase()}".`);
+          }
+        }
+        const evaluated = await evaluateTemplateValue(template, bodyContext, resolveTemplateCommand);
+        if (evaluated === undefined || evaluated === null || evaluated === '') {
+          throw new Error(`Missing endpoint argument "${name.toLowerCase()}".`);
+        }
+        resolvedEntries.push([
+          name,
+          Array.isArray(evaluated)
+            ? evaluated.map((item) => sanitizeText(String(item)))
+            : sanitizeText(String(evaluated)),
+        ]);
+      }
+      childArguments = Object.fromEntries(resolvedEntries);
+    }
     const result = sanitizeText(await resolveCommandReference(
       aliasReference.alias,
       childArguments,
-      'alias',
       isArgumentForwarding,
     ));
     if (!result) throw new Error(`Command "${aliasReference.alias}" returned an empty value.`);
@@ -1355,11 +1506,7 @@ const replaceBodyTemplates = async (
     && optionalArguments.has(exactPlaceholder[1].toLowerCase())
   ) return undefined;
 
-  const resolvedValue = evaluateTemplateValue(value, {
-    ...runtimeContext,
-    ...credentials,
-    ENDPOINT_ARGUMENT: argumentsByName,
-  });
+  const resolvedValue = await evaluateTemplateValue(value, bodyContext, resolveTemplateCommand);
   if (resolvedValue === undefined || resolvedValue === null) return undefined;
   return resolvedValue;
 };
@@ -1443,11 +1590,11 @@ const setProjectedValue = (
   setProjectedValue(next, remaining, value);
 };
 
-export const getChatCommandEndpointTelemetryData = (
+export const getChatCommandEndpointTelemetryData = async (
   template: string,
   responseData: unknown,
   root: EndpointTemplateRoot = 'ENDPOINT_RESPONSE',
-): unknown => {
+): Promise<unknown> => {
   const safeData = sanitizeEndpointTelemetryValue(redactSecrets(responseData, {}));
   const serializedData = JSON.stringify(safeData);
   if (Buffer.byteLength(serializedData || '', 'utf8') <= MAX_WEBSOCKET_ENDPOINT_RESPONSE_LENGTH) {
@@ -1466,13 +1613,14 @@ export const getChatCommandEndpointTelemetryData = (
   }
   const selectedSize = Buffer.byteLength(JSON.stringify(selectedData), 'utf8');
   if (selectedSize <= MAX_WEBSOCKET_ENDPOINT_RESPONSE_LENGTH) return selectedData;
-  return { displayed: renderTemplate(template, { [root]: safeData }) };
+  return { displayed: await renderTemplate(template, { [root]: safeData }) };
 };
 
 export const renderChatCommandEndpointTemplate = (
   template: string,
   context: Record<string, unknown>,
-): string => renderTemplate(template, context);
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<string> => renderTemplate(template, context, resolveTemplateCommand);
 
 export const executeChatCommandEndpoint = async (
   endpoint: ChatCommandEndpoint,
@@ -1483,6 +1631,7 @@ export const executeChatCommandEndpoint = async (
   observeResult?: ChatCommandEndpointObserver,
   runtimeContext: Record<string, unknown> = {},
   resolveDefaultBodyValues?: (lookupValue: string) => Promise<Record<string, string | string[]> | undefined>,
+  resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<string> => {
   validateChatCommandEndpoint(endpoint);
   const allowedArguments = getChatCommandEndpointArgumentNames(endpoint);
@@ -1525,12 +1674,14 @@ export const executeChatCommandEndpoint = async (
     ...argumentsByName,
     ENDPOINT_ARGUMENT: argumentsByName,
   };
-  const requestUrl = replaceUrlTemplates(endpoint.url, templateContext);
+  const requestUrl = await replaceUrlTemplates(endpoint.url, templateContext, resolveTemplateCommand);
   const requestHeaders = Object.fromEntries(
-    Object.entries(endpoint.headers).map(([name, value]) => [
-      name,
-      replaceHeaderTemplates(value, templateContext),
-    ]),
+    await Promise.all(
+      Object.entries(endpoint.headers).map(async ([name, value]) => [
+        name,
+        await replaceHeaderTemplates(value, templateContext, resolveTemplateCommand),
+      ]),
+    ),
   );
   const requestBody = endpoint.body === undefined
     ? undefined
@@ -1544,6 +1695,7 @@ export const executeChatCommandEndpoint = async (
       runtimeContext,
       resolveDefaultBodyValues,
       {},
+      resolveTemplateCommand,
     ));
   if (
     requestBody !== undefined
@@ -1574,7 +1726,7 @@ export const executeChatCommandEndpoint = async (
       ...runtimeContext,
       ENDPOINT_ERROR: safeError,
       ENDPOINT_ARGUMENT: argumentsByName,
-    });
+    }, resolveTemplateCommand);
   }
 
   const responseData = redactSecrets(response.data, credentials);
@@ -1585,12 +1737,12 @@ export const executeChatCommandEndpoint = async (
       ...runtimeContext,
       ENDPOINT_ERROR: endpointError,
       ENDPOINT_ARGUMENT: argumentsByName,
-    });
+    }, resolveTemplateCommand);
   }
   observeResult?.({ response: responseData });
   return renderTemplate(endpoint.response, {
     ...runtimeContext,
     ENDPOINT_RESPONSE: responseData,
     ENDPOINT_ARGUMENT: argumentsByName,
-  });
+  }, resolveTemplateCommand);
 };

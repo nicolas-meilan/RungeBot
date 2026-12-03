@@ -184,6 +184,8 @@ erDiagram
     CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : viewer_role
     CHAT_PERMISSION_ROLE ||--o{ CHAT_BUILTIN_COMMAND_PERMISSION : required_by
     USER_ACCOUNT ||--o{ CHAT_EVENT : configures
+    USER_ACCOUNT ||--o{ CHAT_LIST : owns
+    CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
     USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
     USER_ACCOUNT ||--o{ VIP_STATUS : tracks
 
@@ -239,6 +241,18 @@ erDiagram
         string action
         string description
     }
+    CHAT_LIST {
+        int id PK
+        int user_id FK
+        string name
+        int created_at
+    }
+    CHAT_LIST_ITEM {
+        int id PK
+        int list_id FK
+        int position
+        string data_json
+    }
     OAUTH_TOKENS {
         int user_id PK
         string access_token
@@ -264,6 +278,24 @@ Command aliases are names attached to a command value. Defaults do not point to 
 
 The selected broadcaster can add a text or endpoint command. Options such as permission and `subcommand` go before the final, optional description. If omitted, add the description later with `!addcommanddescription`:
 
+Lists belong to the broadcaster's `user` profile. `chat_list` stores each normalized list name, its `is_available` boolean, and a reference to `user.id`; `(user_id, name)` is unique, so creating a normalized duplicate returns an error. Existing databases gain `is_available` with a startup schema migration; it defaults to `1`. `chat_list_item` stores ordered JSON objects and references `chat_list.id`; deleting a list or profile cascades to its items. Only list names and top-level item property names normalize whitespace to `_`; other JSON stored by the application is unchanged. Each item must be an object with scalar `key` and `value`; additional properties are optional. The players queue stores its adjusted queue timestamp as `order`.
+
+Create, empty, and remove lists with `!addlist`, `!cleanlist`, and `!removelist`. List configuration commands return `true` or `false`. Stored commands can call them inside a conditional, for example `{if=({command=(!cleanlist jugadores)} == true / Lista vaciada. / No se pudo vaciar la lista.)}`. `!liston` and `!listoff` persist availability; additions to an unavailable list fail. The state is exposed as `{LIST.jugadores.ison}`.
+
+```text
+!addlist jugadores del torneo
+!addlistitem jugadores_del_torneo / {"key":"rk","value":"Runge","puntos":12}
+!cleanlist jugadores_del_torneo
+!removelistitem jugadores_del_torneo / rk
+!removelist jugadores del torneo
+```
+
+In command templates, `{LIST.jugadores_del_torneo.value}` projects the `value` field from every entry. Missing optional properties render as `void`. `{separator=({LIST.jugadores.value}, " - ")}` joins arrays without sorting. `sortlist=(values, sort_property, separator, asc|desc, text|number)` sorts paired arrays by the property and joins the values. Direction and separator are required; type defaults to `text`. For example, `{sortlist=({LIST.jugadores.value}, {LIST.jugadores.puntos}, ", ", desc, number)}` sorts by numeric points; omit `number` to sort as text. `TIMESTAMP` is the server's current Unix timestamp in milliseconds when a stored command starts executing.
+
+The `jugadores` list is created by `yarn seedChatCommands <twitch-username>` and on first use if missing. `!jugadores` and `!lista` are seeded text commands that sort the stored `display` values by `order`. Queue operations (`!unirme`, `!unirse`, `!salir`, `!agregar`, `!borrar`, `!mover`, and `!limpiar`) update that same list. `!limpiar` is a seeded command that empties the entire queue, including the broadcaster entry. `!jugadoreson` and `!jugadoresoff` are seeded commands that invoke `!liston jugadores` and `!listoff jugadores`. Subscriber and VIP benefits are encoded by subtracting their configured minutes from `order`; mods use `order=0`, manual priority uses `order=-1`, and the broadcaster uses `order=-2`.
+
+`!unirme` checks follow status with the broadcaster's Twitch token, then records the chat tags for mod, VIP, and subscriber. The check uses the `user-id` already present in the chat message. `!userisfollower` is a seeded internal subcommand that checks the invoking user using `USER.id` and replies with `true` or `false`. List command references such as `{command=(!cleanlist jugadores)}` evaluate to `true` or `false`.
+
 ```text
 !addcommand !kick / Síganme también en Kick / permission=BASIC / Enlace del canal de Kick
 !addcommand !starvios / Síganme también en Starvios / permission=BASIC / Enlace del canal de Starvios
@@ -274,30 +306,30 @@ Use `/` between command sections and `,` between aliases or array values. The su
 
 Endpoint commands use `url=(HTTPS_URL METHOD ...)`: URL and method are positional, followed by optional `headers`, `body`, `optional`, `separator`, `response`, and `error` attributes. Write object fields as `{key=value,...}`; in a body, a bare field such as `title` is shorthand for `{title}`. Use `[...]` for literal arrays. Quote text values that contain spaces. Arguments supplied when invoking an endpoint command use `name=value` sections separated by `/`; comma-separated argument values become arrays. A single first argument may be positional when the endpoint has a primary input. `separator=#` splits one positional input into the endpoint's required argument order. No-argument defaults are stored in the database; the bootstrap definitions are in `data/chat-command-defaults.json`. `optional=title,tags` marks body fields that are omitted if not provided. String values are trimmed before the request. If a body is present, `Content-Type: application/json` is added unless explicitly supplied in `headers` (header names are matched case-insensitively). If `error` is omitted, the command uses a generic failure message. `response` and `error` templates use braced references such as `{ENDPOINT_RESPONSE.data.object1.value2}`, `{ENDPOINT_ERROR.status}`, and `{ENDPOINT_ARGUMENT.username}`. The same template expressions are available in text commands. Rendered command responses collapse consecutive `@` characters to one, so `@{VALUE}` does not produce `@@` when the supplied value starts with `@`.
 
-`STREAM_IS_ONLINE` is a runtime boolean available in command and event templates. A text command whose whole value is an `if` expression can invoke a hidden subcommand in the selected branch; for example, `!clip` checks `{STREAM_IS_ONLINE}`, invokes `!cliprequest` when true, and returns an offline message when false. The referenced subcommand runs with the same command data and must be allowed by the parent command's role.
+`STREAM_IS_ONLINE` is a runtime boolean available in command and event templates. A text command whose whole value is an `if` expression can invoke a command in the selected branch; for example, `!clip` checks `{STREAM_IS_ONLINE}`, runs `{command=(!cliprequest)}` when true, and returns an offline message when false. Command calls must use `{command=(...)}`; unwrapped `!alias` text is never executed. The called command receives the parent data and its result is inserted into the template.
 
-Variable names and their sources are declared in [`data/chat-command-variables.json`](./data/chat-command-variables.json); for example, `{TWITCH_USER_ACCESS_TOKEN}` resolves from the encrypted broadcaster-token store, while `{VALORANT_API_KEY}` resolves from its configured environment key. Add future variables there with an environment key or a supported runtime source; mark secrets as sensitive. Always use declared variables in braces, and never put secret values directly in command definitions. Endpoint requests require HTTPS, reject literal IPs and local hostnames, do not follow redirects, and have bounded time and response size. `USERNAME`, `DISPLAY_NAME`, and `VALUE` are available in templates. A custom command can also receive a JSON object as its argument, for example `!saludo {"user_name":"Runge","count":2}`; its fields are available under `DATA`, such as `{DATA.user_name}` and `{DATA.count}`. `math=(...)`, `random=(min,max)`, weighted `random=(value:weight,...,lastValue)`, and `if=(condition / trueValue / falseValue)` can be nested inside `{...}`. For example, `{math=(2 + 3 * 4)}` or `{if=({USERNAME} == "sebas" / "hola" / "buenas")}`. The last weighted random value receives the remaining probability to reach 100%. Text comparisons are trimmed and case-normalized; numbers compare numerically.
+Variable names and their sources are declared in [`data/chat-command-variables.json`](./data/chat-command-variables.json); for example, `{TWITCH_USER_ACCESS_TOKEN}` resolves from the encrypted broadcaster-token store, while `{VALORANT_API_KEY}` resolves from its configured environment key. Add future variables there with an environment key or a supported runtime source; mark secrets as sensitive. Always use declared variables in braces, and never put secret values directly in command definitions. Endpoint requests require HTTPS, reject literal IPs and local hostnames, do not follow redirects, and have bounded time and response size. `USER` and `VALUE` are available in chat templates. `USER` exposes `username`, `displayName`, `id`, `isMod`, `isVip`, and `isSub`; use `@{USER.username}` to mention the chatter, or `{USER.displayName}` to show their display name. A custom command can also receive a JSON object as its argument, for example `!saludo {"user_name":"Runge","count":2}`; its fields are available under `DATA`, such as `{DATA.user_name}` and `{DATA.count}`. `math=(...)`, `random=(min,max)`, weighted `random=(value:weight,...,lastValue)`, and `if=(condition / trueValue / falseValue)` can be nested inside `{...}`. For example, `{math=(2 + 3 * 4)}` or `{if=({USER.username} == "sebas" / "hola" / "buenas")}`. The last weighted random value receives the remaining probability to reach 100%. Text comparisons are trimmed and case-normalized; numbers compare numerically.
 
 The seeded Valorant rank aliases `!rangovalorant`, `!rango`, `!elo`, `!valorantrango`, `!valorant`, and `!id` share one endpoint. Invoke it as `!rango usuario#tag`; with no arguments, the seed supplies `rungekutta93#RK93`.
 
 The latest-match aliases `!ultimarankedvalo`, `!ultimarankedvalorant`, `!ultimaranked`, and `!ultimapartida` also share one endpoint and the same no-argument account default. The response shows the point change without saying whether the player won or lost.
 
-Subcommands are created with the normal `!addcommand` syntax and a `/ subcommand` option before the optional final description (or `/ subcommand=true`). They are persisted in the same table, but are excluded from help, command listings, AI command discovery, and direct chat execution. In endpoint request bodies, reference a stored command directly with `!alias {argument}`; for example, `game_id=!gameid {game}`. A bare `!alias` forwards matching input arguments. When argument names differ or multiple inputs are needed, use an explicit mapping such as `{"$command":"!command2","arguments":{"query":"{game}"}}`. Use `$subcommand` when the target must specifically be a hidden subcommand.
+Subcommands are created with the normal `!addcommand` syntax and a `/ subcommand` option before the optional final description (or `/ subcommand=true`). They are persisted in the same table, but are excluded from help, command listings, AI command discovery, and direct chat execution. All calls in templates and endpoint bodies use `{command=(...)}`. For example, `{command=(!cliprequest)}` calls a no-argument subcommand, while `{command=(!cleanlist jugadores)}` passes an argument. Endpoint body values can map endpoint arguments explicitly, as in `game_id={command=(!gameid game={game})}`. Unwrapped `!alias` text is literal.
 
 The referenced command runs internally without posting its response to chat. Its permission must be compatible with the parent command: every viewer allowed to run the parent must also be allowed to run the referenced command. The viewer's actual role is checked at runtime too. For example, a VIP command cannot reference a MOD-only command, while a MOD command can reference a VIP command.
 
 ## Twitch events
 
-`!addevent <evento> / <acción>` adds or replaces a broadcaster event action, and `!removeevent <evento>` removes one. The action can be text, an endpoint, a stored command alias, or an allowed built-in command. A stored command action may include `{DATA}` to pass the Twitch event object as its JSON argument, for example `!ongift {DATA}`; the command receives it under `DATA`. Event names are trimmed and stored in lowercase. `/` separates the event and action; commas retain the command DSL's array behavior.
+`!addevent <evento> / <acci?n>` adds or replaces a broadcaster event action, and `!removeevent <evento>` removes one. The action can be text, an endpoint, or an explicitly wrapped command such as `{command=(!ongift {DATA})}`; the command receives the Twitch event object under `DATA`. Event names are trimmed and stored in lowercase. `/` separates the event and action; commas retain the command DSL's array behavior.
 
 EventSub aliases map to Twitch events as follows: `onfollow`, `onsub`, `ongift`, `onraid`, `onbits`, `onchannelupdate`, `onstreamonline`, and `onstreamoffline`. `onpowerup` is the fallback for channel-point rewards without a title-specific action. A Power Up can also be configured by its exact reward title; its key is normalized with trim and lowercase.
 
 ```text
-!addevent onSub / !onsub
-!addevent 🍀💀 Ritual de la Suerte 🔥🔮 / !clip
+!addevent onSub / {command=(!onsub {DATA})}
+!addevent 🍀💀 Ritual de la Suerte 🔥🔮 / {command=(!clip)}
 ```
 
-Event actions receive `USERNAME`, `DISPLAY_NAME`, `MESSAGE`, `VALUE`, `EVENT_NAME`, `EVENT_TYPE`, and the sanitized Twitch event object under `DATA` (for example, `{DATA.user_name}` or `{DATA.reward.title}`). Event-only logic uses subcommands such as `!onsub`; actions that reuse a regular command point to that normal command, such as the seeded Power Ups that invoke `!clip`, `!topclip`, or `!agenterandom`.
+Event actions receive `USER.username`, `USER.displayName`, `MESSAGE`, `VALUE`, `EVENT_NAME`, `EVENT_TYPE`, and the sanitized Twitch event object under `DATA` (for example, `{DATA.user_name}` or `{DATA.reward.title}`). Event-only logic uses subcommands such as `!onsub`; actions that reuse a regular command point to that normal command, such as the seeded Power Ups that invoke `!clip`, `!topclip`, or `!agenterandom`.
 
 The event configuration is broadcaster-owned, so referenced commands execute as trusted event actions; their normal chat permission checks still apply to direct chat invocations.
 
@@ -318,7 +350,7 @@ The category is searched through Twitch's category API before the channel update
 The endpoint definition for this command uses the compact syntax:
 
 ```text
-!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_USER_CLIENT_ID}} body={broadcaster_language=es,game_id=!gameid {game},title,tags} optional=title,tags response="Categoría y título actualizados" error="No se pudo actualizar la categoría: {ENDPOINT_ERROR.status}") / MOD / Actualiza categoría, título y etiquetas del canal
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_USER_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Categoría y título actualizados" error="No se pudo actualizar la categoría: {ENDPOINT_ERROR.status}") / MOD / Actualiza categoría, título y etiquetas del canal
 ```
 
 The Authorization header automatically gets the `Bearer` prefix when its value is a supported Twitch access-token credential. The body shorthand maps `title` and `tags` to same-named command arguments. Keep the definition on one chat line; `/` inside `url=(...)` is protected by the parentheses, while command sections outside it use `/`.

@@ -128,6 +128,35 @@ const createChatEventTables = async (): Promise<void> => {
 
 const createApplicationTables = async (): Promise<void> => {
   await run(`
+    CREATE TABLE IF NOT EXISTS chat_list (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1)),
+      created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
+      UNIQUE (user_id, name)
+    )
+  `);
+  const listColumns = await new Promise<Array<{ name: string }>>((resolve, reject) => {
+    db.all<{ name: string }>('PRAGMA table_info(chat_list)', (error, rows) => error ? reject(error) : resolve(rows));
+  });
+  if (!listColumns.some(({ name }) => name === 'is_available')) {
+    await run('ALTER TABLE chat_list ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1))');
+  }
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_list_item (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      list_id INTEGER NOT NULL,
+      position INTEGER NOT NULL,
+      data_json TEXT NOT NULL,
+      FOREIGN KEY (list_id) REFERENCES chat_list(id) ON DELETE CASCADE,
+      UNIQUE (list_id, position)
+    )
+  `);
+  await run('CREATE INDEX IF NOT EXISTS idx_chat_list_user_name ON chat_list(user_id, name)');
+  await run('CREATE INDEX IF NOT EXISTS idx_chat_list_item_list_position ON chat_list_item(list_id, position)');
+  await run(`
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       user_id INTEGER PRIMARY KEY,
       access_token TEXT NOT NULL,

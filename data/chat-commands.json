@@ -185,7 +185,7 @@
       },
       "body": {
         "broadcaster_language": "es",
-        "game_id": "!gameid {game}",
+        "game_id": "{command=(!gameid game={game})}",
         "title": "{title}",
         "tags": "{tags}"
       },
@@ -246,7 +246,7 @@
       "!clip"
     ],
     "requiredRole": "BASIC",
-    "value": "{if=({STREAM_IS_ONLINE} == true / !cliprequest / 🚫 No puedo crear un clip porque el stream está offline. 🔴)}",
+    "value": "{if=({STREAM_IS_ONLINE} == true / {command=(!cliprequest)} / 🚫 No puedo crear un clip porque el stream está offline. 🔴)}",
     "description": "crear un clip del directo si el stream está en vivo",
     "isSubcommand": false
   },
@@ -356,7 +356,7 @@
       },
       "body": {
         "data": {
-          "user_id": "!twitchuserid {username}"
+          "user_id": "{command=(!twitchuserid username={username})}"
         }
       },
       "response": "@{username} fue baneado permanentemente.",
@@ -380,7 +380,7 @@
       },
       "body": {
         "data": {
-          "user_id": "!twitchuserid {username}",
+          "user_id": "{command=(!twitchuserid username={username})}",
           "duration": "{if=({seconds} == \"\" / 300 / {math=({seconds} * 1)})}"
         }
       },
@@ -418,5 +418,52 @@
       "error": "⛔ No se pudo sacrificar a @{DATA.user_name} ... es demasiado poderoso/a 🧙‍♂️"
     },
     "description": "ejecutar el sacrificio del usuario: timeout aleatorio de 1 a 5 minutos y motivo ritual"
+  },
+  {
+    "aliases": [
+      "!jugadores",
+      "!lista"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": false,
+    "value": "🎯 Jugadores listos para la acción: 🎮 {sortlist=({LIST.jugadores.display}, {LIST.jugadores.order}, \" 🎮 \", asc, number)}",
+    "description": "mostrar la fila de jugadores con prioridades de mod, suscripción y VIP"
+  }  ,
+  {
+    "aliases": ["!limpiar"],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": "{if=({command=(!cleanlist jugadores)} == true / 🎮 ¡La fila está vacía, todo en orden! 💥 Preparados para la próxima ronda. 🚀 / No pude vaciar la lista de jugadores.)}",
+    "description": "vaciar completamente la lista de jugadores"
+  },
+  {
+    "aliases": ["!jugadoreson"],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": "{if=({command=(!liston jugadores)} == true / 🟢 ¡La lista está abierta! Ya podés sumarte con !unirme. 🚀 / No pude abrir la lista de jugadores.)}",
+    "description": "abrir la lista de jugadores permitiendo nuevas inscripciones"
+  },
+  {
+    "aliases": ["!jugadoresoff"],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": "{if=({command=(!listoff jugadores)} == true / 🔴 La lista está cerrada por ahora. Solo se agregan jugadores manualmente. ⏸️ / No pude cerrar la lista de jugadores.)}",
+    "description": "cerrar la lista de jugadores para nuevas inscripciones"
+  },
+  {
+    "aliases": ["!userisfollower"],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "method": "GET",
+      "url": "https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+      },
+      "response": "{if=({ENDPOINT_RESPONSE.data.0.user_id} == {USER.id} / true / false)}",
+      "error": "No pude comprobar si ese usuario sigue el canal."
+    },
+    "description": "subcomando interno para comprobar si el usuario que ejecuta el comando sigue el canal"
   }
 ]

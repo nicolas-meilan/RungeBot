@@ -7,6 +7,13 @@ import {
   ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_COMMAND_KEY,
   REMOVE_DEFAULT_VALUE_KEY,
+  ADD_LIST_KEY,
+  REMOVE_LIST_KEY,
+  ADD_LIST_ITEM_KEY,
+  REMOVE_LIST_ITEM_KEY,
+  CLEAN_LIST_KEY,
+  LIST_ON_KEY,
+  LIST_OFF_KEY,
   STREAM_START_ALERT_LONG,
   START_ACTION_ERROR,
   START_ACTION_SUCCESS,
@@ -46,9 +53,9 @@ import {
   updateChatCommandDescription,
 } from '../db/chatCommands';
 import { addChatEvent, ChatEventError, removeChatEvent } from '../db/chatEvents';
+import { addChatListItem, cleanChatList, createChatList, removeChatList, removeChatListItem, setChatListAvailability } from '../db/chatLists';
 import {
   CHAT_EVENT_DATA_ARGUMENT,
-  CHAT_EVENT_DATA_ARGUMENT_PATTERN,
 } from '../configuration/chatCommandContext';
 import {
   ChatCommandEndpoint,
@@ -240,16 +247,17 @@ const parseAddEvent = (value: string): {
     } catch (error) {
       throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de endpoint inválida.');
     }
-  } else if (action.startsWith('!')) {
-    const dataArgumentPattern = new RegExp(
-      `^!([a-z0-9]+)(?:\\s+${CHAT_EVENT_DATA_ARGUMENT_PATTERN})?$`,
+  } else if (/^\{\s*command\s*=\s*\(/i.test(action)) {
+    const commandReferencePattern = new RegExp(
+      `^\\{\\s*command\\s*=\\s*\\(\\s*!([a-z0-9]+)(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`,
       'i',
     );
-    const commandMatch = dataArgumentPattern.exec(action);
+    const commandMatch = commandReferencePattern.exec(action);
     if (!commandMatch) {
-      throw new ChatCommandError(`Para ejecutar un comando existente, indicá su alias, por ejemplo !onsub ${CHAT_EVENT_DATA_ARGUMENT}.`);
+      throw new ChatCommandError(`Envolvé la llamada al comando con {command=(...)}, por ejemplo {command=(!onsub ${CHAT_EVENT_DATA_ARGUMENT})}.`);
     }
     const alias = `!${commandMatch[1].toLowerCase()}`;
+    const commandArguments = commandMatch[2]?.trim() || '';
     const builtin = [
       ...USERS_ACTIONS_CONFIG,
       ...VIP_ACTIONS_CONFIG,
@@ -258,9 +266,9 @@ const parseAddEvent = (value: string): {
     if (!getChatCommand(getConfiguredChatCommandOwnerTwitchId(), alias) && !builtin) {
       throw new ChatCommandError(`No encontré el comando ${alias}.`);
     }
-    action = action.toUpperCase().includes(CHAT_EVENT_DATA_ARGUMENT)
-      ? `${alias} ${CHAT_EVENT_DATA_ARGUMENT}`
-      : alias;
+    action = `{command=(${alias}${commandArguments ? ` ${commandArguments}` : ''})}`;
+  } else if (action.startsWith('!')) {
+    throw new ChatCommandError('Las referencias a comandos deben escribirse como {command=(!alias argumentos)}.');
   }
 
   const trigger = getChatEventSourceType(eventKey);
@@ -434,6 +442,92 @@ const BROADCASTER_ACTIONS: {
 
       logger.error('Failed to add chat command:', error);
       chat.say(BROADCAST_USERNAME, 'No pude guardar el comando por un error interno.');
+    }
+  },
+  [ADD_LIST_KEY]: async ({ chat, value }) => {
+    try {
+      const sections = splitTopLevelCommandSections(value || '');
+      if (sections.length > 2 || !sections[0]) throw new ChatCommandError('Usá !addlist nombre_de_lista [/ {"key":"...","value":"..."}].');
+      let initialItem: unknown;
+      if (sections[1]) {
+        try { initialItem = JSON.parse(sections[1]); } catch { throw new ChatCommandError('El elemento inicial debe ser un objeto JSON válido.'); }
+      }
+      await createChatList(getConfiguredChatCommandOwnerTwitchId(), sections[0], initialItem);
+      chat.say(BROADCAST_USERNAME, 'true');
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to create chat list:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [ADD_LIST_ITEM_KEY]: async ({ chat, value }) => {
+    try {
+      const sections = splitTopLevelCommandSections(value || '');
+      if (sections.length !== 2 || !sections[0]) throw new ChatCommandError('Usá !addlistitem nombre / {"key":"...","value":"..."}.');
+      let item: unknown;
+      try { item = JSON.parse(sections[1]); } catch { throw new ChatCommandError('El elemento debe ser un objeto JSON válido.'); }
+      await addChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], item);
+      chat.say(BROADCAST_USERNAME, 'true');
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to add chat list item:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [REMOVE_LIST_ITEM_KEY]: async ({ chat, value }) => {
+    try {
+      const sections = splitTopLevelCommandSections(value || '');
+      if (sections.length !== 2 || !sections[0] || !sections[1]) throw new ChatCommandError('Usá !removelistitem nombre / key.');
+      const removed = await removeChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], sections[1]);
+      chat.say(BROADCAST_USERNAME, String(removed));
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to remove chat list item:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [REMOVE_LIST_KEY]: async ({ chat, value }) => {
+    try {
+      const name = (value || '').trim();
+      if (!name) throw new ChatCommandError('Indicá el nombre de la lista.');
+      const removed = await removeChatList(getConfiguredChatCommandOwnerTwitchId(), name);
+      chat.say(BROADCAST_USERNAME, String(removed));
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to remove chat list:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [CLEAN_LIST_KEY]: async ({ chat, value }) => {
+    try {
+      const name = (value || '').trim();
+      if (!name) throw new ChatCommandError('Indicá el nombre de la lista.');
+      await cleanChatList(getConfiguredChatCommandOwnerTwitchId(), name);
+      chat.say(BROADCAST_USERNAME, 'true');
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to clean chat list:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [LIST_ON_KEY]: async ({ chat, value }) => {
+    const name = (value || '').trim();
+    if (!name) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    try {
+      chat.say(BROADCAST_USERNAME, String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, true)));
+    } catch (error) {
+      logger.error('Failed to activate chat list:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [LIST_OFF_KEY]: async ({ chat, value }) => {
+    const name = (value || '').trim();
+    if (!name) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    try {
+      chat.say(BROADCAST_USERNAME, String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, false)));
+    } catch (error) {
+      logger.error('Failed to deactivate chat list:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
     }
   },
   [ADD_EVENT_KEY]: async ({ chat, value }) => {

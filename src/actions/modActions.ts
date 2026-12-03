@@ -1,17 +1,10 @@
 import { sendEventLotteryWinner } from '../services/botEvents';
-import { getBroadcastTokens } from '../services/twitch/auth';
 import lottery from '../services/Lottery';
 import {
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
-  CLEAN_PLAYERS_QUEUE_KEY,
   COMMAND_DELIMITER,
   DELETE_PLAYER_FROM_QUEUE_KEY,
   MOVE_PLAYER_FROM_QUEUE_KEY,
-  PLAYERS_QUEUE_CLEAN_SUCCESS_MESSAGE,
-  PLAYERS_QUEUE_OFF,
-  PLAYERS_QUEUE_OFF_MESSAGE,
-  PLAYERS_QUEUE_ON,
-  PLAYERS_QUEUE_ON_MESSAGE,
   PLAYERS_QUEUE_SUCCESS_MESSAGE,
   STRING_PARAM,
   FULL_TTS_ON_KEY,
@@ -35,6 +28,7 @@ import {
 import { ActionsType } from './type';
 import gameQueue from '../services/GameQueue';
 import { delay } from '../utils/system';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 const PLAYERS_QUEUE_PRIORITY_KEY = [
@@ -87,35 +81,23 @@ const MOD_ACTIONS: {
     }
     const withPriority = PLAYERS_QUEUE_PRIORITY_KEY.includes(extraValue?.trim()?.toLowerCase());
 
-    gameQueue.joinQueueManually(username, withPriority);
-    const list = gameQueue.getOrderedQueue();
+    await gameQueue.joinQueueManually(username, withPriority);
+    const list = await gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
   },
   [MOVE_PLAYER_FROM_QUEUE_KEY]: async ({ chat, value }) => {
     if (!value) return;
 
-    gameQueue.moveToEndFromQueue(value);
-    const list = gameQueue.getOrderedQueue();
+    await gameQueue.moveToEndFromQueue(value);
+    const list = await gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
   },
   [DELETE_PLAYER_FROM_QUEUE_KEY]: async ({ chat, value }) => {
     if (!value) return;
 
-    gameQueue.removeFromQueue(value);
-    const list = gameQueue.getOrderedQueue();
+    await gameQueue.removeFromQueue(value);
+    const list = await gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
-  },
-  [CLEAN_PLAYERS_QUEUE_KEY]: async ({ chat }) => {
-    gameQueue.deleteQueue();
-    chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_CLEAN_SUCCESS_MESSAGE);
-  },
-  [PLAYERS_QUEUE_ON]: async ({ chat }) => {
-    gameQueue.resumeJoin();
-    chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_ON_MESSAGE);
-  },
-  [PLAYERS_QUEUE_OFF]: async ({ chat }) => {
-    gameQueue.stopJoin();
-    chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_OFF_MESSAGE);
   },
   [LOTTERY_START_COMMAND]: async ({ chat }) => {
     const winner = lottery.start(() => {

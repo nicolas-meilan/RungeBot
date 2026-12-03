@@ -8,13 +8,10 @@ export const COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}COMMANDS${KEY_DELIMITER}`;
 export const MOD_COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}MOD_COMMANDS${KEY_DELIMITER}`;
 export const VIP_COMMANDS_RESPONSE_KEY = `${KEY_DELIMITER}VIP_COMMANDS${KEY_DELIMITER}`;
 
-export const PLAYERS_KEY = `${KEY_DELIMITER}PLAYERS${KEY_DELIMITER}`;
-
 export const RESPONSES_KEYS = [
   COMMANDS_RESPONSE_KEY,
   MOD_COMMANDS_RESPONSE_KEY,
   VIP_COMMANDS_RESPONSE_KEY,
-  PLAYERS_KEY,
 ];
 
 export const COMMAND_DELIMITER = '/';
@@ -28,6 +25,13 @@ export const REMOVE_COMMAND_KEY = '!removecommand';
 export const ADD_COMMAND_DESCRIPTION_KEY = '!addcommanddescription';
 export const ADD_COMMAND_DEFAULT_VALUE_KEY = '!addcommanddefaultvalue';
 export const REMOVE_DEFAULT_VALUE_KEY = '!removedefaultvalue';
+export const ADD_LIST_KEY = '!addlist';
+export const REMOVE_LIST_KEY = '!removelist';
+export const ADD_LIST_ITEM_KEY = '!addlistitem';
+export const REMOVE_LIST_ITEM_KEY = '!removelistitem';
+export const CLEAN_LIST_KEY = '!cleanlist';
+export const LIST_ON_KEY = '!liston';
+export const LIST_OFF_KEY = '!listoff';
 export const HELP_COMMAND = '!help';
 export const SHOW_COMMAND_SYNTAX_KEY = '!showcommandsintax';
 export const COMMANDS_KEY = '!comandos';
@@ -56,6 +60,10 @@ export const BROADCASTER_MESSAGES_CONFIG = [
   ADD_COMMAND_DESCRIPTION_KEY,
   ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_DEFAULT_VALUE_KEY,
+  ADD_LIST_KEY,
+  REMOVE_LIST_KEY,
+  ADD_LIST_ITEM_KEY,
+  REMOVE_LIST_ITEM_KEY,
   AI_EXTERNAL_INFORMATION_ON_KEY,
   AI_EXTERNAL_INFORMATION_OFF_KEY,
 ];
@@ -74,12 +82,6 @@ export const MOVE_PLAYER_FROM_QUEUE_KEY = '!mover';
 export const DELETE_PLAYER_FROM_QUEUE_KEY = '!borrar';
 export const ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY = '!agregar';
 export const LEAVE_PLAYERS_QUEUE_KEY = '!salir';
-export const CLEAN_PLAYERS_QUEUE_KEY = '!limpiar';
-export const PLAYERS_QUEUE_ON = '!listaon';
-export const PLAYERS_QUEUE_OFF = '!listaoff';
-export const PLAYERS_LIST_KEY = '!jugadores';
-export const PLAYERS_LIST_ALIAS_KEY = '!lista';
-
 export const LOTTERY_COMMAND = '!sorteo';
 export const LOTTERY_STATUS_COMMAND = '!estoy';
 export const LOTTERY_LIST_COMMAND = '!listasorteo';
@@ -95,8 +97,6 @@ export const USERS_ACTIONS_CONFIG = [
   COMMANDS_KEY,
   MOD_COMMANDS_KEY,
   VIP_COMMANDS_KEY,
-  PLAYERS_LIST_KEY,
-  PLAYERS_LIST_ALIAS_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
   LEAVE_PLAYERS_QUEUE_KEY,
@@ -113,9 +113,9 @@ export const MODS_ACTIONS_CONFIG = [
   MOVE_PLAYER_FROM_QUEUE_KEY,
   DELETE_PLAYER_FROM_QUEUE_KEY,
   ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
-  CLEAN_PLAYERS_QUEUE_KEY,
-  PLAYERS_QUEUE_ON,
-  PLAYERS_QUEUE_OFF,
+  CLEAN_LIST_KEY,
+  LIST_ON_KEY,
+  LIST_OFF_KEY,
   LOTTERY_START_COMMAND,
   LOTTERY_CLEAN_COMMAND,
   LOTTERY_REMOVE_COMMAND,
@@ -172,9 +172,7 @@ export const VALORANT_RANDOM_AGENT_ACTION = '🎰 ¡Girando, girando! 🔥 ¿Qui
 
 
 export const PLAYERS_QUEUE_SUCCESS_MESSAGE = `🔥 ¡La lista de cracks! 🔥: ${STRING_PARAM}`;
-export const PLAYERS_QUEUE_CLEAN_SUCCESS_MESSAGE = '🎮 ¡La fila está vacía, todo en orden! 💥 Preparados para la próxima ronda. 🚀';
 export const PLAYERS_QUEUE_NO_FOLLOWER = `🕹️ @${STRING_PARAM} Opa, primero tirate el follow así te sumás a la lista 😉. ¡Dale que es un clic nomás!`;
-export const PLAYERS_QUEUE_ON_MESSAGE = '🟢 ¡La lista está abierta! Ya podés sumarte con !unirme. 🚀';
 export const PLAYERS_QUEUE_OFF_MESSAGE = '🔴 La lista está cerrada por ahora. Solo se agregan jugadores manualmente. ⏸️';
 
 export const LOTTERY_JOIN_SUCCESS = '🎉 @__PARAM__, ya estás participando del sorteo, mucha suerte!';

@@ -22,7 +22,6 @@ import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import {
   CHAT_COMMAND_DATA_KEY,
-  CHAT_EVENT_DATA_ARGUMENT_PATTERN,
 } from '../configuration/chatCommandContext';
 import logger from '../utils/logger';
 import { joinLottery, twoWeeksVipRequest } from './powerups';
@@ -161,8 +160,10 @@ const executeTwitchEvent = async (params: {
     EVENT_NAME: requestedEventKey,
     EVENT_TYPE: source,
     STREAM_IS_ONLINE: Stream.shared.isOnline,
-    USERNAME: getEventUsername(event),
-    DISPLAY_NAME: getEventUsername(event),
+    USER: {
+      username: getEventUsername(event),
+      displayName: getEventUsername(event),
+    },
     MESSAGE: getEventMessage(event),
     VALUE: getString(event, 'user_input')
       || getString(event, 'message')
@@ -199,10 +200,7 @@ const executeTwitchEvent = async (params: {
     endpointError = { message: publicError };
   }
 
-  const eventCommandMatch = new RegExp(
-    `^!?([a-z0-9]+)(?:\\s+${CHAT_EVENT_DATA_ARGUMENT_PATTERN})?$`,
-    'i',
-  ).exec(action);
+  const eventCommandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+[\s\S]*?)?\s*\)\s*\}$/i.exec(action.trim());
   await sendEventCommandExecuted({
     command: actionExecuted && eventCommandMatch
       ? `!${eventCommandMatch[1].toLowerCase()}`

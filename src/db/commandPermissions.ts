@@ -189,8 +189,9 @@ export const initializeCommandPermissions = async (
     const roleId = roleIdByKey.get(requiredRole.toLowerCase());
     if (roleId === undefined) throw new Error(`Permission role "${requiredRole}" is not initialized.`);
     await run(`
-      INSERT OR IGNORE INTO chat_builtin_command_permission (alias, required_role_id)
+      INSERT INTO chat_builtin_command_permission (alias, required_role_id)
       VALUES (?, ?)
+      ON CONFLICT(alias) DO UPDATE SET required_role_id = excluded.required_role_id
     `, [normalizeAlias(rawAlias), roleId]);
   }
 

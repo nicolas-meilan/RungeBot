@@ -1,4 +1,4 @@
-import { getBotTokens } from '../services/twitch/auth';
+import { getBroadcastTokens } from '../services/twitch/auth';
 import {
   ADD_TO_PLAYERS_QUEUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
@@ -21,9 +21,6 @@ import {
   SHOW_COMMAND_SYNTAX_KEY,
   MOD_COMMANDS_KEY,
   MOD_COMMANDS_RESPONSE_KEY,
-  PLAYERS_KEY,
-  PLAYERS_LIST_ALIAS_KEY,
-  PLAYERS_LIST_KEY,
   VIP_COMMANDS_KEY,
   VIP_COMMANDS_RESPONSE_KEY,
 } from '../configuration/chat';
@@ -58,39 +55,30 @@ const USER_ACTIONS: {
       undefined,
       getConfiguredChatCommandOwnerTwitchId(),
     );
-    sayChatMessages(chat, `Lista de comandos: 💻 ${commands}`);
+    sayChatMessages(chat, `Lista de comandos: ðŸ’» ${commands}`);
   },
   [MOD_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[MOD_COMMANDS_RESPONSE_KEY]();
-    sayChatMessages(chat, `Lista de comandos para mods: 💻 ${commands}`);
+    sayChatMessages(chat, `Lista de comandos para mods: ðŸ’» ${commands}`);
   },
   [VIP_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[VIP_COMMANDS_RESPONSE_KEY]();
-    sayChatMessages(chat, `Lista de comandos VIP: 💻 ${commands}`);
-  },
-  [PLAYERS_LIST_KEY]: async ({ chat }) => {
-    const players = await CHAT_KEY_ACTIONS[PLAYERS_KEY]();
-    sayChatMessages(chat, `🎯 Jugadores listos para la acción: ${players}`);
-  },
-  [PLAYERS_LIST_ALIAS_KEY]: ({ chat }) => {
-    USER_ACTIONS[PLAYERS_LIST_KEY]({ chat });
+    sayChatMessages(chat, `Lista de comandos VIP: ðŸ’» ${commands}`);
   },
   [ADD_TO_PLAYERS_QUEUE_KEY]: async ({ chat, username, tags }) => {
     if (!username || !tags) return;
 
-    let userIsFollower = !!tags.mod || !!tags.badges?.vip || !!tags.subscriber;
-    if (!userIsFollower) {
-      const userId = tags['user-id'];
-      if (!userId) return;
-      try {
-        const token = await getBotTokens({ avoidLogin: true });
-        if (!token || !token.access_token) return;
-
-        userIsFollower = await isFollower(token.access_token, userId);
-      } catch {
-        logger.error(`Error checking if user ${username} is a follower`);
-        return;
-      }
+    const userId = tags['user-id'];
+    if (!userId) return;
+    let userIsFollower: boolean;
+    try {
+      const token = await getBroadcastTokens({ avoidLogin: true });
+      if (!token?.access_token) throw new Error('Broadcaster token is unavailable.');
+      userIsFollower = await isFollower(token.access_token, userId);
+    } catch (error) {
+      logger.error(`Error checking if user ${username} is a follower: ${error}`);
+      chat.say(BROADCAST_USERNAME, 'No pude comprobar si seguís el canal. Probá de nuevo en un momento.');
+      return;
     }
 
     if (!userIsFollower) {
@@ -98,27 +86,27 @@ const USER_ACTIONS: {
       return;
     }
 
-    const joinedCorrectly = gameQueue.joinQueue({
+    const joinedCorrectly = await gameQueue.joinQueue({
       username,
       isMod: !!tags.mod,
-      isVIP: !!tags.badges?.vip,
+      isVip: !!tags.badges?.vip,
       isSub: !!tags.subscriber,
       isFollower: userIsFollower,
     }, () => chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_OFF_MESSAGE));
 
     if (!joinedCorrectly) return;
 
-    const list = gameQueue.getOrderedQueue();
+    const list = await gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
   },
   [ADD_TO_PLAYERS_QUEUE_KEY_ALIAS]: ({ chat, username, tags }) => {
     USER_ACTIONS[ADD_TO_PLAYERS_QUEUE_KEY]({ chat, username, tags });
   },
-  [LEAVE_PLAYERS_QUEUE_KEY]: ({ chat, username }) => {
+  [LEAVE_PLAYERS_QUEUE_KEY]: async ({ chat, username }) => {
     if (!username) return;
 
-    gameQueue.removeFromQueue(username);
-    const list = gameQueue.getOrderedQueue();
+    await gameQueue.removeFromQueue(username);
+    const list = await gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
   },
   [LOTTERY_COMMAND]: ({ chat, username, tags }) => {

@@ -142,11 +142,11 @@ export const sendEventTTS = async (
   user?: string,
   allowLongMessage = false,
 ): Promise<void> => sendEventCommandExecuted({
-    command: '!tts',
-    source: 'event',
-    data: { input: message, ...(user ? { username: user } : {}), allowLongMessage },
-    response: '',
-  });
+  command: '!tts',
+  source: 'event',
+  data: { input: message, ...(user ? { username: user } : {}), allowLongMessage },
+  response: '',
+});
 
 export const sendEventCommandExecuted = webSocketErrorHandler<[
   event: CommandExecutedEvent,

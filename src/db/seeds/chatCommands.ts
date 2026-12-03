@@ -10,6 +10,7 @@ import { loadSeedCommands } from './chatCommandData';
 import { seedChatCommandDefaultValuesForOwner } from './chatCommandDefaults';
 import { seedChatEventsForOwner } from './chatEvents';
 import { all, run } from './database';
+import gameQueue from '../../services/GameQueue';
 
 const seedCommandsForOwner = async (userId: number, force: boolean): Promise<void> => {
   for (const command of loadSeedCommands()) {
@@ -123,5 +124,6 @@ export const seedChatCommandDefaults = async (force = false): Promise<void> => {
     throw error;
   }
   if (force) await initializeChatCommandRuntime();
+  await gameQueue.ensureInitialized();
   await refreshChatCommandCache();
 };
