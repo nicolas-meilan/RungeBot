@@ -268,7 +268,6 @@ They require the **broadcaster**. The broadcaster can let moderators use them wi
 | `!removelistitem` | `list / key` | Removes an item. |
 | `!cleanlist` | `list` | Removes every item of a list. |
 | `!liston` / `!listoff` | `list` | Opens or closes a list for new items. |
-| `!online` | `[minutes]` | Announces that the stream starts in the given minutes (default 10), reminds the chat when it is about to start, and shows a countdown in OBS. |
 | `!vip` | `username` | Gives VIP to a user for two weeks; it is removed automatically when it expires. |
 
 All changes apply immediately, without restarting the bot.
@@ -316,6 +315,7 @@ To change the default account: `!addcommanddefaultvalue rango / VOID_ARGUMENTS /
 
 | Command | Role | Description |
 | --- | --- | --- |
+| `!online` | `BROADCASTER` | Announces that the stream starts in the given minutes (default 10) and, through the [OBS overlay](#obs-integration), shows a countdown and starts streaming. Answers that the stream is already live when it is. |
 | `!categoria` (`!game`) | `MOD` | Changes the stream category and, optionally, its title and tags. |
 
 The category is written in plain text and searched in Twitch. Known categories can have a stored title and tags, used when you do not provide them:
@@ -537,8 +537,8 @@ User variables are never exported, because their values are secrets. Set them ag
 
 | Expression | Description | Example |
 | --- | --- | --- |
-| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
-| `math=(...)` | Arithmetic. | `{math=(2 + 3 * 4)}` |
+| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
+| `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
@@ -769,7 +769,7 @@ What it does:
 | `!topclip` | Shows the channel's top clip. |
 | `!agenterandom` | Shows the page at `VALORANT_RANDOM_PICKER_URL` for a few seconds. |
 | `!tts` | Reads the text aloud with the browser's speech synthesis. |
-| `!online` | Shows the countdown (`OBS_COUNTDOWN_URL`) in the `OBS_OFFLINE_SCENE_NAME` scene and starts Aitum Stream Suite outputs, except those in `OBS_AITUM_OUTPUT_DENY_LIST`. |
+| `!online` | When OBS is not streaming yet: shows the countdown (`OBS_COUNTDOWN_URL`) in the `OBS_OFFLINE_SCENE_NAME` scene, mutes the global audio sources, starts the stream, and starts Aitum Stream Suite outputs, except those in `OBS_AITUM_OUTPUT_DENY_LIST`. The minutes come from the `minutos` argument, whose default value is 10; values that are not a positive number are ignored. |
 
 Every command or event execution sends a `COMMAND_EXECUTED` message with this shape, so other overlays can react to it too:
 
@@ -785,7 +785,7 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 }
 ```
 
-`command` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+`data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `command` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
 
 ## Export and import
 

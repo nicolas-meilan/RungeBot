@@ -69,6 +69,8 @@ class ChatCommandPermissionError extends Error {}
 
 type CommandExecutionMetadata = {
   parameters?: ChatCommandArguments;
+  /** Arguments of the command the user ran, with its default values applied. */
+  commandArguments?: ChatCommandArguments;
   definition?: ChatCommandDefinition;
   endpointResponse?: unknown;
   endpointError?: unknown;
@@ -173,6 +175,10 @@ const executeDefinition = async ({
   }
   const defaultBodyValues = { ...voidDefaults?.body, ...lookupDefaults?.body };
   const defaultArgumentValues = { ...voidDefaults?.arguments, ...lookupDefaults?.arguments };
+  // Only the command the user ran is at depth 1; its nested commands do not replace its arguments.
+  if (executionMetadata && commandPath.length === 1 && getChatCommandArgumentNames(definition).length > 0) {
+    executionMetadata.commandArguments = { ...defaultArgumentValues, ...argumentsByName };
+  }
   // Telemetry reports the request of the command; commands without one report what their
   // nested commands requested.
   const metadata = definition.request ? executionMetadata : undefined;
@@ -346,7 +352,7 @@ const refreshListTemplateData = async (ownerId: string, runtimeContext: Record<s
  * broadcaster, or moderators they allowed, can create stored commands, and the viewer's access to
  * the command itself was already checked. This lets viewer commands such as !unirme write to a
  * list. What the command says while it runs becomes the template value, such as the true or false
- * of the list commands; anything it says later, such as the !online reminder, goes to the chat.
+ * of the list commands; anything it says after it finishes goes to the chat.
  */
 const runTemplateBuiltinCommand = async (
   chat: tmi.Client,
@@ -378,10 +384,14 @@ const runTemplateBuiltinCommand = async (
   return captured.join(' ');
 };
 
+/**
+ * Runs a chat command. Returns false when the command did not run because it is unknown, is a
+ * subcommand, or the user lacks permission; overlays are not notified of those.
+ */
 const executeCommandInternal = async (
   { chat, channel, tags, command, value, ttsUser }: ExecuteCommandParams,
   executionMetadata: CommandExecutionMetadata,
-): Promise<void> => {
+): Promise<boolean> => {
   if (USERS_ACTIONS_CONFIG.includes(command)) {
     await USER_ACTIONS[command as keyof typeof USER_ACTIONS]({
       chat,
@@ -391,7 +401,7 @@ const executeCommandInternal = async (
       tags,
     });
 
-    return;
+    return true;
   }
 
   if (ADMIN_COMMANDS_CONFIG.includes(command)) {
@@ -399,7 +409,7 @@ const executeCommandInternal = async (
     if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
       chat.say(channel, ACTION_NOT_ALLOWED);
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
-      return;
+      return false;
     }
 
     await BROADCASTER_ACTIONS[command]({
@@ -410,17 +420,17 @@ const executeCommandInternal = async (
       tags,
     });
 
-    return;
+    return true;
   }
 
   const ownerId = getConfiguredChatCommandOwnerTwitchId();
   const chatCommand = getChatCommand(ownerId, command);
-  if (!chatCommand) return;
-  if (chatCommand.isSubcommand) return;
+  if (!chatCommand) return false;
+  if (chatCommand.isSubcommand) return false;
 
   if (!userHasAccess(tags, chatCommand.requiredRole)) {
     chat.say(channel, ACTION_NOT_ALLOWED);
-    return;
+    return false;
   }
 
   let formattedResponse: string | undefined;
@@ -460,18 +470,19 @@ const executeCommandInternal = async (
           ? error.message
           : 'No pude ejecutar el comando.',
     );
-    return;
+    return true;
   }
 
-  if (!formattedResponse) return;
+  if (!formattedResponse) return true;
   const sanitizedResponse = sanitizeChatMessageText(formattedResponse);
-  if (!sanitizedResponse) return;
+  if (!sanitizedResponse) return true;
 
   logger.info(`BOT: ${sanitizedResponse}`);
 
   for (const message of splitChatMessage(sanitizedResponse)) {
     chat.say(channel, message);
   }
+  return true;
 };
 
 export const executeCommand = async (params: ExecuteCommandParams): Promise<void> => {
@@ -495,33 +506,42 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
     },
   });
   const executionMetadata: CommandExecutionMetadata = {};
+  let executed = true;
 
   try {
-    await executeCommandInternal({
+    executed = await executeCommandInternal({
       ...params,
       chat: observedChat,
     }, executionMetadata);
   } finally {
-    let inputData: unknown;
-    try {
-      const parsed: unknown = JSON.parse(params.value);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) inputData = parsed;
-    } catch {
-      // Non-JSON command input is represented as request parameters or raw input below.
-    }
-    await sendEventCommandExecuted({
-      command: `!${command.replace(/^!/, '').toLowerCase()}`,
-      source: 'chat',
-      data: inputData ?? executionMetadata.parameters ?? {
-        input: params.value,
-        ...(command.toLowerCase() === '!tts'
-          ? { username: params.tags.username || '' }
-          : {}),
-      },
-      response: responses.join(' | '),
-      ...(await getRequestTelemetry(executionMetadata)),
-    });
+    if (executed) await notifyCommandExecuted(params, responses, executionMetadata);
   }
+};
+
+const notifyCommandExecuted = async (
+  { command, value, tags }: ExecuteCommandParams,
+  responses: string[],
+  executionMetadata: CommandExecutionMetadata,
+): Promise<void> => {
+  let inputData: unknown;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) inputData = parsed;
+  } catch {
+    // Non-JSON command input is represented as request parameters or raw input below.
+  }
+  await sendEventCommandExecuted({
+    command: `!${command.replace(/^!/, '').toLowerCase()}`,
+    source: 'chat',
+    data: inputData ?? executionMetadata.commandArguments ?? executionMetadata.parameters ?? {
+      input: value,
+      ...(command.toLowerCase() === '!tts'
+        ? { username: tags.username || '' }
+        : {}),
+    },
+    response: responses.join(' | '),
+    ...(await getRequestTelemetry(executionMetadata)),
+  });
 };
 
 export type ChatEventActionResult = {

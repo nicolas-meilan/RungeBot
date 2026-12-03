@@ -1,4 +1,3 @@
-import { sendEventStartStream } from '../services/botEvents';
 import {
   ADD_EVENT_KEY,
   REMOVE_EVENT_KEY,
@@ -17,11 +16,6 @@ import {
   CLEAN_LIST_KEY,
   LIST_ON_KEY,
   LIST_OFF_KEY,
-  STREAM_START_ALERT_LONG,
-  START_ACTION_ERROR,
-  START_ACTION_SUCCESS,
-  START_STREAM_KEY,
-  STRING_PARAM,
   VIP_KEY,
   ALLOW_MODS_ADMIN_COMMANDS_KEY,
   BUILTIN_COMMANDS,
@@ -29,9 +23,6 @@ import {
 import { getChannelSettings, setAllowModAdminCommands } from '../db/channelSettings';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
-import Stream from '../Stream';
-import { BASE_STREAM_START_TIME_MIN } from '../configuration/botEvents';
-import { delay } from '../utils/system';
 import { ActionsType } from './type';
 import { twoWeeksVipRequest } from './powerups';
 import { getCommandHelp } from '../configuration/commandDescriptions';
@@ -430,30 +421,6 @@ const parseCommandDescription = (value: string): { alias: string; description: s
 const BROADCASTER_ACTIONS: {
   [command: string]: ActionsType;
 } = {
-  [START_STREAM_KEY]: async ({ chat, value }) => {
-    const isOnline = await Stream.shared.fetchStreamOnline();
-    if (isOnline) {
-      chat.say(BROADCAST_USERNAME, START_ACTION_ERROR);
-
-      return;
-    }
-
-    const timeToStartMinFromMessage = Number(value?.trim()) || BASE_STREAM_START_TIME_MIN;
-    const timeToStartMin = Number.isInteger(timeToStartMinFromMessage)
-      ? timeToStartMinFromMessage
-      : BASE_STREAM_START_TIME_MIN;
-
-    sendEventStartStream(timeToStartMin);
-    const chatMessage = START_ACTION_SUCCESS.replace(STRING_PARAM, timeToStartMin.toString());
-    chat.say(BROADCAST_USERNAME, chatMessage);
-    logger.info(chatMessage);
-
-    // The reminder is scheduled instead of awaited, so callers such as templates do not wait for it.
-    void delay(timeToStartMin * 60 * 1000 * 0.8).then(() => { // 80% of min to ms
-      chat.say(BROADCAST_USERNAME, STREAM_START_ALERT_LONG);
-      logger.info(STREAM_START_ALERT_LONG);
-    });
-  },
   [VIP_KEY]: async ({ chat, value }) => {
     if (!value) return;
 

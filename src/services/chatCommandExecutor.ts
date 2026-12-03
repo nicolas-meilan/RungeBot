@@ -1069,10 +1069,14 @@ const parseNumberExpressionValue = async (
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<number> => {
   const value = await evaluateCommandExpression(source, context, state, depth + 1, resolveTemplateCommand);
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
+  // Variables and arguments arrive as text, so numeric strings such as "15" count as numbers.
+  const numericValue = typeof value === 'string' && /^\s*-?(?:\d+\.?\d*|\.\d+)\s*$/.test(value)
+    ? Number(value)
+    : value;
+  if (typeof numericValue !== 'number' || !Number.isFinite(numericValue)) {
     throw new Error('Math and random expressions require finite numeric values.');
   }
-  return value;
+  return numericValue;
 };
 
 class MathExpressionParser {
@@ -1179,6 +1183,8 @@ const parseBooleanComparable = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
+const IF_BRANCH_BARE_WORD_PATTERN = /^\s*[A-Za-z_][A-Za-z0-9_.-]*\s*$/;
+
 const evaluateIfExpression = async (
   source: string,
   context: Record<string, unknown>,
@@ -1235,8 +1241,15 @@ const evaluateIfExpression = async (
     '>=': order >= 0,
     '<=': order <= 0,
   }[comparison.operator];
+  const branch = sections[isMatch ? 1 : 2];
+  // Branches are text: a bare word such as "si" or "ok." is returned as written, not read as a
+  // variable. Variables in a branch use braces, as in {VALUE}.
+  if (IF_BRANCH_BARE_WORD_PATTERN.test(branch) && !/^\s*(?:true|false)\s*$/i.test(branch)) {
+    consumeTemplateOperation(state, depth + 1);
+    return branch.trim();
+  }
   return evaluateCommandExpression(
-    sections[isMatch ? 1 : 2],
+    branch,
     context,
     state,
     depth + 1,

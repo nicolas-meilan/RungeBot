@@ -1,4 +1,3 @@
-import { BASE_STREAM_START_TIME_MIN } from './botEvents';
 import {
   ADMIN_COMMANDS_KEY,
   ADD_COMMAND_KEY,
@@ -23,7 +22,6 @@ import {
   COMMANDS_KEY,
   HELP_COMMAND,
   MOD_COMMANDS_KEY,
-  START_STREAM_KEY,
   SUBCOMMANDS_KEY,
   VIP_COMMANDS_KEY,
   VIP_KEY,
@@ -116,10 +114,6 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
   [CLEAN_LIST_KEY]: withArguments('remove every item of a list without deleting the list', `${CLEAN_LIST_KEY} list_name`),
   [LIST_ON_KEY]: withArguments('turn a list on so it accepts new items', `${LIST_ON_KEY} list_name`),
   [LIST_OFF_KEY]: withArguments('turn a list off so it stops accepting new items', `${LIST_OFF_KEY} list_name`),
-  [START_STREAM_KEY]: withArguments(
-    `announce the stream start with a ${BASE_STREAM_START_TIME_MIN}-minute countdown; accepts an optional number of minutes`,
-    `${START_STREAM_KEY} [minutes]`,
-  ),
   [VIP_KEY]: withArguments('give VIP to a specific user for two weeks', `${VIP_KEY} username`),
 };
 

@@ -218,6 +218,46 @@
       }
     }
  
+    // Minutes of !online: its "minutos" argument, which already holds the command's default value.
+    function getStreamStartMinutes(minutes) {
+      const value = Number(String(minutes ?? '').trim() || NaN);
+      return Number.isFinite(value) && value > 0 ? value : undefined;
+    }
+
+    async function startStreamCountdown(startTimeMin) {
+      if (!obs) return;
+
+      try {
+        const { outputActive } = await obs.call('GetStreamStatus');
+        if (outputActive) return;
+
+        await ensureSceneExists(OBS_OFFLINE_SCENE_NAME);
+
+        const countdownUrl = OBS_COUNTDOWN_URL
+          .replace(`${OBS_COUNTDOWN_STRING_PARAM}1`, startTimeMin)
+          .replace(`${OBS_COUNTDOWN_STRING_PARAM}2`, OBS_COUNTDOWN_MESSAGE);
+
+        const offlineCountdown = await ensureBrowserItemExists(
+          OBS_OFFLINE_SCENE_NAME,
+          OFFLINE_COUNTDOWN_ITEM_NAME,
+          countdownUrl,
+        );
+
+        await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, false);
+
+        await setSceneItemIndex(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, 1);
+        await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, true);
+
+        await muteGlobalAudioSources();
+
+        await obs.call('StartStream');
+        await new Promise(resolve => setTimeout(resolve, AITUM_START_DELAY));
+        await startAitumStreams();
+      } catch (error) {
+        console.error('Error changing obs to offline mode', error);
+      }
+    }
+
     function connectBotWebSocket() { 
       ws = new WebSocket(WEBSOCKET_URL); 
       ws.onopen = function () { 
@@ -281,46 +321,16 @@
           if (command === "!agenterandom") {
             await showValorantRandomPicker();
           }
+          if (command === "!online" && data.source === 'chat') {
+            const startTimeMin = getStreamStartMinutes(commandData.minutos);
+            if (startTimeMin !== undefined) await startStreamCountdown(startTimeMin);
+          }
           return;
         }
         if (type === "VALORANT_RANDOM_PICKER") { 
           await showValorantRandomPicker();
           return; 
-        } 
- 
-        if (type === "START_STREAM") { 
-          if (!obs) return; 
- 
-          const { startTimeMin } = data; 
-          try { 
-            await ensureSceneExists(OBS_OFFLINE_SCENE_NAME); 
- 
-            const countdownUrl = OBS_COUNTDOWN_URL 
-              .replace(`${OBS_COUNTDOWN_STRING_PARAM}1`, startTimeMin) 
-              .replace(`${OBS_COUNTDOWN_STRING_PARAM}2`, OBS_COUNTDOWN_MESSAGE); 
- 
-            const offlineCountdown = await ensureBrowserItemExists( 
-              OBS_OFFLINE_SCENE_NAME, 
-              OFFLINE_COUNTDOWN_ITEM_NAME, 
-              countdownUrl, 
-            ); 
- 
-            await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, false); 
- 
-            await setSceneItemIndex(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, 1); 
-            await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, true); 
- 
-            await muteGlobalAudioSources();
-
-            await obs.call('StartStream');
-            await new Promise(resolve => setTimeout(resolve, AITUM_START_DELAY));
-            await startAitumStreams();
- 
-            return; 
-          } catch (error) { 
-            console.error('Error changing obs to offline mode', error); 
-          } 
-        } 
+        }
       }; 
       ws.onclose = function () { }; 
       ws.onerror = function (error) { 

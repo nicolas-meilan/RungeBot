@@ -233,6 +233,27 @@
     },
     {
       "aliases": [
+        "!online"
+      ],
+      "description": "anunciar que el stream arranca en unos minutos (10 por defecto) y mostrar la cuenta regresiva en OBS. Acepta un número de minutos opcional",
+      "requiredRole": "BROADCASTER",
+      "definition": {
+        "response": "{if=({STREAM_IS_ONLINE} == true / ¡Eh, che! Ya estás online, no hace falta que lo digas de nuevo. 😎 / {if=({math=({minutos} * 1)} > 0 / ¡Faltan solo {minutos} minutos para arrancar! 🎮⏰ ¡Prepará el mate y ponete cómodo que se viene lo mejor! 🚀 / Usá !online [minutos], con un número mayor a 0.)})}"
+      },
+      "defaults": [
+        {
+          "targetField": "$arguments",
+          "lookupValues": [
+            "void_arguments"
+          ],
+          "values": {
+            "minutos": "10"
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
         "!categoria",
         "!game"
       ],

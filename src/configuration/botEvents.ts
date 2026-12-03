@@ -4,6 +4,3 @@ export const BOT_EVENT_WRONG_PASSWORD = 'WRONG_PASSWORD';
 export const BOT_EVENT_COMMAND_EXECUTED = 'COMMAND_EXECUTED';
 
 export const TWITCH_POWER_UP_VIP_REQUEST = '🎩✨ VIP por 2 semanitas';
-
-export const START_STREAM_EVENT = 'START_STREAM';
-export const BASE_STREAM_START_TIME_MIN = 10;

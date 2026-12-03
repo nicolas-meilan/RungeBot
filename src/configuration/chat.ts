@@ -15,7 +15,6 @@ export const RESPONSES_KEYS = [
 
 export const COMMAND_DELIMITER = '/';
 
-export const START_STREAM_KEY = '!online';
 export const VIP_KEY = '!vip';
 export const ADD_COMMAND_KEY = '!addcommand';
 export const ADD_EVENT_KEY = '!addevent';
@@ -60,7 +59,6 @@ export const USERS_ACTIONS_CONFIG = [
  * broadcaster runs !allowmodsadmincommands on. That command itself always requires the broadcaster.
  */
 export const ADMIN_COMMANDS_CONFIG = [
-  START_STREAM_KEY,
   VIP_KEY,
   ADD_COMMAND_KEY,
   ADD_EVENT_KEY,
@@ -90,9 +88,6 @@ export const AI_NO_RESPONSE_MESSAGE = 'Me quedé pensando en el limbo digital y 
 export const AI_INVALID_RESPONSE_MESSAGE = 'No pude obtener una respuesta válida. Probá de nuevo, che.';
 
 
-export const START_ACTION_ERROR = `¡Eh, che! Ya estás online, no hace falta que lo digas de nuevo. 😎`;
-export const START_ACTION_SUCCESS = `¡Faltan solo ${STRING_PARAM} minutos para arrancar! 🎮⏰ ¡Prepará el mate y ponete cómodo que se viene lo mejor! 🚀`;
-export const STREAM_START_ALERT_LONG = `¡Falta poquito, ya estamos a full! 😎💥 ¡El stream está por arrancar, no te lo podés perder! 🔥`;
 export const STREAM_START_ALERT_SHORT = '🚀 ¡Falta poquito! 🔥';
 
 export const VIP_REQUEST_ACTION_SUCCESS = `🎉 ¡Felicitaciones @${STRING_PARAM}, ya sos VIP del canal! 🌟`;

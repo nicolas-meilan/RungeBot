@@ -1,11 +1,9 @@
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '../utils/logger';
 import {
-  BASE_STREAM_START_TIME_MIN,
   BOT_EVENT_COMMAND_EXECUTED,
   BOT_EVENT_PASSWORD,
   BOT_EVENT_WRONG_PASSWORD,
-  START_STREAM_EVENT,
 } from '../configuration/botEvents';
 
 const BOT_EVENTS_PASSWORD = process.env.BOT_EVENTS_PASSWORD || '';
@@ -172,23 +170,6 @@ export const sendEventCommandExecuted = webSocketErrorHandler<[
   }
 
   activeSocket.send(serializedPayload);
-});
-
-export const sendEventStartStream = webSocketErrorHandler<[
-  startTimeMin?: number,
-]>(async (startTimeMin = BASE_STREAM_START_TIME_MIN) => {
-  logger.info('Sending START_STREAM event ...');
-  if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
-
-    const payload = {
-      type: START_STREAM_EVENT,
-      startTimeMin,
-    };
-    activeSocket.send(JSON.stringify(payload));
-    logger.info('START_STREAM message sent:', JSON.stringify(payload));
-  } else {
-    logger.error('No active WebSocket connection. Message not sent.');
-  }
 });
 
 export default activeSocket;
