@@ -6,7 +6,6 @@ import {
   BROADCASTER_MESSAGES_CONFIG,
   MODS_ACTIONS_CONFIG,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
 } from '../configuration/chat';
 import { UserRole } from '../actions/userRoles';
 import {
@@ -72,7 +71,6 @@ let mutationQueue = Promise.resolve();
 
 const reservedAliases = new Set([
   ...USERS_ACTIONS_CONFIG,
-  ...VIP_ACTIONS_CONFIG,
   ...MODS_ACTIONS_CONFIG,
   ...BOT_MESSAGES_CONFIG,
   ...BROADCASTER_MESSAGES_CONFIG,
@@ -126,7 +124,6 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 const getBuiltinCommandPermissionSeeds = (): Array<{ alias: string; requiredRole: UserRole }> => {
   const permissions = new Map<string, UserRole>();
   const commandGroups: Record<string, string[]> = {
-    vip: VIP_ACTIONS_CONFIG,
     moderators: MODS_ACTIONS_CONFIG,
     bot: BOT_MESSAGES_CONFIG,
     broadcaster: BROADCASTER_MESSAGES_CONFIG,

@@ -1,6 +1,7 @@
 import {
   COMMANDS_KEY,
   COMMANDS_RESPONSE_KEY,
+  COMMANDS_SEPARATOR,
   HELP_COMMAND,
   SHOW_COMMAND_SYNTAX_KEY,
   MOD_COMMANDS_KEY,
@@ -34,15 +35,15 @@ const USER_ACTIONS: {
       undefined,
       getConfiguredChatCommandOwnerTwitchId(),
     );
-    sayChatMessages(chat, `Lista de comandos: ðŸ’» ${commands}`);
+    sayChatMessages(chat, `Lista de comandos: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
   },
   [MOD_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[MOD_COMMANDS_RESPONSE_KEY]();
-    sayChatMessages(chat, `Lista de comandos para mods: ðŸ’» ${commands}`);
+    sayChatMessages(chat, `Lista de comandos para mods: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
   },
   [VIP_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[VIP_COMMANDS_RESPONSE_KEY]();
-    sayChatMessages(chat, `Lista de comandos VIP: ðŸ’» ${commands}`);
+    sayChatMessages(chat, `Lista de comandos VIP: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
   },
 };
 

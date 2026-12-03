@@ -4,7 +4,6 @@ import {
   MOD_COMMANDS_RESPONSE_KEY,
   MODS_ACTIONS_CONFIG,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
   VIP_COMMANDS_RESPONSE_KEY,
 } from "../configuration/chat";
 import {
@@ -28,7 +27,6 @@ const CHAT_KEY_ACTIONS: {
   ].sort().join(COMMANDS_SEPARATOR),
   [VIP_COMMANDS_RESPONSE_KEY]: async () => [
     ...getChatCommandAliases(getConfiguredChatCommandOwnerTwitchId(), UserRole.VIP),
-    ...VIP_ACTIONS_CONFIG,
   ].sort().join(COMMANDS_SEPARATOR),
 };
 

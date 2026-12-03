@@ -20,6 +20,8 @@ export const VIP_KEY = '!vip';
 export const ADD_COMMAND_KEY = '!addcommand';
 export const ADD_EVENT_KEY = '!addevent';
 export const REMOVE_EVENT_KEY = '!removeevent';
+export const ADD_TIMER_KEY = '!addtimer';
+export const REMOVE_TIMER_KEY = '!removetimer';
 export const REMOVE_COMMAND_KEY = '!removecommand';
 export const ADD_COMMAND_DESCRIPTION_KEY = '!addcommanddescription';
 export const ADD_COMMAND_DEFAULT_VALUE_KEY = '!addcommanddefaultvalue';
@@ -44,6 +46,8 @@ export const BROADCASTER_MESSAGES_CONFIG = [
   ADD_COMMAND_KEY,
   ADD_EVENT_KEY,
   REMOVE_EVENT_KEY,
+  ADD_TIMER_KEY,
+  REMOVE_TIMER_KEY,
   REMOVE_COMMAND_KEY,
   ADD_COMMAND_DESCRIPTION_KEY,
   ADD_COMMAND_DEFAULT_VALUE_KEY,
@@ -69,27 +73,10 @@ export const USERS_ACTIONS_CONFIG = [
   VIP_COMMANDS_KEY,
 ];
 
-export const VIP_ACTIONS_CONFIG: string[] = [];
-
 export const MODS_ACTIONS_CONFIG = [
   CLEAN_LIST_KEY,
   LIST_ON_KEY,
   LIST_OFF_KEY,
-];
-
-export const FOLLOW_SPAM_MESSAGES = [
-  '🎮 ¡Gracias por coparte con el stream! 🔔 Mandale follow así no te perdés nada. 💜 Si te pinta, suscribite y bancá el canal. 🔥 También estoy en TikTok, Kick y YouTube: tiktok.com/@rungekutta93 | kick.com/rungekutta93 | youtube.com/@rungekutta93',
-  '🎮 ¡Bienvenido/a al directo! 🔔 Tirame un follow para no perderte lo que se viene. 💜 ¿Te gusta la onda? Suscribite y formá parte. 🔥 Además, estoy en TikTok, Kick y YouTube: tiktok.com/@rungekutta93 | kick.com/rungekutta93 | youtube.com/@rungekutta93',
-  '🔥 ¡Gracias por sumarte al stream! 💜 Tu apoyo vale un montón. Dale follow y, si te copa, suscribite. 🎮 ¿Sabías que también hago contenido en TikTok, Kick y YouTube? ¡Seguime!: tiktok.com/@rungekutta93 | kick.com/rungekutta93 | youtube.com/@rungekutta93',
-  '🔔 ¡No te colgués! 🎮 Mandale follow para no perderte los streams. 💜 Si te gusta el contenido, suscribite y bancá el canal. 🔥 También hago streams en TikTok y estoy en Kick y YouTube: tiktok.com/@rungekutta93 | kick.com/rungekutta93 | youtube.com/@rungekutta93',
-];
-
-export const PRIME_SPAM_MESSAGES = [
-  '💜 ¿Tenés Amazon Prime? 🎁 ¡Con Prime Gaming te podés suscribir GRATIS a este canal todos los meses! ✨ ¡Aprovechá y bancá el contenido que te copa!',
-  '📦 ¿Sos Prime? 💜 ¡Prime Gaming te da una sub gratis al mes! ✨ Mandala acá y sumate a la banda. ¡Es un golazo!',
-  '🎮 ¿Conocés Prime Gaming? 💜 Si tenés Amazon Prime, tenés una sub mensual GRATIS. 🔥 Usala acá y bancá el stream. ¡Sos crack!',
-  '✨ ¡Aprovechá Amazon Prime a full! 📦 Prime Gaming te regala una sub GRATIS todos los meses. 💜 Si te copa el stream, usala acá y formá parte. ¡Es fácil y gratis!',
-  '💡 ¿Sabías que con Amazon Prime tenés una sub GRATIS? 🎁 Usala con Prime Gaming y bancá el contenido. 💜 ¡Sumate a la comunidad!',
 ];
 
 export const ACTION_NOT_ALLOWED = 'No podés hacer eso';
@@ -108,4 +95,3 @@ export const VIP_REQUEST_ACTION_ERROR = `😔 @${STRING_PARAM}, hubo un problema
 
 
 
-export const REWARD_CLAIMED = `💰 ${STRING_PARAM}1 canjeó: ${STRING_PARAM}2`;

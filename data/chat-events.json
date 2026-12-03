@@ -30,6 +30,12 @@
     "description": "cuando alguien envía bits"
   },
   {
+    "sourceType": "eventsub",
+    "eventKey": "onpowerupclaim",
+    "action": "{command=(!oncanje {DATA})}",
+    "description": "anunciar en el chat cada canje de Power Up, antes de su acción"
+  },
+  {
     "sourceType": "powerup",
     "eventKey": "🔥 el clip más épico en pantalla 🎥👑",
     "action": "{command=(!topclip {DATA})}",

@@ -2,6 +2,8 @@ import { sendEventStartStream } from '../services/botEvents';
 import {
   ADD_EVENT_KEY,
   REMOVE_EVENT_KEY,
+  ADD_TIMER_KEY,
+  REMOVE_TIMER_KEY,
   ADD_COMMAND_KEY,
   ADD_COMMAND_DESCRIPTION_KEY,
   ADD_COMMAND_DEFAULT_VALUE_KEY,
@@ -23,7 +25,6 @@ import {
   VIP_KEY,
   MODS_ACTIONS_CONFIG,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
 } from '../configuration/chat';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
@@ -49,6 +50,8 @@ import {
   updateChatCommandDescription,
 } from '../db/chatCommands';
 import { addChatEvent, ChatEventError, removeChatEvent } from '../db/chatEvents';
+import { addChatTimer, ChatTimerError, removeChatTimer } from '../db/chatTimers';
+import { reloadChatTimers } from '../services/chatTimers';
 import { addUniqueChatListItem, cleanChatList, createChatList, removeChatList, removeChatListItem, setChatListAvailability, updateChatListItem } from '../db/chatLists';
 import {
   CHAT_EVENT_DATA_ARGUMENT,
@@ -268,10 +271,44 @@ const parseAddEvent = (value: string): {
   }
 
   const eventKey = sanitizeChatMessageText(sections[0] || '').trim();
-  let action = sanitizeChatMessageText(sections[1] || '').trim();
+  const action = sanitizeChatMessageText(sections[1] || '').trim();
   const description = sanitizeChatMessageText(sections[2] || '').trim();
   if (!eventKey || !action) throw new ChatCommandError('El evento y su acción son obligatorios.');
 
+  const trigger = getChatEventSourceType(eventKey);
+  return {
+    ...trigger,
+    action: normalizeChatAction(action),
+    description,
+  };
+};
+
+const parseAddTimer = (value: string): {
+  name: string;
+  minutes: string;
+  action: string;
+  description: string;
+} => {
+  let sections: string[];
+  try {
+    sections = splitTopLevelCommandSections(value);
+  } catch (error) {
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Formato de timer inválido.');
+  }
+  if (sections.length < 3 || sections.length > 4) {
+    throw new ChatCommandError('Usá nombre / minutos / acción [ / descripción ].');
+  }
+  const [name, minutes, action, description = ''] = sections.map((section) => sanitizeChatMessageText(section).trim());
+  if (!name || !minutes || !action) throw new ChatCommandError('El nombre, los minutos y la acción del timer son obligatorios.');
+  return { name, minutes, action: normalizeChatAction(action), description };
+};
+
+/**
+ * Normalizes an event or timer action: url=... becomes an endpoint, {command=(!alias ...)} must
+ * reference an existing command, and any other text is kept as a template.
+ */
+const normalizeChatAction = (rawAction: string): string => {
+  let action = rawAction;
   if (/^url\s*=/i.test(action)) {
     try {
       action = JSON.stringify(parseEndpointDirective(action));
@@ -291,7 +328,6 @@ const parseAddEvent = (value: string): {
     const commandArguments = commandMatch[2]?.trim() || '';
     const builtin = [
       ...USERS_ACTIONS_CONFIG,
-      ...VIP_ACTIONS_CONFIG,
       ...MODS_ACTIONS_CONFIG,
     ].includes(alias);
     if (!getChatCommand(getConfiguredChatCommandOwnerTwitchId(), alias) && !builtin) {
@@ -301,13 +337,7 @@ const parseAddEvent = (value: string): {
   } else if (action.startsWith('!')) {
     throw new ChatCommandError('Las referencias a comandos deben escribirse como {command=(!alias argumentos)}.');
   }
-
-  const trigger = getChatEventSourceType(eventKey);
-  return {
-    ...trigger,
-    action,
-    description,
-  };
+  return action;
 };
 
 const parseDefaultValueParts = (value: string): {
@@ -602,6 +632,43 @@ const BROADCASTER_ACTIONS: {
       }
       logger.error('Failed to remove chat event:', error);
       chat.say(BROADCAST_USERNAME, 'No pude eliminar el evento por un error interno.');
+    }
+  },
+  [ADD_TIMER_KEY]: async ({ chat, value }) => {
+    try {
+      const timer = parseAddTimer(value || '');
+      const savedTimer = await addChatTimer(
+        getConfiguredChatCommandOwnerTwitchId(),
+        timer.name,
+        timer.minutes,
+        timer.action,
+        timer.description,
+      );
+      await reloadChatTimers();
+      chat.say(BROADCAST_USERNAME, `Timer agregado: ${savedTimer.name}, cada ${savedTimer.intervalMinutes} min.`);
+    } catch (error) {
+      if (error instanceof ChatCommandError || error instanceof ChatTimerError) {
+        chat.say(BROADCAST_USERNAME, error.message);
+        return;
+      }
+      logger.error('Failed to add chat timer:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude guardar el timer por un error interno.');
+    }
+  },
+  [REMOVE_TIMER_KEY]: async ({ chat, value }) => {
+    try {
+      const name = (value || '').trim();
+      if (!name) throw new ChatTimerError('Indicá el timer que querés eliminar.');
+      const removedName = await removeChatTimer(getConfiguredChatCommandOwnerTwitchId(), name);
+      await reloadChatTimers();
+      chat.say(BROADCAST_USERNAME, `Timer eliminado: ${removedName}.`);
+    } catch (error) {
+      if (error instanceof ChatTimerError) {
+        chat.say(BROADCAST_USERNAME, error.message);
+        return;
+      }
+      logger.error('Failed to remove chat timer:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude eliminar el timer por un error interno.');
     }
   },
   [ADD_COMMAND_DESCRIPTION_KEY]: async ({ chat, value }) => {

@@ -1,3 +1,2 @@
 export const CHAT_COMMAND_DATA_KEY = 'DATA';
 export const CHAT_EVENT_DATA_ARGUMENT = `{${CHAT_COMMAND_DATA_KEY}}`;
-export const CHAT_EVENT_DATA_ARGUMENT_PATTERN = String.raw`\{${CHAT_COMMAND_DATA_KEY}\}`;

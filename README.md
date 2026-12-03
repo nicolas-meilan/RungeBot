@@ -109,7 +109,7 @@ yarn lint:fix
 
 ## Chat commands
 
-All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions. It does not seed a broadcaster's custom command catalog or defaults. Those bootstrap values are stored separately in `data/chat-commands.json`, `data/chat-command-defaults.json`, `data/game-defaults.json`, `data/chat-events.json`, and `data/command-permissions.json`. Run `yarn seedChatCommands <twitch-username>` to add the base custom commands, events, and defaults for a broadcaster. Existing rows and manual command/event/default edits are preserved. Run `yarn seedChatCommands:force <twitch-username>` to overwrite seed-owned commands, events, and defaults, including restoring seeded aliases removed earlier. Custom commands and events outside the seed files are preserved. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
+All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions. It does not seed a broadcaster's custom command catalog or defaults. Those bootstrap values are stored separately in `data/chat-commands.json`, `data/chat-command-defaults.json`, `data/game-defaults.json`, `data/chat-events.json`, `data/chat-lists.json`, `data/chat-timers.json`, and `data/command-permissions.json`. Run `yarn seedChatCommands <twitch-username>` to add the base custom commands, events, lists, timers, and defaults for a broadcaster. Existing rows and manual command/event/default edits are preserved. Run `yarn seedChatCommands:force <twitch-username>` to overwrite seed-owned commands, events, and defaults, including restoring seeded aliases removed earlier. Custom commands and events outside the seed files are preserved. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
 
 ### Database schema
 
@@ -125,6 +125,7 @@ erDiagram
     CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : viewer_role
     CHAT_PERMISSION_ROLE ||--o{ CHAT_BUILTIN_COMMAND_PERMISSION : required_by
     USER_ACCOUNT ||--o{ CHAT_EVENT : configures
+    USER_ACCOUNT ||--o{ CHAT_TIMER : schedules
     USER_ACCOUNT ||--o{ CHAT_LIST : owns
     CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
     USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
@@ -179,6 +180,13 @@ erDiagram
         int user_id PK
         string source_type PK
         string event_key PK
+        string action
+        string description
+    }
+    CHAT_TIMER {
+        int user_id PK
+        string name PK
+        int interval_minutes
         string action
         string description
     }
@@ -273,7 +281,7 @@ The referenced command runs internally without posting its response to chat. Its
 
 `!addevent <evento> / <acci?n>` adds or replaces a broadcaster event action, and `!removeevent <evento>` removes one. The action can be text, an endpoint, or an explicitly wrapped command such as `{command=(!ongift {DATA})}`; the command receives the Twitch event object under `DATA`. Event names are trimmed and stored in lowercase. `/` separates the event and action; commas retain the command DSL's array behavior.
 
-EventSub aliases map to Twitch events as follows: `onfollow`, `onsub`, `ongift`, `onraid`, `onbits`, `onchannelupdate`, `onstreamonline`, and `onstreamoffline`. `onpowerup` is the fallback for channel-point rewards without a title-specific action. A Power Up can also be configured by its exact reward title; its key is normalized with trim and lowercase.
+EventSub aliases map to Twitch events as follows: `onfollow`, `onsub`, `ongift`, `onraid`, `onbits`, `onchannelupdate`, `onstreamonline`, and `onstreamoffline`. `onpowerup` is the fallback for channel-point rewards without a title-specific action. `onpowerupclaim` runs on every channel-point redemption before the reward's own action; the seeded one calls the `!oncanje` subcommand, which announces `💰 usuario canjeó: Power Up`. Change it with `!addevent onpowerupclaim / ...` or silence it with `!removeevent onpowerupclaim`. A Power Up can also be configured by its exact reward title; its key is normalized with trim and lowercase.
 
 ```text
 !addevent onSub / {command=(!onsub {DATA})}
@@ -285,6 +293,20 @@ Event actions receive `USER.username`, `USER.displayName`, `MESSAGE`, `VALUE`, `
 The event configuration is broadcaster-owned, so referenced commands execute as trusted event actions; their normal chat permission checks still apply to direct chat invocations.
 
 Command and event executions both emit `COMMAND_EXECUTED` with the same shape: `command` (or `null` when an event action is not a command), `source` (`chat` or `event`), sanitized `data`, chat `response`, and optional `endpointResponse` or `endpointError`. Event executions also include event metadata under `event`. OBS filters command actions through `command`; it dispatches `bot-command-executed` or `bot-event-executed` browser events based on `source`. Endpoint responses up to 8 KB are sent whole after secret-field filtering; larger responses include only the paths referenced by that endpoint's `response` template. Event payloads are capped at 16 KB. The VIP Power Up keeps its native handler because it needs stateful Twitch logic.
+
+## Chat timers
+
+`!addtimer <nombre> / <minutos> / <acción> [/ <descripción>]` adds or replaces a recurring chat action, and `!removetimer <nombre>` removes one. Both are broadcaster-only and apply immediately, without restarting the bot. Names are lowercase letters, numbers, and `_` (spaces become `_`); intervals are whole minutes from 1 to 1440. Timers only run while the stream is online.
+
+The action accepts the same forms as event actions: template text, an endpoint, or a wrapped command such as `{command=(!mensajefollow)}`. Timer actions receive `TIMER_NAME`, `STREAM_IS_ONLINE`, `TIMESTAMP`, `LIST`, and `USER` (the broadcaster), and run with broadcaster permissions, so they can call subcommands.
+
+```text
+!addtimer follow / 25 / {command=(!mensajefollow)} / recordar seguir el canal
+!addtimer hidratarse / 60 / 💧 ¡Tomen agua, chat!
+!removetimer hidratarse
+```
+
+The follow and Prime Gaming reminders are seeded from [`data/chat-timers.json`](./data/chat-timers.json): the `follow` (25 min) and `prime` (20 min) timers call the `!mensajefollow` and `!mensajeprime` subcommands, which pick a random message from the `mensajesfollow` and `mensajesprime` lists with `{LIST.mensajesfollow.find({random=(1,4)}).value}`. Add a message with `!addlistitem mensajesfollow / {"key":"5","value":"..."}` and raise the subcommand's random range to include it.
 
 The seeded `!categoria` and `!game` commands use the broadcaster's user token because Twitch requires broadcaster authorization to update channel information. They use stored defaults for known games and resolve other category names through the hidden `!gameid` endpoint subcommand. This accepts the simple form:
 

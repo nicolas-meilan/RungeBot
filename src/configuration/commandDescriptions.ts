@@ -3,6 +3,8 @@ import {
   ADD_COMMAND_KEY,
   ADD_EVENT_KEY,
   REMOVE_EVENT_KEY,
+  ADD_TIMER_KEY,
+  REMOVE_TIMER_KEY,
   ADD_COMMAND_DESCRIPTION_KEY,
   ADD_COMMAND_DEFAULT_VALUE_KEY,
   REMOVE_COMMAND_KEY,
@@ -24,7 +26,6 @@ import {
   MODS_ACTIONS_CONFIG,
   START_STREAM_KEY,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
   VIP_COMMANDS_KEY,
   VIP_KEY,
 } from './chat';
@@ -79,6 +80,11 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
     'eliminar una acción configurada para un evento de Twitch o Power Up',
     `${REMOVE_EVENT_KEY} onsub`,
   ),
+  [ADD_TIMER_KEY]: withArguments(
+    'crear o reemplazar un mensaje automático que se ejecuta cada tantos minutos mientras el directo está online; la acción puede ser texto con plantillas o {command=(!alias)}',
+    `${ADD_TIMER_KEY} follow / 25 / {command=(!mensajefollow)} [/ descripción]`,
+  ),
+  [REMOVE_TIMER_KEY]: withArguments('eliminar un mensaje automático', `${REMOVE_TIMER_KEY} follow`),
   [ADD_COMMAND_DESCRIPTION_KEY]: withArguments(
     'agregar o cambiar la descripción de un comando existente; la descripción conserva mayúsculas y minúsculas',
     `${ADD_COMMAND_DESCRIPTION_KEY} !comando / descripción`,
@@ -122,7 +128,6 @@ export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwit
   }
   const builtinCommands = [
     ...USERS_ACTIONS_CONFIG,
-    ...VIP_ACTIONS_CONFIG,
     ...MODS_ACTIONS_CONFIG,
     ...BOT_MESSAGES_CONFIG,
     ...BROADCASTER_MESSAGES_CONFIG,

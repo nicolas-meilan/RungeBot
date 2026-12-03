@@ -126,6 +126,20 @@ const createChatEventTables = async (): Promise<void> => {
   `);
 };
 
+const createChatTimerTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_timer (
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL CHECK (name = lower(name) AND length(name) BETWEEN 1 AND 60 AND name NOT GLOB '*[^a-z0-9_]*'),
+      interval_minutes INTEGER NOT NULL CHECK (interval_minutes BETWEEN 1 AND 1440),
+      action TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (user_id, name),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )
+  `);
+};
+
 const createApplicationTables = async (): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_list (
@@ -191,6 +205,7 @@ export const initializeDatabase = async (): Promise<void> => {
     await createPermissionTables();
     await createChatCommandTables();
     await createChatEventTables();
+    await createChatTimerTables();
     await createApplicationTables();
     await run('COMMIT');
   } catch (error) {

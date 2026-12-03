@@ -10,7 +10,6 @@ import {
   MODS_ACTIONS_CONFIG,
   TTS_KEY,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
 } from '../../configuration/chat';
 import {
   getChatCommandAliases,
@@ -28,7 +27,6 @@ import { AiResult } from './types';
 
 const BUILTIN_AI_EXECUTABLE_COMMANDS = [
   ...USERS_ACTIONS_CONFIG,
-  ...VIP_ACTIONS_CONFIG,
   ...MODS_ACTIONS_CONFIG,
   ...BOT_MESSAGES_CONFIG,
   ...BROADCASTER_MESSAGES_CONFIG,

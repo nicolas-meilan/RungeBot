@@ -315,6 +315,14 @@
   },
   {
     "aliases": [
+      "!oncanje"
+    ],
+    "value": "💰 {DATA.user_name} canjeó: {DATA.reward.title}",
+    "description": "anunciar quién canjeó un Power Up y cuál",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
       "!tts"
     ],
     "requiredRole": "VIP",
@@ -678,5 +686,23 @@
       "error": "No pude comprobar si ese usuario sigue el canal."
     },
     "description": "subcomando interno para comprobar si el usuario que ejecuta el comando sigue el canal"
+  },
+  {
+    "aliases": [
+      "!mensajefollow"
+    ],
+    "value": "{LIST.mensajesfollow.find({random=(1,4)}).value}",
+    "description": "elegir al azar un mensaje de la lista mensajesfollow; lo usa el timer follow",
+    "requiredRole": "BASIC",
+    "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!mensajeprime"
+    ],
+    "value": "{LIST.mensajesprime.find({random=(1,5)}).value}",
+    "description": "elegir al azar un mensaje de la lista mensajesprime; lo usa el timer prime",
+    "requiredRole": "BASIC",
+    "isSubcommand": true
   }
 ]

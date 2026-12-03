@@ -1,0 +1,14 @@
+[
+  {
+    "name": "follow",
+    "intervalMinutes": 25,
+    "action": "{command=(!mensajefollow)}",
+    "description": "recordar seguir el canal y las redes"
+  },
+  {
+    "name": "prime",
+    "intervalMinutes": 20,
+    "action": "{command=(!mensajeprime)}",
+    "description": "recordar la sub gratis de Prime Gaming"
+  }
+]

@@ -14,11 +14,7 @@ import {
   getBuiltinCommandRole,
 } from './db/commandPermissions';
 
-import MOD_ACTIONS from './actions/modActions';
-
 import USER_ACTIONS from './actions/userActions';
-
-import VIP_ACTIONS from './actions/vipActions';
 
 import BROADCASTER_ACTIONS from './actions/broadcasterActions';
 
@@ -70,7 +66,6 @@ import {
   MODS_ACTIONS_CONFIG,
   RESPONSES_KEYS,
   USERS_ACTIONS_CONFIG,
-  VIP_ACTIONS_CONFIG,
 } from './configuration/chat';
 
 export type ExecuteCommandParams = {
@@ -435,24 +430,6 @@ const executeCommandInternal = async (
     return;
   }
 
-  if (VIP_ACTIONS_CONFIG.includes(command)) {
-    if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
-      chat.say(channel, ACTION_NOT_ALLOWED);
-      logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
-      return;
-    }
-
-    await VIP_ACTIONS[command as keyof typeof VIP_ACTIONS]({
-      chat,
-      value,
-      username: tags.username,
-      ttsUser,
-      tags,
-    });
-
-    return;
-  }
-
   if (MODS_ACTIONS_CONFIG.includes(command)) {
     if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
       chat.say(channel, ACTION_NOT_ALLOWED);
@@ -460,8 +437,7 @@ const executeCommandInternal = async (
       return;
     }
 
-    const action = MOD_ACTIONS[command as keyof typeof MOD_ACTIONS]
-      || BROADCASTER_ACTIONS[command as keyof typeof BROADCASTER_ACTIONS];
+    const action = BROADCASTER_ACTIONS[command as keyof typeof BROADCASTER_ACTIONS];
     if (!action) return;
     await action({
       chat,
@@ -571,7 +547,6 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
   const storedCommand = getChatCommand(ownerId, command);
   const isBuiltinCommand = [
     USERS_ACTIONS_CONFIG,
-    VIP_ACTIONS_CONFIG,
     MODS_ACTIONS_CONFIG,
     BOT_MESSAGES_CONFIG,
     BROADCASTER_MESSAGES_CONFIG,
@@ -715,7 +690,6 @@ export const executeChatEventAction = async (params: {
       sendEventActionResponse(params.chat, params.channel, response);
     } else if (
       USERS_ACTIONS_CONFIG.includes(alias)
-      || VIP_ACTIONS_CONFIG.includes(alias)
       || MODS_ACTIONS_CONFIG.includes(alias)
     ) {
       await executeCommandInternal({

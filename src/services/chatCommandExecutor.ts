@@ -1368,7 +1368,7 @@ const evaluateRandomExpression = async (
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<unknown> => {
   const choices = splitTopLevelValues(source);
-  if (choices.length === 2 && choices.every((choice) => !findTopLevelAssignment(choice))) {
+  if (choices.length === 2 && choices.every((choice) => findTopLevelAssignment(choice) < 0)) {
     const min = await parseNumberExpressionValue(choices[0], context, state, depth + 1, resolveTemplateCommand);
     const max = await parseNumberExpressionValue(choices[1], context, state, depth + 1, resolveTemplateCommand);
     if (

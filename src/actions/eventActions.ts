@@ -7,13 +7,10 @@ import {
 import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
 import {
   normalizeChatEventKey,
+  POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
 } from '../configuration/chatEvents';
 import { TWITCH_POWER_UP_VIP_REQUEST } from '../configuration/botEvents';
-import {
-  REWARD_CLAIMED,
-  STRING_PARAM,
-} from '../configuration/chat';
 import { executeChatEventAction } from '../commandDispatcher';
 import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -137,15 +134,12 @@ const executeTwitchEvent = async (params: {
     if (genericPowerUpEvent?.action) configuredEvent = genericPowerUpEvent;
   }
 
+  const claimEvent = isPowerUp
+    ? await getChatEvent(ownerId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
+    : undefined;
+
   const responses: string[] = [];
   const chat = observeChat(params.chat, responses);
-  if (isPowerUp) {
-    const userName = getEventUsername(event);
-    const rewardMessage = REWARD_CLAIMED
-      .replace(`${STRING_PARAM}1`, userName)
-      .replace(`${STRING_PARAM}2`, rewardTitle);
-    chat.say(BROADCAST_USERNAME, sanitizeEventText(rewardMessage));
-  }
 
   const action = configuredEvent?.action || '';
   const runtimeContext = {
@@ -166,6 +160,20 @@ const executeTwitchEvent = async (params: {
   let endpointError: unknown;
   let reportedAction = action;
   let actionExecuted = false;
+
+  if (claimEvent?.action) {
+    try {
+      await executeChatEventAction({
+        chat,
+        channel: BROADCAST_USERNAME,
+        action: claimEvent.action,
+        runtimeContext,
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown event action error.';
+      logger.error(`Failed to execute Twitch event "${POWER_UP_CLAIM_EVENT_KEY}": ${errorMessage}`);
+    }
+  }
 
   try {
     if (action) {

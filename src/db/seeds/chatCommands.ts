@@ -10,6 +10,7 @@ import { loadSeedCommands } from './chatCommandData';
 import { seedChatCommandDefaultValuesForOwner } from './chatCommandDefaults';
 import { seedChatEventsForOwner } from './chatEvents';
 import { seedChatListsForOwner } from './chatLists';
+import { seedChatTimersForOwner } from './chatTimers';
 import { all, run } from './database';
 
 const seedCommandsForOwner = async (userId: number, force: boolean): Promise<void> => {
@@ -119,6 +120,7 @@ export const seedChatCommandDefaults = async (force = false): Promise<void> => {
     await seedChatEventsForOwner(user.id, force);
     await seedChatCommandDefaultValuesForOwner(user.id, force);
     await seedChatListsForOwner(user.id, username, force);
+    await seedChatTimersForOwner(user.id, force);
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');
