@@ -1,15 +1,9 @@
-import { sendEventClip } from '../services/botEvents';
 import { getBotTokens } from '../services/twitch/auth';
-import { createClipForCommand } from '../services/twitch/clip';
 import {
   ADD_TO_PLAYERS_QUEUE_KEY,
   ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
   COMMANDS_KEY,
   COMMANDS_RESPONSE_KEY,
-  CLIP_ACTION_ERROR,
-  CLIP_ACTION_SUCCESS,
-  CLIP_ACTION_SUCCESS_EDIT_AVAILABLE,
-  CREATE_CLIP_KEY,
   LEAVE_PLAYERS_QUEUE_KEY,
   PLAYERS_QUEUE_NO_FOLLOWER,
   PLAYERS_QUEUE_OFF_MESSAGE,
@@ -126,24 +120,6 @@ const USER_ACTIONS: {
     gameQueue.removeFromQueue(username);
     const list = gameQueue.getOrderedQueue();
     chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
-  },
-  [CREATE_CLIP_KEY]: async ({ chat }) => {
-    try {
-      const clip = await createClipForCommand();
-
-      const message = clip.edit_url
-        ? CLIP_ACTION_SUCCESS_EDIT_AVAILABLE
-          .replace(`${STRING_PARAM}1`, clip.url)
-          .replace(`${STRING_PARAM}2`, clip.edit_url || '')
-        : CLIP_ACTION_SUCCESS
-          .replace(STRING_PARAM, clip.url);
-
-      chat.say(BROADCAST_USERNAME, message);
-
-      sendEventClip(clip.embed_url, clip.duration);
-    } catch {
-      chat.say(BROADCAST_USERNAME, CLIP_ACTION_ERROR);
-    }
   },
   [LOTTERY_COMMAND]: ({ chat, username, tags }) => {
     if (!username || !tags) return;

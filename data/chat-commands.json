@@ -312,5 +312,111 @@
     "value": "🎉 ¡Mil gracias @{DATA.user_name} por tirar esos {DATA.bits} bits! 💎✨ ¡Se re valora! 🔥",
     "description": "mensaje al recibir bits",
     "isSubcommand": true
+  },
+  {
+    "aliases": [
+      "!tts"
+    ],
+    "requiredRole": "VIP",
+    "value": "",
+    "description": "leer en voz alta el texto indicado",
+    "isSubcommand": false
+  },
+  {
+    "aliases": [
+      "!twitchuserid"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "method": "GET",
+      "url": "https://api.twitch.tv/helix/users?login={username}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_BOT_CLIENT_ID}"
+      },
+      "response": "{ENDPOINT_RESPONSE.data.0.id}",
+      "error": "No se pudo encontrar el usuario de Twitch."
+    },
+    "description": "resolver internamente el ID de Twitch de un nombre de usuario"
+  },
+  {
+    "aliases": [
+      "!ban"
+    ],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": {
+      "method": "POST",
+      "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "data": {
+          "user_id": "!twitchuserid {username}"
+        }
+      },
+      "response": "@{username} fue baneado permanentemente.",
+      "error": "No pude banear a @{username}."
+    },
+    "description": "bloquear permanentemente a un usuario; acepta su nombre de Twitch con o sin @"
+  },
+  {
+    "aliases": [
+      "!timeout"
+    ],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": {
+      "method": "POST",
+      "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "data": {
+          "user_id": "!twitchuserid {username}",
+          "duration": "{if=({seconds} == \"\" / 300 / {math=({seconds} * 1)})}"
+        }
+      },
+      "response": "@{username} fue silenciado.",
+      "error": "No pude silenciar a @{username}.",
+      "argumentSeparator": "/",
+      "optionalArguments": [
+        "seconds"
+      ]
+    },
+    "description": "silenciar temporalmente a un usuario; acepta el nombre de Twitch y una duración opcional en segundos (por defecto, 300)"
+  },
+  {
+    "aliases": [
+      "!onsacrifice"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "method": "POST",
+      "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
+      "headers": {
+        "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
+        "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "data": {
+          "user_id": "{DATA.user_id}",
+          "duration": "{math=({random=(1:15, 2:35, 3:35, 4:9, 5)} * 60)}",
+          "reason": "🕯️🍀"
+        }
+      },
+      "response": "🕯️ @{DATA.user_name} acaba de sacrificarse por la victoria 🍀",
+      "error": "⛔ No se pudo sacrificar a @{DATA.user_name} ... es demasiado poderoso/a 🧙‍♂️"
+    },
+    "description": "ejecutar el sacrificio del usuario: timeout aleatorio de 1 a 5 minutos y motivo ritual"
   }
 ]

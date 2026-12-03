@@ -46,5 +46,17 @@
     "eventKey": "⚡ agente random: ¡a romperla con todo! 💣",
     "action": "!agenterandom {DATA}",
     "description": "elegir un agente aleatorio como Power Up"
+  },
+  {
+    "sourceType": "powerup",
+    "eventKey": "🎙️ Texto a Voz (TTS)",
+    "action": "!tts {DATA}",
+    "description": "leer en voz alta el texto ingresado como Power Up"
+  },
+  {
+    "sourceType": "powerup",
+    "eventKey": "🍀💀 Ritual de la Suerte 🔥🔮",
+    "action": "!onsacrifice {DATA}",
+    "description": "ejecutar el sacrificio aleatorio como Power Up"
   }
 ]

@@ -293,7 +293,7 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
       || (value.startsWith('{')
         && value.endsWith('}')
         && findChatCommandVariableReferences(value).length === 1)
-      || /^\{(?:math|random|if)\s*=/i.test(value)
+      || /^\{(?:math|random|if|truncate)\s*=/i.test(value)
     )
   ) return value;
   if (value.startsWith('{')) return parseDirectiveObject(value, field);
@@ -859,7 +859,7 @@ const evaluateCommandExpression = (
   const expression = rawExpression.trim();
   if (!expression) return '';
 
-  const functionMatch = expression.match(/^(math|random|if|join|split)\s*=\s*\(([\s\S]*)\)$/i);
+  const functionMatch = expression.match(/^(math|random|if|join|split|truncate)\s*=\s*\(([\s\S]*)\)$/i);
   if (functionMatch) {
     const [, functionName, body] = functionMatch;
     const normalizedFunctionName = functionName.toLowerCase();
@@ -877,6 +877,18 @@ const evaluateCommandExpression = (
         return Array.isArray(value) ? value.map(String).join(separator) : String(value ?? '');
       }
       return String(value ?? '').split(separator);
+    }
+    if (normalizedFunctionName === 'truncate') {
+      const parameters = splitTopLevelCommandSections(body);
+      if (parameters.length !== 2) {
+        throw new Error('truncate requires a string and a character limit separated by /.');
+      }
+      const value = evaluateCommandExpression(parameters[0], context, state, depth + 1);
+      const limit = parseNumberExpressionValue(parameters[1], context, state, depth + 1);
+      if (typeof value !== 'string' || !Number.isSafeInteger(limit) || limit < 0) {
+        throw new Error('truncate requires a string and a non-negative integer character limit.');
+      }
+      return [...value].slice(0, limit).join('');
     }
     if (normalizedFunctionName === 'math') {
       return evaluateMathExpression(body, context, state, depth + 1);
@@ -1221,6 +1233,8 @@ const replaceBodyTemplates = async (
   resolveCommandReference: ChatCommandReferenceResolver | undefined,
   defaultBodyValues: Record<string, string | string[]> | undefined,
   runtimeContext: Record<string, unknown>,
+  resolveDefaultBodyValues: ((lookupValue: string) => Promise<Record<string, string | string[]> | undefined>) | undefined,
+  resolvedBodyDefaults: Record<string, string | string[]>,
   fieldPath = '',
 ): Promise<unknown> => {
   if (Array.isArray(value)) {
@@ -1232,6 +1246,8 @@ const replaceBodyTemplates = async (
       resolveCommandReference,
       defaultBodyValues,
       runtimeContext,
+      resolveDefaultBodyValues,
+      resolvedBodyDefaults,
       fieldPath,
     )));
     if (items.some((item) => item === undefined)) {
@@ -1273,29 +1289,33 @@ const replaceBodyTemplates = async (
       if (!result) throw new Error(`Command "${alias}" returned an empty value.`);
       return result;
     }
-    const entries = await Promise.all(
-      Object.entries(record).map(async ([key, child]) => {
-        const path = fieldPath ? `${fieldPath}.${key}` : key;
-        const defaultValue = fieldPath === '' ? defaultBodyValues?.[key.toLowerCase()] : undefined;
-        const hasExplicitArgument = argumentsByName[key.toLowerCase()] !== undefined;
-        const useDefault = defaultValue !== undefined
-          && !hasExplicitArgument;
-        const bodyValue = useDefault ? defaultValue : child;
-        return [
-          key,
-          await replaceBodyTemplates(
-            bodyValue,
-            credentials,
-            argumentsByName,
-            optionalArguments,
-            resolveCommandReference,
-            defaultBodyValues,
-            runtimeContext,
-            path,
-          ),
-        ] as const;
-      }),
-    );
+    const entries: Array<[string, unknown]> = [];
+    for (const [key, child] of Object.entries(record)) {
+      const path = fieldPath ? `${fieldPath}.${key}` : key;
+      const defaultValue = fieldPath === ''
+        ? resolvedBodyDefaults[key.toLowerCase()] ?? defaultBodyValues?.[key.toLowerCase()]
+        : undefined;
+      const hasExplicitArgument = argumentsByName[key.toLowerCase()] !== undefined;
+      const useDefault = defaultValue !== undefined
+        && !hasExplicitArgument;
+      const bodyValue = useDefault ? defaultValue : child;
+      const resolvedChild = await replaceBodyTemplates(
+        bodyValue,
+        credentials,
+        argumentsByName,
+        optionalArguments,
+        resolveCommandReference,
+        defaultBodyValues,
+        runtimeContext,
+        resolveDefaultBodyValues,
+        resolvedBodyDefaults,
+        path,
+      );
+      entries.push([key, resolvedChild]);
+      if (fieldPath === '' && typeof resolvedChild === 'string' && resolveDefaultBodyValues) {
+        Object.assign(resolvedBodyDefaults, await resolveDefaultBodyValues(resolvedChild));
+      }
+    }
     return Object.fromEntries(entries.filter(([, child]) => child !== undefined));
   }
   if (typeof value !== 'string') {
@@ -1462,6 +1482,7 @@ export const executeChatCommandEndpoint = async (
   defaultArgumentValues?: Record<string, string | string[]>,
   observeResult?: ChatCommandEndpointObserver,
   runtimeContext: Record<string, unknown> = {},
+  resolveDefaultBodyValues?: (lookupValue: string) => Promise<Record<string, string | string[]> | undefined>,
 ): Promise<string> => {
   validateChatCommandEndpoint(endpoint);
   const allowedArguments = getChatCommandEndpointArgumentNames(endpoint);
@@ -1521,6 +1542,8 @@ export const executeChatCommandEndpoint = async (
       resolveCommandReference,
       defaultBodyValues,
       runtimeContext,
+      resolveDefaultBodyValues,
+      {},
     ));
   if (
     requestBody !== undefined

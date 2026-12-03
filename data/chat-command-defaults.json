@@ -1,32 +1,24 @@
 [
   {
-    "aliases": [
-      "!rangovalorant",
-      "!rango",
-      "!elo",
-      "!valorantrango",
-      "!valorant",
-      "!id"
-    ],
-    "lookupValue": "VOID_ARGUMENTS",
     "targetField": "$arguments",
     "values": {
       "username": "rungekutta93",
       "tag": "RK93"
-    }
+    },
+    "lookupValues": [
+      "VOID_ARGUMENTS"
+    ],
+    "alias": "!rangovalorant"
   },
   {
-    "aliases": [
-      "!ultimarankedvalo",
-      "!ultimarankedvalorant",
-      "!ultimaranked",
-      "!ultimapartida"
-    ],
-    "lookupValue": "VOID_ARGUMENTS",
     "targetField": "$arguments",
     "values": {
       "username": "rungekutta93",
       "tag": "RK93"
-    }
+    },
+    "lookupValues": [
+      "VOID_ARGUMENTS"
+    ],
+    "alias": "!ultimarankedvalo"
   }
 ]

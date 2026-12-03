@@ -2,16 +2,12 @@ import WebSocket, { WebSocketServer } from 'ws';
 import logger from '../utils/logger';
 import {
   BASE_STREAM_START_TIME_MIN,
-  BOT_EVENT_CLIP,
   BOT_EVENT_COMMAND_EXECUTED,
   BOT_EVENT_PASSWORD,
-  BOT_EVENT_TTS,
   BOT_EVENT_WRONG_PASSWORD,
   START_STREAM_EVENT,
-  TTS_MAX_CHARACTERS,
   LOTTERY_EVENT,
 } from '../configuration/botEvents';
-import { STRING_PARAM, TTS_MESSAGE } from '../configuration/chat';
 
 const BOT_EVENTS_PASSWORD = process.env.BOT_EVENTS_PASSWORD || '';
 const BOT_EVENTS_PORT = process.env.BOT_EVENTS_PORT || '';
@@ -141,40 +137,16 @@ const webSocketErrorHandler = <T extends Array<unknown>>(callback: (...args: T) 
   }
 };
 
-export const sendEventTTS = webSocketErrorHandler<[
+export const sendEventTTS = async (
   message: string,
   user?: string,
-  allowLongMessage?: boolean,
-]>(async (message, user, allowLongMessage = false) => {
-  logger.info('Sending TTS event ...');
-  if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
-    const parsedMessage = user
-      ? TTS_MESSAGE.replace(`${STRING_PARAM}1`, user).replace(`${STRING_PARAM}2`, message)
-      : message;
-
-    const safeMessage = allowLongMessage ? parsedMessage : parsedMessage.substring(0, TTS_MAX_CHARACTERS);
-    const payload = { type: BOT_EVENT_TTS, message: safeMessage };
-    activeSocket.send(JSON.stringify(payload));
-    logger.info('TTS message sent:', JSON.stringify(payload));
-  } else {
-    logger.error('No active WebSocket connection. Message not sent.');
-  }
-});
-
-export const sendEventClip = webSocketErrorHandler<[
-  url: string,
-  duration?: string,
-]>(async (url, duration = '0') => {
-  logger.info('Sending CLIP event ...');
-  if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
-
-    const payload = { type: BOT_EVENT_CLIP, url, duration };
-    activeSocket.send(JSON.stringify(payload));
-    logger.info('CLIP message sent:', JSON.stringify(payload));
-  } else {
-    logger.error('No active WebSocket connection. Message not sent.');
-  }
-});
+  allowLongMessage = false,
+): Promise<void> => sendEventCommandExecuted({
+    command: '!tts',
+    source: 'event',
+    data: { input: message, ...(user ? { username: user } : {}), allowLongMessage },
+    response: '',
+  });
 
 export const sendEventCommandExecuted = webSocketErrorHandler<[
   event: CommandExecutedEvent,

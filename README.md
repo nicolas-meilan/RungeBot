@@ -168,7 +168,99 @@ yarn lint:fix
 
 ## Chat commands
 
-All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions. It does not seed a broadcaster's custom command catalog or defaults. Those bootstrap values are stored separately in `data/chat-commands.json`, `data/chat-command-defaults.json`, `data/chat-events.json`, `data/game-defaults.json`, and `data/command-permissions.json`. Run `yarn seedChatCommands <twitch-username>` to add the base custom commands, events, and defaults for a broadcaster. Existing rows and manual command/event/default edits are preserved. Run `yarn seedChatCommands:force <twitch-username>` to overwrite seed-owned commands, events, and defaults, including restoring seeded aliases removed earlier. Custom commands and events outside the seed files are preserved. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
+All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions. It does not seed a broadcaster's custom command catalog or defaults. Those bootstrap values are stored separately in `data/chat-commands.json`, `data/chat-command-defaults.json`, `data/game-defaults.json`, `data/chat-events.json`, and `data/command-permissions.json`. Run `yarn seedChatCommands <twitch-username>` to add the base custom commands, events, and defaults for a broadcaster. Existing rows and manual command/event/default edits are preserved. Run `yarn seedChatCommands:force <twitch-username>` to overwrite seed-owned commands, events, and defaults, including restoring seeded aliases removed earlier. Custom commands and events outside the seed files are preserved. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
+
+### Database schema
+
+```mermaid
+erDiagram
+    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS : owns
+    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_ALIAS : exposed_as
+    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS_EXCLUSION : excludes
+    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_DEFAULT_VALUE : has_defaults
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_COMMAND_VALUE : required_by
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ROLE_ALIAS : named_by
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : required_role
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : viewer_role
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_BUILTIN_COMMAND_PERMISSION : required_by
+    USER_ACCOUNT ||--o{ CHAT_EVENT : configures
+    USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
+    USER_ACCOUNT ||--o{ VIP_STATUS : tracks
+
+    USER_ACCOUNT {
+        int id PK
+        string twitch_id UK
+        string username UK
+    }
+    CHAT_COMMAND_VALUE {
+        int id PK
+        string value
+        string description
+        int required_role_id FK
+        boolean is_subcommand
+    }
+    CHAT_COMMAND_ALIAS {
+        int user_id PK
+        string alias PK
+        int chat_command_value_id FK
+    }
+    CHAT_COMMAND_DEFAULT_VALUE {
+        int chat_command_value_id PK
+        string lookup_value PK
+        string target_field PK
+        string values_json
+    }
+    CHAT_COMMAND_ALIAS_EXCLUSION {
+        int user_id PK
+        string alias PK
+    }
+    CHAT_PERMISSION_ROLE {
+        int id PK
+        string role_key UK
+        string description
+        int sort_order UK
+    }
+    CHAT_PERMISSION_ROLE_ALIAS {
+        string alias PK
+        int role_id FK
+    }
+    CHAT_PERMISSION_ACCESS {
+        int required_role_id PK, FK
+        int viewer_role_id PK, FK
+    }
+    CHAT_BUILTIN_COMMAND_PERMISSION {
+        string alias PK
+        int required_role_id FK
+    }
+    CHAT_EVENT {
+        int user_id PK
+        string source_type PK
+        string event_key PK
+        string action
+        string description
+    }
+    OAUTH_TOKENS {
+        int user_id PK
+        string access_token
+        string refresh_token
+    }
+    VIP_STATUS {
+        int id PK
+        int user_id FK
+        string vip_user_id
+        string vip_username
+        int timestamp
+        boolean is_vip
+        int expiration_timestamp
+    }
+    BOT_TOKENS {
+        int id PK
+        string access_token
+        string refresh_token
+    }
+```
+
+Command aliases are names attached to a command value. Defaults do not point to aliases: `chat_command_default_value.chat_command_value_id` references `chat_command_value.id` directly. Seed files use one alias only as a stable lookup key because database IDs are generated per database and broadcaster; the common seeder resolves that alias to the generated ID before inserting each default.
 
 The selected broadcaster can add a text or endpoint command. Options such as permission and `subcommand` go before the final, optional description. If omitted, add the description later with `!addcommanddescription`:
 
@@ -231,8 +323,6 @@ The endpoint definition for this command uses the compact syntax:
 
 The Authorization header automatically gets the `Bearer` prefix when its value is a supported Twitch access-token credential. The body shorthand maps `title` and `tags` to same-named command arguments. Keep the definition on one chat line; `/` inside `url=(...)` is protected by the parentheses, while command sections outside it use `/`.
 
-The GTA VI entries in `data/game-defaults.json` intentionally use `"gameId": "0"` until the Twitch category ID is supplied. Replace both values before running `yarn seedChatCommands <twitch-username>`; the seed rejects this placeholder so it cannot be saved as a working category ID.
-
 Chat commands and event actions share the `COMMAND_EXECUTED` WebSocket payload. OBS uses the `command` field to recognize `!clip`, `!topclip`, and `!agenterandom`, regardless of whether the invocation came from chat or a Twitch event. Oversized endpoint responses include only fields referenced by the endpoint's `response` template. Native TTS and lottery actions retain their specialized WebSocket events.
 
 Defaults are looked up case-insensitively after sanitization. Lookup keys and body defaults are lowercased; endpoint argument defaults preserve their casing. Command descriptions retain their casing while extra whitespace is collapsed. To configure defaults used when an endpoint receives no arguments, provide one value per required positional argument in endpoint order:
@@ -255,7 +345,9 @@ A matching internal invocation returns the stored ID without making the category
 !addcommanddefaultvalue categoria.game_id / valorant / 516575 / Valorant en directo / spanish,gaming,valorant
 ```
 
-For the seeded category command, these values map to `game_id`, `title`, and `tags`. Comma-separated tags are stored as an array. Explicit `title` or `tags` arguments supplied to `!categoria` override their stored defaults. `!categoria` and its `!game` alias share the same records, so `categoria.game_id` and `game.game_id` address the same defaults. `yarn seedChatCommands <twitch-username>` seeds `!gameid` and `!categoria`/`!game` from `data/game-defaults.json`.
+For the seeded category command, these values map to `game_id`, `title`, and `tags`. Comma-separated tags are stored as an array. Explicit `title` or `tags` arguments supplied to `!categoria` override their stored defaults. `!categoria` and its `!game` alias share the same records, so `categoria.game_id` and `game.game_id` address the same defaults. Game category defaults live in `data/game-defaults.json` using the same standard default-value format as `data/chat-command-defaults.json`; the common default loader imports both files and seeds them the same way. Use `lookupValues` to associate several lookup keys with one target field and its values.
+
+Endpoint body defaults can also be looked up again as body values are resolved. When a root body field resolves to a string, the command checks its defaults using that resolved string and applies any matching defaults to later body fields; explicit command arguments still take priority. This lets `!categoria balorant` resolve a Twitch category ID through `!gameid`, then use that ID to load the seeded title and tags. Re-run `yarn seedChatCommands <twitch-username>` after changing seeded defaults so the new lookup keys are stored.
 
 Remove one entry with `!removedefaultvalue categoria.game_id / valorant`. Omitting the key removes all entries for that field; omitting both field and key removes all defaults for the command:
 

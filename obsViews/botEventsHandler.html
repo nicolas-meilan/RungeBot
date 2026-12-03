@@ -29,15 +29,6 @@
     const LOTTERY_ITEM_NAME = "LOTTERY"; 
     const LOTTERY_VISIBLE_TIME = 40000; 
     const AITUM_START_DELAY = 5000;
-    const CHAT_EVENT_DATA_ARGUMENT = "{DATA}";
-
-    function getEventActionCommand(action) {
-      if (typeof action !== 'string') return '';
-      const dataArgumentPattern = CHAT_EVENT_DATA_ARGUMENT.replace(/[{}]/g, '\\$&');
-      const match = new RegExp(`^!?([a-z0-9]+)(?:\\s+${dataArgumentPattern})?$`, 'i').exec(action.trim());
-      return match ? `!${match[1].toLowerCase()}` : '';
-    }
- 
     let ws; 
     let obs; 
     let voices = []; 
@@ -240,6 +231,29 @@
         const { type } = data; 
         if (type === "COMMAND_EXECUTED") {
           const command = data.command || data.key;
+          const commandData = data.data || {};
+          const eventInfo = data.event || {};
+          const isTtsCommand = command === "!tts";
+          const isBitsTts = data.source === 'event'
+            && command === '!onbits'
+            && Number(commandData.bits) >= 10;
+          if (isTtsCommand || isBitsTts) {
+            const input = isTtsCommand
+              ? (commandData.input || commandData.user_input || eventInfo.message || '')
+              : (eventInfo.message || commandData.message || '');
+            const username = commandData.username || eventInfo.username || '';
+            if (input) {
+              const bits = Number(commandData.bits);
+              const message = isBitsTts
+                ? `${username || 'Alguien'} mandó ${bits} bits: ${input}`
+                : username ? `${username} dijo: ${input}` : input;
+              const utterance = new SpeechSynthesisUtterance(
+                commandData.allowLongMessage ? message : [...message].slice(0, 144).join(''),
+              );
+              utterance.voice = voices.find(voice => voice.name.includes("Sabina")) || voices[0];
+              window.speechSynthesis.speak(utterance);
+            }
+          }
           if (data.source === 'event') {
             window.dispatchEvent(new CustomEvent('bot-event-executed', {
               detail: {
@@ -272,38 +286,6 @@
           }
           return;
         }
-        if (type === "EVENT_EXECUTED") {
-          window.dispatchEvent(new CustomEvent('bot-event-executed', { detail: data }));
-          const actionCommand = getEventActionCommand(data.action);
-          const clipId = data.endpointResponse?.data?.[0]?.id;
-          if (actionCommand === "!clip" && typeof clipId === 'string') {
-            await new Promise(resolve => setTimeout(resolve, CLIP_PROCESSING_DELAY));
-            const embedUrl = `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}`;
-            await showClip(embedUrl, '0');
-          }
-          if (actionCommand === "!topclip") {
-            const clip = data.endpointResponse?.data?.[0];
-            if (typeof clip?.embed_url === 'string') {
-              await showClip(clip.embed_url, clip.duration);
-            }
-          }
-          if (actionCommand === "!agenterandom") {
-            await showValorantRandomPicker();
-          }
-          return;
-        }
-        if (type === "TTS" && data.message) { 
-          const utterance = new SpeechSynthesisUtterance(data.message); 
-          utterance.voice = voices.find(voice => voice.name.includes("Sabina")) || voices[0]; 
-          window.speechSynthesis.speak(utterance); 
-          return; 
-        } 
- 
-        if (type === "CLIP" && data.url) { 
-          await showClip(data.url, data.duration);
-          return; 
-        } 
- 
         if (type === "VALORANT_RANDOM_PICKER") { 
           await showValorantRandomPicker();
           return; 

@@ -43,7 +43,6 @@ const startObsViewsServer = () => {
             .replace('__LOTTERY_URL__', LOTTERY_URL)
             .replace('__PASSWORD__', BOT_EVENTS_PASSWORD)
             .replace('__AITUM_DENY_LIST__', OBS_AITUM_OUTPUT_DENY_LIST);
-
           res.statusCode = 200;
           res.setHeader('Content-Type', 'text/html');
           res.end(finalData);

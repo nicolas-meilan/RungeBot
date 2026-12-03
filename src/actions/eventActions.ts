@@ -11,8 +11,6 @@ import {
 } from '../configuration/chatEvents';
 import {
   TWITCH_LOTTERY,
-  TWITCH_POWER_UP_TTS,
-  TWITCH_POWER_UP_USER_SACRIFICE,
   TWITCH_POWER_UP_VIP_REQUEST,
 } from '../configuration/botEvents';
 import {
@@ -20,19 +18,16 @@ import {
   STRING_PARAM,
 } from '../configuration/chat';
 import { executeChatEventAction } from '../commandDispatcher';
-import { sendEventCommandExecuted, sendEventTTS } from '../services/botEvents';
-import { delay } from '../utils/system';
+import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import {
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT_PATTERN,
 } from '../configuration/chatCommandContext';
 import logger from '../utils/logger';
-import { joinLottery, twoWeeksVipRequest, userSacrifice } from './powerups';
+import { joinLottery, twoWeeksVipRequest } from './powerups';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
-const BITS_TTS_DELAY = 5000;
-const MIN_BITS_FOR_TTS = 10;
 
 type TwitchEventData = Record<string, unknown>;
 
@@ -114,16 +109,6 @@ const runNativePowerUpAction = async (
     await twoWeeksVipRequest(chat, username);
     return true;
   }
-  if (normalizedTitle === normalizeChatEventKey(TWITCH_POWER_UP_TTS)) {
-    const userInput = getString(event, 'user_input').trim();
-    if (userInput) await sendEventTTS(userInput, username);
-    return true;
-  }
-  if (normalizedTitle === normalizeChatEventKey(TWITCH_POWER_UP_USER_SACRIFICE)) {
-    const userId = getString(event, 'user_id');
-    if (userId && username) await userSacrifice(chat, userId, username);
-    return true;
-  }
   if (normalizedTitle === normalizeChatEventKey(TWITCH_LOTTERY)) {
     if (username) await joinLottery(chat, username);
     return true;
@@ -170,9 +155,6 @@ const executeTwitchEvent = async (params: {
     chat.say(BROADCAST_USERNAME, sanitizeEventText(rewardMessage));
   }
 
-  const nativePowerUpTitle = isPowerUp ? rewardTitle : '';
-  const isVipRequest = isPowerUp
-    && normalizeChatEventKey(nativePowerUpTitle) === normalizeChatEventKey(TWITCH_POWER_UP_VIP_REQUEST);
   const action = configuredEvent?.action || '';
   const runtimeContext = {
     [CHAT_COMMAND_DATA_KEY]: event,
@@ -208,18 +190,6 @@ const executeTwitchEvent = async (params: {
         reportedAction = 'native';
         actionExecuted = true;
       }
-    }
-
-    if (
-      !isPowerUp
-      && source === 'channel.cheer'
-      && getString(event, 'message').trim()
-      && Number(event.bits) >= MIN_BITS_FOR_TTS
-    ) {
-      await delay(BITS_TTS_DELAY);
-      await sendEventTTS(getString(event, 'message').trim(), getEventUsername(event));
-      reportedAction = action ? `${action} + native:tts` : 'native:tts';
-      actionExecuted = true;
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown event action error.';

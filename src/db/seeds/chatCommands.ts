@@ -7,10 +7,9 @@ import {
   refreshChatCommandCache,
 } from '../chatCommands';
 import { loadSeedCommands } from './chatCommandData';
-import { seedEndpointArgumentDefaultsForOwner } from './chatCommandDefaults';
+import { seedChatCommandDefaultValuesForOwner } from './chatCommandDefaults';
 import { seedChatEventsForOwner } from './chatEvents';
 import { all, run } from './database';
-import { seedGameDefaultsForOwner } from './gameDefaults';
 
 const seedCommandsForOwner = async (userId: number, force: boolean): Promise<void> => {
   for (const command of loadSeedCommands()) {
@@ -117,8 +116,7 @@ export const seedChatCommandDefaults = async (force = false): Promise<void> => {
   try {
     await seedCommandsForOwner(user.id, force);
     await seedChatEventsForOwner(user.id, force);
-    await seedGameDefaultsForOwner(user.id, force);
-    await seedEndpointArgumentDefaultsForOwner(user.id, force);
+    await seedChatCommandDefaultValuesForOwner(user.id, force);
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');

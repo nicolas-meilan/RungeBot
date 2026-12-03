@@ -240,6 +240,9 @@ const executeStoredChatCommand = async (
           if (result.error !== undefined) executionMetadata.endpointError = result.error;
         },
         runtimeContext,
+        async (resolvedValue) => (
+          await getChatCommandDefaultValues(chatCommand.id, resolvedValue)
+        )?.body,
       );
     } catch (error) {
       if (executionMetadata && executionMetadata.endpointError === undefined) {
@@ -471,7 +474,12 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
     await sendEventCommandExecuted({
       command: `!${command.replace(/^!/, '').toLowerCase()}`,
       source: 'chat',
-      data: inputData ?? executionMetadata.parameters ?? { input: params.value },
+      data: inputData ?? executionMetadata.parameters ?? {
+        input: params.value,
+        ...(command.toLowerCase() === '!tts'
+          ? { username: params.tags.username || '' }
+          : {}),
+      },
       response: responses.join(' | '),
       ...(endpoint && executionMetadata.endpointResponse !== undefined
         ? {

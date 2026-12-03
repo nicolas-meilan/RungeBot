@@ -64,14 +64,10 @@ export const BOT_MESSAGES_CONFIG = [
   START_STREAM_KEY,
 ];
 
-export const MOST_POPULAR_CLIP_KEY = '!topclip';
 export const TTS_KEY = '!tts';
 export const FULL_TTS_ON_KEY = '!iattson';
 export const FULL_TTS_OFF_KEY = '!iattsoff';
-export const TIMEOUT_KEY = '!timeout';
-export const BAN_KEY = '!ban';
 export const VALORANT_RANDOM_AGENT_KEY = '!agenterandom';
-export const CREATE_CLIP_KEY = '!clip';
 export const ADD_TO_PLAYERS_QUEUE_KEY = '!unirme';
 export const ADD_TO_PLAYERS_QUEUE_KEY_ALIAS = '!unirse';
 export const MOVE_PLAYER_FROM_QUEUE_KEY = '!mover';
@@ -109,14 +105,9 @@ export const USERS_ACTIONS_CONFIG = [
   LOTTERY_LIST_COMMAND,
 ];
 
-export const VIP_ACTIONS_CONFIG = [
-  TTS_KEY,
-];
+export const VIP_ACTIONS_CONFIG: string[] = [];
 
 export const MODS_ACTIONS_CONFIG = [
-  TIMEOUT_KEY,
-  BAN_KEY,
-  TTS_KEY,
   FULL_TTS_ON_KEY,
   FULL_TTS_OFF_KEY,
   MOVE_PLAYER_FROM_QUEUE_KEY,
@@ -164,15 +155,10 @@ export const AI_NO_RESPONSE_MESSAGE = 'Me quedé pensando en el limbo digital y 
 export const AI_EXTERNAL_INFO_LIMIT_MESSAGE = 'Che, me colgué buscando esa info externa. Probá preguntar de nuevo en un rato.';
 export const AI_INVALID_RESPONSE_MESSAGE = 'No pude obtener una respuesta válida. Probá de nuevo, che.';
 
-export const TTS_MOD_SENDER = 'Un moderador';
-export const TTS_MESSAGE = `${STRING_PARAM}1 dijo: ${STRING_PARAM}2`;
 export const FULL_TTS_ENABLED_MESSAGE = 'Modo TTS completo activo para la IA. Las respuestas de la IA saldrán por voz sin limitar caracteres.';
 export const FULL_TTS_DISABLED_MESSAGE = 'Modo TTS completo desactivado para la IA. Volvió al TTS normal.';
 export const AI_EXTERNAL_INFORMATION_ENABLED_MESSAGE = 'Información externa de la IA activada.';
 export const AI_EXTERNAL_INFORMATION_DISABLED_MESSAGE = 'Información externa de la IA desactivada. La IA usará comandos y conversación breve.';
-export const CLIP_ACTION_ERROR = 'Error con el clip';
-export const CLIP_ACTION_SUCCESS = `🎥 ¡Acá tenés el clip! 👉 ${STRING_PARAM}`;
-export const CLIP_ACTION_SUCCESS_EDIT_AVAILABLE = `🎥 ¡Acá tenés el clip! 👉 ${STRING_PARAM}1 | 📝 Editá el clip acá: ${STRING_PARAM}2`;
 
 export const START_ACTION_ERROR = `¡Eh, che! Ya estás online, no hace falta que lo digas de nuevo. 😎`;
 export const START_ACTION_SUCCESS = `¡Faltan solo ${STRING_PARAM} minutos para arrancar! 🎮⏰ ¡Prepará el mate y ponete cómodo que se viene lo mejor! 🚀`;
@@ -184,9 +170,6 @@ export const VIP_REQUEST_ACTION_ERROR = `😔 @${STRING_PARAM}, hubo un problema
 
 export const VALORANT_RANDOM_AGENT_ACTION = '🎰 ¡Girando, girando! 🔥 ¿Quién sale esta vez? 👀 ¡A meterle con todo! 💪🎮';
 
-export const SACRIFICE_REASON = '🕯️🍀';
-export const SACRIFICE_SUCCESS = `🕯️ @${STRING_PARAM}1 acaba de sacrificarse ${STRING_PARAM}2 por la victoria 🍀`;
-export const SACRIFICE_ERROR = `⛔ No se pudo sacrificar a @${STRING_PARAM} ... es demasiado poderoso/a 🧙‍♂️`;
 
 export const PLAYERS_QUEUE_SUCCESS_MESSAGE = `🔥 ¡La lista de cracks! 🔥: ${STRING_PARAM}`;
 export const PLAYERS_QUEUE_CLEAN_SUCCESS_MESSAGE = '🎮 ¡La fila está vacía, todo en orden! 💥 Preparados para la próxima ronda. 🚀';
