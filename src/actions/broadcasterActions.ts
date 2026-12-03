@@ -11,6 +11,7 @@ import {
   REMOVE_LIST_KEY,
   ADD_LIST_ITEM_KEY,
   REMOVE_LIST_ITEM_KEY,
+  UPDATE_LIST_ITEM_KEY,
   CLEAN_LIST_KEY,
   LIST_ON_KEY,
   LIST_OFF_KEY,
@@ -20,10 +21,6 @@ import {
   START_STREAM_KEY,
   STRING_PARAM,
   VIP_KEY,
-  AI_EXTERNAL_INFORMATION_DISABLED_MESSAGE,
-  AI_EXTERNAL_INFORMATION_ENABLED_MESSAGE,
-  AI_EXTERNAL_INFORMATION_OFF_KEY,
-  AI_EXTERNAL_INFORMATION_ON_KEY,
   MODS_ACTIONS_CONFIG,
   USERS_ACTIONS_CONFIG,
   VIP_ACTIONS_CONFIG,
@@ -35,7 +32,6 @@ import { BASE_STREAM_START_TIME_MIN } from '../configuration/botEvents';
 import { delay } from '../utils/system';
 import { ActionsType } from './type';
 import { twoWeeksVipRequest } from './powerups';
-import { setAiExternalInformationEnabled } from '../services/aiService/aiConfig';
 import { getCommandHelp } from '../configuration/commandDescriptions';
 import { UserRole } from './userRoles';
 import { parseCommandPermissionRole } from '../db/commandPermissions';
@@ -53,12 +49,14 @@ import {
   updateChatCommandDescription,
 } from '../db/chatCommands';
 import { addChatEvent, ChatEventError, removeChatEvent } from '../db/chatEvents';
-import { addChatListItem, cleanChatList, createChatList, removeChatList, removeChatListItem, setChatListAvailability } from '../db/chatLists';
+import { addUniqueChatListItem, cleanChatList, createChatList, removeChatList, removeChatListItem, setChatListAvailability, updateChatListItem } from '../db/chatLists';
 import {
   CHAT_EVENT_DATA_ARGUMENT,
 } from '../configuration/chatCommandContext';
 import {
   ChatCommandEndpoint,
+  ChatCommandText,
+  validateChatCommandText,
   getChatCommandEndpointArgumentNames,
   getChatCommandEndpointDefaultValues,
   getChatCommandEndpointPositionalArgumentNames,
@@ -159,10 +157,26 @@ const parseAddCommand = (value: string): {
   let permission: UserRole | undefined;
   let isSubcommand = false;
   let subcommandFlagWasSet = false;
+  let argumentSeparator: string | undefined;
+  let optionalArguments: string[] | undefined;
 
   for (const rawSection of optionSections) {
     const option = rawSection.trim();
     if (!option) continue;
+
+    const separatorMatch = option.match(/^separator\s*=\s*(['"])([\s\S]*)\1$|^separator\s*=\s*(\S)$/i);
+    if (separatorMatch) {
+      if (argumentSeparator !== undefined) throw new ChatCommandError('La opción separator está duplicada.');
+      argumentSeparator = separatorMatch[2] ?? separatorMatch[3];
+      continue;
+    }
+
+    const optionalMatch = option.match(/^optional\s*=\s*([a-z0-9_,\s]+)$/i);
+    if (optionalMatch) {
+      if (optionalArguments) throw new ChatCommandError('La opción optional está duplicada.');
+      optionalArguments = optionalMatch[1].split(',').map((name) => name.trim().toLowerCase()).filter(Boolean);
+      continue;
+    }
 
     const descriptionMatch = option.match(/^description\s*:\s*([\s\S]*)$/i);
     if (descriptionMatch) {
@@ -204,6 +218,9 @@ const parseAddCommand = (value: string): {
 
   const requiredRole = permission || UserRole.BASIC;
   if (/^url\s*=/i.test(responseText)) {
+    if (argumentSeparator !== undefined || optionalArguments) {
+      throw new ChatCommandError('En un endpoint, separator y optional van dentro de url=(...).');
+    }
     try {
       return {
         aliases,
@@ -215,6 +232,20 @@ const parseAddCommand = (value: string): {
     } catch (error) {
       throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de endpoint inválida.');
     }
+  }
+
+  if (argumentSeparator !== undefined || optionalArguments) {
+    const textDefinition: ChatCommandText = {
+      response: responseText,
+      ...(argumentSeparator !== undefined ? { argumentSeparator } : {}),
+      ...(optionalArguments ? { optionalArguments } : {}),
+    };
+    try {
+      validateChatCommandText(textDefinition);
+    } catch (error) {
+      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
+    }
+    return { aliases, response: JSON.stringify(textDefinition), description, requiredRole, isSubcommand };
   }
 
   return { aliases, response: responseText, description, requiredRole, isSubcommand };
@@ -402,14 +433,6 @@ const BROADCASTER_ACTIONS: {
 
     await twoWeeksVipRequest(chat, value?.trim());
   },
-  [AI_EXTERNAL_INFORMATION_ON_KEY]: async ({ chat }) => {
-    setAiExternalInformationEnabled(true);
-    chat.say(BROADCAST_USERNAME, AI_EXTERNAL_INFORMATION_ENABLED_MESSAGE);
-  },
-  [AI_EXTERNAL_INFORMATION_OFF_KEY]: async ({ chat }) => {
-    setAiExternalInformationEnabled(false);
-    chat.say(BROADCAST_USERNAME, AI_EXTERNAL_INFORMATION_DISABLED_MESSAGE);
-  },
   [ADD_COMMAND_KEY]: async ({ chat, value }) => {
     try {
       const {
@@ -466,8 +489,8 @@ const BROADCASTER_ACTIONS: {
       if (sections.length !== 2 || !sections[0]) throw new ChatCommandError('Usá !addlistitem nombre / {"key":"...","value":"..."}.');
       let item: unknown;
       try { item = JSON.parse(sections[1]); } catch { throw new ChatCommandError('El elemento debe ser un objeto JSON válido.'); }
-      await addChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], item);
-      chat.say(BROADCAST_USERNAME, 'true');
+      const inserted = await addUniqueChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], item);
+      chat.say(BROADCAST_USERNAME, String(inserted !== false));
     } catch (error) {
       if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
       logger.error('Failed to add chat list item:', error);
@@ -483,6 +506,20 @@ const BROADCASTER_ACTIONS: {
     } catch (error) {
       if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
       logger.error('Failed to remove chat list item:', error);
+      chat.say(BROADCAST_USERNAME, 'false');
+    }
+  },
+  [UPDATE_LIST_ITEM_KEY]: async ({ chat, value }) => {
+    try {
+      const sections = splitTopLevelCommandSections(value || '');
+      if (sections.length !== 3 || !sections[0] || !sections[1]) throw new ChatCommandError('Usá !updatelistitem nombre / key / {"campo":"valor"}.');
+      let changes: unknown;
+      try { changes = JSON.parse(sections[2]); } catch { throw new ChatCommandError('Los cambios deben ser un objeto JSON válido.'); }
+      const updated = await updateChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], sections[1], changes);
+      chat.say(BROADCAST_USERNAME, String(updated));
+    } catch (error) {
+      if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+      logger.error('Failed to update chat list item:', error);
       chat.say(BROADCAST_USERNAME, 'false');
     }
   },

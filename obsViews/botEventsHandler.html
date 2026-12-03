@@ -16,7 +16,6 @@
     const OBS_COUNTDOWN_STRING_PARAM = "__OBS_COUNTDOWN_STRING_PARAM__"; 
     const PASSWORD = "__PASSWORD__"; 
     const VALORANT_RANDOM_PICKER_URL = "__VALORANT_RANDOM_PICKER_URL__"; 
-    const LOTTERY_URL = "__LOTTERY_URL__";
     const OBS_AITUM_DENY_OUTPUT_LIST = "__AITUM_DENY_LIST__";
  
     const OFFLINE_COUNTDOWN_ITEM_NAME = "OfflineCountdown"; 
@@ -26,8 +25,6 @@
  
     const VALORANT_RANDOM_PICKER_ITEM_NAME = "VALORANT_RANDOM_PICKER"; 
     const VALORANT_RANDOM_PICKER_VISIBLE_TIME = 8000; 
-    const LOTTERY_ITEM_NAME = "LOTTERY"; 
-    const LOTTERY_VISIBLE_TIME = 40000; 
     const AITUM_START_DELAY = 5000;
     let ws; 
     let obs; 
@@ -248,7 +245,7 @@
                 ? `${username || 'Alguien'} mandó ${bits} bits: ${input}`
                 : username ? `${username} dijo: ${input}` : input;
               const utterance = new SpeechSynthesisUtterance(
-                commandData.allowLongMessage ? message : [...message].slice(0, 144).join(''),
+                [...message].slice(0, 144).join(''),
               );
               utterance.voice = voices.find(voice => voice.name.includes("Sabina")) || voices[0];
               window.speechSynthesis.speak(utterance);
@@ -288,33 +285,6 @@
         }
         if (type === "VALORANT_RANDOM_PICKER") { 
           await showValorantRandomPicker();
-          return; 
-        } 
- 
-        if (type === "LOTTERY") { 
-          if (!obs) return; 
- 
-          try { 
-            const currentScene = await obs.call('GetCurrentProgramScene'); 
-            const { winner, users } = data; 
-            const url = `${LOTTERY_URL}?winner=${encodeURIComponent(winner)}&users=${encodeURIComponent(users.join(','))}`; 
- 
-            const lottery = await ensureBrowserItemExists( 
-              currentScene.currentProgramSceneName, 
-              LOTTERY_ITEM_NAME, 
-              url, 
-              { width: 600, height: 600, centered: true } 
-            ); 
- 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: LOTTERY_ITEM_NAME, 
-                inputSettings: { url: '' } 
-              }); 
-            }, LOTTERY_VISIBLE_TIME); 
-          } catch (error) { 
-            console.error('Error handling LOTTERY', error); 
-          } 
           return; 
         } 
  

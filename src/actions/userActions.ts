@@ -1,22 +1,6 @@
-import { getBroadcastTokens } from '../services/twitch/auth';
 import {
-  ADD_TO_PLAYERS_QUEUE_KEY,
-  ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
   COMMANDS_KEY,
   COMMANDS_RESPONSE_KEY,
-  LEAVE_PLAYERS_QUEUE_KEY,
-  PLAYERS_QUEUE_NO_FOLLOWER,
-  PLAYERS_QUEUE_OFF_MESSAGE,
-  PLAYERS_QUEUE_SUCCESS_MESSAGE,
-  LOTTERY_LIST,
-  LOTTERY_STATUS_JOINED,
-  LOTTERY_STATUS_NOT_JOINED,
-  STRING_PARAM,
-  LOTTERY_COMMAND,
-  LOTTERY_STATUS_COMMAND,
-  LOTTERY_LIST_COMMAND,
-  LOTTERY_ONLY_SUBS,
-  LOTTERY_PAUSED,
   HELP_COMMAND,
   SHOW_COMMAND_SYNTAX_KEY,
   MOD_COMMANDS_KEY,
@@ -25,11 +9,6 @@ import {
   VIP_COMMANDS_RESPONSE_KEY,
 } from '../configuration/chat';
 import { ActionsType } from './type';
-import gameQueue from '../services/GameQueue';
-import { isFollower } from '../services/twitch/user';
-import logger from '../utils/logger';
-import lottery from '../services/Lottery';
-import { joinLottery } from './powerups';
 import { getCommandHelp, getCommandSyntax } from '../configuration/commandDescriptions';
 import CHAT_KEY_ACTIONS from './chatKeyActions';
 import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
@@ -64,75 +43,6 @@ const USER_ACTIONS: {
   [VIP_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[VIP_COMMANDS_RESPONSE_KEY]();
     sayChatMessages(chat, `Lista de comandos VIP: ðŸ’» ${commands}`);
-  },
-  [ADD_TO_PLAYERS_QUEUE_KEY]: async ({ chat, username, tags }) => {
-    if (!username || !tags) return;
-
-    const userId = tags['user-id'];
-    if (!userId) return;
-    let userIsFollower: boolean;
-    try {
-      const token = await getBroadcastTokens({ avoidLogin: true });
-      if (!token?.access_token) throw new Error('Broadcaster token is unavailable.');
-      userIsFollower = await isFollower(token.access_token, userId);
-    } catch (error) {
-      logger.error(`Error checking if user ${username} is a follower: ${error}`);
-      chat.say(BROADCAST_USERNAME, 'No pude comprobar si seguís el canal. Probá de nuevo en un momento.');
-      return;
-    }
-
-    if (!userIsFollower) {
-      chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_NO_FOLLOWER.replace(STRING_PARAM, username));
-      return;
-    }
-
-    const joinedCorrectly = await gameQueue.joinQueue({
-      username,
-      isMod: !!tags.mod,
-      isVip: !!tags.badges?.vip,
-      isSub: !!tags.subscriber,
-      isFollower: userIsFollower,
-    }, () => chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_OFF_MESSAGE));
-
-    if (!joinedCorrectly) return;
-
-    const list = await gameQueue.getOrderedQueue();
-    chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
-  },
-  [ADD_TO_PLAYERS_QUEUE_KEY_ALIAS]: ({ chat, username, tags }) => {
-    USER_ACTIONS[ADD_TO_PLAYERS_QUEUE_KEY]({ chat, username, tags });
-  },
-  [LEAVE_PLAYERS_QUEUE_KEY]: async ({ chat, username }) => {
-    if (!username) return;
-
-    await gameQueue.removeFromQueue(username);
-    const list = await gameQueue.getOrderedQueue();
-    chat.say(BROADCAST_USERNAME, PLAYERS_QUEUE_SUCCESS_MESSAGE.replace(STRING_PARAM, list));
-  },
-  [LOTTERY_COMMAND]: ({ chat, username, tags }) => {
-    if (!username || !tags) return;
-    if (!tags.subscriber) {
-      chat.say(BROADCAST_USERNAME, LOTTERY_ONLY_SUBS);
-      return;
-    }
-    joinLottery(chat, username);
-  },
-  [LOTTERY_STATUS_COMMAND]: ({ chat, username }) => {
-    if (!username) return;
-
-    if (lottery.isJoined(username, () => {
-      chat.say(BROADCAST_USERNAME, LOTTERY_PAUSED);
-    })) {
-      chat.say(BROADCAST_USERNAME, LOTTERY_STATUS_JOINED.replace('__PARAM__', username));
-    } else {
-      chat.say(BROADCAST_USERNAME, LOTTERY_STATUS_NOT_JOINED.replace('__PARAM__', username));
-    }
-  },
-  [LOTTERY_LIST_COMMAND]: ({ chat }) => {
-    const count = lottery.getListLength(() => {
-      chat.say(BROADCAST_USERNAME, LOTTERY_PAUSED);
-    });
-    chat.say(BROADCAST_USERNAME, LOTTERY_LIST.replace('__PARAM__', `${count}`));
   },
 };
 

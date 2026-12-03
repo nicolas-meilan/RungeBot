@@ -4,7 +4,6 @@ import { BASE_URL } from '../../configuration/constants';
 import { normalizeTwitchUsername } from '../../utils/twitchUsername';
 
 const CLIENT_ID = process.env.CLIENT_ID || '';
-const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
 
 type User = {
   id: string;
@@ -42,34 +41,6 @@ export const getUserIdByUsername = async (
     return user.id;
   } catch (error) {
     logger.error(`Error fetching Twitch user ID for ${normalizedUsername}.`);
-    throw error;
-  }
-};
-
-export const isFollower = async (
-  accessToken: string,
-  fromUserId: string,
-): Promise<boolean> => {
-  try {
-    logger.info(`Checking if user ${fromUserId} is follower using new endpoint`);
-    const response = await axios.get<{ data: any[] }>(
-      `${BASE_URL}/helix/channels/followers`,
-      {
-        params: {
-          broadcaster_id: BROADCAST_ACCOUNT_ID,
-          user_id: fromUserId,
-        },
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Client-Id': CLIENT_ID,
-        },
-      },
-    );
-
-    const isFollowing = response.data.data.length > 0;
-    return isFollowing;
-  } catch (error) {
-    logger.error(`Error checking if user ${fromUserId} is follower: ${error}`);
     throw error;
   }
 };

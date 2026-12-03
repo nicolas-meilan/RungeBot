@@ -91,7 +91,7 @@
       "!comojugar"
     ],
     "value": "Para unirte a la partida, usá 🖥️ !unirme | Para ver los jugadores, poné 🖥️ !jugadores | Si no podés seguir, tirá 🖥️ !salir para dejar espacio a otro. 🏆 Subs y VIPs tienen tiempo de ventaja. ¡No te quedes afuera! 👾",
-    "description": "mostrar cómo unirse a la partida. Beneficio de la lista: Suscriptores tienen __SUB__ minutos de prioridad y VIPs __VIP__ minutos"
+    "description": "mostrar cómo unirse a la partida. Beneficio de la lista: Suscriptores tienen 10 minutos de prioridad y VIPs 5 minutos"
   },
   {
     "aliases": [
@@ -426,32 +426,245 @@
     ],
     "requiredRole": "BASIC",
     "isSubcommand": false,
-    "value": "🎯 Jugadores listos para la acción: 🎮 {sortlist=({LIST.jugadores.display}, {LIST.jugadores.order}, \" 🎮 \", asc, number)}",
+    "value": "🎯 Jugadores listos para la acción: 🎮 {sortlist=({LIST.jugadores.display}, {LIST.jugadores.order}, \" 🎮 \", asc, number, numbered)}",
     "description": "mostrar la fila de jugadores con prioridades de mod, suscripción y VIP"
-  }  ,
+  },
   {
-    "aliases": ["!limpiar"],
+    "aliases": [
+      "!limpiar"
+    ],
     "requiredRole": "MOD",
     "isSubcommand": false,
     "value": "{if=({command=(!cleanlist jugadores)} == true / 🎮 ¡La fila está vacía, todo en orden! 💥 Preparados para la próxima ronda. 🚀 / No pude vaciar la lista de jugadores.)}",
     "description": "vaciar completamente la lista de jugadores"
   },
   {
-    "aliases": ["!jugadoreson"],
+    "aliases": [
+      "!jugadoreson"
+    ],
     "requiredRole": "MOD",
     "isSubcommand": false,
     "value": "{if=({command=(!liston jugadores)} == true / 🟢 ¡La lista está abierta! Ya podés sumarte con !unirme. 🚀 / No pude abrir la lista de jugadores.)}",
     "description": "abrir la lista de jugadores permitiendo nuevas inscripciones"
   },
   {
-    "aliases": ["!jugadoresoff"],
+    "aliases": [
+      "!jugadoresoff"
+    ],
     "requiredRole": "MOD",
     "isSubcommand": false,
     "value": "{if=({command=(!listoff jugadores)} == true / 🔴 La lista está cerrada por ahora. Solo se agregan jugadores manualmente. ⏸️ / No pude cerrar la lista de jugadores.)}",
     "description": "cerrar la lista de jugadores para nuevas inscripciones"
   },
   {
-    "aliases": ["!userisfollower"],
+    "aliases": [
+      "!filajugadores"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "🔥 ¡La lista de cracks! 🔥: 🎮 {sortlist=({LIST.jugadores.display}, {LIST.jugadores.order}, \" 🎮 \", asc, number, numbered)}",
+    "description": "subcomando interno que muestra la fila de jugadores ordenada después de modificarla"
+  },
+  {
+    "aliases": [
+      "!jugadororden"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{math=({TIMESTAMP} - 20000000000000 * {if=({manual} == \"true\" / 1 / 0)} - 10000000000000 * {if=({mod} == \"true\" / 1 / 0)} - (1 - {if=({mod} == \"true\" / 1 / 0)}) * (600000 * {if=({sub} == \"true\" / 1 / 0)} + 300000 * {if=({vip} == \"true\" / 1 / 0)} * (1 - {if=({sub} == \"true\" / 1 / 0)})))}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que calcula el orden de un jugador: primero invitados con prioridad, después mods y después el resto por llegada, con 10 minutos de ventaja para subs y 5 para VIPs (no se suman). Argumentos: manual mod sub vip"
+  },
+  {
+    "aliases": [
+      "!jugadoretiqueta"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({manual} == \"true\" / 🚀 (Invitado/a) / {if=({mod} == \"true\" / 🛡️ (Mod) / {command=(!jugadoretiquetaventaja {sub} {vip} {follower})})})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que arma la etiqueta que se muestra junto a cada jugador. Argumentos: manual mod sub vip follower"
+  },
+  {
+    "aliases": [
+      "!jugadoretiquetaventaja"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({sub} == \"true\" / 🏅 +10 (Suscriptor/a) / {if=({vip} == \"true\" / 💎 +5 (VIP) / {if=({follower} == \"true\" / 🤗 +0 (Seguidor/a) / )})})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que arma la etiqueta de ventaja de subs, VIPs y seguidores. Argumentos: sub vip follower"
+  },
+  {
+    "aliases": [
+      "!unirmefila"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({LIST.jugadores.find({USER.username}).key} != \"\" / / {command=(!unirmeagregar)})}",
+    "description": "subcomando interno que agrega a la fila al usuario que ejecuta el comando si todavía no está"
+  },
+  {
+    "aliases": [
+      "!unirmeagregar"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({command=(!addlistitem jugadores / {\"key\":\"{USER.username}\",\"value\":\"{USER.username}\",\"username\":\"{USER.username}\",\"isMod\":{USER.isMod},\"isVip\":{USER.isVip},\"isSub\":{USER.isSub},\"isFollower\":true,\"isBroadcaster\":false,\"addedManuallyWithPriority\":false,\"order\":{command=(!jugadororden false {USER.isMod} {USER.isSub} {USER.isVip})},\"display\":\"@{USER.username} {command=(!jugadoretiqueta false {USER.isMod} {USER.isSub} {USER.isVip} true)}\"})} == \"true\" / {command=(!filajugadores)} / )}",
+    "description": "subcomando interno que guarda en la fila al usuario que ejecuta el comando con su orden y etiqueta"
+  },
+  {
+    "aliases": [
+      "!unirme",
+      "!unirse"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": false,
+    "value": "{if=({USER.isBroadcaster} == \"true\" / / {if=({command=(!userisfollower)} != \"true\" / 🕹️ @{USER.username} Opa, primero tirate el follow así te sumás a la lista 😉. ¡Dale que es un clic nomás! / {if=({LIST.jugadores.ison} != \"true\" / 🔴 La lista está cerrada por ahora. Solo se agregan jugadores manualmente. ⏸️ / {command=(!unirmefila)})})})}",
+    "description": "sumarte a la fila de jugadores; tenés que seguir el canal y la lista tiene que estar abierta"
+  },
+  {
+    "aliases": [
+      "!salir"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": false,
+    "value": "{if=({LIST.jugadores.find({USER.username}).isBroadcaster} == \"true\" / {command=(!filajugadores)} / {if=({command=(!removelistitem jugadores / {USER.username})} == \"true\" / {command=(!filajugadores)} / {command=(!filajugadores)})})}",
+    "description": "salir de la fila de jugadores para dejarle el lugar a otro"
+  },
+  {
+    "aliases": [
+      "!borrarjugador"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({LIST.jugadores.find({usuario}).isBroadcaster} == \"true\" / {command=(!filajugadores)} / {if=({command=(!removelistitem jugadores / {usuario})} == \"true\" / {command=(!filajugadores)} / {command=(!filajugadores)})})}",
+    "description": "subcomando interno que saca de la fila al usuario indicado, salvo al streamer"
+  },
+  {
+    "aliases": [
+      "!borrar"
+    ],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": "{if=({VALUE} == \"\" / / {command=(!borrarjugador {username=({usuario})})})}",
+    "description": "sacar a un jugador de la fila; acepta el usuario con o sin @"
+  },
+  {
+    "aliases": [
+      "!ordenjugadormovido"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{command=(!aplicarordenjugador {usuario} {command=(!jugadororden {LIST.jugadores.find({usuario}).addedManuallyWithPriority} {LIST.jugadores.find({usuario}).isMod} {LIST.jugadores.find({usuario}).isSub} {LIST.jugadores.find({usuario}).isVip})})}",
+    "description": "subcomando interno que recalcula el orden de un jugador como si se uniera ahora, dentro de su grupo"
+  },
+  {
+    "aliases": [
+      "!aplicarordenjugador"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({command=(!updatelistitem jugadores / {usuario} / {\"order\":{orden}})} == \"true\" / {command=(!filajugadores)} / {command=(!filajugadores)})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que guarda el nuevo orden de un jugador y muestra la fila"
+  },
+  {
+    "aliases": [
+      "!moverjugador"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({LIST.jugadores.find({usuario}).isBroadcaster} == \"false\" / {command=(!ordenjugadormovido {usuario})} / {command=(!filajugadores)})}",
+    "description": "subcomando interno que mueve al usuario indicado si está en la fila y no es el streamer"
+  },
+  {
+    "aliases": [
+      "!mover"
+    ],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": "{if=({VALUE} == \"\" / / {command=(!moverjugador {username=({usuario})})})}",
+    "description": "mandar a un jugador al final de su grupo en la fila (invitados con prioridad, mods o resto según su ventaja); acepta el usuario con o sin @"
+  },
+  {
+    "aliases": [
+      "!esprioridad"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({valor} == \"prioritario\" / true / {if=({valor} == \"prioridad\" / true / {if=({valor} == \"priority\" / true / false)})})}",
+    "description": "subcomando interno que indica si el texto pide agregar con prioridad"
+  },
+  {
+    "aliases": [
+      "!agregarjugadornuevo"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({command=(!addlistitem jugadores / {\"key\":\"{usuario}\",\"value\":\"{usuario}\",\"username\":\"{usuario}\",\"isMod\":false,\"isVip\":false,\"isSub\":false,\"isFollower\":false,\"isBroadcaster\":false,\"addedManuallyWithPriority\":{prioridad},\"order\":{command=(!jugadororden {prioridad} false false false)},\"display\":\"@{usuario} {command=(!jugadoretiqueta {prioridad} false false false false)}\"})} == \"true\" / {command=(!filajugadores)} / {command=(!filajugadores)})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que agrega a la fila a un usuario indicado por un moderador"
+  },
+  {
+    "aliases": [
+      "!reagregarjugador"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({LIST.jugadores.find({usuario}).isBroadcaster} == \"true\" / {command=(!filajugadores)} / {if=({prioridad} == \"true\" / {command=(!reubicarinvitado {usuario})} / {command=(!filajugadores)})})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que, si se pidió prioridad, reubica como invitado a un jugador que ya estaba en la fila (nunca al streamer)"
+  },
+  {
+    "aliases": [
+      "!reubicarinvitado"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": "{if=({command=(!updatelistitem jugadores / {usuario} / {\"isMod\":false,\"isVip\":false,\"isSub\":false,\"isFollower\":false,\"addedManuallyWithPriority\":true,\"order\":{command=(!jugadororden true false false false)},\"display\":\"@{usuario} {command=(!jugadoretiqueta true false false false false)}\"})} == \"true\" / {command=(!filajugadores)} / {command=(!filajugadores)})}",
+    "description": "subcomando interno que convierte a un jugador existente en invitado con prioridad"
+  },
+  {
+    "aliases": [
+      "!agregarjugador"
+    ],
+    "requiredRole": "BASIC",
+    "isSubcommand": true,
+    "value": {
+      "response": "{if=({LIST.jugadores.ison} != \"true\" / {command=(!filajugadores)} / {if=({LIST.jugadores.find({usuario}).key} == \"\" / {command=(!agregarjugadornuevo {usuario} {prioridad})} / {command=(!reagregarjugador {usuario} {prioridad})})})}",
+      "argumentSeparator": " "
+    },
+    "description": "subcomando interno que, con la lista abierta, agrega un jugador nuevo o reubica uno existente si se pidió prioridad"
+  },
+  {
+    "aliases": [
+      "!agregar"
+    ],
+    "requiredRole": "MOD",
+    "isSubcommand": false,
+    "value": {
+      "response": "{if=({username=({usuario})} == \"\" / Necesito un usuario válido para agregar a la lista. Podés usarlo con o sin @. / {command=(!agregarjugador {username=({usuario})} {command=(!esprioridad {prioridad})})})}",
+      "argumentSeparator": " "
+    },
+    "description": "agregar manualmente a un usuario a la fila; con prioritario, prioridad o priority entra primero como invitado (si ya estaba, se lo reubica). Ej: !agregar usuario prioritario"
+  },
+  {
+    "aliases": [
+      "!userisfollower"
+    ],
     "requiredRole": "BASIC",
     "isSubcommand": true,
     "value": {

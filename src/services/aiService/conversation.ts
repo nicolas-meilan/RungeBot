@@ -2,7 +2,6 @@ import {
   AI_MEMORY_MESSAGES,
   AI_MENTION,
   BOT_USERNAME,
-  AI_EXTERNAL_EXECUTION_PROMPT,
   getSystemPrompt,
 } from './aiConfig';
 import { AiResult, ChatMessage, MemoryMessage } from './types';
@@ -32,20 +31,6 @@ export const buildConversation = (channel: string, username: string, question: s
     createUserMessage(username, question),
   ];
 };
-
-export const buildExternalConversation = (
-  _username: string,
-  question: string,
-  workflowMessages: ChatMessage[],
-  systemPrompt = AI_EXTERNAL_EXECUTION_PROMPT,
-): ChatMessage[] => [{
-  role: 'system',
-  content: [
-    systemPrompt,
-    `CONSULTA: ${question}`,
-    ...workflowMessages.map((message) => message.content),
-  ].join('\n\n'),
-}];
 
 export const saveConversationResult = (
   channel: string,

@@ -4,6 +4,7 @@ import { UserRole } from '../../actions/userRoles';
 import {
   ChatCommandEndpoint,
   parseChatCommandEndpointValue,
+  parseChatCommandTextValue,
   validateChatCommandEndpoint,
 } from '../../services/chatCommandExecutor';
 
@@ -49,14 +50,22 @@ export const loadSeedCommands = (): SeedCommand[] => {
     if (typeof isSubcommand !== 'boolean') {
       throw new Error('Seeded chat command subcommand flags must be booleans.');
     }
-    const endpoint = typeof command.value === 'string'
-      ? parseChatCommandEndpointValue(command.value)
-      : command.value;
+    // Text commands with argument options are objects with "response" and no url/method; they are
+    // stored as their JSON string, like any other text command.
+    const textDefinition = command.value && typeof command.value === 'object'
+      && !('url' in command.value) && !('method' in command.value)
+      ? parseChatCommandTextValue(JSON.stringify(command.value))
+      : undefined;
+    const endpoint = textDefinition
+      ? undefined
+      : typeof command.value === 'string'
+        ? parseChatCommandEndpointValue(command.value)
+        : command.value;
     if (endpoint) validateChatCommandEndpoint(endpoint);
-    if (!endpoint && typeof command.value !== 'string') {
-      throw new Error('Seeded command definitions must be text or a URL request object.');
+    if (!endpoint && !textDefinition && typeof command.value !== 'string') {
+      throw new Error('Seeded command definitions must be text, a text object with response, or a URL request object.');
     }
-    const value = endpoint || command.value;
+    const value = endpoint || (textDefinition ? JSON.stringify(textDefinition) : command.value as string);
     if (
       typeof value === 'string'
       && !value.trim()

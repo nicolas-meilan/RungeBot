@@ -2,6 +2,7 @@ import axios, { AxiosResponse } from 'axios';
 import { randomInt } from 'crypto';
 import { isIP } from 'net';
 import { COMMAND_DELIMITER } from '../configuration/chat';
+import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import {
   assertDeclaredVariablesAreBraced,
   findChatCommandVariableReferences,
@@ -302,7 +303,7 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
     && (
       /^\{[a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)*\}$/i.test(value)
       || findChatCommandVariableReferences(value).length === 1
-      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist)\s*=/i.test(value)
+      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist|username)\s*=/i.test(value)
     )
   ) return value;
   if (value.startsWith('{')) return parseDirectiveObject(value, field);
@@ -382,10 +383,11 @@ const getEndpointArgumentNames = (endpoint: ChatCommandEndpoint): Set<string> =>
     .map((match) => match[1].toLowerCase()),
 );
 
+// A single space is allowed: positional values are then split on any run of whitespace.
 const isValidArgumentSeparator = (value: unknown): value is string => (
   typeof value === 'string'
   && value.length === 1
-  && !/[A-Za-z0-9\s]/.test(value)
+  && (value === ' ' || !/[A-Za-z0-9\s]/.test(value))
   && ![',', '=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
 );
 
@@ -600,6 +602,96 @@ export const parseChatCommandEndpointValue = (value: string): ChatCommandEndpoin
   return undefined;
 };
 
+/**
+ * Text command definition. Plain text commands are stored as a string; a text command that needs
+ * an argument separator or optional arguments is stored as this object (without url/method).
+ */
+export type ChatCommandText = {
+  response: string;
+  argumentSeparator?: string;
+  optionalArguments?: string[];
+};
+
+export const validateChatCommandText = (text: ChatCommandText): void => {
+  if (typeof text.response !== 'string' || !text.response.trim()) {
+    throw new Error('Text commands require a non-empty response.');
+  }
+  if (text.response.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
+  if (text.argumentSeparator !== undefined && !isValidArgumentSeparator(text.argumentSeparator)) {
+    throw new Error('Text command argument separator must be a single space or symbol.');
+  }
+  if (text.optionalArguments !== undefined && (
+    !Array.isArray(text.optionalArguments)
+    || text.optionalArguments.some((name) => typeof name !== 'string' || !/^[a-z][a-z0-9_]*$/.test(name))
+  )) {
+    throw new Error('Text command optional arguments must be lowercase argument names.');
+  }
+};
+
+/** Returns the structured text definition stored as JSON, or undefined for plain text and endpoints. */
+export const parseChatCommandTextValue = (value: string): ChatCommandText | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('{')) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (
+    !parsed
+    || typeof parsed !== 'object'
+    || Array.isArray(parsed)
+    || 'url' in parsed
+    || 'method' in parsed
+    || typeof (parsed as ChatCommandText).response !== 'string'
+  ) return undefined;
+  const candidate = parsed as ChatCommandText;
+  const text: ChatCommandText = {
+    response: candidate.response,
+    ...(candidate.argumentSeparator !== undefined ? { argumentSeparator: candidate.argumentSeparator } : {}),
+    ...(candidate.optionalArguments !== undefined ? { optionalArguments: candidate.optionalArguments } : {}),
+  };
+  validateChatCommandText(text);
+  return text;
+};
+
+/** The response template of a text command, whether it is stored as plain text or as an object. */
+export const getChatCommandTextResponse = (value: string): string => (
+  parseChatCommandTextValue(value)?.response ?? value
+);
+
+/**
+ * Argument names of a text command, in order of appearance: lowercase {nombre} placeholders that
+ * are not configured variables. Uppercase placeholders stay reserved for runtime context values.
+ */
+export const getChatCommandTextArgumentNames = (value: string): string[] => [...new Set(
+  [...getChatCommandTextResponse(value).matchAll(/\{([a-z][a-z0-9_]*)\}/g)]
+    .map((match) => match[1])
+    .filter((name) => !getChatCommandVariableDefinition(name)),
+)];
+
+/** Required arguments in order; optional ones can only be set with name=value. */
+export const getChatCommandTextPositionalArgumentNames = (value: string): string[] => {
+  const optional = new Set(parseChatCommandTextValue(value)?.optionalArguments || []);
+  return getChatCommandTextArgumentNames(value).filter((name) => !optional.has(name));
+};
+
+/** Parses the input of a text command with the same rules as endpoint arguments. */
+export const parseChatCommandTextArguments = (
+  value: string,
+  input: string,
+): Record<string, string | string[]> => {
+  const positional = getChatCommandTextPositionalArgumentNames(value);
+  if (getChatCommandTextArgumentNames(value).length === 0) return {};
+  return parseEndpointArguments(
+    input,
+    positional[0],
+    positional,
+    parseChatCommandTextValue(value)?.argumentSeparator,
+  );
+};
+
 export const parseEndpointArguments = (
   value: string,
   positionalArgumentName?: string,
@@ -615,7 +707,9 @@ export const parseEndpointArguments = (
     && positionalArgumentNames?.length
     && !value.match(/^\s*([a-z][a-z0-9_]*)\s*=/i)
   ) {
-    const positionalValues = value.split(argumentSeparator);
+    const positionalValues = argumentSeparator === ' '
+      ? value.trim().split(/\s+/)
+      : value.split(argumentSeparator);
     if (positionalValues.length > positionalArgumentNames.length) {
       throw new Error('Endpoint received too many positional arguments.');
     }
@@ -831,6 +925,11 @@ const resolveTemplateVariable = (path: string, context: Record<string, unknown>)
       current = (argumentRecord as Record<string, unknown>)[rootName.toLowerCase()];
     }
   }
+  return resolvePathSegments(current, segments);
+};
+
+const resolvePathSegments = (start: unknown, segments: string[]): unknown => {
+  let current = start;
   for (const segment of segments) {
     if (segment === '__proto__' || segment === 'prototype' || segment === 'constructor') return undefined;
     if (Array.isArray(current) && /^\d+$/.test(segment)) {
@@ -850,6 +949,31 @@ const resolveTemplateVariable = (path: string, context: Record<string, unknown>)
   }
   return current;
 };
+
+/**
+ * Selects the element whose `key` matches. Supports an array of objects and the LIST projection,
+ * where each field is an array of values aligned by position (LIST.nombre.campo[i]).
+ */
+const findByKey = (source: unknown, key: string): Record<string, unknown> | undefined => {
+  if (Array.isArray(source)) {
+    const found = source.find((item) => (
+      item && typeof item === 'object' && String((item as Record<string, unknown>).key) === key
+    ));
+    return found as Record<string, unknown> | undefined;
+  }
+  if (!source || typeof source !== 'object') return undefined;
+  const projection = source as Record<string, unknown>;
+  if (!Array.isArray(projection.key)) return undefined;
+  const index = projection.key.findIndex((value) => String(value) === key);
+  if (index < 0) return undefined;
+  const item = Object.create(null) as Record<string, unknown>;
+  for (const [field, values] of Object.entries(projection)) {
+    if (Array.isArray(values)) item[field] = values[index];
+  }
+  return item;
+};
+
+const FIND_PATH_PATTERN = /^([A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)\.find\(/;
 
 const findComparison = (source: string): { index: number; operator: string } | undefined => {
   let quote = '';
@@ -891,7 +1015,7 @@ const evaluateCommandExpression = async (
   if (!expression) return '';
 
   const functionPrefixMatch = expression.match(
-    /^(math|random|if|join|separator|split|truncate|sortlist|command)\s*=\s*\(/i,
+    /^(math|random|if|join|separator|split|truncate|sortlist|username|command)\s*=\s*\(/i,
   );
   if (
     functionPrefixMatch
@@ -938,11 +1062,13 @@ const evaluateCommandExpression = async (
     }
     if (normalizedFunctionName === 'sortlist') {
       const parameters = splitTopLevelValues(body);
-      if (parameters.length < 4 || parameters.length > 5) {
-        throw new Error('sortlist requires values, sort property, separator, direction, and optional text or number type.');
+      if (parameters.length < 4 || parameters.length > 6) {
+        throw new Error('sortlist requires values, sort property, separator, direction, optional text or number type, and optional numbered flag.');
       }
-      const values = await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand);
-      const sortKeys = await evaluateCommandExpression(parameters[1], context, state, depth + 1, resolveTemplateCommand);
+      // A list field that no element has yet (for example, an empty list) resolves to "": treat it as no values.
+      const asValues = (value: unknown): unknown => (value === '' || value === undefined ? [] : value);
+      const values = asValues(await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand));
+      const sortKeys = asValues(await evaluateCommandExpression(parameters[1], context, state, depth + 1, resolveTemplateCommand));
       const separator = await evaluateCommandExpression(parameters[2], context, state, depth + 1, resolveTemplateCommand);
       const readOption = (input: string): string => {
         const trimmed = input.trim();
@@ -951,6 +1077,8 @@ const evaluateCommandExpression = async (
       };
       const direction = readOption(parameters[3]);
       const sortType = parameters[4] ? readOption(parameters[4]) : 'text';
+      const numbering = parameters[5] ? readOption(parameters[5]) : '';
+      if (numbering && numbering !== 'numbered') throw new Error('sortlist only accepts "numbered" as its sixth option.');
       if (!Array.isArray(values) || !Array.isArray(sortKeys) || values.length !== sortKeys.length) {
         throw new Error('sortlist values and sort property must be arrays of equal length.');
       }
@@ -968,7 +1096,13 @@ const evaluateCommandExpression = async (
         if (direction === 'desc') compared *= -1;
         return compared || left.index - right.index;
       });
-      return indexed.map(({ value }) => value).join(separator);
+      return indexed
+        .map(({ value }, position) => (numbering ? `${position + 1}. ${String(value)}` : value))
+        .join(separator);
+    }
+    if (normalizedFunctionName === 'username') {
+      const value = await renderTemplateInternal(body.trim(), context, state, depth + 1, resolveTemplateCommand);
+      return normalizeTwitchUsername(value) || '';
     }
     if (normalizedFunctionName === 'truncate') {
       const parameters = splitTopLevelCommandSections(body);
@@ -1021,6 +1155,24 @@ const evaluateCommandExpression = async (
 
   if (/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(expression)) {
     return resolveTemplateVariable(expression, context) ?? '';
+  }
+  // LIST.nombre.find(key).campo: the key is rendered as text, so it can be literal or {VARIABLE}.
+  const findMatch = FIND_PATH_PATTERN.exec(expression);
+  if (findMatch) {
+    const openIndex = findMatch[0].length - 1;
+    const closeIndex = findClosingDelimiter(expression, openIndex, '(', ')');
+    const rest = expression.slice(closeIndex + 1);
+    if (/^(?:\.[A-Za-z0-9_-]+)*$/.test(rest)) {
+      const key = (await renderTemplateInternal(
+        expression.slice(openIndex + 1, closeIndex).trim(),
+        context,
+        state,
+        depth + 1,
+        resolveTemplateCommand,
+      )).trim();
+      const item = findByKey(resolveTemplateVariable(findMatch[1], context), key);
+      return resolvePathSegments(item, rest.split('.').filter(Boolean)) ?? '';
+    }
   }
   return renderTemplateInternal(expression, context, state, depth + 1, resolveTemplateCommand);
 };

@@ -19,8 +19,10 @@ import {
 } from './commandPermissions';
 import {
   ChatCommandEndpoint,
+  ChatCommandText,
   getChatCommandEndpointPositionalArgumentNames,
   parseChatCommandEndpointValue,
+  parseChatCommandTextValue,
   validateChatCommandEndpoint,
 } from '../services/chatCommandExecutor';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
@@ -507,9 +509,17 @@ export const addChatCommand = (
   }
   const endpoint = typeof value === 'string' ? parseChatCommandEndpointValue(value) : value;
   if (endpoint) validateChatCommandEndpoint(endpoint);
+  let textDefinition: ChatCommandText | undefined;
+  try {
+    textDefinition = !endpoint && typeof value === 'string' ? parseChatCommandTextValue(value) : undefined;
+  } catch (error) {
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
+  }
   const normalizedValue = endpoint
     ? JSON.stringify(endpoint)
-    : typeof value === 'string' ? sanitizeChatMessageText(value).trim() : '';
+    : textDefinition
+      ? JSON.stringify({ ...textDefinition, response: sanitizeChatMessageText(textDefinition.response).trim() })
+      : typeof value === 'string' ? sanitizeChatMessageText(value).trim() : '';
   const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
   if (aliases.length === 0 || new Set(aliases).size !== aliases.length) {
     throw new ChatCommandError('Proporcioná alias de comando únicos.');

@@ -6,6 +6,7 @@ import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
 
 import {
   UserRole,
+  getUserRole,
   userHasAccess,
 } from './actions/userRoles';
 import {
@@ -35,6 +36,8 @@ import {
   getChatCommandEndpointTelemetryData,
   getChatCommandEndpointArgumentNames,
   getChatCommandEndpointPositionalArgumentNames,
+  getChatCommandTextResponse,
+  parseChatCommandTextArguments,
   parseEndpointArguments,
   parseChatCommandEndpointValue,
   parseStoredChatCommandEndpoint,
@@ -45,13 +48,14 @@ import {
 import { sendEventCommandExecuted } from './services/botEvents';
 import Stream from './Stream';
 import {
-  addChatListItem,
+  addUniqueChatListItem,
   cleanChatList,
   createChatList,
   getChatListTemplateData,
   removeChatList,
   removeChatListItem,
   setChatListAvailability,
+  updateChatListItem,
 } from './db/chatLists';
 import {
   CHAT_COMMAND_DATA_KEY,
@@ -151,12 +155,11 @@ const executeStoredChatCommand = async (
   executionMetadata?: CommandExecutionMetadata,
   runtimeContext: Record<string, unknown> = {},
 ): Promise<string> => {
+  if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'TIMESTAMP')) {
+    runtimeContext = { ...runtimeContext, TIMESTAMP: Date.now() };
+  }
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
-    runtimeContext = {
-      ...runtimeContext,
-      LIST: await getChatListTemplateData(ownerId),
-      TIMESTAMP: Date.now(),
-    };
+    runtimeContext = { ...runtimeContext, LIST: await getChatListTemplateData(ownerId) };
   }
   if (commandPath.includes(chatCommand.id)) {
     throw new Error('Stored chat command contains a subcommand cycle.');
@@ -280,12 +283,14 @@ const executeStoredChatCommand = async (
     }
   }
 
-  const response = await resolveMessageResponse(chatCommand.value.trim(), ownerId);
+  const response = await resolveMessageResponse(getChatCommandTextResponse(chatCommand.value).trim(), ownerId);
   if (!response) return '';
   const inputValue = typeof argumentInput === 'string'
     ? sanitizeChatMessageText(argumentInput)
     : '';
-  const argumentsByName = typeof argumentInput === 'string' ? {} : argumentInput;
+  const argumentsByName = typeof argumentInput === 'string'
+    ? parseChatCommandTextArguments(chatCommand.value, argumentInput)
+    : argumentInput;
   const renderedResponse = await renderChatCommandEndpointTemplate(
     response,
     {
@@ -324,10 +329,9 @@ const createTemplateCommandResolver = (
     ownerId,
     normalizedAlias,
     argumentsText,
-    tags,
-    parentRole,
   );
   if (listConfigurationResult !== undefined) {
+    await refreshListTemplateData(ownerId, runtimeContext);
     return listConfigurationResult;
   }
 
@@ -351,23 +355,32 @@ const createTemplateCommandResolver = (
   );
 };
 
+const LIST_CONFIGURATION_COMMANDS = ['!addlist', '!removelist', '!addlistitem', '!removelistitem', '!updatelistitem', '!cleanlist', '!liston', '!listoff'];
+
+/**
+ * Keeps {LIST...} in sync after a list primitive runs inside a template. The LIST object is
+ * mutated in place because rendering contexts are shallow copies that share this reference.
+ */
+const refreshListTemplateData = async (ownerId: string, runtimeContext: Record<string, unknown>): Promise<void> => {
+  const current = runtimeContext.LIST;
+  if (!current || typeof current !== 'object') return;
+  const fresh = await getChatListTemplateData(ownerId);
+  const target = current as Record<string, unknown>;
+  for (const name of Object.keys(target)) delete target[name];
+  Object.assign(target, fresh);
+};
+
+/**
+ * List primitives called from a stored command template are authorized by that command: only the
+ * broadcaster can create stored commands, and the viewer's access to the command itself was already
+ * checked. This lets viewer commands such as !unirme write to a list.
+ */
 const executeListConfigurationCommand = async (
   ownerId: string,
   alias: string,
   rawArguments: string,
-  tags: tmi.ChatUserstate,
-  parentRole: UserRole,
 ): Promise<boolean | undefined> => {
-  const requiredRole = getBuiltinCommandRole(alias);
-  if (!requiredRole || !areCommandRolesCompatible(parentRole, requiredRole) || !userHasAccess(tags, requiredRole)) {
-    if (['!addlist', '!removelist', '!addlistitem', '!removelistitem', '!cleanlist', '!liston', '!listoff'].includes(alias)) {
-      return false;
-    }
-    return undefined;
-  }
-  if (!['!addlist', '!removelist', '!addlistitem', '!removelistitem', '!cleanlist', '!liston', '!listoff'].includes(alias)) {
-    return undefined;
-  }
+  if (!LIST_CONFIGURATION_COMMANDS.includes(alias)) return undefined;
   let sections: string[];
   try {
     sections = splitTopLevelCommandSections(rawArguments);
@@ -392,11 +405,13 @@ const executeListConfigurationCommand = async (
       return removeChatList(ownerId, sections[0]);
     }
     if (alias === '!addlistitem' && sections.length === 2 && sections[0] && sections[1]) {
-      await addChatListItem(ownerId, sections[0], JSON.parse(sections[1]));
-      return true;
+      return (await addUniqueChatListItem(ownerId, sections[0], JSON.parse(sections[1]))) !== false;
     }
     if (alias === '!removelistitem' && sections.length === 2 && sections[0] && sections[1]) {
       return removeChatListItem(ownerId, sections[0], sections[1]);
+    }
+    if (alias === '!updatelistitem' && sections.length === 3 && sections[0] && sections[1] && sections[2]) {
+      return updateChatListItem(ownerId, sections[0], sections[1], JSON.parse(sections[2]));
     }
   } catch {
     return false;
@@ -518,6 +533,7 @@ const executeCommandInternal = async (
           isMod: !!tags.mod,
           isVip: !!tags.badges?.vip,
           isSub: !!tags.subscriber || !!tags.badges?.subscriber,
+          isBroadcaster: getUserRole(tags) === UserRole.BROADCASTER,
         },
         VALUE: sanitizeChatMessageText(value),
         STREAM_IS_ONLINE: Stream.shared.isOnline,

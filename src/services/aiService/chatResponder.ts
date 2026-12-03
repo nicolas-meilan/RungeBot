@@ -1,6 +1,5 @@
 import tmi from 'tmi.js';
 
-import { isAiFullTtsEnabled } from '../../actions/modActions';
 import { userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher';
 import {
@@ -17,19 +16,13 @@ import {
   getChatCommandAliases,
   getConfiguredChatCommandOwnerTwitchId,
 } from '../../db/chatCommands';
-import { sendEventTTS } from '../botEvents';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, splitChatMessage } from '../../utils/chatMessage';
 
 import {
-  AI_CONTENT_TO_PROTECT_PATTERN,
-  AI_EXTERNAL_FIELD_PATTERN,
-  AI_PROTECTED_CONTENT_PATTERN,
-  AI_PROTECTED_CONTENT_TOKEN,
   BOT_USERNAME,
   getAiAccessDeniedMessage,
   getAiCommandCompletedMessage,
-  translateAiExternalField,
 } from './aiConfig';
 import { AiResult } from './types';
 
@@ -64,22 +57,11 @@ export const createMentionedChat = (chat: tmi.Client, username: string): tmi.Cli
 export const sayAi = (chat: tmi.Client, channel: string, username: string, response: string): void => {
   const formattedResponse = formatAiResponseForChat(response);
   chat.say(channel, `@${username}, ${formattedResponse}`);
-
-  if (isAiFullTtsEnabled()) sendEventTTS(formattedResponse, BOT_USERNAME, true);
 };
 
 export const sendAiAnswer = (chat: tmi.Client, channel: string, username: string, answer: string): void => {
-  const protectedContent: string[] = [];
-  const translatedAnswer = answer
-    .replace(AI_CONTENT_TO_PROTECT_PATTERN, (value) => {
-      protectedContent.push(value);
-      return `${AI_PROTECTED_CONTENT_TOKEN}${protectedContent.length - 1}__`;
-    })
-    .replace(AI_EXTERNAL_FIELD_PATTERN, translateAiExternalField)
-    .replace(AI_PROTECTED_CONTENT_PATTERN, (_match, index) => protectedContent[Number(index)] || '');
-
-  logger.info(`AI answer: ${translatedAnswer}`);
-  for (const message of splitChatMessage(translatedAnswer)) sayAi(chat, channel, username, message);
+  logger.info(`AI answer: ${answer}`);
+  for (const message of splitChatMessage(answer)) sayAi(chat, channel, username, message);
 };
 
 export const executeAiCommand = async (
@@ -105,17 +87,14 @@ export const executeAiCommand = async (
     return;
   }
 
-  const isTts = command === TTS_KEY;
-  if (!(isTts && isAiFullTtsEnabled())) {
-    await executeCommand({
-      chat: mentionedChat,
-      channel,
-      tags,
-      command,
-      value,
-      ttsUser: isTts ? BOT_USERNAME : undefined,
-    });
-  }
+  await executeCommand({
+    chat: mentionedChat,
+    channel,
+    tags,
+    command,
+    value,
+    ttsUser: command === TTS_KEY ? BOT_USERNAME : undefined,
+  });
 
   logger.info(`AI command processed: ${command}`);
   if (result.answer) {

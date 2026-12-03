@@ -6,14 +6,10 @@ import { getUserIdByUsername } from '../services/twitch/user';
 import { giveVip, removeVip } from '../services/twitch/vip';
 import logger from '../utils/logger';
 import {
-  LOTTERY_ALREADY_JOINED,
-  LOTTERY_JOIN_SUCCESS,
-  LOTTERY_PAUSED,
   STRING_PARAM,
   VIP_REQUEST_ACTION_ERROR,
   VIP_REQUEST_ACTION_SUCCESS,
 } from '../configuration/chat';
-import lottery from '../services/Lottery';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
@@ -66,20 +62,5 @@ export const twoWeeksVipRequest = async (chat: tmi.Client, userName?: string) =>
     chat.say(BROADCAST_USERNAME, errorMessage);
 
     logger.error(errorMessage);
-  }
-};
-
-export const joinLottery = async (chat: tmi.Client, userName: string) => {
-  const joined = lottery.join(userName, () => {
-    chat.say(BROADCAST_USERNAME, LOTTERY_PAUSED);
-  });
-
-  if (joined) {
-    chat.say(BROADCAST_USERNAME, LOTTERY_JOIN_SUCCESS.replace('__PARAM__', userName));
-    return;
-  }
-
-  if (lottery.isJoined(userName)) {
-    chat.say(BROADCAST_USERNAME, LOTTERY_ALREADY_JOINED.replace('__PARAM__', userName));
   }
 };

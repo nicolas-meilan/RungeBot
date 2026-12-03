@@ -1,6 +1,5 @@
 import { BASE_STREAM_START_TIME_MIN } from './botEvents';
 import {
-  ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
   ADD_COMMAND_KEY,
   ADD_EVENT_KEY,
   REMOVE_EVENT_KEY,
@@ -12,46 +11,19 @@ import {
   REMOVE_LIST_KEY,
   ADD_LIST_ITEM_KEY,
   REMOVE_LIST_ITEM_KEY,
+  UPDATE_LIST_ITEM_KEY,
   CLEAN_LIST_KEY,
   LIST_ON_KEY,
   LIST_OFF_KEY,
-  ADD_TO_PLAYERS_QUEUE_KEY,
-  ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
-  AI_EXTERNAL_INFORMATION_OFF_KEY,
-  AI_EXTERNAL_INFORMATION_ON_KEY,
   BOT_MESSAGES_CONFIG,
   BROADCASTER_MESSAGES_CONFIG,
   COMMANDS_KEY,
-  DELETE_PLAYER_FROM_QUEUE_KEY,
   HELP_COMMAND,
   SHOW_COMMAND_SYNTAX_KEY,
-  JOKE_ALIAS_KEY,
-  JOKE_KEY,
   MOD_COMMANDS_KEY,
-  PLAYERS_QUEUE_PRIORITY_BENEFITS,
-  FRIDGE_KEY,
-  LEAVE_PLAYERS_QUEUE_KEY,
-  LOTTERY_CLEAN_COMMAND,
-  LOTTERY_COMMAND,
-  LOTTERY_LIST_COMMAND,
-  LOTTERY_PAUSE_COMMAND,
-  LOTTERY_REMOVE_COMMAND,
-  LOTTERY_RESUME_COMMAND,
-  LOTTERY_START_COMMAND,
-  LOTTERY_STATUS_COMMAND,
   MODS_ACTIONS_CONFIG,
-  MOVE_PLAYER_FROM_QUEUE_KEY,
   START_STREAM_KEY,
-  FULL_TTS_ON_KEY,
-  FULL_TTS_OFF_KEY,
   USERS_ACTIONS_CONFIG,
-  VALORANT_ELO_KEY,
-  VALORANT_ID_ALIAS_KEY,
-  VALORANT_KEY,
-  VALORANT_RANK_ALIAS_2_KEY,
-  VALORANT_RANK_ALIAS_KEY,
-  VALORANT_RANK_KEY,
-  VALORANT_RANDOM_AGENT_KEY,
   VIP_ACTIONS_CONFIG,
   VIP_COMMANDS_KEY,
   VIP_KEY,
@@ -69,7 +41,11 @@ import {
 import {
   getChatCommandEndpointArgumentNames,
   getChatCommandEndpointPositionalArgumentNames,
+  getChatCommandTextArgumentNames,
+  getChatCommandTextPositionalArgumentNames,
+  getChatCommandTextResponse,
   parseChatCommandEndpointValue,
+  parseChatCommandTextValue,
 } from '../services/chatCommandExecutor';
 import { CHAT_COMMAND_DATA_KEY } from './chatCommandContext';
 
@@ -86,20 +62,11 @@ const noArguments = (description: string): CommandDescription => ({
 const withArguments = (description: string, usage: string): CommandDescription => ({ description, usage });
 
 export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {    
-  [VALORANT_RANK_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_KEY} [usuario#tag]`),
-  [VALORANT_RANK_ALIAS_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_ALIAS_KEY} [usuario#tag]`),
-  [VALORANT_ELO_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_ELO_KEY} [usuario#tag]`),
-  [VALORANT_RANK_ALIAS_2_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_RANK_ALIAS_2_KEY} [usuario#tag]`),
-  [VALORANT_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_KEY} [usuario#tag]`),
-  [VALORANT_ID_ALIAS_KEY]: withArguments('mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; sin argumento usa el default configurado en la base de datos, si existe', `${VALORANT_ID_ALIAS_KEY} [usuario#tag]`),
-  [FRIDGE_KEY]: withArguments('decir un chiste pasado de tono sobre una heladera y carne usando un username o nick', `${FRIDGE_KEY} usuario`),    
   [HELP_COMMAND]: withArguments('mostrar la descripción y forma de uso de un comando específico', `${HELP_COMMAND} !comando`),    
   [SHOW_COMMAND_SYNTAX_KEY]: withArguments('desglosar los argumentos y datos que recibe un comando', `${SHOW_COMMAND_SYNTAX_KEY} !comando`),
   [COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para todos los usuarios'),
   [MOD_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para moderadores'),
   [VIP_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para VIPs'),
-  [JOKE_KEY]: noArguments('mostrar un chiste'),
-  [JOKE_ALIAS_KEY]: noArguments('mostrar un chiste'),
   [ADD_COMMAND_KEY]: withArguments(
     'agregar un comando de texto o endpoint. Separá secciones con / y arrays con coma; configurá permiso y subcommand antes de la descripción final, que es opcional; también podés agregarla luego con !addcommanddescription',
     `${ADD_COMMAND_KEY} !comando,!alias / respuesta o url=(https://api.example.com PATCH body={campo=valor} response="Listo") / MOD / subcommand / descripción`,
@@ -132,28 +99,10 @@ export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {
   [REMOVE_LIST_KEY]: withArguments('eliminar una lista del perfil del canal y todos sus elementos', `${REMOVE_LIST_KEY} nombre_de_lista`),
   [ADD_LIST_ITEM_KEY]: withArguments('agregar un objeto JSON a una lista existente; cada objeto requiere key y value', `${ADD_LIST_ITEM_KEY} nombre_de_lista / {"key":"id","value":"texto","propiedad opcional":"dato"}`),
   [REMOVE_LIST_ITEM_KEY]: withArguments('eliminar de una lista el elemento cuya propiedad key coincide', `${REMOVE_LIST_ITEM_KEY} nombre_de_lista / key`),
+  [UPDATE_LIST_ITEM_KEY]: withArguments('modificar campos del elemento cuya propiedad key coincide; combina el JSON indicado con el elemento existente, no cambia su key y funciona aunque la lista esté apagada', `${UPDATE_LIST_ITEM_KEY} nombre_de_lista / key / {"campo":"nuevo valor"}`),
   [CLEAN_LIST_KEY]: withArguments('vaciar los elementos de una lista sin eliminar la lista', `${CLEAN_LIST_KEY} nombre_de_lista`),
   [LIST_ON_KEY]: withArguments('activar una lista para que acepte nuevos elementos', `${LIST_ON_KEY} nombre_de_lista`),
   [LIST_OFF_KEY]: withArguments('apagar una lista para que no acepte nuevos elementos', `${LIST_OFF_KEY} nombre_de_lista`),
-  [ADD_TO_PLAYERS_QUEUE_KEY]: noArguments(`sumar al usuario que lo solicita a la lista para jugar. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [ADD_TO_PLAYERS_QUEUE_KEY_ALIAS]: noArguments(`sumar al usuario que lo solicita a la lista para jugar. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [LEAVE_PLAYERS_QUEUE_KEY]: noArguments('sacar al usuario que lo solicita de la lista para jugar'),    
-  [LOTTERY_COMMAND]: noArguments('participar del sorteo'),    
-  [LOTTERY_STATUS_COMMAND]: noArguments('consultar si el usuario participa del sorteo'),    
-  [LOTTERY_LIST_COMMAND]: noArguments('mostrar la cantidad de participantes del sorteo'),    
-  [FULL_TTS_ON_KEY]: noArguments('activar el modo TTS completo de la IA. Hace que todas las respuestas de la IA salgan por voz sin límite de caracteres'),    
-  [FULL_TTS_OFF_KEY]: noArguments('desactivar el modo TTS completo de la IA'),    
-  [AI_EXTERNAL_INFORMATION_ON_KEY]: noArguments('activar información externa / fuentes externas de la IA'),
-  [AI_EXTERNAL_INFORMATION_OFF_KEY]: noArguments('desactivar información externa / fuentes externas de la IA'),
-  [VALORANT_RANDOM_AGENT_KEY]: noArguments('elegir un agente aleatorio de Valorant'),    
-  [MOVE_PLAYER_FROM_QUEUE_KEY]: withArguments('mover un usuario a otra posición dentro de la lista de jugadores', `${MOVE_PLAYER_FROM_QUEUE_KEY} usuario`),    
-  [DELETE_PLAYER_FROM_QUEUE_KEY]: withArguments('quitar un usuario de la lista de jugadores', `${DELETE_PLAYER_FROM_QUEUE_KEY} usuario`),    
-  [ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY]: withArguments('agregar manualmente un usuario a la lista de jugadores. Acepta un nombre con o sin @ y un indicador prioritario opcional', `${ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY} usuario [/ prioritario]`),
-  [LOTTERY_START_COMMAND]: noArguments('iniciar el sorteo'),    
-  [LOTTERY_CLEAN_COMMAND]: noArguments('limpiar todos los participantes del sorteo'),    
-  [LOTTERY_REMOVE_COMMAND]: withArguments('quitar un usuario específico del sorteo', `${LOTTERY_REMOVE_COMMAND} usuario`),    
-  [LOTTERY_PAUSE_COMMAND]: noArguments('pausar el sorteo actual'),    
-  [LOTTERY_RESUME_COMMAND]: noArguments('reanudar el sorteo pausado'),    
   [START_STREAM_KEY]: withArguments(`iniciar el directo con ${BASE_STREAM_START_TIME_MIN} minutos de demora. Acepta una cantidad de minutos opcional`, `${START_STREAM_KEY} [minutos]`),    
   [VIP_KEY]: withArguments('solicitar VIP para un usuario específico', `${VIP_KEY} usuario`),    
 };
@@ -186,6 +135,23 @@ export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwit
   return commands;
 };
 
+const formatPositionalUsage = (names: string[], separator?: string) => (
+  separator && names.length > 1
+    ? names.map((name) => `<${name}>`).join(separator === ' ' ? ' ' : ` ${separator} `)
+    : names.slice(0, 1).map((name) => `<${name}>`).join('')
+);
+
+const getTextArgumentsUsage = (value: string): string => {
+  const definition = parseChatCommandTextValue(value);
+  const required = getChatCommandTextPositionalArgumentNames(value);
+  const optional = getChatCommandTextArgumentNames(value).filter((name) => !required.includes(name));
+  return [
+    formatPositionalUsage(required, definition?.argumentSeparator),
+    ...(!definition?.argumentSeparator ? required.slice(1) : []).map((name) => `/ ${name}=...`),
+    ...optional.map((name) => `/ ${name}=...`),
+  ].filter(Boolean).join(' ');
+};
+
 export const getCommandDescription = (
   command: string,
   userId = getConfiguredChatCommandOwnerTwitchId(),
@@ -196,7 +162,7 @@ export const getCommandDescription = (
     const endpointArguments = endpoint
       ? [...getChatCommandEndpointArgumentNames(endpoint)]
         .map((name) => `${name}=...`).join(' / ')
-      : '';
+      : getTextArgumentsUsage(chatCommand.value);
     const description = {
       description: chatCommand.description || 'sin descripción configurada',
       usage: [
@@ -259,7 +225,12 @@ export const getCommandSyntax = (rawCommand: string): string => {
     return `${command.aliases.map((name) => `!${name}`).join(', ')} ${usage || 'sin argumentos'}.${dataUsage}`;
   }
 
-  const source = command.value;
+  const textArguments = getTextArgumentsUsage(command.value);
+  if (textArguments) {
+    return `${command.aliases.map((name) => `!${name}`).join(', ')} ${textArguments}.`;
+  }
+
+  const source = getChatCommandTextResponse(command.value);
   const acceptsText = /\{VALUE\}/i.test(source);
   const dataPaths = [...new Set(
     [...source.matchAll(new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}\\.([A-Za-z0-9_.]+)\\}`, 'g'))]

@@ -9,8 +9,8 @@ import {
 import { loadSeedCommands } from './chatCommandData';
 import { seedChatCommandDefaultValuesForOwner } from './chatCommandDefaults';
 import { seedChatEventsForOwner } from './chatEvents';
+import { seedChatListsForOwner } from './chatLists';
 import { all, run } from './database';
-import gameQueue from '../../services/GameQueue';
 
 const seedCommandsForOwner = async (userId: number, force: boolean): Promise<void> => {
   for (const command of loadSeedCommands()) {
@@ -118,12 +118,12 @@ export const seedChatCommandDefaults = async (force = false): Promise<void> => {
     await seedCommandsForOwner(user.id, force);
     await seedChatEventsForOwner(user.id, force);
     await seedChatCommandDefaultValuesForOwner(user.id, force);
+    await seedChatListsForOwner(user.id, username, force);
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');
     throw error;
   }
   if (force) await initializeChatCommandRuntime();
-  await gameQueue.ensureInitialized();
   await refreshChatCommandCache();
 };

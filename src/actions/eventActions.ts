@@ -9,10 +9,7 @@ import {
   normalizeChatEventKey,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
 } from '../configuration/chatEvents';
-import {
-  TWITCH_LOTTERY,
-  TWITCH_POWER_UP_VIP_REQUEST,
-} from '../configuration/botEvents';
+import { TWITCH_POWER_UP_VIP_REQUEST } from '../configuration/botEvents';
 import {
   REWARD_CLAIMED,
   STRING_PARAM,
@@ -24,7 +21,7 @@ import {
   CHAT_COMMAND_DATA_KEY,
 } from '../configuration/chatCommandContext';
 import logger from '../utils/logger';
-import { joinLottery, twoWeeksVipRequest } from './powerups';
+import { twoWeeksVipRequest } from './powerups';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
@@ -106,10 +103,6 @@ const runNativePowerUpAction = async (
   const username = getEventUsername(event);
   if (normalizedTitle === normalizeChatEventKey(TWITCH_POWER_UP_VIP_REQUEST)) {
     await twoWeeksVipRequest(chat, username);
-    return true;
-  }
-  if (normalizedTitle === normalizeChatEventKey(TWITCH_LOTTERY)) {
-    if (username) await joinLottery(chat, username);
     return true;
   }
   return false;

@@ -98,23 +98,6 @@ export const ensureChatList = async (
   }
 };
 
-export const addChatListItem = async (twitchId: string, rawName: string, rawItem: unknown): Promise<number> => {
-  const name = normalizeChatListName(rawName);
-  const item = normalizeListObject(rawItem);
-  const userId = await getUserId(twitchId);
-  const rows = await all<ListRow>('SELECT id, name, is_available FROM chat_list WHERE user_id = ? AND name = ?', [userId, name]);
-  if (!rows[0]) throw new ChatCommandError(`No existe la lista "${name}". Creala primero con !addlist.`);
-  if (!rows[0].is_available) throw new ChatCommandError(`La lista "${name}" está apagada y no acepta elementos.`);
-  const position = await all<{ next_position: number }>(
-    'SELECT COALESCE(MAX(position), -1) + 1 AS next_position FROM chat_list_item WHERE list_id = ?',
-    [rows[0].id],
-  );
-  await run('INSERT INTO chat_list_item (list_id, position, data_json) VALUES (?, ?, ?)', [
-    rows[0].id, position[0].next_position, JSON.stringify(item),
-  ]);
-  return position[0].next_position + 1;
-};
-
 export const addUniqueChatListItem = async (twitchId: string, rawName: string, rawItem: unknown): Promise<number | false> => {
   const name = normalizeChatListName(rawName);
   const item = normalizeListObject(rawItem);
@@ -193,21 +176,27 @@ export const getChatListTemplateData = async (twitchId: string): Promise<Record<
     const projected = Object.create(null) as Record<string, unknown>;
     projected.ison = Boolean(list.is_available);
     const items = lists[list.name] || [];
-    const fields = new Set(['key', 'value', ...(list.name === 'jugadores' ? ['display', 'order'] : []), ...items.flatMap((item) => Object.keys(item))]);
+    const fields = new Set(['key', 'value', ...items.flatMap((item) => Object.keys(item))]);
     for (const field of fields) projected[field] = items.map((item) => item[field] ?? 'void');
     result[list.name] = projected;
   }
   return result;
 };
 
+/**
+ * Merges the given fields into the item whose key matches. The key itself cannot change, and the
+ * update works even while the list is off (being off only blocks new items).
+ */
 export const updateChatListItem = async (
   twitchId: string,
   rawName: string,
   rawKey: string,
-  rawItem: unknown,
+  rawChanges: unknown,
 ): Promise<boolean> => {
+  if (!rawChanges || typeof rawChanges !== 'object' || Array.isArray(rawChanges)) {
+    throw new ChatCommandError('Los cambios del elemento deben ser un objeto JSON.');
+  }
   const userId = await getUserId(twitchId);
-  const item = normalizeListObject(rawItem);
   const lists = await all<ListRow>('SELECT id, name FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
   if (!lists[0]) throw new ChatCommandError(`No existe la lista "${normalizeChatListName(rawName)}".`);
   const rows = await all<{ id: number; data_json: string }>(
@@ -216,6 +205,11 @@ export const updateChatListItem = async (
   );
   const found = rows.find((row) => String(JSON.parse(row.data_json).key) === rawKey);
   if (!found) return false;
+  const current = JSON.parse(found.data_json) as ChatListItem;
+  const item = normalizeListObject({ ...current, ...rawChanges });
+  if (String(item.key) !== String(current.key)) {
+    throw new ChatCommandError('La propiedad "key" de un elemento no se puede modificar.');
+  }
   await run('UPDATE chat_list_item SET data_json = ? WHERE id = ?', [JSON.stringify(item), found.id]);
   return true;
 };

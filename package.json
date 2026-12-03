@@ -9,7 +9,6 @@
     "build": "tsc",
     "start": "yarn build && node dist/start.js",
     "deleteUserTokens": "yarn build && node dist/scripts/deleteUserTokens.js",
-    "fetchAiExternalDocs": "yarn build && node dist/scripts/fetchAiExternalDocs.js",
     "seedChatCommands": "yarn build && node dist/scripts/seedChatCommands.js",
     "seedChatCommands:force": "yarn build && node dist/scripts/seedChatCommands.js --force",
     "chat-text": "node -r ts-node/register/transpile-only src/scripts/chatText.ts",

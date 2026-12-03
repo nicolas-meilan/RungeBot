@@ -6,7 +6,6 @@ import {
   BOT_EVENT_PASSWORD,
   BOT_EVENT_WRONG_PASSWORD,
   START_STREAM_EVENT,
-  LOTTERY_EVENT,
 } from '../configuration/botEvents';
 
 const BOT_EVENTS_PASSWORD = process.env.BOT_EVENTS_PASSWORD || '';
@@ -137,17 +136,6 @@ const webSocketErrorHandler = <T extends Array<unknown>>(callback: (...args: T) 
   }
 };
 
-export const sendEventTTS = async (
-  message: string,
-  user?: string,
-  allowLongMessage = false,
-): Promise<void> => sendEventCommandExecuted({
-  command: '!tts',
-  source: 'event',
-  data: { input: message, ...(user ? { username: user } : {}), allowLongMessage },
-  response: '',
-});
-
 export const sendEventCommandExecuted = webSocketErrorHandler<[
   event: CommandExecutedEvent,
 ]>(async (event) => {
@@ -198,20 +186,6 @@ export const sendEventStartStream = webSocketErrorHandler<[
     };
     activeSocket.send(JSON.stringify(payload));
     logger.info('START_STREAM message sent:', JSON.stringify(payload));
-  } else {
-    logger.error('No active WebSocket connection. Message not sent.');
-  }
-});
-
-export const sendEventLotteryWinner = webSocketErrorHandler<[
-  winner: string,
-  users: string[],
-]>(async (winner, users) => {
-  logger.info('Sending LOTTERY event ...');
-  if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
-    const payload = { type: LOTTERY_EVENT, winner, users };
-    activeSocket.send(JSON.stringify(payload));
-    logger.info('LOTTERY event sent:', JSON.stringify(payload));
   } else {
     logger.error('No active WebSocket connection. Message not sent.');
   }

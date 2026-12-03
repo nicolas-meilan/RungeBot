@@ -1,0 +1,21 @@
+[
+  {
+    "name": "jugadores",
+    "isAvailable": true,
+    "items": [
+      {
+        "key": "{OWNER_USERNAME}",
+        "value": "{OWNER_USERNAME}",
+        "username": "{OWNER_USERNAME}",
+        "isMod": true,
+        "isVip": true,
+        "isSub": true,
+        "isFollower": true,
+        "isBroadcaster": true,
+        "addedManuallyWithPriority": false,
+        "order": -30000000000000,
+        "display": "@{OWNER_USERNAME} 👑 (Streamer)"
+      }
+    ]
+  }
+]
