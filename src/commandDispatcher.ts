@@ -42,7 +42,8 @@ import { getChatListTemplateData } from './db/chatLists';
 import {
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT,
-} from './configuration/chatCommandContext';
+  TemplateRuntimeContext,
+} from './configuration/chatCommandVariables';
 
 import {
   ACTION_NOT_ALLOWED,
@@ -446,7 +447,7 @@ const executeCommandInternal = async (
         VALUE: sanitizeChatMessageText(value),
         STREAM_IS_ONLINE: Stream.shared.isOnline,
         ...(data ? { [CHAT_COMMAND_DATA_KEY]: data } : {}),
-      },
+      } satisfies TemplateRuntimeContext,
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown endpoint error.';

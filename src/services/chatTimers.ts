@@ -1,6 +1,7 @@
 import tmi from 'tmi.js';
 
 import { executeChatEventAction } from '../commandDispatcher';
+import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
 import { getChatListTemplateData } from '../db/chatLists';
 import { ChatTimer, getChatTimers } from '../db/chatTimers';
@@ -30,7 +31,7 @@ const runChatTimer = async (timer: ChatTimer): Promise<void> => {
         LIST: await getChatListTemplateData(getConfiguredChatCommandOwnerTwitchId()),
         USER: { username: BROADCAST_USERNAME, displayName: BROADCAST_USERNAME },
         VALUE: '',
-      },
+      } satisfies TemplateRuntimeContext,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown timer error.';

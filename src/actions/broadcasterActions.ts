@@ -56,7 +56,7 @@ import { reloadChatTimers } from '../services/chatTimers';
 import { addUniqueChatListItem, cleanChatList, createChatList, removeChatList, removeChatListItem, setChatListAvailability, updateChatListItem } from '../db/chatLists';
 import {
   CHAT_EVENT_DATA_ARGUMENT,
-} from '../configuration/chatCommandContext';
+} from '../configuration/chatCommandVariables';
 import {
   ChatCommandDefinition,
   getChatCommandArgumentNames,

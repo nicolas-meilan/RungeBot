@@ -41,7 +41,7 @@ import {
   getChatCommandArgumentNames,
   getChatCommandPositionalArgumentNames,
 } from '../services/chatCommandExecutor';
-import { CHAT_COMMAND_DATA_KEY } from './chatCommandContext';
+import { CHAT_COMMAND_DATA_KEY } from './chatCommandVariables';
 
 export type CommandDescription = {
   description: string;

@@ -44,6 +44,7 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
    - [Subcommands](#subcommands)
 9. [Template language](#template-language)
    - [Variables](#variables)
+   - [User variables](#user-variables)
    - [Expressions](#expressions)
    - [Calling other commands](#calling-other-commands)
    - [Limits](#limits)
@@ -147,11 +148,7 @@ The broadcaster is **not** configured here: it is passed on the command line (`y
 | `OBS_AITUM_OUTPUT_DENY_LIST` | Comma-separated names of Aitum Stream Suite outputs that must **not** be started automatically. |
 | `VALORANT_RANDOM_PICKER_URL` | Page shown in OBS by `!agenterandom`. |
 
-#### Integrations
-
-| Variable | Description |
-| --- | --- |
-| `VALORANT_API_KEY` | API key used by the Valorant commands. Commands read it as `{VALORANT_API_KEY}`. |
+API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
 ## Running the bot
 
@@ -177,9 +174,12 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 | `yarn dev <username>` | Start in development mode, restarting automatically when the source changes. |
 | `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js <username>`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
-| `yarn export <username> [file.json]` | Export the channel configuration (default file: `data/seed.json`). See [Export and import](#export-and-import). |
+| `yarn export <username> [file.json]` | Export the channel configuration (default file: `exports/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn import <username> <file.json>` | Import a configuration, adding only what is missing. |
 | `yarn import:force <username> <file.json>` | Import a configuration, replacing everything the channel had. |
+| `yarn variable:set <username> <NAME> <value>` | Create or replace a [user variable](#user-variables). |
+| `yarn variable:list <username>` | List the names of the channel's user variables. |
+| `yarn variable:remove <username> <NAME>` | Remove a user variable. |
 | `yarn deleteUserTokens <username>` | Delete the stored bot and broadcaster tokens. |
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 
@@ -298,7 +298,7 @@ Text commands that anyone can use. Change their text with `!removecommand` + `!a
 
 ### Valorant
 
-They need `VALORANT_API_KEY`. Both accept a `name#tag` account; without arguments they use the default account stored in the seed.
+They need the `VALORANT_API_KEY` [user variable](#user-variables): `yarn variable:set <username> VALORANT_API_KEY <your_key>`. Both accept a `name#tag` account; without arguments they use the default account stored in the seed.
 
 | Command | Description |
 | --- | --- |
@@ -474,6 +474,13 @@ Responses, event actions, and timer actions are templates: plain text with expre
 
 ### Variables
 
+There are two kinds of variables:
+
+- **Built-in variables**, provided by the bot and defined in [`src/configuration/chatCommandVariables.ts`](src/configuration/chatCommandVariables.ts): runtime values (the tables below) and request credentials.
+- **User variables**, key-value pairs each channel stores in the database, such as API keys. See [User variables](#user-variables).
+
+Runtime values:
+
 | Variable | Available in | Description |
 | --- | --- | --- |
 | `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, events, timers | The user who triggered the action (in timers, the broadcaster). |
@@ -488,7 +495,7 @@ Responses, event actions, and timer actions are templates: plain text with expre
 | `{TIMER_NAME}` | Timers | Name of the running timer. |
 | `{ENDPOINT_RESPONSE...}`, `{ENDPOINT_ERROR...}`, `{ENDPOINT_ARGUMENT...}` | Endpoint commands | See [Endpoint commands](#endpoint-commands). |
 
-Additional variables (tokens, API keys, IDs) are declared in [`data/chat-command-variables.json`](data/chat-command-variables.json), each with its source (an environment variable, a stored token, or a runtime value) and whether it is secret:
+Request credentials, available only in the URL, headers, and body of [endpoint commands](#endpoint-commands):
 
 | Variable | Value |
 | --- | --- |
@@ -496,9 +503,35 @@ Additional variables (tokens, API keys, IDs) are declared in [`data/chat-command
 | `{TWITCH_CLIENT_ID}` (also `TWITCH_USER_CLIENT_ID`, `TWITCH_BOT_CLIENT_ID`) | `CLIENT_ID`. |
 | `{TWITCH_BROADCASTER_ID}` (also `TWITCH_USER_ID`) | The broadcaster's Twitch ID. |
 | `{TWITCH_BOT_USER_ID}` | `BOT_ACCOUNT_ID`. |
-| `{VALORANT_API_KEY}` | `VALORANT_API_KEY` (secret). |
 
-To add a new one, add an entry to that file. Never write secret values directly in a command.
+Secret variables can only be used in request headers, never in the URL, the body, or a chat response.
+
+### User variables
+
+Each channel can store its own variables, for example the API key of a service its commands call. They are managed from the command line:
+
+```bash
+yarn variable:set <username> <NAME> <value>
+yarn variable:list <username>
+yarn variable:remove <username> <NAME>
+```
+
+```bash
+yarn variable:set my_channel VALORANT_API_KEY RGAPI-xxxxxxxx
+```
+
+- Names are stored in uppercase, with spaces replaced by `_` (`valorant api key` becomes `VALORANT_API_KEY`). They can contain letters, numbers, and `_`, and cannot reuse a built-in name.
+- Values can be any text; surrounding spaces are removed. They are stored encrypted with `ENCRYPTION_KEY`.
+- `variable:set` with an existing name replaces its value. `variable:list` shows names only, never values.
+- Changes apply immediately, even while the bot is running.
+
+Use them in an endpoint command as `{NAME}`. Any uppercase `{NAME}` in a request that is not a built-in variable refers to a user variable. User variables are treated as **secrets**: they can only go in request headers, and they are hidden from logs and overlay events. If a command uses a variable that is not set, the command fails and the log explains how to set it.
+
+```text
+!addcommand !weather / url=(https://api.example.com/weather?city={city} GET headers={X-Api-Key={WEATHER_API_KEY}} response="{ENDPOINT_RESPONSE.summary}") / Shows the weather of a city
+```
+
+User variables are never exported, because their values are secrets. Set them again on a new installation.
 
 ### Expressions
 
@@ -756,21 +789,21 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 
 ## Export and import
 
-The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, and VIPs are never included.
+The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, VIPs, and [user variables](#user-variables) are never included.
 
 ```bash
-yarn export <username> [file.json]           # default file: data/seed.json
+yarn export <username> [file.json]           # default file: exports/<username>.json
 yarn import <username> <file.json>           # add what is missing
 yarn import:force <username> <file.json>     # replace everything
 ```
 
 - **`import`** keeps existing data: settings, commands whose aliases already exist, events, timers, and lists stay as they are. It only adds what is missing, including missing defaults of existing commands and list items with new keys.
-- **`import:force`** deletes the channel's settings, commands, defaults, events, timers, and lists (including their items) and loads the file, so the database ends equal to the file.
+- **`import:force`** deletes the channel's settings, commands, defaults, events, timers, and lists (including their items) and loads the file, so the database ends equal to the file. User variables are kept.
 - The file is validated before anything is written, and the import runs in one transaction: an invalid file changes nothing.
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
 
-A useful workflow is to change commands from the chat and then run `yarn export <username>` to keep `data/seed.json` in version control.
+Exports go by default to the `exports/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup. [`data/seed.json`](data/seed.json) is the base configuration shipped with the project; to update it, export to that path explicitly: `yarn export <username> data/seed.json`.
 
 File format (every section and field marked optional can be left out):
 
@@ -818,7 +851,8 @@ File format (every section and field marked optional can be left out):
 ## Security notes
 
 - Keep `.env`, `database.db`, and exported files with private data out of public repositories.
-- Use declared variables such as `{TWITCH_USER_ACCESS_TOKEN}` or `{VALORANT_API_KEY}` instead of writing secrets in commands; secret values are hidden from logs and overlay events.
+- Use variables such as `{TWITCH_USER_ACCESS_TOKEN}` or a [user variable](#user-variables) instead of writing secrets in commands; secret values are hidden from logs and overlay events.
+- `yarn variable:set` receives the value as a command-line argument, so it may stay in your shell history.
 - **Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !delete / {command=(!removecommand !{name})}` would let any viewer remove any command. Keep such commands for moderators or the broadcaster, or call admin commands only with fixed arguments.
 - `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
 
@@ -843,6 +877,7 @@ erDiagram
     CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
     USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
     USER_ACCOUNT ||--o{ VIP_STATUS : tracks
+    USER_ACCOUNT ||--o{ USER_VARIABLE : defines
 
     USER_ACCOUNT {
         int id PK
@@ -929,6 +964,12 @@ erDiagram
         boolean is_vip
         int expiration_timestamp
     }
+    USER_VARIABLE {
+        int user_id PK, FK
+        string name PK
+        string value
+        string iv
+    }
     BOT_TOKENS {
         int id PK
         string access_token
@@ -940,6 +981,7 @@ erDiagram
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items.
 - Channel settings changed from the chat (such as `!allowmodsadmincommands`) are stored in `chat_channel_settings`.
 - Bot tokens and broadcaster tokens are stored separately and encrypted with `ENCRYPTION_KEY`.
+- `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 
 ## Project structure
 
@@ -947,7 +989,7 @@ erDiagram
 data/
   seed.json                     Default channel configuration (commands, events, timers, lists)
   command-permissions.json      Roles and their names
-  chat-command-variables.json   Variables available in templates
+exports/                        Exported channel data (generated, ignored by git)
 obsViews/                       OBS overlay page
 src/
   start.ts                      Entry point: database, login, then the bot
@@ -955,7 +997,8 @@ src/
   commandDispatcher.ts          Runs built-in and stored commands
   actions/                      Built-in commands and event handlers
   configuration/                Chat texts, command descriptions, event names
-  db/                           SQLite schema and data access, export/import
+    chatCommandVariables.ts     Built-in template variables and user-variable rules
+  db/                           SQLite schema and data access, export/import, user variables
   services/
     chatCommandExecutor.ts      Template language and endpoint requests
     chatTimers.ts               Timers
@@ -963,7 +1006,7 @@ src/
     twitch/                     Twitch auth, chat, EventSub, users, VIPs
     obsViewsServer.ts           Serves the overlay page
     botEvents.ts                WebSocket that sends events to the overlay
-  scripts/                      CLI scripts (export, import, chat-text, deleteUserTokens)
+  scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)
 database.db                     Local SQLite database (generated)
 dist/                           Compiled JavaScript (generated)
 ```

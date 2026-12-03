@@ -1,9 +1,8 @@
-import crypto from 'crypto';
 import logger from '../utils/logger';
+import { createEncryptionIv, decrypt, encrypt } from '../utils/encryption';
 import db from './index';
 import { ensureUser, getUserByUsername } from './users';
 
-const KEY = crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY || '').digest();
 const BOT_ACCOUNT = 'BOT_USER';
 
 export type Tokens = {
@@ -27,20 +26,8 @@ type EncryptedTokens = {
   iv_refresh_token: string;
 };
 
-const encrypt = (text: string, iv: Buffer) => {
-  const cipher = crypto.createCipheriv('aes-256-cbc', KEY, iv);
-  const encrypted = cipher.update(text, 'utf8', 'hex');
-  return encrypted + cipher.final('hex');
-};
-
-const decrypt = (encryptedData: string, iv: string) => {
-  const decipher = crypto.createDecipheriv('aes-256-cbc', KEY, Buffer.from(iv, 'hex'));
-  const decrypted = decipher.update(encryptedData, 'hex', 'utf8');
-  return decrypted + decipher.final('utf8');
-};
-
 const encryptTokens = ({ access_token, refresh_token }: Tokens): EncryptedTokens => {
-  const iv = crypto.randomBytes(16);
+  const iv = createEncryptionIv();
   return {
     access_token: encrypt(access_token, iv),
     refresh_token: encrypt(refresh_token, iv),

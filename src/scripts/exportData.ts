@@ -7,14 +7,17 @@ import db from '../db';
 import { closeDatabase, resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
-const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, data/seed.json is written.';
-const DEFAULT_EXPORT_PATH = path.resolve(__dirname, '../../data/seed.json');
+const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.';
+// Exports are channel data, not code: they go to a git-ignored folder at the project root.
+const DEFAULT_EXPORT_DIRECTORY = path.resolve(__dirname, '../../exports');
 
 const exportData = async () => {
   const [usernameArgument, fileArgument, ...rest] = process.argv.slice(2);
   const username = normalizeTwitchUsername(usernameArgument || '');
   if (!username || rest.length > 0) throw new Error(USAGE);
-  const filePath = fileArgument ? resolveUserPath(fileArgument) : DEFAULT_EXPORT_PATH;
+  const filePath = fileArgument
+    ? resolveUserPath(fileArgument)
+    : path.join(DEFAULT_EXPORT_DIRECTORY, `${username}.json`);
 
   try {
     const { initializeDatabase } = await import('../db/schema');
@@ -27,6 +30,7 @@ const exportData = async () => {
     if (!user) throw new Error(`User "${username}" is not in the database.`);
 
     const data = await exportUserData(user.id);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`);
     console.log(`Exported ${data.commands.length} commands, ${data.events.length} events, ${data.timers.length} timers, and ${data.lists.length} lists to ${filePath}.`);
   } finally {

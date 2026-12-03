@@ -14,9 +14,7 @@ import { TWITCH_POWER_UP_VIP_REQUEST } from '../configuration/botEvents';
 import { executeChatEventAction } from '../commandDispatcher';
 import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
-import {
-  CHAT_COMMAND_DATA_KEY,
-} from '../configuration/chatCommandContext';
+import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
 import { getBroadcasterUsername } from '../utils/twitchUsername';
 import { twoWeeksVipRequest } from './powerups';
@@ -143,7 +141,7 @@ const executeTwitchEvent = async (params: {
   const chat = observeChat(params.chat, responses);
 
   const action = configuredEvent?.action || '';
-  const runtimeContext = {
+  const runtimeContext: TemplateRuntimeContext = {
     [CHAT_COMMAND_DATA_KEY]: event,
     EVENT_NAME: requestedEventKey,
     EVENT_TYPE: source,

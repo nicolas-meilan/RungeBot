@@ -1,2 +1,0 @@
-export const CHAT_COMMAND_DATA_KEY = 'DATA';
-export const CHAT_EVENT_DATA_ARGUMENT = `{${CHAT_COMMAND_DATA_KEY}}`;

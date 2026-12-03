@@ -132,3 +132,5 @@ dist
 database.db
 
 aiExtraData
+# Channel data exported with yarn export
+exports/

@@ -112,6 +112,20 @@ const createChannelSettingsTables = async (): Promise<void> => {
   `);
 };
 
+// Key-value variables each user defines for their commands. Values are encrypted with ENCRYPTION_KEY.
+const createUserVariableTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS user_variable (
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL CHECK (name = upper(name) AND length(name) BETWEEN 1 AND 64 AND name NOT GLOB '*[^A-Z0-9_]*'),
+      value TEXT NOT NULL,
+      iv TEXT NOT NULL,
+      PRIMARY KEY (user_id, name),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )
+  `);
+};
+
 const createChatEventTables = async (): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_event (
@@ -199,6 +213,7 @@ export const initializeDatabase = async (): Promise<void> => {
     await createPermissionTables();
     await createChatCommandTables();
     await createChannelSettingsTables();
+    await createUserVariableTables();
     await createChatEventTables();
     await createChatTimerTables();
     await createApplicationTables();

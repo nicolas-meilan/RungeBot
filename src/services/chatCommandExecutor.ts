@@ -9,6 +9,7 @@ import {
   getChatCommandVariableDefinition,
   resolveChatCommandVariables,
 } from './chatCommandVariables';
+import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
 
 export const CHAT_COMMAND_REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type ChatCommandRequestMethod = typeof CHAT_COMMAND_REQUEST_METHODS[number];
@@ -99,16 +100,7 @@ const MAX_TEMPLATE_LENGTH = 4_000;
 const MAX_TEMPLATE_DEPTH = 12;
 const MAX_TEMPLATE_OPERATIONS = 200;
 const DEFAULT_REQUEST_ERROR = 'Ocurrió un error al ejecutar el request.';
-const RESERVED_TEMPLATE_VARIABLES = new Set([
-  'USER',
-  'VALUE',
-  'ENDPOINT_RESPONSE',
-  'ENDPOINT_ERROR',
-  'ENDPOINT_ARGUMENT',
-  'LIST',
-  'TIMESTAMP',
-  'BROADCASTER',
-]);
+const RESERVED_TEMPLATE_VARIABLES = new Set<string>(Object.values(RUNTIME_VARIABLES));
 const DISALLOWED_HEADER_NAMES = new Set([
   'connection',
   'content-length',
