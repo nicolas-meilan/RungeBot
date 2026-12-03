@@ -1,10 +1,9 @@
 import db from './index';
 import { ensureUser as ensureTwitchUser } from './users';
-import { loadSeedCommands } from './seeds/chatCommandData';
+import { refreshChannelSettings } from './channelSettings';
 import {
-  BOT_MESSAGES_CONFIG,
-  BROADCASTER_MESSAGES_CONFIG,
-  MODS_ACTIONS_CONFIG,
+  ADMIN_COMMANDS_CONFIG,
+  BUILTIN_COMMANDS,
   USERS_ACTIONS_CONFIG,
 } from '../configuration/chat';
 import { UserRole } from '../actions/userRoles';
@@ -17,12 +16,10 @@ import {
   parseCommandPermissionRole,
 } from './commandPermissions';
 import {
-  ChatCommandEndpoint,
-  ChatCommandText,
-  getChatCommandEndpointPositionalArgumentNames,
-  parseChatCommandEndpointValue,
-  parseChatCommandTextValue,
-  validateChatCommandEndpoint,
+  ChatCommandDefinition,
+  getChatCommandPositionalArgumentNames,
+  parseChatCommandDefinition,
+  validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -39,7 +36,7 @@ export type ChatCommand = {
   twitchId: string;
   username: string;
   aliases: string[];
-  value: string;
+  definition: ChatCommandDefinition;
   description: string;
   requiredRole: UserRole;
   isSubcommand: boolean;
@@ -58,7 +55,7 @@ type AliasRow = {
   username: string;
   value: string;
   description: string;
-  required_role: string | null;
+  required_role: string;
   is_subcommand: number;
 };
 
@@ -69,12 +66,9 @@ let initialization: Promise<void> | undefined;
 let permissionInitialization: Promise<void> | undefined;
 let mutationQueue = Promise.resolve();
 
-const reservedAliases = new Set([
-  ...USERS_ACTIONS_CONFIG,
-  ...MODS_ACTIONS_CONFIG,
-  ...BOT_MESSAGES_CONFIG,
-  ...BROADCASTER_MESSAGES_CONFIG,
-].map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
+const reservedAliases = new Set(BUILTIN_COMMANDS.map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
+
+export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
 export const getConfiguredChatCommandOwner = () => {
   const twitchId = process.env.BROADCAST_ACCOUNT_ID?.trim() || '';
@@ -124,10 +118,8 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 const getBuiltinCommandPermissionSeeds = (): Array<{ alias: string; requiredRole: UserRole }> => {
   const permissions = new Map<string, UserRole>();
   const commandGroups: Record<string, string[]> = {
-    moderators: MODS_ACTIONS_CONFIG,
-    bot: BOT_MESSAGES_CONFIG,
-    broadcaster: BROADCASTER_MESSAGES_CONFIG,
     users: USERS_ACTIONS_CONFIG,
+    admin: ADMIN_COMMANDS_CONFIG,
   };
   for (const { group, requiredRole } of getBuiltinCommandRoleGroups()) {
     const aliases = commandGroups[group];
@@ -185,7 +177,7 @@ export const refreshChatCommandCache = async (): Promise<void> => {
     FROM chat_command_alias AS aliases
     JOIN chat_command_value AS values_table
       ON values_table.id = aliases.chat_command_value_id
-    LEFT JOIN chat_permission_role AS permission_role
+    JOIN chat_permission_role AS permission_role
       ON permission_role.id = values_table.required_role_id
     JOIN "user" AS users ON users.id = aliases.user_id
     ORDER BY aliases.alias
@@ -193,16 +185,13 @@ export const refreshChatCommandCache = async (): Promise<void> => {
   const commandsById = new Map<string, ChatCommand>();
 
   for (const row of rows) {
-    const requiredRole = row.required_role
-      ? parseCommandPermissionRole(row.required_role)
-      : undefined;
+    const requiredRole = parseCommandPermissionRole(row.required_role);
     if (
       !requiredRole
       || (row.is_subcommand !== 0 && row.is_subcommand !== 1)
     ) {
       throw new Error(`Chat command ${row.command_value_id} has invalid permission metadata.`);
     }
-    parseChatCommandEndpointValue(row.value);
     if (reservedAliases.has(row.alias)) continue;
     const key = `${row.twitch_id}:${row.command_value_id}`;
     const command = commandsById.get(key) || {
@@ -211,7 +200,7 @@ export const refreshChatCommandCache = async (): Promise<void> => {
       twitchId: row.twitch_id,
       username: row.username,
       aliases: [],
-      value: row.value,
+      definition: parseChatCommandDefinition(row.value),
       description: row.description,
       requiredRole,
       isSubcommand: row.is_subcommand === 1,
@@ -237,6 +226,7 @@ const initializeRuntime = async (): Promise<void> => {
     throw error;
   }
   await refreshChatCommandCache();
+  await refreshChannelSettings();
 };
 
 export const initializeChatCommandRuntime = (): Promise<void> => {
@@ -315,7 +305,6 @@ export const addChatCommandDefaultValue = (
   const command = getChatCommand(twitchId, rawAlias);
   if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
   const targetField = normalizeDefaultTargetField(rawTargetField);
-  const endpoint = parseChatCommandEndpointValue(command.value);
   const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
   if (!lookupValue || lookupValue.length > 500) {
     throw new ChatCommandError('La clave de búsqueda debe contener entre 1 y 500 caracteres.');
@@ -332,12 +321,10 @@ export const addChatCommandDefaultValue = (
     }
     values = { [DEFAULT_VALUE_RESULT_FIELD]: normalizedResult };
   } else if (targetField === DEFAULT_ARGUMENTS_FIELD) {
-    if (!endpoint || lookupValue !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
-      throw new ChatCommandError('Los valores VOID_ARGUMENTS requieren un comando endpoint.');
+    if (lookupValue !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
+      throw new ChatCommandError('Los valores de argumentos solo se guardan con VOID_ARGUMENTS.');
     }
-    const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
-    const requiredArguments = getChatCommandEndpointPositionalArgumentNames(endpoint)
-      .filter((name) => !optionalArguments.has(name));
+    const requiredArguments = getChatCommandPositionalArgumentNames(command.definition);
     const normalizedValues = normalizeDefaultValues(rawValues);
     if (
       requiredArguments.length === 0
@@ -346,7 +333,7 @@ export const addChatCommandDefaultValue = (
         typeof normalizedValues[name] !== 'string'
       ))
     ) {
-      throw new ChatCommandError('VOID_ARGUMENTS debe incluir un valor para cada argumento obligatorio, en el orden del endpoint.');
+      throw new ChatCommandError('VOID_ARGUMENTS debe incluir un valor para cada argumento obligatorio, en el orden del comando.');
     }
     values = Object.fromEntries(requiredArguments.map((name) => [name, normalizedValues[name]]));
   } else {
@@ -468,6 +455,14 @@ export const getChatCommandAliases = (twitchId: string, viewerRole?: UserRole): 
   )].map((alias) => `!${alias}`)
 );
 
+export const getChatSubcommandAliases = (twitchId: string): string[] => (
+  [...commandByUserAndAlias.values()]
+    .filter((command) => command.twitchId === twitchId && command.isSubcommand)
+    .flatMap((command) => command.aliases)
+    .filter((alias, index, aliases) => aliases.indexOf(alias) === index)
+    .map((alias) => `!${alias}`)
+);
+
 export const getChatCommands = (twitchId: string): ChatCommand[] => (
   [...new Map(
     [...commandByUserAndAlias.values()]
@@ -486,7 +481,7 @@ export const addChatCommand = (
   twitchId: string,
   username: string,
   rawAliases: string[],
-  value: string | ChatCommandEndpoint,
+  definition: ChatCommandDefinition,
   description = '',
   requiredRole: UserRole = UserRole.BASIC,
   isSubcommand = false,
@@ -504,24 +499,20 @@ export const addChatCommand = (
   if (typeof isSubcommand !== 'boolean') {
     throw new ChatCommandError('La marca de subcomando no es válida.');
   }
-  const endpoint = typeof value === 'string' ? parseChatCommandEndpointValue(value) : value;
-  if (endpoint) validateChatCommandEndpoint(endpoint);
-  let textDefinition: ChatCommandText | undefined;
+  const normalizedDefinition: ChatCommandDefinition = {
+    ...definition,
+    response: sanitizeChatMessageText(definition.response).trim(),
+  };
   try {
-    textDefinition = !endpoint && typeof value === 'string' ? parseChatCommandTextValue(value) : undefined;
+    validateChatCommandDefinition(normalizedDefinition);
   } catch (error) {
     throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
   }
-  const normalizedValue = endpoint
-    ? JSON.stringify(endpoint)
-    : textDefinition
-      ? JSON.stringify({ ...textDefinition, response: sanitizeChatMessageText(textDefinition.response).trim() })
-      : typeof value === 'string' ? sanitizeChatMessageText(value).trim() : '';
   const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
   if (aliases.length === 0 || new Set(aliases).size !== aliases.length) {
     throw new ChatCommandError('Proporcioná alias de comando únicos.');
   }
-  if (!normalizedValue) throw new ChatCommandError('El texto de respuesta no puede estar vacío.');
+  if (!normalizedDefinition.response) throw new ChatCommandError('El texto de respuesta no puede estar vacío.');
 
   const reservedAlias = aliases.find((alias) => reservedAliases.has(alias));
   if (reservedAlias) throw new ChatCommandError(`${reservedAlias} está reservado para un comando integrado.`);
@@ -533,17 +524,11 @@ export const addChatCommand = (
   let command: ChatCommand;
   try {
     const userId = await ensureUser(twitchId, normalizedUsername);
-    for (const alias of aliases) {
-      await run(
-        'DELETE FROM chat_command_alias_exclusion WHERE user_id = ? AND alias = ?',
-        [userId, alias],
-      );
-    }
     const { lastID } = await run(
       `INSERT INTO chat_command_value
-        (value, description, required_role, required_role_id, is_subcommand)
-      VALUES (?, ?, ?, ?, ?)`,
-      [normalizedValue, normalizedDescription, requiredRole.toLowerCase(), requiredRoleId, Number(isSubcommand)],
+        (value, description, required_role_id, is_subcommand)
+      VALUES (?, ?, ?, ?)`,
+      [JSON.stringify(normalizedDefinition), normalizedDescription, requiredRoleId, Number(isSubcommand)],
     );
     for (const alias of aliases) {
       await run(
@@ -558,7 +543,7 @@ export const addChatCommand = (
       twitchId,
       username: normalizedUsername,
       aliases,
-      value: normalizedValue,
+      definition: normalizedDefinition,
       description: normalizedDescription,
       requiredRole,
       isSubcommand,
@@ -624,14 +609,6 @@ export const removeChatCommand = (
     }
 
     const valueId = existing[0].chat_command_value_id;
-    const seededAliases = new Set(loadSeedCommands().flatMap(({ aliases }) => aliases));
-    if (seededAliases.has(alias)) {
-      await run(
-        'INSERT OR IGNORE INTO chat_command_alias_exclusion (user_id, alias) VALUES (?, ?)',
-        [userId, alias],
-      );
-    }
-
     await run(
       'DELETE FROM chat_command_alias WHERE user_id = ? AND alias = ?',
       [userId, alias],

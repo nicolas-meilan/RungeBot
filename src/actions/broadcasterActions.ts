@@ -23,9 +23,10 @@ import {
   START_STREAM_KEY,
   STRING_PARAM,
   VIP_KEY,
-  MODS_ACTIONS_CONFIG,
-  USERS_ACTIONS_CONFIG,
+  ALLOW_MODS_ADMIN_COMMANDS_KEY,
+  BUILTIN_COMMANDS,
 } from '../configuration/chat';
+import { getChannelSettings, setAllowModAdminCommands } from '../db/channelSettings';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
 import Stream from '../Stream';
@@ -57,14 +58,12 @@ import {
   CHAT_EVENT_DATA_ARGUMENT,
 } from '../configuration/chatCommandContext';
 import {
-  ChatCommandEndpoint,
-  ChatCommandText,
-  validateChatCommandText,
-  getChatCommandEndpointArgumentNames,
-  getChatCommandEndpointDefaultValues,
-  getChatCommandEndpointPositionalArgumentNames,
-  parseEndpointDirective,
-  parseChatCommandEndpointValue,
+  ChatCommandDefinition,
+  getChatCommandArgumentNames,
+  getChatCommandBodyDefaultValues,
+  getChatCommandPositionalArgumentNames,
+  parseChatCommandRequestDirective,
+  validateChatCommandDefinition,
   splitTopLevelCommandSections,
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -113,7 +112,7 @@ const splitTrailingCommandOptions = (value: string): { response: string; options
 
 const parseAddCommand = (value: string): {
   aliases: string[];
-  response: string | ChatCommandEndpoint;
+  definition: ChatCommandDefinition;
   description: string;
   requiredRole: UserRole;
   isSubcommand: boolean;
@@ -124,9 +123,9 @@ const parseAddCommand = (value: string): {
   const firstSeparatorIndex = value.indexOf('/');
   const startsWithEndpoint = firstSeparatorIndex >= 0
     && /^url\s*=/i.test(value.slice(firstSeparatorIndex + 1).trimStart());
-  const legacyDescriptionMarker = startsWithEndpoint ? undefined : value.match(/\/\s*description\s*:\s*/i);
-  if (legacyDescriptionMarker?.index !== undefined) {
-    const prefix = value.slice(0, legacyDescriptionMarker.index);
+  const descriptionMarker = startsWithEndpoint ? undefined : value.match(/\/\s*description\s*:\s*/i);
+  if (descriptionMarker?.index !== undefined) {
+    const prefix = value.slice(0, descriptionMarker.index);
     const responseSeparatorIndex = prefix.indexOf('/');
     if (responseSeparatorIndex < 0) throw new ChatCommandError('Falta separar los alias y la respuesta con /.');
     aliasesText = prefix.slice(0, responseSeparatorIndex).trim();
@@ -136,7 +135,7 @@ const parseAddCommand = (value: string): {
       optionSections = [
         ...options,
         ...splitTopLevelCommandSections(value.slice(
-          legacyDescriptionMarker.index + legacyDescriptionMarker[0].length,
+          descriptionMarker.index + descriptionMarker[0].length,
         )),
       ];
     } catch (error) {
@@ -222,36 +221,32 @@ const parseAddCommand = (value: string): {
   const requiredRole = permission || UserRole.BASIC;
   if (/^url\s*=/i.test(responseText)) {
     if (argumentSeparator !== undefined || optionalArguments) {
-      throw new ChatCommandError('En un endpoint, separator y optional van dentro de url=(...).');
+      throw new ChatCommandError('En un comando con request, separator y optional van dentro de url=(...).');
     }
     try {
       return {
         aliases,
-        response: parseEndpointDirective(responseText),
+        definition: parseChatCommandRequestDirective(responseText),
         description,
         requiredRole,
         isSubcommand,
       };
     } catch (error) {
-      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de endpoint inválida.');
+      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de request inválida.');
     }
   }
 
-  if (argumentSeparator !== undefined || optionalArguments) {
-    const textDefinition: ChatCommandText = {
-      response: responseText,
-      ...(argumentSeparator !== undefined ? { argumentSeparator } : {}),
-      ...(optionalArguments ? { optionalArguments } : {}),
-    };
-    try {
-      validateChatCommandText(textDefinition);
-    } catch (error) {
-      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
-    }
-    return { aliases, response: JSON.stringify(textDefinition), description, requiredRole, isSubcommand };
+  const definition: ChatCommandDefinition = {
+    response: responseText,
+    ...(argumentSeparator !== undefined ? { argumentSeparator } : {}),
+    ...(optionalArguments ? { optionalArguments } : {}),
+  };
+  try {
+    validateChatCommandDefinition(definition);
+  } catch (error) {
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
   }
-
-  return { aliases, response: responseText, description, requiredRole, isSubcommand };
+  return { aliases, definition, description, requiredRole, isSubcommand };
 };
 
 const parseAddEvent = (value: string): {
@@ -311,9 +306,9 @@ const normalizeChatAction = (rawAction: string): string => {
   let action = rawAction;
   if (/^url\s*=/i.test(action)) {
     try {
-      action = JSON.stringify(parseEndpointDirective(action));
+      action = JSON.stringify(parseChatCommandRequestDirective(action));
     } catch (error) {
-      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de endpoint inválida.');
+      throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de request inválida.');
     }
   } else if (/^\{\s*command\s*=\s*\(/i.test(action)) {
     const commandReferencePattern = new RegExp(
@@ -326,10 +321,10 @@ const normalizeChatAction = (rawAction: string): string => {
     }
     const alias = `!${commandMatch[1].toLowerCase()}`;
     const commandArguments = commandMatch[2]?.trim() || '';
-    const builtin = [
-      ...USERS_ACTIONS_CONFIG,
-      ...MODS_ACTIONS_CONFIG,
-    ].includes(alias);
+    if (alias === ALLOW_MODS_ADMIN_COMMANDS_KEY) {
+      throw new ChatCommandError(`${ALLOW_MODS_ADMIN_COMMANDS_KEY} solo se puede usar desde el chat.`);
+    }
+    const builtin = BUILTIN_COMMANDS.includes(alias);
     if (!getChatCommand(getConfiguredChatCommandOwnerTwitchId(), alias) && !builtin) {
       throw new ChatCommandError(`No encontré el comando ${alias}.`);
     }
@@ -453,10 +448,11 @@ const BROADCASTER_ACTIONS: {
     chat.say(BROADCAST_USERNAME, chatMessage);
     logger.info(chatMessage);
 
-    await delay(timeToStartMin * 60 * 1000 * 0.8); // 80% of min to ms
-
-    chat.say(BROADCAST_USERNAME, STREAM_START_ALERT_LONG);
-    logger.info(STREAM_START_ALERT_LONG);
+    // The reminder is scheduled instead of awaited, so callers such as templates do not wait for it.
+    void delay(timeToStartMin * 60 * 1000 * 0.8).then(() => { // 80% of min to ms
+      chat.say(BROADCAST_USERNAME, STREAM_START_ALERT_LONG);
+      logger.info(STREAM_START_ALERT_LONG);
+    });
   },
   [VIP_KEY]: async ({ chat, value }) => {
     if (!value) return;
@@ -467,7 +463,7 @@ const BROADCASTER_ACTIONS: {
     try {
       const {
         aliases,
-        response,
+        definition,
         description,
         requiredRole,
         isSubcommand,
@@ -476,7 +472,7 @@ const BROADCASTER_ACTIONS: {
         getConfiguredChatCommandOwnerTwitchId(),
         BROADCAST_USERNAME,
         aliases,
-        response,
+        definition,
         description,
         requiredRole,
         isSubcommand,
@@ -597,6 +593,24 @@ const BROADCASTER_ACTIONS: {
       chat.say(BROADCAST_USERNAME, 'false');
     }
   },
+  [ALLOW_MODS_ADMIN_COMMANDS_KEY]: async ({ chat, value }) => {
+    const ownerId = getConfiguredChatCommandOwnerTwitchId();
+    const option = (value || '').trim().toLowerCase();
+    if (option !== 'on' && option !== 'off') {
+      const state = getChannelSettings(ownerId).allowModAdminCommands ? 'on' : 'off';
+      chat.say(BROADCAST_USERNAME, `Los mods ${state === 'on' ? 'pueden' : 'no pueden'} usar los comandos de administración (${state}). Usá ${ALLOW_MODS_ADMIN_COMMANDS_KEY} on|off para cambiarlo.`);
+      return;
+    }
+    try {
+      await setAllowModAdminCommands(ownerId, option === 'on');
+      chat.say(BROADCAST_USERNAME, option === 'on'
+        ? 'Listo: los mods ya pueden usar los comandos de administración.'
+        : 'Listo: los comandos de administración vuelven a ser solo del broadcaster.');
+    } catch (error) {
+      logger.error('Failed to change admin command permissions:', error);
+      chat.say(BROADCAST_USERNAME, 'No pude guardar el cambio por un error interno.');
+    }
+  },
   [ADD_EVENT_KEY]: async ({ chat, value }) => {
     try {
       const event = parseAddEvent(value || '');
@@ -702,20 +716,18 @@ const BROADCASTER_ACTIONS: {
 
       let storedValues: Record<string, string | string[]>;
       let storedTargetField: string;
-      const endpoint = parseChatCommandEndpointValue(command.value);
+      const { definition } = command;
       if (lookupValue.toLowerCase() === CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
-        if (targetField || !endpoint) {
-          throw new ChatCommandError('VOID_ARGUMENTS requiere un comando endpoint y no acepta .campo.');
+        if (targetField) {
+          throw new ChatCommandError('VOID_ARGUMENTS no acepta .campo.');
         }
-        const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
-        const requiredArguments = getChatCommandEndpointPositionalArgumentNames(endpoint)
-          .filter((name) => !optionalArguments.has(name));
+        const requiredArguments = getChatCommandPositionalArgumentNames(definition);
         if (
           requiredArguments.length === 0
           || requiredArguments.length !== values.length
           || values.some((argument) => Array.isArray(argument))
         ) {
-          throw new ChatCommandError('VOID_ARGUMENTS requiere un valor por cada argumento obligatorio, en el orden del endpoint.');
+          throw new ChatCommandError('VOID_ARGUMENTS requiere un valor por cada argumento obligatorio, en el orden del comando.');
         }
         storedValues = {};
         requiredArguments.forEach((name, index) => {
@@ -727,12 +739,9 @@ const BROADCASTER_ACTIONS: {
         });
         storedTargetField = CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD;
       } else if (targetField) {
-        if (!endpoint) {
-          throw new ChatCommandError('Los valores asociados a .campo requieren un comando endpoint.');
-        }
         try {
-          storedValues = getChatCommandEndpointDefaultValues(
-            endpoint,
+          storedValues = getChatCommandBodyDefaultValues(
+            definition,
             targetField,
             values,
           );
@@ -741,14 +750,9 @@ const BROADCASTER_ACTIONS: {
         }
         storedTargetField = targetField;
       } else {
-        if (!endpoint) {
-          throw new ChatCommandError('Los valores sin .campo requieren un comando endpoint de un solo parámetro.');
-        }
-        const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
-        const argumentNames = getChatCommandEndpointArgumentNames(endpoint);
-        const requiredArguments = [...argumentNames]
-          .filter((name) => !optionalArguments.has(name));
-        if (argumentNames.size !== 1 || requiredArguments.length !== 1 || typeof values[0] !== 'string') {
+        const argumentNames = getChatCommandArgumentNames(definition);
+        const requiredArguments = getChatCommandPositionalArgumentNames(definition);
+        if (argumentNames.length !== 1 || requiredArguments.length !== 1 || typeof values[0] !== 'string') {
           throw new ChatCommandError('Sin .campo, el comando debe tener un único parámetro y un solo valor de respuesta.');
         }
         storedValues = { [CHAT_COMMAND_DEFAULT_RESULT_FIELD]: values[0] };

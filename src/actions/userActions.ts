@@ -1,18 +1,20 @@
 import {
+  ADMIN_COMMANDS_CONFIG,
+  ADMIN_COMMANDS_KEY,
   COMMANDS_KEY,
   COMMANDS_RESPONSE_KEY,
   COMMANDS_SEPARATOR,
   HELP_COMMAND,
-  SHOW_COMMAND_SYNTAX_KEY,
   MOD_COMMANDS_KEY,
   MOD_COMMANDS_RESPONSE_KEY,
+  SUBCOMMANDS_KEY,
   VIP_COMMANDS_KEY,
   VIP_COMMANDS_RESPONSE_KEY,
 } from '../configuration/chat';
 import { ActionsType } from './type';
-import { getCommandHelp, getCommandSyntax } from '../configuration/commandDescriptions';
+import { getCommandHelp } from '../configuration/commandDescriptions';
 import CHAT_KEY_ACTIONS from './chatKeyActions';
-import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
+import { getChatSubcommandAliases, getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
 import { splitChatMessage } from '../utils/chatMessage';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
@@ -26,9 +28,6 @@ const USER_ACTIONS: {
 } = {
   [HELP_COMMAND]: ({ chat, value }) => {
     chat.say(BROADCAST_USERNAME, getCommandHelp(value?.trim() || ''));
-  },
-  [SHOW_COMMAND_SYNTAX_KEY]: ({ chat, value }) => {
-    sayChatMessages(chat, getCommandSyntax(value || ''));
   },
   [COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[COMMANDS_RESPONSE_KEY](
@@ -44,6 +43,14 @@ const USER_ACTIONS: {
   [VIP_COMMANDS_KEY]: async ({ chat }) => {
     const commands = await CHAT_KEY_ACTIONS[VIP_COMMANDS_RESPONSE_KEY]();
     sayChatMessages(chat, `Lista de comandos VIP: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
+  },
+  [SUBCOMMANDS_KEY]: ({ chat }) => {
+    const commands = getChatSubcommandAliases(getConfiguredChatCommandOwnerTwitchId()).sort().join(COMMANDS_SEPARATOR);
+    sayChatMessages(chat, `Lista de subcomandos: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
+  },
+  [ADMIN_COMMANDS_KEY]: ({ chat }) => {
+    const commands = [...ADMIN_COMMANDS_CONFIG].sort().join(COMMANDS_SEPARATOR);
+    sayChatMessages(chat, `Lista de comandos de administración: ${COMMANDS_SEPARATOR.trimStart()}${commands}`);
   },
 };
 

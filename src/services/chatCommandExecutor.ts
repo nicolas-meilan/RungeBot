@@ -10,27 +10,32 @@ import {
   resolveChatCommandVariables,
 } from './chatCommandVariables';
 
-export const CHAT_COMMAND_ENDPOINT_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
-export type ChatCommandEndpointMethod = typeof CHAT_COMMAND_ENDPOINT_METHODS[number];
-export type ChatCommandEndpoint = {
-  method: ChatCommandEndpointMethod;
+export const CHAT_COMMAND_REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+export type ChatCommandRequestMethod = typeof CHAT_COMMAND_REQUEST_METHODS[number];
+/** HTTP request a command runs before rendering its response. */
+export type ChatCommandRequest = {
+  method: ChatCommandRequestMethod;
   url: string;
   headers: Record<string, string>;
-  body?: unknown;
-  optionalArguments?: string[];
-  argumentSeparator?: string;
-  response: string;
+  body?: Record<string, unknown>;
   error: string;
 };
-export type ChatCommandEndpointArguments = Record<string, string | string[]>;
-export type ChatCommandEndpointResult = {
+/** Every stored command has this shape; only the optional request differs between commands. */
+export type ChatCommandDefinition = {
+  response: string;
+  argumentSeparator?: string;
+  optionalArguments?: string[];
+  request?: ChatCommandRequest;
+};
+export type ChatCommandArguments = Record<string, string | string[]>;
+export type ChatCommandRequestResult = {
   response?: unknown;
   error?: unknown;
 };
-export type ChatCommandEndpointObserver = (result: ChatCommandEndpointResult) => void;
+export type ChatCommandRequestObserver = (result: ChatCommandRequestResult) => void;
 export type ChatCommandReferenceResolver = (
   alias: string,
-  argumentsByName: ChatCommandEndpointArguments,
+  argumentsByName: ChatCommandArguments,
   forwardAllArguments?: boolean,
 ) => Promise<string>;
 export type TemplateCommandResolver = (
@@ -91,9 +96,9 @@ const MAX_ENDPOINT_TIMEOUT_MS = 10_000;
 const MAX_ARGUMENT_LENGTH = 500;
 const MAX_CHAT_RESPONSE_LENGTH = 400;
 const MAX_TEMPLATE_LENGTH = 4_000;
-const MAX_TEMPLATE_DEPTH = 10;
+const MAX_TEMPLATE_DEPTH = 12;
 const MAX_TEMPLATE_OPERATIONS = 200;
-const DEFAULT_ENDPOINT_ERROR = 'Ocurrió un error al ejecutar el endpoint.';
+const DEFAULT_REQUEST_ERROR = 'Ocurrió un error al ejecutar el request.';
 const RESERVED_TEMPLATE_VARIABLES = new Set([
   'USER',
   'VALUE',
@@ -102,6 +107,7 @@ const RESERVED_TEMPLATE_VARIABLES = new Set([
   'ENDPOINT_ARGUMENT',
   'LIST',
   'TIMESTAMP',
+  'BROADCASTER',
 ]);
 const DISALLOWED_HEADER_NAMES = new Set([
   'connection',
@@ -292,7 +298,7 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
   }
   if (/^\{\s*command\s*=\s*\(/i.test(value)) {
     if (!parseAliasReference(value)) {
-      throw new Error('Use {command=(!alias ...)} for endpoint command references.');
+      throw new Error('Use {command=(!alias ...)} for request body command references.');
     }
     return value;
   }
@@ -371,18 +377,6 @@ const validateEndpointUrl = (value: string): void => {
   }
 };
 
-const getEndpointArgumentNames = (endpoint: ChatCommandEndpoint): Set<string> => new Set(
-  [...JSON.stringify({
-    url: endpoint.url,
-    body: endpoint.body,
-    response: endpoint.response,
-    error: endpoint.error,
-  }).matchAll(/\{([a-z][a-z0-9_]*)\}/gi)]
-    .filter((match) => !getChatCommandVariableDefinition(match[1]))
-    .filter((match) => !RESERVED_TEMPLATE_VARIABLES.has(match[1]))
-    .map((match) => match[1].toLowerCase()),
-);
-
 // A single space is allowed: positional values are then split on any run of whitespace.
 const isValidArgumentSeparator = (value: unknown): value is string => (
   typeof value === 'string'
@@ -391,64 +385,65 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
   && ![',', '=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
 );
 
-export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void => {
+const ARGUMENT_PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;
+const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request']);
+const REQUEST_KEYS = new Set(['method', 'url', 'headers', 'body', 'error']);
+
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+);
+
+const findArgumentPlaceholders = (value: unknown): string[] => (
+  [...JSON.stringify(value ?? '').matchAll(ARGUMENT_PLACEHOLDER_PATTERN)]
+    .map((match) => match[1])
+    .filter((name) => !getChatCommandVariableDefinition(name))
+);
+
+/**
+ * Argument names of a command, in order of appearance in the request URL and body, the response,
+ * and the request error: lowercase {name} placeholders that are not configured variables.
+ * Uppercase placeholders stay reserved for runtime context values.
+ */
+export const getChatCommandArgumentNames = (definition: ChatCommandDefinition): string[] => [...new Set(
+  findArgumentPlaceholders([
+    definition.request?.url,
+    definition.request?.body,
+    definition.response,
+    definition.request?.error,
+  ]),
+)];
+
+/** Required arguments in order; optional ones can only be set with name=value. */
+export const getChatCommandPositionalArgumentNames = (definition: ChatCommandDefinition): string[] => {
+  const optionalArguments = new Set(definition.optionalArguments || []);
+  return getChatCommandArgumentNames(definition).filter((name) => !optionalArguments.has(name));
+};
+
+const validateChatCommandRequest = (request: ChatCommandRequest): void => {
   if (
-    !endpoint
-    || typeof endpoint !== 'object'
-    || typeof endpoint.url !== 'string'
-    || endpoint.url.length > 2_048
-    || !endpoint.headers
-    || typeof endpoint.headers !== 'object'
-    || Array.isArray(endpoint.headers)
-    || typeof endpoint.response !== 'string'
-    || typeof endpoint.error !== 'string'
+    !isRecord(request)
+    || Object.keys(request).some((key) => !REQUEST_KEYS.has(key))
+    || typeof request.url !== 'string'
+    || request.url.length > 2_048
+    || !isRecord(request.headers)
+    || typeof request.error !== 'string'
+    || (request.body !== undefined && !isRecord(request.body))
   ) {
-    throw new Error('Endpoint definition is incomplete.');
+    throw new Error('Command request is incomplete.');
   }
-  if (!CHAT_COMMAND_ENDPOINT_METHODS.includes(endpoint.method)) {
-    throw new Error('Endpoint method must be GET, POST, PUT, PATCH, or DELETE.');
+  if (!CHAT_COMMAND_REQUEST_METHODS.includes(request.method)) {
+    throw new Error('Request method must be GET, POST, PUT, PATCH, or DELETE.');
   }
-  if (
-    endpoint.optionalArguments !== undefined
-    && (
-      !Array.isArray(endpoint.optionalArguments)
-      || endpoint.optionalArguments.some((name) => (
-        typeof name !== 'string' || !/^[a-z][a-z0-9_]*$/i.test(name)
-      ))
-      || new Set(endpoint.optionalArguments.map((name) => name.toLowerCase())).size !== endpoint.optionalArguments.length
-    )
-  ) {
-    throw new Error('Endpoint optional arguments must be unique argument names.');
+  validateEndpointUrl(request.url);
+  assertDeclaredVariablesAreBraced(JSON.stringify({
+    url: request.url,
+    headers: request.headers,
+    body: request.body,
+  }));
+  if (!request.error.trim() || request.error.length > 1_000) {
+    throw new Error('Command request requires an error template of up to 1000 characters.');
   }
-  if (
-    endpoint.argumentSeparator !== undefined
-    && !isValidArgumentSeparator(endpoint.argumentSeparator)
-  ) {
-    throw new Error('Endpoint argument separator must be one punctuation character.');
-  }
-  const argumentNames = getEndpointArgumentNames(endpoint);
-  if (
-    endpoint.argumentSeparator !== undefined
-    && argumentNames.size < 2
-  ) {
-    throw new Error('Endpoint argument separators require at least two positional arguments.');
-  }
-  validateEndpointUrl(endpoint.url);
-  const requestDefinition = JSON.stringify({
-    url: endpoint.url,
-    headers: endpoint.headers,
-    body: endpoint.body,
-  });
-  assertDeclaredVariablesAreBraced(requestDefinition);
-  if (
-    !endpoint.response.trim()
-    || !endpoint.error.trim()
-    || endpoint.response.length > 1_000
-    || endpoint.error.length > 1_000
-  ) {
-    throw new Error('Endpoint requires response and error templates.');
-  }
-  for (const [name, value] of Object.entries(endpoint.headers)) {
+  for (const [name, value] of Object.entries(request.headers)) {
     if (
       !/^[a-z0-9-]+$/i.test(name)
       || DISALLOWED_HEADER_NAMES.has(name.toLowerCase())
@@ -456,26 +451,26 @@ export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void
       || /[\r\n]/.test(value)
       || value.length > 4_096
     ) {
-      throw new Error(`Endpoint header "${name}" is not allowed.`);
+      throw new Error(`Request header "${name}" is not allowed.`);
     }
     assertDeclaredVariablesAreBraced(value);
     if (name.toLowerCase() === 'authorization') {
       const references = findChatCommandVariableReferences(value);
       if (!references.some((reference) => getChatCommandVariableDefinition(reference)?.sensitive)) {
-        throw new Error('Endpoint Authorization must use a declared sensitive variable.');
+        throw new Error('Request Authorization must use a declared sensitive variable.');
       }
     }
   }
   if (
-    endpoint.body !== undefined
-    && JSON.stringify(endpoint.body).length > MAX_ENDPOINT_RESPONSE_BYTES
+    request.body !== undefined
+    && JSON.stringify(request.body).length > MAX_ENDPOINT_RESPONSE_BYTES
   ) {
-    throw new Error('Endpoint request body is too large.');
+    throw new Error('Request body is too large.');
   }
-  if (findChatCommandVariableReferences(JSON.stringify(endpoint.body || {})).some(
+  if (findChatCommandVariableReferences(JSON.stringify(request.body || {})).some(
     (name) => getChatCommandVariableDefinition(name)?.sensitive,
   )) {
-    throw new Error('Sensitive variables cannot be placed in endpoint request bodies.');
+    throw new Error('Sensitive variables cannot be placed in request bodies.');
   }
   const validateCommandReferences = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -484,32 +479,69 @@ export const validateChatCommandEndpoint = (endpoint: ChatCommandEndpoint): void
     }
     if (typeof value === 'string') {
       if (/^\{\s*command\s*=/i.test(value.trim()) && !parseAliasReference(value)) {
-        throw new Error('Use {command=(!alias ...)} for endpoint command references.');
+        throw new Error('Use {command=(!alias ...)} for request body command references.');
       }
       return;
     }
-    if (!value || typeof value !== 'object') return;
-    const record = value as Record<string, unknown>;
-    if ('$command' in record || '$subcommand' in record) {
-      throw new Error('Use {command=(!alias ...)} for endpoint command references.');
+    if (!isRecord(value)) return;
+    if ('$command' in value || '$subcommand' in value) {
+      throw new Error('Use {command=(!alias ...)} for request body command references.');
     }
-    Object.values(record).forEach(validateCommandReferences);
+    Object.values(value).forEach(validateCommandReferences);
   };
-  validateCommandReferences(endpoint.body);
+  validateCommandReferences(request.body);
 };
 
-export const parseEndpointDirective = (value: string): ChatCommandEndpoint => {
+export const validateChatCommandDefinition = (definition: ChatCommandDefinition): void => {
+  if (
+    !isRecord(definition)
+    || Object.keys(definition).some((key) => !DEFINITION_KEYS.has(key))
+    || typeof definition.response !== 'string'
+  ) {
+    throw new Error('Command definition requires a response and only accepts response, argumentSeparator, optionalArguments, and request.');
+  }
+  if (definition.response.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
+  if (definition.argumentSeparator !== undefined && !isValidArgumentSeparator(definition.argumentSeparator)) {
+    throw new Error('Command argument separator must be a single space or symbol.');
+  }
+  if (definition.optionalArguments !== undefined && (
+    !Array.isArray(definition.optionalArguments)
+    || definition.optionalArguments.some((name) => typeof name !== 'string' || !/^[a-z][a-z0-9_]*$/.test(name))
+    || new Set(definition.optionalArguments).size !== definition.optionalArguments.length
+  )) {
+    throw new Error('Command optional arguments must be unique lowercase argument names.');
+  }
+  if (definition.request !== undefined) validateChatCommandRequest(definition.request);
+  if (definition.argumentSeparator !== undefined && getChatCommandArgumentNames(definition).length < 2) {
+    throw new Error('Command argument separators require at least two arguments.');
+  }
+};
+
+/** Parses a definition stored in the database. */
+export const parseChatCommandDefinition = (value: string): ChatCommandDefinition => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error('Stored command definition contains invalid JSON.');
+  }
+  validateChatCommandDefinition(parsed as ChatCommandDefinition);
+  return parsed as ChatCommandDefinition;
+};
+
+/** Builds a definition with a request from the url=(https://... METHOD attributes) syntax. */
+export const parseChatCommandRequestDirective = (value: string): ChatCommandDefinition => {
   const directive = value.trim();
   const match = directive.match(/^url=\(\s*([\s\S]*)\s*\)$/i);
-  if (!match) throw new Error('Endpoint commands must declare their request with url=(...).');
+  if (!match) throw new Error('Requests must be declared with url=(...).');
 
   const positional = match[1].trim().match(
     /^(https:\/\/\S+)\s+(GET|POST|PUT|PATCH|DELETE)(?:\s+([\s\S]*))?$/i,
   );
   if (!positional) {
-    throw new Error('Endpoint commands must start with an HTTPS URL followed by a method.');
+    throw new Error('Requests must start with an HTTPS URL followed by a method.');
   }
-  const [, endpointUrl, method, attributeSource = ''] = positional;
+  const [, requestUrl, method, attributeSource = ''] = positional;
 
   const attributes = parseAttributes(attributeSource);
   const allowedAttributes = new Set([
@@ -521,184 +553,45 @@ export const parseEndpointDirective = (value: string): ChatCommandEndpoint => {
     'error',
   ]);
   const unknownAttribute = Object.keys(attributes).find((key) => !allowedAttributes.has(key));
-  if (unknownAttribute) throw new Error(`Endpoint attribute "${unknownAttribute}" is not supported.`);
+  if (unknownAttribute) throw new Error(`Request attribute "${unknownAttribute}" is not supported.`);
 
-  if (!attributes.response) throw new Error('Endpoint commands require a response template.');
+  if (!attributes.response) throw new Error('Requests require a response template.');
 
-  const parsedHeaders = attributes.headers ? parseDirectiveObject(attributes.headers, 'headers') : {};
-  const headers = normalizeEndpointHeaders(parsedHeaders);
-  let body: Record<string, unknown> | undefined;
-  if (attributes.body) body = parseDirectiveObject(attributes.body, 'body');
-  const endpoint: ChatCommandEndpoint = {
-    method: method.toUpperCase() as ChatCommandEndpointMethod,
-    url: endpointUrl,
-    headers,
-    ...(body ? { body } : {}),
-    ...(attributes.optional
-      ? { optionalArguments: attributes.optional.split(',').map((name) => name.trim().toLowerCase()) }
-      : {}),
-    ...(attributes.separator ? { argumentSeparator: sanitizeText(attributes.separator) } : {}),
-    response: sanitizeText(attributes.response),
-    error: attributes.error ? sanitizeText(attributes.error) : DEFAULT_ENDPOINT_ERROR,
-  };
-  validateChatCommandEndpoint(endpoint);
-  return endpoint;
-};
-
-export const parseStoredChatCommandEndpoint = (value: string): ChatCommandEndpoint => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    throw new Error('Stored endpoint command contains invalid JSON.');
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Stored endpoint command must be an object.');
-  }
-  const candidate = parsed as Partial<ChatCommandEndpoint>;
-  if (
-    typeof candidate.method !== 'string'
-    || !CHAT_COMMAND_ENDPOINT_METHODS.includes(candidate.method as ChatCommandEndpointMethod)
-    || typeof candidate.url !== 'string'
-    || !candidate.headers
-    || typeof candidate.headers !== 'object'
-    || Array.isArray(candidate.headers)
-    || typeof candidate.response !== 'string'
-    || typeof candidate.error !== 'string'
-    || (candidate.optionalArguments !== undefined && (
-      !Array.isArray(candidate.optionalArguments)
-      || candidate.optionalArguments.some((name) => typeof name !== 'string')
-    ))
-    || (candidate.body !== undefined && (!candidate.body || typeof candidate.body !== 'object' || Array.isArray(candidate.body)))
-  ) {
-    throw new Error('Stored endpoint command is incomplete.');
-  }
-  const endpoint = candidate as ChatCommandEndpoint;
-  if (Object.values(endpoint.headers).some((header) => typeof header !== 'string')) {
-    throw new Error('Stored endpoint command has an invalid header.');
-  }
-  validateChatCommandEndpoint(endpoint);
-  return endpoint;
-};
-
-export const parseChatCommandEndpointValue = (value: string): ChatCommandEndpoint | undefined => {
-  const trimmed = value.trim();
-  if (/^url\s*=/i.test(trimmed)) return parseEndpointDirective(trimmed);
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    return undefined;
-  }
-  if (
-    parsed
-    && typeof parsed === 'object'
-    && !Array.isArray(parsed)
-    && ('url' in parsed || 'method' in parsed)
-  ) {
-    return parseStoredChatCommandEndpoint(trimmed);
-  }
-  return undefined;
-};
-
-/**
- * Text command definition. Plain text commands are stored as a string; a text command that needs
- * an argument separator or optional arguments is stored as this object (without url/method).
- */
-export type ChatCommandText = {
-  response: string;
-  argumentSeparator?: string;
-  optionalArguments?: string[];
-};
-
-export const validateChatCommandText = (text: ChatCommandText): void => {
-  if (typeof text.response !== 'string' || !text.response.trim()) {
-    throw new Error('Text commands require a non-empty response.');
-  }
-  if (text.response.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
-  if (text.argumentSeparator !== undefined && !isValidArgumentSeparator(text.argumentSeparator)) {
-    throw new Error('Text command argument separator must be a single space or symbol.');
-  }
-  if (text.optionalArguments !== undefined && (
-    !Array.isArray(text.optionalArguments)
-    || text.optionalArguments.some((name) => typeof name !== 'string' || !/^[a-z][a-z0-9_]*$/.test(name))
-  )) {
-    throw new Error('Text command optional arguments must be lowercase argument names.');
-  }
-};
-
-/** Returns the structured text definition stored as JSON, or undefined for plain text and endpoints. */
-export const parseChatCommandTextValue = (value: string): ChatCommandText | undefined => {
-  const trimmed = value.trim();
-  if (!trimmed.startsWith('{')) return undefined;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    return undefined;
-  }
-  if (
-    !parsed
-    || typeof parsed !== 'object'
-    || Array.isArray(parsed)
-    || 'url' in parsed
-    || 'method' in parsed
-    || typeof (parsed as ChatCommandText).response !== 'string'
-  ) return undefined;
-  const candidate = parsed as ChatCommandText;
-  const text: ChatCommandText = {
-    response: candidate.response,
-    ...(candidate.argumentSeparator !== undefined ? { argumentSeparator: candidate.argumentSeparator } : {}),
-    ...(candidate.optionalArguments !== undefined ? { optionalArguments: candidate.optionalArguments } : {}),
-  };
-  validateChatCommandText(text);
-  return text;
-};
-
-/** The response template of a text command, whether it is stored as plain text or as an object. */
-export const getChatCommandTextResponse = (value: string): string => (
-  parseChatCommandTextValue(value)?.response ?? value
-);
-
-/**
- * Argument names of a text command, in order of appearance: lowercase {nombre} placeholders that
- * are not configured variables. Uppercase placeholders stay reserved for runtime context values.
- */
-export const getChatCommandTextArgumentNames = (value: string): string[] => [...new Set(
-  [...getChatCommandTextResponse(value).matchAll(/\{([a-z][a-z0-9_]*)\}/g)]
-    .map((match) => match[1])
-    .filter((name) => !getChatCommandVariableDefinition(name)),
-)];
-
-/** Required arguments in order; optional ones can only be set with name=value. */
-export const getChatCommandTextPositionalArgumentNames = (value: string): string[] => {
-  const optional = new Set(parseChatCommandTextValue(value)?.optionalArguments || []);
-  return getChatCommandTextArgumentNames(value).filter((name) => !optional.has(name));
-};
-
-/** Parses the input of a text command with the same rules as endpoint arguments. */
-export const parseChatCommandTextArguments = (
-  value: string,
-  input: string,
-): Record<string, string | string[]> => {
-  const positional = getChatCommandTextPositionalArgumentNames(value);
-  if (getChatCommandTextArgumentNames(value).length === 0) return {};
-  return parseEndpointArguments(
-    input,
-    positional[0],
-    positional,
-    parseChatCommandTextValue(value)?.argumentSeparator,
+  const headers = normalizeEndpointHeaders(
+    attributes.headers ? parseDirectiveObject(attributes.headers, 'headers') : {},
   );
+  const body = attributes.body ? parseDirectiveObject(attributes.body, 'body') : undefined;
+  const definition: ChatCommandDefinition = {
+    response: sanitizeText(attributes.response),
+    ...(attributes.separator
+      ? { argumentSeparator: attributes.separator === ' ' ? ' ' : sanitizeText(attributes.separator) }
+      : {}),
+    ...(attributes.optional
+      ? {
+        optionalArguments: attributes.optional.split(',')
+          .map((name) => name.trim().toLowerCase())
+          .filter(Boolean),
+      }
+      : {}),
+    request: {
+      method: method.toUpperCase() as ChatCommandRequestMethod,
+      url: requestUrl,
+      headers,
+      ...(body ? { body } : {}),
+      error: attributes.error ? sanitizeText(attributes.error) : DEFAULT_REQUEST_ERROR,
+    },
+  };
+  validateChatCommandDefinition(definition);
+  return definition;
 };
 
-export const parseEndpointArguments = (
+const parseArgumentInput = (
   value: string,
   positionalArgumentName?: string,
   positionalArgumentNames?: string[],
   argumentSeparator?: string,
-): Record<string, string | string[]> => {
-  const argumentsByName: Record<string, string | string[]> = {};
+): ChatCommandArguments => {
+  const argumentsByName: ChatCommandArguments = {};
   if (!value.trim()) return argumentsByName;
 
   const sections = splitTopLevelCommandSections(value);
@@ -711,15 +604,15 @@ export const parseEndpointArguments = (
       ? value.trim().split(/\s+/)
       : value.split(argumentSeparator);
     if (positionalValues.length > positionalArgumentNames.length) {
-      throw new Error('Endpoint received too many positional arguments.');
+      throw new Error('Command received too many positional arguments.');
     }
     for (const [index, rawValue] of positionalValues.entries()) {
       const sanitizedValue = sanitizeText(rawValue);
       if (!sanitizedValue) continue;
       if (sanitizedValue.length > MAX_ARGUMENT_LENGTH) {
-        throw new Error('Endpoint argument is too long.');
+        throw new Error('Command argument is too long.');
       }
-      argumentsByName[positionalArgumentNames[index].toLowerCase()] = sanitizedValue;
+      argumentsByName[positionalArgumentNames[index]] = sanitizedValue;
     }
     return argumentsByName;
   }
@@ -728,61 +621,60 @@ export const parseEndpointArguments = (
     const part = section.trim();
     const match = part.match(/^([a-z][a-z0-9_]*)\s*=\s*(.*)$/i);
     if (!match && (index !== 0 || !positionalArgumentName)) {
-      throw new Error('Endpoint arguments must use name=value and / separators.');
+      throw new Error('Command arguments must use name=value and / separators.');
     }
-    const name = match ? match[1].toLowerCase() : positionalArgumentName!.toLowerCase();
-    if (name in argumentsByName) throw new Error(`Endpoint argument "${name}" is duplicated.`);
+    const name = match ? match[1].toLowerCase() : positionalArgumentName!;
+    if (name in argumentsByName) throw new Error(`Command argument "${name}" is duplicated.`);
     const rawInput = (match ? match[2] : part).trim();
     const quotedValue = rawInput.match(/^(['"])([\s\S]*)\1$/);
     const isQuoted = !!quotedValue;
     const rawValue = sanitizeText(quotedValue ? quotedValue[2].replace(/\\(['"])/g, '$1') : rawInput);
     if (!rawValue || rawValue.length > MAX_ARGUMENT_LENGTH) {
-      throw new Error(`Endpoint argument "${name}" is empty or too long.`);
+      throw new Error(`Command argument "${name}" is empty or too long.`);
     }
     argumentsByName[name] = !isQuoted && rawValue.includes(',')
       ? rawValue.split(',').map((item) => sanitizeText(item))
       : rawValue;
     const parsed = argumentsByName[name];
     if (Array.isArray(parsed) && parsed.some((item) => !item)) {
-      throw new Error(`Endpoint argument "${name}" contains an empty array item.`);
+      throw new Error(`Command argument "${name}" contains an empty array item.`);
     }
   }
   return argumentsByName;
 };
 
-const resolveRequestVariables = async (endpoint: ChatCommandEndpoint): Promise<Record<string, string>> => {
-  const serializedEndpoint = JSON.stringify({
-    url: endpoint.url,
-    headers: endpoint.headers,
-    body: endpoint.body,
+/** Parses chat input into the command's arguments; commands without arguments ignore the input. */
+export const parseChatCommandArguments = (
+  definition: ChatCommandDefinition,
+  input: string,
+): ChatCommandArguments => {
+  if (getChatCommandArgumentNames(definition).length === 0) return {};
+  const positional = getChatCommandPositionalArgumentNames(definition);
+  return parseArgumentInput(input, positional[0], positional, definition.argumentSeparator);
+};
+
+const resolveRequestVariables = async (request: ChatCommandRequest): Promise<Record<string, string>> => {
+  const serializedRequest = JSON.stringify({
+    url: request.url,
+    headers: request.headers,
+    body: request.body,
   });
-  return resolveChatCommandVariables(findChatCommandVariableReferences(serializedEndpoint));
+  return resolveChatCommandVariables(findChatCommandVariableReferences(serializedRequest));
 };
 
-export const getChatCommandEndpointArgumentNames = getEndpointArgumentNames;
-
-export const getChatCommandEndpointPositionalArgumentNames = (
-  endpoint: ChatCommandEndpoint,
-): string[] => {
-  const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
-  return [...getChatCommandEndpointArgumentNames(endpoint)]
-    .filter((name) => !optionalArguments.has(name));
-};
-
-export const getChatCommandEndpointDefaultValues = (
-  endpoint: ChatCommandEndpoint,
+export const getChatCommandBodyDefaultValues = (
+  definition: ChatCommandDefinition,
   targetField: string,
   values: Array<string | string[]>,
-): Record<string, string | string[]> => {
-  const body = endpoint.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new Error('Los valores predeterminados requieren un body de endpoint.');
+): ChatCommandArguments => {
+  const body = definition.request?.body;
+  if (!body) {
+    throw new Error('Los valores predeterminados con .campo requieren un comando con request y body.');
   }
-  const bodyRecord = body as Record<string, unknown>;
-  const bodyFields = Object.keys(bodyRecord);
+  const bodyFields = Object.keys(body);
   const normalizedTarget = targetField.toLowerCase();
   const directTargetIndex = bodyFields.findIndex((field) => field.toLowerCase() === normalizedTarget);
-  if (directTargetIndex < 0) throw new Error(`El campo "${targetField}" no existe en el body del endpoint.`);
+  if (directTargetIndex < 0) throw new Error(`El campo "${targetField}" no existe en el body del request.`);
   if (values.length > bodyFields.length - directTargetIndex) {
     throw new Error('Hay más valores predeterminados que campos disponibles desde el campo indicado.');
   }
@@ -854,8 +746,8 @@ const parseAliasReference = (
 };
 
 const normalizeEndpointArguments = (
-  argumentsByName: ChatCommandEndpointArguments,
-): ChatCommandEndpointArguments => Object.fromEntries(
+  argumentsByName: ChatCommandArguments,
+): ChatCommandArguments => Object.fromEntries(
   Object.entries(argumentsByName).map(([rawName, rawValue]) => {
     const name = rawName.toLowerCase();
     if (!/^[a-z][a-z0-9_]*$/.test(name)) {
@@ -1534,7 +1426,7 @@ const replaceHeaderTemplates = async (
 const replaceBodyTemplates = async (
   value: unknown,
   credentials: Record<string, string>,
-  argumentsByName: ChatCommandEndpointArguments,
+  argumentsByName: ChatCommandArguments,
   optionalArguments: Set<string>,
   resolveCommandReference: ChatCommandReferenceResolver | undefined,
   defaultBodyValues: Record<string, string | string[]> | undefined,
@@ -1609,7 +1501,7 @@ const replaceBodyTemplates = async (
   if (aliasReference?.rawArguments === undefined && aliasReference) {
     if (!resolveCommandReference) throw new Error('Endpoint command references are not available in this context.');
     const isArgumentForwarding = aliasReference.argumentsByName === undefined;
-    let childArguments: ChatCommandEndpointArguments = argumentsByName;
+    let childArguments: ChatCommandArguments = argumentsByName;
     if (aliasReference.argumentsByName) {
       const resolvedEntries: Array<[string, string | string[]]> = [];
       for (const [name, template] of Object.entries(aliasReference.argumentsByName)) {
@@ -1768,77 +1660,93 @@ export const getChatCommandEndpointTelemetryData = async (
   return { displayed: await renderTemplate(template, { [root]: safeData }) };
 };
 
-export const renderChatCommandEndpointTemplate = (
+export const renderChatCommandTemplate = (
   template: string,
   context: Record<string, unknown>,
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<string> => renderTemplate(template, context, resolveTemplateCommand);
 
-export const executeChatCommandEndpoint = async (
-  endpoint: ChatCommandEndpoint,
-  argumentInput: string | ChatCommandEndpointArguments,
-  resolveCommandReference?: ChatCommandReferenceResolver,
-  defaultBodyValues?: Record<string, string | string[]>,
-  defaultArgumentValues?: Record<string, string | string[]>,
-  observeResult?: ChatCommandEndpointObserver,
-  runtimeContext: Record<string, unknown> = {},
-  resolveDefaultBodyValues?: (lookupValue: string) => Promise<Record<string, string | string[]> | undefined>,
-  resolveTemplateCommand?: TemplateCommandResolver,
+export type ChatCommandExecutionOptions = {
+  resolveCommandReference?: ChatCommandReferenceResolver;
+  defaultBodyValues?: ChatCommandArguments;
+  defaultArgumentValues?: ChatCommandArguments;
+  observeResult?: ChatCommandRequestObserver;
+  runtimeContext?: Record<string, unknown>;
+  resolveDefaultBodyValues?: (lookupValue: string) => Promise<ChatCommandArguments | undefined>;
+  resolveTemplateCommand?: TemplateCommandResolver;
+};
+
+/**
+ * Runs a command: when it has a request, the request runs first and its result is available to
+ * the response as {ENDPOINT_RESPONSE} (or to the request error as {ENDPOINT_ERROR}); then the
+ * response template is rendered with the command arguments and the runtime context.
+ */
+export const executeChatCommandDefinition = async (
+  definition: ChatCommandDefinition,
+  argumentInput: string | ChatCommandArguments,
+  {
+    resolveCommandReference,
+    defaultBodyValues,
+    defaultArgumentValues,
+    observeResult,
+    runtimeContext = {},
+    resolveDefaultBodyValues,
+    resolveTemplateCommand,
+  }: ChatCommandExecutionOptions = {},
 ): Promise<string> => {
-  validateChatCommandEndpoint(endpoint);
-  const allowedArguments = getChatCommandEndpointArgumentNames(endpoint);
-  const optionalArguments = new Set((endpoint.optionalArguments || []).map((name) => name.toLowerCase()));
-  const positionalArgumentNames = getChatCommandEndpointPositionalArgumentNames(endpoint);
-  const positionalArgumentName = positionalArgumentNames[0];
+  validateChatCommandDefinition(definition);
+  const argumentNames = new Set(getChatCommandArgumentNames(definition));
+  const optionalArguments = new Set(definition.optionalArguments || []);
   const parsedArguments = typeof argumentInput === 'string'
-    ? parseEndpointArguments(
-      argumentInput,
-      positionalArgumentName,
-      positionalArgumentNames,
-      endpoint.argumentSeparator,
-    )
+    ? parseChatCommandArguments(definition, argumentInput)
     : argumentInput;
   const argumentsByName = normalizeEndpointArguments({
     ...defaultArgumentValues,
     ...parsedArguments,
   });
-  const unexpectedArgument = Object.keys(argumentsByName).find((name) => !allowedArguments.has(name));
-  if (unexpectedArgument) throw new Error(`Endpoint argument "${unexpectedArgument}" is not used by the command.`);
-  for (const name of allowedArguments) {
-    if (
-      !getChatCommandVariableDefinition(name)
-      && !optionalArguments.has(name)
-      && !(name in argumentsByName)
-    ) {
-      throw new Error(`Missing endpoint argument "${name}".`);
+  const unexpectedArgument = Object.keys(argumentsByName).find((name) => !argumentNames.has(name));
+  if (unexpectedArgument) throw new Error(`Command argument "${unexpectedArgument}" is not used by the command.`);
+  const responseContext = {
+    ...runtimeContext,
+    ...argumentsByName,
+    ENDPOINT_ARGUMENT: argumentsByName,
+  };
+
+  const { request } = definition;
+  if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand);
+
+  // Arguments used by the request are required unless declared optional; response-only ones may be empty.
+  for (const name of new Set(findArgumentPlaceholders([request.url, request.body]))) {
+    if (!optionalArguments.has(name) && !(name in argumentsByName)) {
+      throw new Error(`Missing command argument "${name}".`);
     }
   }
   for (const name of optionalArguments) {
-    if (allowedArguments.has(name) && endpoint.url.includes(`{${name}}`) && !(name in argumentsByName)) {
-      throw new Error(`Optional endpoint argument "${name}" cannot be used in the URL.`);
+    if (request.url.includes(`{${name}}`) && !(name in argumentsByName)) {
+      throw new Error(`Optional command argument "${name}" cannot be used in the request URL.`);
     }
   }
 
-  const credentials = await resolveRequestVariables(endpoint);
-  const templateContext = {
+  const credentials = await resolveRequestVariables(request);
+  const requestContext = {
     ...runtimeContext,
     ...credentials,
     ...argumentsByName,
     ENDPOINT_ARGUMENT: argumentsByName,
   };
-  const requestUrl = await replaceUrlTemplates(endpoint.url, templateContext, resolveTemplateCommand);
+  const requestUrl = await replaceUrlTemplates(request.url, requestContext, resolveTemplateCommand);
   const requestHeaders = Object.fromEntries(
     await Promise.all(
-      Object.entries(endpoint.headers).map(async ([name, value]) => [
+      Object.entries(request.headers).map(async ([name, value]) => [
         name,
-        await replaceHeaderTemplates(value, templateContext, resolveTemplateCommand),
+        await replaceHeaderTemplates(value, requestContext, resolveTemplateCommand),
       ]),
     ),
   );
-  const requestBody = endpoint.body === undefined
+  const requestBody = request.body === undefined
     ? undefined
     : trimStringValues(await replaceBodyTemplates(
-      endpoint.body,
+      request.body,
       credentials,
       argumentsByName,
       optionalArguments,
@@ -1859,7 +1767,7 @@ export const executeChatCommandEndpoint = async (
   let response: AxiosResponse<unknown>;
   try {
     response = await axios.request<unknown>({
-      method: endpoint.method,
+      method: request.method,
       url: requestUrl,
       headers: requestHeaders,
       data: requestBody,
@@ -1874,27 +1782,19 @@ export const executeChatCommandEndpoint = async (
       ? { status: error.response?.status, data: redactSecrets(error.response?.data, credentials) }
       : { message: 'Request failed' };
     observeResult?.({ error: safeError });
-    return renderTemplate(endpoint.error, {
-      ...runtimeContext,
-      ENDPOINT_ERROR: safeError,
-      ENDPOINT_ARGUMENT: argumentsByName,
-    }, resolveTemplateCommand);
+    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: safeError }, resolveTemplateCommand);
   }
 
   const responseData = redactSecrets(response.data, credentials);
   if (response.status < 200 || response.status >= 300) {
-    const endpointError = { status: response.status, data: responseData };
-    observeResult?.({ error: endpointError });
-    return renderTemplate(endpoint.error, {
-      ...runtimeContext,
-      ENDPOINT_ERROR: endpointError,
-      ENDPOINT_ARGUMENT: argumentsByName,
-    }, resolveTemplateCommand);
+    const requestError = { status: response.status, data: responseData };
+    observeResult?.({ error: requestError });
+    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: requestError }, resolveTemplateCommand);
   }
   observeResult?.({ response: responseData });
-  return renderTemplate(endpoint.response, {
-    ...runtimeContext,
-    ENDPOINT_RESPONSE: responseData,
-    ENDPOINT_ARGUMENT: argumentsByName,
-  }, resolveTemplateCommand);
+  return renderTemplate(
+    definition.response,
+    { ...responseContext, ENDPOINT_RESPONSE: responseData },
+    resolveTemplateCommand,
+  );
 };

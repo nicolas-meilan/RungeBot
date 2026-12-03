@@ -18,6 +18,7 @@ import {
   CHAT_COMMAND_DATA_KEY,
 } from '../configuration/chatCommandContext';
 import logger from '../utils/logger';
+import { getBroadcasterUsername } from '../utils/twitchUsername';
 import { twoWeeksVipRequest } from './powerups';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
@@ -147,6 +148,7 @@ const executeTwitchEvent = async (params: {
     EVENT_NAME: requestedEventKey,
     EVENT_TYPE: source,
     STREAM_IS_ONLINE: Stream.shared.isOnline,
+    BROADCASTER: getBroadcasterUsername(),
     USER: {
       username: getEventUsername(event),
       displayName: getEventUsername(event),

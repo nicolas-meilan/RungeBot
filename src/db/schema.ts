@@ -73,7 +73,6 @@ const createChatCommandTables = async (): Promise<void> => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       value TEXT NOT NULL,
       description TEXT NOT NULL,
-      required_role TEXT NOT NULL DEFAULT 'basic',
       required_role_id INTEGER NOT NULL REFERENCES chat_permission_role(id),
       is_subcommand INTEGER NOT NULL DEFAULT 0
     )
@@ -90,15 +89,6 @@ const createChatCommandTables = async (): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_alias_exclusion (
-      user_id INTEGER NOT NULL,
-      alias TEXT NOT NULL,
-      CHECK (alias = lower(alias) AND length(alias) > 0 AND alias NOT GLOB '*[^a-z0-9]*'),
-      PRIMARY KEY (user_id, alias),
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
-    )
-  `);
-  await run(`
     CREATE TABLE IF NOT EXISTS chat_command_default_value (
       chat_command_value_id INTEGER NOT NULL,
       lookup_value TEXT NOT NULL,
@@ -110,6 +100,16 @@ const createChatCommandTables = async (): Promise<void> => {
   `);
   await run('CREATE INDEX IF NOT EXISTS idx_chat_command_alias_value ON chat_command_alias(chat_command_value_id)');
   await run('CREATE INDEX IF NOT EXISTS idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
+};
+
+const createChannelSettingsTables = async (): Promise<void> => {
+  await run(`
+    CREATE TABLE IF NOT EXISTS chat_channel_settings (
+      user_id INTEGER PRIMARY KEY,
+      allow_mod_admin_commands INTEGER NOT NULL DEFAULT 0 CHECK (allow_mod_admin_commands IN (0, 1)),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )
+  `);
 };
 
 const createChatEventTables = async (): Promise<void> => {
@@ -152,12 +152,6 @@ const createApplicationTables = async (): Promise<void> => {
       UNIQUE (user_id, name)
     )
   `);
-  const listColumns = await new Promise<Array<{ name: string }>>((resolve, reject) => {
-    db.all<{ name: string }>('PRAGMA table_info(chat_list)', (error, rows) => error ? reject(error) : resolve(rows));
-  });
-  if (!listColumns.some(({ name }) => name === 'is_available')) {
-    await run('ALTER TABLE chat_list ADD COLUMN is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1))');
-  }
   await run(`
     CREATE TABLE IF NOT EXISTS chat_list_item (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -204,6 +198,7 @@ export const initializeDatabase = async (): Promise<void> => {
     await createBaseTables();
     await createPermissionTables();
     await createChatCommandTables();
+    await createChannelSettingsTables();
     await createChatEventTables();
     await createChatTimerTables();
     await createApplicationTables();

@@ -5,11 +5,8 @@ import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher'
 import {
   ACTION_NOT_ALLOWED,
   AI_COMMAND_ERROR_MESSAGE,
-  BOT_MESSAGES_CONFIG,
-  BROADCASTER_MESSAGES_CONFIG,
-  MODS_ACTIONS_CONFIG,
+  BUILTIN_COMMANDS,
   TTS_KEY,
-  USERS_ACTIONS_CONFIG,
 } from '../../configuration/chat';
 import {
   getChatCommandAliases,
@@ -25,12 +22,7 @@ import {
 } from './aiConfig';
 import { AiResult } from './types';
 
-const BUILTIN_AI_EXECUTABLE_COMMANDS = [
-  ...USERS_ACTIONS_CONFIG,
-  ...MODS_ACTIONS_CONFIG,
-  ...BOT_MESSAGES_CONFIG,
-  ...BROADCASTER_MESSAGES_CONFIG,
-];
+const BUILTIN_AI_EXECUTABLE_COMMANDS = BUILTIN_COMMANDS;
 export const AI_EXECUTABLE_COMMANDS = new Set(BUILTIN_AI_EXECUTABLE_COMMANDS);
 
 const getAiExecutableCommands = (): Set<string> => {

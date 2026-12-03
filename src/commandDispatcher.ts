@@ -3,16 +3,14 @@ import tmi from 'tmi.js';
 import logger from './utils/logger';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
+import { getBroadcasterUsername } from './utils/twitchUsername';
 
 import {
   UserRole,
   getUserRole,
   userHasAccess,
 } from './actions/userRoles';
-import {
-  areCommandRolesCompatible,
-  getBuiltinCommandRole,
-} from './db/commandPermissions';
+import { areCommandRolesCompatible } from './db/commandPermissions';
 
 import USER_ACTIONS from './actions/userActions';
 
@@ -27,32 +25,20 @@ import {
   getConfiguredChatCommandOwnerTwitchId,
 } from './db/chatCommands';
 import {
-  ChatCommandEndpointArguments,
-  executeChatCommandEndpoint,
+  ChatCommandArguments,
+  ChatCommandDefinition,
+  executeChatCommandDefinition,
+  getChatCommandArgumentNames,
   getChatCommandEndpointTelemetryData,
-  getChatCommandEndpointArgumentNames,
-  getChatCommandEndpointPositionalArgumentNames,
-  getChatCommandTextResponse,
-  parseChatCommandTextArguments,
-  parseEndpointArguments,
-  parseChatCommandEndpointValue,
-  parseStoredChatCommandEndpoint,
-  renderChatCommandEndpointTemplate,
-  splitTopLevelCommandSections,
+  getChatCommandPositionalArgumentNames,
+  parseChatCommandArguments,
+  parseChatCommandDefinition,
+  renderChatCommandTemplate,
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
 import { sendEventCommandExecuted } from './services/botEvents';
 import Stream from './Stream';
-import {
-  addUniqueChatListItem,
-  cleanChatList,
-  createChatList,
-  getChatListTemplateData,
-  removeChatList,
-  removeChatListItem,
-  setChatListAvailability,
-  updateChatListItem,
-} from './db/chatLists';
+import { getChatListTemplateData } from './db/chatLists';
 import {
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT,
@@ -60,13 +46,14 @@ import {
 
 import {
   ACTION_NOT_ALLOWED,
-  BOT_MESSAGES_CONFIG,
-  BROADCASTER_MESSAGES_CONFIG,
+  ADMIN_COMMANDS_CONFIG,
+  ALLOW_MODS_ADMIN_COMMANDS_KEY,
+  BUILTIN_COMMANDS,
   KEY_DELIMITER,
-  MODS_ACTIONS_CONFIG,
   RESPONSES_KEYS,
   USERS_ACTIONS_CONFIG,
 } from './configuration/chat';
+import { getBuiltinCommandRequiredRole } from './db/channelSettings';
 
 export type ExecuteCommandParams = {
   chat: tmi.Client;
@@ -80,23 +67,23 @@ export type ExecuteCommandParams = {
 class ChatCommandPermissionError extends Error {}
 
 type CommandExecutionMetadata = {
-  parameters?: ChatCommandEndpointArguments;
-  endpoint?: ReturnType<typeof parseStoredChatCommandEndpoint>;
+  parameters?: ChatCommandArguments;
+  definition?: ChatCommandDefinition;
   endpointResponse?: unknown;
   endpointError?: unknown;
 };
 
 export const getCommandRequiredRole = (command: string): UserRole | undefined => {
-  const builtinRole = getBuiltinCommandRole(command);
-  if (builtinRole) return builtinRole;
   const ownerId = getConfiguredChatCommandOwnerTwitchId();
+  const builtinRole = getBuiltinCommandRequiredRole(ownerId, command);
+  if (builtinRole) return builtinRole;
   const chatCommand = getChatCommand(ownerId, command);
   if (chatCommand) return chatCommand.requiredRole;
   return undefined;
 };
 
 const getRequiredBuiltinRole = (command: string): UserRole => {
-  const requiredRole = getBuiltinCommandRole(command);
+  const requiredRole = getBuiltinCommandRequiredRole(getConfiguredChatCommandOwnerTwitchId(), command);
   if (!requiredRole) throw new Error(`Built-in command "${command}" has no configured permission role.`);
   return requiredRole;
 };
@@ -107,23 +94,6 @@ export const parseCommandMessage = (message: string): { command: string; value: 
   const value = message.replace(originalCommand, '').trim();
 
   return { command, value };
-};
-
-const resolveMessageResponse = async (message: string, userId: string): Promise<string | undefined> => {
-  try {
-    if (!message) return;
-
-    const key = message.split(KEY_DELIMITER)?.[1];
-    const formattedKey = `${KEY_DELIMITER}${key}${KEY_DELIMITER}`;
-
-    if (!RESPONSES_KEYS.includes(formattedKey)) return message;
-
-    const keyValue = await (CHAT_KEY_ACTIONS[formattedKey]!)(undefined, userId);
-
-    return message.replace(formattedKey, keyValue);
-  } catch {
-    logger.error(`Error processing the message: ${message}`);
-  }
 };
 
 const parseCommandData = (value: string): Record<string, unknown> | undefined => {
@@ -141,9 +111,140 @@ const parseCommandData = (value: string): Record<string, unknown> | undefined =>
   return parsed as Record<string, unknown>;
 };
 
+const resolveResponseKeys = async (response: string, userId: string): Promise<string> => {
+  const key = response.split(KEY_DELIMITER)[1];
+  const formattedKey = `${KEY_DELIMITER}${key}${KEY_DELIMITER}`;
+  if (!RESPONSES_KEYS.includes(formattedKey)) return response;
+  const keyValue = await (CHAT_KEY_ACTIONS[formattedKey]!)(undefined, userId);
+  return response.replace(formattedKey, keyValue);
+};
+
+const nonEmpty = (values: ChatCommandArguments): ChatCommandArguments | undefined => (
+  Object.keys(values).length > 0 ? values : undefined
+);
+
+type DefinitionExecution = {
+  definition: ChatCommandDefinition;
+  argumentInput: string | ChatCommandArguments;
+  requiredRole: UserRole;
+  commandPath: number[];
+  tags: tmi.ChatUserstate;
+  ownerId: string;
+  executionMetadata?: CommandExecutionMetadata;
+  runtimeContext: Record<string, unknown>;
+  // Stored commands can have default values; event actions cannot.
+  commandId?: number;
+  // Built-in commands called from templates send their later messages here.
+  chat: tmi.Client;
+};
+
+const executeDefinition = async ({
+  definition,
+  argumentInput,
+  requiredRole,
+  commandPath,
+  tags,
+  ownerId,
+  executionMetadata,
+  runtimeContext,
+  commandId,
+  chat,
+}: DefinitionExecution): Promise<string> => {
+  const argumentsByName = typeof argumentInput === 'string'
+    ? parseChatCommandArguments(definition, argumentInput)
+    : argumentInput;
+  const [positionalArgumentName] = getChatCommandPositionalArgumentNames(definition);
+  const lookupValue = positionalArgumentName ? argumentsByName[positionalArgumentName] : undefined;
+  const voidDefaults = commandId !== undefined && Object.keys(argumentsByName).length === 0
+    ? await getChatCommandDefaultValues(commandId, CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP)
+    : undefined;
+  const lookupDefaults = commandId !== undefined
+    && typeof lookupValue === 'string'
+    && lookupValue.trim().toLowerCase() !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP
+    ? await getChatCommandDefaultValues(commandId, lookupValue)
+    : undefined;
+  if (
+    lookupDefaults?.result !== undefined
+    && Object.keys(argumentsByName).length === 1
+    && typeof lookupValue === 'string'
+  ) {
+    return lookupDefaults.result;
+  }
+  const defaultBodyValues = { ...voidDefaults?.body, ...lookupDefaults?.body };
+  const defaultArgumentValues = { ...voidDefaults?.arguments, ...lookupDefaults?.arguments };
+  // Telemetry reports the request of the command; commands without one report what their
+  // nested commands requested.
+  const metadata = definition.request ? executionMetadata : undefined;
+  if (metadata) {
+    metadata.definition = definition;
+    metadata.parameters = { ...defaultArgumentValues, ...argumentsByName };
+  }
+
+  try {
+    return await executeChatCommandDefinition(definition, argumentsByName, {
+      resolveCommandReference: async (alias, referencedArguments, forwardAllArguments) => {
+        const referencedCommand = getChatCommand(ownerId, alias);
+        if (!referencedCommand) throw new Error(`Request body references an unknown command "${alias}".`);
+        if (!areCommandRolesCompatible(requiredRole, referencedCommand.requiredRole)) {
+          throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
+        }
+        if (!userHasAccess(tags, referencedCommand.requiredRole)) {
+          throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
+        }
+        const childArgumentNames = new Set(getChatCommandArgumentNames(referencedCommand.definition));
+        const childArguments = forwardAllArguments
+          ? Object.fromEntries(
+            Object.entries(referencedArguments).filter(([name]) => childArgumentNames.has(name)),
+          )
+          : referencedArguments;
+        return executeStoredChatCommand(
+          chat,
+          referencedCommand,
+          childArguments,
+          tags,
+          ownerId,
+          commandPath,
+          undefined,
+          runtimeContext,
+        );
+      },
+      defaultBodyValues: nonEmpty(defaultBodyValues),
+      defaultArgumentValues: nonEmpty(defaultArgumentValues),
+      observeResult: (result) => {
+        if (!metadata) return;
+        if (result.response !== undefined) metadata.endpointResponse = result.response;
+        if (result.error !== undefined) metadata.endpointError = result.error;
+      },
+      runtimeContext: typeof argumentInput === 'string'
+        ? { ...runtimeContext, VALUE: sanitizeChatMessageText(argumentInput) }
+        : runtimeContext,
+      resolveDefaultBodyValues: commandId === undefined
+        ? undefined
+        : async (resolvedValue) => (await getChatCommandDefaultValues(commandId, resolvedValue))?.body,
+      resolveTemplateCommand: createTemplateCommandResolver(
+        chat,
+        requiredRole,
+        commandPath,
+        tags,
+        ownerId,
+        definition.request ? undefined : executionMetadata,
+        runtimeContext,
+      ),
+    });
+  } catch (error) {
+    if (metadata && metadata.endpointError === undefined) {
+      metadata.endpointError = {
+        message: error instanceof Error ? error.message : 'Request execution failed.',
+      };
+    }
+    throw error;
+  }
+};
+
 const executeStoredChatCommand = async (
+  chat: tmi.Client,
   chatCommand: ChatCommand,
-  argumentInput: string | ChatCommandEndpointArguments,
+  argumentInput: string | ChatCommandArguments,
   tags: tmi.ChatUserstate,
   ownerId: string,
   commandPath: number[] = [],
@@ -152,6 +253,9 @@ const executeStoredChatCommand = async (
 ): Promise<string> => {
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'TIMESTAMP')) {
     runtimeContext = { ...runtimeContext, TIMESTAMP: Date.now() };
+  }
+  if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'BROADCASTER')) {
+    runtimeContext = { ...runtimeContext, BROADCASTER: getBroadcasterUsername() };
   }
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
     runtimeContext = { ...runtimeContext, LIST: await getChatListTemplateData(ownerId) };
@@ -163,150 +267,25 @@ const executeStoredChatCommand = async (
     throw new Error('Stored chat command exceeded the subcommand depth limit.');
   }
 
-  const nextPath = [...commandPath, chatCommand.id];
-  const endpoint = parseChatCommandEndpointValue(chatCommand.value);
-  if (endpoint) {
-    const positionalArgumentNames = getChatCommandEndpointPositionalArgumentNames(endpoint);
-    const positionalArgumentName = positionalArgumentNames[0];
-    const argumentsByName = typeof argumentInput === 'string'
-      ? parseEndpointArguments(
-        argumentInput,
-        positionalArgumentName,
-        positionalArgumentNames,
-        endpoint.argumentSeparator,
-      )
-      : argumentInput;
-    const lookupValue = positionalArgumentName
-      ? argumentsByName[positionalArgumentName]
-      : undefined;
-    const voidDefaults = Object.keys(argumentsByName).length === 0
-      ? await getChatCommandDefaultValues(chatCommand.id, CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP)
-      : undefined;
-    const lookupDefaults = typeof lookupValue === 'string'
-      && lookupValue.trim().toLowerCase() !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP
-      ? await getChatCommandDefaultValues(chatCommand.id, lookupValue)
-      : undefined;
-    if (
-      lookupDefaults?.result !== undefined
-      && positionalArgumentName
-      && Object.keys(argumentsByName).length === 1
-      && typeof argumentsByName[positionalArgumentName] === 'string'
-    ) {
-      return lookupDefaults.result;
-    }
-    const defaultBodyValues = {
-      ...voidDefaults?.body,
-      ...lookupDefaults?.body,
-    };
-    const defaultArgumentValues = {
-      ...voidDefaults?.arguments,
-      ...lookupDefaults?.arguments,
-    };
-    const resolvedArguments = {
-      ...defaultArgumentValues,
-      ...argumentsByName,
-    };
-    if (executionMetadata) {
-      executionMetadata.endpoint = endpoint;
-      executionMetadata.parameters = resolvedArguments;
-    }
-
-    try {
-      return await executeChatCommandEndpoint(
-        endpoint,
-        argumentsByName,
-        async (alias, argumentsByName, forwardAllArguments) => {
-          const referencedCommand = getChatCommand(ownerId, alias);
-          const referencedEndpoint = referencedCommand
-            ? parseChatCommandEndpointValue(referencedCommand.value)
-            : undefined;
-          if (!referencedCommand) {
-            throw new Error(`Endpoint references an unknown command "${alias}".`);
-          }
-          if (!areCommandRolesCompatible(chatCommand.requiredRole, referencedCommand.requiredRole)) {
-            throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
-          }
-          if (!userHasAccess(tags, referencedCommand.requiredRole)) {
-            throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
-          }
-          let childArguments = argumentsByName;
-          if (forwardAllArguments && referencedEndpoint) {
-            const childEndpoint = referencedEndpoint;
-            const childArgumentNames = getChatCommandEndpointArgumentNames(childEndpoint);
-            childArguments = Object.fromEntries(
-              Object.entries(argumentsByName)
-                .filter(([name]) => childArgumentNames.has(name)),
-            );
-          }
-          return executeStoredChatCommand(
-            referencedCommand,
-            childArguments,
-            tags,
-            ownerId,
-            nextPath,
-            undefined,
-            runtimeContext,
-          );
-        },
-        Object.keys(defaultBodyValues).length > 0 ? defaultBodyValues : undefined,
-        Object.keys(defaultArgumentValues).length > 0 ? defaultArgumentValues : undefined,
-        (result) => {
-          if (!executionMetadata) return;
-          if (result.response !== undefined) executionMetadata.endpointResponse = result.response;
-          if (result.error !== undefined) executionMetadata.endpointError = result.error;
-        },
-        runtimeContext,
-        async (resolvedValue) => (
-          await getChatCommandDefaultValues(chatCommand.id, resolvedValue)
-        )?.body,
-        createTemplateCommandResolver(
-          chatCommand.requiredRole,
-          nextPath,
-          tags,
-          ownerId,
-          undefined,
-          runtimeContext,
-        ),
-      );
-    } catch (error) {
-      if (executionMetadata && executionMetadata.endpointError === undefined) {
-        executionMetadata.endpointError = {
-          message: error instanceof Error ? error.message : 'Endpoint execution failed.',
-        };
-      }
-      throw error;
-    }
-  }
-
-  const response = await resolveMessageResponse(getChatCommandTextResponse(chatCommand.value).trim(), ownerId);
-  if (!response) return '';
-  const inputValue = typeof argumentInput === 'string'
-    ? sanitizeChatMessageText(argumentInput)
-    : '';
-  const argumentsByName = typeof argumentInput === 'string'
-    ? parseChatCommandTextArguments(chatCommand.value, argumentInput)
-    : argumentInput;
-  const renderedResponse = await renderChatCommandEndpointTemplate(
-    response,
-    {
-      ...runtimeContext,
-      ...argumentsByName,
-      ENDPOINT_ARGUMENT: argumentsByName,
-      VALUE: inputValue,
+  return executeDefinition({
+    definition: {
+      ...chatCommand.definition,
+      response: await resolveResponseKeys(chatCommand.definition.response, ownerId),
     },
-    createTemplateCommandResolver(
-      chatCommand.requiredRole,
-      nextPath,
-      tags,
-      ownerId,
-      executionMetadata,
-      runtimeContext,
-    ),
-  );
-  return renderedResponse;
+    argumentInput,
+    requiredRole: chatCommand.requiredRole,
+    commandPath: [...commandPath, chatCommand.id],
+    tags,
+    ownerId,
+    executionMetadata,
+    runtimeContext,
+    commandId: chatCommand.id,
+    chat,
+  });
 };
 
 const createTemplateCommandResolver = (
+  chat: tmi.Client,
   parentRole: UserRole,
   commandPath: number[],
   tags: tmi.ChatUserstate,
@@ -320,14 +299,12 @@ const createTemplateCommandResolver = (
     : rawArguments
       ? await renderValue(rawArguments)
       : '';
-  const listConfigurationResult = await executeListConfigurationCommand(
-    ownerId,
-    normalizedAlias,
-    argumentsText,
-  );
-  if (listConfigurationResult !== undefined) {
+  if (BUILTIN_COMMANDS.includes(normalizedAlias)) {
+    // Channel options are only changed by the broadcaster in the chat.
+    if (normalizedAlias === ALLOW_MODS_ADMIN_COMMANDS_KEY) throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
+    const response = await runTemplateBuiltinCommand(chat, normalizedAlias, argumentsText, tags);
     await refreshListTemplateData(ownerId, runtimeContext);
-    return listConfigurationResult;
+    return response;
   }
 
   const nestedCommand = getChatCommand(ownerId, normalizedAlias);
@@ -338,10 +315,10 @@ const createTemplateCommandResolver = (
   if (!userHasAccess(tags, nestedCommand.requiredRole)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
   }
-  const nestedEndpoint = parseChatCommandEndpointValue(nestedCommand.value);
   return executeStoredChatCommand(
+    chat,
     nestedCommand,
-    nestedEndpoint && !argumentsText ? {} : argumentsText,
+    argumentsText,
     tags,
     ownerId,
     commandPath,
@@ -349,8 +326,6 @@ const createTemplateCommandResolver = (
     runtimeContext,
   );
 };
-
-const LIST_CONFIGURATION_COMMANDS = ['!addlist', '!removelist', '!addlistitem', '!removelistitem', '!updatelistitem', '!cleanlist', '!liston', '!listoff'];
 
 /**
  * Keeps {LIST...} in sync after a list primitive runs inside a template. The LIST object is
@@ -366,52 +341,40 @@ const refreshListTemplateData = async (ownerId: string, runtimeContext: Record<s
 };
 
 /**
- * List primitives called from a stored command template are authorized by that command: only the
- * broadcaster can create stored commands, and the viewer's access to the command itself was already
- * checked. This lets viewer commands such as !unirme write to a list.
+ * Built-in commands called from a stored command template are authorized by that command: only the
+ * broadcaster, or moderators they allowed, can create stored commands, and the viewer's access to
+ * the command itself was already checked. This lets viewer commands such as !unirme write to a
+ * list. What the command says while it runs becomes the template value, such as the true or false
+ * of the list commands; anything it says later, such as the !online reminder, goes to the chat.
  */
-const executeListConfigurationCommand = async (
-  ownerId: string,
-  alias: string,
-  rawArguments: string,
-): Promise<boolean | undefined> => {
-  if (!LIST_CONFIGURATION_COMMANDS.includes(alias)) return undefined;
-  let sections: string[];
+const runTemplateBuiltinCommand = async (
+  chat: tmi.Client,
+  command: string,
+  value: string,
+  tags: tmi.ChatUserstate,
+): Promise<string> => {
+  const captured: string[] = [];
+  let capturing = true;
+  const capturingChat = new Proxy(chat, {
+    get(target, property) {
+      if (property === 'say') {
+        return async (channel: string, message: string) => {
+          if (!capturing) return target.say(channel, message);
+          captured.push(message);
+          return [channel];
+        };
+      }
+      const propertyValue = Reflect.get(target, property, target);
+      return typeof propertyValue === 'function' ? propertyValue.bind(target) : propertyValue;
+    },
+  });
+  const action = USER_ACTIONS[command] || BROADCASTER_ACTIONS[command];
   try {
-    sections = splitTopLevelCommandSections(rawArguments);
-  } catch {
-    return false;
+    await action({ chat: capturingChat, value, username: tags.username, tags });
+  } finally {
+    capturing = false;
   }
-  try {
-    if (alias === '!cleanlist' && sections.length === 1 && sections[0]) {
-      await cleanChatList(ownerId, sections[0]);
-      return true;
-    }
-    if ((alias === '!liston' || alias === '!listoff') && sections.length === 1 && sections[0]) {
-      return setChatListAvailability(ownerId, sections[0], alias === '!liston');
-    }
-    if (alias === '!addlist' && sections.length >= 1 && sections.length <= 2 && sections[0]) {
-      let initialItem: unknown;
-      if (sections[1]) initialItem = JSON.parse(sections[1]);
-      await createChatList(ownerId, sections[0], initialItem);
-      return true;
-    }
-    if (alias === '!removelist' && sections.length === 1 && sections[0]) {
-      return removeChatList(ownerId, sections[0]);
-    }
-    if (alias === '!addlistitem' && sections.length === 2 && sections[0] && sections[1]) {
-      return (await addUniqueChatListItem(ownerId, sections[0], JSON.parse(sections[1]))) !== false;
-    }
-    if (alias === '!removelistitem' && sections.length === 2 && sections[0] && sections[1]) {
-      return removeChatListItem(ownerId, sections[0], sections[1]);
-    }
-    if (alias === '!updatelistitem' && sections.length === 3 && sections[0] && sections[1] && sections[2]) {
-      return updateChatListItem(ownerId, sections[0], sections[1], JSON.parse(sections[2]));
-    }
-  } catch {
-    return false;
-  }
-  return false;
+  return captured.join(' ');
 };
 
 const executeCommandInternal = async (
@@ -430,51 +393,20 @@ const executeCommandInternal = async (
     return;
   }
 
-  if (MODS_ACTIONS_CONFIG.includes(command)) {
+  if (ADMIN_COMMANDS_CONFIG.includes(command)) {
+    // Event and timer actions run with broadcaster tags, so they pass this check.
     if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
       chat.say(channel, ACTION_NOT_ALLOWED);
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
       return;
     }
 
-    const action = BROADCASTER_ACTIONS[command as keyof typeof BROADCASTER_ACTIONS];
-    if (!action) return;
-    await action({
+    await BROADCASTER_ACTIONS[command]({
       chat,
       value,
       username: tags.username,
       ttsUser,
       tags,
-    });
-
-    return;
-  }
-
-  if (BOT_MESSAGES_CONFIG.includes(command)) {
-    if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
-      chat.say(channel, ACTION_NOT_ALLOWED);
-      logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
-      return;
-    }
-
-    await BROADCASTER_ACTIONS[command as keyof typeof BROADCASTER_ACTIONS]({
-      chat,
-      value,
-    });
-
-    return;
-  }
-
-  if (BROADCASTER_MESSAGES_CONFIG.includes(command)) {
-    if (!userHasAccess(tags, getRequiredBuiltinRole(command))) {
-      chat.say(channel, ACTION_NOT_ALLOWED);
-      logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
-      return;
-    }
-
-    await BROADCASTER_ACTIONS[command as keyof typeof BROADCASTER_ACTIONS]({
-      chat,
-      value,
     });
 
     return;
@@ -493,10 +425,10 @@ const executeCommandInternal = async (
   let formattedResponse: string | undefined;
   try {
     const data = parseCommandData(value);
-    const endpoint = parseChatCommandEndpointValue(chatCommand.value);
     formattedResponse = await executeStoredChatCommand(
+      chat,
       chatCommand,
-      data && endpoint ? {} : value,
+      data ? {} : value,
       tags,
       ownerId,
       [],
@@ -545,12 +477,7 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
   const { chat, command } = params;
   const ownerId = getConfiguredChatCommandOwnerTwitchId();
   const storedCommand = getChatCommand(ownerId, command);
-  const isBuiltinCommand = [
-    USERS_ACTIONS_CONFIG,
-    MODS_ACTIONS_CONFIG,
-    BOT_MESSAGES_CONFIG,
-    BROADCASTER_MESSAGES_CONFIG,
-  ].some((commands) => commands.includes(command));
+  const isBuiltinCommand = BUILTIN_COMMANDS.includes(command);
   if (!isBuiltinCommand && !storedCommand) return;
 
   const responses: string[] = [];
@@ -574,13 +501,12 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
       chat: observedChat,
     }, executionMetadata);
   } finally {
-    const endpoint = executionMetadata.endpoint;
     let inputData: unknown;
     try {
       const parsed: unknown = JSON.parse(params.value);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) inputData = parsed;
     } catch {
-      // Non-JSON command input is represented as endpoint parameters or raw input below.
+      // Non-JSON command input is represented as request parameters or raw input below.
     }
     await sendEventCommandExecuted({
       command: `!${command.replace(/^!/, '').toLowerCase()}`,
@@ -592,23 +518,7 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
           : {}),
       },
       response: responses.join(' | '),
-      ...(endpoint && executionMetadata.endpointResponse !== undefined
-        ? {
-          endpointResponse: await getChatCommandEndpointTelemetryData(
-            endpoint.response,
-            executionMetadata.endpointResponse,
-          ),
-        }
-        : {}),
-      ...(endpoint && executionMetadata.endpointError !== undefined
-        ? {
-          endpointError: await getChatCommandEndpointTelemetryData(
-            endpoint.error,
-            executionMetadata.endpointError,
-            'ENDPOINT_ERROR',
-          ),
-        }
-        : {}),
+      ...(await getRequestTelemetry(executionMetadata)),
     });
   }
 };
@@ -616,6 +526,27 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<void
 export type ChatEventActionResult = {
   endpointResponse?: unknown;
   endpointError?: unknown;
+};
+
+const getRequestTelemetry = async (
+  executionMetadata: CommandExecutionMetadata,
+): Promise<ChatEventActionResult> => {
+  const { definition, endpointResponse, endpointError } = executionMetadata;
+  if (!definition?.request) return {};
+  return {
+    ...(endpointResponse !== undefined
+      ? { endpointResponse: await getChatCommandEndpointTelemetryData(definition.response, endpointResponse) }
+      : {}),
+    ...(endpointError !== undefined
+      ? {
+        endpointError: await getChatCommandEndpointTelemetryData(
+          definition.request.error,
+          endpointError,
+          'ENDPOINT_ERROR',
+        ),
+      }
+      : {}),
+  };
 };
 
 const sendEventActionResponse = (
@@ -641,6 +572,12 @@ const getEventCommandTags = (runtimeContext: Record<string, unknown>): tmi.ChatU
   };
 };
 
+/** Event and timer actions created with url=(...) are stored as a command definition. */
+const parseActionDefinition = (action: string): ChatCommandDefinition | undefined => {
+  if (!action.startsWith('{"')) return undefined;
+  return parseChatCommandDefinition(action);
+};
+
 export const executeChatEventAction = async (params: {
   chat: tmi.Client;
   channel: string;
@@ -649,38 +586,40 @@ export const executeChatEventAction = async (params: {
 }): Promise<ChatEventActionResult> => {
   const action = params.action.trim();
   if (!action) return {};
+  const ownerId = getConfiguredChatCommandOwnerTwitchId();
+  const tags = getEventCommandTags(params.runtimeContext);
+  const executionMetadata: CommandExecutionMetadata = {};
+  const runtimeValue = typeof params.runtimeContext.VALUE === 'string'
+    ? sanitizeChatMessageText(params.runtimeContext.VALUE)
+    : '';
 
   const commandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+([\s\S]*?))?\s*\)\s*\}$/i.exec(action);
   if (commandMatch) {
     const alias = `!${commandMatch[1].toLowerCase()}`;
     const rawArguments = commandMatch[2]?.trim() || '';
-    const ownerId = getConfiguredChatCommandOwnerTwitchId();
-    const executionMetadata: CommandExecutionMetadata = {};
-    const tags = getEventCommandTags(params.runtimeContext);
-    const eventValue = rawArguments === CHAT_EVENT_DATA_ARGUMENT
-      ? (typeof params.runtimeContext.VALUE === 'string' ? sanitizeChatMessageText(params.runtimeContext.VALUE) : '')
-      : rawArguments
-        ? await renderChatCommandEndpointTemplate(
-          rawArguments,
+    const forwardsEventData = !rawArguments || rawArguments === CHAT_EVENT_DATA_ARGUMENT;
+    const eventValue = forwardsEventData
+      ? runtimeValue
+      : await renderChatCommandTemplate(
+        rawArguments,
+        params.runtimeContext,
+        createTemplateCommandResolver(
+          params.chat,
+          UserRole.BROADCASTER,
+          [],
+          tags,
+          ownerId,
+          undefined,
           params.runtimeContext,
-          createTemplateCommandResolver(
-            UserRole.BROADCASTER,
-            [],
-            tags,
-            ownerId,
-            undefined,
-            params.runtimeContext,
-          ),
-        )
-        : (typeof params.runtimeContext.VALUE === 'string' ? sanitizeChatMessageText(params.runtimeContext.VALUE) : '');
+        ),
+      );
     const chatCommand = getChatCommand(ownerId, alias);
 
     if (chatCommand) {
-      const endpoint = parseChatCommandEndpointValue(chatCommand.value);
-      const value = rawArguments === CHAT_EVENT_DATA_ARGUMENT ? '' : eventValue;
       const response = await executeStoredChatCommand(
+        params.chat,
         chatCommand,
-        endpoint && (!rawArguments || rawArguments === CHAT_EVENT_DATA_ARGUMENT) ? {} : value,
+        forwardsEventData ? {} : eventValue,
         tags,
         ownerId,
         [],
@@ -688,10 +627,7 @@ export const executeChatEventAction = async (params: {
         params.runtimeContext,
       );
       sendEventActionResponse(params.chat, params.channel, response);
-    } else if (
-      USERS_ACTIONS_CONFIG.includes(alias)
-      || MODS_ACTIONS_CONFIG.includes(alias)
-    ) {
+    } else if (BUILTIN_COMMANDS.includes(alias) && alias !== ALLOW_MODS_ADMIN_COMMANDS_KEY) {
       await executeCommandInternal({
         chat: params.chat,
         channel: params.channel,
@@ -706,138 +642,21 @@ export const executeChatEventAction = async (params: {
     } else {
       throw new Error(`Event action references unknown command "${alias}".`);
     }
-
-    const endpoint = executionMetadata.endpoint;
-    return {
-      ...(endpoint && executionMetadata.endpointResponse !== undefined
-        ? {
-          endpointResponse: await getChatCommandEndpointTelemetryData(
-            endpoint.response,
-            executionMetadata.endpointResponse,
-          ),
-        }
-        : {}),
-      ...(endpoint && executionMetadata.endpointError !== undefined
-        ? {
-          endpointError: await getChatCommandEndpointTelemetryData(
-            endpoint.error,
-            executionMetadata.endpointError,
-            'ENDPOINT_ERROR',
-          ),
-        }
-        : {}),
-    };
+    return getRequestTelemetry(executionMetadata);
   }
 
-  const endpoint = parseChatCommandEndpointValue(action);
-  if (endpoint) {
-    const ownerId = getConfiguredChatCommandOwnerTwitchId();
-    const tags = getEventCommandTags(params.runtimeContext);
-    const executionMetadata: CommandExecutionMetadata = { endpoint, parameters: {} };
-    const response = await executeChatCommandEndpoint(
-      endpoint,
-      {},
-      async (alias, argumentsByName, forwardAllArguments) => {
-        const referencedCommand = getChatCommand(ownerId, alias);
-        const referencedEndpoint = referencedCommand
-          ? parseChatCommandEndpointValue(referencedCommand.value)
-          : undefined;
-        if (
-          !referencedCommand
-        ) {
-          throw new Error(`Endpoint references an unknown command "${alias}".`);
-        }
-        let childArguments = argumentsByName;
-        if (forwardAllArguments && referencedEndpoint) {
-          const childArgumentNames = getChatCommandEndpointArgumentNames(referencedEndpoint);
-          childArguments = Object.fromEntries(
-            Object.entries(argumentsByName)
-              .filter(([name]) => childArgumentNames.has(name)),
-          );
-        }
-        return executeStoredChatCommand(
-          referencedCommand,
-          childArguments,
-          tags,
-          ownerId,
-          [],
-          undefined,
-          params.runtimeContext,
-        );
-      },
-      undefined,
-      undefined,
-      (result) => {
-        if (result.response !== undefined) executionMetadata.endpointResponse = result.response;
-        if (result.error !== undefined) executionMetadata.endpointError = result.error;
-      },
-      params.runtimeContext,
-      undefined,
-      createTemplateCommandResolver(
-        UserRole.BROADCASTER,
-        [],
-        tags,
-        ownerId,
-        undefined,
-        params.runtimeContext,
-      ),
-    );
-    sendEventActionResponse(params.chat, params.channel, response);
-    return {
-      ...(executionMetadata.endpointResponse === undefined
-        ? {}
-        : {
-          endpointResponse: await getChatCommandEndpointTelemetryData(
-            endpoint.response,
-            executionMetadata.endpointResponse,
-          ),
-        }),
-      ...(executionMetadata.endpointError === undefined
-        ? {}
-        : {
-          endpointError: await getChatCommandEndpointTelemetryData(
-            endpoint.error,
-            executionMetadata.endpointError,
-            'ENDPOINT_ERROR',
-          ),
-        }),
-    };
-  }
-
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
-  const tags = getEventCommandTags(params.runtimeContext);
-  const executionMetadata: CommandExecutionMetadata = {};
-  const response = await renderChatCommandEndpointTemplate(
-    action,
-    params.runtimeContext,
-    createTemplateCommandResolver(
-      UserRole.BROADCASTER,
-      [],
-      tags,
-      ownerId,
-      executionMetadata,
-      params.runtimeContext,
-    ),
-  );
+  const definition = parseActionDefinition(action) || { response: action };
+  const response = await executeDefinition({
+    definition,
+    argumentInput: {},
+    requiredRole: UserRole.BROADCASTER,
+    commandPath: [],
+    tags,
+    ownerId,
+    executionMetadata,
+    runtimeContext: params.runtimeContext,
+    chat: params.chat,
+  });
   sendEventActionResponse(params.chat, params.channel, response);
-  const resolvedEndpoint = executionMetadata.endpoint;
-  return {
-    ...(resolvedEndpoint && executionMetadata.endpointResponse !== undefined
-      ? {
-        endpointResponse: await getChatCommandEndpointTelemetryData(
-          resolvedEndpoint.response,
-          executionMetadata.endpointResponse,
-        ),
-      }
-      : {}),
-    ...(resolvedEndpoint && executionMetadata.endpointError !== undefined
-      ? {
-        endpointError: await getChatCommandEndpointTelemetryData(
-          resolvedEndpoint.error,
-          executionMetadata.endpointError,
-          'ENDPOINT_ERROR',
-        ),
-      }
-      : {}),
-  };
+  return getRequestTelemetry(executionMetadata);
 };

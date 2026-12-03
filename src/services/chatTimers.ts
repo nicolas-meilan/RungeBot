@@ -6,6 +6,7 @@ import { getChatListTemplateData } from '../db/chatLists';
 import { ChatTimer, getChatTimers } from '../db/chatTimers';
 import Stream from '../Stream';
 import logger from '../utils/logger';
+import { getBroadcasterUsername } from '../utils/twitchUsername';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
@@ -24,6 +25,7 @@ const runChatTimer = async (timer: ChatTimer): Promise<void> => {
       runtimeContext: {
         TIMER_NAME: timer.name,
         STREAM_IS_ONLINE: Stream.shared.isOnline,
+        BROADCASTER: getBroadcasterUsername(),
         TIMESTAMP: Date.now(),
         LIST: await getChatListTemplateData(getConfiguredChatCommandOwnerTwitchId()),
         USER: { username: BROADCAST_USERNAME, displayName: BROADCAST_USERNAME },

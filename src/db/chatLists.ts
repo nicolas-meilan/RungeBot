@@ -17,7 +17,7 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 
 export const normalizeChatListName = (value: string): string => value.trim().replace(/\s+/g, '_');
 
-const normalizeListObject = (value: unknown): ChatListItem => {
+export const normalizeChatListItem = (value: unknown): ChatListItem => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new ChatCommandError('Cada elemento de la lista debe ser un objeto JSON.');
   }
@@ -50,7 +50,7 @@ export const createChatList = async (twitchId: string, rawName: string, rawIniti
   const name = normalizeChatListName(rawName);
   if (!name || name.length > 100) throw new ChatCommandError('El nombre de la lista debe tener entre 1 y 100 caracteres.');
   if (['__proto__', 'prototype', 'constructor'].includes(name)) throw new ChatCommandError('Ese nombre de lista está reservado.');
-  const initialItem = rawInitialItem === undefined ? undefined : normalizeListObject(rawInitialItem);
+  const initialItem = rawInitialItem === undefined ? undefined : normalizeChatListItem(rawInitialItem);
   const userId = await getUserId(twitchId);
   await run('BEGIN IMMEDIATE');
   try {
@@ -74,7 +74,7 @@ export const ensureChatList = async (
 ): Promise<boolean> => {
   const name = normalizeChatListName(rawName);
   if (!name || name.length > 100) throw new ChatCommandError('El nombre de la lista debe tener entre 1 y 100 caracteres.');
-  const items = initialItems.map(normalizeListObject);
+  const items = initialItems.map(normalizeChatListItem);
   const userId = await getUserId(twitchId);
   await run('BEGIN IMMEDIATE');
   try {
@@ -100,7 +100,7 @@ export const ensureChatList = async (
 
 export const addUniqueChatListItem = async (twitchId: string, rawName: string, rawItem: unknown): Promise<number | false> => {
   const name = normalizeChatListName(rawName);
-  const item = normalizeListObject(rawItem);
+  const item = normalizeChatListItem(rawItem);
   const userId = await getUserId(twitchId);
   await run('BEGIN IMMEDIATE');
   try {
@@ -206,7 +206,7 @@ export const updateChatListItem = async (
   const found = rows.find((row) => String(JSON.parse(row.data_json).key) === rawKey);
   if (!found) return false;
   const current = JSON.parse(found.data_json) as ChatListItem;
-  const item = normalizeListObject({ ...current, ...rawChanges });
+  const item = normalizeChatListItem({ ...current, ...rawChanges });
   if (String(item.key) !== String(current.key)) {
     throw new ChatCommandError('La propiedad "key" de un elemento no se puede modificar.');
   }

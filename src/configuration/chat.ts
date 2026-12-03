@@ -35,12 +35,31 @@ export const CLEAN_LIST_KEY = '!cleanlist';
 export const LIST_ON_KEY = '!liston';
 export const LIST_OFF_KEY = '!listoff';
 export const HELP_COMMAND = '!help';
-export const SHOW_COMMAND_SYNTAX_KEY = '!showcommandsintax';
-export const COMMANDS_KEY = '!comandos';
-export const MOD_COMMANDS_KEY = '!comandosmod';
-export const VIP_COMMANDS_KEY = '!comandosvip';
+export const COMMANDS_KEY = '!commands';
+export const MOD_COMMANDS_KEY = '!modcommands';
+export const VIP_COMMANDS_KEY = '!vipcommands';
+export const SUBCOMMANDS_KEY = '!subcommands';
+export const ADMIN_COMMANDS_KEY = '!admincommands';
 
-export const BROADCASTER_MESSAGES_CONFIG = [
+export const ALLOW_MODS_ADMIN_COMMANDS_KEY = '!allowmodsadmincommands';
+
+export const TTS_KEY = '!tts';
+
+/** Built-in commands that every user can run. */
+export const USERS_ACTIONS_CONFIG = [
+  HELP_COMMAND,
+  COMMANDS_KEY,
+  MOD_COMMANDS_KEY,
+  VIP_COMMANDS_KEY,
+  SUBCOMMANDS_KEY,
+  ADMIN_COMMANDS_KEY,
+];
+
+/**
+ * Built-in commands that manage the bot. They require the broadcaster, or a moderator when the
+ * broadcaster runs !allowmodsadmincommands on. That command itself always requires the broadcaster.
+ */
+export const ADMIN_COMMANDS_CONFIG = [
   START_STREAM_KEY,
   VIP_KEY,
   ADD_COMMAND_KEY,
@@ -57,27 +76,13 @@ export const BROADCASTER_MESSAGES_CONFIG = [
   ADD_LIST_ITEM_KEY,
   REMOVE_LIST_ITEM_KEY,
   UPDATE_LIST_ITEM_KEY,
-];
-
-export const BOT_MESSAGES_CONFIG = [
-  START_STREAM_KEY,
-];
-
-export const TTS_KEY = '!tts';
-
-export const USERS_ACTIONS_CONFIG = [
-  HELP_COMMAND,
-  SHOW_COMMAND_SYNTAX_KEY,
-  COMMANDS_KEY,
-  MOD_COMMANDS_KEY,
-  VIP_COMMANDS_KEY,
-];
-
-export const MODS_ACTIONS_CONFIG = [
   CLEAN_LIST_KEY,
   LIST_ON_KEY,
   LIST_OFF_KEY,
+  ALLOW_MODS_ADMIN_COMMANDS_KEY,
 ];
+
+export const BUILTIN_COMMANDS = [...USERS_ACTIONS_CONFIG, ...ADMIN_COMMANDS_CONFIG];
 
 export const ACTION_NOT_ALLOWED = 'No podés hacer eso';
 export const AI_COMMAND_ERROR_MESSAGE = 'No pude ejecutar esa acción: necesito un comando válido y sus argumentos.';

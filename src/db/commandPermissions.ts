@@ -11,7 +11,7 @@ type PermissionRoleSeed = {
 };
 
 type PermissionRoleKey = 'BASIC' | 'SUBSCRIPTOR' | 'VIP' | 'MOD' | 'BOT' | 'BROADCASTER';
-type BuiltinCommandRoleGroupKey = 'users' | 'vip' | 'moderators' | 'bot' | 'broadcaster';
+type BuiltinCommandRoleGroupKey = 'users' | 'admin';
 export type BuiltinCommandRoleGroup = {
   group: BuiltinCommandRoleGroupKey;
   requiredRole: UserRole;
@@ -35,13 +35,7 @@ const PERMISSION_ROLE_KEYS: PermissionRoleKey[] = [
   'BOT',
   'BROADCASTER',
 ];
-const BUILTIN_COMMAND_GROUP_KEYS: BuiltinCommandRoleGroupKey[] = [
-  'users',
-  'vip',
-  'moderators',
-  'bot',
-  'broadcaster',
-];
+const BUILTIN_COMMAND_GROUP_KEYS: BuiltinCommandRoleGroupKey[] = ['users', 'admin'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -185,6 +179,12 @@ export const initializeCommandPermissions = async (
     }
   }
 
+  // The table mirrors the built-in commands in code, so renamed or deleted commands are removed.
+  const builtinAliases = builtinCommands.map(({ alias }) => normalizeAlias(alias));
+  await run(
+    `DELETE FROM chat_builtin_command_permission WHERE alias NOT IN (${builtinAliases.map(() => '?').join(', ')})`,
+    builtinAliases,
+  );
   for (const { alias: rawAlias, requiredRole } of builtinCommands) {
     const roleId = roleIdByKey.get(requiredRole.toLowerCase());
     if (roleId === undefined) throw new Error(`Permission role "${requiredRole}" is not initialized.`);

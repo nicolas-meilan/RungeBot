@@ -101,7 +101,9 @@ yarn lint:fix
 | `yarn dev <twitch-username>` | Run the selected user session through `ts-node-dev` |
 | `yarn build` | Compile `src/` into `dist/` |
 | `yarn run chat-text <twitch-username> "message"` | Send a one-time message to the selected Twitch channel without a full-project build or interrupting the running bot |
-| `yarn seedChatCommands <twitch-username>` | Explicitly seed the selected user's base chat commands and defaults |
+| `yarn export <twitch-username> [file.json]` | Export the user's commands, default values, events, timers, and lists to one JSON file (`data/seed.json` by default) |
+| `yarn import <twitch-username> <file.json>` | Import an exported JSON file for the user, adding only what is missing |
+| `yarn import:force <twitch-username> <file.json>` | Import an exported JSON file, replacing all of the user's data with the file |
 | `yarn start <twitch-username>` | Build and start a session for the selected Twitch user |
 | `yarn lint` | Run ESLint |
 | `yarn lint:fix` | Apply ESLint fixes |
@@ -109,7 +111,53 @@ yarn lint:fix
 
 ## Chat commands
 
-All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions. It does not seed a broadcaster's custom command catalog or defaults. Those bootstrap values are stored separately in `data/chat-commands.json`, `data/chat-command-defaults.json`, `data/game-defaults.json`, `data/chat-events.json`, `data/chat-lists.json`, `data/chat-timers.json`, and `data/command-permissions.json`. Run `yarn seedChatCommands <twitch-username>` to add the base custom commands, events, lists, timers, and defaults for a broadcaster. Existing rows and manual command/event/default edits are preserved. Run `yarn seedChatCommands:force <twitch-username>` to overwrite seed-owned commands, events, and defaults, including restoring seeded aliases removed earlier. Custom commands and events outside the seed files are preserved. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
+All database tables and indexes are created in `src/db/schema.ts`. At startup, the bot creates any missing tables and initializes the required permission roles, aliases, access matrix, and built-in command permissions from `data/command-permissions.json`. It does not load a broadcaster's custom commands. Previous database schemas are not migrated or supported; back up any data you need before replacing an old database.
+
+Built-in commands are named in English. Everyone can use the listing commands:
+
+- `!commands`, `!modcommands`, and `!vipcommands` list the commands available to every user, to moderators, and to VIPs.
+- `!subcommands` lists the internal subcommands that other commands, events, and timers call.
+- `!admincommands` lists the built-in commands that manage the bot, such as `!addcommand`, `!addlist`, or `!cleanlist`.
+- `!help !command` shows a command's description, usage, and permission.
+
+The admin commands listed by `!admincommands` (including `!online`, `!vip`, `!cleanlist`, `!liston`, and `!listoff`) require the broadcaster. `!allowmodsadmincommands on` lets moderators use them too, and `!allowmodsadmincommands off` keeps them for the broadcaster only; without an option it shows the current state. Only the broadcaster can run `!allowmodsadmincommands`, and it cannot be used from events or timers. The option is stored per broadcaster in `chat_channel_settings`; while it is on, `!help` and `!modcommands` show the admin commands as available to moderators.
+
+Built-in commands called from an event, a timer, or a stored command template are authorized by whoever configured that action, not by the viewer who triggered it. This is how viewer commands such as `!unirme` write to a list with `{command=(!addlistitem ...)}`. Inside a template, what the built-in command says while it runs becomes its value (the list commands say `true` or `false`); anything it says later, such as the `!online` reminder, goes to the chat. The only exception is `!allowmodsadmincommands`, which only runs when the broadcaster types it in the chat.
+
+**Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !borrar / {command=(!removecommand !{nombre})}` lets any viewer delete any command. Keep commands like that for moderators or the broadcaster, or call admin commands only with fixed arguments.
+
+### Export and import
+
+A broadcaster's configuration lives in one JSON file. `data/seed.json` holds the base configuration:
+
+```json
+{
+  "settings": { "allowModAdminCommands": false },
+  "commands": [
+    {
+      "aliases": ["!rango", "!elo"],
+      "description": "...",
+      "requiredRole": "mod",
+      "isSubcommand": false,
+      "definition": { "response": "..." },
+      "defaults": [{ "targetField": "$arguments", "lookupValues": ["void_arguments"], "values": { "username": "..." } }]
+    }
+  ],
+  "events": [{ "sourceType": "eventsub", "eventKey": "onfollow", "action": "...", "description": "..." }],
+  "timers": [{ "name": "follow", "intervalMinutes": 25, "action": "...", "description": "..." }],
+  "lists": [{ "name": "jugadores", "isAvailable": true, "items": [{ "key": "...", "value": "..." }] }]
+}
+```
+
+`requiredRole` (default `basic`), `isSubcommand` (default `false`), `defaults`, and every section are optional. Users, permission roles, tokens, and VIPs are never exported or imported. `settings` holds the channel options changed from the chat, such as `!allowmodsadmincommands`.
+
+- `yarn export <twitch-username> [file.json]` writes the user's current data. Without a file it overwrites `data/seed.json`, so changes made from the chat can be kept in the repository.
+- `yarn import <twitch-username> <file.json>` adds what is missing and keeps what already exists: existing settings, commands whose aliases exist, events, timers, and lists are left as they are, but missing default values of an existing command and list items with a new `key` are added.
+- `yarn import:force <twitch-username> <file.json>` deletes the user's settings, commands, default values, events, timers, and lists, including list items such as queued players, and loads the file, so the database ends up equal to the file.
+
+The whole file is validated before anything is written, and the import runs in one transaction: an invalid file changes nothing. Importing for a user who is not in the database yet asks for a Twitch login to resolve the account ID. Restart the bot after an import so it loads the new data.
+
+To edit a complex command, export, edit its `definition` in the file, and import it with `yarn import:force`.
 
 ### Database schema
 
@@ -223,11 +271,30 @@ erDiagram
     }
 ```
 
-Command aliases are names attached to a command value. Defaults do not point to aliases: `chat_command_default_value.chat_command_value_id` references `chat_command_value.id` directly. Seed files use one alias only as a stable lookup key because database IDs are generated per database and broadcaster; the common seeder resolves that alias to the generated ID before inserting each default.
+Command aliases are names attached to a command value. Defaults do not point to aliases: `chat_command_default_value.chat_command_value_id` references `chat_command_value.id` directly. Exported files nest the defaults inside their command, so they do not depend on database IDs.
 
-The selected broadcaster can add a text or endpoint command. Options such as permission and `subcommand` go before the final, optional description. If omitted, add the description later with `!addcommanddescription`:
+Every stored command has the same definition, stored as JSON in `chat_command_value.value` and written the same way in the `definition` of an exported command:
 
-Lists belong to the broadcaster's `user` profile. `chat_list` stores each normalized list name, its `is_available` boolean, and a reference to `user.id`; `(user_id, name)` is unique, so creating a normalized duplicate returns an error. Existing databases gain `is_available` with a startup schema migration; it defaults to `1`. `chat_list_item` stores ordered JSON objects and references `chat_list.id`; deleting a list or profile cascades to its items. Only list names and top-level item property names normalize whitespace to `_`; other JSON stored by the application is unchanged. Each item must be an object with scalar `key` and `value`; additional properties are optional. `key` is unique inside a list: adding an item whose key already exists returns `false`. Base lists and their initial items are seeded from [`data/chat-lists.json`](./data/chat-lists.json); `{OWNER_USERNAME}` is replaced with the seeded broadcaster's username.
+```json
+{
+  "response": "template sent to the chat",
+  "argumentSeparator": " ",
+  "optionalArguments": ["title"],
+  "request": {
+    "method": "GET",
+    "url": "https://api.example.com/{name}",
+    "headers": {},
+    "body": {},
+    "error": "template sent when the request fails"
+  }
+}
+```
+
+Only `response` is required. When `request` is present it runs once before `response` is rendered, and its result is available as `{ENDPOINT_RESPONSE...}` (or `{ENDPOINT_ERROR...}` in `error`). Arguments, separators, optional arguments, and default values work the same with or without a request. An argument used in the request URL or body is required unless it is optional; arguments used only in templates render as empty text when missing.
+
+The selected broadcaster can add a command from the chat. Options such as permission and `subcommand` go before the final, optional description. If omitted, add the description later with `!addcommanddescription`:
+
+Lists belong to the broadcaster's `user` profile. `chat_list` stores each normalized list name, its `is_available` boolean, and a reference to `user.id`; `(user_id, name)` is unique, so creating a normalized duplicate returns an error. It defaults to `1`. `chat_list_item` stores ordered JSON objects and references `chat_list.id`; deleting a list or profile cascades to its items. Only list names and top-level item property names normalize whitespace to `_`; other JSON stored by the application is unchanged. Each item must be an object with scalar `key` and `value`; additional properties are optional. `key` is unique inside a list: adding an item whose key already exists returns `false`. Base lists and their initial items are in [`data/seed.json`](./data/seed.json).
 
 Create, empty, and remove lists with `!addlist`, `!cleanlist`, and `!removelist`. Add, remove, and edit items with `!addlistitem`, `!removelistitem`, and `!updatelistitem`. `!updatelistitem lista / key / {"campo":"valor"}` merges the given JSON into the existing item; it cannot change `key` and works even if the list is off. List configuration commands return `true` or `false`. Stored commands can call them inside a conditional, for example `{if=({command=(!cleanlist jugadores)} == true / Lista vaciada. / No se pudo vaciar la lista.)}`. When a stored command calls them, the stored command authorizes the call, so a `BASIC` command such as `!unirme` can write to a list; `{LIST...}` is refreshed after each call. `!liston` and `!listoff` persist availability; additions to an unavailable list fail. The state is exposed as `{LIST.jugadores.ison}`.
 
@@ -240,13 +307,13 @@ Create, empty, and remove lists with `!addlist`, `!cleanlist`, and `!removelist`
 !removelist jugadores del torneo
 ```
 
-In command templates, `{LIST.jugadores_del_torneo.value}` projects the `value` field from every entry. Missing optional properties render as `void`. `{separator=({LIST.jugadores.value}, " - ")}` joins arrays without sorting. `sortlist=(values, sort_property, separator, asc|desc, text|number, numbered)` sorts paired arrays by the property and joins the values. Direction and separator are required; type defaults to `text`; the optional `numbered` flag prefixes each value with its position (`1. `, `2. `...). For example, `{sortlist=({LIST.jugadores.value}, {LIST.jugadores.puntos}, ", ", desc, number)}` sorts by numeric points; omit `number` to sort as text. An empty list renders as empty text. `{LIST.jugadores.find(clave).campo}` reads one field of the item whose `key` matches; the key can be a template, as in `{LIST.jugadores.find({USER.username}).order}`, and a missing item renders as empty text. `{username=(texto)}` normalizes a Twitch username (it removes `@` and lowercases it) and renders empty text if it is invalid. `TIMESTAMP` is the server's current Unix timestamp in milliseconds when a stored command starts executing; it is available in every stored command.
+In command templates, `{LIST.jugadores_del_torneo.value}` projects the `value` field from every entry. Missing optional properties render as `void`. `{separator=({LIST.jugadores.value}, " - ")}` joins arrays without sorting. `sortlist=(values, sort_property, separator, asc|desc, text|number, numbered)` sorts paired arrays by the property and joins the values. Direction and separator are required; type defaults to `text`; the optional `numbered` flag prefixes each value with its position (`1. `, `2. `...). For example, `{sortlist=({LIST.jugadores.value}, {LIST.jugadores.puntos}, ", ", desc, number)}` sorts by numeric points; omit `number` to sort as text. An empty list renders as empty text. `{LIST.jugadores.find(clave).campo}` reads one field of the item whose `key` matches; the key can be a template, as in `{LIST.jugadores.find({USER.username}).order}`, and a missing item renders as empty text. `{username=(texto)}` normalizes a Twitch username (it removes `@` and lowercases it) and renders empty text if it is invalid. `TIMESTAMP` is the server's current Unix timestamp in milliseconds when a stored command starts executing; it is available in every stored command. `BROADCASTER` is the broadcaster's username (from `BROADCAST_USERNAME`, lowercase and without `@`); it is available in commands, events, and timers, for example `@{BROADCASTER}` or `{if=({usuario} == {BROADCASTER} / ... / ...)}`.
 
-The players queue is fully defined in seed data: the `jugadores` list (with the broadcaster as its first item) comes from `data/chat-lists.json`, and every queue command is a seeded command in `data/chat-commands.json`. `!jugadores` and `!lista` sort the stored `display` values by `order` and number them. `!unirme`/`!unirse` (any follower, while the list is on) and `!salir` are `BASIC`; `!agregar usuario [prioritario|prioridad|priority]`, `!borrar usuario`, `!mover usuario`, `!limpiar`, `!jugadoreson`, and `!jugadoresoff` are `MOD`. `!agregar` uses a space as its argument separator. `!mover` sends a player to the end of their own group. `!limpiar` empties the entire queue, including the broadcaster entry. The internal subcommands `!jugadororden` and `!jugadoretiqueta` compute each player's `order` and label: `order` is `TIMESTAMP` minus a band (20000000000000 for guests added with priority, 10000000000000 for mods) or minus the subscriber (10 min) or VIP (5 min) advantage; the seeded broadcaster item uses -30000000000000.
+The players queue is fully defined in `data/seed.json`: the `jugadores` list and every queue command. The broadcaster is not stored in the list: `!jugadores`, `!lista`, and every command that shows the queue print the broadcaster first as fixed text, then sort the stored `display` values by `order` and number them. `!unirme`, `!salir`, `!agregar`, `!borrar`, and `!mover` answer that the broadcaster is always first instead of changing the list. They read the broadcaster's username from `{BROADCASTER}`. `!unirme`/`!unirse` (any follower, while the list is on) and `!salir` are `BASIC`; `!agregar usuario [prioritario|prioridad|priority]`, `!borrar usuario`, `!mover usuario`, `!limpiar`, `!jugadoreson`, and `!jugadoresoff` are `MOD`. `!agregar` uses a space as its argument separator. `!mover` sends a player to the end of their own group. `!limpiar` empties the entire queue; the broadcaster is still shown first. The internal subcommands `!jugadororden` and `!jugadoretiqueta` compute each player's `order` and label: `order` is `TIMESTAMP` minus a band (20000000000000 for guests added with priority, 10000000000000 for mods) or minus the subscriber (10 min) or VIP (5 min) advantage.
 
 `!userisfollower` is a seeded internal subcommand that checks the invoking user using `USER.id` and the broadcaster's Twitch token, and replies with `true` or `false`.
 
-Templates have limits: at most 10 levels of nesting and 200 operations per command, and at most 5 chained subcommands. Each subcommand starts its own count, so split deep `if` chains into subcommands, as the queue commands do.
+Templates have limits: at most 12 levels of nesting and 200 operations per command, and at most 5 chained subcommands. Each subcommand starts its own count, so split deep `if` chains into subcommands, as the queue commands do.
 
 ```text
 !addcommand !kick / Síganme también en Kick / permission=BASIC / Enlace del canal de Kick
@@ -254,11 +321,11 @@ Templates have limits: at most 10 levels of nesting and 200 operations per comma
 !addcommanddescription !kick / Enlace del canal de Kick; ¡seguime!
 ```
 
-Use `/` between command sections and `,` between aliases or array values. The supported permission values are `BASIC`, `SUBSCRIPTOR`, `VIP`, `MOD`, `BOT`, and `BROADCASTER`; `BASIC` (any chat user) is the default. `subcommand` and `subcommand=true/false` are also optional flags before the description. For compatibility with text responses containing URLs, the labeled `/description:` form is also supported.
+Use `/` between command sections and `,` between aliases or array values. The supported permission values are `BASIC`, `SUBSCRIPTOR`, `VIP`, `MOD`, `BOT`, and `BROADCASTER`; `BASIC` (any chat user) is the default. `subcommand` and `subcommand=true/false` are also optional flags before the description. When a text response contains `/` (for example a URL), write the description with the labeled `/ description:` form so the response is not split.
 
-Endpoint commands use `url=(HTTPS_URL METHOD ...)`: URL and method are positional, followed by optional `headers`, `body`, `optional`, `separator`, `response`, and `error` attributes. Write object fields as `{key=value,...}`; in a body, a bare field such as `title` is shorthand for `{title}`. Use `[...]` for literal arrays. Quote text values that contain spaces. Arguments supplied when invoking an endpoint command use `name=value` sections separated by `/`; comma-separated argument values become arrays. A single first argument may be positional when the endpoint has a primary input. `separator=#` splits one positional input into the endpoint's required argument order. No-argument defaults are stored in the database; the bootstrap definitions are in `data/chat-command-defaults.json`. `optional=title,tags` marks body fields that are omitted if not provided. String values are trimmed before the request. If a body is present, `Content-Type: application/json` is added unless explicitly supplied in `headers` (header names are matched case-insensitively). If `error` is omitted, the command uses a generic failure message. `response` and `error` templates use braced references such as `{ENDPOINT_RESPONSE.data.object1.value2}`, `{ENDPOINT_ERROR.status}`, and `{ENDPOINT_ARGUMENT.username}`. The same template expressions are available in text commands. Rendered command responses collapse consecutive `@` characters to one, so `@{VALUE}` does not produce `@@` when the supplied value starts with `@`.
+Commands with a request use `url=(HTTPS_URL METHOD ...)`: URL and method are positional, followed by optional `headers`, `body`, `optional`, `separator`, `response`, and `error` attributes. Write object fields as `{key=value,...}`; in a body, a bare field such as `title` is shorthand for `{title}`. Use `[...]` for literal arrays. Quote text values that contain spaces. Arguments supplied when invoking an endpoint command use `name=value` sections separated by `/`; comma-separated argument values become arrays. A single first argument may be positional when the endpoint has a primary input. `separator=#` splits one positional input into the endpoint's required argument order. No-argument defaults are stored in the database and exported with their command. `optional=title,tags` marks body fields that are omitted if not provided. String values are trimmed before the request. If a body is present, `Content-Type: application/json` is added unless explicitly supplied in `headers` (header names are matched case-insensitively). If `error` is omitted, the command uses a generic failure message. `response` and `error` templates use braced references such as `{ENDPOINT_RESPONSE.data.object1.value2}`, `{ENDPOINT_ERROR.status}`, and `{ENDPOINT_ARGUMENT.username}`. The same template expressions are available in text commands. Rendered command responses collapse consecutive `@` characters to one, so `@{VALUE}` does not produce `@@` when the supplied value starts with `@`.
 
-Text commands can also receive named arguments. Any lowercase placeholder that is not a declared variable, such as `{usuario}`, is an argument, and positional arguments follow the order in which they first appear in the response. Without a separator, the first argument is positional and the rest use `name=value` sections separated by `/`, like endpoints. Add `separator="X"` before the description in `!addcommand` to split one positional input by that character; `separator=" "` splits by spaces. Add `optional=a,b` to mark arguments that can only be passed as `name=value`. Missing arguments render as empty text. In seed files, write these commands as an object: `{"response":"...","argumentSeparator":" ","optionalArguments":[...]}`. `!help` and `!showcommandsintax` show the arguments.
+Commands without a request receive arguments the same way. Any lowercase placeholder that is not a declared variable, such as `{usuario}`, is an argument, and positional arguments follow the order in which they first appear in the response. Without a separator, the first argument is positional and the rest use `name=value` sections separated by `/`, like endpoints. Add `separator="X"` before the description in `!addcommand` to split one positional input by that character; `separator=" "` splits by spaces. Add `optional=a,b` to mark arguments that can only be passed as `name=value`. `!help !comando` shows the command's description, its usage with these arguments (`<name>` for positional ones, `[/ name=...]` for optional ones, or `sin atributos`), and its permission. Built-in commands implemented in code have English descriptions in `src/configuration/commandDescriptions.ts`; stored commands use the description saved with them.
 
 ```text
 !addcommand !saludar / Hola @{usuario}, bienvenido a {lugar} / separator=" " / Saluda a alguien
@@ -298,7 +365,7 @@ Command and event executions both emit `COMMAND_EXECUTED` with the same shape: `
 
 `!addtimer <nombre> / <minutos> / <acción> [/ <descripción>]` adds or replaces a recurring chat action, and `!removetimer <nombre>` removes one. Both are broadcaster-only and apply immediately, without restarting the bot. Names are lowercase letters, numbers, and `_` (spaces become `_`); intervals are whole minutes from 1 to 1440. Timers only run while the stream is online.
 
-The action accepts the same forms as event actions: template text, an endpoint, or a wrapped command such as `{command=(!mensajefollow)}`. Timer actions receive `TIMER_NAME`, `STREAM_IS_ONLINE`, `TIMESTAMP`, `LIST`, and `USER` (the broadcaster), and run with broadcaster permissions, so they can call subcommands.
+The action accepts the same forms as event actions: template text, an endpoint, or a wrapped command such as `{command=(!mensajefollow)}`. Timer actions receive `TIMER_NAME`, `STREAM_IS_ONLINE`, `BROADCASTER`, `TIMESTAMP`, `LIST`, and `USER` (the broadcaster), and run with broadcaster permissions, so they can call subcommands.
 
 ```text
 !addtimer follow / 25 / {command=(!mensajefollow)} / recordar seguir el canal
@@ -306,7 +373,7 @@ The action accepts the same forms as event actions: template text, an endpoint, 
 !removetimer hidratarse
 ```
 
-The follow and Prime Gaming reminders are seeded from [`data/chat-timers.json`](./data/chat-timers.json): the `follow` (25 min) and `prime` (20 min) timers call the `!mensajefollow` and `!mensajeprime` subcommands, which pick a random message from the `mensajesfollow` and `mensajesprime` lists with `{LIST.mensajesfollow.find({random=(1,4)}).value}`. Add a message with `!addlistitem mensajesfollow / {"key":"5","value":"..."}` and raise the subcommand's random range to include it.
+The follow and Prime Gaming reminders are defined in [`data/seed.json`](./data/seed.json): the `follow` (25 min) and `prime` (20 min) timers call the `!mensajefollow` and `!mensajeprime` subcommands, which pick a random message from the `mensajesfollow` and `mensajesprime` lists with `{LIST.mensajesfollow.find({random=(1,4)}).value}`. Add a message with `!addlistitem mensajesfollow / {"key":"5","value":"..."}` and raise the subcommand's random range to include it.
 
 The seeded `!categoria` and `!game` commands use the broadcaster's user token because Twitch requires broadcaster authorization to update channel information. They use stored defaults for known games and resolve other category names through the hidden `!gameid` endpoint subcommand. This accepts the simple form:
 
@@ -329,13 +396,13 @@ The endpoint definition for this command uses the compact syntax:
 The Authorization header automatically gets the `Bearer` prefix when its value is a supported Twitch access-token credential. The body shorthand maps `title` and `tags` to same-named command arguments. Keep the definition on one chat line; `/` inside `url=(...)` is protected by the parentheses, while command sections outside it use `/`.
 
 Chat commands and event actions share the `COMMAND_EXECUTED` WebSocket payload. OBS uses the `command` field to recognize `!clip`, `!topclip`, and `!agenterandom`, regardless of whether the invocation came from chat or a Twitch event. Oversized endpoint responses include only fields referenced by the endpoint's `response` template.
-Defaults are looked up case-insensitively after sanitization. Lookup keys and body defaults are lowercased; endpoint argument defaults preserve their casing. Command descriptions retain their casing while extra whitespace is collapsed. To configure defaults used when an endpoint receives no arguments, provide one value per required positional argument in endpoint order:
+Defaults are looked up case-insensitively after sanitization. Lookup keys and body defaults are lowercased; endpoint argument defaults preserve their casing. Command descriptions retain their casing while extra whitespace is collapsed. To configure defaults used when a command receives no arguments, provide one value per required positional argument in order:
 
 ```text
 !addcommanddefaultvalue rango / VOID_ARGUMENTS / rungekutta93 / RK93
 ```
 
-`VOID_ARGUMENTS` is reserved for this purpose; it is not a literal argument value. The Valorant defaults are preloaded by `yarn seedChatCommands <twitch-username>`. You can override them with `!addcommanddefaultvalue rango / VOID_ARGUMENTS / usuario / tag` and remove them with `!removedefaultvalue rango / VOID_ARGUMENTS`.
+`VOID_ARGUMENTS` is reserved for this purpose; it is not a literal argument value. The Valorant defaults are included in `data/seed.json`. You can override them with `!addcommanddefaultvalue rango / VOID_ARGUMENTS / usuario / tag` and remove them with `!removedefaultvalue rango / VOID_ARGUMENTS`.
 
 For the single-input `!gameid` subcommand, use:
 
@@ -343,15 +410,15 @@ For the single-input `!gameid` subcommand, use:
 !addcommanddefaultvalue gameid / valorant / 516575
 ```
 
-A matching internal invocation returns the stored ID without making the category-search request. For endpoint body defaults, provide a lookup key followed by values for body fields in declaration order beginning at the named field:
+A matching internal invocation returns the stored ID without making the category-search request. For request body defaults, provide a lookup key followed by values for body fields in declaration order beginning at the named field:
 
 ```text
 !addcommanddefaultvalue categoria.game_id / valorant / 516575 / Valorant en directo / spanish,gaming,valorant
 ```
 
-For the seeded category command, these values map to `game_id`, `title`, and `tags`. Comma-separated tags are stored as an array. Explicit `title` or `tags` arguments supplied to `!categoria` override their stored defaults. `!categoria` and its `!game` alias share the same records, so `categoria.game_id` and `game.game_id` address the same defaults. Game category defaults live in `data/game-defaults.json` using the same standard default-value format as `data/chat-command-defaults.json`; the common default loader imports both files and seeds them the same way. Use `lookupValues` to associate several lookup keys with one target field and its values.
+For the seeded category command, these values map to `game_id`, `title`, and `tags`. Comma-separated tags are stored as an array. Explicit `title` or `tags` arguments supplied to `!categoria` override their stored defaults. `!categoria` and its `!game` alias share the same records, so `categoria.game_id` and `game.game_id` address the same defaults. Game category defaults are the `defaults` of `!gameid` and `!categoria` in `data/seed.json`. Use `lookupValues` to associate several lookup keys with one target field and its values.
 
-Endpoint body defaults can also be looked up again as body values are resolved. When a root body field resolves to a string, the command checks its defaults using that resolved string and applies any matching defaults to later body fields; explicit command arguments still take priority. This lets `!categoria balorant` resolve a Twitch category ID through `!gameid`, then use that ID to load the seeded title and tags. Re-run `yarn seedChatCommands <twitch-username>` after changing seeded defaults so the new lookup keys are stored.
+Endpoint body defaults can also be looked up again as body values are resolved. When a root body field resolves to a string, the command checks its defaults using that resolved string and applies any matching defaults to later body fields; explicit command arguments still take priority. This lets `!categoria balorant` resolve a Twitch category ID through `!gameid`, then use that ID to load the seeded title and tags. Import the file again after adding defaults to it so the new lookup keys are stored.
 
 Remove one entry with `!removedefaultvalue categoria.game_id / valorant`. Omitting the key removes all entries for that field; omitting both field and key removes all defaults for the command:
 
@@ -362,7 +429,7 @@ Remove one entry with `!removedefaultvalue categoria.game_id / valorant`. Omitti
 
 Username arguments for Twitch-user commands accept a username with or without a leading `@`; values are normalized and validated before lookup. Multi-part built-in arguments such as `!timeout usuario / 5m` and `!agregar usuario / prioritario` also use `/`.
 
-Remove one alias with `!removecommand !hello` or `!removecommand hello`. If it was the last alias pointing to that response, the response is deleted too; otherwise it remains available through its other aliases. Removing a catalog-provided alias persists across restarts, while adding that alias again enables it. Aliases accept either form, with or without `!`, and are stored as lowercase letters and numbers only. Existing aliases and built-in action commands cannot be overwritten. New aliases are immediately available to chat, `!help`, command lists, and the AI without restarting.
+Remove one alias with `!removecommand !hello` or `!removecommand hello`. If it was the last alias pointing to that response, the response is deleted too; otherwise it remains available through its other aliases. Aliases accept either form, with or without `!`, and are stored as lowercase letters and numbers only. Existing aliases and built-in commands cannot be overwritten or reused, from the chat or from an import. New aliases are immediately available to chat, `!help`, command lists, and the AI without restarting.
 Use `!addcommanddescription !alias / descripción` to add or change a stored command's description; aliases share the same description. Descriptions are sanitized by removing control characters and collapsing extra whitespace while preserving letter casing. Use `!help addcommand` in chat to see the accepted syntax.
 
 ## Data and generated files

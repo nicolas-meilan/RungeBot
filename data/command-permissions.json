@@ -38,9 +38,7 @@
     }
   ],
   "builtinCommandRoleGroups": [
-    { "group": "moderators", "requiredRole": "mod" },
-    { "group": "bot", "requiredRole": "bot" },
-    { "group": "broadcaster", "requiredRole": "broadcaster" },
-    { "group": "users", "requiredRole": "basic" }
+    { "group": "users", "requiredRole": "basic" },
+    { "group": "admin", "requiredRole": "broadcaster" }
   ]
 }
