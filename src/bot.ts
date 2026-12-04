@@ -7,14 +7,15 @@ import { startChatListExpiration } from './services/chatListExpiration';
 
 import { executeCommand, parseCommandMessage } from './commandDispatcher';
 import { isAiMention, handleAiMention } from './services/aiService/aiService';
+import { getBotUsername } from './services/twitch/accounts';
 
-const BOT_USERNAME = process.env.BOT_USERNAME || '';
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
 const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, message, tags, self }) => {
   const formattedMessage = message.trim();
+  const botUsername = getBotUsername();
   const isBotMessage = self || Boolean(
-    BOT_USERNAME && (tags.username || '').toLowerCase() === BOT_USERNAME.toLowerCase(),
+    botUsername && (tags.username || '').toLowerCase() === botUsername,
   );
 
   if (!isBotMessage && !formattedMessage.startsWith('!') && isAiMention(formattedMessage)) {
@@ -29,7 +30,7 @@ const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, mes
 
 const startBot = async () => {
   await TwitchChatService.initialize(
-    BOT_USERNAME,
+    getBotUsername(),
     BROADCAST_USERNAME,
     (params) => messageHandler(TwitchChatService.chat)(params),
   );

@@ -1,9 +1,9 @@
 import {
   AI_MEMORY_MESSAGES,
-  AI_MENTION,
-  BOT_USERNAME,
+  getAiMention,
   getSystemPrompt,
 } from './aiConfig';
+import { getBotUsername } from '../twitch/accounts';
 import { AiResult, ChatMessage, MemoryMessage } from './types';
 
 const memoryByChannel = new Map<string, MemoryMessage[]>();
@@ -16,7 +16,7 @@ const createUserMessage = (username: string, question: string): ChatMessage => (
 export const normalizeChannel = (channel: string): string => channel.toLowerCase();
 
 export const cleanAiMention = (message: string): string => (
-  message.replace(new RegExp(AI_MENTION, 'ig'), '').trim()
+  message.replace(new RegExp(getAiMention(), 'ig'), '').trim()
 );
 
 export const buildConversation = (channel: string, username: string, question: string): ChatMessage[] => {
@@ -45,7 +45,7 @@ export const saveConversationResult = (
   const updatedHistory: MemoryMessage[] = [
     ...history,
     { username, role: 'user', content: question },
-    { username: BOT_USERNAME, role: 'assistant', content: assistantContent },
+    { username: getBotUsername(), role: 'assistant', content: assistantContent },
   ];
 
   memoryByChannel.set(channelKey, updatedHistory.slice(-AI_MEMORY_MESSAGES));

@@ -10,7 +10,6 @@ const start = async (): Promise<void> => {
   }
 
   process.env.BROADCAST_USERNAME = username;
-  delete process.env.BROADCAST_ACCOUNT_ID;
 
   const { initializeDatabase } = await import('./db/schema');
   await initializeDatabase();
@@ -18,8 +17,9 @@ const start = async (): Promise<void> => {
   const { initializeChatCommandPermissions } = await import('./db/chatCommands');
   await initializeChatCommandPermissions();
 
-  const { initializeBroadcastSession } = await import('./services/twitch/auth');
+  const { initializeBroadcastSession, initializeBotSession } = await import('./services/twitch/auth');
   await initializeBroadcastSession();
+  await initializeBotSession();
 
   await import('./index');
 };

@@ -14,9 +14,11 @@ import {
   UserRole,
   userHasAccess,
 } from '../../../src/actions/userRoles';
+import { setBotAccount } from '../../../src/services/twitch/accounts';
 
 describe('getUserRole', () => {
-  it('recognizes the configured broadcaster and bot by username, ignoring case', () => {
+  it('recognizes the configured broadcaster and the stored bot by username, ignoring case', () => {
+    setBotAccount({ twitchId: '2002', twitchUsername: 'botty' });
     expect(getUserRole({ username: 'STREAMER' })).toBe(UserRole.BROADCASTER);
     expect(getUserRole({ username: 'Botty' })).toBe(UserRole.BOT);
   });

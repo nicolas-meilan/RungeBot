@@ -18,6 +18,7 @@ import {
   validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { getBroadcasterAccount, loadTwitchAccounts } from '../services/twitch/accounts';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 
 export const CHAT_COMMAND_DEFAULT_RESULT_FIELD = '$result';
@@ -66,13 +67,13 @@ const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim()
 
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
+/** The broadcaster that owns the chat commands, read from the stored account. */
 export const getConfiguredChatCommandOwner = () => {
-  const twitchId = process.env.BROADCAST_ACCOUNT_ID?.trim() || '';
-  const username = normalizeTwitchUsername(process.env.BROADCAST_USERNAME || '') || '';
-  if (!twitchId || !username) {
-    throw new Error('BROADCAST_ACCOUNT_ID and BROADCAST_USERNAME must be configured for chat commands.');
+  const account = getBroadcasterAccount();
+  if (!account) {
+    throw new Error('The broadcaster account is not registered. Start the bot with yarn start <twitch-username> to log in.');
   }
-  return { twitchId, username };
+  return { twitchId: account.twitchId, username: account.twitchUsername };
 };
 
 const cacheKey = (twitchId: string, alias: string): string => `${twitchId}:${alias}`;
@@ -153,8 +154,8 @@ const getUserId = async (twitchId: string): Promise<number> => {
 };
 
 const ensureConfiguredOwner = async (): Promise<void> => {
-  const { twitchId, username } = getConfiguredChatCommandOwner();
-  await ensureUser(twitchId, username);
+  await loadTwitchAccounts();
+  getConfiguredChatCommandOwner();
 };
 
 export const sanitizeChatCommandDefaultText = (value: string): string => sanitizeChatMessageText(value)

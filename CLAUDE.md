@@ -1,0 +1,83 @@
+# CLAUDE.md
+
+Twitch chat bot for a single channel per process. TypeScript (CommonJS, ES2020), SQLite (`sqlite3`), `tmi.js` for chat, EventSub over WebSocket, an OBS overlay server, and an AI responder. Custom commands, events, timers, and lists live in the database and use a template language; [README.md](README.md) is the full user-facing reference for that language.
+
+## Working rules
+
+- Always answer in Rioplatense Spanish. Code, comments, README, and the chat messages the bot sends are in English. Texts in `data/seed.json` are in Spanish.
+- Before any change (editing files, running scripts that write, touching the database, installing dependencies), present a short action plan and wait for explicit approval ("dale", "ok", "aprobado"). The plan says: goal, files or data affected, approach, how it will be verified, and risks. Reading code to build the plan is fine. If the scope changes, present the plan again.
+- Clarifying questions and pure explanations need no plan.
+- Never commit, push, or change `.env`, `database.db`, or `exports/` without separate, explicit approval.
+- Fix the root cause with the smallest coherent change. No unrelated refactors, no silenced errors, no disabled validations to make a test pass.
+- Run `yarn verify` before saying a change is done. Report what changed, what was verified, and what remains.
+
+## Commands
+
+```sh
+yarn verify                      # lint + build + typecheck (src and tests) + all tests
+yarn test                        # all tests (Vitest via scripts/run-vitest.mjs; do not call vitest directly on Windows)
+yarn test tests/unit/foo.test.ts # one file
+yarn test:unit | yarn test:integration | yarn test:coverage
+yarn lint | yarn lint:fix | yarn build | yarn typecheck
+yarn start <twitch-username>     # build + start for that channel (opens the Twitch OAuth login when tokens are missing)
+yarn export | yarn import [--force]                        # channel data <-> exports/<username>.json
+yarn variable:set|remove|list <twitch-username> ...         # per-broadcaster user variables
+yarn chat-text <twitch-username> "message"                  # send one chat message as the bot
+yarn deleteUserTokens <twitch-username>
+```
+
+- Yarn Berry (4.x): `yarn -s` does not exist.
+- The `.husky/pre-push` hook runs lint, build, typecheck, and tests.
+- Windows: Python is not installed, so use `node` for scripted edits. `core.autocrlf=true` means working-tree files use CRLF; scripted string replacements must normalize `\r\n` first.
+
+## Architecture
+
+Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_USERNAME` → `initializeDatabase` → permissions → `initializeBroadcastSession` → `initializeBotSession` → dynamic import of [src/index.ts](src/index.ts), which starts the command runtime, stream state, the bot, and the OBS views server. Many modules read `process.env` at import time, so keep that order.
+
+- [src/bot.ts](src/bot.ts): tmi.js client, chat listeners, EventSub, timers, and list expiration.
+- [src/commandDispatcher.ts](src/commandDispatcher.ts): parses chat messages and runs built-in or stored commands with permission checks; also runs event and timer actions.
+- [src/services/chatCommandExecutor.ts](src/services/chatCommandExecutor.ts): template engine, endpoint requests (`url=(...)`), and definition validation. Large file: search it, don't read it whole.
+- [src/services/chatCommandVariables.ts](src/services/chatCommandVariables.ts): resolves request variables (tokens, account fields, user variables).
+- [src/Stream.ts](src/Stream.ts): live/offline state of the stream.
+- [src/actions/](src/actions/): built-in admin/info commands, event actions, user roles.
+- [src/configuration/](src/configuration/): built-in command names and descriptions, runtime and request template variables, EventSub keys, overlay event names, constants.
+- [src/db/](src/db/): one module per table group, each with its own small `run`/`get`/`all` promise helpers over the shared `db`. Schema: [src/db/schema.ts](src/db/schema.ts). Roles and built-in command permissions are seeded from [data/command-permissions.json](data/command-permissions.json); default commands from [data/seed.json](data/seed.json).
+- [src/services/twitch/](src/services/twitch/): OAuth (`auth.ts`), EventSub (`events.ts`), chat client, and the account cache (`accounts.ts`).
+- [src/services/botEvents.ts](src/services/botEvents.ts) + [src/services/obsViewsServer.ts](src/services/obsViewsServer.ts): password-protected WebSocket that pushes command events to the overlay in [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html), served over HTTP.
+- [src/services/aiService/](src/services/aiService/): mentions of `@<bot username>` go to `AI_URL`, with per-channel queue and conversation memory.
+- [src/scripts/](src/scripts/): CLI scripts. Each sets `BROADCAST_USERNAME` from its arguments.
+
+## Twitch identities
+
+- Broadcaster and bot Twitch IDs and usernames come from the database. They are written when a token is validated (`/oauth2/validate` returns `user_id` and `login`): the broadcaster goes in `"user"`, the bot in the single-row `bot_user` table. `BROADCAST_USERNAME` is the only identity env var, set at runtime from the CLI argument.
+- Synchronous code reads identities through [src/services/twitch/accounts.ts](src/services/twitch/accounts.ts) (`getBroadcasterAccount`, `getBotAccount`, `getBotUsername`). `auth.ts` fills that cache and `loadTwitchAccounts()` reloads it from the database. `getBroadcasterAccount()` returns `undefined` if the cached account is not the current `BROADCAST_USERNAME`.
+- `getConfiguredChatCommandOwnerTwitchId()` gives the owning broadcaster to the db and command code.
+- `"user"` has `username` plus `twitch_username` (same value for now; logins with other platforms are planned). The README ER diagram calls this table `USER_ACCOUNT`.
+
+## Database
+
+- `initializeDatabase` runs `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` in one transaction. It only describes the current schema; the code never adapts existing data or old formats at runtime.
+- To change the schema of an existing `database.db`, write a one-off migration script outside the repo (in the scratchpad). Back up first to `exports/backup-<date>/` (gitignored). Rebuild tables with `PRAGMA foreign_keys=OFF` plus `legacy_alter_table=ON` (rename the old table, `CREATE` with the exact DDL, copy, drop), then check `foreign_key_check` and `integrity_check`. Verify by diffing `sqlite_master` against a fresh database created by `dist/db/schema.js`: it must be identical. To rehearse, copy `database.db` to the scratchpad and run from there (the db path is `./database.db`, relative to the cwd).
+- When the schema changes, update the README mermaid ER diagram and the `creates every table` test in [tests/integration/db/coreTables.test.ts](tests/integration/db/coreTables.test.ts).
+- Tokens and user variables are encrypted with `ENCRYPTION_KEY` ([src/utils/encryption.ts](src/utils/encryption.ts)).
+
+## Template request variables
+
+- Built-ins are defined in `BUILTIN_REQUEST_VARIABLES` in [src/configuration/chatCommandVariables.ts](src/configuration/chatCommandVariables.ts) and are always written braced (`{NAME}`): `TWITCH_USER_ACCESS_TOKEN`, `TWITCH_BOT_ACCESS_TOKEN`, `TWITCH_APP_CLIENT_ID`, `TWITCH_BROADCASTER_ID`, `TWITCH_BROADCASTER_USERNAME`, `TWITCH_BOT_USER_ID`, `TWITCH_BOT_USERNAME`.
+- Any other uppercase `{NAME}` is a per-broadcaster user variable. Sensitive values (tokens, user variables) may only go in request headers.
+- To rename a built-in: rewrite the stored templates in `database.db` (`chat_command_value.value`, `chat_event.action`, `chat_timer.action`, `chat_list.on_expire_action`) with a one-off script, then update `data/seed.json`, the files in `exports/`, and the README variable table, so only the new name exists anywhere.
+
+## Tests
+
+- Vitest has two projects, `tests/unit` and `tests/integration`. [tests/setup/env.ts](tests/setup/env.ts) sets a fake env (broadcaster `streamer`, `CLIENT_ID=test-client-id`). [tests/setup/globalMocks.ts](tests/setup/globalMocks.ts) replaces `src/db/index` with an in-memory SQLite database and mocks the logger and dotenv.
+- [tests/helpers/app.ts](tests/helpers/app.ts): `bootApp()` resets modules, creates the schema, seeds the accounts (`1001`/`streamer`, bot `2002`/`botty`), and starts the command runtime. `bootSchemaOnly()` leaves the database empty. `seedTwitchAccounts()` seeds only the accounts.
+- Because of import-time env reads, tests call `vi.resetModules()` and re-import after `vi.stubEnv`. After a reset the `accounts.ts` cache is empty: seed it with `setBroadcasterAccount`/`setBotAccount` on the freshly imported module, or with `seedTwitchAccounts()`.
+- HTTP is mocked with MSW ([tests/helpers/network.ts](tests/helpers/network.ts)). Chat helpers are in [tests/helpers/chat.ts](tests/helpers/chat.ts).
+
+## Style
+
+- ESLint: 2-space indent, semicolons, `no-explicit-any` off (prefer real types anyway).
+- Follow local patterns: small per-module db helpers, `ChatCommandError` for user-facing errors, no secrets in logs. Overlay events and logs redact `TWITCH_*`, token, and API key values.
+- When touching Twitch APIs, check scopes, broadcaster/moderator IDs, rate limits, pagination, and error responses; don't invent endpoints or scopes.
+- The working branch is usually not `main`.
+- [.github/agents/twitch-bot-senior.agent.md](.github/agents/twitch-bot-senior.agent.md) holds the user's full guidance for this repo.

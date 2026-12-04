@@ -74,6 +74,8 @@ beforeEach(async () => {
     }),
   );
   ({ default: connectToEvents } = await import('../../../src/services/twitch/events'));
+  const { setBroadcasterAccount } = await import('../../../src/services/twitch/accounts');
+  setBroadcasterAccount({ twitchId: '1001', twitchUsername: 'streamer' });
 });
 
 afterEach(() => {

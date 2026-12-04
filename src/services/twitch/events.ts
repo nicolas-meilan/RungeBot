@@ -3,6 +3,7 @@ import axios from 'axios';
 
 import logger from '../../utils/logger';
 import { getBroadcastTokens } from './auth';
+import { getBroadcasterAccount } from './accounts';
 import { BASE_URL } from '../../configuration/constants';
 import executeTwitchEvent from '../../actions/eventActions';
 import TwitchChatService from './TwitchChatService';
@@ -11,7 +12,6 @@ import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatE
 export type EventCallback = (principalData?: string, extraData?: any) => void;
 
 const CLIENT_ID = process.env.CLIENT_ID || '';
-const BROADCAST_ACCOUNT_ID = process.env.BROADCAST_ACCOUNT_ID || '';
 
 const RECONNECTION_TIME = 10000; // 10 seconds
 const RECONNECTION_RETRIES = 3;
@@ -55,7 +55,10 @@ const EVENT_SUB_SUBSCRIPTIONS: {
   version: '1',
 }];
 
+const getBroadcasterTwitchId = (): string => getBroadcasterAccount()?.twitchId || '';
+
 const deleteExistingSubscriptions = async (accessToken: string) => {
+  const broadcasterTwitchId = getBroadcasterTwitchId();
   try {
     const response = await axios.get(LIST_EVENT_SUBSCRIPTIONS_URL, {
       headers: {
@@ -75,9 +78,9 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
         };
       }) =>
         EVENT_SUB_SUBSCRIPTIONS.map(({ type }) => type).includes(sub.type) && (
-          sub.condition.broadcaster_user_id === BROADCAST_ACCOUNT_ID ||
-          sub.condition.moderator_user_id === BROADCAST_ACCOUNT_ID ||
-          sub.condition.to_broadcaster_user_id === BROADCAST_ACCOUNT_ID
+          sub.condition.broadcaster_user_id === broadcasterTwitchId ||
+          sub.condition.moderator_user_id === broadcasterTwitchId ||
+          sub.condition.to_broadcaster_user_id === broadcasterTwitchId
         ),
     );
 
@@ -96,6 +99,7 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
 };
 
 const registerEventSubSubscriptions = async (accessToken: string, sessionId: string) => {
+  const broadcasterTwitchId = getBroadcasterTwitchId();
   const headers = {
     'Client-ID': CLIENT_ID,
     'Authorization': `Bearer ${accessToken}`,
@@ -106,9 +110,9 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
     type: '',
     version: '',
     condition: {
-      to_broadcaster_user_id: BROADCAST_ACCOUNT_ID,
-      broadcaster_user_id: BROADCAST_ACCOUNT_ID,
-      moderator_user_id: BROADCAST_ACCOUNT_ID,
+      to_broadcaster_user_id: broadcasterTwitchId,
+      broadcaster_user_id: broadcasterTwitchId,
+      moderator_user_id: broadcasterTwitchId,
     },
     transport: {
       method: 'websocket',

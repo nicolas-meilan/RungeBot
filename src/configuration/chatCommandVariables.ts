@@ -57,6 +57,8 @@ export type RequestVariableSource =
   | 'environment'
   | 'botAccessToken'
   | 'userAccessToken'
+  | 'broadcasterAccount'
+  | 'botAccount'
   | 'userVariable';
 
 export type RequestVariableDefinition = {
@@ -64,21 +66,22 @@ export type RequestVariableDefinition = {
   source: RequestVariableSource;
   /** Environment key for environment variables. */
   key?: string;
+  /** Field read from the stored Twitch account for broadcasterAccount and botAccount variables. */
+  accountField?: 'twitchId' | 'twitchUsername';
   /** Sensitive values can only go in request headers, never in URLs, bodies, or chat responses. */
   sensitive: boolean;
   authorizationScheme?: 'Bearer';
 };
 
-/** Request variables provided by the bot. */
+/** Request variables provided by the bot. Account IDs and usernames come from the database. */
 export const BUILTIN_REQUEST_VARIABLES: readonly RequestVariableDefinition[] = [
   { name: 'TWITCH_BOT_ACCESS_TOKEN', source: 'botAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
   { name: 'TWITCH_USER_ACCESS_TOKEN', source: 'userAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
-  { name: 'TWITCH_CLIENT_ID', source: 'environment', key: 'CLIENT_ID', sensitive: false },
-  { name: 'TWITCH_BOT_CLIENT_ID', source: 'environment', key: 'CLIENT_ID', sensitive: false },
-  { name: 'TWITCH_USER_CLIENT_ID', source: 'environment', key: 'CLIENT_ID', sensitive: false },
-  { name: 'TWITCH_BROADCASTER_ID', source: 'environment', key: 'BROADCAST_ACCOUNT_ID', sensitive: false },
-  { name: 'TWITCH_USER_ID', source: 'environment', key: 'BROADCAST_ACCOUNT_ID', sensitive: false },
-  { name: 'TWITCH_BOT_USER_ID', source: 'environment', key: 'BOT_ACCOUNT_ID', sensitive: false },
+  { name: 'TWITCH_APP_CLIENT_ID', source: 'environment', key: 'CLIENT_ID', sensitive: false },
+  { name: 'TWITCH_BROADCASTER_ID', source: 'broadcasterAccount', accountField: 'twitchId', sensitive: false },
+  { name: 'TWITCH_BROADCASTER_USERNAME', source: 'broadcasterAccount', accountField: 'twitchUsername', sensitive: false },
+  { name: 'TWITCH_BOT_USER_ID', source: 'botAccount', accountField: 'twitchId', sensitive: false },
+  { name: 'TWITCH_BOT_USERNAME', source: 'botAccount', accountField: 'twitchUsername', sensitive: false },
 ];
 
 const BUILTIN_REQUEST_VARIABLES_BY_NAME = new Map(

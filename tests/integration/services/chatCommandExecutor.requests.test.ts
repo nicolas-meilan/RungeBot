@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly } from '../../helpers/app';
+import { bootSchemaOnly, OWNER_ID, seedTwitchAccounts } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 
 vi.mock('../../../src/services/twitch/auth', () => ({
@@ -15,9 +15,10 @@ let executor: Executor;
 
 beforeEach(async () => {
   await bootSchemaOnly();
-  const { ensureUser } = await import('../../../src/db/users');
+  await seedTwitchAccounts();
+  const { getUserByTwitchId } = await import('../../../src/db/users');
   const { setUserVariable } = await import('../../../src/db/userVariables');
-  const owner = await ensureUser('1001', 'streamer');
+  const owner = (await getUserByTwitchId(OWNER_ID))!;
   await setUserVariable(owner.id, 'api key', 'secret-api-key');
   executor = await import('../../../src/services/chatCommandExecutor');
 });
@@ -45,7 +46,7 @@ describe('GET requests', () => {
       return HttpResponse.json({ ok: true });
     }));
     const definition = executor.parseChatCommandRequestDirective(
-      'url=(https://api.example.com/me GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id={TWITCH_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
+      'url=(https://api.example.com/me GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id={TWITCH_APP_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
     );
 
     await expect(executor.executeChatCommandDefinition(definition, '')).resolves.toBe('ok');

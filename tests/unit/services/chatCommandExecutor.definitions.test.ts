@@ -110,8 +110,8 @@ describe('validateChatCommandDefinition', () => {
 
     it('accepts a public HTTPS request with variables in the path and query', () => {
       expect(() => validateChatCommandDefinition(withRequest({
-        url: 'https://api.example.com/users/{user}?client={TWITCH_CLIENT_ID}',
-        headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_CLIENT_ID}' },
+        url: 'https://api.example.com/users/{user}?client={TWITCH_APP_CLIENT_ID}',
+        headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
       }))).not.toThrow();
     });
 
@@ -154,8 +154,8 @@ describe('validateChatCommandDefinition', () => {
       [{ 'Bad Header': 'x' }, 'Request header "Bad Header" is not allowed.'],
       [{ 'X-Test': 'a\r\nInjected: yes' }, 'Request header "X-Test" is not allowed.'],
       [{ Authorization: 'Bearer hardcoded' }, 'Request Authorization must use a declared sensitive variable.'],
-      [{ Authorization: '{TWITCH_CLIENT_ID}' }, 'Request Authorization must use a declared sensitive variable.'],
-      [{ 'X-Client': 'TWITCH_CLIENT_ID' }, 'Declared chat command variables must use braced placeholders.'],
+      [{ Authorization: '{TWITCH_APP_CLIENT_ID}' }, 'Request Authorization must use a declared sensitive variable.'],
+      [{ 'X-Client': 'TWITCH_APP_CLIENT_ID' }, 'Declared chat command variables must use braced placeholders.'],
     ])('rejects the headers %j', (headers, message) => {
       expect(() => validateChatCommandDefinition(withRequest({ headers }))).toThrow(message);
     });
@@ -209,11 +209,11 @@ describe('parseChatCommandRequestDirective', () => {
 
   it('adds the Bearer scheme to an Authorization header that is exactly a token variable', () => {
     const definition = parseChatCommandRequestDirective(
-      'url=(https://api.example.com/x GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id="{TWITCH_CLIENT_ID}"} response="ok")',
+      'url=(https://api.example.com/x GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id="{TWITCH_APP_CLIENT_ID}"} response="ok")',
     );
     expect(definition.request?.headers).toEqual({
       Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}',
-      'Client-Id': '{TWITCH_CLIENT_ID}',
+      'Client-Id': '{TWITCH_APP_CLIENT_ID}',
     });
   });
 

@@ -12,11 +12,23 @@ const run = (query: string, params: unknown[] = []): Promise<void> => new Promis
 });
 
 const createBaseTables = async (): Promise<void> => {
+  // username is the account name in the bot; twitch_username is the Twitch login linked to it.
+  // Both hold the same value until accounts can log in with other platforms.
   await run(`
     CREATE TABLE IF NOT EXISTS "user" (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       twitch_id TEXT NOT NULL UNIQUE,
-      username TEXT NOT NULL COLLATE NOCASE UNIQUE
+      username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      twitch_username TEXT NOT NULL COLLATE NOCASE UNIQUE
+    )
+  `);
+  // The account the bot chats with, filled from its OAuth token. There is a single bot account.
+  await run(`
+    CREATE TABLE IF NOT EXISTS bot_user (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      twitch_id TEXT NOT NULL UNIQUE,
+      username TEXT NOT NULL COLLATE NOCASE,
+      twitch_username TEXT NOT NULL COLLATE NOCASE
     )
   `);
   await run(`

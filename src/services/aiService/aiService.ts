@@ -1,12 +1,13 @@
 import tmi from 'tmi.js';
 
 import logger from '../../utils/logger';
+import { getBotUsername } from '../twitch/accounts';
 
 import {
   AI_CONTEXT_LIMIT_MESSAGE,
   AI_INVALID_RESPONSE_MESSAGE,
   AI_MAX_QUEUE_SIZE,
-  AI_MENTION,
+  getAiMention,
   AI_NO_RESPONSE_MESSAGE,
 } from './aiConfig';
 import {
@@ -93,7 +94,7 @@ export const askAiQueued = async (
 };
 
 export const isAiMention = (message: string): boolean => (
-  message.toLowerCase().includes(AI_MENTION.toLowerCase())
+  getBotUsername() !== '' && message.toLowerCase().includes(getAiMention().toLowerCase())
 );
 
 export const handleAiMention = async (

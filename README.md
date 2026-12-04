@@ -103,13 +103,13 @@ Then type `!commands` in the channel's chat to check that the bot answers.
 1. Create an application in the [Twitch developer console](https://dev.twitch.tv/console/apps).
 2. Add an **OAuth Redirect URL**, for example `http://localhost:3339/callback`. It must be exactly the value you put in `LOGIN_REDIRECT_URI`, and its port must match `LOGIN_PORT`.
 3. Copy the **Client ID** and generate a **Client Secret**.
-4. Create (or choose) the Twitch account the bot will chat with. Its username goes in `BOT_USERNAME` and its numeric user ID in `BOT_ACCOUNT_ID`.
+4. Create (or choose) the Twitch account the bot will chat with. You do not configure its username or ID: the bot reads them from its login token and stores them in the database.
 
 ### Environment variables
 
 All variables live in `.env` (template: [`.env.example`](.env.example)). Never commit `.env`.
 
-The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`), and its Twitch ID is resolved from its login token.
+The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot_user` tables).
 
 #### Twitch and authentication
 
@@ -117,8 +117,6 @@ The broadcaster is **not** configured here: it is passed on the command line (`y
 | --- | --- | --- |
 | `CLIENT_ID` | Yes | Client ID of your Twitch application. |
 | `CLIENT_SECRET` | Yes | Client secret of your Twitch application. |
-| `BOT_USERNAME` | Yes | Username of the bot account. Also used to detect AI mentions (`@BOT_USERNAME`). |
-| `BOT_ACCOUNT_ID` | Yes | Numeric Twitch user ID of the bot account. |
 | `LOGIN_REDIRECT_URI` | Yes | OAuth redirect URL registered in the Twitch application, e.g. `http://localhost:3339/callback`. |
 | `LOGIN_PORT` | Yes | Port of the local server that receives the OAuth redirect, e.g. `3339`. |
 | `ENCRYPTION_KEY` | Yes | Long random secret used to encrypt the stored OAuth tokens. If you change it, existing tokens can no longer be read and you must log in again. |
@@ -507,9 +505,9 @@ Request credentials, available only in the URL, headers, and body of [endpoint c
 | Variable | Value |
 | --- | --- |
 | `{TWITCH_USER_ACCESS_TOKEN}`, `{TWITCH_BOT_ACCESS_TOKEN}` | Broadcaster / bot OAuth token (secret). |
-| `{TWITCH_CLIENT_ID}` (also `TWITCH_USER_CLIENT_ID`, `TWITCH_BOT_CLIENT_ID`) | `CLIENT_ID`. |
-| `{TWITCH_BROADCASTER_ID}` (also `TWITCH_USER_ID`) | The broadcaster's Twitch ID. |
-| `{TWITCH_BOT_USER_ID}` | `BOT_ACCOUNT_ID`. |
+| `{TWITCH_APP_CLIENT_ID}` | `CLIENT_ID` of the Twitch application. |
+| `{TWITCH_BROADCASTER_ID}`, `{TWITCH_BROADCASTER_USERNAME}` | The broadcaster's Twitch ID and username, from the database. |
+| `{TWITCH_BOT_USER_ID}`, `{TWITCH_BOT_USERNAME}` | The bot's Twitch ID and username, from the database. |
 
 Secret variables can only be used in request headers, never in the URL, the body, or a chat response.
 
@@ -614,7 +612,7 @@ Example: a command that shows a random fact from a public API.
 Example with headers, body, and a subcommand (the default `!categoria` command):
 
 ```text
-!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_USER_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
 ```
 
 Invoking an endpoint command works like any other command: the first argument can be positional and the rest go as `name=value`. Comma-separated values become arrays:
@@ -764,7 +762,7 @@ A common pattern is a timer that picks a random message from a list:
 
 ## AI assistant
 
-When a chat message mentions the bot (`@BOT_USERNAME`), it is sent to the AI server configured with `AI_URL` and `AI_MODEL`:
+When a chat message mentions the bot (`@<bot username>`), it is sent to the AI server configured with `AI_URL` and `AI_MODEL`:
 
 ```text
 @your_bot what rank is the streamer?
@@ -908,7 +906,6 @@ All data is stored in `database.db` (SQLite). Tables and indexes are created at 
 erDiagram
     USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS : owns
     CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_ALIAS : exposed_as
-    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS_EXCLUSION : excludes
     CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_DEFAULT_VALUE : has_defaults
     CHAT_PERMISSION_ROLE ||--o{ CHAT_COMMAND_VALUE : required_by
     CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ROLE_ALIAS : named_by
@@ -921,11 +918,13 @@ erDiagram
     CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
     USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
     USER_ACCOUNT ||--o{ USER_VARIABLE : defines
+    BOT_USER ||--o| BOT_TOKENS : authenticates
 
     USER_ACCOUNT {
         int id PK
         string twitch_id UK
         string username UK
+        string twitch_username UK
     }
     CHAT_COMMAND_VALUE {
         int id PK
@@ -944,10 +943,6 @@ erDiagram
         string lookup_value PK
         string target_field PK
         string values_json
-    }
-    CHAT_COMMAND_ALIAS_EXCLUSION {
-        int user_id PK
-        string alias PK
     }
     CHAT_PERMISSION_ROLE {
         int id PK
@@ -1007,6 +1002,12 @@ erDiagram
         string name PK
         string value
         string iv
+    }
+    BOT_USER {
+        int id PK
+        string twitch_id UK
+        string username
+        string twitch_username
     }
     BOT_TOKENS {
         int id PK

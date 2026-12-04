@@ -13,11 +13,13 @@ type Auth = typeof import('../../../src/services/twitch/auth');
 type TokensDb = typeof import('../../../src/db/tokensdb');
 let auth: Auth;
 let tokensDb: TokensDb;
+let accounts: typeof import('../../../src/services/twitch/accounts');
 let loginPort: number;
 
 const VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate';
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const STREAMER = { user_id: '1001', login: 'Streamer' };
+const BOT = { user_id: '2002', login: 'botty' };
 
 type TokenRequest = Record<string, string>;
 const tokenRequests: TokenRequest[] = [];
@@ -45,11 +47,11 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   loginPort = await getFreePort();
   vi.stubEnv('LOGIN_PORT', String(loginPort));
-  vi.stubEnv('BROADCAST_ACCOUNT_ID', '');
   vi.stubEnv('ENVIRONMENT', 'local');
   await bootSchemaOnly();
   auth = await import('../../../src/services/twitch/auth');
   tokensDb = await import('../../../src/db/tokensdb');
+  accounts = await import('../../../src/services/twitch/accounts');
 });
 
 const completeLoginInBrowser = async (code: string) => {
@@ -60,17 +62,18 @@ const completeLoginInBrowser = async (code: string) => {
 
 describe('stored tokens', () => {
   it('returns valid bot tokens without asking Twitch for new ones', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'bot-a', refresh_token: 'bot-r' });
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'bot-a', refresh_token: 'bot-r' }, BOT);
     validTokens({ 'bot-a': { user_id: '2002', login: 'botty' } });
     await expect(auth.getBotTokens()).resolves.toEqual({ access_token: 'bot-a', refresh_token: 'bot-r' });
     expect(tokenRequests).toEqual([]);
+    expect(accounts.getBotAccount()).toEqual({ twitchId: '2002', twitchUsername: 'botty' });
   });
 
   it('returns valid broadcaster tokens and publishes the account id', async () => {
     await tokensDb.saveTokens('streamer', { access_token: 'user-a', refresh_token: 'user-r' }, { user_id: '1001', login: 'streamer' });
     validTokens({ 'user-a': STREAMER });
     await expect(auth.getBroadcastTokens()).resolves.toMatchObject({ access_token: 'user-a', refresh_token: 'user-r' });
-    expect(process.env.BROADCAST_ACCOUNT_ID).toBe('1001');
+    expect(accounts.getBroadcasterAccount()).toEqual({ twitchId: '1001', twitchUsername: 'streamer' });
   });
 
   it('rejects broadcaster tokens that belong to another account', async () => {
@@ -80,7 +83,7 @@ describe('stored tokens', () => {
   });
 
   it('treats an incomplete identity as an invalid token', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'bot-a', refresh_token: 'bot-r' });
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'bot-a', refresh_token: 'bot-r' }, BOT);
     validTokens({ 'bot-a': {}, 'bot-b': { user_id: '2002', login: 'botty' } });
     tokenEndpoint({ access_token: 'bot-b', refresh_token: 'bot-r2' });
     await expect(auth.getBotTokens()).resolves.toEqual({ access_token: 'bot-b', refresh_token: 'bot-r2' });
@@ -88,15 +91,18 @@ describe('stored tokens', () => {
 });
 
 describe('refresh', () => {
-  it('refreshes invalid bot tokens and stores the new ones', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' });
-    validTokens({});
+  it('refreshes invalid bot tokens and stores the new ones with the bot identity', async () => {
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' }, BOT);
+    validTokens({ new: { user_id: '2002', login: 'Botty_Renamed' } });
     tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
     await expect(auth.getBotTokens()).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
     expect(tokenRequests).toEqual([{
       client_id: 'test-client-id', client_secret: 'test-client-secret', grant_type: 'refresh_token', refresh_token: 'old-r',
     }]);
     await expect(tokensDb.loadTokens('BOT_USER')).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
+    const { getBotUser } = await import('../../../src/db/botUser');
+    await expect(getBotUser()).resolves.toEqual({ twitchId: '2002', username: 'botty_renamed', twitchUsername: 'botty_renamed' });
+    expect(accounts.getBotUsername()).toBe('botty_renamed');
   });
 
   it('validates refreshed broadcaster tokens before storing them', async () => {
@@ -105,7 +111,7 @@ describe('refresh', () => {
     tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
     await expect(auth.refreshBroadcastTokens('old-r')).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
     await expect(tokensDb.loadTokens('streamer')).resolves.toMatchObject({ access_token: 'new' });
-    expect(process.env.BROADCAST_ACCOUNT_ID).toBe('1001');
+    expect(accounts.getBroadcasterAccount()).toEqual({ twitchId: '1001', twitchUsername: 'streamer' });
   });
 
   it('refuses refreshed broadcaster tokens for another account or that cannot be validated', async () => {
@@ -113,17 +119,18 @@ describe('refresh', () => {
     validTokens({ new: { user_id: '9', login: 'otro' } });
     await expect(auth.refreshBroadcastTokens('r')).rejects.toThrow('The authorized Twitch account "otro" does not match "streamer".');
     validTokens({});
-    await expect(auth.refreshBroadcastTokens('r')).rejects.toThrow('The broadcaster access token could not be validated.');
+    await expect(auth.refreshBroadcastTokens('r')).rejects.toThrow('The access token for streamer could not be validated.');
     await expect(tokensDb.loadTokens('streamer')).resolves.toBeUndefined();
   });
 
   it('refreshes bot tokens on demand', async () => {
     tokenEndpoint({ access_token: 'n', refresh_token: 'nr' });
+    validTokens({ n: BOT });
     await expect(auth.refreshBotTokens('r')).resolves.toEqual({ access_token: 'n', refresh_token: 'nr' });
   });
 
   it('gives up without login when the refresh token expired and login must be avoided', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' });
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' }, BOT);
     validTokens({});
     tokenEndpoint({ error: 'invalid_grant', status: 400 });
     await expect(auth.getBotTokens({ avoidLogin: true })).resolves.toBeUndefined();
@@ -132,7 +139,7 @@ describe('refresh', () => {
   });
 
   it('rethrows other refresh errors', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' });
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' }, BOT);
     validTokens({});
     tokenEndpoint({ error: 'server_error', status: 500 });
     await expect(auth.getBotTokens()).rejects.toMatchObject({ response: { status: 500 } });
@@ -162,11 +169,11 @@ describe('login', () => {
     });
     expect(tokenRequests[0]).toMatchObject({ grant_type: 'authorization_code', code: 'the-code', redirect_uri: 'http://localhost/callback' });
     await expect(tokensDb.loadTokens('streamer')).resolves.toMatchObject({ access_token: 'fresh' });
-    expect(process.env.BROADCAST_ACCOUNT_ID).toBe('1001');
+    expect(accounts.getBroadcasterAccount()).toEqual({ twitchId: '1001', twitchUsername: 'streamer' });
   });
 
   it('logs in again when the stored refresh token expired', async () => {
-    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' });
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'old', refresh_token: 'old-r' }, BOT);
     validTokens({});
     let calls = 0;
     network.use(http.post(TOKEN_URL, () => {
@@ -175,6 +182,7 @@ describe('login', () => {
         ? HttpResponse.json({ error: 'invalid_grant' }, { status: 400 })
         : HttpResponse.json({ access_token: 'bot-new', refresh_token: 'bot-new-r' });
     }));
+    validTokens({ 'bot-new': BOT });
     const tokens = auth.getBotTokens();
     await completeLoginInBrowser('bot-code');
     await expect(tokens).resolves.toEqual({ access_token: 'bot-new', refresh_token: 'bot-new-r' });
@@ -196,6 +204,7 @@ describe('login', () => {
 
   it('ignores requests to the login server without a code', async () => {
     tokenEndpoint({ access_token: 'b', refresh_token: 'br' });
+    validTokens({ b: BOT });
     const tokens = auth.getBotTokens();
     await vi.waitFor(() => expect(system.openBrowser).toHaveBeenCalled());
     const controller = new AbortController();
@@ -215,6 +224,13 @@ describe('initializeBroadcastSession', () => {
     await tokensDb.saveTokens('streamer', { access_token: 'a', refresh_token: 'r' }, { user_id: '1001', login: 'streamer' });
     validTokens({ a: STREAMER });
     await expect(auth.initializeBroadcastSession()).resolves.toBeUndefined();
+  });
+
+  it('loads the bot session and keeps the bot account stored with its tokens', async () => {
+    await tokensDb.saveTokens('BOT_USER', { access_token: 'bot-a', refresh_token: 'bot-r' }, BOT);
+    validTokens({ 'bot-a': BOT });
+    await expect(auth.initializeBotSession()).resolves.toBeUndefined();
+    expect(accounts.getBotAccount()).toEqual({ twitchId: '2002', twitchUsername: 'botty' });
   });
 
   it('fails without a broadcaster username', async () => {

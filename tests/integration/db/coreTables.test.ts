@@ -13,6 +13,7 @@ describe('schema', () => {
     )).map(({ name }) => name);
     expect(tables).toEqual([
       'bot_tokens',
+      'bot_user',
       'chat_builtin_command_permission',
       'chat_channel_settings',
       'chat_command_alias',
@@ -32,10 +33,11 @@ describe('schema', () => {
   });
 
   it('can run again on an existing database without changing it', async () => {
-    await execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['1', 'someone']);
+    await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
     const { initializeDatabase } = await import('../../../src/db/schema');
     await initializeDatabase();
-    expect(await query('SELECT twitch_id, username FROM "user"')).toEqual([{ twitch_id: '1', username: 'someone' }]);
+    expect(await query('SELECT twitch_id, username, twitch_username FROM "user"'))
+      .toEqual([{ twitch_id: '1', username: 'someone', twitch_username: 'someone' }]);
   });
 
   it('rolls back and reports the error when a statement fails', async () => {
@@ -56,9 +58,13 @@ describe('schema', () => {
   });
 
   it('enforces the data rules with constraints', async () => {
-    await execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['1', 'someone']);
-    await expect(execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['2', 'SOMEONE']))
+    await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'SOMEONE', 'other']))
       .rejects.toThrow(/UNIQUE/);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'other', 'SOMEONE']))
+      .rejects.toThrow(/UNIQUE/);
+    await expect(execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['3', 'third']))
+      .rejects.toThrow(/NOT NULL/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['Bad Name', 'x']))
       .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 0, ?)', ['ok', 'x']))
@@ -70,7 +76,7 @@ describe('schema', () => {
   });
 
   it('deletes everything a user owns when the user is deleted', async () => {
-    await execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['1', 'someone']);
+    await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
     await execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['t', 'x']);
     await execute('INSERT INTO chat_list (user_id, name) VALUES (1, ?)', ['queue']);
     await execute('INSERT INTO chat_list_item (list_id, position, data_json) VALUES (1, 0, ?)', ['{}']);
@@ -84,7 +90,7 @@ describe('users', () => {
   it('creates a user with a normalized username and finds it by ID or username', async () => {
     const users = await import('../../../src/db/users');
     const user = await users.ensureUser(' 42 ', '@Some_One');
-    expect(user).toEqual({ id: expect.any(Number), twitchId: '42', username: 'some_one' });
+    expect(user).toEqual({ id: expect.any(Number), twitchId: '42', username: 'some_one', twitchUsername: 'some_one' });
     await expect(users.getUserByTwitchId('42')).resolves.toEqual(user);
     await expect(users.getUserByUsername('SOME_ONE')).resolves.toEqual(user);
     await expect(users.getUserByUsername('@some_one')).resolves.toEqual(user);
@@ -94,7 +100,7 @@ describe('users', () => {
     const users = await import('../../../src/db/users');
     const first = await users.ensureUser('42', 'old_name');
     const renamed = await users.ensureUser('42', 'new_name');
-    expect(renamed).toEqual({ ...first, username: 'new_name' });
+    expect(renamed).toEqual({ ...first, username: 'new_name', twitchUsername: 'new_name' });
     await expect(users.getUserByUsername('old_name')).resolves.toBeUndefined();
   });
 
@@ -108,15 +114,19 @@ describe('users', () => {
 });
 
 describe('tokens', () => {
-  it('stores bot tokens encrypted and replaces them on save', async () => {
+  it('stores bot tokens encrypted and replaces them on save, with the bot identity', async () => {
     const tokens = await import('../../../src/db/tokensdb');
-    await tokens.saveTokens('BOT_USER', { access_token: 'access-1', refresh_token: 'refresh-1' });
-    await tokens.saveTokens('BOT_USER', { access_token: 'access-2', refresh_token: 'refresh-2' });
+    await tokens.saveTokens('BOT_USER', { access_token: 'access-1', refresh_token: 'refresh-1' }, { user_id: '2002', login: 'botty' });
+    await tokens.saveTokens('BOT_USER', { access_token: 'access-2', refresh_token: 'refresh-2' }, { user_id: '2002', login: 'botty_new' });
 
     await expect(tokens.loadTokens('BOT_USER')).resolves.toEqual({ access_token: 'access-2', refresh_token: 'refresh-2' });
     const rows = await query<Record<string, string>>('SELECT * FROM bot_tokens');
     expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toMatch(/access-2|refresh-2/);
+    expect(await query('SELECT id, twitch_id, username, twitch_username FROM bot_user'))
+      .toEqual([{ id: 1, twitch_id: '2002', username: 'botty_new', twitch_username: 'botty_new' }]);
+    const { getBotUser } = await import('../../../src/db/botUser');
+    await expect(getBotUser()).resolves.toEqual({ twitchId: '2002', username: 'botty_new', twitchUsername: 'botty_new' });
   });
 
   it('stores user tokens with the Twitch identity, creating the user', async () => {
@@ -129,10 +139,12 @@ describe('tokens', () => {
     expect(JSON.stringify(await query('SELECT * FROM oauth_tokens'))).not.toContain('ua');
   });
 
-  it('requires the identity for user tokens', async () => {
+  it('requires the identity for bot and user tokens', async () => {
     const tokens = await import('../../../src/db/tokensdb');
     await expect(tokens.saveTokens('streamer', { access_token: 'a', refresh_token: 'r' }))
-      .rejects.toThrow('Twitch identity is required to store user OAuth tokens.');
+      .rejects.toThrow('Twitch identity is required to store OAuth tokens.');
+    await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }))
+      .rejects.toThrow('Twitch identity is required to store OAuth tokens.');
   });
 
   it('returns nothing for accounts without tokens', async () => {
@@ -147,7 +159,7 @@ describe('tokens', () => {
   it('deletes tokens per account and logs it', async () => {
     const tokens = await import('../../../src/db/tokensdb');
     const { default: logger } = await import('../../../src/utils/logger');
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' });
+    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'b', refresh_token: 's' }, { user_id: '1001', login: 'streamer' });
 
     await tokens.deleteTokens('streamer');
@@ -200,7 +212,7 @@ describe('user variables', () => {
     const variables = await import('../../../src/db/userVariables');
     const user = await users.ensureUser('1001', 'streamer');
     await expect(variables.setUserVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
-    await expect(variables.setUserVariable(user.id, 'TWITCH_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
+    await expect(variables.setUserVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
     await expect(variables.setUserVariable(user.id, 'OK', '   ')).rejects.toThrow('Variable values must contain');
   });
 });

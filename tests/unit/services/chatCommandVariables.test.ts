@@ -14,6 +14,7 @@ import {
   getChatCommandVariableDefinition,
   resolveChatCommandVariables,
 } from '../../../src/services/chatCommandVariables';
+import { setBotAccount, setBroadcasterAccount } from '../../../src/services/twitch/accounts';
 
 describe('findChatCommandVariableReferences', () => {
   it('returns built-in request variables and uppercase user variables, in order', () => {
@@ -27,7 +28,8 @@ describe('findChatCommandVariableReferences', () => {
   });
 
   it('delegates definitions to the configuration', () => {
-    expect(getChatCommandVariableDefinition('TWITCH_CLIENT_ID')?.key).toBe('CLIENT_ID');
+    expect(getChatCommandVariableDefinition('TWITCH_APP_CLIENT_ID')?.key).toBe('CLIENT_ID');
+    expect(getChatCommandVariableDefinition('TWITCH_BOT_USERNAME')).toMatchObject({ source: 'botAccount', accountField: 'twitchUsername' });
     expect(getChatCommandVariableDefinition('value')).toBeUndefined();
   });
 });
@@ -40,11 +42,11 @@ describe('assertDeclaredVariablesAreBraced', () => {
   it('rejects built-in variables written without braces', () => {
     expect(() => assertDeclaredVariablesAreBraced('Bearer TWITCH_USER_ACCESS_TOKEN'))
       .toThrow('Declared chat command variables must use braced placeholders.');
-    expect(() => assertDeclaredVariablesAreBraced('{TWITCH_CLIENT_ID')).toThrow();
+    expect(() => assertDeclaredVariablesAreBraced('{TWITCH_APP_CLIENT_ID')).toThrow();
   });
 
   it('does not confuse longer identifiers that contain a variable name', () => {
-    expect(() => assertDeclaredVariablesAreBraced('MY_TWITCH_CLIENT_ID_2 and TWITCH_CLIENT_IDS')).not.toThrow();
+    expect(() => assertDeclaredVariablesAreBraced('MY_TWITCH_APP_CLIENT_ID_2 and TWITCH_APP_CLIENT_IDS')).not.toThrow();
   });
 });
 
@@ -53,24 +55,30 @@ describe('resolveChatCommandVariables', () => {
     auth.getBotTokens.mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
     auth.getBroadcastTokens.mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
     userVariables.getUserVariableValue.mockResolvedValue('api-secret');
+    setBroadcasterAccount({ twitchId: '1001', twitchUsername: 'streamer' });
+    setBotAccount({ twitchId: '2002', twitchUsername: 'botty' });
   });
 
   it('resolves each source once, without starting a login', async () => {
     const values = await resolveChatCommandVariables([
       'TWITCH_BOT_ACCESS_TOKEN',
       'TWITCH_USER_ACCESS_TOKEN',
-      'TWITCH_CLIENT_ID',
+      'TWITCH_APP_CLIENT_ID',
       'TWITCH_BROADCASTER_ID',
+      'TWITCH_BROADCASTER_USERNAME',
       'TWITCH_BOT_USER_ID',
+      'TWITCH_BOT_USERNAME',
       'API_KEY',
       'API_KEY',
     ]);
     expect(values).toEqual({
       TWITCH_BOT_ACCESS_TOKEN: 'bot-token',
       TWITCH_USER_ACCESS_TOKEN: 'user-token',
-      TWITCH_CLIENT_ID: 'test-client-id',
+      TWITCH_APP_CLIENT_ID: 'test-client-id',
       TWITCH_BROADCASTER_ID: '1001',
+      TWITCH_BROADCASTER_USERNAME: 'streamer',
       TWITCH_BOT_USER_ID: '2002',
+      TWITCH_BOT_USERNAME: 'botty',
       API_KEY: 'api-secret',
     });
     expect(auth.getBotTokens).toHaveBeenCalledWith({ avoidLogin: true });
@@ -81,7 +89,7 @@ describe('resolveChatCommandVariables', () => {
 
   it('reads environment variables at call time', async () => {
     vi.stubEnv('CLIENT_ID', 'rotated-client');
-    expect(await resolveChatCommandVariables(['TWITCH_CLIENT_ID'])).toEqual({ TWITCH_CLIENT_ID: 'rotated-client' });
+    expect(await resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'])).toEqual({ TWITCH_APP_CLIENT_ID: 'rotated-client' });
   });
 
   it('fails when a name is not a request variable', async () => {
@@ -98,7 +106,10 @@ describe('resolveChatCommandVariables', () => {
     auth.getBotTokens.mockResolvedValue(undefined);
     await expect(resolveChatCommandVariables(['TWITCH_BOT_ACCESS_TOKEN']))
       .rejects.toThrow('Required chat command variable "{TWITCH_BOT_ACCESS_TOKEN}" is unavailable.');
-    vi.stubEnv('BOT_ACCOUNT_ID', '');
-    await expect(resolveChatCommandVariables(['TWITCH_BOT_USER_ID'])).rejects.toThrow(/unavailable/);
+  });
+
+  it('fails when the broadcaster account is not the one passed to the start command', async () => {
+    vi.stubEnv('BROADCAST_USERNAME', 'otherchannel');
+    await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID'])).rejects.toThrow(/unavailable/);
   });
 });

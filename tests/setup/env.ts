@@ -1,8 +1,5 @@
 export const TEST_ENV = {
   BROADCAST_USERNAME: 'streamer',
-  BROADCAST_ACCOUNT_ID: '1001',
-  BOT_USERNAME: 'botty',
-  BOT_ACCOUNT_ID: '2002',
   CLIENT_ID: 'test-client-id',
   CLIENT_SECRET: 'test-client-secret',
   ENCRYPTION_KEY: 'test-encryption-key',

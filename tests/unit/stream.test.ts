@@ -25,6 +25,8 @@ beforeEach(async () => {
   auth.getBotTokens.mockReset().mockResolvedValue({ access_token: 'bot', refresh_token: 'r' });
   vi.mocked(logger.error).mockClear();
   ({ default: Stream } = await import('../../src/Stream'));
+  const { setBroadcasterAccount } = await import('../../src/services/twitch/accounts');
+  setBroadcasterAccount({ twitchId: '1001', twitchUsername: 'streamer' });
 });
 
 describe('Stream', () => {
@@ -59,7 +61,7 @@ describe('Stream', () => {
     await expect(Stream.shared.fetchStreamOnline()).rejects.toThrow('Error validating stream status');
     expect(logger.error).toHaveBeenCalledWith('Error validating stream status');
 
-    vi.stubEnv('BROADCAST_ACCOUNT_ID', ' ');
+    vi.stubEnv('BROADCAST_USERNAME', 'otherchannel');
     await expect(Stream.shared.fetchStreamOnline()).rejects.toThrow('Error validating stream status');
   });
 

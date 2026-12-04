@@ -5,6 +5,7 @@ import {
   getRequestVariableDefinition,
 } from '../configuration/chatCommandVariables';
 import { getUserVariableValue } from '../db/userVariables';
+import { getBotAccount, getBroadcasterAccount, type TwitchAccount } from './twitch/accounts';
 
 export const getChatCommandVariableDefinition = (
   name: string,
@@ -35,6 +36,14 @@ export const assertDeclaredVariablesAreBraced = (source: string): void => {
   }
 };
 
+const readAccountField = (
+  account: TwitchAccount | undefined,
+  definition: RequestVariableDefinition,
+): string | undefined => {
+  if (!definition.accountField) throw new Error('Account-backed chat command variables require an account field.');
+  return account?.[definition.accountField];
+};
+
 const resolveVariableValue = async (
   definition: RequestVariableDefinition,
 ): Promise<string | undefined> => {
@@ -46,8 +55,12 @@ const resolveVariableValue = async (
     return (await getBotTokens({ avoidLogin: true }))?.access_token;
   case 'userAccessToken':
     return (await getBroadcastTokens({ avoidLogin: true }))?.access_token;
+  case 'broadcasterAccount':
+    return readAccountField(getBroadcasterAccount(), definition);
+  case 'botAccount':
+    return readAccountField(getBotAccount(), definition);
   case 'userVariable':
-    return getUserVariableValue(process.env.BROADCAST_ACCOUNT_ID || '', definition.name);
+    return getUserVariableValue(getBroadcasterAccount()?.twitchId || '', definition.name);
   }
 };
 

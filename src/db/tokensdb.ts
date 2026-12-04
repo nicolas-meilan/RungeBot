@@ -2,6 +2,7 @@ import logger from '../utils/logger';
 import { createEncryptionIv, decrypt, encrypt } from '../utils/encryption';
 import db from './index';
 import { ensureUser, getUserByUsername } from './users';
+import { saveBotUser } from './botUser';
 
 const BOT_ACCOUNT = 'BOT_USER';
 
@@ -86,8 +87,10 @@ export const saveTokens = async (
   tokens: Tokens,
   identity?: TwitchIdentity,
 ): Promise<void> => {
+  if (!identity) throw new Error('Twitch identity is required to store OAuth tokens.');
   const encrypted = encryptTokens(tokens);
   if (account === BOT_ACCOUNT) {
+    await saveBotUser(identity.user_id, identity.login);
     await run(`
       INSERT INTO bot_tokens (
         id, access_token, refresh_token, iv_access_token, iv_refresh_token
@@ -101,7 +104,6 @@ export const saveTokens = async (
     return;
   }
 
-  if (!identity) throw new Error('Twitch identity is required to store user OAuth tokens.');
   const user = await ensureUser(identity.user_id, identity.login);
   await run(`
     INSERT INTO oauth_tokens (

@@ -4,6 +4,7 @@ import { BASE_AUTH_URL } from '../../configuration/constants';
 import { openBrowser } from '../../utils/system';
 import { loadTokens, saveTokens, type Tokens, type TwitchIdentity } from '../../db/tokensdb';
 import logger from '../../utils/logger';
+import { getBroadcasterAccount, getBotAccount, setBotAccount, setBroadcasterAccount } from './accounts';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME?.trim().toLowerCase() || '';
 
@@ -95,19 +96,26 @@ const validateAccessToken = async (accessToken: string): Promise<TwitchIdentity 
   }
 };
 
-const saveValidatedTokens = async (type: LoginType, tokens: Tokens): Promise<TwitchIdentity | undefined> => {
+/** Stores the tokens with the account they belong to, and keeps that account for the running bot. */
+const storeTokens = async (type: LoginType, tokens: Tokens, identity: TwitchIdentity): Promise<void> => {
+  const account = { twitchId: identity.user_id, twitchUsername: identity.login };
   if (type === LoginType.BotUser) {
-    await saveTokens(type, tokens);
-    return undefined;
+    await saveTokens(type, tokens, identity);
+    setBotAccount(account);
+    return;
   }
 
-  const identity = await validateAccessToken(tokens.access_token);
-  if (!identity) throw new Error('The broadcaster access token could not be validated.');
   if (identity.login !== type.toLowerCase()) {
     throw new Error(`The authorized Twitch account "${identity.login}" does not match "${type}".`);
   }
   await saveTokens(type, tokens, identity);
-  process.env.BROADCAST_ACCOUNT_ID = identity.user_id;
+  setBroadcasterAccount(account);
+};
+
+const saveValidatedTokens = async (type: LoginType, tokens: Tokens): Promise<TwitchIdentity> => {
+  const identity = await validateAccessToken(tokens.access_token);
+  if (!identity) throw new Error(`The access token for ${type} could not be validated.`);
+  await storeTokens(type, tokens, identity);
   return identity;
 };
 
@@ -154,13 +162,10 @@ const getTokens = async (
     logger.info(`Tokens loaded for ${type}.`);
     const identity = await validateAccessToken(tokens.access_token);
     if (identity) {
-      if (type !== LoginType.BotUser) {
-        if (identity.login !== type.toLowerCase()) {
-          throw new Error(`The token belongs to "${identity.login}", not "${type}".`);
-        }
-        await saveTokens(type, tokens, identity);
-        process.env.BROADCAST_ACCOUNT_ID = identity.user_id;
+      if (type !== LoginType.BotUser && identity.login !== type.toLowerCase()) {
+        throw new Error(`The token belongs to "${identity.login}", not "${type}".`);
       }
+      await storeTokens(type, tokens, identity);
       return tokens;
     }
 
@@ -190,7 +195,13 @@ export const getBroadcastTokens = (params?: { avoidLogin: boolean }) => getToken
 export const initializeBroadcastSession = async (): Promise<void> => {
   if (!BROADCAST_USERNAME) throw new Error('Pass the Twitch username to the start command.');
   await getBroadcastTokens();
-  if (!process.env.BROADCAST_ACCOUNT_ID) {
+  if (!getBroadcasterAccount()) {
     throw new Error(`Could not resolve the Twitch account ID for "${BROADCAST_USERNAME}".`);
   }
+};
+
+/** Loads (or asks to log in) the bot account, storing its Twitch ID and username. */
+export const initializeBotSession = async (): Promise<void> => {
+  await getBotTokens();
+  if (!getBotAccount()) throw new Error('Could not resolve the Twitch account of the bot.');
 };

@@ -115,8 +115,13 @@ describe('chat command variables configuration', () => {
       authorizationScheme: 'Bearer',
     });
     expect(getRequestVariableDefinition('TWITCH_BROADCASTER_ID')).toMatchObject({
-      source: 'environment',
-      key: 'BROADCAST_ACCOUNT_ID',
+      source: 'broadcasterAccount',
+      accountField: 'twitchId',
+      sensitive: false,
+    });
+    expect(getRequestVariableDefinition('TWITCH_BOT_USERNAME')).toMatchObject({
+      source: 'botAccount',
+      accountField: 'twitchUsername',
       sensitive: false,
     });
   });
@@ -133,7 +138,7 @@ describe('chat command variables configuration', () => {
     expect(isUserVariableName('2KEY')).toBe(false);
     expect(isUserVariableName('_KEY')).toBe(false);
     expect(isUserVariableName('VALUE')).toBe(false);
-    expect(isUserVariableName('TWITCH_CLIENT_ID')).toBe(false);
+    expect(isUserVariableName('TWITCH_APP_CLIENT_ID')).toBe(false);
   });
 
   it('normalizes user variable names to uppercase with underscores', () => {
@@ -149,7 +154,7 @@ describe('chat command variables configuration', () => {
   );
 
   it('rejects names of built-in variables', () => {
-    expect(() => normalizeUserVariableName('twitch_client_id')).toThrow('TWITCH_CLIENT_ID is a built-in variable.');
+    expect(() => normalizeUserVariableName('twitch_app_client_id')).toThrow('TWITCH_APP_CLIENT_ID is a built-in variable.');
     expect(() => normalizeUserVariableName('value')).toThrow('VALUE is a built-in variable.');
   });
 

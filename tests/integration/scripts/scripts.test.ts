@@ -175,8 +175,11 @@ describe('export and import scripts', () => {
 
   it('logs a new user in to resolve its account id before importing', async () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'data.json'), JSON.stringify({ commands: [], events: [], timers: [], lists: [] }));
-    const initializeBroadcastSession = vi.fn(async () => { process.env.BROADCAST_ACCOUNT_ID = '7777'; });
-    vi.stubEnv('BROADCAST_ACCOUNT_ID', '');
+    // The real login stores the user from the identity Twitch returns for the token.
+    const initializeBroadcastSession = vi.fn(async () => {
+      const { ensureUser } = await import('../../../src/db/users');
+      await ensureUser('7777', 'nuevocanal');
+    });
     vi.doMock('../../../src/services/twitch/auth', () => ({ initializeBroadcastSession }));
     try {
       const result = await runScript('importData', ['NuevoCanal', 'data.json']);
@@ -221,7 +224,7 @@ describe('export and import scripts', () => {
 describe('deleteUserTokens script', () => {
   it('deletes the bot tokens and the broadcaster tokens', async () => {
     const tokens = await import('../../../src/db/tokensdb');
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' });
+    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
     vi.stubEnv('BROADCAST_USERNAME', '');
     const result = await runScript('deleteUserTokens', ['@Streamer']);
@@ -231,7 +234,7 @@ describe('deleteUserTokens script', () => {
 
   it('leaves the database empty of tokens', async () => {
     const tokens = await import('../../../src/db/tokensdb');
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' });
+    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
     await runScript('deleteUserTokens', ['streamer']);
     expect(await query('SELECT * FROM bot_tokens')).toEqual([]);

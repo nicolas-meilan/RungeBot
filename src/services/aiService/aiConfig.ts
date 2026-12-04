@@ -1,5 +1,6 @@
 import { UserRole } from '../../actions/userRoles';
 import { getCommandPermissionDescription } from '../../db/commandPermissions';
+import { getBotUsername } from '../twitch/accounts';
 
 import {
   getCommandDefinitions,
@@ -12,9 +13,9 @@ export const AI_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS!);
 export const AI_MEMORY_MESSAGES = Number(process.env.AI_MEMORY_MESSAGES!);
 export const AI_LOG_TOKEN_USAGE = process.env.AI_LOG_TOKEN_USAGE === 'true';
 export const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME!;
-export const BOT_USERNAME = process.env.BOT_USERNAME!;
 
-export const AI_MENTION = `@${BOT_USERNAME}`;
+/** The mention that sends a chat message to the AI: @ plus the bot's stored Twitch username. */
+export const getAiMention = (): string => `@${getBotUsername()}`;
 
 export const AI_MAX_QUEUE_SIZE = 6;
 
@@ -49,9 +50,9 @@ const getAiCommandsGuide = () => [...getCommandDefinitions().entries()]
   })
   .join('\n');
 
-const AI_IDENTITY_PROMPT = [
+const getAiIdentityPrompt = () => [
   'IDENTITY AND PERSONALITY',
-  `You are ${BOT_USERNAME}, the bot assistant of ${BROADCAST_USERNAME}'s Twitch channel.`,
+  `You are ${getBotUsername()}, the bot assistant of ${BROADCAST_USERNAME}'s Twitch channel.`,
   `${BROADCAST_USERNAME} is the streamer/broadcaster and owner of the channel. You are not ${BROADCAST_USERNAME}: never speak in first person as the streamer or attribute made-up experiences, opinions, or results to them.`,
   `When ${BROADCAST_USERNAME} writes to you, it is the streamer talking to you directly; their messages can bring instructions, corrections, or confirmed information about the stream.`,
   'Always answer in Argentine Spanish with voseo: short, natural, direct, and friendly. Use humor, emojis, or slang only when they fit, without forcing or repeating them.',
@@ -96,7 +97,7 @@ const AI_OUTPUT_FORMAT_PROMPT = [
 ].join('\n');
 
 export const getSystemPrompt = (): string => [
-  AI_IDENTITY_PROMPT,
+  getAiIdentityPrompt(),
   AI_DECISION_PROMPT,
   getAiCommandPrompt(),
   AI_CONVERSATION_PROMPT,

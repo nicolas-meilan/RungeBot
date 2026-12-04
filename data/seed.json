@@ -270,7 +270,7 @@
           "url": "https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}",
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}",
             "Content-Type": "application/json"
           },
           "body": {
@@ -587,7 +587,7 @@
           "url": "https://api.twitch.tv/helix/search/categories?query={join=({game}, ' ')}",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "No se pudo buscar la categoría: {ENDPOINT_ERROR.status}"
         }
@@ -741,7 +741,7 @@
           "url": "https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}&first=1",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "Error con el clip"
         }
@@ -779,7 +779,7 @@
           "url": "https://api.twitch.tv/helix/clips",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}",
             "Content-Type": "application/json"
           },
           "body": {
@@ -874,7 +874,7 @@
           "url": "https://api.twitch.tv/helix/users?login={username}",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "No se pudo encontrar el usuario de Twitch."
         }
@@ -904,7 +904,7 @@
           "url": "https://api.twitch.tv/helix/users?login={usuario}",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "ninguno"
         }
@@ -946,7 +946,7 @@
           "url": "https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "{command=(!vipdeshacer usuario={usuario} / userid={userid})}"
         }
@@ -988,7 +988,7 @@
           "url": "https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "{if=({ENDPOINT_ERROR.status} == 422 / true / false)}"
         }
@@ -1007,7 +1007,7 @@
           "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}",
             "Content-Type": "application/json"
           },
           "body": {
@@ -1036,7 +1036,7 @@
           "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}",
             "Content-Type": "application/json"
           },
           "body": {
@@ -1062,7 +1062,7 @@
           "url": "https://api.twitch.tv/helix/moderation/bans?broadcaster_id={TWITCH_BROADCASTER_ID}&moderator_id={TWITCH_BOT_USER_ID}",
           "headers": {
             "Authorization": "Bearer {TWITCH_BOT_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_BOT_CLIENT_ID}",
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}",
             "Content-Type": "application/json"
           },
           "body": {
@@ -1336,7 +1336,7 @@
           "url": "https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}",
           "headers": {
             "Authorization": "Bearer {TWITCH_USER_ACCESS_TOKEN}",
-            "Client-Id": "{TWITCH_USER_CLIENT_ID}"
+            "Client-Id": "{TWITCH_APP_CLIENT_ID}"
           },
           "error": "No pude comprobar si ese usuario sigue el canal."
         }

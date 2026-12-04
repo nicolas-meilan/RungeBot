@@ -19,12 +19,11 @@ describe('runtime initialization', () => {
     expect(commands.getConfiguredChatCommandOwnerTwitchId()).toBe(OWNER_ID);
   });
 
-  it('requires the broadcaster account to be configured', () => {
-    vi.stubEnv('BROADCAST_ACCOUNT_ID', '  ');
-    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('BROADCAST_ACCOUNT_ID and BROADCAST_USERNAME must be configured');
-    vi.stubEnv('BROADCAST_ACCOUNT_ID', OWNER_ID);
+  it('requires the stored account of the broadcaster passed to the start command', () => {
+    vi.stubEnv('BROADCAST_USERNAME', 'otherchannel');
+    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('The broadcaster account is not registered.');
     vi.stubEnv('BROADCAST_USERNAME', 'not valid');
-    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('must be configured');
+    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('The broadcaster account is not registered.');
   });
 
   it('is shared: calling it again does not run it twice', async () => {

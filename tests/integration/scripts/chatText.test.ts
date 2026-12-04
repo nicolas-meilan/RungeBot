@@ -94,10 +94,10 @@ describe('chat-text script', () => {
     expect(tmi.clients).toHaveLength(0);
   });
 
-  it('requires the bot username', async () => {
-    vi.stubEnv('BOT_USERNAME', '');
+  it('requires the stored bot account', async () => {
+    getTestDatabase().run('DELETE FROM bot_user');
     await run('streamer', 'hola');
-    expect(failure()).toBe('BOT_USERNAME must be configured.');
+    expect(failure()).toBe('Bot credentials are unavailable. Authorize the bot before using chat-text.');
   });
 
   it('requires authorized bot credentials', async () => {

@@ -20,7 +20,7 @@ const importData = async () => {
   try {
     const { initializeDatabase } = await import('../db/schema');
     const { initializeChatCommandPermissions } = await import('../db/chatCommands');
-    const { ensureUser, getUserByUsername } = await import('../db/users');
+    const { getUserByUsername } = await import('../db/users');
     const { importUserData, parseExportedData } = await import('../db/dataTransfer');
     await initializeDatabase();
     await initializeChatCommandPermissions();
@@ -32,7 +32,8 @@ const importData = async () => {
       // A new user needs a Twitch login to resolve the account ID.
       const { initializeBroadcastSession } = await import('../services/twitch/auth');
       await initializeBroadcastSession();
-      user = await ensureUser(process.env.BROADCAST_ACCOUNT_ID || '', username);
+      user = await getUserByUsername(username);
+      if (!user) throw new Error(`Could not resolve the Twitch account of "${username}".`);
     }
 
     const summary = await importUserData(user.id, data, force);

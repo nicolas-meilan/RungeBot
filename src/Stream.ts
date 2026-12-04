@@ -2,6 +2,7 @@ import axios from 'axios';
 import logger from './utils/logger';
 import { BASE_URL } from './configuration/constants';
 import { getBroadcastTokens, getBotTokens } from './services/twitch/auth';
+import { getBroadcasterAccount } from './services/twitch/accounts';
 
 const CLIENT_ID = process.env.CLIENT_ID || '';
 
@@ -20,7 +21,7 @@ class Stream {
     logger.info('Validating stream status...');
 
     try {
-      const broadcasterAccountId = process.env.BROADCAST_ACCOUNT_ID?.trim();
+      const broadcasterAccountId = getBroadcasterAccount()?.twitchId;
       if (!broadcasterAccountId) throw new Error('The broadcaster account ID is unavailable.');
       const response = await axios.get<{
         data: { started_at: string }[];

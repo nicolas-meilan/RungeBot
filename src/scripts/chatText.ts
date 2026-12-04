@@ -6,8 +6,6 @@ import db from '../db';
 import { initializeDatabase } from '../db/schema';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
-const BOT_USERNAME = process.env.BOT_USERNAME || '';
-
 const sendChatText = async () => {
   try {
     const username = normalizeTwitchUsername(process.argv[2] || '');
@@ -18,22 +16,20 @@ const sendChatText = async () => {
     if (!message) {
       throw new Error('Provide the message to send, for example: yarn run chat-text rungekutta93 "hello".');
     }
-    if (!BOT_USERNAME) {
-      throw new Error('BOT_USERNAME must be configured.');
-    }
-
     process.env.BROADCAST_USERNAME = username;
     await initializeDatabase();
 
     const { getBotTokens } = await import('../services/twitch/auth');
+    const { getBotUser } = await import('../db/botUser');
     const tokens = await getBotTokens({ avoidLogin: true });
-    if (!tokens) {
+    const botUsername = (await getBotUser())?.twitchUsername;
+    if (!tokens || !botUsername) {
       throw new Error('Bot credentials are unavailable. Authorize the bot before using chat-text.');
     }
 
     const chat = new tmi.Client({
       identity: {
-        username: BOT_USERNAME,
+        username: botUsername,
         password: `oauth:${tokens.access_token}`,
       },
       channels: [username],

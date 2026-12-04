@@ -41,6 +41,7 @@ const app = vi.hoisted(() => ({
   initializeChatCommandPermissions: vi.fn(),
   initializeDatabase: vi.fn(),
   initializeBroadcastSession: vi.fn(),
+  initializeBotSession: vi.fn(),
   streamInitialize: vi.fn(),
   startObsViewsServer: vi.fn(),
   startBot: vi.fn(),
@@ -57,7 +58,11 @@ beforeEach(() => {
 });
 
 describe('bot', () => {
-  const loadBot = async () => (await import('../../src/bot')).default;
+  const loadBot = async () => {
+    const { setBotAccount } = await import('../../src/services/twitch/accounts');
+    setBotAccount({ twitchId: '2002', twitchUsername: 'botty' });
+    return (await import('../../src/bot')).default;
+  };
 
   it('connects the chat, then starts the timers, the list expiration, and the Twitch events', async () => {
     const startBot = await loadBot();
@@ -152,7 +157,10 @@ describe('start', () => {
   beforeEach(() => {
     vi.doMock('../../src/db/schema', () => ({ initializeDatabase: app.initializeDatabase }));
     vi.doMock('../../src/db/chatCommands', () => ({ initializeChatCommandPermissions: app.initializeChatCommandPermissions }));
-    vi.doMock('../../src/services/twitch/auth', () => ({ initializeBroadcastSession: app.initializeBroadcastSession }));
+    vi.doMock('../../src/services/twitch/auth', () => ({
+      initializeBroadcastSession: app.initializeBroadcastSession,
+      initializeBotSession: app.initializeBotSession,
+    }));
     vi.doMock('../../src/index', () => {
       app.indexLoaded();
       return {};
@@ -175,13 +183,17 @@ describe('start', () => {
   };
 
   it('sets the broadcaster from the command line and starts everything in order', async () => {
-    vi.stubEnv('BROADCAST_ACCOUNT_ID', 'stale');
     vi.stubEnv('BROADCAST_USERNAME', '');
     await runStart('@StreamerX');
     await vi.waitFor(() => expect(app.indexLoaded).toHaveBeenCalled());
     expect(process.env.BROADCAST_USERNAME).toBe('streamerx');
-    expect(process.env.BROADCAST_ACCOUNT_ID).toBeUndefined();
-    const order = [app.initializeDatabase, app.initializeChatCommandPermissions, app.initializeBroadcastSession, app.indexLoaded]
+    const order = [
+      app.initializeDatabase,
+      app.initializeChatCommandPermissions,
+      app.initializeBroadcastSession,
+      app.initializeBotSession,
+      app.indexLoaded,
+    ]
       .map((mock) => mock.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
   });
