@@ -86,7 +86,7 @@ describe('Twitch EventSub connection', () => {
   it('does nothing without broadcaster tokens', async () => {
     auth.getBroadcastTokens.mockResolvedValue(undefined);
     await connectToEvents(channel);
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith({ avoidLogin: true });
+    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos, { avoidLogin: true });
     expect(sockets).toHaveLength(0);
   });
 

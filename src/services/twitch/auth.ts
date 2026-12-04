@@ -2,10 +2,9 @@ import axios, { AxiosError } from 'axios';
 import http from 'http';
 import { BASE_AUTH_URL } from '../../configuration/constants';
 import { openBrowser } from '../../utils/system';
-import { loadTokens, saveTokens, type Tokens, type TwitchIdentity } from '../../db/tokensdb';
+import type { Tokens, TwitchIdentity } from '../../db/tokensdb';
+import type { Repositories } from '../../db/repositories';
 import logger from '../../utils/logger';
-import { getUserByUsername } from '../../db/users';
-import { getChannelBot } from '../../db/channels';
 import { getBroadcasterUsername } from '../../config/activeChannel';
 import { getAppConfig } from '../../config/appConfig';
 
@@ -103,21 +102,21 @@ const validateAccessToken = async (accessToken: string): Promise<TwitchIdentity 
 };
 
 /** Stores the tokens with the account they belong to. */
-const storeTokens = async (type: LoginType, tokens: Tokens, identity: TwitchIdentity): Promise<void> => {
+const storeTokens = async (repos: Repositories, type: LoginType, tokens: Tokens, identity: TwitchIdentity): Promise<void> => {
   if (type !== LoginType.BotUser && identity.login !== type.toLowerCase()) {
     throw new Error(`The authorized Twitch account "${identity.login}" does not match "${type}".`);
   }
-  await saveTokens(type, tokens, identity);
+  await repos.tokens.saveTokens(type, tokens, identity);
 };
 
-const saveValidatedTokens = async (type: LoginType, tokens: Tokens): Promise<TwitchIdentity> => {
+const saveValidatedTokens = async (repos: Repositories, type: LoginType, tokens: Tokens): Promise<TwitchIdentity> => {
   const identity = await validateAccessToken(tokens.access_token);
   if (!identity) throw new Error(`The access token for ${type} could not be validated.`);
-  await storeTokens(type, tokens, identity);
+  await storeTokens(repos, type, tokens, identity);
   return identity;
 };
 
-const refreshTokens = async (refreshToken: string, type: LoginType) => {
+const refreshTokens = async (repos: Repositories, refreshToken: string, type: LoginType) => {
   try {
     logger.info(`Refreshing tokens for ${type}...`);
     const { clientId, clientSecret } = getAppConfig().twitch;
@@ -133,7 +132,7 @@ const refreshTokens = async (refreshToken: string, type: LoginType) => {
       access_token: response.data.access_token,
       refresh_token: response.data.refresh_token,
     };
-    await saveValidatedTokens(type, newTokens);
+    await saveValidatedTokens(repos, type, newTokens);
     logger.info(`Tokens refreshed successfully for ${type}.`);
     return newTokens;
   } catch (error) {
@@ -142,20 +141,21 @@ const refreshTokens = async (refreshToken: string, type: LoginType) => {
   }
 };
 
-const login = async (type: LoginType) => {
+const login = async (repos: Repositories, type: LoginType) => {
   dispatchLogin(type);
   const code = await obtainLoginCodeFromRedirect();
   const tokens = await fetchTokens(code, type);
-  await saveValidatedTokens(type, tokens);
+  await saveValidatedTokens(repos, type, tokens);
   return tokens;
 };
 
 const getTokens = async (
+  repos: Repositories,
   type: LoginType,
   { avoidLogin }: { avoidLogin: boolean } = { avoidLogin: false },
 ) => {
   if (!type) throw new Error('A broadcaster username is required to load user tokens.');
-  const tokens = await loadTokens(type);
+  const tokens = await repos.tokens.loadTokens(type);
 
   if (tokens) {
     logger.info(`Tokens loaded for ${type}.`);
@@ -164,44 +164,48 @@ const getTokens = async (
       if (type !== LoginType.BotUser && identity.login !== type.toLowerCase()) {
         throw new Error(`The token belongs to "${identity.login}", not "${type}".`);
       }
-      await storeTokens(type, tokens, identity);
+      await storeTokens(repos, type, tokens, identity);
       return tokens;
     }
 
     try {
-      return await refreshTokens(tokens.refresh_token, type);
+      return await refreshTokens(repos, tokens.refresh_token, type);
     } catch (error) {
       logger.info(`Unable to refresh tokens for ${type}.`);
       const axiosError = error as AxiosError<{ error: string }>;
       if (axiosError.response?.data?.error === 'invalid_grant') {
         logger.info(`Tokens expired for ${type}.`);
         if (avoidLogin) return undefined;
-        return login(type);
+        return login(repos, type);
       }
       throw error;
     }
   }
 
   if (avoidLogin) return undefined;
-  return login(type);
+  return login(repos, type);
 };
 
-export const refreshBotTokens = (refreshToken: string) => refreshTokens(refreshToken, LoginType.BotUser);
-export const refreshBroadcastTokens = (refreshToken: string) => refreshTokens(refreshToken, LoginType.BroadcastUser);
-export const getBotTokens = (params?: { avoidLogin: boolean }) => getTokens(LoginType.BotUser, params);
-export const getBroadcastTokens = (params?: { avoidLogin: boolean }) => getTokens(LoginType.BroadcastUser, params);
+export const refreshBotTokens = (repos: Repositories, refreshToken: string) => refreshTokens(repos, refreshToken, LoginType.BotUser);
+export const refreshBroadcastTokens = (repos: Repositories, refreshToken: string) => (
+  refreshTokens(repos, refreshToken, LoginType.BroadcastUser)
+);
+export const getBotTokens = (repos: Repositories, params?: { avoidLogin: boolean }) => getTokens(repos, LoginType.BotUser, params);
+export const getBroadcastTokens = (repos: Repositories, params?: { avoidLogin: boolean }) => (
+  getTokens(repos, LoginType.BroadcastUser, params)
+);
 
-export const initializeBroadcastSession = async (): Promise<void> => {
+export const initializeBroadcastSession = async (repos: Repositories): Promise<void> => {
   const broadcaster = getBroadcasterUsername();
   if (!broadcaster) throw new Error('Pass the Twitch username to the start command.');
-  await getBroadcastTokens();
-  if (!await getUserByUsername(broadcaster)) {
+  await getBroadcastTokens(repos);
+  if (!await repos.users.getUserByUsername(broadcaster)) {
     throw new Error(`Could not resolve the Twitch account ID for "${broadcaster}".`);
   }
 };
 
 /** Loads (or asks to log in) the bot account and assigns it to the broadcaster's channel. */
-export const initializeBotSession = async (): Promise<void> => {
-  await getBotTokens();
-  if (!await getChannelBot(getBroadcasterUsername())) throw new Error('Could not resolve the Twitch account of the bot.');
+export const initializeBotSession = async (repos: Repositories): Promise<void> => {
+  await getBotTokens(repos);
+  if (!await repos.channels.getChannelBot(getBroadcasterUsername())) throw new Error('Could not resolve the Twitch account of the bot.');
 };

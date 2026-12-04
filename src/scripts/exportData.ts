@@ -1,12 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import db from '../db';
-import { closeDatabase, DEFAULT_BACKUP_DIRECTORY, resolveUserPath } from './dataTransferScript';
+import { openDatabase } from '../db';
+import { DEFAULT_BACKUP_DIRECTORY, resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { initializeDatabase } from '../db/schema';
-import { initializeChatCommandPermissions } from '../db/chatCommands';
-import { getUserByUsername } from '../db/users';
-import { exportUserData } from '../db/dataTransfer';
+import { createRepositories } from '../db/repositories';
 
 const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
 
@@ -18,18 +16,20 @@ const exportData = async () => {
     ? resolveUserPath(fileArgument)
     : path.join(DEFAULT_BACKUP_DIRECTORY, `${username}.json`);
 
+  const db = await openDatabase();
   try {
-    await initializeDatabase();
-    await initializeChatCommandPermissions();
-    const user = await getUserByUsername(username);
+    await initializeDatabase(db);
+    const repos = createRepositories(db);
+    await repos.chatCommands.initializeChatCommandPermissions();
+    const user = await repos.users.getUserByUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database.`);
 
-    const data = await exportUserData(user.id);
+    const data = await repos.dataTransfer.exportUserData(user.id);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`);
     console.log(`Exported ${data.commands.length} commands, ${data.events.length} events, ${data.timers.length} timers, and ${data.lists.length} lists to ${filePath}.`);
   } finally {
-    await closeDatabase(db);
+    await db.close();
   }
 };
 

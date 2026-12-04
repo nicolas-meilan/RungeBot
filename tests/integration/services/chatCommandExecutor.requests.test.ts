@@ -1,9 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts } from '../../helpers/app';
+import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
 
-// The channel whose accounts and user variables fill the request variables.
-const channel = createTestChannel();
 import { useMockNetwork } from '../../helpers/network';
 
 vi.mock('../../../src/services/twitch/auth', () => ({
@@ -15,15 +13,18 @@ const network = useMockNetwork();
 
 type Executor = typeof import('../../../src/services/chatCommandExecutor');
 let executor: Executor;
+// The channel whose accounts and user variables fill the request variables.
+let channel: ReturnType<typeof createTestChannel>;
 
 beforeEach(async () => {
   await bootSchemaOnly();
   await seedTwitchAccounts();
-  const { getUserByTwitchId } = await import('../../../src/db/users');
-  const { setUserVariable } = await import('../../../src/db/userVariables');
+  const { getUserByTwitchId } = getBootedRepos().users;
+  const { setUserVariable } = getBootedRepos().userVariables;
   const owner = (await getUserByTwitchId(OWNER_ID))!;
   await setUserVariable(owner.id, 'api key', 'secret-api-key');
   executor = await import('../../../src/services/chatCommandExecutor');
+  channel = createTestChannel();
 });
 
 describe('GET requests', () => {

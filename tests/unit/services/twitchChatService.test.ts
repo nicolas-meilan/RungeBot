@@ -69,12 +69,13 @@ beforeEach(async () => {
   ({ default: TwitchChatService } = await import('../../../src/services/twitch/TwitchChatService'));
 });
 
-const initialize = () => TwitchChatService.initialize('botty', 'streamer', onNewMessage);
+const repos = {} as import('../../../src/db/repositories').Repositories;
+const initialize = () => TwitchChatService.initialize('botty', 'streamer', onNewMessage, repos);
 
 describe('TwitchChatService', () => {
   it('connects the bot to the broadcaster channel with its token', async () => {
     await initialize();
-    expect(auth.getBotTokens).toHaveBeenCalledWith({ avoidLogin: true });
+    expect(auth.getBotTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
     expect(clients()).toHaveLength(1);
     expect(clients()[0].options).toEqual({
       identity: { username: 'botty', password: 'oauth:bot-token' },

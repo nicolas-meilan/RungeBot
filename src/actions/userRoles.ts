@@ -1,9 +1,5 @@
 import { ChatUser } from '../domain/chat';
 import { ChannelContext } from '../domain/channel';
-import {
-  areCommandRolesCompatible,
-  roleHasCommandAccess,
-} from '../db/commandPermissions';
 
 export const ACTION_NOT_ALLOWED = 'You are not allowed to do that';
 
@@ -35,7 +31,6 @@ export const getUserRole = (user: ChatUser, channel: ChannelContext): UserRole =
 export const userHasAccess = (user: ChatUser, roleToCompare: UserRole, channel: ChannelContext) => {
   const userRole = getUserRole(user, channel);
 
-  return roleHasCommandAccess(userRole, roleToCompare);
+  return channel.repos.permissions.roleHasCommandAccess(userRole, roleToCompare);
 };
 
-export const isCommandRoleCompatible = areCommandRolesCompatible;

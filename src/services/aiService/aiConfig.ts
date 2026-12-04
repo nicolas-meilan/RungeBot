@@ -1,5 +1,4 @@
 import { UserRole } from '../../actions/userRoles';
-import { getCommandPermissionDescription } from '../../db/commandPermissions';
 import { ChannelContext } from '../../domain/channel';
 
 import {
@@ -29,20 +28,25 @@ export const AI_DECISION_TYPES = {
   CONVERSATION: 'CONVERSATION',
 } as const;
 
-export const getAiRequiredRoleDescription = (role: UserRole): string => (
-  getCommandPermissionDescription(role)
+export const getAiRequiredRoleDescription = (channel: ChannelContext, role: UserRole): string => (
+  channel.repos.permissions.getCommandPermissionDescription(role)
 );
 
-export const getAiAccessDeniedMessage = (actionNotAllowed: string, role: UserRole, command: string): string => (
-  `${actionNotAllowed}: you need to be ${getAiRequiredRoleDescription(role)} to use ${command}.`
+export const getAiAccessDeniedMessage = (
+  channel: ChannelContext,
+  actionNotAllowed: string,
+  role: UserRole,
+  command: string,
+): string => (
+  `${actionNotAllowed}: you need to be ${getAiRequiredRoleDescription(channel, role)} to use ${command}.`
 );
 
 export const getAiCommandCompletedMessage = (command: string): string => `Done, I ran ${command}.`;
 
-const getAiCommandsGuide = (channel: ChannelContext) => [...getCommandDefinitions(channel.broadcaster.twitchId).entries()]
+const getAiCommandsGuide = (channel: ChannelContext) => [...getCommandDefinitions(channel).entries()]
   .sort(([firstCommand], [secondCommand]) => firstCommand.localeCompare(secondCommand))
   .map(([command, permission]) => {
-    const { description, usage } = getCommandDescription(command, channel.broadcaster.twitchId);
+    const { description, usage } = getCommandDescription(command, channel);
     return `- (${command}): ${description}; usage: ${usage}; permission: ${permission}`;
   })
   .join('\n');

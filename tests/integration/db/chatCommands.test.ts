@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, bootSchemaOnly, execute, OWNER_ID, query } from '../../helpers/app';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { bootApp, bootSchemaOnly, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
+import { getTestDatabase } from '../../setup/testDatabase';
+import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from '../../../src/db/chatCommands';
 
-type ChatCommands = typeof import('../../../src/db/chatCommands');
+type ChatCommands = import('../../../src/db/repositories').Repositories['chatCommands'];
 let commands: ChatCommands;
 
 beforeEach(async () => {
@@ -27,7 +29,7 @@ describe('runtime initialization', () => {
 
   it('refuses to change commands before it runs', async () => {
     await bootSchemaOnly();
-    const fresh = await import('../../../src/db/chatCommands');
+    const fresh = getBootedRepos().chatCommands;
     await expect(fresh.addChatCommand(OWNER_ID, 'streamer', ['x'], { response: 'y' })).rejects.toThrow('Chat commands have not been initialized.');
     await expect(fresh.removeChatCommand(OWNER_ID, 'x')).rejects.toThrow('have not been initialized');
     await expect(fresh.getChatCommandDefaultValues(1, 'x')).rejects.toThrow('have not been initialized');
@@ -51,9 +53,10 @@ describe('runtime initialization', () => {
   });
 });
 
+// New repositories over the same database, as a restart would create.
 const bootAppKeepingDatabase = async () => {
-  vi.resetModules();
-  const chatCommands = await import('../../../src/db/chatCommands');
+  const { createRepositories } = await import('../../../src/db/repositories');
+  const { chatCommands } = createRepositories(getTestDatabase());
   await chatCommands.initializeChatCommandRuntime();
   return { chatCommands };
 };
@@ -150,8 +153,8 @@ describe('listing commands', () => {
   it('finds commands with or without !, ignoring case, and rejects invalid aliases', () => {
     expect(commands.getChatCommand(OWNER_ID, ' !PUB ')?.aliases).toContain('pub');
     expect(commands.getChatCommand(OWNER_ID, '!pu b')).toBeUndefined();
-    expect(commands.isBuiltinChatCommandAlias('addcommand')).toBe(true);
-    expect(commands.isBuiltinChatCommandAlias('pub')).toBe(false);
+    expect(isBuiltinChatCommandAlias('addcommand')).toBe(true);
+    expect(isBuiltinChatCommandAlias('pub')).toBe(false);
   });
 });
 
@@ -269,7 +272,7 @@ describe('default values', () => {
   });
 
   it('normalizes default text', () => {
-    expect(commands.sanitizeChatCommandDefaultText('  a \u0007  b  ')).toBe('a b');
-    expect(commands.normalizeChatCommandDefaultLookup(' RUNGE  Kutta ')).toBe('runge kutta');
+    expect(sanitizeChatCommandDefaultText('  a \u0007  b  ')).toBe('a b');
+    expect(normalizeChatCommandDefaultLookup(' RUNGE  Kutta ')).toBe('runge kutta');
   });
 });

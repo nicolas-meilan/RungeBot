@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import db from './index';
 import type { UserRole } from '../actions/userRoles';
+import type { Database } from './database';
 
 type PermissionRoleSeed = {
   key: PermissionRoleKey;
@@ -11,13 +11,15 @@ type PermissionRoleSeed = {
 };
 
 type PermissionRoleKey = 'BASIC' | 'SUBSCRIPTOR' | 'VIP' | 'MOD' | 'BOT' | 'BROADCASTER';
+
 type BuiltinCommandRoleGroupKey = 'info' | 'admin';
+
 export type BuiltinCommandRoleGroup = {
   group: BuiltinCommandRoleGroupKey;
   requiredRole: UserRole;
 };
 
-type BuiltinCommandPermission = {
+export type BuiltinCommandPermission = {
   alias: string;
   requiredRole: UserRole;
 };
@@ -35,6 +37,7 @@ const PERMISSION_ROLE_KEYS: PermissionRoleKey[] = [
   'BOT',
   'BROADCASTER',
 ];
+
 const BUILTIN_COMMAND_GROUP_KEYS: BuiltinCommandRoleGroupKey[] = ['info', 'admin'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -98,208 +101,223 @@ export const getBuiltinCommandRoleGroups = (): BuiltinCommandRoleGroup[] => (
   loadPermissionSeedData().builtinCommandRoleGroups
 );
 
-const run = (query: string, params: unknown[] = []): Promise<void> => new Promise((resolve, reject) => {
-  db.run(query, params, (error) => {
-    if (error) {
-      reject(error);
-      return;
+/** Permission roles and built-in command roles, kept in memory after initializeCommandPermissions. */
+export interface CommandPermissionRepository {
+  initializeCommandPermissions: (builtinCommands: BuiltinCommandPermission[]) => Promise<void>;
+  getCommandPermissionRoleId: (role: UserRole) => number;
+  parseCommandPermissionRole: (value: string) => UserRole | undefined;
+  isCommandPermissionRole: (value: string) => value is UserRole;
+  getBuiltinCommandRole: (alias: string) => UserRole | undefined;
+  getCommandPermissionDescription: (role: UserRole) => string;
+  getAllowedViewerRoles: (requiredRole: UserRole) => ReadonlySet<UserRole>;
+  roleHasCommandAccess: (viewerRole: UserRole, requiredRole: UserRole) => boolean;
+  areCommandRolesCompatible: (parentRole: UserRole, referencedRole: UserRole) => boolean;
+}
+
+export const createCommandPermissionRepository = (db: Database): CommandPermissionRepository => {
+  const { run, all } = db;
+
+  const roleIdByRole = new Map<UserRole, number>();
+
+  const roleByKey = new Map<string, UserRole>();
+
+  const roleByAlias = new Map<string, UserRole>();
+
+  const allowedViewerRolesByRequiredRole = new Map<UserRole, Set<UserRole>>();
+
+  const descriptionByRole = new Map<UserRole, string>();
+
+  const builtinRoleByAlias = new Map<string, UserRole>();
+
+  let initialized = false;
+
+  const normalizeAlias = (value: string): string => value
+    .trim()
+    .toLowerCase()
+    .replace(/^!/, '');
+
+  const initializeCommandPermissions = async (
+    builtinCommands: BuiltinCommandPermission[],
+  ): Promise<void> => {
+    const { roles: permissionRoleSeeds } = loadPermissionSeedData();
+    for (const [index, role] of permissionRoleSeeds.entries()) {
+      const roleKey = role.key.toLowerCase();
+      await run(`
+        INSERT OR IGNORE INTO chat_permission_role (role_key, description, sort_order)
+        VALUES (?, ?, ?)
+      `, [roleKey, role.description.toLowerCase(), index]);
     }
-    resolve();
-  });
-});
 
-const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Promise((resolve, reject) => {
-  db.all<T>(query, params, (error, rows) => {
-    if (error) {
-      reject(error);
-      return;
-    }
-    resolve(rows);
-  });
-});
+    const roleRows = await all<{ id: number; role_key: string; description: string }>(
+      'SELECT id, role_key, description FROM chat_permission_role ORDER BY sort_order',
+    );
+    const roleIdByKey = new Map(roleRows.map(({ id, role_key }) => [role_key, id]));
+    const roleAliasRows = await all<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM chat_permission_role_alias',
+    );
+    const shouldSeedAliases = roleAliasRows[0].count === 0;
+    const permissionRows = await all<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM chat_permission_access',
+    );
+    const shouldSeedAccess = permissionRows[0].count === 0;
 
-const roleIdByRole = new Map<UserRole, number>();
-const roleByKey = new Map<string, UserRole>();
-const roleByAlias = new Map<string, UserRole>();
-const allowedViewerRolesByRequiredRole = new Map<UserRole, Set<UserRole>>();
-const descriptionByRole = new Map<UserRole, string>();
-const builtinRoleByAlias = new Map<string, UserRole>();
-let initialized = false;
-
-const normalizeAlias = (value: string): string => value
-  .trim()
-  .toLowerCase()
-  .replace(/^!/, '');
-
-export const initializeCommandPermissions = async (
-  builtinCommands: BuiltinCommandPermission[],
-): Promise<void> => {
-  const { roles: permissionRoleSeeds } = loadPermissionSeedData();
-  for (const [index, role] of permissionRoleSeeds.entries()) {
-    const roleKey = role.key.toLowerCase();
-    await run(`
-      INSERT OR IGNORE INTO chat_permission_role (role_key, description, sort_order)
-      VALUES (?, ?, ?)
-    `, [roleKey, role.description.toLowerCase(), index]);
-  }
-
-  const roleRows = await all<{ id: number; role_key: string; description: string }>(
-    'SELECT id, role_key, description FROM chat_permission_role ORDER BY sort_order',
-  );
-  const roleIdByKey = new Map(roleRows.map(({ id, role_key }) => [role_key, id]));
-  const roleAliasRows = await all<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM chat_permission_role_alias',
-  );
-  const shouldSeedAliases = roleAliasRows[0].count === 0;
-  const permissionRows = await all<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM chat_permission_access',
-  );
-  const shouldSeedAccess = permissionRows[0].count === 0;
-
-  for (const role of permissionRoleSeeds) {
-    const roleId = roleIdByKey.get(role.key.toLowerCase());
-    if (roleId === undefined) throw new Error(`Permission role "${role.key}" is not initialized.`);
-    if (shouldSeedAliases) {
-      for (const alias of role.aliases) {
-        await run(
-          'INSERT OR IGNORE INTO chat_permission_role_alias (alias, role_id) VALUES (?, ?)',
-          [normalizeAlias(alias), roleId],
-        );
+    for (const role of permissionRoleSeeds) {
+      const roleId = roleIdByKey.get(role.key.toLowerCase());
+      if (roleId === undefined) throw new Error(`Permission role "${role.key}" is not initialized.`);
+      if (shouldSeedAliases) {
+        for (const alias of role.aliases) {
+          await run(
+            'INSERT OR IGNORE INTO chat_permission_role_alias (alias, role_id) VALUES (?, ?)',
+            [normalizeAlias(alias), roleId],
+          );
+        }
+      }
+      if (shouldSeedAccess) {
+        for (const viewerRole of role.access) {
+          const viewerRoleId = roleIdByKey.get(viewerRole.toLowerCase());
+          if (viewerRoleId === undefined) throw new Error(`Permission role "${viewerRole}" is not initialized.`);
+          await run(`
+            INSERT OR IGNORE INTO chat_permission_access (required_role_id, viewer_role_id)
+            VALUES (?, ?)
+          `, [roleId, viewerRoleId]);
+        }
       }
     }
-    if (shouldSeedAccess) {
-      for (const viewerRole of role.access) {
-        const viewerRoleId = roleIdByKey.get(viewerRole.toLowerCase());
-        if (viewerRoleId === undefined) throw new Error(`Permission role "${viewerRole}" is not initialized.`);
-        await run(`
-          INSERT OR IGNORE INTO chat_permission_access (required_role_id, viewer_role_id)
-          VALUES (?, ?)
-        `, [roleId, viewerRoleId]);
+
+    // The table mirrors the built-in commands in code, so renamed or deleted commands are removed.
+    const builtinAliases = builtinCommands.map(({ alias }) => normalizeAlias(alias));
+    await run(
+      `DELETE FROM chat_builtin_command_permission WHERE alias NOT IN (${builtinAliases.map(() => '?').join(', ')})`,
+      builtinAliases,
+    );
+    for (const { alias: rawAlias, requiredRole } of builtinCommands) {
+      const roleId = roleIdByKey.get(requiredRole.toLowerCase());
+      if (roleId === undefined) throw new Error(`Permission role "${requiredRole}" is not initialized.`);
+      await run(`
+        INSERT INTO chat_builtin_command_permission (alias, required_role_id)
+        VALUES (?, ?)
+        ON CONFLICT(alias) DO UPDATE SET required_role_id = excluded.required_role_id
+      `, [normalizeAlias(rawAlias), roleId]);
+    }
+
+    const aliasRows = await all<{ alias: string; role_key: string }>(`
+      SELECT aliases.alias, roles.role_key
+      FROM chat_permission_role_alias AS aliases
+      JOIN chat_permission_role AS roles ON roles.id = aliases.role_id
+    `);
+    const accessRows = await all<{ required_role: string; viewer_role: string }>(`
+      SELECT required_role.role_key AS required_role, viewer_role.role_key AS viewer_role
+      FROM chat_permission_access AS permissions
+      JOIN chat_permission_role AS required_role ON required_role.id = permissions.required_role_id
+      JOIN chat_permission_role AS viewer_role ON viewer_role.id = permissions.viewer_role_id
+    `);
+    const builtinRows = await all<{ alias: string; role_key: string }>(`
+      SELECT commands.alias, roles.role_key
+      FROM chat_builtin_command_permission AS commands
+      JOIN chat_permission_role AS roles ON roles.id = commands.required_role_id
+    `);
+
+    roleIdByRole.clear();
+    roleByKey.clear();
+    roleByAlias.clear();
+    allowedViewerRolesByRequiredRole.clear();
+    descriptionByRole.clear();
+    builtinRoleByAlias.clear();
+
+    for (const row of roleRows) {
+      const roleKey = row.role_key.toUpperCase() as PermissionRoleKey;
+      if (!permissionRoleSeeds.some((seed) => seed.key === roleKey)) {
+        throw new Error(`Unsupported permission role "${row.role_key}" in database.`);
       }
+      const role = roleKey as UserRole;
+      roleIdByRole.set(role, row.id);
+      roleByKey.set(row.role_key, role);
+      descriptionByRole.set(role, row.description);
+      allowedViewerRolesByRequiredRole.set(role, new Set());
     }
-  }
+    for (const { alias, role_key } of aliasRows) {
+      const role = roleByKey.get(role_key);
+      if (!role) throw new Error(`Permission alias "${alias}" references an unknown role.`);
+      roleByAlias.set(alias, role);
+    }
+    for (const { required_role, viewer_role } of accessRows) {
+      const requiredRole = roleByKey.get(required_role);
+      const viewerRole = roleByKey.get(viewer_role);
+      if (!requiredRole || !viewerRole) {
+        throw new Error('Permission access table references an unknown role.');
+      }
+      allowedViewerRolesByRequiredRole.get(requiredRole)!.add(viewerRole);
+    }
+    for (const { alias, role_key } of builtinRows) {
+      const role = roleByKey.get(role_key);
+      if (!role) throw new Error(`Built-in command "${alias}" references an unknown role.`);
+      builtinRoleByAlias.set(alias, role);
+    }
+    initialized = true;
+  };
 
-  // The table mirrors the built-in commands in code, so renamed or deleted commands are removed.
-  const builtinAliases = builtinCommands.map(({ alias }) => normalizeAlias(alias));
-  await run(
-    `DELETE FROM chat_builtin_command_permission WHERE alias NOT IN (${builtinAliases.map(() => '?').join(', ')})`,
-    builtinAliases,
+  const ensureInitialized = (): void => {
+    if (!initialized) throw new Error('Command permissions have not been initialized.');
+  };
+
+  const getCommandPermissionRoleId = (role: UserRole): number => {
+    ensureInitialized();
+    const roleId = roleIdByRole.get(role);
+    if (roleId === undefined) throw new Error(`Permission role "${role}" is not registered.`);
+    return roleId;
+  };
+
+  const parseCommandPermissionRole = (value: string): UserRole | undefined => {
+    ensureInitialized();
+    return roleByAlias.get(normalizeAlias(value));
+  };
+
+  const isCommandPermissionRole = (value: string): value is UserRole => {
+    ensureInitialized();
+    return roleByKey.has(value.toLowerCase());
+  };
+
+  const getBuiltinCommandRole = (alias: string): UserRole | undefined => {
+    ensureInitialized();
+    return builtinRoleByAlias.get(normalizeAlias(alias));
+  };
+
+  const getCommandPermissionDescription = (role: UserRole): string => {
+    ensureInitialized();
+    const description = descriptionByRole.get(role);
+    if (!description) throw new Error(`Permission role "${role}" is not registered.`);
+    return description;
+  };
+
+  const getAllowedViewerRoles = (requiredRole: UserRole): ReadonlySet<UserRole> => {
+    ensureInitialized();
+    const roles = allowedViewerRolesByRequiredRole.get(requiredRole);
+    if (!roles) throw new Error(`Permission role "${requiredRole}" is not registered.`);
+    return roles;
+  };
+
+  const roleHasCommandAccess = (viewerRole: UserRole, requiredRole: UserRole): boolean => (
+    getAllowedViewerRoles(requiredRole).has(viewerRole)
   );
-  for (const { alias: rawAlias, requiredRole } of builtinCommands) {
-    const roleId = roleIdByKey.get(requiredRole.toLowerCase());
-    if (roleId === undefined) throw new Error(`Permission role "${requiredRole}" is not initialized.`);
-    await run(`
-      INSERT INTO chat_builtin_command_permission (alias, required_role_id)
-      VALUES (?, ?)
-      ON CONFLICT(alias) DO UPDATE SET required_role_id = excluded.required_role_id
-    `, [normalizeAlias(rawAlias), roleId]);
-  }
 
-  const aliasRows = await all<{ alias: string; role_key: string }>(`
-    SELECT aliases.alias, roles.role_key
-    FROM chat_permission_role_alias AS aliases
-    JOIN chat_permission_role AS roles ON roles.id = aliases.role_id
-  `);
-  const accessRows = await all<{ required_role: string; viewer_role: string }>(`
-    SELECT required_role.role_key AS required_role, viewer_role.role_key AS viewer_role
-    FROM chat_permission_access AS permissions
-    JOIN chat_permission_role AS required_role ON required_role.id = permissions.required_role_id
-    JOIN chat_permission_role AS viewer_role ON viewer_role.id = permissions.viewer_role_id
-  `);
-  const builtinRows = await all<{ alias: string; role_key: string }>(`
-    SELECT commands.alias, roles.role_key
-    FROM chat_builtin_command_permission AS commands
-    JOIN chat_permission_role AS roles ON roles.id = commands.required_role_id
-  `);
+  const areCommandRolesCompatible = (
+    parentRole: UserRole,
+    referencedRole: UserRole,
+  ): boolean => {
+    const parentAllowedRoles = getAllowedViewerRoles(parentRole);
+    const referencedAllowedRoles = getAllowedViewerRoles(referencedRole);
+    return [...parentAllowedRoles].every((viewerRole) => referencedAllowedRoles.has(viewerRole));
+  };
 
-  roleIdByRole.clear();
-  roleByKey.clear();
-  roleByAlias.clear();
-  allowedViewerRolesByRequiredRole.clear();
-  descriptionByRole.clear();
-  builtinRoleByAlias.clear();
-
-  for (const row of roleRows) {
-    const roleKey = row.role_key.toUpperCase() as PermissionRoleKey;
-    if (!permissionRoleSeeds.some((seed) => seed.key === roleKey)) {
-      throw new Error(`Unsupported permission role "${row.role_key}" in database.`);
-    }
-    const role = roleKey as UserRole;
-    roleIdByRole.set(role, row.id);
-    roleByKey.set(row.role_key, role);
-    descriptionByRole.set(role, row.description);
-    allowedViewerRolesByRequiredRole.set(role, new Set());
-  }
-  for (const { alias, role_key } of aliasRows) {
-    const role = roleByKey.get(role_key);
-    if (!role) throw new Error(`Permission alias "${alias}" references an unknown role.`);
-    roleByAlias.set(alias, role);
-  }
-  for (const { required_role, viewer_role } of accessRows) {
-    const requiredRole = roleByKey.get(required_role);
-    const viewerRole = roleByKey.get(viewer_role);
-    if (!requiredRole || !viewerRole) {
-      throw new Error('Permission access table references an unknown role.');
-    }
-    allowedViewerRolesByRequiredRole.get(requiredRole)!.add(viewerRole);
-  }
-  for (const { alias, role_key } of builtinRows) {
-    const role = roleByKey.get(role_key);
-    if (!role) throw new Error(`Built-in command "${alias}" references an unknown role.`);
-    builtinRoleByAlias.set(alias, role);
-  }
-  initialized = true;
-};
-
-const ensureInitialized = (): void => {
-  if (!initialized) throw new Error('Command permissions have not been initialized.');
-};
-
-export const getCommandPermissionRoleId = (role: UserRole): number => {
-  ensureInitialized();
-  const roleId = roleIdByRole.get(role);
-  if (roleId === undefined) throw new Error(`Permission role "${role}" is not registered.`);
-  return roleId;
-};
-
-export const parseCommandPermissionRole = (value: string): UserRole | undefined => {
-  ensureInitialized();
-  return roleByAlias.get(normalizeAlias(value));
-};
-
-export const isCommandPermissionRole = (value: string): value is UserRole => {
-  ensureInitialized();
-  return roleByKey.has(value.toLowerCase());
-};
-
-export const getBuiltinCommandRole = (alias: string): UserRole | undefined => {
-  ensureInitialized();
-  return builtinRoleByAlias.get(normalizeAlias(alias));
-};
-
-export const getCommandPermissionDescription = (role: UserRole): string => {
-  ensureInitialized();
-  const description = descriptionByRole.get(role);
-  if (!description) throw new Error(`Permission role "${role}" is not registered.`);
-  return description;
-};
-
-export const getAllowedViewerRoles = (requiredRole: UserRole): ReadonlySet<UserRole> => {
-  ensureInitialized();
-  const roles = allowedViewerRolesByRequiredRole.get(requiredRole);
-  if (!roles) throw new Error(`Permission role "${requiredRole}" is not registered.`);
-  return roles;
-};
-
-export const roleHasCommandAccess = (viewerRole: UserRole, requiredRole: UserRole): boolean => (
-  getAllowedViewerRoles(requiredRole).has(viewerRole)
-);
-
-export const areCommandRolesCompatible = (
-  parentRole: UserRole,
-  referencedRole: UserRole,
-): boolean => {
-  const parentAllowedRoles = getAllowedViewerRoles(parentRole);
-  const referencedAllowedRoles = getAllowedViewerRoles(referencedRole);
-  return [...parentAllowedRoles].every((viewerRole) => referencedAllowedRoles.has(viewerRole));
+  return {
+    initializeCommandPermissions,
+    getCommandPermissionRoleId,
+    parseCommandPermissionRole,
+    isCommandPermissionRole,
+    getBuiltinCommandRole,
+    getCommandPermissionDescription,
+    getAllowedViewerRoles,
+    roleHasCommandAccess,
+    areCommandRolesCompatible,
+  };
 };

@@ -1057,7 +1057,7 @@ src/
   configuration/                Built-in command names and descriptions, event names, template variables
     builtinCommands.ts          Names of the built-in commands: INFO_COMMANDS and ADMIN_COMMANDS
     chatCommandVariables.ts     Built-in template variables and user-variable rules
-  db/                           SQLite schema and data access, export/import, user variables
+  db/                           SQLite connection (database.ts), schema, and the repositories (repositories.ts) for data access, export/import, and user variables
   services/
     channelContext.ts           Loads the broadcaster and the bot of a channel from the database
     chatCommandExecutor.ts      Template language and endpoint requests

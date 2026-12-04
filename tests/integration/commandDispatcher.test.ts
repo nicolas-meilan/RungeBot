@@ -2,7 +2,7 @@ import type { ChatUser } from '../../src/domain/chat';
 import type { ChannelContext } from '../../src/domain/channel';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID, query } from '../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID, query, getBootedRepos } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
@@ -17,7 +17,7 @@ vi.mock('../../src/services/twitch/auth', () => ({
 const network = useMockNetwork();
 
 type Dispatcher = typeof import('../../src/commandDispatcher');
-type ChatCommands = typeof import('../../src/db/chatCommands');
+type ChatCommands = import('../../src/db/repositories').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
@@ -186,7 +186,7 @@ describe('commands calling commands', () => {
       response: '{if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}',
     });
     await addCommand(['players'], '{join=({LIST.players.value}, ", ")}');
-    const lists = await import('../../src/db/chatLists');
+    const lists = getBootedRepos().chatLists;
     await lists.saveChatList(OWNER_ID, 'players');
 
     await expect(send('!join')).resolves.toEqual(['You joined!']);
@@ -196,7 +196,7 @@ describe('commands calling commands', () => {
   });
 
   it('refreshes {LIST} after a list command runs inside the same template', async () => {
-    const lists = await import('../../src/db/chatLists');
+    const lists = getBootedRepos().chatLists;
     await lists.saveChatList(OWNER_ID, 'q');
     await commands.addChatCommand(OWNER_ID, 'streamer', ['add'], {
       response: '{silent=({command=(!addlistitem q / {"key":"{VALUE}","value":"{VALUE}"})})}En cola: {join=({LIST.q.value}, ", ")}',
@@ -208,7 +208,7 @@ describe('commands calling commands', () => {
   it('never lets templates change channel settings', async () => {
     await addCommand(['hack'], '{command=(!allowmodsadmincommands on)}');
     await expect(send('!hack', CHAT_USERS.broadcaster)).resolves.toEqual(['You are not allowed to do that']);
-    const settings = await import('../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     expect(settings.getChannelSettings(OWNER_ID).allowModAdminCommands).toBe(false);
   });
 
@@ -316,7 +316,7 @@ describe('executeChatEventAction', () => {
   });
 
   it('runs built-in commands, returning their answer when the response is not sent', async () => {
-    const lists = await import('../../src/db/chatLists');
+    const lists = getBootedRepos().chatLists;
     await lists.saveChatList(OWNER_ID, 'q');
     await expect(runAction('{command=(!addlistitem q / {"key":"a","value":"A"})}', {}, false)).resolves.toEqual({ response: 'true' });
     expect(chat.say).not.toHaveBeenCalled();

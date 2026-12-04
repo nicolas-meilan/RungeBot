@@ -1,17 +1,8 @@
-import db from './index';
+import type { Database } from './database';
 
-const run = (query: string, params: unknown[] = []): Promise<void> => new Promise((resolve, reject) => {
-  db.run(query, params, (error) => {
-    if (error) {
-      reject(error);
-      return;
-    }
+type Run = Database['run'];
 
-    resolve();
-  });
-});
-
-const createBaseTables = async (): Promise<void> => {
+const createBaseTables = async (run: Run): Promise<void> => {
   // username is the account name in the bot; twitch_username is the Twitch login linked to it.
   // Both hold the same value until accounts can log in with other platforms.
   await run(`
@@ -32,7 +23,7 @@ const createBaseTables = async (): Promise<void> => {
   `);
 };
 
-const createPermissionTables = async (): Promise<void> => {
+const createPermissionTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_permission_role (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,7 +60,7 @@ const createPermissionTables = async (): Promise<void> => {
   `);
 };
 
-const createChatCommandTables = async (): Promise<void> => {
+const createChatCommandTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_command_value (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,7 +97,7 @@ const createChatCommandTables = async (): Promise<void> => {
 
 // One row per channel, created when the broadcaster logs in. bot_id stays NULL until the bot logs in.
 // Settings columns are NULL until the broadcaster changes them, and NULL means the default value.
-const createChannelSettingsTables = async (): Promise<void> => {
+const createChannelSettingsTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_channel_settings (
       user_id INTEGER PRIMARY KEY,
@@ -121,7 +112,7 @@ const createChannelSettingsTables = async (): Promise<void> => {
 };
 
 // Key-value variables each user defines for their commands. Values are encrypted with ENCRYPTION_KEY.
-const createUserVariableTables = async (): Promise<void> => {
+const createUserVariableTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS user_variable (
       user_id INTEGER NOT NULL,
@@ -133,7 +124,7 @@ const createUserVariableTables = async (): Promise<void> => {
   `);
 };
 
-const createChatEventTables = async (): Promise<void> => {
+const createChatEventTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_event (
       user_id INTEGER NOT NULL,
@@ -147,7 +138,7 @@ const createChatEventTables = async (): Promise<void> => {
   `);
 };
 
-const createChatTimerTables = async (): Promise<void> => {
+const createChatTimerTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_timer (
       user_id INTEGER NOT NULL,
@@ -161,7 +152,7 @@ const createChatTimerTables = async (): Promise<void> => {
   `);
 };
 
-const createApplicationTables = async (): Promise<void> => {
+const createApplicationTables = async (run: Run): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_list (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -199,17 +190,19 @@ const createApplicationTables = async (): Promise<void> => {
   await run('CREATE INDEX IF NOT EXISTS idx_oauth_tokens_user_id ON oauth_tokens(user_id)');
 };
 
-export const initializeDatabase = async (): Promise<void> => {
+/** Creates the tables and indexes that do not exist yet, in one transaction. */
+export const initializeDatabase = async (db: Database): Promise<void> => {
+  const { run } = db;
   await run('BEGIN IMMEDIATE');
   try {
-    await createBaseTables();
-    await createPermissionTables();
-    await createChatCommandTables();
-    await createChannelSettingsTables();
-    await createUserVariableTables();
-    await createChatEventTables();
-    await createChatTimerTables();
-    await createApplicationTables();
+    await createBaseTables(run);
+    await createPermissionTables(run);
+    await createChatCommandTables(run);
+    await createChannelSettingsTables(run);
+    await createUserVariableTables(run);
+    await createChatEventTables(run);
+    await createChatTimerTables(run);
+    await createApplicationTables(run);
     await run('COMMIT');
   } catch (error) {
     await run('ROLLBACK');

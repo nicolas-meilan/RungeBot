@@ -8,7 +8,7 @@ vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi
 vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
 
 type Dispatcher = typeof import('../../../src/commandDispatcher');
-type ChatCommands = typeof import('../../../src/db/chatCommands');
+type ChatCommands = import('../../../src/db/repositories').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;

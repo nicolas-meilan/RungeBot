@@ -1,12 +1,9 @@
-import sqlite3 from 'sqlite3';
+import { Database, openSqliteDatabase } from './database';
 
+export type { Database } from './database';
+
+/** The bot's database file, relative to the directory the process runs in. */
 export const DATABASE = './database.db';
 
-const db = new sqlite3.Database(DATABASE, (err) => {
-  if (err) throw err;
-  db.run('PRAGMA foreign_keys = ON', (pragmaError) => {
-    if (pragmaError) throw pragmaError;
-  });
-});
-
-export default db;
+/** Opens the bot's database. Entry points call it at startup and close it when they finish. */
+export const openDatabase = (file: string = DATABASE): Promise<Database> => openSqliteDatabase(file);

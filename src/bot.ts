@@ -28,6 +28,7 @@ const startBot = async (channel: ChannelContext) => {
     channel.bot.twitchUsername,
     channel.name,
     (params) => messageHandler(TwitchChatService.chat, channel)(params),
+    channel.repos,
   );
 
   await startChatTimers(TwitchChatService.chat, channel);

@@ -1,26 +1,29 @@
 import tmi from 'tmi.js';
-import db from '../db';
+import { openDatabase } from '../db';
 import { initializeDatabase } from '../db/schema';
+import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { setBroadcasterUsername } from '../config/activeChannel';
 import { getBotTokens } from '../services/twitch/auth';
-import { getChannelBot } from '../db/channels';
 
 const sendChatText = async () => {
-  try {
-    const username = normalizeTwitchUsername(process.argv[2] || '');
-    const message = process.argv.slice(3).join(' ').trim();
-    if (!username) {
-      throw new Error('Usage: yarn run chat-text <twitch-username> "message". Usernames may include an optional leading @.');
-    }
-    if (!message) {
-      throw new Error('Provide the message to send, for example: yarn run chat-text rungekutta93 "hello".');
-    }
-    setBroadcasterUsername(username);
-    await initializeDatabase();
+  const username = normalizeTwitchUsername(process.argv[2] || '');
+  const message = process.argv.slice(3).join(' ').trim();
+  if (!username) {
+    throw new Error('Usage: yarn run chat-text <twitch-username> "message". Usernames may include an optional leading @.');
+  }
+  if (!message) {
+    throw new Error('Provide the message to send, for example: yarn run chat-text rungekutta93 "hello".');
+  }
+  setBroadcasterUsername(username);
 
-    const tokens = await getBotTokens({ avoidLogin: true });
-    const botUsername = (await getChannelBot(username))?.twitchUsername;
+  const db = await openDatabase();
+  try {
+    await initializeDatabase(db);
+    const repos = createRepositories(db);
+
+    const tokens = await getBotTokens(repos, { avoidLogin: true });
+    const botUsername = (await repos.channels.getChannelBot(username))?.twitchUsername;
     if (!tokens || !botUsername) {
       throw new Error('Bot credentials are unavailable. Authorize the bot before using chat-text.');
     }
@@ -45,12 +48,7 @@ const sendChatText = async () => {
       }
     }
   } finally {
-    await new Promise<void>((resolve, reject) => {
-      db.close((error) => {
-        if (error) reject(error);
-        else resolve();
-      });
-    });
+    await db.close();
   }
 };
 

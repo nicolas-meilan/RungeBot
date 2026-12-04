@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, execute, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
+import { normalizeChatListItem } from '../../../src/db/chatLists';
 
 beforeEach(async () => {
   await bootApp();
@@ -7,7 +8,7 @@ beforeEach(async () => {
 
 describe('chat events', () => {
   it('stores, replaces, reads, and removes an event per source and key', async () => {
-    const events = await import('../../../src/db/chatEvents');
+    const events = getBootedRepos().chatEvents;
     await expect(events.addChatEvent(` ${OWNER_ID} `, 'eventsub', ' OnSub ', ' Gracias {USER.username}\u0007 ', ' desc ')).resolves.toEqual({
       sourceType: 'eventsub',
       eventKey: 'onsub',
@@ -30,7 +31,7 @@ describe('chat events', () => {
   });
 
   it('validates events', async () => {
-    const events = await import('../../../src/db/chatEvents');
+    const events = getBootedRepos().chatEvents;
     await expect(events.addChatEvent(OWNER_ID, 'eventsub', '  ', 'x')).rejects.toThrow('The event name must have between 1 and 120 characters.');
     await expect(events.addChatEvent(OWNER_ID, 'eventsub', 'x'.repeat(121), 'x')).rejects.toThrow('between 1 and 120');
     await expect(events.addChatEvent(OWNER_ID, 'eventsub', 'k', ' ')).rejects.toThrow('The event action must have between 1 and 4000 characters.');
@@ -42,7 +43,7 @@ describe('chat events', () => {
 
 describe('chat timers', () => {
   it('normalizes names and minutes, and replaces a timer with the same name', async () => {
-    const timers = await import('../../../src/db/chatTimers');
+    const timers = getBootedRepos().chatTimers;
     await expect(timers.addChatTimer(OWNER_ID, ' Follow Reminder ', ' 15 ', ' Seguime! ', ' d ')).resolves.toEqual({
       name: 'follow_reminder',
       intervalMinutes: 15,
@@ -61,7 +62,7 @@ describe('chat timers', () => {
   });
 
   it('removes timers', async () => {
-    const timers = await import('../../../src/db/chatTimers');
+    const timers = getBootedRepos().chatTimers;
     await timers.addChatTimer(OWNER_ID, 't', 5, 'x');
     await expect(timers.removeChatTimer(OWNER_ID, 'T')).resolves.toBe('t');
     await expect(timers.removeChatTimer(OWNER_ID, 't')).rejects.toThrow('Timer t not found.');
@@ -75,12 +76,12 @@ describe('chat timers', () => {
     ['ok', '2.5', 'between 1 and 1440'],
     ['ok', 'abc', 'between 1 and 1440'],
   ])('rejects the timer %j every %j minutes', async (name, minutes, message) => {
-    const timers = await import('../../../src/db/chatTimers');
+    const timers = getBootedRepos().chatTimers;
     await expect(timers.addChatTimer(OWNER_ID, name, minutes, 'x')).rejects.toThrow(message);
   });
 
   it('validates texts and the owner', async () => {
-    const timers = await import('../../../src/db/chatTimers');
+    const timers = getBootedRepos().chatTimers;
     await expect(timers.addChatTimer(OWNER_ID, 'ok', 5, '  ')).rejects.toThrow('The timer action must have between 1 and 4000 characters.');
     await expect(timers.addChatTimer(OWNER_ID, 'ok', 5, 'x', 'd'.repeat(501))).rejects.toThrow('cannot be longer than 500');
     await expect(timers.addChatTimer('999', 'ok', 5, 'x')).rejects.toThrow('The broadcaster is not set up to save timers.');
@@ -88,11 +89,11 @@ describe('chat timers', () => {
 });
 
 describe('chat lists', () => {
-  type Lists = typeof import('../../../src/db/chatLists');
+  type Lists = import('../../../src/db/repositories').Repositories['chatLists'];
   let lists: Lists;
 
   beforeEach(async () => {
-    lists = await import('../../../src/db/chatLists');
+    lists = getBootedRepos().chatLists;
   });
 
   afterEach(() => vi.useRealTimers());
@@ -164,7 +165,7 @@ describe('chat lists', () => {
     [{ key: 1, value: 1, ' ': 1 }, 'cannot be empty or repeat each other'],
     [JSON.parse('{"key":1,"value":1,"__proto__":{"x":1}}'), 'The item has a reserved property.'],
   ])('rejects the item %j', (item, message) => {
-    expect(() => lists.normalizeChatListItem(item)).toThrow(message);
+    expect(() => normalizeChatListItem(item)).toThrow(message);
   });
 
   it('updates items by key without changing the key', async () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly, execute, query } from '../../helpers/app';
+import { bootSchemaOnly, execute, query, getBootedRepos } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
 
 beforeEach(async () => {
@@ -34,25 +34,21 @@ describe('schema', () => {
   it('can run again on an existing database without changing it', async () => {
     await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
     const { initializeDatabase } = await import('../../../src/db/schema');
-    await initializeDatabase();
+    await initializeDatabase(getTestDatabase());
     expect(await query('SELECT twitch_id, username, twitch_username FROM "user"'))
       .toEqual([{ twitch_id: '1', username: 'someone', twitch_username: 'someone' }]);
   });
 
   it('rolls back and reports the error when a statement fails', async () => {
     const db = getTestDatabase();
-    const originalRun = db.run.bind(db);
-    const run = vi.spyOn(db, 'run').mockImplementation(((sql: string, ...rest: unknown[]) => {
-      if (sql.includes('CREATE TABLE IF NOT EXISTS chat_timer')) {
-        const callback = rest.find((value) => typeof value === 'function') as (error: Error | null) => void;
-        callback(new Error('disk full'));
-        return db;
-      }
-      return (originalRun as (...args: unknown[]) => unknown)(sql, ...rest);
-    }) as typeof db.run);
+    const originalRun = db.run;
+    const run = vi.spyOn(db, 'run').mockImplementation(async (sql, params) => {
+      if (sql.includes('CREATE TABLE IF NOT EXISTS chat_timer')) throw new Error('disk full');
+      return originalRun(sql, params);
+    });
     const { initializeDatabase } = await import('../../../src/db/schema');
 
-    await expect(initializeDatabase()).rejects.toThrow('disk full');
+    await expect(initializeDatabase(db)).rejects.toThrow('disk full');
     expect(run.mock.calls.map(([sql]) => sql)).toContain('ROLLBACK');
   });
 
@@ -87,7 +83,7 @@ describe('schema', () => {
 
 describe('users', () => {
   it('creates a user with a normalized username and finds it by ID or username', async () => {
-    const users = await import('../../../src/db/users');
+    const users = getBootedRepos().users;
     const user = await users.ensureUser(' 42 ', '@Some_One');
     expect(user).toEqual({ id: expect.any(Number), twitchId: '42', username: 'some_one', twitchUsername: 'some_one' });
     await expect(users.getUserByTwitchId('42')).resolves.toEqual(user);
@@ -96,7 +92,7 @@ describe('users', () => {
   });
 
   it('keeps the same row and updates the username when a Twitch user renames', async () => {
-    const users = await import('../../../src/db/users');
+    const users = getBootedRepos().users;
     const first = await users.ensureUser('42', 'old_name');
     const renamed = await users.ensureUser('42', 'new_name');
     expect(renamed).toEqual({ ...first, username: 'new_name', twitchUsername: 'new_name' });
@@ -104,7 +100,7 @@ describe('users', () => {
   });
 
   it('rejects missing IDs and invalid usernames', async () => {
-    const users = await import('../../../src/db/users');
+    const users = getBootedRepos().users;
     await expect(users.ensureUser('  ', 'name')).rejects.toThrow('A Twitch user ID and username are required.');
     await expect(users.ensureUser('1', 'bad name')).rejects.toThrow('A Twitch user ID and username are required.');
     await expect(users.getUserByUsername('bad name')).resolves.toBeUndefined();
@@ -118,7 +114,7 @@ describe('tokens', () => {
 
   // The broadcaster logs in first; BOT_USER is the bot of their channel (BROADCAST_USERNAME is "streamer").
   const loginBroadcaster = async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await tokens.saveTokens('streamer', { access_token: 'ua', refresh_token: 'ur' }, STREAMER);
     return tokens;
   };
@@ -162,7 +158,7 @@ describe('tokens', () => {
   });
 
   it('requires the identity for bot and user tokens', async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await expect(tokens.saveTokens('streamer', { access_token: 'a', refresh_token: 'r' }))
       .rejects.toThrow('Twitch identity is required to store OAuth tokens.');
     await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }))
@@ -170,7 +166,7 @@ describe('tokens', () => {
   });
 
   it('requires the broadcaster to log in before the bot', async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, BOT))
       .rejects.toThrow('Log in with the broadcaster account before the bot account.');
     expect(await query('SELECT * FROM "user"')).toEqual([]);
@@ -194,10 +190,10 @@ describe('tokens', () => {
   });
 
   it('returns nothing for accounts without tokens', async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await expect(tokens.loadTokens('BOT_USER')).resolves.toBeUndefined();
     await expect(tokens.loadTokens('nobody')).resolves.toBeUndefined();
-    const users = await import('../../../src/db/users');
+    const users = getBootedRepos().users;
     await users.ensureUser('9', 'no_tokens');
     await expect(tokens.loadTokens('no_tokens')).resolves.toBeUndefined();
     await loginBroadcaster();
@@ -229,8 +225,8 @@ describe('tokens', () => {
 
 describe('user variables', () => {
   it('stores values encrypted, lists only names, and decrypts by Twitch ID', async () => {
-    const users = await import('../../../src/db/users');
-    const variables = await import('../../../src/db/userVariables');
+    const users = getBootedRepos().users;
+    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
 
     await expect(variables.setUserVariable(user.id, 'weather key', '  abc123  ')).resolves.toBe('WEATHER_KEY');
@@ -245,8 +241,8 @@ describe('user variables', () => {
   });
 
   it('removes variables and reports whether they existed', async () => {
-    const users = await import('../../../src/db/users');
-    const variables = await import('../../../src/db/userVariables');
+    const users = getBootedRepos().users;
+    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
     await variables.setUserVariable(user.id, 'KEY', 'v');
 
@@ -255,8 +251,8 @@ describe('user variables', () => {
   });
 
   it('validates names and values', async () => {
-    const users = await import('../../../src/db/users');
-    const variables = await import('../../../src/db/userVariables');
+    const users = getBootedRepos().users;
+    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
     await expect(variables.setUserVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
     await expect(variables.setUserVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');

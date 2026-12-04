@@ -1,30 +1,27 @@
-import db from '../db';
+import { openDatabase } from '../db';
 import { initializeDatabase } from '../db/schema';
-import { deleteTokens } from '../db/tokensdb';
+import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { setBroadcasterUsername } from '../config/activeChannel';
 import { LoginType } from '../services/twitch/auth';
 
 const deleteUserTokens = async () => {
-  try {
-    const username = normalizeTwitchUsername(process.argv[2] || '');
-    if (!username) {
-      throw new Error('Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.');
-    }
-    setBroadcasterUsername(username);
+  const username = normalizeTwitchUsername(process.argv[2] || '');
+  if (!username) {
+    throw new Error('Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.');
+  }
+  setBroadcasterUsername(username);
 
-    await initializeDatabase();
+  const db = await openDatabase();
+  try {
+    await initializeDatabase(db);
+    const { tokens } = createRepositories(db);
     await Promise.all([
-      deleteTokens(LoginType.BotUser),
-      deleteTokens(LoginType.BroadcastUser),
+      tokens.deleteTokens(LoginType.BotUser),
+      tokens.deleteTokens(LoginType.BroadcastUser),
     ]);
   } finally {
-    await new Promise<void>((resolve, reject) => {
-      db.close((error) => {
-        if (error) reject(error);
-        else resolve();
-      });
-    });
+    await db.close();
   }
 };
 

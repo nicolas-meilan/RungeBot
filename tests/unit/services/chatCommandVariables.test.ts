@@ -6,7 +6,6 @@ const auth = vi.hoisted(() => ({
 }));
 const userVariables = vi.hoisted(() => ({ getUserVariableValue: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
-vi.mock('../../../src/db/userVariables', () => userVariables);
 
 import {
   assertDeclaredVariablesAreBraced,
@@ -15,8 +14,10 @@ import {
   resolveChatCommandVariables,
 } from '../../../src/services/chatCommandVariables';
 import { createTestChannel } from '../../helpers/app';
+import type { Repositories } from '../../../src/db/repositories';
 
-const channel = createTestChannel();
+const repos = { userVariables } as unknown as Repositories;
+const channel = createTestChannel({ repos });
 
 describe('findChatCommandVariableReferences', () => {
   it('returns built-in request variables and uppercase user variables, in order', () => {
@@ -81,8 +82,8 @@ describe('resolveChatCommandVariables', () => {
       TWITCH_BOT_USERNAME: 'botty',
       API_KEY: 'api-secret',
     });
-    expect(auth.getBotTokens).toHaveBeenCalledWith({ avoidLogin: true });
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith({ avoidLogin: true });
+    expect(auth.getBotTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
+    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
     expect(userVariables.getUserVariableValue).toHaveBeenCalledTimes(1);
     expect(userVariables.getUserVariableValue).toHaveBeenCalledWith('1001', 'API_KEY');
   });
@@ -112,6 +113,7 @@ describe('resolveChatCommandVariables', () => {
       name: 'other',
       broadcaster: { twitchId: '7007', twitchUsername: 'other' },
       bot: { twitchId: '8008', twitchUsername: 'otherbot' },
+      repos,
     });
     await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID', 'TWITCH_BOT_USERNAME', 'API_KEY'], other))
       .resolves.toEqual({ TWITCH_BROADCASTER_ID: '7007', TWITCH_BOT_USERNAME: 'otherbot', API_KEY: 'api-secret' });

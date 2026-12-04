@@ -1,8 +1,9 @@
 import { normalizeTwitchUsername } from './utils/twitchUsername';
 import { AppConfigError, getAppConfig } from './config/appConfig';
 import { setBroadcasterUsername } from './config/activeChannel';
+import { openDatabase } from './db';
 import { initializeDatabase } from './db/schema';
-import { initializeChatCommandPermissions } from './db/chatCommands';
+import { createRepositories } from './db/repositories';
 import { initializeBroadcastSession, initializeBotSession } from './services/twitch/auth';
 import { loadChannelContext } from './services/channelContext';
 import { startApplication } from './index';
@@ -17,11 +18,19 @@ const start = async (): Promise<void> => {
   getAppConfig();
   setBroadcasterUsername(username);
 
-  await initializeDatabase();
-  await initializeChatCommandPermissions();
-  await initializeBroadcastSession();
-  await initializeBotSession();
-  await startApplication(await loadChannelContext(username));
+  // The connection stays open while the bot runs; it is only closed when startup fails.
+  const db = await openDatabase();
+  try {
+    await initializeDatabase(db);
+    const repos = createRepositories(db);
+    await repos.chatCommands.initializeChatCommandPermissions();
+    await initializeBroadcastSession(repos);
+    await initializeBotSession(repos);
+    await startApplication(await loadChannelContext(repos, username));
+  } catch (error) {
+    await db.close();
+    throw error;
+  }
 };
 
 start().catch((error: unknown) => {

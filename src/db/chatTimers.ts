@@ -1,5 +1,5 @@
-import db from './index';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
+import type { Database } from './database';
 
 export type ChatTimer = {
   name: string;
@@ -11,21 +11,6 @@ export type ChatTimer = {
 export class ChatTimerError extends Error {}
 
 export const MAX_CHAT_TIMER_MINUTES = 1440;
-
-const run = (query: string, params: unknown[] = []): Promise<number> => new Promise((resolve, reject) => {
-  db.run(query, params, function onRun(error) {
-    if (error) reject(error);
-    else resolve(this.changes);
-  });
-});
-
-const get = <T>(query: string, params: unknown[] = []): Promise<T | undefined> => new Promise((resolve, reject) => {
-  db.get<T>(query, params, (error, row) => (error ? reject(error) : resolve(row)));
-});
-
-const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Promise((resolve, reject) => {
-  db.all<T>(query, params, (error, rows) => (error ? reject(error) : resolve(rows)));
-});
 
 export const normalizeChatTimerName = (rawName: string): string => {
   const name = sanitizeChatMessageText(rawName).trim().toLowerCase().replace(/\s+/g, '_');
@@ -63,49 +48,69 @@ const SELECT_TIMERS = `
   WHERE users.twitch_id = ?
 `;
 
-export const addChatTimer = async (
-  twitchId: string,
-  rawName: string,
-  rawMinutes: string | number,
-  rawAction: string,
-  rawDescription = '',
-): Promise<ChatTimer> => {
-  const name = normalizeChatTimerName(rawName);
-  const intervalMinutes = parseChatTimerMinutes(rawMinutes);
-  const action = sanitizeChatMessageText(rawAction).trim();
-  const description = sanitizeChatMessageText(rawDescription).trim();
-  validateChatTimerTexts(action, description);
+/** Actions that run every N minutes while the stream is live. */
+export interface ChatTimerRepository {
+  addChatTimer: (twitchId: string, rawName: string, rawMinutes: string | number, rawAction: string, rawDescription?: string) => Promise<ChatTimer>;
+  getChatTimer: (twitchId: string, rawName: string) => Promise<ChatTimer | undefined>;
+  getChatTimers: (twitchId: string) => Promise<ChatTimer[]>;
+  removeChatTimer: (twitchId: string, rawName: string) => Promise<string>;
+}
 
-  const owner = await get<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [twitchId.trim()]);
-  if (!owner) throw new ChatTimerError('The broadcaster is not set up to save timers.');
+export const createChatTimerRepository = (db: Database): ChatTimerRepository => {
+  const { get, all } = db;
+  const run = async (query: string, params: unknown[] = []): Promise<number> => (await db.run(query, params)).changes;
 
-  await run(`
-    INSERT INTO chat_timer (user_id, name, interval_minutes, action, description)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(user_id, name)
-    DO UPDATE SET
-      interval_minutes = excluded.interval_minutes,
-      action = excluded.action,
-      description = excluded.description
-  `, [owner.id, name, intervalMinutes, action, description]);
+  const addChatTimer = async (
+    twitchId: string,
+    rawName: string,
+    rawMinutes: string | number,
+    rawAction: string,
+    rawDescription = '',
+  ): Promise<ChatTimer> => {
+    const name = normalizeChatTimerName(rawName);
+    const intervalMinutes = parseChatTimerMinutes(rawMinutes);
+    const action = sanitizeChatMessageText(rawAction).trim();
+    const description = sanitizeChatMessageText(rawDescription).trim();
+    validateChatTimerTexts(action, description);
 
-  return { name, intervalMinutes, action, description };
-};
+    const owner = await get<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [twitchId.trim()]);
+    if (!owner) throw new ChatTimerError('The broadcaster is not set up to save timers.');
 
-export const getChatTimer = async (twitchId: string, rawName: string): Promise<ChatTimer | undefined> => (
-  get<ChatTimer>(`${SELECT_TIMERS} AND timers.name = ?`, [twitchId.trim(), normalizeChatTimerName(rawName)])
-);
+    await run(`
+      INSERT INTO chat_timer (user_id, name, interval_minutes, action, description)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, name)
+      DO UPDATE SET
+        interval_minutes = excluded.interval_minutes,
+        action = excluded.action,
+        description = excluded.description
+    `, [owner.id, name, intervalMinutes, action, description]);
 
-export const getChatTimers = async (twitchId: string): Promise<ChatTimer[]> => (
-  all<ChatTimer>(`${SELECT_TIMERS} ORDER BY timers.name`, [twitchId.trim()])
-);
+    return { name, intervalMinutes, action, description };
+  };
 
-export const removeChatTimer = async (twitchId: string, rawName: string): Promise<string> => {
-  const name = normalizeChatTimerName(rawName);
-  const changes = await run(`
-    DELETE FROM chat_timer
-    WHERE user_id = (SELECT id FROM "user" WHERE twitch_id = ?) AND name = ?
-  `, [twitchId.trim(), name]);
-  if (!changes) throw new ChatTimerError(`Timer ${name} not found.`);
-  return name;
+  const getChatTimer = async (twitchId: string, rawName: string): Promise<ChatTimer | undefined> => (
+    get<ChatTimer>(`${SELECT_TIMERS} AND timers.name = ?`, [twitchId.trim(), normalizeChatTimerName(rawName)])
+  );
+
+  const getChatTimers = async (twitchId: string): Promise<ChatTimer[]> => (
+    all<ChatTimer>(`${SELECT_TIMERS} ORDER BY timers.name`, [twitchId.trim()])
+  );
+
+  const removeChatTimer = async (twitchId: string, rawName: string): Promise<string> => {
+    const name = normalizeChatTimerName(rawName);
+    const changes = await run(`
+      DELETE FROM chat_timer
+      WHERE user_id = (SELECT id FROM "user" WHERE twitch_id = ?) AND name = ?
+    `, [twitchId.trim(), name]);
+    if (!changes) throw new ChatTimerError(`Timer ${name} not found.`);
+    return name;
+  };
+
+  return {
+    addChatTimer,
+    getChatTimer,
+    getChatTimers,
+    removeChatTimer,
+  };
 };

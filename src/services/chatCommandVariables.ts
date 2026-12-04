@@ -4,7 +4,6 @@ import {
   RequestVariableDefinition,
   getRequestVariableDefinition,
 } from '../configuration/chatCommandVariables';
-import { getUserVariableValue } from '../db/userVariables';
 import { getAppConfig } from '../config/appConfig';
 import { ChannelContext, TwitchAccount } from '../domain/channel';
 
@@ -53,19 +52,19 @@ const resolveVariableValue = async (
   case 'appClientId':
     return getAppConfig().twitch.clientId;
   case 'botAccessToken':
-    return (await getBotTokens({ avoidLogin: true }))?.access_token;
+    return channel && (await getBotTokens(channel.repos, { avoidLogin: true }))?.access_token;
   case 'userAccessToken':
-    return (await getBroadcastTokens({ avoidLogin: true }))?.access_token;
+    return channel && (await getBroadcastTokens(channel.repos, { avoidLogin: true }))?.access_token;
   case 'broadcasterAccount':
     return readAccountField(channel?.broadcaster, definition);
   case 'botAccount':
     return readAccountField(channel?.bot, definition);
   case 'userVariable':
-    return channel ? getUserVariableValue(channel.broadcaster.twitchId, definition.name) : undefined;
+    return channel ? channel.repos.userVariables.getUserVariableValue(channel.broadcaster.twitchId, definition.name) : undefined;
   }
 };
 
-/** Resolves request variables. Account and user variables need the channel that runs the command; without one they are unavailable. */
+/** Resolves request variables. Tokens, accounts, and user variables need the channel that runs the command; without one they are unavailable. */
 export const resolveChatCommandVariables = async (
   names: Iterable<string>,
   channel: ChannelContext | undefined,

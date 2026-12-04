@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID, getBootedRepos } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import logger from '../../../src/utils/logger';
@@ -8,7 +8,7 @@ vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi
 vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
 
 type ChatTimersService = typeof import('../../../src/services/chatTimers');
-type ChatTimersDb = typeof import('../../../src/db/chatTimers');
+type ChatTimersDb = import('../../../src/db/repositories').Repositories['chatTimers'];
 let service: ChatTimersService;
 let timersDb: ChatTimersDb;
 let chat: FakeChat;
@@ -20,7 +20,7 @@ beforeEach(async () => {
   const { chatCommands } = await bootApp();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   service = await import('../../../src/services/chatTimers');
-  timersDb = await import('../../../src/db/chatTimers');
+  timersDb = getBootedRepos().chatTimers;
   chat = createFakeChat();
   channel = createTestChannel({ stream: { isOnline: true } });
   vi.mocked(logger.info).mockClear();

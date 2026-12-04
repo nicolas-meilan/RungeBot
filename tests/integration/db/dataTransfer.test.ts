@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootApp, execute, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
 
-type Transfer = typeof import('../../../src/db/dataTransfer');
+type Transfer = import('../../../src/db/repositories').Repositories['dataTransfer'];
 let transfer: Transfer;
 let userId: number;
 
 beforeEach(async () => {
   await bootApp();
-  transfer = await import('../../../src/db/dataTransfer');
+  transfer = getBootedRepos().dataTransfer;
   userId = (await query<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [OWNER_ID]))[0].id;
 });
 

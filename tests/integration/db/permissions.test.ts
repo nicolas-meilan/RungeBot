@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootApp, bootSchemaOnly, execute, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, bootSchemaOnly, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
+import { getBuiltinCommandRoleGroups } from '../../../src/db/commandPermissions';
+import { DEFAULT_CHANNEL_SETTINGS } from '../../../src/db/channelSettings';
 
-type Permissions = typeof import('../../../src/db/commandPermissions');
+type Permissions = import('../../../src/db/repositories').Repositories['permissions'];
 
 const ROLES = [UserRole.BASIC, UserRole.SUBSCRIPTOR, UserRole.VIP, UserRole.MOD, UserRole.BOT, UserRole.BROADCASTER];
 
@@ -11,7 +13,7 @@ describe('command permissions', () => {
 
   beforeEach(async () => {
     await bootApp();
-    permissions = await import('../../../src/db/commandPermissions');
+    permissions = getBootedRepos().permissions;
   });
 
   it('seeds the six roles in order with their descriptions', async () => {
@@ -61,7 +63,7 @@ describe('command permissions', () => {
     expect(permissions.getBuiltinCommandRole('commands')).toBe(UserRole.BASIC);
     expect(permissions.getBuiltinCommandRole('!addcommand')).toBe(UserRole.BROADCASTER);
     expect(permissions.getBuiltinCommandRole('!custom')).toBeUndefined();
-    expect(permissions.getBuiltinCommandRoleGroups()).toEqual([
+    expect(getBuiltinCommandRoleGroups()).toEqual([
       { group: 'info', requiredRole: 'BASIC' },
       { group: 'admin', requiredRole: 'BROADCASTER' },
     ]);
@@ -87,7 +89,7 @@ describe('command permissions', () => {
 describe('command permissions before initialization', () => {
   it('refuses to answer until they are loaded', async () => {
     await bootSchemaOnly();
-    const permissions = await import('../../../src/db/commandPermissions');
+    const permissions = getBootedRepos().permissions;
     expect(() => permissions.parseCommandPermissionRole('mod')).toThrow('Command permissions have not been initialized.');
     expect(() => permissions.roleHasCommandAccess(UserRole.MOD, UserRole.MOD)).toThrow('have not been initialized');
     expect(() => permissions.getBuiltinCommandRole('!help')).toThrow('have not been initialized');
@@ -96,7 +98,7 @@ describe('command permissions before initialization', () => {
   it('fails on roles in the database that the seed does not know', async () => {
     await bootSchemaOnly();
     await execute("INSERT INTO chat_permission_role (role_key, description, sort_order) VALUES ('owner', 'x', 99)");
-    const permissions = await import('../../../src/db/commandPermissions');
+    const permissions = getBootedRepos().permissions;
     await expect(permissions.initializeCommandPermissions([])).rejects.toThrow('Unsupported permission role "owner" in database.');
   });
 });
@@ -107,13 +109,13 @@ describe('channel settings', () => {
   });
 
   it('defaults to admin commands for the broadcaster only', async () => {
-    const settings = await import('../../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     expect(settings.getChannelSettings(OWNER_ID)).toEqual({ allowModAdminCommands: false });
     expect(settings.getBuiltinCommandRequiredRole(OWNER_ID, '!addcommand')).toBe(UserRole.BROADCASTER);
   });
 
   it('lets moderators use admin commands when allowed, except the setting command itself', async () => {
-    const settings = await import('../../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     await settings.setAllowModAdminCommands(OWNER_ID, true);
 
     expect(settings.getChannelSettings(OWNER_ID).allowModAdminCommands).toBe(true);
@@ -125,7 +127,7 @@ describe('channel settings', () => {
   });
 
   it('persists the setting and reloads it into memory', async () => {
-    const settings = await import('../../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     await settings.setAllowModAdminCommands(OWNER_ID, true);
     await settings.setAllowModAdminCommands(OWNER_ID, false);
     await settings.setAllowModAdminCommands(OWNER_ID, true);
@@ -139,14 +141,14 @@ describe('channel settings', () => {
   });
 
   it('uses the default for settings the broadcaster never changed', async () => {
-    const settings = await import('../../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     await execute('UPDATE chat_channel_settings SET allow_mod_admin_commands = NULL');
     await settings.refreshChannelSettings();
-    expect(settings.getChannelSettings(OWNER_ID)).toEqual(settings.DEFAULT_CHANNEL_SETTINGS);
+    expect(settings.getChannelSettings(OWNER_ID)).toEqual(DEFAULT_CHANNEL_SETTINGS);
   });
 
   it('keeps the channel bot and overlay token when the setting changes', async () => {
-    const settings = await import('../../../src/db/channelSettings');
+    const settings = getBootedRepos().channelSettings;
     const before = await query('SELECT bot_id, overlay_token FROM chat_channel_settings');
     await settings.setAllowModAdminCommands(OWNER_ID, true);
     expect(await query('SELECT bot_id, overlay_token FROM chat_channel_settings')).toEqual(before);

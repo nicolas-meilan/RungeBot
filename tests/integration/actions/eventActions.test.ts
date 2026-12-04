@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID, getBootedRepos } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
@@ -13,7 +13,7 @@ vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), get
 const network = useMockNetwork();
 
 type EventActions = typeof import('../../../src/actions/eventActions');
-type ChatEvents = typeof import('../../../src/db/chatEvents');
+type ChatEvents = import('../../../src/db/repositories').Repositories['chatEvents'];
 let executeTwitchEvent: EventActions['default'];
 let events: ChatEvents;
 let chat: FakeChat;
@@ -22,7 +22,7 @@ let channel: ChannelContext;
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
   ({ default: executeTwitchEvent } = await import('../../../src/actions/eventActions'));
-  events = await import('../../../src/db/chatEvents');
+  events = getBootedRepos().chatEvents;
   chat = createFakeChat();
   channel = createTestChannel();
   await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['gracias'], { response: 'Gracias {DATA.user_name}!' }, '');

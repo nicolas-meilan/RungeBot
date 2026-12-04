@@ -139,7 +139,7 @@ const connectToEvents = async (channel: ChannelContext) => {
       await executeTwitchEvent({ chat: TwitchChatService.chat, channel, event: twitchEvent });
     };
 
-    const token = await getBroadcastTokens({ avoidLogin: true });
+    const token = await getBroadcastTokens(channel.repos, { avoidLogin: true });
     if (!token) return;
 
     await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);

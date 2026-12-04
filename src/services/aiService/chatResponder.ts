@@ -4,7 +4,6 @@ import { ChannelContext } from '../../domain/channel';
 import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher';
 import { getBuiltinCommands } from '../../configuration/builtinCommands';
-import { getChatCommandAliases } from '../../db/chatCommands';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, splitChatMessage } from '../../utils/chatMessage';
 
@@ -18,7 +17,7 @@ import { AiResult } from './types';
 /** Commands the AI may run in a channel: the built-in ones and the channel's stored commands. */
 export const getAiExecutableCommands = (channel: ChannelContext): Set<string> => new Set([
   ...getBuiltinCommands(),
-  ...getChatCommandAliases(channel.broadcaster.twitchId),
+  ...channel.repos.chatCommands.getChatCommandAliases(channel.broadcaster.twitchId),
 ]);
 
 export const formatAiResponseForChat = (message: string, channel: ChannelContext): string => (
@@ -57,7 +56,7 @@ export const executeAiCommand = async (
 
   const requiredRole = getCommandRequiredRole(command, channel);
   if (requiredRole && !userHasAccess(user, requiredRole, channel)) {
-    sayAi(chat, channel, username, getAiAccessDeniedMessage(ACTION_NOT_ALLOWED, requiredRole, command));
+    sayAi(chat, channel, username, getAiAccessDeniedMessage(channel, ACTION_NOT_ALLOWED, requiredRole, command));
     logger.info(`AI command rejected for permissions: ${command}`);
     return;
   }

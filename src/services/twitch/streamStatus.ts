@@ -7,7 +7,7 @@ import { ChannelContext } from '../../domain/channel';
 
 /** Asks Twitch whether the channel is live and stores the answer in channel.stream. Returns undefined without broadcaster tokens. */
 export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolean | undefined> => {
-  const tokens = await getBroadcastTokens({ avoidLogin: true });
+  const tokens = await getBroadcastTokens(channel.repos, { avoidLogin: true });
 
   if (!tokens) return undefined;
 
@@ -35,8 +35,8 @@ export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolea
 /** Loads both sessions and the stream state at startup. Errors are ignored: the stream stays offline. */
 export const initializeStreamStatus = async (channel: ChannelContext): Promise<void> => {
   try {
-    await getBroadcastTokens();
-    await getBotTokens();
+    await getBroadcastTokens(channel.repos);
+    await getBotTokens(channel.repos);
     await fetchStreamOnline(channel);
   } catch {/* empty */}
 };

@@ -1,9 +1,6 @@
 import { ChatPort } from '../domain/chat';
 import { ChannelContext } from '../domain/channel';
 import {
-  getChatEvent,
-} from '../db/chatEvents';
-import {
   normalizeChatEventKey,
   POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
@@ -88,14 +85,14 @@ const executeTwitchEvent = async (params: {
 
   const sourceType = isPowerUp ? 'powerup' : 'eventsub';
   const ownerId = channel.broadcaster.twitchId;
-  let configuredEvent = await getChatEvent(ownerId, sourceType, requestedEventKey);
+  let configuredEvent = await channel.repos.chatEvents.getChatEvent(ownerId, sourceType, requestedEventKey);
   if (isPowerUp && !configuredEvent?.action) {
-    const genericPowerUpEvent = await getChatEvent(ownerId, 'eventsub', 'onpowerup');
+    const genericPowerUpEvent = await channel.repos.chatEvents.getChatEvent(ownerId, 'eventsub', 'onpowerup');
     if (genericPowerUpEvent?.action) configuredEvent = genericPowerUpEvent;
   }
 
   const claimEvent = isPowerUp
-    ? await getChatEvent(ownerId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
+    ? await channel.repos.chatEvents.getChatEvent(ownerId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
     : undefined;
 
   const responses: string[] = [];

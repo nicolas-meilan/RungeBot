@@ -3,6 +3,7 @@ import logger from '../../utils/logger';
 import { getBotTokens } from './auth';
 import { delay } from '../../utils/system';
 import { ChatMessage, ChatPort } from '../../domain/chat';
+import type { Repositories } from '../../db/repositories';
 import { toChatMessage } from './chatMapper';
 
 export type OnNewMessage = (message: ChatMessage) => void;
@@ -23,18 +24,21 @@ class TwitchChatService {
   private botUsername!: string;
   private accountChatUsername!: string;
   private onNewMessage!: OnNewMessage;
+  private repos!: Repositories;
 
   private constructor() {}
 
   public static async initialize(
     botUsername: string,
     accountChatUsername: string,
-    onNewMessage: OnNewMessage
+    onNewMessage: OnNewMessage,
+    repos: Repositories,
   ) {
     const service = TwitchChatService.shared;
     service.botUsername = botUsername;
     service.accountChatUsername = accountChatUsername;
     service.onNewMessage = onNewMessage;
+    service.repos = repos;
     if (!(await service.tryConnect())) await service.retryConnection();
   }
 
@@ -84,7 +88,7 @@ class TwitchChatService {
 
   private async tryConnect(): Promise<boolean> {
     try {
-      const token = await getBotTokens({ avoidLogin: true });
+      const token = await getBotTokens(this.repos, { avoidLogin: true });
       if (!token) return true;
 
       await this.closeClient(this.client);

@@ -1,9 +1,7 @@
-import db from '../db';
-import { closeDatabase } from './dataTransferScript';
+import { openDatabase } from '../db';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { initializeDatabase } from '../db/schema';
-import { getUserByUsername } from '../db/users';
-import { getUserVariableNames, removeUserVariable, setUserVariable } from '../db/userVariables';
+import { createRepositories } from '../db/repositories';
 
 const USAGE = [
   'Usage:',
@@ -19,23 +17,25 @@ const manageVariables = async () => {
   if (action !== 'list' && !nameArgument) throw new Error(USAGE);
   if (action !== 'set' && valueParts.length > 0) throw new Error(USAGE);
 
+  const db = await openDatabase();
   try {
-    await initializeDatabase();
-    const user = await getUserByUsername(username);
+    await initializeDatabase(db);
+    const { users, userVariables } = createRepositories(db);
+    const user = await users.getUserByUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database. Start the bot or import data for it first.`);
 
     if (action === 'set') {
-      const name = await setUserVariable(user.id, nameArgument, valueParts.join(' '));
+      const name = await userVariables.setUserVariable(user.id, nameArgument, valueParts.join(' '));
       console.log(`Variable ${name} saved for ${username}. Use it in command requests as {${name}}.`);
     } else if (action === 'remove') {
-      const removed = await removeUserVariable(user.id, nameArgument);
+      const removed = await userVariables.removeUserVariable(user.id, nameArgument);
       console.log(removed ? `Variable removed for ${username}.` : `${username} has no such variable.`);
     } else {
-      const names = await getUserVariableNames(user.id);
+      const names = await userVariables.getUserVariableNames(user.id);
       console.log(names.length ? names.join('\n') : `${username} has no variables.`);
     }
   } finally {
-    await closeDatabase(db);
+    await db.close();
   }
 };
 

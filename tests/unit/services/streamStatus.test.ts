@@ -36,7 +36,7 @@ describe('fetchStreamOnline', () => {
     streams([{ started_at: '2026-01-01T00:00:00Z' }]);
     await expect(streamStatus.fetchStreamOnline(channel)).resolves.toBe(true);
     expect(channel.stream.isOnline).toBe(true);
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith({ avoidLogin: true });
+    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos, { avoidLogin: true });
     expect(requests).toEqual([{
       url: 'https://api.twitch.tv/helix/streams?user_id=1001',
       headers: { clientId: 'test-client-id', authorization: 'Bearer user-token' },
@@ -73,8 +73,8 @@ describe('initializeStreamStatus', () => {
   it('loads both sessions and the stream state, swallowing errors', async () => {
     streams([{ started_at: 'x' }]);
     await streamStatus.initializeStreamStatus(channel);
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith();
-    expect(auth.getBotTokens).toHaveBeenCalledWith();
+    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos);
+    expect(auth.getBotTokens).toHaveBeenCalledWith(channel.repos);
     expect(channel.stream.isOnline).toBe(true);
 
     auth.getBotTokens.mockRejectedValue(new Error('login failed'));

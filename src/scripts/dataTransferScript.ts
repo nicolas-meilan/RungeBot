@@ -1,5 +1,4 @@
 import path from 'path';
-import type { Database } from 'sqlite3';
 
 // Exports and database backups hold channel data (and encrypted tokens): they go to a git-ignored folder.
 export const DEFAULT_BACKUP_DIRECTORY = path.resolve(__dirname, '../../backup');
@@ -16,7 +15,3 @@ export const defaultBackupFileName = (date: Date): string => (
 export const resolveUserPath = (filePath: string): string => (
   path.resolve(process.env.INIT_CWD || process.cwd(), filePath)
 );
-
-export const closeDatabase = (db: Database): Promise<void> => new Promise((resolve, reject) => {
-  db.close((error) => (error ? reject(error) : resolve()));
-});

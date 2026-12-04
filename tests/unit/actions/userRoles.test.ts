@@ -1,22 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CHAT_USERS, chatUser } from '../../helpers/chat';
 
-const permissions = vi.hoisted(() => ({
-  roleHasCommandAccess: vi.fn(),
-  areCommandRolesCompatible: vi.fn(),
-}));
-vi.mock('../../../src/db/commandPermissions', () => permissions);
-
 import {
   ACTION_NOT_ALLOWED,
   getUserRole,
-  isCommandRoleCompatible,
   UserRole,
   userHasAccess,
 } from '../../../src/actions/userRoles';
 import { createTestChannel } from '../../helpers/app';
+import type { Repositories } from '../../../src/db/repositories';
 
-const channel = createTestChannel();
+const permissions = { roleHasCommandAccess: vi.fn() };
+const channel = createTestChannel({ repos: { permissions } as unknown as Repositories });
 
 describe('getUserRole', () => {
   it("recognizes the channel's broadcaster and bot by username, ignoring case", () => {
@@ -53,8 +48,7 @@ describe('userHasAccess', () => {
     expect(permissions.roleHasCommandAccess).toHaveBeenLastCalledWith(UserRole.BASIC, UserRole.MOD);
   });
 
-  it('re-exports the role compatibility check and the public denial message', () => {
-    expect(isCommandRoleCompatible).toBe(permissions.areCommandRolesCompatible);
+  it('exports the public denial message', () => {
     expect(ACTION_NOT_ALLOWED).toBe('You are not allowed to do that');
   });
 });

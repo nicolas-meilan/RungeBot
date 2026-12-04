@@ -7,12 +7,9 @@ import {
 } from './builtinCommands';
 import {
   ChatCommand,
-  getChatCommand,
-  getChatCommands,
 } from '../db/chatCommands';
 import { UserRole } from '../actions/userRoles';
-import { getCommandPermissionDescription } from '../db/commandPermissions';
-import { getBuiltinCommandRequiredRole } from '../db/channelSettings';
+import { ChannelContext } from '../domain/channel';
 import {
   getChatCommandArgumentNames,
   getChatCommandPositionalArgumentNames,
@@ -100,18 +97,21 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
   }
 };
 
-const getRoleDescription = (role: UserRole): string => getCommandPermissionDescription(role);
+const getRoleDescription = (channel: ChannelContext, role: UserRole): string => (
+  channel.repos.permissions.getCommandPermissionDescription(role)
+);
 
 /** Every command of a broadcaster's channel, stored and built-in, with the description of its permission. */
-export const getCommandDefinitions = (userId: string) => {
+export const getCommandDefinitions = (channel: ChannelContext) => {
+  const userId = channel.broadcaster.twitchId;
   const commands = new Map<string, string>();
-  for (const command of getChatCommands(userId)) {
-    addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(command.requiredRole));
+  for (const command of channel.repos.chatCommands.getChatCommands(userId)) {
+    addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(channel, command.requiredRole));
   }
   for (const command of getBuiltinCommands()) {
-    const role = getBuiltinCommandRequiredRole(userId, command);
+    const role = channel.repos.channelSettings.getBuiltinCommandRequiredRole(userId, command);
     if (!role) throw new Error(`Built-in command "${command}" has no configured permission role.`);
-    addCommands(commands, [command], getRoleDescription(role));
+    addCommands(commands, [command], getRoleDescription(channel, role));
   }
   return commands;
 };
@@ -151,9 +151,10 @@ const getStoredCommandArguments = ({ definition }: ChatCommand): string => {
 
 export const getCommandDescription = (
   command: string,
-  userId: string,
+  channel: ChannelContext,
 ): CommandDescription => {
-  const chatCommand = getChatCommand(userId, command);
+  const userId = channel.broadcaster.twitchId;
+  const chatCommand = channel.repos.chatCommands.getChatCommand(userId, command);
   if (chatCommand) {
     const commandArguments = getStoredCommandArguments(chatCommand);
     return {
@@ -167,12 +168,12 @@ export const getCommandDescription = (
 
 export const getUsageMessage = (command: BuiltinCommand): string => `Usage: ${COMMAND_DESCRIPTIONS[command].usage}`;
 
-export const getCommandHelp = (command: string, userId: string) => {
+export const getCommandHelp = (command: string, channel: ChannelContext) => {
   const requestedCommand = command.trim() || INFO_COMMANDS.HELP;
   const normalizedCommand = requestedCommand.toLowerCase().startsWith('!') ? requestedCommand.toLowerCase() : `!${requestedCommand.toLowerCase()}`;
-  const permission = getCommandDefinitions(userId).get(normalizedCommand);
+  const permission = getCommandDefinitions(channel).get(normalizedCommand);
   if (!permission) return `Unknown command ${normalizedCommand}. Use ${INFO_COMMANDS.HELP} !command to check a command.`;
 
-  const { description, usage } = getCommandDescription(normalizedCommand, userId);
+  const { description, usage } = getCommandDescription(normalizedCommand, channel);
   return `${normalizedCommand}: ${description}; usage: ${usage}; permission: ${permission}.`;
 };

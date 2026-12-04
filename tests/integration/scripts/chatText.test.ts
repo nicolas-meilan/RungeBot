@@ -48,11 +48,9 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const db = getTestDatabase();
   closed = false;
-  vi.spyOn(db, 'close').mockImplementation(((callback?: (error: Error | null) => void) => {
+  vi.spyOn(db, 'close').mockImplementation(async () => {
     closed = true;
-    callback?.(null);
-    return db;
-  }) as typeof db.close);
+  });
 });
 
 afterEach(() => {
@@ -64,7 +62,7 @@ const run = async (...args: string[]) => {
   process.argv = ['node', 'chatText.ts', ...args];
   vi.resetModules();
   await import('../../../src/scripts/chatText');
-  await vi.waitFor(() => expect(closed).toBe(true));
+  await vi.waitFor(() => expect(closed || process.exitCode === 1).toBe(true));
   await new Promise((resolve) => setImmediate(resolve));
 };
 
@@ -79,7 +77,7 @@ describe('chat-text script', () => {
       channels: ['streamer'],
     });
     expect(tmi.clients[0].calls).toEqual(['connect', 'say streamer hola chat!', 'disconnect']);
-    expect(auth.getBotTokens).toHaveBeenCalledWith({ avoidLogin: true });
+    expect(auth.getBotTokens).toHaveBeenCalledWith(expect.objectContaining({ tokens: expect.any(Object) }), { avoidLogin: true });
     expect(console.info).toHaveBeenCalledWith('Message sent to #streamer.');
     expect(process.exitCode).toBeUndefined();
   });
@@ -92,6 +90,7 @@ describe('chat-text script', () => {
     expect(failure()).toBe(message);
     expect(process.exitCode).toBe(1);
     expect(tmi.clients).toHaveLength(0);
+    expect(closed).toBe(false);
   });
 
   it('requires a bot assigned to the channel', async () => {

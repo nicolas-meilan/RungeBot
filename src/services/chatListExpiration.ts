@@ -2,7 +2,7 @@ import { ChatPort } from '../domain/chat';
 import { ChannelContext } from '../domain/channel';
 import { executeChatEventAction, sendEventActionResponse } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
-import { ExpiredChatListItem, getChatListTemplateData, getExpiredChatListItems, removeChatListItemById } from '../db/chatLists';
+import { ExpiredChatListItem } from '../db/chatLists';
 import logger from '../utils/logger';
 import { delay } from '../utils/system';
 
@@ -31,7 +31,7 @@ const expireItem = async (
       STREAM_IS_ONLINE: channel.stream.isOnline,
       BROADCASTER: channel.broadcaster.twitchUsername,
       TIMESTAMP: Date.now(),
-      LIST: await getChatListTemplateData(channel.broadcaster.twitchId),
+      LIST: await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId),
       USER: { username: channel.broadcaster.twitchUsername, displayName: channel.broadcaster.twitchUsername },
       VALUE: '',
     } satisfies TemplateRuntimeContext,
@@ -47,14 +47,14 @@ const checkExpiredListItems = async (chat: ChatPort, channel: ChannelContext): P
   if (isChecking) return;
   isChecking = true;
   try {
-    const expiredItems = await getExpiredChatListItems(channel.broadcaster.twitchId);
+    const expiredItems = await channel.repos.chatLists.getExpiredChatListItems(channel.broadcaster.twitchId);
     if (expiredItems.length) logger.info(`Expired list items to process: ${expiredItems.length}`);
     for (const [index, expiredItem] of expiredItems.entries()) {
       if (index > 0) await delay(ACTION_INTERVAL_MS);
       const label = `"${String(expiredItem.item.key)}" of list "${expiredItem.listName}"`;
       try {
         if (await expireItem(chat, channel, expiredItem)) {
-          await removeChatListItemById(expiredItem.itemId);
+          await channel.repos.chatLists.removeChatListItemById(expiredItem.itemId);
           logger.info(`Expired list item ${label} removed.`);
         } else {
           logger.warn(`Expired list item ${label} kept: its action failed or answered false.`);

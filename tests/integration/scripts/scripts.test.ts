@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
 import { setTestBroadcaster } from '../../setup/activeChannel';
 import { getBroadcasterUsername } from '../../../src/config/activeChannel';
@@ -38,17 +38,15 @@ const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
   process.argv = ['node', `${name}.js`, ...args];
   const db = getTestDatabase();
   let closed = false;
-  const close = db.close;
-  db.close = ((callback?: (error: Error | null) => void) => {
+  // The scripts close the database they open; the test keeps the shared in-memory one open.
+  const close = vi.spyOn(db, 'close').mockImplementation(async () => {
     closed = true;
-    db.close = close;
-    callback?.(null);
-    return db;
-  }) as typeof db.close;
+  });
   vi.resetModules();
   await SCRIPTS[name]();
   await vi.waitFor(() => expect(closed || process.exitCode === 1).toBe(true));
   await new Promise((resolve) => setImmediate(resolve));
+  close.mockRestore();
   return {
     output: log.mock.calls.map((call: unknown[]) => call.join(' ')),
     errors: errorLog.mock.calls.map((call: unknown[]) => call.map((part) => (part instanceof Error ? part.message : part)).join(' ')),
@@ -110,10 +108,10 @@ describe('variables script', () => {
 
 describe('export and import scripts', () => {
   const seed = async () => {
-    const commands = await import('../../../src/db/chatCommands');
-    const events = await import('../../../src/db/chatEvents');
-    const timers = await import('../../../src/db/chatTimers');
-    const lists = await import('../../../src/db/chatLists');
+    const commands = getBootedRepos().chatCommands;
+    const events = getBootedRepos().chatEvents;
+    const timers = getBootedRepos().chatTimers;
+    const lists = getBootedRepos().chatLists;
     await commands.addChatCommand(OWNER_ID, 'streamer', ['hola', 'hi'], { response: 'Hola!' }, 'saluda');
     await events.addChatEvent(OWNER_ID, 'eventsub', 'onsub', 'Gracias!');
     await timers.addChatTimer(OWNER_ID, 'redes', 15, 'Seguime');
@@ -152,7 +150,7 @@ describe('export and import scripts', () => {
     await seed();
     await runScript('exportData', ['streamer', 'backup.json']);
     await reboot();
-    const commands = await import('../../../src/db/chatCommands');
+    const commands = getBootedRepos().chatCommands;
     await commands.addChatCommand(OWNER_ID, 'streamer', ['hola'], { response: 'Otro saludo' }, '');
     await commands.addChatCommand(OWNER_ID, 'streamer', ['extra'], { response: 'Extra' }, '');
     log.mockClear();
@@ -169,7 +167,7 @@ describe('export and import scripts', () => {
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'extra' }, { alias: 'hola' }]);
 
     await reboot();
-    await (await import('../../../src/db/chatCommands')).addChatCommand(OWNER_ID, 'streamer', ['extra'], { response: 'Extra' }, '');
+    await getBootedRepos().chatCommands.addChatCommand(OWNER_ID, 'streamer', ['extra'], { response: 'Extra' }, '');
     log.mockClear();
     const forced = await runScript('importData', ['--force', 'streamer', path.join(temporaryDirectory, 'backup.json')]);
     expect(forced.output[0]).toBe('Forced import for streamer finished:');
@@ -180,7 +178,7 @@ describe('export and import scripts', () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'data.json'), JSON.stringify({ commands: [], events: [], timers: [], lists: [] }));
     // The real login stores the user from the identity Twitch returns for the token.
     const initializeBroadcastSession = vi.fn(async () => {
-      const { ensureUser } = await import('../../../src/db/users');
+      const { ensureUser } = getBootedRepos().users;
       await ensureUser('7777', 'nuevocanal');
     });
     vi.doMock('../../../src/services/twitch/auth', () => ({ initializeBroadcastSession }));
@@ -226,7 +224,7 @@ describe('export and import scripts', () => {
 
 describe('deleteUserTokens script', () => {
   it('deletes the bot tokens and the broadcaster tokens', async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
     setTestBroadcaster('other');
@@ -236,18 +234,18 @@ describe('deleteUserTokens script', () => {
   });
 
   it('leaves the database empty of tokens', async () => {
-    const tokens = await import('../../../src/db/tokensdb');
+    const tokens = getBootedRepos().tokens;
     await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
     await runScript('deleteUserTokens', ['streamer']);
     expect(await query('SELECT * FROM oauth_tokens')).toEqual([]);
   });
 
-  it('requires a username, and still closes the database', async () => {
+  it('requires a username before opening the database', async () => {
     const result = await runScript('deleteUserTokens', []);
     expect(result).toMatchObject({
       exitCode: 1,
-      closed: true,
+      closed: false,
       errors: ['Failed to delete Twitch tokens: Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.'],
     });
   });
@@ -255,7 +253,7 @@ describe('deleteUserTokens script', () => {
 
 describe('backup script', () => {
   it('writes a full copy of the database to the given file, relative to where yarn was run', async () => {
-    const commands = await import('../../../src/db/chatCommands');
+    const commands = getBootedRepos().chatCommands;
     await commands.addChatCommand(OWNER_ID, 'streamer', ['hola'], { response: 'Hola!' }, 'saluda');
     const result = await runScript('backupDatabase', ['copy.db']);
     const file = path.join(temporaryDirectory, 'copy.db');
@@ -273,7 +271,7 @@ describe('backup script', () => {
   it('does not overwrite an existing file', async () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'copy.db'), 'previous');
     const result = await runScript('backupDatabase', ['copy.db']);
-    expect(result).toMatchObject({ exitCode: 1, closed: true, errors: [`Backup failed: ${path.join(temporaryDirectory, 'copy.db')} already exists.`] });
+    expect(result).toMatchObject({ exitCode: 1, closed: false, errors: [`Backup failed: ${path.join(temporaryDirectory, 'copy.db')} already exists.`] });
     expect(fs.readFileSync(path.join(temporaryDirectory, 'copy.db'), 'utf8')).toBe('previous');
   });
 
@@ -281,7 +279,7 @@ describe('backup script', () => {
     const result = await runScript('backupDatabase', ['a.db', 'b.db']);
     expect(result).toMatchObject({
       exitCode: 1,
-      closed: true,
+      closed: false,
       errors: ['Backup failed: Usage: yarn backup [file.db]. Without a file, backup/database-<date>-<time>.db is written.'],
     });
   });
@@ -299,11 +297,5 @@ describe('dataTransferScript helpers', () => {
     expect(resolveUserPath('a.json')).toBe(path.join(temporaryDirectory, 'a.json'));
     vi.stubEnv('INIT_CWD', '');
     expect(resolveUserPath('a.json')).toBe(path.resolve(process.cwd(), 'a.json'));
-  });
-
-  it('rejects when the database cannot be closed', async () => {
-    const { closeDatabase } = await import('../../../src/scripts/dataTransferScript');
-    const db = { close: (callback: (error: Error | null) => void) => callback(new Error('busy')) };
-    await expect(closeDatabase(db as never)).rejects.toThrow('busy');
   });
 });

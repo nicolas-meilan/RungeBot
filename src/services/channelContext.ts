@@ -1,6 +1,5 @@
 import { ChannelContext, TwitchAccount } from '../domain/channel';
-import { getChannelBot } from '../db/channels';
-import { getUserByUsername } from '../db/users';
+import type { Repositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount => ({ twitchId, twitchUsername });
@@ -9,13 +8,13 @@ const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount =
  * Builds the context of a broadcaster's channel from the database. Both accounts are stored by the
  * OAuth logins, so this runs after them. The stream starts offline until it is checked.
  */
-export const loadChannelContext = async (broadcasterUsername: string): Promise<ChannelContext> => {
+export const loadChannelContext = async (repos: Repositories, broadcasterUsername: string): Promise<ChannelContext> => {
   const username = normalizeTwitchUsername(broadcasterUsername);
-  const broadcaster = username ? await getUserByUsername(username) : undefined;
+  const broadcaster = username ? await repos.users.getUserByUsername(username) : undefined;
   if (!broadcaster) {
     throw new Error(`The broadcaster "${broadcasterUsername}" is not registered. Start the bot with yarn start <twitch-username> to log in.`);
   }
-  const bot = await getChannelBot(broadcaster.twitchUsername);
+  const bot = await repos.channels.getChannelBot(broadcaster.twitchUsername);
   if (!bot) throw new Error(`The channel "${broadcaster.twitchUsername}" has no bot. Log in with the bot account.`);
 
   return {
@@ -23,5 +22,6 @@ export const loadChannelContext = async (broadcasterUsername: string): Promise<C
     broadcaster: toAccount(broadcaster),
     bot: toAccount(bot),
     stream: { isOnline: false },
+    repos,
   };
 };

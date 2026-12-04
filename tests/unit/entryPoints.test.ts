@@ -3,8 +3,7 @@ import logger from '../../src/utils/logger';
 import { CHAT_USERS } from '../helpers/chat';
 import type { ChatMessage } from '../../src/domain/chat';
 import { createTestChannel } from '../helpers/app';
-
-const channel = createTestChannel();
+import type { Repositories } from '../../src/db/repositories';
 
 const calls = vi.hoisted(() => [] as string[]);
 
@@ -52,7 +51,19 @@ const app = vi.hoisted(() => ({
   startBot: vi.fn(),
   startApplication: vi.fn(),
   loadChannelContext: vi.fn(),
+  openDatabase: vi.fn(),
+  closeDatabase: vi.fn(),
+  createRepositories: vi.fn(),
 }));
+
+const repos = {
+  chatCommands: {
+    initializeChatCommandRuntime: app.initializeChatCommandRuntime,
+    initializeChatCommandPermissions: app.initializeChatCommandPermissions,
+  },
+} as unknown as Repositories;
+const channel = createTestChannel({ repos });
+const db = { close: app.closeDatabase };
 
 beforeEach(() => {
   vi.resetModules();
@@ -73,7 +84,7 @@ describe('bot', () => {
     const startBot = await loadBot();
     await startBot();
     expect(calls).toEqual(['chat', 'timers', 'lists', 'events']);
-    expect(chatService.initialize).toHaveBeenCalledWith('botty', 'streamer', expect.any(Function));
+    expect(chatService.initialize).toHaveBeenCalledWith('botty', 'streamer', expect.any(Function), repos);
     expect(timers.startChatTimers).toHaveBeenCalledWith(chatClient, channel);
     expect(lists.startChatListExpiration).toHaveBeenCalledWith(chatClient, channel);
     expect(events.connect).toHaveBeenCalledWith(channel);
@@ -110,7 +121,6 @@ describe('bot', () => {
 
 describe('index', () => {
   beforeEach(() => {
-    vi.doMock('../../src/db/chatCommands', () => ({ initializeChatCommandRuntime: app.initializeChatCommandRuntime }));
     vi.doMock('../../src/bot', () => ({ default: app.startBot }));
     vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
     vi.doMock('../../src/services/botEvents', () => ({ startBotEventsServer: app.startBotEventsServer }));
@@ -118,7 +128,6 @@ describe('index', () => {
   });
 
   afterEach(() => {
-    vi.doUnmock('../../src/db/chatCommands');
     vi.doUnmock('../../src/bot');
     vi.doUnmock('../../src/services/obsViewsServer');
     vi.doUnmock('../../src/services/botEvents');
@@ -171,8 +180,11 @@ describe('start', () => {
   const originalArgv = process.argv;
 
   beforeEach(() => {
+    vi.doMock('../../src/db/index', () => ({ openDatabase: app.openDatabase }));
     vi.doMock('../../src/db/schema', () => ({ initializeDatabase: app.initializeDatabase }));
-    vi.doMock('../../src/db/chatCommands', () => ({ initializeChatCommandPermissions: app.initializeChatCommandPermissions }));
+    vi.doMock('../../src/db/repositories', () => ({ createRepositories: app.createRepositories }));
+    app.openDatabase.mockResolvedValue(db);
+    app.createRepositories.mockReturnValue(repos);
     vi.doMock('../../src/services/twitch/auth', () => ({
       initializeBroadcastSession: app.initializeBroadcastSession,
       initializeBotSession: app.initializeBotSession,
@@ -186,8 +198,9 @@ describe('start', () => {
   afterEach(() => {
     process.argv = originalArgv;
     process.exitCode = undefined;
+    vi.doUnmock('../../src/db/index');
     vi.doUnmock('../../src/db/schema');
-    vi.doUnmock('../../src/db/chatCommands');
+    vi.doUnmock('../../src/db/repositories');
     vi.doUnmock('../../src/services/twitch/auth');
     vi.doUnmock('../../src/index');
     vi.doUnmock('../../src/services/channelContext');
@@ -201,12 +214,18 @@ describe('start', () => {
   it('sets the broadcaster from the command line and starts everything in order', async () => {
     await runStart('@StreamerX');
     await vi.waitFor(() => expect(app.startApplication).toHaveBeenCalled());
-    expect(app.loadChannelContext).toHaveBeenCalledWith('streamerx');
+    expect(app.initializeDatabase).toHaveBeenCalledWith(db);
+    expect(app.createRepositories).toHaveBeenCalledWith(db);
+    expect(app.initializeBroadcastSession).toHaveBeenCalledWith(repos);
+    expect(app.initializeBotSession).toHaveBeenCalledWith(repos);
+    expect(app.loadChannelContext).toHaveBeenCalledWith(repos, 'streamerx');
     expect(app.startApplication).toHaveBeenCalledWith(channel);
+    expect(app.closeDatabase).not.toHaveBeenCalled();
     const { getBroadcasterUsername } = await import('../../src/config/activeChannel');
     expect(getBroadcasterUsername()).toBe('streamerx');
     expect(process.env.BROADCAST_USERNAME).toBeUndefined();
     const order = [
+      app.openDatabase,
       app.initializeDatabase,
       app.initializeChatCommandPermissions,
       app.initializeBroadcastSession,
@@ -224,7 +243,7 @@ describe('start', () => {
       'Application startup failed:',
       new Error('Usage: yarn start <twitch-username>. Usernames may include an optional leading @.'),
     ));
-    expect(app.initializeDatabase).not.toHaveBeenCalled();
+    expect(app.openDatabase).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
@@ -236,13 +255,14 @@ describe('start', () => {
       'Application startup failed:',
       expect.stringContaining('ENCRYPTION_KEY must have at least 32 characters'),
     );
-    expect(app.initializeDatabase).not.toHaveBeenCalled();
+    expect(app.openDatabase).not.toHaveBeenCalled();
   });
 
-  it('stops when the broadcaster session cannot start', async () => {
+  it('stops and closes the database when the broadcaster session cannot start', async () => {
     app.initializeBroadcastSession.mockRejectedValue(new Error('no login'));
     await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
     expect(app.startApplication).not.toHaveBeenCalled();
+    expect(app.closeDatabase).toHaveBeenCalledOnce();
   });
 });

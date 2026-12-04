@@ -2,8 +2,7 @@ import { ChatPort } from '../domain/chat';
 import { ChannelContext } from '../domain/channel';
 import { executeChatEventAction } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
-import { getChatListTemplateData } from '../db/chatLists';
-import { ChatTimer, getChatTimers } from '../db/chatTimers';
+import { ChatTimer } from '../db/chatTimers';
 import logger from '../utils/logger';
 
 // The chat and channel the timers speak in. A7 moves this state into a runtime per channel.
@@ -26,7 +25,7 @@ const runChatTimer = async (timer: ChatTimer): Promise<void> => {
         STREAM_IS_ONLINE: channel.stream.isOnline,
         BROADCASTER: channel.broadcaster.twitchUsername,
         TIMESTAMP: Date.now(),
-        LIST: await getChatListTemplateData(channel.broadcaster.twitchId),
+        LIST: await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId),
         USER: { username: channel.broadcaster.twitchUsername, displayName: channel.broadcaster.twitchUsername },
         VALUE: '',
       } satisfies TemplateRuntimeContext,
@@ -48,7 +47,7 @@ const clearChatTimers = (): void => {
  */
 export const reloadChatTimers = async (): Promise<void> => {
   if (!timerChat || !timerChannel) return;
-  const timers = await getChatTimers(timerChannel.broadcaster.twitchId);
+  const timers = await timerChannel.repos.chatTimers.getChatTimers(timerChannel.broadcaster.twitchId);
   clearChatTimers();
   for (const timer of timers) {
     scheduledTimers.set(

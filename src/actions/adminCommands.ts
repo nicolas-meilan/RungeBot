@@ -4,38 +4,22 @@ import {
   isBuiltinCommand,
   isChannelSettingsCommand,
 } from '../configuration/builtinCommands';
-import { getChannelSettings, setAllowModAdminCommands } from '../db/channelSettings';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
 import { BuiltinCommandHandler } from './type';
 import { getCommandHelp, getUsageMessage } from '../configuration/commandDescriptions';
 import { UserRole } from './userRoles';
-import { parseCommandPermissionRole } from '../db/commandPermissions';
 import {
-  addChatCommand,
-  addChatCommandDefaultValue,
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
   CHAT_COMMAND_DEFAULT_RESULT_FIELD,
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
   ChatCommandError,
-  getChatCommand,
-  removeChatCommandDefaultValue,
-  removeChatCommand,
-  updateChatCommandDescription,
 } from '../db/chatCommands';
-import { addChatEvent, ChatEventError, removeChatEvent } from '../db/chatEvents';
-import { addChatTimer, ChatTimerError, removeChatTimer } from '../db/chatTimers';
+import { ChatEventError } from '../db/chatEvents';
+import { ChatTimerError } from '../db/chatTimers';
 import { reloadChatTimers } from '../services/chatTimers';
-import {
-  addUniqueChatListItem,
-  ChatListExpirationChange,
-  cleanChatList,
-  removeChatList,
-  removeChatListItem,
-  saveChatList,
-  setChatListAvailability,
-  updateChatListItem,
-} from '../db/chatLists';
+import { ChatListExpirationChange } from '../db/chatLists';
+import { ChannelContext } from '../domain/channel';
 import {
   CHAT_EVENT_DATA_ARGUMENT,
 } from '../configuration/chatCommandVariables';
@@ -50,7 +34,7 @@ import {
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 
-const findCommandPermission = (value?: string): UserRole | undefined => parseCommandPermissionRole(
+const findCommandPermission = (channel: ChannelContext, value?: string): UserRole | undefined => channel.repos.permissions.parseCommandPermissionRole(
   (value || 'BASIC')
     .trim()
     .replace(/^(?:permission|role)\s*[:=]\s*/i, '')
@@ -59,36 +43,36 @@ const findCommandPermission = (value?: string): UserRole | undefined => parseCom
     .toUpperCase(),
 );
 
-const parseCommandPermission = (value?: string): UserRole => {
-  const role = findCommandPermission(value);
+const parseCommandPermission = (channel: ChannelContext, value?: string): UserRole => {
+  const role = findCommandPermission(channel, value);
   if (!role) {
     throw new ChatCommandError('Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER.');
   }
   return role;
 };
 
-const isCommandOption = (value: string): boolean => {
+const isCommandOption = (channel: ChannelContext, value: string): boolean => {
   if (!value.trim()) return false;
   if (/^subcommand(?:\s*[:=]\s*(?:true|false))?$/i.test(value)) return true;
   if (/^(?:permission|role)\s*[:=]/i.test(value)) return true;
-  return findCommandPermission(value) !== undefined;
+  return findCommandPermission(channel, value) !== undefined;
 };
 
-const splitTrailingCommandOptions = (value: string): { response: string; options: string[] } => {
+const splitTrailingCommandOptions = (channel: ChannelContext, value: string): { response: string; options: string[] } => {
   let response = value.trim();
   const options: string[] = [];
   while (true) {
     const separatorIndex = response.lastIndexOf('/');
     if (separatorIndex < 0) break;
     const option = response.slice(separatorIndex + 1).trim();
-    if (!isCommandOption(option)) break;
+    if (!isCommandOption(channel, option)) break;
     options.unshift(option);
     response = response.slice(0, separatorIndex).trim();
   }
   return { response, options };
 };
 
-const parseAddCommand = (value: string): {
+const parseAddCommand = (channel: ChannelContext, value: string): {
   aliases: string[];
   definition: ChatCommandDefinition;
   description: string;
@@ -107,7 +91,7 @@ const parseAddCommand = (value: string): {
     const responseSeparatorIndex = prefix.indexOf('/');
     if (responseSeparatorIndex < 0) throw new ChatCommandError('Separate the aliases from the response with /.');
     aliasesText = prefix.slice(0, responseSeparatorIndex).trim();
-    const { response, options } = splitTrailingCommandOptions(prefix.slice(responseSeparatorIndex + 1));
+    const { response, options } = splitTrailingCommandOptions(channel, prefix.slice(responseSeparatorIndex + 1));
     responseText = response;
     try {
       optionSections = [
@@ -174,11 +158,11 @@ const parseAddCommand = (value: string): {
 
     if (/^(?:permission|role)\s*[:=]/i.test(option)) {
       if (permission) throw new ChatCommandError('The permission is repeated.');
-      permission = parseCommandPermission(option);
+      permission = parseCommandPermission(channel, option);
       continue;
     }
 
-    const bareRole = findCommandPermission(option);
+    const bareRole = findCommandPermission(channel, option);
     if (!bareRole) {
       descriptionParts.push(option);
       continue;
@@ -226,7 +210,7 @@ const parseAddCommand = (value: string): {
   return { aliases, definition, description, requiredRole, isSubcommand };
 };
 
-const parseAddEvent = (ownerId: string, value: string): {
+const parseAddEvent = (channel: ChannelContext, value: string): {
   eventKey: string;
   sourceType: 'eventsub' | 'powerup';
   action: string;
@@ -250,12 +234,12 @@ const parseAddEvent = (ownerId: string, value: string): {
   const trigger = getChatEventSourceType(eventKey);
   return {
     ...trigger,
-    action: normalizeChatAction(ownerId, action),
+    action: normalizeChatAction(channel, action),
     description,
   };
 };
 
-const parseAddTimer = (ownerId: string, value: string): {
+const parseAddTimer = (channel: ChannelContext, value: string): {
   name: string;
   minutes: string;
   action: string;
@@ -272,10 +256,10 @@ const parseAddTimer = (ownerId: string, value: string): {
   }
   const [name, minutes, action, description = ''] = sections.map((section) => sanitizeChatMessageText(section).trim());
   if (!name || !minutes || !action) throw new ChatCommandError('The timer name, minutes, and action are required.');
-  return { name, minutes, action: normalizeChatAction(ownerId, action), description };
+  return { name, minutes, action: normalizeChatAction(channel, action), description };
 };
 
-const normalizeChatAction = (ownerId: string, rawAction: string): string => {
+const normalizeChatAction = (channel: ChannelContext, rawAction: string): string => {
   let action = rawAction;
   if (/^url\s*=/i.test(action)) {
     try {
@@ -298,7 +282,7 @@ const normalizeChatAction = (ownerId: string, rawAction: string): string => {
       throw new ChatCommandError(`${alias} can only be used from the chat.`);
     }
     const builtin = isBuiltinCommand(alias);
-    if (!getChatCommand(ownerId, alias) && !builtin) {
+    if (!channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, alias) && !builtin) {
       throw new ChatCommandError(`Command ${alias} not found.`);
     }
     action = `{command=(${alias}${commandArguments ? ` ${commandArguments}` : ''})}`;
@@ -321,7 +305,7 @@ const parseListDuration = (value: string): number => {
   return minutes;
 };
 
-const parseAddList = (ownerId: string, value: string): {
+const parseAddList = (channel: ChannelContext, value: string): {
   name: string;
   initialItem?: unknown;
   expiration?: ChatListExpirationChange;
@@ -348,7 +332,7 @@ const parseAddList = (ownerId: string, value: string): {
     initialItem,
     expiration: {
       minutes: parseListDuration(duration),
-      action: action === undefined ? undefined : normalizeChatAction(ownerId, sanitizeChatMessageText(action).trim()),
+      action: action === undefined ? undefined : normalizeChatAction(channel, sanitizeChatMessageText(action).trim()),
     },
   };
 };
@@ -453,8 +437,8 @@ const addCommand: BuiltinCommandHandler = async ({ chat, channel, value }) => {
       description,
       requiredRole,
       isSubcommand,
-    } = parseAddCommand(value || '');
-    const command = await addChatCommand(
+    } = parseAddCommand(channel, value || '');
+    const command = await channel.repos.chatCommands.addChatCommand(
       channel.broadcaster.twitchId,
       channel.broadcaster.twitchUsername,
       aliases,
@@ -478,12 +462,12 @@ const addCommand: BuiltinCommandHandler = async ({ chat, channel, value }) => {
 const removeCommand: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   const aliases = (value || '').trim().split(/\s+/).filter(Boolean);
   if (aliases.length !== 1) {
-    chat.say(channel.name, getCommandHelp(ADMIN_COMMANDS.REMOVE_COMMAND, channel.broadcaster.twitchId));
+    chat.say(channel.name, getCommandHelp(ADMIN_COMMANDS.REMOVE_COMMAND, channel));
     return;
   }
 
   try {
-    const removed = await removeChatCommand(
+    const removed = await channel.repos.chatCommands.removeChatCommand(
       channel.broadcaster.twitchId,
       aliases[0],
     );
@@ -511,7 +495,7 @@ const removeCommand: BuiltinCommandHandler = async ({ chat, channel, value }) =>
 const addCommandDescription: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
     const { alias, description } = parseCommandDescription(value || '');
-    const command = await updateChatCommandDescription(
+    const command = await channel.repos.chatCommands.updateChatCommandDescription(
       channel.broadcaster.twitchId,
       alias,
       description,
@@ -535,7 +519,7 @@ const addCommandDefaultValue: BuiltinCommandHandler = async ({ chat, channel, va
   try {
     const { alias, targetField, lookupValue, values } = parseDefaultValueParts(value || '');
     const ownerId = channel.broadcaster.twitchId;
-    const command = getChatCommand(ownerId, alias);
+    const command = channel.repos.chatCommands.getChatCommand(ownerId, alias);
     if (!command) throw new ChatCommandError(`Command !${alias} not found.`);
 
     let storedValues: Record<string, string | string[]>;
@@ -583,7 +567,7 @@ const addCommandDefaultValue: BuiltinCommandHandler = async ({ chat, channel, va
       storedTargetField = CHAT_COMMAND_DEFAULT_RESULT_FIELD;
     }
 
-    await addChatCommandDefaultValue(
+    await channel.repos.chatCommands.addChatCommandDefaultValue(
       ownerId,
       alias,
       storedTargetField,
@@ -604,7 +588,7 @@ const addCommandDefaultValue: BuiltinCommandHandler = async ({ chat, channel, va
 const removeDefaultValue: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
     const { alias, targetField, lookupValue } = parseDefaultValueRemoval(value || '');
-    const removedCount = await removeChatCommandDefaultValue(
+    const removedCount = await channel.repos.chatCommands.removeChatCommandDefaultValue(
       channel.broadcaster.twitchId,
       alias,
       targetField,
@@ -627,8 +611,8 @@ const removeDefaultValue: BuiltinCommandHandler = async ({ chat, channel, value 
 
 const addEvent: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
-    const event = parseAddEvent(channel.broadcaster.twitchId, value || '');
-    const savedEvent = await addChatEvent(
+    const event = parseAddEvent(channel, value || '');
+    const savedEvent = await channel.repos.chatEvents.addChatEvent(
       channel.broadcaster.twitchId,
       event.sourceType,
       event.eventKey,
@@ -652,7 +636,7 @@ const removeEvent: BuiltinCommandHandler = async ({ chat, channel, value }) => {
     const eventKey = sanitizeChatMessageText(value || '').trim();
     if (!eventKey) throw new ChatEventError('Give the event to remove.');
     const { sourceType, eventKey: normalizedKey } = getChatEventSourceType(eventKey);
-    await removeChatEvent(channel.broadcaster.twitchId, sourceType, normalizedKey);
+    await channel.repos.chatEvents.removeChatEvent(channel.broadcaster.twitchId, sourceType, normalizedKey);
     chat.say(channel.name, `Event removed: ${normalizedKey}.`);
   } catch (error) {
     if (error instanceof ChatEventError) {
@@ -666,8 +650,8 @@ const removeEvent: BuiltinCommandHandler = async ({ chat, channel, value }) => {
 
 const addTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
-    const timer = parseAddTimer(channel.broadcaster.twitchId, value || '');
-    const savedTimer = await addChatTimer(
+    const timer = parseAddTimer(channel, value || '');
+    const savedTimer = await channel.repos.chatTimers.addChatTimer(
       channel.broadcaster.twitchId,
       timer.name,
       timer.minutes,
@@ -690,7 +674,7 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
     const name = (value || '').trim();
     if (!name) throw new ChatTimerError('Give the timer to remove.');
-    const removedName = await removeChatTimer(channel.broadcaster.twitchId, name);
+    const removedName = await channel.repos.chatTimers.removeChatTimer(channel.broadcaster.twitchId, name);
     await reloadChatTimers();
     chat.say(channel.name, `Timer removed: ${removedName}.`);
   } catch (error) {
@@ -705,8 +689,8 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
 
 const addList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
-    const { name, initialItem, expiration } = parseAddList(channel.broadcaster.twitchId, value || '');
-    const saved = await saveChatList(channel.broadcaster.twitchId, name, { initialItem, expiration });
+    const { name, initialItem, expiration } = parseAddList(channel, value || '');
+    const saved = await channel.repos.chatLists.saveChatList(channel.broadcaster.twitchId, name, { initialItem, expiration });
     chat.say(channel.name, String(saved));
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -719,7 +703,7 @@ const removeList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
     const name = (value || '').trim();
     if (!name) throw new ChatCommandError('Give the list name.');
-    const removed = await removeChatList(channel.broadcaster.twitchId, name);
+    const removed = await channel.repos.chatLists.removeChatList(channel.broadcaster.twitchId, name);
     chat.say(channel.name, String(removed));
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -734,7 +718,7 @@ const addListItem: BuiltinCommandHandler = async ({ chat, channel, value }) => {
     if (sections.length !== 2 || !sections[0]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_LIST_ITEM));
     let item: unknown;
     try { item = JSON.parse(sections[1]); } catch { throw new ChatCommandError('The item must be a valid JSON object.'); }
-    const inserted = await addUniqueChatListItem(channel.broadcaster.twitchId, sections[0], item);
+    const inserted = await channel.repos.chatLists.addUniqueChatListItem(channel.broadcaster.twitchId, sections[0], item);
     chat.say(channel.name, String(inserted !== false));
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -749,7 +733,7 @@ const updateListItem: BuiltinCommandHandler = async ({ chat, channel, value }) =
     if (sections.length !== 3 || !sections[0] || !sections[1]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.UPDATE_LIST_ITEM));
     let changes: unknown;
     try { changes = JSON.parse(sections[2]); } catch { throw new ChatCommandError('The changes must be a valid JSON object.'); }
-    const updated = await updateChatListItem(channel.broadcaster.twitchId, sections[0], sections[1], changes);
+    const updated = await channel.repos.chatLists.updateChatListItem(channel.broadcaster.twitchId, sections[0], sections[1], changes);
     chat.say(channel.name, String(updated));
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -762,7 +746,7 @@ const removeListItem: BuiltinCommandHandler = async ({ chat, channel, value }) =
   try {
     const sections = splitTopLevelCommandSections(value || '');
     if (sections.length !== 2 || !sections[0] || !sections[1]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_LIST_ITEM));
-    const removed = await removeChatListItem(channel.broadcaster.twitchId, sections[0], sections[1]);
+    const removed = await channel.repos.chatLists.removeChatListItem(channel.broadcaster.twitchId, sections[0], sections[1]);
     chat.say(channel.name, String(removed));
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -775,7 +759,7 @@ const cleanList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   try {
     const name = (value || '').trim();
     if (!name) throw new ChatCommandError('Give the list name.');
-    await cleanChatList(channel.broadcaster.twitchId, name);
+    await channel.repos.chatLists.cleanChatList(channel.broadcaster.twitchId, name);
     chat.say(channel.name, 'true');
   } catch (error) {
     if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
@@ -788,7 +772,7 @@ const turnListOn: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   const name = (value || '').trim();
   if (!name) { chat.say(channel.name, 'false'); return; }
   try {
-    chat.say(channel.name, String(await setChatListAvailability(channel.broadcaster.twitchId, name, true)));
+    chat.say(channel.name, String(await channel.repos.chatLists.setChatListAvailability(channel.broadcaster.twitchId, name, true)));
   } catch (error) {
     logger.error('Failed to activate chat list:', error);
     chat.say(channel.name, 'false');
@@ -799,7 +783,7 @@ const turnListOff: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   const name = (value || '').trim();
   if (!name) { chat.say(channel.name, 'false'); return; }
   try {
-    chat.say(channel.name, String(await setChatListAvailability(channel.broadcaster.twitchId, name, false)));
+    chat.say(channel.name, String(await channel.repos.chatLists.setChatListAvailability(channel.broadcaster.twitchId, name, false)));
   } catch (error) {
     logger.error('Failed to deactivate chat list:', error);
     chat.say(channel.name, 'false');
@@ -810,12 +794,12 @@ const allowModsAdminCommands: BuiltinCommandHandler = async ({ chat, channel, va
   const ownerId = channel.broadcaster.twitchId;
   const option = (value || '').trim().toLowerCase();
   if (option !== 'on' && option !== 'off') {
-    const state = getChannelSettings(ownerId).allowModAdminCommands ? 'on' : 'off';
+    const state = channel.repos.channelSettings.getChannelSettings(ownerId).allowModAdminCommands ? 'on' : 'off';
     chat.say(channel.name, `Moderators ${state === 'on' ? 'can' : 'cannot'} use the admin commands (${state}). Use ${ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS} on|off to change it.`);
     return;
   }
   try {
-    await setAllowModAdminCommands(ownerId, option === 'on');
+    await channel.repos.channelSettings.setAllowModAdminCommands(ownerId, option === 'on');
     chat.say(channel.name, option === 'on'
       ? 'Done: moderators can now use the admin commands.'
       : 'Done: the admin commands are for the broadcaster only again.');
