@@ -29,6 +29,7 @@ const SCRIPTS = {
   exportData: () => import('../../../src/scripts/exportData'),
   importData: () => import('../../../src/scripts/importData'),
   deleteUserTokens: () => import('../../../src/scripts/deleteUserTokens'),
+  backupDatabase: () => import('../../../src/scripts/backupDatabase'),
 };
 
 const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
@@ -127,18 +128,18 @@ describe('export and import scripts', () => {
     expect(data.lists[0]).toMatchObject({ name: 'cola', items: [{ key: 'a', value: 'A' }] });
   });
 
-  it('exports to exports/<username>.json by default', async () => {
+  it('exports to backup/<username>.json by default', async () => {
     const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
     const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
     await runScript('exportData', ['streamer']);
-    const expected = path.resolve(__dirname, '../../../exports/streamer.json');
+    const expected = path.resolve(__dirname, '../../../backup/streamer.json');
     expect(mkdir).toHaveBeenCalledWith(path.dirname(expected), { recursive: true });
     expect(write).toHaveBeenCalledWith(expected, expect.stringMatching(/\n$/));
   });
 
   it.each([
-    [[], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.'],
-    [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.'],
+    [[], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
+    [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
     [['nadie', 'a.json'], 'Export failed: User "nadie" is not in the database.'],
   ])('export fails for %j', async (args, message) => {
     const result = await runScript('exportData', args);
@@ -251,7 +252,47 @@ describe('deleteUserTokens script', () => {
   });
 });
 
+describe('backup script', () => {
+  it('writes a full copy of the database to the given file, relative to where yarn was run', async () => {
+    const commands = await import('../../../src/db/chatCommands');
+    await commands.addChatCommand(OWNER_ID, 'streamer', ['hola'], { response: 'Hola!' }, 'saluda');
+    const result = await runScript('backupDatabase', ['copy.db']);
+    const file = path.join(temporaryDirectory, 'copy.db');
+    expect(result).toMatchObject({ exitCode: undefined, closed: true, output: [`Database backed up to ${file}.`] });
+
+    const sqlite3 = (await import('sqlite3')).default;
+    const copy = new sqlite3.Database(file, sqlite3.OPEN_READONLY);
+    const rows = await new Promise<{ alias: string }[]>((resolve, reject) => {
+      copy.all('SELECT alias FROM chat_command_alias', (error, found: { alias: string }[]) => (error ? reject(error) : resolve(found)));
+    });
+    await new Promise<void>((resolve) => copy.close(() => resolve()));
+    expect(rows).toEqual([{ alias: 'hola' }]);
+  });
+
+  it('does not overwrite an existing file', async () => {
+    fs.writeFileSync(path.join(temporaryDirectory, 'copy.db'), 'previous');
+    const result = await runScript('backupDatabase', ['copy.db']);
+    expect(result).toMatchObject({ exitCode: 1, closed: true, errors: [`Backup failed: ${path.join(temporaryDirectory, 'copy.db')} already exists.`] });
+    expect(fs.readFileSync(path.join(temporaryDirectory, 'copy.db'), 'utf8')).toBe('previous');
+  });
+
+  it('rejects extra arguments', async () => {
+    const result = await runScript('backupDatabase', ['a.db', 'b.db']);
+    expect(result).toMatchObject({
+      exitCode: 1,
+      closed: true,
+      errors: ['Backup failed: Usage: yarn backup [file.db]. Without a file, backup/database-<date>-<time>.db is written.'],
+    });
+  });
+});
+
 describe('dataTransferScript helpers', () => {
+  it('names default backups with the local date and time, in the backup folder', async () => {
+    const { DEFAULT_BACKUP_DIRECTORY, defaultBackupFileName } = await import('../../../src/scripts/dataTransferScript');
+    expect(defaultBackupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
+    expect(DEFAULT_BACKUP_DIRECTORY).toBe(path.resolve(__dirname, '../../../backup'));
+  });
+
   it('resolves paths against INIT_CWD, or the current directory without it', async () => {
     const { resolveUserPath } = await import('../../../src/scripts/dataTransferScript');
     expect(resolveUserPath('a.json')).toBe(path.join(temporaryDirectory, 'a.json'));

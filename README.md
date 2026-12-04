@@ -173,7 +173,8 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 | `yarn dev <username>` | Start in development mode, restarting automatically when the source changes. |
 | `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js <username>`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
-| `yarn export <username> [file.json]` | Export the channel configuration (default file: `exports/<username>.json`). See [Export and import](#export-and-import). |
+| `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
+| `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
 | `yarn import <username> <file.json>` | Import a configuration, adding only what is missing. |
 | `yarn import:force <username> <file.json>` | Import a configuration, replacing everything the channel had. |
 | `yarn variable:set <username> <NAME> <value>` | Create or replace a [user variable](#user-variables). |
@@ -181,6 +182,9 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 | `yarn variable:remove <username> <NAME>` | Remove a user variable. |
 | `yarn deleteUserTokens <username>` | Delete the stored bot and broadcaster tokens. |
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
+| `yarn typecheck` | Type-check the source and the tests. |
+| `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:watch`, and `yarn test:coverage`. |
+| `yarn verify` | Run lint, build, typecheck, and tests. |
 
 ## Core concepts
 
@@ -823,7 +827,7 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
 
 ```bash
-yarn export <username> [file.json]           # default file: exports/<username>.json
+yarn export <username> [file.json]           # default file: backup/<username>.json
 yarn import <username> <file.json>           # add what is missing
 yarn import:force <username> <file.json>     # replace everything
 ```
@@ -834,7 +838,7 @@ yarn import:force <username> <file.json>     # replace everything
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
 
-Exports go by default to the `exports/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup. [`data/seed.json`](data/seed.json) is the base configuration shipped with the project; to update it, export to that path explicitly: `yarn export <username> data/seed.json`.
+Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup. [`data/seed.json`](data/seed.json) is the base configuration shipped with the project; to update it, export to that path explicitly: `yarn export <username> data/seed.json`.
 
 File format (every section and field marked optional can be left out):
 
@@ -892,7 +896,7 @@ File format (every section and field marked optional can be left out):
 
 ## Security notes
 
-- Keep `.env`, `database.db`, and exported files with private data out of public repositories.
+- Keep `.env`, `database.db`, and the `backup/` folder out of public repositories.
 - Use variables such as `{TWITCH_USER_ACCESS_TOKEN}` or a [user variable](#user-variables) instead of writing secrets in commands; secret values are hidden from logs and overlay events.
 - `yarn variable:set` receives the value as a command-line argument, so it may stay in your shell history.
 - **Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !delete / {command=(!removecommand !{name})}` would let any viewer remove any command. Keep such commands for moderators or the broadcaster, or call admin commands only with fixed arguments.
@@ -902,125 +906,140 @@ File format (every section and field marked optional can be left out):
 
 All data is stored in `database.db` (SQLite). Tables and indexes are created at startup in [`src/db/schema.ts`](src/db/schema.ts). Old database schemas are not migrated: export your data before replacing an old database, and import it afterwards.
 
+Run `yarn backup` to keep a full copy of the database in `backup/`. A backup holds the encrypted tokens and user variables of every channel, so it can only be read with the same `ENCRYPTION_KEY`: keep that key with it.
+
 ```mermaid
 erDiagram
-    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS : owns
-    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_ALIAS : exposed_as
-    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_DEFAULT_VALUE : has_defaults
-    CHAT_PERMISSION_ROLE ||--o{ CHAT_COMMAND_VALUE : required_by
-    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ROLE_ALIAS : named_by
-    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : required_role
-    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : viewer_role
-    CHAT_PERMISSION_ROLE ||--o{ CHAT_BUILTIN_COMMAND_PERMISSION : required_by
-    USER_ACCOUNT ||--o{ CHAT_EVENT : configures
-    USER_ACCOUNT ||--o{ CHAT_TIMER : schedules
-    USER_ACCOUNT ||--o{ CHAT_LIST : owns
-    CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
-    USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
-    USER_ACCOUNT ||--o{ USER_VARIABLE : defines
-    BOT_USER ||--o| BOT_TOKENS : authenticates
+    user ||--o{ chat_command_alias : owns
+    chat_command_value ||--o{ chat_command_alias : exposed_as
+    chat_command_value ||--o{ chat_command_default_value : has_defaults
+    chat_permission_role ||--o{ chat_command_value : required_by
+    chat_permission_role ||--o{ chat_permission_role_alias : named_by
+    chat_permission_role ||--o{ chat_permission_access : required_role
+    chat_permission_role ||--o{ chat_permission_access : viewer_role
+    chat_permission_role ||--o{ chat_builtin_command_permission : required_by
+    user ||--o| chat_channel_settings : configures
+    user ||--o{ user_variable : defines
+    user ||--o{ chat_event : configures
+    user ||--o{ chat_timer : schedules
+    user ||--o{ chat_list : owns
+    chat_list ||--o{ chat_list_item : contains
+    user ||--o| oauth_tokens : authenticates
+    bot_user ||--o| bot_tokens : authenticates
 
-    USER_ACCOUNT {
+    user {
         int id PK
         string twitch_id UK
-        string username UK
-        string twitch_username UK
+        string username UK "COLLATE NOCASE"
+        string twitch_username UK "COLLATE NOCASE"
     }
-    CHAT_COMMAND_VALUE {
-        int id PK
-        string value
-        string description
-        int required_role_id FK
-        boolean is_subcommand
+    bot_user {
+        int id PK "always 1"
+        string twitch_id UK
+        string username "COLLATE NOCASE"
+        string twitch_username "COLLATE NOCASE"
     }
-    CHAT_COMMAND_ALIAS {
-        int user_id PK
-        string alias PK
-        int chat_command_value_id FK
+    bot_tokens {
+        int id PK "always 1"
+        string access_token
+        string refresh_token
+        string iv_access_token
+        string iv_refresh_token
     }
-    CHAT_COMMAND_DEFAULT_VALUE {
-        int chat_command_value_id PK
-        string lookup_value PK
-        string target_field PK
-        string values_json
+    oauth_tokens {
+        int user_id PK, FK
+        string access_token
+        string refresh_token
+        string iv_access_token
+        string iv_refresh_token
     }
-    CHAT_PERMISSION_ROLE {
+    chat_permission_role {
         int id PK
         string role_key UK
         string description
         int sort_order UK
     }
-    CHAT_PERMISSION_ROLE_ALIAS {
+    chat_permission_role_alias {
         string alias PK
         int role_id FK
     }
-    CHAT_PERMISSION_ACCESS {
+    chat_permission_access {
         int required_role_id PK, FK
         int viewer_role_id PK, FK
     }
-    CHAT_BUILTIN_COMMAND_PERMISSION {
+    chat_builtin_command_permission {
         string alias PK
         int required_role_id FK
     }
-    CHAT_EVENT {
-        int user_id PK
-        string source_type PK
-        string event_key PK
-        string action
-        string description
-    }
-    CHAT_TIMER {
-        int user_id PK
-        string name PK
-        int interval_minutes
-        string action
-        string description
-    }
-    CHAT_LIST {
+    chat_command_value {
         int id PK
-        int user_id FK
-        string name
-        boolean is_available
-        int created_at
-        int expire_after_minutes
-        string on_expire_action
+        string value "JSON definition"
+        string description
+        int required_role_id FK
+        boolean is_subcommand
     }
-    CHAT_LIST_ITEM {
-        int id PK
-        int list_id FK
-        int position
-        string data_json
-        int created_at
+    chat_command_alias {
+        int user_id PK, FK
+        string alias PK
+        int chat_command_value_id FK
     }
-    OAUTH_TOKENS {
-        int user_id PK
-        string access_token
-        string refresh_token
+    chat_command_default_value {
+        int chat_command_value_id PK, FK
+        string lookup_value PK
+        string target_field PK
+        string values_json
     }
-    USER_VARIABLE {
+    chat_channel_settings {
+        int user_id PK, FK
+        boolean allow_mod_admin_commands
+    }
+    user_variable {
         int user_id PK, FK
         string name PK
         string value
         string iv
     }
-    BOT_USER {
-        int id PK
-        string twitch_id UK
-        string username
-        string twitch_username
+    chat_event {
+        int user_id PK, FK
+        string source_type PK "eventsub | powerup"
+        string event_key PK
+        string action
+        string description
     }
-    BOT_TOKENS {
+    chat_timer {
+        int user_id PK, FK
+        string name PK
+        int interval_minutes "1 to 1440"
+        string action
+        string description
+    }
+    chat_list {
         int id PK
-        string access_token
-        string refresh_token
+        int user_id FK "UK with name"
+        string name "UK with user_id"
+        boolean is_available
+        int created_at
+        int expire_after_minutes
+        string on_expire_action
+    }
+    chat_list_item {
+        int id PK
+        int list_id FK "UK with position"
+        int position "UK with list_id"
+        string data_json
+        int created_at
     }
 ```
 
-- A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Default values point to the command, not to an alias.
-- Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` is exposed to templates as its `timestamp` field.
-- Channel settings changed from the chat (such as `!allowmodsadmincommands`) are stored in `chat_channel_settings`.
-- Bot tokens and broadcaster tokens are stored separately and encrypted with `ENCRYPTION_KEY`.
+- `user` stores the channels (broadcaster accounts). Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
+- A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
+- Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
+- `chat_channel_settings` has one row per channel with the settings changed from the chat, such as `!allowmodsadmincommands`.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
+- Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
+- Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
+- `bot_user` is the single account the bot chats with (one row), filled from its login token. Its tokens are the single row in `bot_tokens`; broadcaster tokens are stored per user in `oauth_tokens`. All tokens are encrypted with `ENCRYPTION_KEY`.
+- Removing a `user` row removes everything that channel owns (`ON DELETE CASCADE`).
 
 ## Project structure
 
@@ -1028,10 +1047,14 @@ erDiagram
 data/
   seed.json                     Default channel configuration (commands, events, timers, lists)
   command-permissions.json      Roles, their names, and the role of the info and admin commands
-exports/                        Exported channel data (generated, ignored by git)
+backup/                         Database backups and exported channel data (generated, ignored by git)
 obsViews/                       OBS overlay page
+scripts/
+  run-vitest.mjs                Test runner wrapper used by the test scripts
 src/
-  start.ts                      Entry point: database, login, then the bot
+  start.ts                      Entry point: database, permissions, login, then index.ts
+  index.ts                      Loads the command runtime and stream status, starts the bot and the overlay server
+  Stream.ts                     Stream online status
   bot.ts                        Chat connection and message handling
   commandDispatcher.ts          Runs built-in and stored commands
   actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
@@ -1048,6 +1071,11 @@ src/
     obsViewsServer.ts           Serves the overlay page
     botEvents.ts                WebSocket that sends events to the overlay
   scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)
+  utils/                        Logger, encryption, chat text, usernames, system helpers
+tests/
+  unit/                         Unit tests
+  integration/                  Integration tests (database, services, commands)
+  setup/, helpers/              Test environment, test database, and shared helpers
 database.db                     Local SQLite database (generated)
 dist/                           Compiled JavaScript (generated)
 ```

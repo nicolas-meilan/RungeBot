@@ -4,12 +4,10 @@ dotenv.config();
 import fs from 'fs';
 import path from 'path';
 import db from '../db';
-import { closeDatabase, resolveUserPath } from './dataTransferScript';
+import { closeDatabase, DEFAULT_BACKUP_DIRECTORY, resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
-const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.';
-// Exports are channel data, not code: they go to a git-ignored folder at the project root.
-const DEFAULT_EXPORT_DIRECTORY = path.resolve(__dirname, '../../exports');
+const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
 
 const exportData = async () => {
   const [usernameArgument, fileArgument, ...rest] = process.argv.slice(2);
@@ -17,7 +15,7 @@ const exportData = async () => {
   if (!username || rest.length > 0) throw new Error(USAGE);
   const filePath = fileArgument
     ? resolveUserPath(fileArgument)
-    : path.join(DEFAULT_EXPORT_DIRECTORY, `${username}.json`);
+    : path.join(DEFAULT_BACKUP_DIRECTORY, `${username}.json`);
 
   try {
     const { initializeDatabase } = await import('../db/schema');
