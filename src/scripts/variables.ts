@@ -1,9 +1,9 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
 import db from '../db';
 import { closeDatabase } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { initializeDatabase } from '../db/schema';
+import { getUserByUsername } from '../db/users';
+import { getUserVariableNames, removeUserVariable, setUserVariable } from '../db/userVariables';
 
 const USAGE = [
   'Usage:',
@@ -20,9 +20,6 @@ const manageVariables = async () => {
   if (action !== 'set' && valueParts.length > 0) throw new Error(USAGE);
 
   try {
-    const { initializeDatabase } = await import('../db/schema');
-    const { getUserByUsername } = await import('../db/users');
-    const { getUserVariableNames, removeUserVariable, setUserVariable } = await import('../db/userVariables');
     await initializeDatabase();
     const user = await getUserByUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database. Start the bot or import data for it first.`);

@@ -4,10 +4,9 @@ import {
   roleHasCommandAccess,
 } from '../db/commandPermissions';
 import { getBotUsername } from '../services/twitch/accounts';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
 export const ACTION_NOT_ALLOWED = 'You are not allowed to do that';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
 export enum UserRole {
   BASIC = 'BASIC',
@@ -19,7 +18,8 @@ export enum UserRole {
 }
 
 export const getUserRole = (userTags: tmi.ChatUserstate) => {
-  if (BROADCAST_USERNAME && userTags.username?.toLowerCase() === BROADCAST_USERNAME.toLowerCase()) {
+  const broadcaster = getBroadcasterUsername();
+  if (broadcaster && userTags.username?.toLowerCase() === broadcaster) {
     return UserRole.BROADCASTER;
   }
 

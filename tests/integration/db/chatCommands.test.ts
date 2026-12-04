@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, bootSchemaOnly, execute, OWNER_ID, query } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
+import { setTestBroadcaster } from '../../setup/activeChannel';
 
 type ChatCommands = typeof import('../../../src/db/chatCommands');
 let commands: ChatCommands;
@@ -21,9 +22,7 @@ describe('runtime initialization', () => {
   });
 
   it('requires the stored account of the broadcaster passed to the start command', () => {
-    vi.stubEnv('BROADCAST_USERNAME', 'otherchannel');
-    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('The broadcaster account is not registered.');
-    vi.stubEnv('BROADCAST_USERNAME', 'not valid');
+    setTestBroadcaster('otherchannel');
     expect(() => commands.getConfiguredChatCommandOwner()).toThrow('The broadcaster account is not registered.');
   });
 

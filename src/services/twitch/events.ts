@@ -8,10 +8,9 @@ import { BASE_URL } from '../../configuration/constants';
 import executeTwitchEvent from '../../actions/eventActions';
 import TwitchChatService from './TwitchChatService';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
+import { getAppConfig } from '../../config/appConfig';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
-
-const CLIENT_ID = process.env.CLIENT_ID || '';
 
 const RECONNECTION_TIME = 10000; // 10 seconds
 const RECONNECTION_RETRIES = 3;
@@ -62,7 +61,7 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
   try {
     const response = await axios.get(LIST_EVENT_SUBSCRIPTIONS_URL, {
       headers: {
-        'Client-ID': CLIENT_ID,
+        'Client-ID': getAppConfig().twitch.clientId,
         'Authorization': `Bearer ${accessToken}`,
       },
     });
@@ -87,7 +86,7 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
     for (const sub of subscriptionsToDelete) {
       await axios.delete(`${REGISTER_EVENT_SUBSCRIPTION_URL}?id=${sub.id}`, {
         headers: {
-          'Client-ID': CLIENT_ID,
+          'Client-ID': getAppConfig().twitch.clientId,
           'Authorization': `Bearer ${accessToken}`,
         },
       });
@@ -101,7 +100,7 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
 const registerEventSubSubscriptions = async (accessToken: string, sessionId: string) => {
   const broadcasterTwitchId = getBroadcasterTwitchId();
   const headers = {
-    'Client-ID': CLIENT_ID,
+    'Client-ID': getAppConfig().twitch.clientId,
     'Authorization': `Bearer ${accessToken}`,
     'Content-Type': 'application/json',
   };

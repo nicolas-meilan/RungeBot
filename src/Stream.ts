@@ -3,8 +3,7 @@ import logger from './utils/logger';
 import { BASE_URL } from './configuration/constants';
 import { getBroadcastTokens, getBotTokens } from './services/twitch/auth';
 import { getBroadcasterAccount } from './services/twitch/accounts';
-
-const CLIENT_ID = process.env.CLIENT_ID || '';
+import { getAppConfig } from './config/appConfig';
 
 class Stream {
   static shared = new Stream();
@@ -27,7 +26,7 @@ class Stream {
         data: { started_at: string }[];
       }>(`${BASE_URL}/helix/streams?user_id=${broadcasterAccountId}`, {
         headers: {
-          'Client-ID': CLIENT_ID,
+          'Client-ID': getAppConfig().twitch.clientId,
           'Authorization': `Bearer ${tokens.access_token}`,
         },
       });

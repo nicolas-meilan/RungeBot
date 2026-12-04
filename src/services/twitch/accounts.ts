@@ -1,6 +1,6 @@
 import { getChannelBot } from '../../db/channels';
 import { getUserByUsername } from '../../db/users';
-import { getBroadcasterUsername } from '../../utils/twitchUsername';
+import { getBroadcasterUsername } from '../../config/activeChannel';
 
 /**
  * Twitch identities of the broadcaster and the bot of their channel. They are stored in the database

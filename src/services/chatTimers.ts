@@ -7,9 +7,7 @@ import { getChatListTemplateData } from '../db/chatLists';
 import { ChatTimer, getChatTimers } from '../db/chatTimers';
 import Stream from '../Stream';
 import logger from '../utils/logger';
-import { getBroadcasterUsername } from '../utils/twitchUsername';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
 let timerChat: tmi.Client | undefined;
 const scheduledTimers = new Map<string, ReturnType<typeof setInterval>>();
@@ -21,7 +19,7 @@ const runChatTimer = async (timer: ChatTimer): Promise<void> => {
   try {
     await executeChatEventAction({
       chat: timerChat,
-      channel: BROADCAST_USERNAME,
+      channel: getBroadcasterUsername(),
       action: timer.action,
       runtimeContext: {
         TIMER_NAME: timer.name,
@@ -29,7 +27,7 @@ const runChatTimer = async (timer: ChatTimer): Promise<void> => {
         BROADCASTER: getBroadcasterUsername(),
         TIMESTAMP: Date.now(),
         LIST: await getChatListTemplateData(getConfiguredChatCommandOwnerTwitchId()),
-        USER: { username: BROADCAST_USERNAME, displayName: BROADCAST_USERNAME },
+        USER: { username: getBroadcasterUsername(), displayName: getBroadcasterUsername() },
         VALUE: '',
       } satisfies TemplateRuntimeContext,
     });

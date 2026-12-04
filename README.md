@@ -109,6 +109,8 @@ Then type `!commands` in the channel's chat to check that the bot answers.
 
 All variables live in `.env` (template: [`.env.example`](.env.example)). Never commit `.env`.
 
+The bot reads and validates them once, when it starts ([src/config/appConfig.ts](src/config/appConfig.ts)). An empty value counts as not set. If a required variable is missing or a value is invalid (for example a port or a number that is not one), the bot does not start and lists every variable to fix, without printing their values.
+
 The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
 
 #### Twitch and authentication
@@ -119,7 +121,7 @@ The broadcaster is **not** configured here: it is passed on the command line (`y
 | `CLIENT_SECRET` | Yes | Client secret of your Twitch application. |
 | `LOGIN_REDIRECT_URI` | Yes | OAuth redirect URL registered in the Twitch application, e.g. `http://localhost:3339/callback`. |
 | `LOGIN_PORT` | Yes | Port of the local server that receives the OAuth redirect, e.g. `3339`. |
-| `ENCRYPTION_KEY` | Yes | Long random secret used to encrypt the stored OAuth tokens. If you change it, existing tokens can no longer be read and you must log in again. |
+| `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
 
 #### AI assistant
@@ -127,10 +129,10 @@ The broadcaster is **not** configured here: it is passed on the command line (`y
 | Variable | Description |
 | --- | --- |
 | `AI_URL` | Base URL of the OpenAI-compatible server, e.g. `http://localhost:1234`. The bot calls `/v1/chat/completions` and `/v1/models`. |
-| `AI_MODEL` | Model name sent in each request, e.g. `qwen3-8b`. |
-| `AI_TIMEOUT_MS` | Maximum time to wait for an answer, in milliseconds, e.g. `90000`. |
-| `AI_MEMORY_MESSAGES` | Number of previous messages kept as conversation history per channel, e.g. `20`. |
-| `AI_LOG_TOKEN_USAGE` | `true` to log the tokens used by each request. |
+| `AI_MODEL` | Model name sent in each request, e.g. `qwen3-8b`. When empty, the first model the server lists is used. |
+| `AI_TIMEOUT_MS` | Maximum time to wait for an answer, in milliseconds, e.g. `90000`. Default: `30000`. |
+| `AI_MEMORY_MESSAGES` | Number of previous messages kept as conversation history per channel, e.g. `20`. Default: `10`. |
+| `AI_LOG_TOKEN_USAGE` | `true` to log the tokens used by each request. Default: `false`. |
 
 #### Bot events and OBS overlay
 
@@ -1045,8 +1047,9 @@ obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
 src/
-  start.ts                      Entry point: database, permissions, login, then index.ts
-  index.ts                      Loads the command runtime and stream status, starts the bot and the overlay server
+  start.ts                      Entry point: configuration, database, permissions, login, then startApplication()
+  index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
+  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the broadcaster served (activeChannel.ts)
   Stream.ts                     Stream online status
   bot.ts                        Chat connection and message handling
   commandDispatcher.ts          Runs built-in and stored commands

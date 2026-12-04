@@ -1,6 +1,6 @@
 import logger from '../utils/logger';
 import { decrypt, encrypt } from '../utils/encryption';
-import { getBroadcasterUsername } from '../utils/twitchUsername';
+import { getBroadcasterUsername } from '../config/activeChannel';
 import db from './index';
 import { ensureUser, getUserByUsername } from './users';
 import { assignBotToChannel, ensureBot, ensureChannelSettings, getChannelBot } from './channels';

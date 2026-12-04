@@ -50,8 +50,7 @@ import {
   splitTopLevelCommandSections,
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
 const findCommandPermission = (value?: string): UserRole | undefined => parseCommandPermissionRole(
   (value || 'BASIC')
@@ -459,29 +458,29 @@ const addCommand: BuiltinCommandHandler = async ({ chat, value }) => {
     } = parseAddCommand(value || '');
     const command = await addChatCommand(
       getConfiguredChatCommandOwnerTwitchId(),
-      BROADCAST_USERNAME,
+      getBroadcasterUsername(),
       aliases,
       definition,
       description,
       requiredRole,
       isSubcommand,
     );
-    chat.say(BROADCAST_USERNAME, `Command added: ${command.aliases.map((alias) => `!${alias}`).join(' ')}`);
+    chat.say(getBroadcasterUsername(), `Command added: ${command.aliases.map((alias) => `!${alias}`).join(' ')}`);
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
 
     logger.error('Failed to add chat command:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not save the command because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not save the command because of an internal error.');
   }
 };
 
 const removeCommand: BuiltinCommandHandler = async ({ chat, value }) => {
   const aliases = (value || '').trim().split(/\s+/).filter(Boolean);
   if (aliases.length !== 1) {
-    chat.say(BROADCAST_USERNAME, getCommandHelp(ADMIN_COMMANDS.REMOVE_COMMAND));
+    chat.say(getBroadcasterUsername(), getCommandHelp(ADMIN_COMMANDS.REMOVE_COMMAND));
     return;
   }
 
@@ -491,7 +490,7 @@ const removeCommand: BuiltinCommandHandler = async ({ chat, value }) => {
       aliases[0],
     );
     if (!removed) {
-      chat.say(BROADCAST_USERNAME, `Alias ${aliases[0]} not found.`);
+      chat.say(getBroadcasterUsername(), `Alias ${aliases[0]} not found.`);
       return;
     }
 
@@ -499,15 +498,15 @@ const removeCommand: BuiltinCommandHandler = async ({ chat, value }) => {
     const result = removed.valueDeleted
       ? `Alias removed: ${displayedAlias}. Its response was removed too because it had no other aliases.`
       : `Alias removed: ${displayedAlias}. Its response stays because it still has other aliases.`;
-    chat.say(BROADCAST_USERNAME, result);
+    chat.say(getBroadcasterUsername(), result);
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
 
     logger.error('Failed to remove chat command alias:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not remove the alias because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not remove the alias because of an internal error.');
   }
 };
 
@@ -520,17 +519,17 @@ const addCommandDescription: BuiltinCommandHandler = async ({ chat, value }) => 
       description,
     );
     chat.say(
-      BROADCAST_USERNAME,
+      getBroadcasterUsername(),
       `Description updated for ${command.aliases.map((commandAlias) => `!${commandAlias}`).join(', ')}.`,
     );
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
 
     logger.error('Failed to update chat command description:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not update the description because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not update the description because of an internal error.');
   }
 };
 
@@ -593,14 +592,14 @@ const addCommandDefaultValue: BuiltinCommandHandler = async ({ chat, value }) =>
       lookupValue,
       storedValues,
     );
-    chat.say(BROADCAST_USERNAME, `Default value added for !${alias} (${lookupValue}).`);
+    chat.say(getBroadcasterUsername(), `Default value added for !${alias} (${lookupValue}).`);
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
     logger.error('Failed to add chat command default value:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not save the default value because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not save the default value because of an internal error.');
   }
 };
 
@@ -614,17 +613,17 @@ const removeDefaultValue: BuiltinCommandHandler = async ({ chat, value }) => {
       lookupValue,
     );
     if (removedCount === 0) {
-      chat.say(BROADCAST_USERNAME, `No default values found for !${alias}.`);
+      chat.say(getBroadcasterUsername(), `No default values found for !${alias}.`);
       return;
     }
-    chat.say(BROADCAST_USERNAME, `Removed ${removedCount} default value(s) from !${alias}.`);
+    chat.say(getBroadcasterUsername(), `Removed ${removedCount} default value(s) from !${alias}.`);
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
     logger.error('Failed to remove chat command default value:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not remove the default value because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not remove the default value because of an internal error.');
   }
 };
 
@@ -638,15 +637,15 @@ const addEvent: BuiltinCommandHandler = async ({ chat, value }) => {
       event.action,
       event.description,
     );
-    chat.say(BROADCAST_USERNAME, `Event added: ${savedEvent.eventKey}.`);
+    chat.say(getBroadcasterUsername(), `Event added: ${savedEvent.eventKey}.`);
   } catch (error) {
     if (error instanceof ChatCommandError || error instanceof ChatEventError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
 
     logger.error('Failed to add chat event:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not save the event because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not save the event because of an internal error.');
   }
 };
 
@@ -656,14 +655,14 @@ const removeEvent: BuiltinCommandHandler = async ({ chat, value }) => {
     if (!eventKey) throw new ChatEventError('Give the event to remove.');
     const { sourceType, eventKey: normalizedKey } = getChatEventSourceType(eventKey);
     await removeChatEvent(getConfiguredChatCommandOwnerTwitchId(), sourceType, normalizedKey);
-    chat.say(BROADCAST_USERNAME, `Event removed: ${normalizedKey}.`);
+    chat.say(getBroadcasterUsername(), `Event removed: ${normalizedKey}.`);
   } catch (error) {
     if (error instanceof ChatEventError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
     logger.error('Failed to remove chat event:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not remove the event because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not remove the event because of an internal error.');
   }
 };
 
@@ -678,14 +677,14 @@ const addTimer: BuiltinCommandHandler = async ({ chat, value }) => {
       timer.description,
     );
     await reloadChatTimers();
-    chat.say(BROADCAST_USERNAME, `Timer added: ${savedTimer.name}, every ${savedTimer.intervalMinutes} min.`);
+    chat.say(getBroadcasterUsername(), `Timer added: ${savedTimer.name}, every ${savedTimer.intervalMinutes} min.`);
   } catch (error) {
     if (error instanceof ChatCommandError || error instanceof ChatTimerError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
     logger.error('Failed to add chat timer:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not save the timer because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not save the timer because of an internal error.');
   }
 };
 
@@ -695,14 +694,14 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, value }) => {
     if (!name) throw new ChatTimerError('Give the timer to remove.');
     const removedName = await removeChatTimer(getConfiguredChatCommandOwnerTwitchId(), name);
     await reloadChatTimers();
-    chat.say(BROADCAST_USERNAME, `Timer removed: ${removedName}.`);
+    chat.say(getBroadcasterUsername(), `Timer removed: ${removedName}.`);
   } catch (error) {
     if (error instanceof ChatTimerError) {
-      chat.say(BROADCAST_USERNAME, error.message);
+      chat.say(getBroadcasterUsername(), error.message);
       return;
     }
     logger.error('Failed to remove chat timer:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not remove the timer because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not remove the timer because of an internal error.');
   }
 };
 
@@ -710,11 +709,11 @@ const addList: BuiltinCommandHandler = async ({ chat, value }) => {
   try {
     const { name, initialItem, expiration } = parseAddList(value || '');
     const saved = await saveChatList(getConfiguredChatCommandOwnerTwitchId(), name, { initialItem, expiration });
-    chat.say(BROADCAST_USERNAME, String(saved));
+    chat.say(getBroadcasterUsername(), String(saved));
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to create chat list:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -723,11 +722,11 @@ const removeList: BuiltinCommandHandler = async ({ chat, value }) => {
     const name = (value || '').trim();
     if (!name) throw new ChatCommandError('Give the list name.');
     const removed = await removeChatList(getConfiguredChatCommandOwnerTwitchId(), name);
-    chat.say(BROADCAST_USERNAME, String(removed));
+    chat.say(getBroadcasterUsername(), String(removed));
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to remove chat list:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -738,11 +737,11 @@ const addListItem: BuiltinCommandHandler = async ({ chat, value }) => {
     let item: unknown;
     try { item = JSON.parse(sections[1]); } catch { throw new ChatCommandError('The item must be a valid JSON object.'); }
     const inserted = await addUniqueChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], item);
-    chat.say(BROADCAST_USERNAME, String(inserted !== false));
+    chat.say(getBroadcasterUsername(), String(inserted !== false));
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to add chat list item:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -753,11 +752,11 @@ const updateListItem: BuiltinCommandHandler = async ({ chat, value }) => {
     let changes: unknown;
     try { changes = JSON.parse(sections[2]); } catch { throw new ChatCommandError('The changes must be a valid JSON object.'); }
     const updated = await updateChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], sections[1], changes);
-    chat.say(BROADCAST_USERNAME, String(updated));
+    chat.say(getBroadcasterUsername(), String(updated));
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to update chat list item:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -766,11 +765,11 @@ const removeListItem: BuiltinCommandHandler = async ({ chat, value }) => {
     const sections = splitTopLevelCommandSections(value || '');
     if (sections.length !== 2 || !sections[0] || !sections[1]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_LIST_ITEM));
     const removed = await removeChatListItem(getConfiguredChatCommandOwnerTwitchId(), sections[0], sections[1]);
-    chat.say(BROADCAST_USERNAME, String(removed));
+    chat.say(getBroadcasterUsername(), String(removed));
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to remove chat list item:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -779,33 +778,33 @@ const cleanList: BuiltinCommandHandler = async ({ chat, value }) => {
     const name = (value || '').trim();
     if (!name) throw new ChatCommandError('Give the list name.');
     await cleanChatList(getConfiguredChatCommandOwnerTwitchId(), name);
-    chat.say(BROADCAST_USERNAME, 'true');
+    chat.say(getBroadcasterUsername(), 'true');
   } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+    if (error instanceof ChatCommandError) { chat.say(getBroadcasterUsername(), 'false'); return; }
     logger.error('Failed to clean chat list:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
 const turnListOn: BuiltinCommandHandler = async ({ chat, value }) => {
   const name = (value || '').trim();
-  if (!name) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+  if (!name) { chat.say(getBroadcasterUsername(), 'false'); return; }
   try {
-    chat.say(BROADCAST_USERNAME, String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, true)));
+    chat.say(getBroadcasterUsername(), String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, true)));
   } catch (error) {
     logger.error('Failed to activate chat list:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
 const turnListOff: BuiltinCommandHandler = async ({ chat, value }) => {
   const name = (value || '').trim();
-  if (!name) { chat.say(BROADCAST_USERNAME, 'false'); return; }
+  if (!name) { chat.say(getBroadcasterUsername(), 'false'); return; }
   try {
-    chat.say(BROADCAST_USERNAME, String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, false)));
+    chat.say(getBroadcasterUsername(), String(await setChatListAvailability(getConfiguredChatCommandOwnerTwitchId(), name, false)));
   } catch (error) {
     logger.error('Failed to deactivate chat list:', error);
-    chat.say(BROADCAST_USERNAME, 'false');
+    chat.say(getBroadcasterUsername(), 'false');
   }
 };
 
@@ -814,17 +813,17 @@ const allowModsAdminCommands: BuiltinCommandHandler = async ({ chat, value }) =>
   const option = (value || '').trim().toLowerCase();
   if (option !== 'on' && option !== 'off') {
     const state = getChannelSettings(ownerId).allowModAdminCommands ? 'on' : 'off';
-    chat.say(BROADCAST_USERNAME, `Moderators ${state === 'on' ? 'can' : 'cannot'} use the admin commands (${state}). Use ${ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS} on|off to change it.`);
+    chat.say(getBroadcasterUsername(), `Moderators ${state === 'on' ? 'can' : 'cannot'} use the admin commands (${state}). Use ${ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS} on|off to change it.`);
     return;
   }
   try {
     await setAllowModAdminCommands(ownerId, option === 'on');
-    chat.say(BROADCAST_USERNAME, option === 'on'
+    chat.say(getBroadcasterUsername(), option === 'on'
       ? 'Done: moderators can now use the admin commands.'
       : 'Done: the admin commands are for the broadcaster only again.');
   } catch (error) {
     logger.error('Failed to change admin command permissions:', error);
-    chat.say(BROADCAST_USERNAME, 'Could not save the change because of an internal error.');
+    chat.say(getBroadcasterUsername(), 'Could not save the change because of an internal error.');
   }
 };
 

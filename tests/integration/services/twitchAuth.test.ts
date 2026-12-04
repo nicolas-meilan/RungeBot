@@ -239,9 +239,8 @@ describe('initializeBroadcastSession', () => {
   });
 
   it('fails without a broadcaster username', async () => {
-    vi.stubEnv('BROADCAST_USERNAME', '');
-    vi.resetModules();
-    auth = await import('../../../src/services/twitch/auth');
+    const activeChannel = await import('../../../src/config/activeChannel');
+    vi.spyOn(activeChannel, 'getBroadcasterUsername').mockReturnValue('');
     await expect(auth.initializeBroadcastSession()).rejects.toThrow('Pass the Twitch username to the start command.');
     await expect(auth.getBroadcastTokens()).rejects.toThrow('A broadcaster username is required to load user tokens.');
   });

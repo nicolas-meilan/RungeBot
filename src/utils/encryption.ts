@@ -1,11 +1,14 @@
 import crypto from 'crypto';
+import { getAppConfig } from '../config/appConfig';
 
 const ALGORITHM = 'aes-256-gcm';
 // The version names the algorithm and key of a stored value, so both can change later without breaking old values.
 const FORMAT_VERSION = 'v1';
 const IV_BYTES = 12;
 const AUTH_TAG_BYTES = 16;
-const KEY = crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY || '').digest();
+
+/** The AES key: SHA-256 of ENCRYPTION_KEY, which the configuration requires to be long enough. */
+const getKey = (): Buffer => crypto.createHash('sha256').update(getAppConfig().encryptionKey).digest();
 
 /**
  * Encrypts text with ENCRYPTION_KEY (AES-256-GCM, a new random IV on every call).
@@ -13,7 +16,7 @@ const KEY = crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY || '')
  */
 export const encrypt = (text: string): string => {
   const iv = crypto.randomBytes(IV_BYTES);
-  const cipher = crypto.createCipheriv(ALGORITHM, KEY, iv, { authTagLength: AUTH_TAG_BYTES });
+  const cipher = crypto.createCipheriv(ALGORITHM, getKey(), iv, { authTagLength: AUTH_TAG_BYTES });
   const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
   return [FORMAT_VERSION, iv, cipher.getAuthTag(), ciphertext]
     .map((part) => (typeof part === 'string' ? part : part.toString('base64url')))
@@ -35,7 +38,7 @@ export const decrypt = (payload: string): string => {
     throw new Error('Unsupported encrypted value.');
   }
 
-  const decipher = crypto.createDecipheriv(ALGORITHM, KEY, iv, { authTagLength: AUTH_TAG_BYTES });
+  const decipher = crypto.createDecipheriv(ALGORITHM, getKey(), iv, { authTagLength: AUTH_TAG_BYTES });
   decipher.setAuthTag(tag);
   return Buffer.concat([
     decipher.update(Buffer.from(ciphertextText, 'base64url')),

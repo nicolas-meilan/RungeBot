@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
+import { setTestBroadcaster } from '../setup/activeChannel';
 
 export const OWNER_USERNAME = 'streamer';
 export const BOT_ID = '2002';
@@ -7,8 +8,8 @@ export const BOT_USERNAME = 'botty';
 
 /** Stores the broadcaster and the bot of their channel, as both Twitch logins would, and loads them. */
 export const seedTwitchAccounts = async () => {
-  // Scripts under test assign BROADCAST_USERNAME directly, so it is reset to the seeded broadcaster.
-  vi.stubEnv('BROADCAST_USERNAME', OWNER_USERNAME);
+  // Scripts under test set the broadcaster themselves, so it is reset to the seeded one.
+  setTestBroadcaster(OWNER_USERNAME);
   const { ensureUser } = await import('../../src/db/users');
   const { assignBotToChannel, ensureBot } = await import('../../src/db/channels');
   const { loadTwitchAccounts } = await import('../../src/services/twitch/accounts');

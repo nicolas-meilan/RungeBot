@@ -1,11 +1,10 @@
 export const TEST_ENV = {
-  BROADCAST_USERNAME: 'streamer',
   CLIENT_ID: 'test-client-id',
   CLIENT_SECRET: 'test-client-secret',
-  ENCRYPTION_KEY: 'test-encryption-key',
+  ENCRYPTION_KEY: 'test-encryption-key-of-32-characters',
   LOGIN_REDIRECT_URI: 'http://localhost/callback',
   ENVIRONMENT: 'test',
-  LOGIN_PORT: '',
+  LOGIN_PORT: '3339',
   BOT_EVENTS_PASSWORD: 'overlay-secret',
   BOT_EVENTS_PORT: '',
   BOT_EVENTS_URL: 'ws://localhost:1234',
@@ -21,8 +20,6 @@ export const TEST_ENV = {
   AI_TIMEOUT_MS: '1000',
   AI_MEMORY_MESSAGES: '4',
   AI_LOG_TOKEN_USAGE: 'false',
-  FOLLOW_RECURRENT_MESSAGE_TIME_MIN: '',
-  PRIME_RECURRENT_MESSAGE_TIME_MIN: '',
 } as const;
 
 Object.assign(process.env, TEST_ENV);

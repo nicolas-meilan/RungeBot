@@ -1,5 +1,5 @@
 import {
-  AI_MEMORY_MESSAGES,
+  getAiConfig,
   getAiMention,
   getSystemPrompt,
 } from './aiConfig';
@@ -48,5 +48,5 @@ export const saveConversationResult = (
     { username: getBotUsername(), role: 'assistant', content: assistantContent },
   ];
 
-  memoryByChannel.set(channelKey, updatedHistory.slice(-AI_MEMORY_MESSAGES));
+  memoryByChannel.set(channelKey, updatedHistory.slice(-getAiConfig().memoryMessages));
 };

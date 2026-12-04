@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getBroadcasterUsername, normalizeTwitchUsername } from '../../../src/utils/twitchUsername';
+import { normalizeTwitchUsername } from '../../../src/utils/twitchUsername';
 import { random } from '../../../src/utils/numbers';
 import { decrypt, encrypt } from '../../../src/utils/encryption';
 
@@ -19,20 +19,6 @@ describe('normalizeTwitchUsername', () => {
       expect(normalizeTwitchUsername(input)).toBeUndefined();
     },
   );
-});
-
-describe('getBroadcasterUsername', () => {
-  it('reads BROADCAST_USERNAME at call time and normalizes it', () => {
-    vi.stubEnv('BROADCAST_USERNAME', '@Other_Streamer');
-    expect(getBroadcasterUsername()).toBe('other_streamer');
-  });
-
-  it('returns an empty string when the configured value is invalid or missing', () => {
-    vi.stubEnv('BROADCAST_USERNAME', 'not valid!');
-    expect(getBroadcasterUsername()).toBe('');
-    vi.stubEnv('BROADCAST_USERNAME', undefined);
-    expect(getBroadcasterUsername()).toBe('');
-  });
 });
 
 describe('random', () => {
@@ -101,8 +87,9 @@ describe('encryption', () => {
   it('derives the key from ENCRYPTION_KEY, so another key cannot read the data', async () => {
     const encrypted = encrypt('secret');
     vi.resetModules();
-    vi.stubEnv('ENCRYPTION_KEY', 'a-different-key');
+    vi.stubEnv('ENCRYPTION_KEY', 'another-encryption-key-of-32-characters');
     const other = await import('../../../src/utils/encryption');
-    expect(() => other.decrypt(encrypted)).toThrow();
+    expect(other.decrypt(other.encrypt('secret'))).toBe('secret');
+    expect(() => other.decrypt(encrypted)).toThrow('Unsupported state or unable to authenticate data');
   });
 });

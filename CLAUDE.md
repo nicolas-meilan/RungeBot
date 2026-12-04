@@ -32,7 +32,10 @@ yarn deleteUserTokens <twitch-username>
 
 ## Architecture
 
-Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_USERNAME` → `initializeDatabase` → permissions → `initializeBroadcastSession` → `initializeBotSession` → dynamic import of [src/index.ts](src/index.ts), which starts the command runtime, stream state, the bot, and the OBS views server. Many modules read `process.env` at import time, so keep that order.
+Startup ([src/start.ts](src/start.ts), static imports): CLI username → `getAppConfig()` (fails fast on an invalid `.env`) → `setBroadcasterUsername` → `initializeDatabase` → permissions → `initializeBroadcastSession` → `initializeBotSession` → `startApplication()` from [src/index.ts](src/index.ts), which starts the command runtime, stream state, the bot, the overlay events WebSocket, and the OBS views server.
+
+- Config: [src/config/appConfig.ts](src/config/appConfig.ts) loads `.env` and validates it with Zod once (`getAppConfig()`, frozen and cached). Only that module reads `process.env`; nothing writes it. Read config at call time, never into module-level constants, and do not start servers or timers at import time.
+- Broadcaster: [src/config/activeChannel.ts](src/config/activeChannel.ts) (`setBroadcasterUsername` / `getBroadcasterUsername`), set once by `start.ts` or a script. Temporary until the per-channel `ChannelContext` (A5 in [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 - [src/bot.ts](src/bot.ts): tmi.js client, chat listeners, EventSub, timers, and list expiration.
 - [src/commandDispatcher.ts](src/commandDispatcher.ts): parses chat messages and runs built-in or stored commands with permission checks; also runs event and timer actions.
@@ -45,12 +48,12 @@ Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_
 - [src/services/twitch/](src/services/twitch/): OAuth (`auth.ts`), EventSub (`events.ts`), chat client, and the account cache (`accounts.ts`).
 - [src/services/botEvents.ts](src/services/botEvents.ts) + [src/services/obsViewsServer.ts](src/services/obsViewsServer.ts): password-protected WebSocket that pushes command events to the overlay in [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html), served over HTTP.
 - [src/services/aiService/](src/services/aiService/): mentions of `@<bot username>` go to `AI_URL`, with per-channel queue and conversation memory.
-- [src/scripts/](src/scripts/): CLI scripts. Each sets `BROADCAST_USERNAME` from its arguments.
+- [src/scripts/](src/scripts/): CLI scripts. The ones that act as the bot call `setBroadcasterUsername` with their username argument.
 
 ## Twitch identities
 
-- Broadcaster and bot Twitch IDs and usernames come from the database. They are written when a token is validated (`/oauth2/validate` returns `user_id` and `login`): both accounts go in `"user"`. The bot is also a row in `bot` (`user_id`), assigned to the broadcaster's channel in `chat_channel_settings.bot_id`. The broadcaster logs in first, the bot after, and the bot must be another account for now. Every token is in `oauth_tokens`. `BROADCAST_USERNAME` is the only identity env var, set at runtime from the CLI argument.
-- Synchronous code reads identities through [src/services/twitch/accounts.ts](src/services/twitch/accounts.ts) (`getBroadcasterAccount`, `getBotAccount`, `getBotUsername`). `auth.ts` fills that cache and `loadTwitchAccounts()` reloads it from the database. `getBroadcasterAccount()` returns `undefined` if the cached account is not the current `BROADCAST_USERNAME`.
+- Broadcaster and bot Twitch IDs and usernames come from the database. They are written when a token is validated (`/oauth2/validate` returns `user_id` and `login`): both accounts go in `"user"`. The bot is also a row in `bot` (`user_id`), assigned to the broadcaster's channel in `chat_channel_settings.bot_id`. The broadcaster logs in first, the bot after, and the bot must be another account for now. Every token is in `oauth_tokens`. The broadcaster's username comes from the CLI argument and lives in `activeChannel.ts`; there is no identity env var.
+- Synchronous code reads identities through [src/services/twitch/accounts.ts](src/services/twitch/accounts.ts) (`getBroadcasterAccount`, `getBotAccount`, `getBotUsername`). `auth.ts` fills that cache and `loadTwitchAccounts()` reloads it from the database. `getBroadcasterAccount()` returns `undefined` if the cached account is not the current broadcaster (`getBroadcasterUsername()`).
 - `getConfiguredChatCommandOwnerTwitchId()` gives the owning broadcaster to the db and command code.
 - `"user"` has `username` plus `twitch_username` (same value for now; logins with other platforms are planned). The README ER diagram calls this table `USER_ACCOUNT`.
 
@@ -70,9 +73,9 @@ Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_
 
 ## Tests
 
-- Vitest has two projects, `tests/unit` and `tests/integration`. [tests/setup/env.ts](tests/setup/env.ts) sets a fake env (broadcaster `streamer`, `CLIENT_ID=test-client-id`). [tests/setup/globalMocks.ts](tests/setup/globalMocks.ts) replaces `src/db/index` with an in-memory SQLite database and mocks the logger and dotenv.
+- Vitest has two projects, `tests/unit` and `tests/integration`. [tests/setup/env.ts](tests/setup/env.ts) sets a fake, valid env (`CLIENT_ID=test-client-id`). [tests/setup/globalMocks.ts](tests/setup/globalMocks.ts) replaces `src/db/index` with an in-memory SQLite database, mocks the logger and dotenv, and keeps `src/config/activeChannel` across `vi.resetModules()`, resetting the broadcaster to `streamer` before each test. Change it with `setTestBroadcaster` ([tests/setup/activeChannel.ts](tests/setup/activeChannel.ts)), or `vi.spyOn` its `getBroadcasterUsername`.
 - [tests/helpers/app.ts](tests/helpers/app.ts): `bootApp()` resets modules, creates the schema, seeds the accounts (`1001`/`streamer`, bot `2002`/`botty`), and starts the command runtime. `bootSchemaOnly()` leaves the database empty. `seedTwitchAccounts()` seeds only the accounts.
-- Because of import-time env reads, tests call `vi.resetModules()` and re-import after `vi.stubEnv`. After a reset the `accounts.ts` cache is empty: seed it with `setBroadcasterAccount`/`setBotAccount` on the freshly imported module, or with `seedTwitchAccounts()`.
+- `getAppConfig()` is cached per module instance: to test another env, `vi.stubEnv` then `vi.resetModules()` and re-import. After a reset the `accounts.ts` cache is empty: seed it with `setBroadcasterAccount`/`setBotAccount` on the freshly imported module, or with `seedTwitchAccounts()`.
 - HTTP is mocked with MSW ([tests/helpers/network.ts](tests/helpers/network.ts)). Chat helpers are in [tests/helpers/chat.ts](tests/helpers/chat.ts).
 
 ## Style

@@ -15,6 +15,7 @@ import {
   resolveChatCommandVariables,
 } from '../../../src/services/chatCommandVariables';
 import { setBotAccount, setBroadcasterAccount } from '../../../src/services/twitch/accounts';
+import { setTestBroadcaster } from '../../setup/activeChannel';
 
 describe('findChatCommandVariableReferences', () => {
   it('returns built-in request variables and uppercase user variables, in order', () => {
@@ -28,7 +29,7 @@ describe('findChatCommandVariableReferences', () => {
   });
 
   it('delegates definitions to the configuration', () => {
-    expect(getChatCommandVariableDefinition('TWITCH_APP_CLIENT_ID')?.key).toBe('CLIENT_ID');
+    expect(getChatCommandVariableDefinition('TWITCH_APP_CLIENT_ID')).toMatchObject({ source: 'appClientId', sensitive: false });
     expect(getChatCommandVariableDefinition('TWITCH_BOT_USERNAME')).toMatchObject({ source: 'botAccount', accountField: 'twitchUsername' });
     expect(getChatCommandVariableDefinition('value')).toBeUndefined();
   });
@@ -87,9 +88,8 @@ describe('resolveChatCommandVariables', () => {
     expect(userVariables.getUserVariableValue).toHaveBeenCalledWith('1001', 'API_KEY');
   });
 
-  it('reads environment variables at call time', async () => {
-    vi.stubEnv('CLIENT_ID', 'rotated-client');
-    expect(await resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'])).toEqual({ TWITCH_APP_CLIENT_ID: 'rotated-client' });
+  it('reads the app client ID from the configuration', async () => {
+    expect(await resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'])).toEqual({ TWITCH_APP_CLIENT_ID: 'test-client-id' });
   });
 
   it('fails when a name is not a request variable', async () => {
@@ -109,7 +109,7 @@ describe('resolveChatCommandVariables', () => {
   });
 
   it('fails when the broadcaster account is not the one passed to the start command', async () => {
-    vi.stubEnv('BROADCAST_USERNAME', 'otherchannel');
+    setTestBroadcaster('otherchannel');
     await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID'])).rejects.toThrow(/unavailable/);
   });
 });

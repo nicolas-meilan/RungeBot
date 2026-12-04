@@ -5,6 +5,7 @@ import {
   getRequestVariableDefinition,
 } from '../configuration/chatCommandVariables';
 import { getUserVariableValue } from '../db/userVariables';
+import { getAppConfig } from '../config/appConfig';
 import { getBotAccount, getBroadcasterAccount, type TwitchAccount } from './twitch/accounts';
 
 export const getChatCommandVariableDefinition = (
@@ -48,9 +49,8 @@ const resolveVariableValue = async (
   definition: RequestVariableDefinition,
 ): Promise<string | undefined> => {
   switch (definition.source) {
-  case 'environment':
-    if (!definition.key) throw new Error('Environment-backed chat command variables require an environment key.');
-    return process.env[definition.key];
+  case 'appClientId':
+    return getAppConfig().twitch.clientId;
   case 'botAccessToken':
     return (await getBotTokens({ avoidLogin: true }))?.access_token;
   case 'userAccessToken':

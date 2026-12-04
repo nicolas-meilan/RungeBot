@@ -4,6 +4,8 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID, query } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
+import { setTestBroadcaster } from '../../setup/activeChannel';
+import { getBroadcasterUsername } from '../../../src/config/activeChannel';
 
 const originalArgv = process.argv;
 let temporaryDirectory: string;
@@ -185,7 +187,7 @@ describe('export and import scripts', () => {
     try {
       const result = await runScript('importData', ['NuevoCanal', 'data.json']);
       expect(result.exitCode).toBeUndefined();
-      expect(process.env.BROADCAST_USERNAME).toBe('nuevocanal');
+      expect(getBroadcasterUsername()).toBe('nuevocanal');
       expect(initializeBroadcastSession).toHaveBeenCalledOnce();
       expect(await query('SELECT twitch_id, username FROM "user" WHERE username = ?', ['nuevocanal'])).toEqual([
         { twitch_id: '7777', username: 'nuevocanal' },
@@ -227,10 +229,10 @@ describe('deleteUserTokens script', () => {
     const tokens = await import('../../../src/db/tokensdb');
     await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
-    vi.stubEnv('BROADCAST_USERNAME', '');
+    setTestBroadcaster('other');
     const result = await runScript('deleteUserTokens', ['@Streamer']);
     expect(result).toMatchObject({ exitCode: undefined, closed: true });
-    expect(process.env.BROADCAST_USERNAME).toBe('streamer');
+    expect(getBroadcasterUsername()).toBe('streamer');
   });
 
   it('leaves the database empty of tokens', async () => {

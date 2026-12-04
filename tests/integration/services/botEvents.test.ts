@@ -29,6 +29,7 @@ const clients: WsClient[] = [];
 const loadModule = async () => {
   vi.resetModules();
   botEvents = await import('../../../src/services/botEvents');
+  botEvents.startBotEventsServer();
 };
 
 beforeEach(() => {
@@ -77,7 +78,13 @@ const commandEvent = (overrides: Partial<Parameters<BotEvents['sendEventCommandE
 });
 
 describe('bot events server', () => {
-  it('starts on import and asks every new connection for the password', async () => {
+  it('starts nothing on import', async () => {
+    vi.resetModules();
+    await import('../../../src/services/botEvents');
+    expect(servers.list).toEqual([]);
+  });
+
+  it('starts when asked and asks every new connection for the password', async () => {
     await loadModule();
     expect(servers.list).toHaveLength(1);
     expect(logger.info).toHaveBeenCalledWith('WebSocket server started on port ');

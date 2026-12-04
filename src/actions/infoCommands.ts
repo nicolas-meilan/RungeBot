@@ -17,17 +17,16 @@ import {
 import { COMMANDS_SEPARATOR, splitChatMessage } from '../utils/chatMessage';
 import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
 const sayCommandList = (chat: tmi.Client, title: string, commands: string[]): void => {
   const list = [...commands].sort().join(COMMANDS_SEPARATOR);
   splitChatMessage(`${title}: ${COMMANDS_SEPARATOR.trimStart()}${list}`)
-    .forEach((part) => chat.say(BROADCAST_USERNAME, part));
+    .forEach((part) => chat.say(getBroadcasterUsername(), part));
 };
 
 const showHelp: BuiltinCommandHandler = ({ chat, value }) => {
-  chat.say(BROADCAST_USERNAME, getCommandHelp(value?.trim() || ''));
+  chat.say(getBroadcasterUsername(), getCommandHelp(value?.trim() || ''));
 };
 
 const listCommands: BuiltinCommandHandler = ({ chat }) => {

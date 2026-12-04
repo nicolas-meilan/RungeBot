@@ -3,7 +3,7 @@ import tmi from 'tmi.js';
 import logger from './utils/logger';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
-import { getBroadcasterUsername } from './utils/twitchUsername';
+import { getBroadcasterUsername } from './config/activeChannel';
 
 import {
   ACTION_NOT_ALLOWED,

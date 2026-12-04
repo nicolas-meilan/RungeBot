@@ -2,21 +2,13 @@ import http, { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
 import path from 'path';
 import logger from '../utils/logger';
-
-const OBS_VIEWS_PORT = process.env.OBS_VIEWS_PORT || '';
-const OBS_VIEWS_WS_URL = process.env.OBS_VIEWS_WS_URL || '';
-const OBS_CLIPS_FONT_NAME = process.env.OBS_CLIPS_FONT_NAME || '';
-const OBS_OFFLINE_SCENE_NAME = process.env.OBS_OFFLINE_SCENE_NAME || '';
-const OBS_COUNTDOWN_URL = process.env.OBS_COUNTDOWN_URL || '';
-const VALORANT_RANDOM_PICKER_URL = process.env.VALORANT_RANDOM_PICKER_URL || '';
-const BOT_EVENTS_PASSWORD = process.env.BOT_EVENTS_PASSWORD || '';
-const BOT_EVENTS_URL = process.env.BOT_EVENTS_URL || '';
-const OBS_AITUM_OUTPUT_DENY_LIST = process.env.OBS_AITUM_OUTPUT_DENY_LIST || '';
+import { getAppConfig } from '../config/appConfig';
 
 const startObsViewsServer = () => {
   try {
     const hostname = '0.0.0.0';
-    const port = Number(OBS_VIEWS_PORT);
+    const overlay = getAppConfig().overlay;
+    const port = overlay.viewsPort ?? 0;
 
     const requestHandler = (req: IncomingMessage, res: ServerResponse) => {
       if (req.url === '/') {
@@ -27,14 +19,14 @@ const startObsViewsServer = () => {
             return;
           }
           const finalData = data
-            .replace('__WEBSOCKET_URL__', BOT_EVENTS_URL)
-            .replace('__OBS_VIEWS_WS_URL__', OBS_VIEWS_WS_URL)
-            .replace('__OBS_CLIPS_FONT_NAME__', OBS_CLIPS_FONT_NAME)
-            .replace('__OBS_OFFLINE_SCENE_NAME__', OBS_OFFLINE_SCENE_NAME)
-            .replace('__OBS_COUNTDOWN_URL__', OBS_COUNTDOWN_URL)
-            .replace('__VALORANT_RANDOM_PICKER_URL__', VALORANT_RANDOM_PICKER_URL)
-            .replace('__PASSWORD__', BOT_EVENTS_PASSWORD)
-            .replace('__AITUM_DENY_LIST__', OBS_AITUM_OUTPUT_DENY_LIST);
+            .replace('__WEBSOCKET_URL__', overlay.botEventsUrl)
+            .replace('__OBS_VIEWS_WS_URL__', overlay.viewsWsUrl)
+            .replace('__OBS_CLIPS_FONT_NAME__', overlay.clipsFontName)
+            .replace('__OBS_OFFLINE_SCENE_NAME__', overlay.offlineSceneName)
+            .replace('__OBS_COUNTDOWN_URL__', overlay.countdownUrl)
+            .replace('__VALORANT_RANDOM_PICKER_URL__', overlay.valorantRandomPickerUrl)
+            .replace('__PASSWORD__', overlay.botEventsPassword)
+            .replace('__AITUM_DENY_LIST__', overlay.aitumOutputDenyList);
           res.statusCode = 200;
           res.setHeader('Content-Type', 'text/html');
           res.end(finalData);

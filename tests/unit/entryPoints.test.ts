@@ -44,8 +44,9 @@ const app = vi.hoisted(() => ({
   initializeBotSession: vi.fn(),
   streamInitialize: vi.fn(),
   startObsViewsServer: vi.fn(),
+  startBotEventsServer: vi.fn(),
   startBot: vi.fn(),
-  indexLoaded: vi.fn(),
+  startApplication: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -107,6 +108,7 @@ describe('index', () => {
     vi.doMock('../../src/db/chatCommands', () => ({ initializeChatCommandRuntime: app.initializeChatCommandRuntime }));
     vi.doMock('../../src/bot', () => ({ default: app.startBot }));
     vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
+    vi.doMock('../../src/services/botEvents', () => ({ startBotEventsServer: app.startBotEventsServer }));
     vi.doMock('../../src/Stream', () => ({ default: { shared: { initialize: app.streamInitialize } } }));
   });
 
@@ -114,17 +116,23 @@ describe('index', () => {
     vi.doUnmock('../../src/db/chatCommands');
     vi.doUnmock('../../src/bot');
     vi.doUnmock('../../src/services/obsViewsServer');
+    vi.doUnmock('../../src/services/botEvents');
     vi.doUnmock('../../src/Stream');
     process.exitCode = undefined;
   });
 
-  it('loads the environment and starts the runtime, the stream state, the bot, and the OBS views', async () => {
-    const dotenv = await import('dotenv');
-    vi.mocked(dotenv.default.config).mockClear();
-    app.startBot.mockResolvedValue(undefined);
+  it('starts nothing when it is imported', async () => {
     await import('../../src/index');
-    await vi.waitFor(() => expect(app.startObsViewsServer).toHaveBeenCalled());
-    expect(dotenv.default.config).toHaveBeenCalledOnce();
+    expect(app.initializeChatCommandRuntime).not.toHaveBeenCalled();
+    expect(app.startBot).not.toHaveBeenCalled();
+  });
+
+  it('starts the runtime, the stream state, the bot, the overlay events server, and the OBS views', async () => {
+    app.startBot.mockResolvedValue(undefined);
+    const { startApplication } = await import('../../src/index');
+    await startApplication();
+    expect(app.startBotEventsServer).toHaveBeenCalledOnce();
+    expect(app.startObsViewsServer).toHaveBeenCalled();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])
       .toBeLessThan(app.streamInitialize.mock.invocationCallOrder[0]);
     expect(app.streamInitialize.mock.invocationCallOrder[0]).toBeLessThan(app.startBot.mock.invocationCallOrder[0]);
@@ -134,20 +142,21 @@ describe('index', () => {
   it('logs a failing bot without stopping the OBS views', async () => {
     const error = new Error('chat down');
     app.startBot.mockRejectedValue(error);
-    await import('../../src/index');
+    const { startApplication } = await import('../../src/index');
+    await startApplication();
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Bot startup failed:', error));
     expect(app.startObsViewsServer).toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
-  it('logs a failing startup and starts nothing else', async () => {
+  it('rejects a failing startup and starts nothing else', async () => {
     const error = new Error('db down');
     app.initializeChatCommandRuntime.mockRejectedValue(error);
-    await import('../../src/index');
-    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Application startup failed:', error));
+    const { startApplication } = await import('../../src/index');
+    await expect(startApplication()).rejects.toBe(error);
     expect(app.startBot).not.toHaveBeenCalled();
+    expect(app.startBotEventsServer).not.toHaveBeenCalled();
     expect(app.startObsViewsServer).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
   });
 });
 
@@ -161,10 +170,7 @@ describe('start', () => {
       initializeBroadcastSession: app.initializeBroadcastSession,
       initializeBotSession: app.initializeBotSession,
     }));
-    vi.doMock('../../src/index', () => {
-      app.indexLoaded();
-      return {};
-    });
+    vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -183,16 +189,17 @@ describe('start', () => {
   };
 
   it('sets the broadcaster from the command line and starts everything in order', async () => {
-    vi.stubEnv('BROADCAST_USERNAME', '');
     await runStart('@StreamerX');
-    await vi.waitFor(() => expect(app.indexLoaded).toHaveBeenCalled());
-    expect(process.env.BROADCAST_USERNAME).toBe('streamerx');
+    await vi.waitFor(() => expect(app.startApplication).toHaveBeenCalled());
+    const { getBroadcasterUsername } = await import('../../src/config/activeChannel');
+    expect(getBroadcasterUsername()).toBe('streamerx');
+    expect(process.env.BROADCAST_USERNAME).toBeUndefined();
     const order = [
       app.initializeDatabase,
       app.initializeChatCommandPermissions,
       app.initializeBroadcastSession,
       app.initializeBotSession,
-      app.indexLoaded,
+      app.startApplication,
     ]
       .map((mock) => mock.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
@@ -208,11 +215,21 @@ describe('start', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('does not start without a valid configuration, and says what to fix', async () => {
+    vi.stubEnv('ENCRYPTION_KEY', 'short');
+    await runStart('streamer');
+    await vi.waitFor(() => expect(process.exitCode).toBe(1));
+    expect(console.error).toHaveBeenCalledWith(
+      'Application startup failed:',
+      expect.stringContaining('ENCRYPTION_KEY must have at least 32 characters'),
+    );
+    expect(app.initializeDatabase).not.toHaveBeenCalled();
+  });
+
   it('stops when the broadcaster session cannot start', async () => {
-    vi.stubEnv('BROADCAST_USERNAME', 'streamer');
     app.initializeBroadcastSession.mockRejectedValue(new Error('no login'));
     await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
-    expect(app.indexLoaded).not.toHaveBeenCalled();
+    expect(app.startApplication).not.toHaveBeenCalled();
   });
 });

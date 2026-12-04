@@ -7,9 +7,8 @@ import { ExpiredChatListItem, getChatListTemplateData, getExpiredChatListItems, 
 import Stream from '../Stream';
 import logger from '../utils/logger';
 import { delay } from '../utils/system';
-import { getBroadcasterUsername } from '../utils/twitchUsername';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const ACTION_INTERVAL_MS = 1000;
 const KEEP_ITEM_RESPONSE = 'false';
@@ -22,7 +21,7 @@ const expireItem = async (chat: tmi.Client, { listName, action, item }: ExpiredC
   if (!action) return true;
   const { response, endpointError } = await executeChatEventAction({
     chat,
-    channel: BROADCAST_USERNAME,
+    channel: getBroadcasterUsername(),
     action,
     sendResponse: false,
     runtimeContext: {
@@ -32,14 +31,14 @@ const expireItem = async (chat: tmi.Client, { listName, action, item }: ExpiredC
       BROADCASTER: getBroadcasterUsername(),
       TIMESTAMP: Date.now(),
       LIST: await getChatListTemplateData(getConfiguredChatCommandOwnerTwitchId()),
-      USER: { username: BROADCAST_USERNAME, displayName: BROADCAST_USERNAME },
+      USER: { username: getBroadcasterUsername(), displayName: getBroadcasterUsername() },
       VALUE: '',
     } satisfies TemplateRuntimeContext,
   });
   const answer = response?.trim().toLowerCase();
   if (answer === REMOVE_ITEM_RESPONSE) return true;
   if (answer === KEEP_ITEM_RESPONSE || endpointError !== undefined) return false;
-  if (response) sendEventActionResponse(chat, BROADCAST_USERNAME, response);
+  if (response) sendEventActionResponse(chat, getBroadcasterUsername(), response);
   return true;
 };
 

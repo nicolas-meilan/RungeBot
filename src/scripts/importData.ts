@@ -1,10 +1,13 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
 import fs from 'fs';
 import db from '../db';
 import { closeDatabase, resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { setBroadcasterUsername } from '../config/activeChannel';
+import { initializeDatabase } from '../db/schema';
+import { initializeChatCommandPermissions } from '../db/chatCommands';
+import { getUserByUsername } from '../db/users';
+import { importUserData, parseExportedData } from '../db/dataTransfer';
+import { initializeBroadcastSession } from '../services/twitch/auth';
 
 const USAGE = "Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file.";
 
@@ -14,14 +17,10 @@ const importData = async () => {
   const [usernameArgument, fileArgument, ...rest] = args.filter((argument) => argument !== '--force');
   const username = normalizeTwitchUsername(usernameArgument || '');
   if (!username || !fileArgument || rest.length > 0) throw new Error(USAGE);
-  process.env.BROADCAST_USERNAME = username;
+  setBroadcasterUsername(username);
   const filePath = resolveUserPath(fileArgument);
 
   try {
-    const { initializeDatabase } = await import('../db/schema');
-    const { initializeChatCommandPermissions } = await import('../db/chatCommands');
-    const { getUserByUsername } = await import('../db/users');
-    const { importUserData, parseExportedData } = await import('../db/dataTransfer');
     await initializeDatabase();
     await initializeChatCommandPermissions();
     // The whole file is validated before the database is touched.
@@ -30,7 +29,6 @@ const importData = async () => {
     let user = await getUserByUsername(username);
     if (!user) {
       // A new user needs a Twitch login to resolve the account ID.
-      const { initializeBroadcastSession } = await import('../services/twitch/auth');
       await initializeBroadcastSession();
       user = await getUserByUsername(username);
       if (!user) throw new Error(`Could not resolve the Twitch account of "${username}".`);

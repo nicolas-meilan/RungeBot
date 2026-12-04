@@ -1,7 +1,10 @@
-import dotenv from 'dotenv';
 import { normalizeTwitchUsername } from './utils/twitchUsername';
-
-dotenv.config();
+import { AppConfigError, getAppConfig } from './config/appConfig';
+import { setBroadcasterUsername } from './config/activeChannel';
+import { initializeDatabase } from './db/schema';
+import { initializeChatCommandPermissions } from './db/chatCommands';
+import { initializeBroadcastSession, initializeBotSession } from './services/twitch/auth';
+import { startApplication } from './index';
 
 const start = async (): Promise<void> => {
   const username = normalizeTwitchUsername(process.argv[2] || '');
@@ -9,22 +12,19 @@ const start = async (): Promise<void> => {
     throw new Error('Usage: yarn start <twitch-username>. Usernames may include an optional leading @.');
   }
 
-  process.env.BROADCAST_USERNAME = username;
+  // Fails before anything starts when .env is missing a required value or has an invalid one.
+  getAppConfig();
+  setBroadcasterUsername(username);
 
-  const { initializeDatabase } = await import('./db/schema');
   await initializeDatabase();
-
-  const { initializeChatCommandPermissions } = await import('./db/chatCommands');
   await initializeChatCommandPermissions();
-
-  const { initializeBroadcastSession, initializeBotSession } = await import('./services/twitch/auth');
   await initializeBroadcastSession();
   await initializeBotSession();
-
-  await import('./index');
+  await startApplication();
 };
 
 start().catch((error: unknown) => {
-  console.error('Application startup failed:', error);
+  // A configuration error already lists what to fix; its stack trace adds nothing.
+  console.error('Application startup failed:', error instanceof AppConfigError ? error.message : error);
   process.exitCode = 1;
 });

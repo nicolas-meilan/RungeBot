@@ -1,10 +1,9 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
 import db from '../db';
 import { initializeDatabase } from '../db/schema';
 import { deleteTokens } from '../db/tokensdb';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { setBroadcasterUsername } from '../config/activeChannel';
+import { LoginType } from '../services/twitch/auth';
 
 const deleteUserTokens = async () => {
   try {
@@ -12,10 +11,9 @@ const deleteUserTokens = async () => {
     if (!username) {
       throw new Error('Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.');
     }
-    process.env.BROADCAST_USERNAME = username;
+    setBroadcasterUsername(username);
 
     await initializeDatabase();
-    const { LoginType } = await import('../services/twitch/auth');
     await Promise.all([
       deleteTokens(LoginType.BotUser),
       deleteTokens(LoginType.BroadcastUser),

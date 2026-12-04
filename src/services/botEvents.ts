@@ -1,13 +1,11 @@
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '../utils/logger';
+import { getAppConfig } from '../config/appConfig';
 import {
   BOT_EVENT_COMMAND_EXECUTED,
   BOT_EVENT_PASSWORD,
   BOT_EVENT_WRONG_PASSWORD,
 } from '../configuration/botEvents';
-
-const BOT_EVENTS_PASSWORD = process.env.BOT_EVENTS_PASSWORD || '';
-const BOT_EVENTS_PORT = process.env.BOT_EVENTS_PORT || '';
 
 const MAX_RETRIES = 5;
 const RETRIES_TIME = 5000;
@@ -73,10 +71,12 @@ const sanitizeCommandEventData = (value: unknown, depth = 0): unknown => {
   );
 };
 
-function startWebSocketServer() {
+/** Starts the password-protected WebSocket server for the overlay. Retries when it cannot start. */
+export function startBotEventsServer() {
   try {
-    const wss = new WebSocketServer({ port: Number(BOT_EVENTS_PORT) });
-    logger.info(`WebSocket server started on port ${BOT_EVENTS_PORT}`);
+    const { botEventsPassword, botEventsPort } = getAppConfig().overlay;
+    const wss = new WebSocketServer({ port: botEventsPort ?? 0 });
+    logger.info(`WebSocket server started on port ${botEventsPort ?? ''}`);
 
     wss.on('connection', (ws) => {
       logger.info('New connection established.');
@@ -87,7 +87,7 @@ function startWebSocketServer() {
         try {
           retryCount = 0;
           const message = data.toString('utf8');
-          if (message === BOT_EVENTS_PASSWORD) {
+          if (message === botEventsPassword) {
             logger.info('Correct password. Storing WebSocket connection.');
             activeSocket = ws;
           } else {
@@ -114,21 +114,19 @@ function startWebSocketServer() {
     if (retryCount < MAX_RETRIES) {
       retryCount++;
       logger.info(`Retrying to start WebSocket server... Attempt ${retryCount}/${MAX_RETRIES}`);
-      setTimeout(startWebSocketServer, RETRIES_TIME);
+      setTimeout(startBotEventsServer, RETRIES_TIME);
     } else {
       logger.error('Max retries reached. WebSocket server failed to start.');
     }
   }
 }
 
-startWebSocketServer();
-
 const webSocketErrorHandler = <T extends Array<unknown>>(callback: (...args: T) => Promise<void>) => async (...args: T): Promise<void> => {
   try {
     await callback(...args);
   } catch {
     logger.error('WebSocket Error');
-    startWebSocketServer();
+    startBotEventsServer();
   }
 };
 

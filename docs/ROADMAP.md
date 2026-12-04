@@ -2,15 +2,17 @@
 
 Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local** (más adelante empaquetado en **Electron** y distribuido a otros streamers) y en **remoto** (**AWS**), con una **API** y un **front** separados.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). **A1 + A1b** está hecho: `database.db` migrada (backup previo en `backup/database-20261204-155734.db`) y `yarn start` probado. El paso siguiente es **A2**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b y A2** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A3**.
 
 ## Estado actual (04/12/2026)
 
-- `main` en `70a978a` ("refactor of code"): incluye `bot_user` (fila única con la cuenta del bot) y `user.twitch_username`. Está pusheado.
-- Branch de trabajo: `chore/structure-upgrade`, con `c204a85` ("add scripts for db backups"): `yarn backup`, exports en `backup/` y README actualizado.
-- `database.db` (raíz del proyecto) es la base que usa el bot ([src/db/index.ts](../src/db/index.ts) abre `./database.db`). Coincide exactamente con [src/db/schema.ts](../src/db/schema.ts) (17 tablas) y sus comandos coinciden con [data/seed.json](../data/seed.json). **No borrarla.**
-- Backup previo a la reestructuración: `backup/database-20261204-152235.db` (también hay una copia anterior fuera del repo, en `../twitchBot-backups/`).
-- `yarn verify` en verde (698 tests).
+- Branch de trabajo: `chore/structure-upgrade` (no es `main`). Commits: `c204a85` (backups), `612e906` (roadmap), `ef5de81` (A1 + A1b: schema multicanal y AES-256-GCM). **A2 está en el working tree, sin commitear.**
+- `database.db` (raíz) es la base que usa el bot y coincide con [src/db/schema.ts](../src/db/schema.ts). **No borrarla.** Último backup: `backup/database-20261204-155734.db`.
+- `yarn verify` en verde (738 tests).
+- A2 dejó:
+  - [src/config/appConfig.ts](../src/config/appConfig.ts): `getAppConfig()` carga `.env` y lo valida con Zod una sola vez (requeridas: `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT` y `ENCRYPTION_KEY` de ≥ 32 caracteres). Es el único módulo que lee `process.env`, y nada lo escribe.
+  - [src/config/activeChannel.ts](../src/config/activeChannel.ts): `setBroadcasterUsername` / `getBroadcasterUsername`. Es un holder **temporal** que se elimina en A5.
+  - `start.ts` con imports estáticos y `startApplication()` exportada desde `index.ts`. El WS de eventos del overlay ya no arranca al importarse (`startBotEventsServer()`).
 
 ## Decisiones tomadas
 
@@ -31,8 +33,9 @@ Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local*
 
 ## Hallazgos para tener en cuenta
 
-- **Cifrado** ([src/utils/encryption.ts](../src/utils/encryption.ts)): AES-256-CBC sin autenticación. El access token y el refresh token **comparten IV** ([src/db/tokensdb.ts](../src/db/tokensdb.ts)). Si falta `ENCRYPTION_KEY`, cifra con `sha256('')` sin avisar. Se resuelve en A1b y A2.
-- **Estado global**: `process.env` se modifica en runtime (`BROADCAST_USERNAME`, `BROADCAST_ACCOUNT_ID`), y hay singletons (`Stream.shared`, `TwitchChatService.shared`) y estado de módulo en `events.ts`. Por eso `start.ts` usa imports dinámicos en un orden fijo.
+- **Estado global**: quedan singletons (`Stream.shared`, `TwitchChatService.shared`), estado de módulo en `events.ts` y el holder `activeChannel.ts`. Se resuelven en A5 y A7.
+- **Efectos al importar**: [src/db/index.ts](../src/db/index.ts) abre (y crea) `./database.db` al importarse, incluso cuando la config es inválida y el bot no arranca. Se resuelve en A6, cuando los repos reciban la conexión inyectada.
+- **Settings del canal en el env**: `OBS_*`, `AI_*`, `VALORANT_*` y `BOT_EVENTS_*` siguen en `AppConfig` (secciones `overlay` y `ai`). Pasan a la base en B2.
 - **tmi.js**: el core solo usa `chat.say`, así que el `ChatPort` es chico.
 - **Overlay**: el mismo `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML que se sirve sin autenticación ([obsViews/botEventsHandler.html](../obsViews/botEventsHandler.html)). En cloud el servidor nunca debe servir el password de OBS.
 - **Endpoint commands**: en cloud multi-tenant son un riesgo de SSRF y de abuso (hacen falta allowlist o bloqueo de IPs privadas y metadata, timeouts, tamaño máximo y cuotas).
@@ -44,13 +47,10 @@ Cada paso es un PR chico, con los tests en verde y el README actualizado. Antes 
 
 | # | Paso | Detalle |
 |---|---|---|
-| A1 | Schema multicanal | Tabla `bot`. `chat_channel_settings` suma `bot_id` y `overlay_token`. La fila de `bot_user` pasa a ser un `user` (con `twitch_id` y `username`) más un `bot`. Los tokens de `bot_tokens` pasan a `oauth_tokens` de ese `user`. Se eliminan `bot_user` y `bot_tokens`, y se asigna el bot al canal existente. Ajustar export/import y [src/db/botUser.ts](../src/db/botUser.ts). |
-| A1b | Cifrado | AES-256-GCM con un IV de 12 bytes nuevo **por campo**. Una sola columna por valor con formato `v1:<iv>:<tag>:<ciphertext>`, sin las columnas `iv_*`. El código solo conoce GCM. Los datos cifrados de la base local (`oauth_tokens` y `user_variable`) se pasan a GCM con un script único fuera del repo, o se vuelven a cargar (re-login y `yarn variable:set`). La clave queda preparada para versionarse y rotarse. Va junto con A1 o justo después, para no tocar los tokens dos veces. |
-| A2 | Config centralizada | `AppConfig` validado con Zod (**dependencia nueva: pedir aprobación**) y cargado una sola vez. Se eliminan los `process.env` que se modifican en runtime y los imports dinámicos de `start.ts`. El bot no arranca si `ENCRYPTION_KEY` falta o es débil. |
 | A3 | Tipos de dominio | `ChatMessage`, `ChatUser` y `TwitchEvent`. La traducción desde tmi y EventSub se hace en los bordes, y `tmi` desaparece de las acciones y del dispatcher. |
 | A4 | `ChatPort` | Reemplaza los `chat.say` directos. |
-| A5 | `ChannelContext` | Broadcaster, bot, settings y estado online del canal. Reemplaza `Stream.shared` y las lecturas de `BROADCAST_*` / `BOT_*`. |
-| A6 | Repos con interfaz | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). |
+| A5 | `ChannelContext` | Broadcaster, bot, settings y estado online del canal. Reemplaza `Stream.shared` y el holder [src/config/activeChannel.ts](../src/config/activeChannel.ts) (`getBroadcasterUsername`). |
+| A6 | Repos con interfaz | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). La conexión se abre al arrancar, no al importar `src/db/index.ts`. |
 | A7 | Runtime por canal | Un `ChannelRuntime` por canal (EventSub del broadcaster con su deduplicación y reintentos, timers, expiración de listas, conversación de IA) y un `ChatConnection` por bot que entra a N canales. |
 | A8 | `BotSupervisor` | Arranca todos los canales habilitados; `yarn start` deja de recibir un username. Apagado limpio con `SIGTERM`. |
 | A9 | Alta de canales | `yarn channel:add <broadcaster> [bot]` con el login actual parametrizado por canal. Si el bot es el mismo broadcaster, se piden los scopes combinados. |

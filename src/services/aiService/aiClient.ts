@@ -4,11 +4,8 @@ import logger from '../../utils/logger';
 
 import {
   AI_CONTEXT_LIMIT_MESSAGE,
-  AI_MODEL,
-  AI_LOG_TOKEN_USAGE,
-  AI_TIMEOUT_MS,
-  AI_URL,
   STRICT_RESPONSE_FORMAT,
+  getAiConfig,
 } from './aiConfig';
 import { ChatMessage } from './types';
 
@@ -57,7 +54,7 @@ export const estimatePromptTokens = (
 let selectedModelKey: string | undefined;
 
 const createRequestBody = (messages: ChatMessage[], responseFormat: object) => ({
-  model: selectedModelKey || AI_MODEL,
+  model: selectedModelKey || getAiConfig().model,
   response_format: responseFormat,
   messages,
 });
@@ -76,7 +73,7 @@ const normalizeModelName = (value: string): string => value
 
 const modelMatchesConfiguredName = (model: AiModel): boolean => (
   !!model.display_name
-  && normalizeModelName(model.display_name) === normalizeModelName(AI_MODEL)
+  && normalizeModelName(model.display_name) === normalizeModelName(getAiConfig().model)
 );
 
 const AI_RESPONSE_TOKEN_RESERVE = 256;
@@ -92,8 +89,8 @@ const getMaxContextTokens = async (): Promise<number | undefined> => {
 
   if (!maxContextTokensPromise) {
     maxContextTokensPromise = axios.get<AiModelsResponse>(
-      `${AI_URL.replace(/\/$/, '')}/api/v1/models`,
-      { timeout: AI_TIMEOUT_MS },
+      `${getAiConfig().url.replace(/\/$/, '')}/api/v1/models`,
+      { timeout: getAiConfig().timeoutMs },
     ).then(({ data }) => {
       const models = data.models || [];
       const matchedModel = models.find(modelMatchesConfiguredName);
@@ -124,7 +121,7 @@ const getMaxContextTokens = async (): Promise<number | undefined> => {
 };
 
 const logTokenUsage = (messages: ChatMessage[], response: ChatCompletionResponse): void => {
-  if (!AI_LOG_TOKEN_USAGE) return;
+  if (!getAiConfig().logTokenUsage) return;
 
   const promptCharacters = messages.reduce((total, message) => total + message.content.length, 0);
   const completionCharacters = response.choices?.[0]?.message?.content?.length || 0;
@@ -156,13 +153,13 @@ export const requestAiCompletion = async (
     throw new AiContextLimitError(estimatedRequestTokens, maxContextTokens);
   }
 
-  const url = `${AI_URL.replace(/\/$/, '')}/v1/chat/completions`;
+  const url = `${getAiConfig().url.replace(/\/$/, '')}/v1/chat/completions`;
 
   try {
     const response = await axios.post<ChatCompletionResponse>(
       url,
       createRequestBody(messages, STRICT_RESPONSE_FORMAT),
-      { timeout: AI_TIMEOUT_MS },
+      { timeout: getAiConfig().timeoutMs },
     );
 
     return getCompletionContent(messages, response.data);
@@ -175,7 +172,7 @@ export const requestAiCompletion = async (
     const response = await axios.post<ChatCompletionResponse>(
       url,
       createRequestBody(messages, { type: 'text' }),
-      { timeout: AI_TIMEOUT_MS },
+      { timeout: getAiConfig().timeoutMs },
     );
 
     return getCompletionContent(messages, response.data);
@@ -189,7 +186,7 @@ export const logAiRequestError = (error: unknown): void => {
   }
 
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-    logger.error(`AI error: timeout after ${AI_TIMEOUT_MS}ms`);
+    logger.error(`AI error: timeout after ${getAiConfig().timeoutMs}ms`);
     return;
   }
 

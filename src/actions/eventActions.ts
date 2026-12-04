@@ -15,9 +15,7 @@ import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
-import { getBroadcasterUsername } from '../utils/twitchUsername';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
+import { getBroadcasterUsername } from '../config/activeChannel';
 
 type TwitchEventData = Record<string, unknown>;
 
@@ -148,7 +146,7 @@ const executeTwitchEvent = async (params: {
     try {
       await executeChatEventAction({
         chat,
-        channel: BROADCAST_USERNAME,
+        channel: getBroadcasterUsername(),
         action: claimEvent.action,
         runtimeContext,
       });
@@ -162,7 +160,7 @@ const executeTwitchEvent = async (params: {
     if (action) {
       const result = await executeChatEventAction({
         chat,
-        channel: BROADCAST_USERNAME,
+        channel: getBroadcasterUsername(),
         action,
         runtimeContext,
       });
@@ -174,7 +172,7 @@ const executeTwitchEvent = async (params: {
     const errorMessage = error instanceof Error ? error.message : 'Unknown event action error.';
     logger.error(`Failed to execute Twitch event "${requestedEventKey}": ${errorMessage}`);
     const publicError = 'Could not run the event action.';
-    chat.say(BROADCAST_USERNAME, publicError);
+    chat.say(getBroadcasterUsername(), publicError);
     endpointError = { message: publicError };
   }
 

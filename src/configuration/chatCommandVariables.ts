@@ -54,7 +54,7 @@ export const isRuntimeVariable =(name: string): name is RuntimeVariable => (
 );
 
 export type RequestVariableSource =
-  | 'environment'
+  | 'appClientId'
   | 'botAccessToken'
   | 'userAccessToken'
   | 'broadcasterAccount'
@@ -64,8 +64,6 @@ export type RequestVariableSource =
 export type RequestVariableDefinition = {
   name: string;
   source: RequestVariableSource;
-  /** Environment key for environment variables. */
-  key?: string;
   /** Field read from the stored Twitch account for broadcasterAccount and botAccount variables. */
   accountField?: 'twitchId' | 'twitchUsername';
   /** Sensitive values can only go in request headers, never in URLs, bodies, or chat responses. */
@@ -77,7 +75,7 @@ export type RequestVariableDefinition = {
 export const BUILTIN_REQUEST_VARIABLES: readonly RequestVariableDefinition[] = [
   { name: 'TWITCH_BOT_ACCESS_TOKEN', source: 'botAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
   { name: 'TWITCH_USER_ACCESS_TOKEN', source: 'userAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
-  { name: 'TWITCH_APP_CLIENT_ID', source: 'environment', key: 'CLIENT_ID', sensitive: false },
+  { name: 'TWITCH_APP_CLIENT_ID', source: 'appClientId', sensitive: false },
   { name: 'TWITCH_BROADCASTER_ID', source: 'broadcasterAccount', accountField: 'twitchId', sensitive: false },
   { name: 'TWITCH_BROADCASTER_USERNAME', source: 'broadcasterAccount', accountField: 'twitchUsername', sensitive: false },
   { name: 'TWITCH_BOT_USER_ID', source: 'botAccount', accountField: 'twitchId', sensitive: false },

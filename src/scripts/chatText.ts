@@ -1,10 +1,10 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
 import tmi from 'tmi.js';
 import db from '../db';
 import { initializeDatabase } from '../db/schema';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { setBroadcasterUsername } from '../config/activeChannel';
+import { getBotTokens } from '../services/twitch/auth';
+import { getChannelBot } from '../db/channels';
 
 const sendChatText = async () => {
   try {
@@ -16,11 +16,9 @@ const sendChatText = async () => {
     if (!message) {
       throw new Error('Provide the message to send, for example: yarn run chat-text rungekutta93 "hello".');
     }
-    process.env.BROADCAST_USERNAME = username;
+    setBroadcasterUsername(username);
     await initializeDatabase();
 
-    const { getBotTokens } = await import('../services/twitch/auth');
-    const { getChannelBot } = await import('../db/channels');
     const tokens = await getBotTokens({ avoidLogin: true });
     const botUsername = (await getChannelBot(username))?.twitchUsername;
     if (!tokens || !botUsername) {

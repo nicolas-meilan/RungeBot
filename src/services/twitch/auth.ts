@@ -5,37 +5,41 @@ import { openBrowser } from '../../utils/system';
 import { loadTokens, saveTokens, type Tokens, type TwitchIdentity } from '../../db/tokensdb';
 import logger from '../../utils/logger';
 import { getBroadcasterAccount, getBotAccount, setBotAccount, setBroadcasterAccount } from './accounts';
+import { getBroadcasterUsername } from '../../config/activeChannel';
+import { getAppConfig } from '../../config/appConfig';
 
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME?.trim().toLowerCase() || '';
+const BOT_LOGIN = 'BOT_USER';
 
-type LoginType = 'BOT_USER' | typeof BROADCAST_USERNAME;
+/** 'BOT_USER' for the bot, or the broadcaster's username. */
+type LoginType = string;
 type ValidatedToken = TwitchIdentity & { expires_in: number };
 
 export const LoginType = {
-  BotUser: 'BOT_USER',
-  BroadcastUser: BROADCAST_USERNAME,
+  BotUser: BOT_LOGIN,
+  /** The broadcaster set by the start command, read when it is used. */
+  get BroadcastUser(): string {
+    return getBroadcasterUsername();
+  },
 };
 
-const CLIENT_ID = process.env.CLIENT_ID || '';
-const CLIENT_SECRET = process.env.CLIENT_SECRET || '';
-const LOGIN_REDIRECT_URI = process.env.LOGIN_REDIRECT_URI || '';
-const ENVIRONMENT = process.env.ENVIRONMENT || '';
-const LOGIN_PORT = process.env.LOGIN_PORT || '';
 const TOKENS_GENERATION_ENDPOINT = '/oauth2/token';
 const TOKEN_VALIDATION_ENDPOINT = '/oauth2/validate';
 const LOCAL_ENVIRONMENT = 'local';
 
-const SCOPES: Record<LoginType, string> = {
-  [LoginType.BotUser]: 'chat:read chat:edit clips:edit moderator:read:followers moderator:manage:banned_users',
-  [LoginType.BroadcastUser]: 'channel:manage:broadcast moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions channel:manage:vips',
-};
+const BOT_SCOPES = 'chat:read chat:edit clips:edit moderator:read:followers moderator:manage:banned_users';
+const BROADCASTER_SCOPES = 'channel:manage:broadcast moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions channel:manage:vips';
 
-const buildLoginUrl = (type: LoginType) =>
-  `${BASE_AUTH_URL}/oauth2/authorize?client_id=${encodeURIComponent(CLIENT_ID)}&redirect_uri=${encodeURIComponent(LOGIN_REDIRECT_URI)}&response_type=code&scope=${encodeURIComponent(SCOPES[type])}`;
+const getScopes = (type: LoginType) => (type === BOT_LOGIN ? BOT_SCOPES : BROADCASTER_SCOPES);
+
+const buildLoginUrl = (type: LoginType) => {
+  const { clientId, loginRedirectUri } = getAppConfig().twitch;
+  return `${BASE_AUTH_URL}/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(loginRedirectUri)}&response_type=code&scope=${encodeURIComponent(getScopes(type))}`;
+};
 
 const dispatchLogin = (type: LoginType) => {
   logger.info(`Awaiting login for ${type}...`);
-  if (!ENVIRONMENT || ENVIRONMENT === LOCAL_ENVIRONMENT) {
+  const { environment } = getAppConfig();
+  if (!environment || environment === LOCAL_ENVIRONMENT) {
     openBrowser(buildLoginUrl(type));
     return;
   }
@@ -54,19 +58,20 @@ const obtainLoginCodeFromRedirect = () => new Promise<string>((resolve) => {
       resolve(code);
     }
   });
-  server.listen(LOGIN_PORT);
+  server.listen(getAppConfig().twitch.loginPort);
 });
 
 const fetchTokens = async (code: string, type: LoginType): Promise<Tokens> => {
   try {
     logger.info(`Requesting new tokens for ${type}...`);
+    const { clientId, clientSecret, loginRedirectUri } = getAppConfig().twitch;
     const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
       params: {
-        client_id: CLIENT_ID,
-        client_secret: CLIENT_SECRET,
-        redirect_uri: LOGIN_REDIRECT_URI,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: loginRedirectUri,
         grant_type: 'authorization_code',
-        scope: SCOPES[type],
+        scope: getScopes(type),
         code,
       },
     });
@@ -122,10 +127,11 @@ const saveValidatedTokens = async (type: LoginType, tokens: Tokens): Promise<Twi
 const refreshTokens = async (refreshToken: string, type: LoginType) => {
   try {
     logger.info(`Refreshing tokens for ${type}...`);
+    const { clientId, clientSecret } = getAppConfig().twitch;
     const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
       params: {
-        client_id: CLIENT_ID,
-        client_secret: CLIENT_SECRET,
+        client_id: clientId,
+        client_secret: clientSecret,
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
       },
@@ -193,10 +199,11 @@ export const getBotTokens = (params?: { avoidLogin: boolean }) => getTokens(Logi
 export const getBroadcastTokens = (params?: { avoidLogin: boolean }) => getTokens(LoginType.BroadcastUser, params);
 
 export const initializeBroadcastSession = async (): Promise<void> => {
-  if (!BROADCAST_USERNAME) throw new Error('Pass the Twitch username to the start command.');
+  const broadcaster = getBroadcasterUsername();
+  if (!broadcaster) throw new Error('Pass the Twitch username to the start command.');
   await getBroadcastTokens();
   if (!getBroadcasterAccount()) {
-    throw new Error(`Could not resolve the Twitch account ID for "${BROADCAST_USERNAME}".`);
+    throw new Error(`Could not resolve the Twitch account ID for "${broadcaster}".`);
   }
 };
 

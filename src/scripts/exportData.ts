@@ -1,11 +1,12 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
 import fs from 'fs';
 import path from 'path';
 import db from '../db';
 import { closeDatabase, DEFAULT_BACKUP_DIRECTORY, resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import { initializeDatabase } from '../db/schema';
+import { initializeChatCommandPermissions } from '../db/chatCommands';
+import { getUserByUsername } from '../db/users';
+import { exportUserData } from '../db/dataTransfer';
 
 const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
 
@@ -18,10 +19,6 @@ const exportData = async () => {
     : path.join(DEFAULT_BACKUP_DIRECTORY, `${username}.json`);
 
   try {
-    const { initializeDatabase } = await import('../db/schema');
-    const { initializeChatCommandPermissions } = await import('../db/chatCommands');
-    const { getUserByUsername } = await import('../db/users');
-    const { exportUserData } = await import('../db/dataTransfer');
     await initializeDatabase();
     await initializeChatCommandPermissions();
     const user = await getUserByUsername(username);

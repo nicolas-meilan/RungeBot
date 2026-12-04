@@ -8,8 +8,7 @@ import { startChatListExpiration } from './services/chatListExpiration';
 import { executeCommand, parseCommandMessage } from './commandDispatcher';
 import { isAiMention, handleAiMention } from './services/aiService/aiService';
 import { getBotUsername } from './services/twitch/accounts';
-
-const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
+import { getBroadcasterUsername } from './config/activeChannel';
 
 const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, message, tags, self }) => {
   const formattedMessage = message.trim();
@@ -31,7 +30,7 @@ const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, mes
 const startBot = async () => {
   await TwitchChatService.initialize(
     getBotUsername(),
-    BROADCAST_USERNAME,
+    getBroadcasterUsername(),
     (params) => messageHandler(TwitchChatService.chat)(params),
   );
 
