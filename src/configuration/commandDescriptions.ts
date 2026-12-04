@@ -1,162 +1,98 @@
-import { DEFAULT_VALORANT_TAG, DEFAULT_VALORANT_USERNAME } from '../services/valorant';
-import { BASE_STREAM_START_TIME_MIN } from './botEvents';
 import {
-  ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY,
-  ADD_TO_PLAYERS_QUEUE_KEY,
-  ADD_TO_PLAYERS_QUEUE_KEY_ALIAS,
-  APOLOGY_KEY,
-  BAN_KEY,
-  AI_EXTERNAL_INFORMATION_OFF_KEY,
-  AI_EXTERNAL_INFORMATION_ON_KEY,
-  BOT_MESSAGES_CONFIG,
-  BROADCASTER_MESSAGES_CONFIG,
-  CHANGE_CHANNEL_INFORMATION_KEY,
-  CHANGE_CHANNEL_INFORMATION_KEY_2,
-  CLEAN_PLAYERS_QUEUE_KEY,
-  CREATE_CLIP_KEY,
-  COMPUTER_ALIAS_KEY,
-  COMPUTER_KEY,
-  COMMANDS_KEY,
-  DELETE_PLAYER_FROM_QUEUE_KEY,
-  DISCORD_ALIAS_KEY,
-  DISCORD_KEY,
-  HELP_COMMAND,
-  HOW_TO_PLAY_KEY,
-  PLAYERS_QUEUE_PRIORITY_BENEFITS,
-  KICK_KEY,
-  JOKE_ALIAS_KEY,
-  JOKE_KEY,
-  FRIDGE_KEY,
-  LEAVE_PLAYERS_QUEUE_KEY,
-  LOTTERY_CLEAN_COMMAND,
-  LOTTERY_COMMAND,
-  LOTTERY_LIST_COMMAND,
-  LOTTERY_PAUSE_COMMAND,
-  LOTTERY_REMOVE_COMMAND,
-  LOTTERY_RESUME_COMMAND,
-  LOTTERY_START_COMMAND,
-  LOTTERY_STATUS_COMMAND,
-  LAST_GAME_KEY,
-  LAST_RANKED_ALIAS_KEY,
-  LAST_RANKED_KEY,
-  MESSAGES_CONFIG,
-  MODS_ACTIONS_CONFIG,
-  MOD_COMMANDS_KEY,
-  MOST_POPULAR_CLIP_KEY,
-  MOVE_PLAYER_FROM_QUEUE_KEY,
-  PLAYERS_LIST_ALIAS_KEY,
-  PLAYERS_LIST_KEY,
-  PLAYERS_QUEUE_OFF,
-  PLAYERS_QUEUE_ON,
-  PLATFORMS_KEY,
-  SCHEDULE_KEY,
-  SOCIAL_NETWORKS_KEY,
-  START_STREAM_KEY,
-  STEAM_KEY,
-  TIMEOUT_KEY,
-  TTS_KEY,
-  FULL_TTS_ON_KEY,
-  FULL_TTS_OFF_KEY,
-  USERS_ACTIONS_CONFIG,
-  VALORANT_ELO_KEY,
-  VALORANT_ID_ALIAS_KEY,
-  VALORANT_ID_KEY,
-  VALORANT_KEY,
-  VALORANT_NICK_KEY,
-  VALORANT_RANK_ALIAS_2_KEY,
-  VALORANT_RANK_ALIAS_KEY,
-  VALORANT_RANK_KEY,
-  VALORANT_RANDOM_AGENT_KEY,
-  VIP_ACTIONS_CONFIG,
-  VIP_KEY,
-  VIP_COMMANDS_KEY,
-  YOUTUBE_KEY,
-  TIKTOK_KEY,
-  LAUGHTER_KEY,
-  CROSSHAIR_KEY,
-  LAST_RANKED_2_KEY,
-} from './chat';
+  ADMIN_COMMANDS,
+  BuiltinCommand,
+  getBuiltinCommands,
+  INFO_COMMANDS,
+  isBuiltinCommand,
+} from './builtinCommands';
+import {
+  ChatCommand,
+  getChatCommand,
+  getChatCommands,
+  getConfiguredChatCommandOwnerTwitchId,
+} from '../db/chatCommands';
+import { UserRole } from '../actions/userRoles';
+import { getCommandPermissionDescription } from '../db/commandPermissions';
+import { getBuiltinCommandRequiredRole } from '../db/channelSettings';
+import {
+  getChatCommandArgumentNames,
+  getChatCommandPositionalArgumentNames,
+} from '../services/chatCommandExecutor';
+import { CHAT_COMMAND_DATA_KEY } from './chatCommandVariables';
 
 export type CommandDescription = {
   description: string;
   usage: string;
 };
 
+const NO_ARGUMENTS_USAGE = 'no arguments';
+
 const noArguments = (description: string): CommandDescription => ({
   description,
-  usage: 'sin atributos',
+  usage: NO_ARGUMENTS_USAGE,
 });
 
 const withArguments = (description: string, usage: string): CommandDescription => ({ description, usage });
 
-export const COMMAND_DESCRIPTIONS: Record<string, CommandDescription> = {    
-  [VALORANT_NICK_KEY]: noArguments('mostrar el nombre de usuario de Valorant del streamer'),    
-  [VALORANT_ID_KEY]: noArguments('mostrar el nombre de usuario de Valorant del streamer'),    
-  [PLATFORMS_KEY]: noArguments('mostrar los enlaces de las plataformas del streamer'),    
-  [SOCIAL_NETWORKS_KEY]: noArguments('mostrar los enlaces de las redes sociales del streamer'),    
-  [DISCORD_KEY]: noArguments('mostrar el enlace del Discord del streamer'),    
-  [DISCORD_ALIAS_KEY]: noArguments('mostrar el enlace del Discord del streamer'),    
-  [KICK_KEY]: noArguments('mostrar el enlace del canal de Kick del streamer'),    
-  [YOUTUBE_KEY]: noArguments('mostrar el enlace del canal de YouTube del streamer'),    
-  [TIKTOK_KEY]: noArguments('mostrar el enlace del canal de TikTok del streamer'),    
-  [STEAM_KEY]: noArguments('mostrar el código de amigo de Steam del streamer'),    
-  [SCHEDULE_KEY]: noArguments('mostrar los horarios habituales de stream'),    
-  [LAUGHTER_KEY]: noArguments('enviar un mensaje de humor al chat'),    
-  [APOLOGY_KEY]: noArguments('enviar un mensaje de disculpas al chat'),    
-  [VALORANT_RANK_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_KEY} [usuario#tag]`),    
-  [VALORANT_RANK_ALIAS_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_ALIAS_KEY} [usuario#tag]`),    
-  [VALORANT_ELO_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_ELO_KEY} [usuario#tag]`),    
-  [VALORANT_RANK_ALIAS_2_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_RANK_ALIAS_2_KEY} [usuario#tag]`),    
-  [VALORANT_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_KEY} [usuario#tag]`),    
-  [VALORANT_ID_ALIAS_KEY]: withArguments(`mostrar únicamente el rango ACTUAL de Valorant; no ofrece historial, evolución, rango mínimo, rango máximo ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${VALORANT_ID_ALIAS_KEY} [usuario#tag]`),    
-  [LAST_RANKED_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_KEY} [usuario#tag]`),    
-  [LAST_RANKED_ALIAS_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_ALIAS_KEY} [usuario#tag]`),  
-  [LAST_RANKED_2_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_RANKED_2_KEY} [usuario#tag]`),  
-  [LAST_GAME_KEY]: withArguments(`mostrar únicamente el resultado de la última partida de Valorant (Busca la última Ranked); no ofrece historial ni estadísticas acumuladas. Acepta un usuario#tag de LATAM; si no se indica, consulta al streamer (por defecto: ${DEFAULT_VALORANT_USERNAME}#${DEFAULT_VALORANT_TAG})`, `${LAST_GAME_KEY} [usuario#tag]`),  
-  [CROSSHAIR_KEY]: noArguments('mostrar la configuración de la mira del streamer'),  
-  [COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para todos los usuarios'),
-  [MOD_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para moderadores'),    
-  [VIP_COMMANDS_KEY]: noArguments('mostrar los comandos disponibles para VIPs'),    
-  [PLAYERS_LIST_KEY]: noArguments(`mostrar la lista de jugadores y sus prioridades. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [PLAYERS_LIST_ALIAS_KEY]: noArguments(`mostrar la lista de jugadores y sus prioridades. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),
-  [HOW_TO_PLAY_KEY]: noArguments(`mostrar cómo unirse a la partida. ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [JOKE_KEY]: noArguments('mostrar un chiste'),    
-  [JOKE_ALIAS_KEY]: noArguments('mostrar un chiste'),    
-  [FRIDGE_KEY]: withArguments('decir un chiste pasado de tono sobre una heladera y carne usando un username o nick', `${FRIDGE_KEY} usuario`),    
-  [COMPUTER_KEY]: noArguments('mostrar las especificaciones de la computadora del streamer'),    
-  [COMPUTER_ALIAS_KEY]: noArguments('mostrar las especificaciones de la computadora del streamer'),    
-  [HELP_COMMAND]: withArguments('mostrar la descripción y forma de uso de un comando específico', `${HELP_COMMAND} !comando`),    
-  [CREATE_CLIP_KEY]: noArguments('crear un clip del directo'),    
-  [ADD_TO_PLAYERS_QUEUE_KEY]: noArguments(`sumar al usuario que lo solicita a la lista para jugar. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [ADD_TO_PLAYERS_QUEUE_KEY_ALIAS]: noArguments(`sumar al usuario que lo solicita a la lista para jugar. Beneficio de la lista: ${PLAYERS_QUEUE_PRIORITY_BENEFITS}`),    
-  [LEAVE_PLAYERS_QUEUE_KEY]: noArguments('sacar al usuario que lo solicita de la lista para jugar'),    
-  [LOTTERY_COMMAND]: noArguments('participar del sorteo'),    
-  [LOTTERY_STATUS_COMMAND]: noArguments('consultar si el usuario participa del sorteo'),    
-  [LOTTERY_LIST_COMMAND]: noArguments('mostrar la cantidad de participantes del sorteo'),    
-  [TTS_KEY]: withArguments('convertir un texto puntual a voz', `${TTS_KEY} texto`),    
-  [FULL_TTS_ON_KEY]: noArguments('activar el modo TTS completo de la IA. Hace que todas las respuestas de la IA salgan por voz sin límite de caracteres'),    
-  [FULL_TTS_OFF_KEY]: noArguments('desactivar el modo TTS completo de la IA'),    
-  [AI_EXTERNAL_INFORMATION_ON_KEY]: noArguments('activar información externa / fuentes externas de la IA'),
-  [AI_EXTERNAL_INFORMATION_OFF_KEY]: noArguments('desactivar información externa / fuentes externas de la IA'),
-  [VALORANT_RANDOM_AGENT_KEY]: noArguments('elegir un agente aleatorio de Valorant'),    
-  [CHANGE_CHANNEL_INFORMATION_KEY]: withArguments('cambiar la categoría, título y tags del stream. Categoría obligatoria en texto plano; título y tags opcionales. Si faltan, usa los valores por defecto. Máximo 140 caracteres en título y 10 tags de hasta 25 caracteres, separados por comas, sin # ni símbolos. El tag twitch esta prohibido..', `${CHANGE_CHANNEL_INFORMATION_KEY} [CATEGORIA] [/ TITULO] [/ TAG1,TAG2,TAGX]`),     
-  [CHANGE_CHANNEL_INFORMATION_KEY_2]: withArguments('cambiar la categoría, título y tags del stream. Categoría obligatoria en texto plano; título y tags opcionales. Si faltan, usa los valores por defecto. Máximo 140 caracteres en título y 10 tags de hasta 25 caracteres, separados por comas, sin # ni símbolos. El tag twitch esta prohibido..', `${CHANGE_CHANNEL_INFORMATION_KEY_2} [CATEGORIA] [/ TITULO] [/ TAG1,TAG2,TAGX]`),   
-  [TIMEOUT_KEY]: withArguments('silenciar temporalmente a un usuario. Acepta un usuario y una duración opcional', `${TIMEOUT_KEY} usuario [duración]`),    
-  [BAN_KEY]: withArguments('bloquear permanentemente a un usuario', `${BAN_KEY} usuario`),    
-  [MOST_POPULAR_CLIP_KEY]: noArguments('mostrar el clip más popular del canal'),    
-  [MOVE_PLAYER_FROM_QUEUE_KEY]: withArguments('mover un usuario a otra posición dentro de la lista de jugadores', `${MOVE_PLAYER_FROM_QUEUE_KEY} usuario`),    
-  [DELETE_PLAYER_FROM_QUEUE_KEY]: withArguments('quitar un usuario de la lista de jugadores', `${DELETE_PLAYER_FROM_QUEUE_KEY} usuario`),    
-  [ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY]: withArguments('agregar manualmente un usuario a la lista de jugadores. Acepta un indicador prioritario opcional', `${ADD_MANUALLY_TO_PLAYERS_QUEUE_KEY} usuario [prioritario]`),    
-  [CLEAN_PLAYERS_QUEUE_KEY]: noArguments('vaciar completamente la lista de jugadores'),    
-  [PLAYERS_QUEUE_ON]: noArguments('abrir o activar la lista de jugadores'),    
-  [PLAYERS_QUEUE_OFF]: noArguments('cerrar o desactivar la lista de jugadores'),    
-  [LOTTERY_START_COMMAND]: noArguments('iniciar el sorteo'),    
-  [LOTTERY_CLEAN_COMMAND]: noArguments('limpiar todos los participantes del sorteo'),    
-  [LOTTERY_REMOVE_COMMAND]: withArguments('quitar un usuario específico del sorteo', `${LOTTERY_REMOVE_COMMAND} usuario`),    
-  [LOTTERY_PAUSE_COMMAND]: noArguments('pausar el sorteo actual'),    
-  [LOTTERY_RESUME_COMMAND]: noArguments('reanudar el sorteo pausado'),    
-  [START_STREAM_KEY]: withArguments(`iniciar el directo con ${BASE_STREAM_START_TIME_MIN} minutos de demora. Acepta una cantidad de minutos opcional`, `${START_STREAM_KEY} [minutos]`),    
-  [VIP_KEY]: withArguments('solicitar VIP para un usuario específico', `${VIP_KEY} usuario`),    
+// Built-in commands implemented in code. Commands stored in the database use their own description.
+export const COMMAND_DESCRIPTIONS: Record<BuiltinCommand, CommandDescription> = {
+  [INFO_COMMANDS.HELP]: withArguments('show the description, usage, and permission of a specific command', `${INFO_COMMANDS.HELP} !command`),
+  [INFO_COMMANDS.COMMANDS]: noArguments('show the commands available to every user'),
+  [INFO_COMMANDS.MOD_COMMANDS]: noArguments('show the commands available to moderators'),
+  [INFO_COMMANDS.VIP_COMMANDS]: noArguments('show the commands available to VIPs'),
+  [INFO_COMMANDS.SUBCOMMANDS]: noArguments('show the internal subcommands that other commands, events, and timers call'),
+  [INFO_COMMANDS.ADMIN_COMMANDS]: noArguments(`show the built-in commands that manage the bot, such as ${ADMIN_COMMANDS.ADD_COMMAND} or ${ADMIN_COMMANDS.CLEAN_LIST}`),
+  [ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS]: withArguments(
+    'let moderators use the admin commands (on) or keep them for the broadcaster only (off); without an option, show the current state. Only the broadcaster can change it',
+    `${ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS} [on|off]`,
+  ),
+  [ADMIN_COMMANDS.ADD_COMMAND]: withArguments(
+    'add a command, optionally with a request that runs before its response. Separate sections with / and array values with commas; set the permission and subcommand flag before the final description, which is optional and can also be added later with !addcommanddescription',
+    `${ADMIN_COMMANDS.ADD_COMMAND} !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD] [/ subcommand] [/ description]`,
+  ),
+  [ADMIN_COMMANDS.ADD_EVENT]: withArguments(
+    'attach a text, endpoint, or existing command action to a Twitch event or Power Up; the event name is stored in lowercase',
+    `${ADMIN_COMMANDS.ADD_EVENT} event / action [/ description]`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_EVENT]: withArguments('remove the action configured for a Twitch event or Power Up', `${ADMIN_COMMANDS.REMOVE_EVENT} event`),
+  [ADMIN_COMMANDS.ADD_TIMER]: withArguments(
+    'create or replace a recurring action that runs every given number of minutes while the stream is online; the action can be template text or {command=(!alias)}',
+    `${ADMIN_COMMANDS.ADD_TIMER} name / minutes / action [/ description]`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_TIMER]: withArguments('remove a recurring timer', `${ADMIN_COMMANDS.REMOVE_TIMER} name`),
+  [ADMIN_COMMANDS.ADD_COMMAND_DESCRIPTION]: withArguments(
+    'add or change the description of an existing command; the description keeps its letter case',
+    `${ADMIN_COMMANDS.ADD_COMMAND_DESCRIPTION} !command / description`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_COMMAND]: withArguments(
+    'remove a command alias; if it was the last alias, the command and its default values are removed too',
+    `${ADMIN_COMMANDS.REMOVE_COMMAND} !alias`,
+  ),
+  [ADMIN_COMMANDS.ADD_COMMAND_DEFAULT_VALUE]: withArguments(
+    'store default values for a lookup key, or arguments to use when none are sent; VOID_ARGUMENTS takes one value per required argument, in order',
+    `${ADMIN_COMMANDS.ADD_COMMAND_DEFAULT_VALUE} !command[.field] / key / value [/ value ...] | !command / VOID_ARGUMENTS / argument1 / argument2`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_DEFAULT_VALUE]: withArguments(
+    'remove the default values of a command, of one field, or of one lookup key',
+    `${ADMIN_COMMANDS.REMOVE_DEFAULT_VALUE} !command[.field] [/ key]`,
+  ),
+  [ADMIN_COMMANDS.ADD_LIST]: withArguments(
+    'create a channel list, or change an existing one: optionally add a JSON item, and set how long items last (m, h, or d; off removes it) and the action run for each expired item, with {ITEM...}; what is not sent stays as it was. Spaces in the name are stored as underscores',
+    `${ADMIN_COMMANDS.ADD_LIST} list name [/ {"key":"...","value":"..."}] [/ 14d [/ action]]`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_LIST]: withArguments('remove a channel list and all of its items', `${ADMIN_COMMANDS.REMOVE_LIST} list_name`),
+  [ADMIN_COMMANDS.ADD_LIST_ITEM]: withArguments(
+    'add a JSON item to an existing list; every item needs a key and a value, and the key must be unique in the list',
+    `${ADMIN_COMMANDS.ADD_LIST_ITEM} list_name / {"key":"id","value":"text","optional field":"data"}`,
+  ),
+  [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: withArguments('remove the list item whose key matches', `${ADMIN_COMMANDS.REMOVE_LIST_ITEM} list_name / key`),
+  [ADMIN_COMMANDS.UPDATE_LIST_ITEM]: withArguments(
+    'change fields of the list item whose key matches; merges the given JSON into the item, never changes its key, and works even when the list is off',
+    `${ADMIN_COMMANDS.UPDATE_LIST_ITEM} list_name / key / {"field":"new value"}`,
+  ),
+  [ADMIN_COMMANDS.CLEAN_LIST]: withArguments('remove every item of a list without deleting the list', `${ADMIN_COMMANDS.CLEAN_LIST} list_name`),
+  [ADMIN_COMMANDS.LIST_ON]: withArguments('turn a list on so it accepts new items', `${ADMIN_COMMANDS.LIST_ON} list_name`),
+  [ADMIN_COMMANDS.LIST_OFF]: withArguments('turn a list off so it stops accepting new items', `${ADMIN_COMMANDS.LIST_OFF} list_name`),
 };
 
 const addCommands = (commands: Map<string, string>, values: string[], permission: string) => {
@@ -165,25 +101,79 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
   }
 };
 
-export const getCommandDefinitions = () => {
+const getRoleDescription = (role: UserRole): string => getCommandPermissionDescription(role);
+
+export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwitchId()) => {
   const commands = new Map<string, string>();
-  addCommands(commands, Object.keys(MESSAGES_CONFIG), 'todos');
-  addCommands(commands, USERS_ACTIONS_CONFIG, 'todos');
-  addCommands(commands, VIP_ACTIONS_CONFIG, 'VIP o superior');
-  addCommands(commands, MODS_ACTIONS_CONFIG, 'moderador o broadcaster');
-  addCommands(commands, BOT_MESSAGES_CONFIG, 'bot o broadcaster');
-  addCommands(commands, BROADCASTER_MESSAGES_CONFIG, 'broadcaster');
+  for (const command of getChatCommands(userId)) {
+    addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(command.requiredRole));
+  }
+  for (const command of getBuiltinCommands()) {
+    const role = getBuiltinCommandRequiredRole(userId, command);
+    if (!role) throw new Error(`Built-in command "${command}" has no configured permission role.`);
+    addCommands(commands, [command], getRoleDescription(role));
+  }
   return commands;
 };
 
-export const getCommandDescription = (command: string): CommandDescription => COMMAND_DESCRIPTIONS[command] || '';
+const formatPositionalUsage = (names: string[], separator?: string) => (
+  separator && names.length > 1
+    ? names.map((name) => `<${name}>`).join(separator === ' ' ? ' ' : separator.trim() ? separator : ` ${separator} `)
+    : names.slice(0, 1).map((name) => `<${name}>`).join('')
+);
+
+/**
+ * Arguments of a stored command: positional ones as <name>, extra required ones as / name=...,
+ * and optional ones as [/ name=...].
+ */
+const formatArgumentsUsage = (required: string[], optional: string[], separator?: string): string => [
+  formatPositionalUsage(required, separator),
+  ...(!separator ? required.slice(1) : []).map((name) => `/ ${name}=...`),
+  ...optional.map((name) => `[/ ${name}=...]`),
+].filter(Boolean).join(' ');
+
+const getStoredCommandArguments = ({ definition }: ChatCommand): string => {
+  if (getChatCommandArgumentNames(definition).length > 0) {
+    return formatArgumentsUsage(
+      getChatCommandPositionalArgumentNames(definition),
+      definition.optionalArguments || [],
+      definition.argumentSeparator,
+    );
+  }
+
+  const source = definition.response;
+  const dataField = new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}\\.([A-Za-z0-9_]+)`).exec(source)?.[1];
+  if (dataField || new RegExp(`\\{${CHAT_COMMAND_DATA_KEY}\\}`).test(source)) {
+    return `{"${dataField || 'field'}":"..."}`;
+  }
+  return /\{VALUE\}/i.test(source) ? '[text]' : '';
+};
+
+export const getCommandDescription = (
+  command: string,
+  userId = getConfiguredChatCommandOwnerTwitchId(),
+): CommandDescription => {
+  const chatCommand = getChatCommand(userId, command);
+  if (chatCommand) {
+    const commandArguments = getStoredCommandArguments(chatCommand);
+    return {
+      description: chatCommand.description || 'no description set',
+      usage: commandArguments ? `${command} ${commandArguments}` : NO_ARGUMENTS_USAGE,
+    };
+  }
+
+  return (isBuiltinCommand(command) && COMMAND_DESCRIPTIONS[command]) || noArguments('built-in command');
+};
+
+export const getUsageMessage = (command: BuiltinCommand): string => `Usage: ${COMMAND_DESCRIPTIONS[command].usage}`;
 
 export const getCommandHelp = (command: string) => {
-  const requestedCommand = command.trim() || HELP_COMMAND;
+  const requestedCommand = command.trim() || INFO_COMMANDS.HELP;
   const normalizedCommand = requestedCommand.toLowerCase().startsWith('!') ? requestedCommand.toLowerCase() : `!${requestedCommand.toLowerCase()}`;
-  const permission = getCommandDefinitions().get(normalizedCommand);
-  if (!permission) return `No conozco el comando ${normalizedCommand}. Usá ${HELP_COMMAND} para consultar un comando válido.`;
+  const userId = getConfiguredChatCommandOwnerTwitchId();
+  const permission = getCommandDefinitions(userId).get(normalizedCommand);
+  if (!permission) return `Unknown command ${normalizedCommand}. Use ${INFO_COMMANDS.HELP} !command to check a command.`;
 
-  const { description, usage } = getCommandDescription(normalizedCommand);
-  return `${normalizedCommand}: ${description}; uso: ${usage}; permiso: ${permission}.`;
+  const { description, usage } = getCommandDescription(normalizedCommand, userId);
+  return `${normalizedCommand}: ${description}; usage: ${usage}; permission: ${permission}.`;
 };

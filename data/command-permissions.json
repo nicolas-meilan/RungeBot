@@ -1,0 +1,44 @@
+{
+  "roles": [
+    {
+      "key": "basic",
+      "description": "todos",
+      "aliases": ["basic", "all", "todos", "public", "publico"],
+      "access": ["basic", "subscriptor", "vip", "mod", "bot", "broadcaster"]
+    },
+    {
+      "key": "subscriptor",
+      "description": "suscriptor o superior",
+      "aliases": ["subscriptor", "subscriber", "sub", "suscriptor"],
+      "access": ["subscriptor", "vip", "mod", "bot", "broadcaster"]
+    },
+    {
+      "key": "vip",
+      "description": "VIP o superior",
+      "aliases": ["vip"],
+      "access": ["vip", "mod", "bot", "broadcaster"]
+    },
+    {
+      "key": "mod",
+      "description": "moderador o superior",
+      "aliases": ["mod", "moderator", "moderador"],
+      "access": ["mod", "bot", "broadcaster"]
+    },
+    {
+      "key": "bot",
+      "description": "bot o broadcaster",
+      "aliases": ["bot"],
+      "access": ["bot", "broadcaster"]
+    },
+    {
+      "key": "broadcaster",
+      "description": "broadcaster",
+      "aliases": ["broadcaster", "streamer"],
+      "access": ["broadcaster"]
+    }
+  ],
+  "builtinCommandRoleGroups": [
+    { "group": "info", "requiredRole": "basic" },
+    { "group": "admin", "requiredRole": "broadcaster" }
+  ]
+}

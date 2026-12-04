@@ -1,173 +1,1052 @@
 # Twitch Bot
 
-A Twitch chat bot built with TypeScript. It handles channel commands, Twitch events, OBS integrations, Valorant data, and an optional OpenAI-compatible AI assistant.
+A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a time and provides:
+
+- **Chat commands** that are stored in a database and can be created, edited, and removed from the chat, without restarting the bot.
+- A **template language** for responses: variables, arguments, conditionals, math, random values, lists, and calls to other commands.
+- **Endpoint commands** that call an HTTPS API (Twitch, Valorant, or any other) and format the result.
+- **Twitch events** (follows, subs, gifts, raids, bits, channel-point rewards) and **timers** that run actions automatically.
+- **Lists** stored per channel, such as a queue of players.
+- An **OBS overlay** that reacts to commands and events (clips, text-to-speech, countdowns).
+- An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
+- **Export and import** of the whole channel configuration as a single JSON file.
+
+## Table of contents
+
+1. [Requirements](#requirements)
+2. [Quick start](#quick-start)
+3. [Configuration](#configuration)
+   - [Twitch application](#twitch-application)
+   - [Environment variables](#environment-variables)
+4. [Running the bot](#running-the-bot)
+   - [First start and Twitch login](#first-start-and-twitch-login)
+   - [Available scripts](#available-scripts)
+5. [Core concepts](#core-concepts)
+   - [Permissions and roles](#permissions-and-roles)
+   - [Kinds of commands](#kinds-of-commands)
+   - [Chat syntax conventions](#chat-syntax-conventions)
+6. [Built-in commands](#built-in-commands)
+   - [Information commands](#information-commands)
+   - [Admin commands](#admin-commands)
+7. [Default commands (seed)](#default-commands-seed)
+   - [Information and social links](#information-and-social-links)
+   - [Valorant](#valorant)
+   - [Stream management](#stream-management)
+   - [Moderation](#moderation)
+   - [VIP](#vip)
+   - [Clips, OBS, and text-to-speech](#clips-obs-and-text-to-speech)
+   - [Player queue](#player-queue)
+   - [Default events and timers](#default-events-and-timers)
+8. [Creating commands](#creating-commands)
+   - [Text commands](#text-commands)
+   - [Arguments](#arguments)
+   - [Options of `!addcommand`](#options-of-addcommand)
+   - [Editing and removing commands](#editing-and-removing-commands)
+   - [Subcommands](#subcommands)
+9. [Template language](#template-language)
+   - [Variables](#variables)
+   - [User variables](#user-variables)
+   - [Expressions](#expressions)
+   - [Calling other commands](#calling-other-commands)
+   - [Limits](#limits)
+10. [Endpoint commands](#endpoint-commands)
+11. [Default values](#default-values)
+12. [Lists](#lists)
+13. [Twitch events](#twitch-events)
+14. [Timers](#timers)
+15. [AI assistant](#ai-assistant)
+16. [OBS integration](#obs-integration)
+17. [Export and import](#export-and-import)
+18. [Security notes](#security-notes)
+19. [Database](#database)
+20. [Project structure](#project-structure)
+
+---
 
 ## Requirements
 
-- Node.js 20 or newer
-- Yarn 4.5.3 or a compatible Yarn 4 installation
-- A Twitch application and bot account
-- A SQLite-compatible runtime (SQLite is bundled through `sqlite3`)
-- An OpenAI-compatible AI server if the AI assistant is enabled
-- A Valorant API key if Valorant external data is enabled
+- **Node.js 20** or newer (see [`.nvmrc`](.nvmrc)).
+- **Yarn 4** (the project pins `yarn@4.5.3`; run `corepack enable` if Yarn is not installed).
+- A **Twitch application** (client ID and secret) and a **Twitch account for the bot**.
+- SQLite is bundled through the `sqlite3` package; no separate database server is needed.
 
-## Installation
+Optional, depending on the features you use:
+
+- An **OpenAI-compatible AI server** (for example LM Studio, Ollama, or vLLM) for the AI assistant.
+- A **Valorant API key** for the Valorant commands.
+- **OBS Studio** with **obs-websocket** enabled for the overlay.
+
+## Quick start
 
 ```bash
+# 1. Install dependencies
 yarn install
-cp .env.example .env
+
+# 2. Create your environment file and fill it in (see Configuration)
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+
+# 3. Load the default commands, events, timers, and lists for your channel
+yarn import <your_channel> data/seed.json
+
+# 4. Start the bot
+yarn start <your_channel>
 ```
 
-On Windows, copy `.env.example` to `.env` using Explorer or PowerShell:
+`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, with or without `@`. On the first run, a browser opens to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)).
 
-```powershell
-Copy-Item .env.example .env
-```
-
-Fill in the required environment variables before starting the bot. Never commit `.env` or credentials to the repository.
+Then type `!commands` in the channel's chat to check that the bot answers.
 
 ## Configuration
 
-The complete variable list is available in [.env.example](.env.example). The main groups are:
+### Twitch application
 
-### Twitch and authentication
+1. Create an application in the [Twitch developer console](https://dev.twitch.tv/console/apps).
+2. Add an **OAuth Redirect URL**, for example `http://localhost:3339/callback`. It must be exactly the value you put in `LOGIN_REDIRECT_URI`, and its port must match `LOGIN_PORT`.
+3. Copy the **Client ID** and generate a **Client Secret**.
+4. Create (or choose) the Twitch account the bot will chat with. Its username goes in `BOT_USERNAME` and its numeric user ID in `BOT_ACCOUNT_ID`.
 
-```dotenv
-CLIENT_ID=your_twitch_client_id
-CLIENT_SECRET=your_twitch_client_secret
-BOT_USERNAME=your_bot_username
-BROADCAST_USERNAME=your_channel_username
-BROADCAST_ACCOUNT_ID=your_broadcaster_id
-BOT_ACCOUNT_ID=your_bot_id
-LOGIN_REDIRECT_URI=http://localhost:3339/callback
-ENCRYPTION_KEY=long_random_secret
-```
+### Environment variables
 
-### AI assistant
+All variables live in `.env` (template: [`.env.example`](.env.example)). Never commit `.env`.
 
-The AI client uses the OpenAI-compatible endpoints `/v1/chat/completions` and `/v1/models`.
+The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`), and its Twitch ID is resolved from its login token.
 
-```dotenv
-AI_URL=http://localhost:1234
-AI_MODEL=qwen3-8b
-AI_TIMEOUT_MS=90000
-AI_MEMORY_MESSAGES=20
-AI_LOG_TOKEN_USAGE=true
-```
+#### Twitch and authentication
 
-`AI_MODEL` is used for the chat completion request. For the context preflight, the bot looks for the matching model in `/v1/models`; if it is not listed, it uses the first returned model. Only that model's `context_length` field is accepted. The metadata is refreshed every 15 minutes. If the server does not provide `context_length`, the request is sent without a local context-length preflight.
+| Variable | Required | Description |
+| --- | --- | --- |
+| `CLIENT_ID` | Yes | Client ID of your Twitch application. |
+| `CLIENT_SECRET` | Yes | Client secret of your Twitch application. |
+| `BOT_USERNAME` | Yes | Username of the bot account. Also used to detect AI mentions (`@BOT_USERNAME`). |
+| `BOT_ACCOUNT_ID` | Yes | Numeric Twitch user ID of the bot account. |
+| `LOGIN_REDIRECT_URI` | Yes | OAuth redirect URL registered in the Twitch application, e.g. `http://localhost:3339/callback`. |
+| `LOGIN_PORT` | Yes | Port of the local server that receives the OAuth redirect, e.g. `3339`. |
+| `ENCRYPTION_KEY` | Yes | Long random secret used to encrypt the stored OAuth tokens. If you change it, existing tokens can no longer be read and you must log in again. |
+| `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
 
-Before every AI request, the bot estimates the prompt token count. When it exceeds the discovered context length, the request is rejected locally and the user receives a configured chat message from `src/configuration/chat.ts`.
+#### AI assistant
 
-To use the assistant, mention the bot in chat:
+| Variable | Description |
+| --- | --- |
+| `AI_URL` | Base URL of the OpenAI-compatible server, e.g. `http://localhost:1234`. The bot calls `/v1/chat/completions` and `/v1/models`. |
+| `AI_MODEL` | Model name sent in each request, e.g. `qwen3-8b`. |
+| `AI_TIMEOUT_MS` | Maximum time to wait for an answer, in milliseconds, e.g. `90000`. |
+| `AI_MEMORY_MESSAGES` | Number of previous messages kept as conversation history per channel, e.g. `20`. |
+| `AI_LOG_TOKEN_USAGE` | `true` to log the tokens used by each request. |
 
-```text
-@your_bot what was the broadcaster's last ranked match?
-```
+#### Bot events and OBS overlay
 
-The assistant keeps a limited in-memory conversation history per channel. It returns structured JSON internally and can either answer, execute a supported bot command, or start the external-information workflow.
+| Variable | Description |
+| --- | --- |
+| `BOT_EVENTS_PORT` | Port of the WebSocket server the bot opens to send events to the overlay. |
+| `BOT_EVENTS_URL` | URL the overlay uses to reach that WebSocket server, e.g. `ws://localhost:<BOT_EVENTS_PORT>`. |
+| `BOT_EVENTS_PASSWORD` | Shared password. The overlay sends it to the bot's WebSocket, and also uses it to connect to obs-websocket, so set the same password in OBS. |
+| `OBS_VIEWS_PORT` | Port of the HTTP server that serves the overlay page (add `http://localhost:<OBS_VIEWS_PORT>/` as a browser source in OBS). |
+| `OBS_VIEWS_WS_URL` | obs-websocket URL, e.g. `ws://localhost:4455`. |
+| `OBS_CLIPS_FONT_NAME` | Font used to show clip information on screen. |
+| `OBS_OFFLINE_SCENE_NAME` | Scene where the start-of-stream countdown is shown (created if it does not exist). |
+| `OBS_COUNTDOWN_URL` | URL of the countdown page shown by `!online`. |
+| `OBS_AITUM_OUTPUT_DENY_LIST` | Comma-separated names of Aitum Stream Suite outputs that must **not** be started automatically. |
+| `VALORANT_RANDOM_PICKER_URL` | Page shown in OBS by `!agenterandom`. |
 
-## External information sources
+API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
-External sources are registered in `src/services/aiService/aiExternalEndpoints.ts`. Each source provides:
+## Running the bot
 
-- A source name used by the AI
-- A base API URL
-- Optional headers and request body defaults
-- An OpenAPI documentation URL
-- A description and source-specific rules
-- Optional response URL filtering
+### First start and Twitch login
 
-Example source:
+At startup the bot:
 
-```typescript
-const exampleEndpoint: AiExternalEndpoint = {
-  endpoint: 'https://api.example.com',
-  baseHeader: {
-    Authorization: process.env.EXAMPLE_API_KEY || '',
-    Accept: 'application/json',
-  },
-  documentation: 'https://api.example.com/openapi.json',
-  description: 'Example data source for public account information.',
-  extraInformation: `
-- Prefer the v1 routes.
-- Use the smallest supported result size.
-`,
-};
+1. Creates any missing database tables in `database.db` and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
+2. Authenticates **two accounts**, each with its own token:
+   - The **bot account**, which reads and writes in the chat, creates clips, and moderates.
+   - The **broadcaster account** (the username you passed), which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
+3. Connects to the chat, subscribes to Twitch events, starts the timers, and starts the overlay server.
 
-const getExampleEndpoint = async () => exampleEndpoint;
+When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the bot account, then the broadcaster account. Tokens are stored encrypted and refreshed automatically, so this only happens once. Use `yarn deleteUserTokens <username>` to force a new login.
 
-export const AiExternalEndpoints = {
-  example: {
-    ...exampleEndpoint,
-    baseEndpoint: exampleEndpoint,
-    endpointGetter: getExampleEndpoint,
-  },
-};
-```
+> The bot does not load any custom command on its own. Run `yarn import <username> data/seed.json` once (or import your own file) before the first start; otherwise only the [built-in commands](#built-in-commands) exist.
 
-When adding a source, also add any required credentials to `.env.example` and keep secrets in `.env`. The source name (`example` in the sample) is the key used by the AI workflow.
-
-### Generate external endpoint documentation
-
-The bot reads the source's OpenAPI document and stores compact local documentation under `aiExtraData/`:
-
-```bash
-yarn fetchAiExternalDocs
-```
-
-Run this command after adding a source or when its API documentation changes. The generated files are used by the mandatory external-information flow:
-
-1. List the available endpoints.
-2. Retrieve the exact documentation for the selected endpoint.
-3. Execute the documented request.
-4. Build the final answer from the returned data only.
-
-The AI is not allowed to invent routes, parameters, response fields, or results during this flow.
-
-## Development
-
-Start the bot with automatic TypeScript restart:
-
-```bash
-yarn dev
-```
-
-Build the production JavaScript output:
-
-```bash
-yarn build
-node dist/index.js
-```
-
-Run the configured linter:
-
-```bash
-yarn lint
-```
-
-Apply automatic ESLint fixes where available:
-
-```bash
-yarn lint:fix
-```
-
-## Available scripts
+### Available scripts
 
 | Script | Purpose |
 | --- | --- |
-| `yarn dev` | Run the bot through `ts-node-dev` |
-| `yarn build` | Compile `src/` into `dist/` |
-| `yarn run chat-text "message"` | Send a one-time message to the configured Twitch channel without interrupting the running bot |
-| `yarn start` | Build and start the bot |
-| `yarn lint` | Run ESLint |
-| `yarn lint:fix` | Apply ESLint fixes |
-| `yarn fetchAiExternalDocs` | Download and generate external API documentation |
-| `yarn deleteUserTokens` | Build and delete stored Twitch tokens |
+| `yarn start <username>` | Build and start the bot for the given channel. |
+| `yarn dev <username>` | Start in development mode, restarting automatically when the source changes. |
+| `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js <username>`. |
+| `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
+| `yarn export <username> [file.json]` | Export the channel configuration (default file: `exports/<username>.json`). See [Export and import](#export-and-import). |
+| `yarn import <username> <file.json>` | Import a configuration, adding only what is missing. |
+| `yarn import:force <username> <file.json>` | Import a configuration, replacing everything the channel had. |
+| `yarn variable:set <username> <NAME> <value>` | Create or replace a [user variable](#user-variables). |
+| `yarn variable:list <username>` | List the names of the channel's user variables. |
+| `yarn variable:remove <username> <NAME>` | Remove a user variable. |
+| `yarn deleteUserTokens <username>` | Delete the stored bot and broadcaster tokens. |
+| `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 
-## Data and generated files
+## Core concepts
 
-- `database.db` stores local SQLite data.
-- `aiExtraData/` stores generated external API documentation.
-- `dist/` contains compiled JavaScript and is generated by the build.
-- `.env` contains local secrets and must remain private.
+### Permissions and roles
+
+Every command has a **required role**. A viewer can run it if their role is that one or higher:
+
+| Role | Who | Accepted names |
+| --- | --- | --- |
+| `BASIC` | Everyone (default) | `basic`, `all`, `todos`, `public`, `publico` |
+| `SUBSCRIPTOR` | Subscribers and above | `subscriptor`, `subscriber`, `sub`, `suscriptor` |
+| `VIP` | VIPs and above | `vip` |
+| `MOD` | Moderators and above | `mod`, `moderator`, `moderador` |
+| `BOT` | The bot account and the broadcaster | `bot` |
+| `BROADCASTER` | Only the broadcaster | `broadcaster`, `streamer` |
+
+The roles, their names, and which role can access what are defined in [`data/command-permissions.json`](data/command-permissions.json).
+
+### Kinds of commands
+
+| Kind | Where it is defined | Can be changed from the chat |
+| --- | --- | --- |
+| **Built-in commands** | In the code. They manage the bot (create commands, lists, events...). | No |
+| **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
+| **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
+
+Command names (aliases) are case-insensitive, accept an optional `!`, and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+
+### Chat syntax conventions
+
+Commands that take several parts use these separators:
+
+- `/` separates **sections** (for example a command's name, its response, and its options).
+- `,` separates **values inside a section** (for example several aliases, or array values).
+- A username can be written with or without `@`.
+
+```text
+!addcommand !hello,!hi / Hello, @{USER.username}! / Greets the user
+```
+
+## Built-in commands
+
+Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations, AI fallbacks) is in English; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
+
+### Information commands
+
+Anyone can use them.
+
+| Command | Description |
+| --- | --- |
+| `!help !command` | Shows a command's description, usage, and required permission. |
+| `!commands` | Lists the commands available to every user. |
+| `!vipcommands` | Lists the commands available to VIPs. |
+| `!modcommands` | Lists the commands available to moderators. |
+| `!subcommands` | Lists the internal subcommands. |
+| `!admincommands` | Lists the built-in admin commands. |
+
+`!help` explains how to use any command, including stored ones: positional arguments appear as `<name>`, optional ones as `[/ name=...]`, and `no arguments` means the command takes no arguments.
+
+```text
+!help !addcommand
+```
+
+### Admin commands
+
+They require the **broadcaster**. The broadcaster can let moderators use them with `!allowmodsadmincommands on`.
+
+| Command | Usage | Description |
+| --- | --- | --- |
+| `!allowmodsadmincommands` | `[on\|off]` | Lets moderators use the admin commands (`on`) or not (`off`). Without an option, shows the current state. Only the broadcaster can use it, and only by typing it in the chat. |
+| `!addcommand` | `!name[,!alias] / response [/ options] [/ description]` | Creates a command. See [Creating commands](#creating-commands). |
+| `!addcommanddescription` | `!name / description` | Adds or changes a command's description. |
+| `!removecommand` | `!alias` | Removes an alias. When it was the last one, removes the command and its default values. |
+| `!addcommanddefaultvalue` | `!name[.field] / key / value [/ value ...]` | Stores default values. See [Default values](#default-values). |
+| `!removedefaultvalue` | `!name[.field] [/ key]` | Removes default values. |
+| `!addevent` | `event / action [/ description]` | Attaches an action to a Twitch event or channel-point reward. See [Twitch events](#twitch-events). |
+| `!removeevent` | `event` | Removes an event action. |
+| `!addtimer` | `name / minutes / action [/ description]` | Creates or replaces a recurring action. See [Timers](#timers). |
+| `!removetimer` | `name` | Removes a timer. |
+| `!addlist` | `name [/ {first item}] [/ duration [/ action]]` | Creates a list, or changes an existing one: adds the item and sets the expiration that are given. See [Lists](#lists). |
+| `!removelist` | `name` | Removes a list and its items. |
+| `!addlistitem` | `list / {"key":"...","value":"..."}` | Adds an item to a list. |
+| `!updatelistitem` | `list / key / {"field":"value"}` | Changes fields of an item. |
+| `!removelistitem` | `list / key` | Removes an item. |
+| `!cleanlist` | `list` | Removes every item of a list. |
+| `!liston` / `!listoff` | `list` | Opens or closes a list for new items. |
+
+All changes apply immediately, without restarting the bot.
+
+## Default commands (seed)
+
+[`data/seed.json`](data/seed.json) contains a ready-to-use configuration: commands, events, timers, and lists. Load it with `yarn import <username> data/seed.json`. Everything in it is a normal stored command, so you can change or delete any of it from the chat or by editing the file. Texts are in Spanish, and personal values (links, accounts, specs) are examples that you should replace with your own.
+
+Use `!help !command` in the chat to see the exact usage of any of them.
+
+### Information and social links
+
+Text commands that anyone can use. Change their text with `!removecommand` + `!addcommand`, or by editing the file and importing it again.
+
+| Command | Shows |
+| --- | --- |
+| `!plataformas`, `!redes` | Links to all platforms. |
+| `!discord` (`!ds`), `!kick`, `!youtube`, `!tiktok`, `!starvios` | The link to that platform. |
+| `!steam` | Steam friend code. |
+| `!horarios` | Usual streaming schedule. |
+| `!pc` (`!computadora`) | PC specs. |
+| `!mira` | Crosshair configuration. |
+| `!nickvalo` (`!valorantid`) | Valorant account name. |
+| `!comojugar` | How to join a game with the streamer. |
+| `!chiste` (`!chistes`), `!risas`, `!perdon` | Fun messages. |
+| `!heladera usuario` | A joke about a user (`VIP`). |
+
+### Valorant
+
+They need the `VALORANT_API_KEY` [user variable](#user-variables): `yarn variable:set <username> VALORANT_API_KEY <your_key>`. Both accept a `name#tag` account; without arguments they use the default account stored in the seed.
+
+| Command | Description |
+| --- | --- |
+| `!rango` (`!elo`, `!rangovalorant`, `!valorantrango`, `!valorant`, `!id`) | Current rank of an account. |
+| `!ultimapartida` (`!ultimaranked`, `!ultimarankedvalo`, `!ultimarankedvalorant`) | Result of the account's last ranked match. |
+
+```text
+!rango
+!rango player#1234
+```
+
+To change the default account: `!addcommanddefaultvalue rango / VOID_ARGUMENTS / name / tag` (and the same for `ultimapartida`).
+
+### Stream management
+
+| Command | Role | Description |
+| --- | --- | --- |
+| `!online` | `BROADCASTER` | Announces that the stream starts in the given minutes (default 10) and, through the [OBS overlay](#obs-integration), shows a countdown and starts streaming. Answers that the stream is already live when it is. |
+| `!categoria` (`!game`) | `MOD` | Changes the stream category and, optionally, its title and tags. |
+
+The category is written in plain text and searched in Twitch. Known categories can have a stored title and tags, used when you do not provide them:
+
+```text
+!categoria valorant
+!categoria just chatting / title=Chatting with chat / tags=spanish,chatting
+```
+
+The title can have up to 140 characters and up to 10 tags of 25 characters each, without `#` or symbols.
+
+### Moderation
+
+| Command | Role | Usage |
+| --- | --- | --- |
+| `!timeout` | `MOD` | `!timeout user [/ duration]`, e.g. `!timeout @someone / 5m` |
+| `!ban` | `MOD` | `!ban user` |
+
+### VIP
+
+| Command | Role | Usage |
+| --- | --- | --- |
+| `!vip` | `BROADCASTER` | `!vip user`: gives VIP for two weeks. When the user already has a VIP from the bot, the two weeks start again from today. |
+
+VIPs are items of the `vips` list (key: Twitch user ID, value: username), which expires items after 14 days and then calls `!vipquitar` to remove the VIP on Twitch. `!vip` saves the item first and gives the VIP after, and removes the item again if Twitch refuses, so no VIP is left without its expiration. The internal steps are subcommands whose names start with `!vip`.
+
+### Clips, OBS, and text-to-speech
+
+| Command | Role | Description |
+| --- | --- | --- |
+| `!clip` | `BASIC` | Creates a clip of the live stream (answers that the stream is offline otherwise) and shows it in OBS. |
+| `!topclip` | `MOD` | Shows the channel's most popular clip in OBS. |
+| `!agenterandom` | `VIP` | Picks a random Valorant agent and shows the picker in OBS. |
+| `!tts text` | `VIP` | Reads the text aloud through the overlay. |
+
+The OBS parts require the [overlay](#obs-integration).
+
+### Player queue
+
+A queue of viewers who want to play with the streamer, stored in the `jugadores` list. The broadcaster is always shown first and is never stored in the list.
+
+| Command | Role | Description |
+| --- | --- | --- |
+| `!jugadores` (`!lista`) | `BASIC` | Shows the queue, numbered. |
+| `!unirme` (`!unirse`) | `BASIC` | Joins the queue. Only followers, and only while the queue is open. |
+| `!salir` | `BASIC` | Leaves the queue. |
+| `!agregar user [prioritario]` | `MOD` | Adds a user. `prioritario` (or `prioridad`, `priority`) puts them first as a guest. |
+| `!borrar user` | `MOD` | Removes a user. |
+| `!mover user` | `MOD` | Sends a user to the end of their group. |
+| `!limpiar` | `MOD` | Empties the queue. |
+| `!jugadoreson` / `!jugadoresoff` | `MOD` | Opens or closes the queue. |
+
+The queue is ordered in groups: first guests added with priority, then moderators, then everyone else by arrival time. Subscribers get a 10-minute advantage and VIPs a 5-minute advantage (they do not add up).
+
+```text
+!jugadoreson
+!unirme
+!agregar @friend prioritario
+!jugadores
+```
+
+The rest of the queue logic is implemented with internal subcommands (`!jugadororden`, `!jugadoretiqueta`, `!unirmefila`, and others); `!subcommands` lists them all.
+
+### Default events and timers
+
+| Kind | Name | Action |
+| --- | --- | --- |
+| Event | `onfollow`, `onsub`, `ongift`, `onraid`, `onbits` | Calls the subcommand of the same name, which thanks the user in the chat. |
+| Event | `onpowerupclaim` | Calls `!oncanje`, which announces who redeemed which reward. |
+| Event | Channel-point rewards | Rewards with specific titles call `!clip`, `!topclip`, `!agenterandom`, `!tts`, `!onsacrifice` (a random 1–5 minute timeout), and `!vip` (`🎩✨ VIP por 2 semanitas`). Change the titles to match your own rewards. |
+| Timer | `follow` (25 min) | Calls `!mensajefollow`, a random message from the `mensajesfollow` list. |
+| Timer | `prime` (20 min) | Calls `!mensajeprime`, a random message from the `mensajesprime` list. |
+
+## Creating commands
+
+### Text commands
+
+The simplest command is a name and a response:
+
+```text
+!addcommand !discord / Join the Discord: https://discord.gg/example / description: Discord link
+```
+
+Several aliases share the same command:
+
+```text
+!addcommand !socials,!links / Follow me everywhere!
+```
+
+The response is a [template](#template-language), so it can include variables and expressions:
+
+```text
+!addcommand !hug / {USER.displayName} hugs {VALUE}!
+```
+
+### Arguments
+
+Any lowercase name in braces that is not a known variable, such as `{user}` or `{place}`, is an **argument** of the command.
+
+- The **first** argument is **positional**: the text after the command.
+- The **others** are passed as `name=value` sections separated by `/`.
+- An argument that is not sent renders as empty text.
+
+```text
+!addcommand !welcome / Welcome @{user}, enjoy {place}!
+!welcome someone / place=the stream
+```
+
+With `separator="X"`, the positional input is split by that character and assigned to the arguments in the order they appear in the response:
+
+```text
+!addcommand !welcome / Welcome @{user}, enjoy {place}! / separator=" "
+!welcome someone the_stream
+```
+
+A command can also receive a JSON object; its fields are available under `DATA`:
+
+```text
+!addcommand !score / {DATA.name} has {DATA.points} points
+!score {"name":"Someone","points":12}
+```
+
+### Options of `!addcommand`
+
+Options go after the response and before the optional final description:
+
+| Option | Example | Description |
+| --- | --- | --- |
+| Permission | `/ MOD`, `/ permission=VIP` | Required role (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
+| Subcommand | `/ subcommand`, `/ subcommand=true` | Marks the command as internal. See [Subcommands](#subcommands). |
+| Separator | `/ separator=" "` | Splits the positional input into several arguments. |
+| Optional arguments | `/ optional=title,tags` | Arguments that can only be passed as `name=value`. |
+| Description | `/ Text`, `/ description: Text` | Shown by `!help` and used by the AI. Use `description:` when the response contains `/` (for example a URL). |
+
+```text
+!addcommand !rules / Be kind and have fun / MOD / Shows the channel rules
+```
+
+### Editing and removing commands
+
+```text
+!addcommanddescription !rules / Shows the rules of the chat
+!removecommand !rules
+```
+
+- `!removecommand` removes one alias; the command stays while other aliases point to it.
+- Existing aliases and built-in names cannot be reused; remove the alias first to recreate a command.
+- To edit a complex command, [export](#export-and-import) the configuration, edit the command's `definition` in the file, and import it with `yarn import:force`.
+
+### Subcommands
+
+A subcommand is a command that is not shown in lists or help, cannot be typed in the chat, and is not offered to the AI. It is used to split logic into reusable parts and is called from other commands, events, or timers with `{command=(...)}`:
+
+```text
+!addcommand !greetingtext / {random=(Hi:40,Hello:30,Hey)} / subcommand
+!addcommand !greet / {command=(!greetingtext)} @{USER.username}!
+```
+
+## Template language
+
+Responses, event actions, and timer actions are templates: plain text with expressions inside `{...}`.
+
+### Variables
+
+There are two kinds of variables:
+
+- **Built-in variables**, provided by the bot and defined in [`src/configuration/chatCommandVariables.ts`](src/configuration/chatCommandVariables.ts): runtime values (the tables below) and request credentials.
+- **User variables**, key-value pairs each channel stores in the database, such as API keys. See [User variables](#user-variables).
+
+Runtime values:
+
+| Variable | Available in | Description |
+| --- | --- | --- |
+| `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, events, timers | The user who triggered the action (in timers, the broadcaster). |
+| `{USER.isMod}`, `{USER.isVip}`, `{USER.isSub}`, `{USER.isBroadcaster}` | Commands, events, timers | The user's roles, as `true`/`false`. |
+| `{VALUE}` | Commands, events | The full text sent after the command. |
+| `{DATA...}` | Commands, events | JSON received by the command, or the Twitch event payload, e.g. `{DATA.user_name}`. |
+| `{BROADCASTER}` | Everywhere | The broadcaster's username. |
+| `{TIMESTAMP}` | Everywhere | Current time in milliseconds. |
+| `{STREAM_IS_ONLINE}` | Everywhere | `true` while the stream is live. |
+| `{LIST...}` | Everywhere | Channel lists. See [Lists](#lists). |
+| `{MESSAGE}`, `{EVENT_NAME}`, `{EVENT_TYPE}` | Events | Event message and identification. |
+| `{TIMER_NAME}` | Timers | Name of the running timer. |
+| `{ITEM...}`, `{LIST_NAME}` | List expiration actions | The expired item (`{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}`, and its other fields) and its list. See [Lists](#lists). |
+| `{ENDPOINT_RESPONSE...}`, `{ENDPOINT_ERROR...}`, `{ENDPOINT_ARGUMENT...}` | Endpoint commands | See [Endpoint commands](#endpoint-commands). |
+
+Request credentials, available only in the URL, headers, and body of [endpoint commands](#endpoint-commands):
+
+| Variable | Value |
+| --- | --- |
+| `{TWITCH_USER_ACCESS_TOKEN}`, `{TWITCH_BOT_ACCESS_TOKEN}` | Broadcaster / bot OAuth token (secret). |
+| `{TWITCH_CLIENT_ID}` (also `TWITCH_USER_CLIENT_ID`, `TWITCH_BOT_CLIENT_ID`) | `CLIENT_ID`. |
+| `{TWITCH_BROADCASTER_ID}` (also `TWITCH_USER_ID`) | The broadcaster's Twitch ID. |
+| `{TWITCH_BOT_USER_ID}` | `BOT_ACCOUNT_ID`. |
+
+Secret variables can only be used in request headers, never in the URL, the body, or a chat response.
+
+### User variables
+
+Each channel can store its own variables, for example the API key of a service its commands call. They are managed from the command line:
+
+```bash
+yarn variable:set <username> <NAME> <value>
+yarn variable:list <username>
+yarn variable:remove <username> <NAME>
+```
+
+```bash
+yarn variable:set my_channel VALORANT_API_KEY RGAPI-xxxxxxxx
+```
+
+- Names are stored in uppercase, with spaces replaced by `_` (`valorant api key` becomes `VALORANT_API_KEY`). They can contain letters, numbers, and `_`, and cannot reuse a built-in name.
+- Values can be any text; surrounding spaces are removed. They are stored encrypted with `ENCRYPTION_KEY`.
+- `variable:set` with an existing name replaces its value. `variable:list` shows names only, never values.
+- Changes apply immediately, even while the bot is running.
+
+Use them in an endpoint command as `{NAME}`. Any uppercase `{NAME}` in a request that is not a built-in variable refers to a user variable. User variables are treated as **secrets**: they can only go in request headers, and they are hidden from logs and overlay events. If a command uses a variable that is not set, the command fails and the log explains how to set it.
+
+```text
+!addcommand !weather / url=(https://api.example.com/weather?city={city} GET headers={X-Api-Key={WEATHER_API_KEY}} response="{ENDPOINT_RESPONSE.summary}") / Shows the weather of a city
+```
+
+User variables are never exported, because their values are secrets. Set them again on a new installation.
+
+### Expressions
+
+| Expression | Description | Example |
+| --- | --- | --- |
+| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
+| `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
+| `random=(min,max)` | Random integer. | `{random=(1,6)}` |
+| `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
+| `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
+| `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
+| `split=(text, "sep")` | Splits text into an array. | `{split=({VALUE}, ",")}` |
+| `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |
+| `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
+| `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
+| `withevent=(!alias args)` | Like `command`, but also sends that command's `COMMAND_EXECUTED` message to the overlay, as if it ran from the chat. Use it only where the overlay should react; `command` sends nothing. | `{withevent=(!tts {DATA.user_name} sent {DATA.bits} bits)}` |
+| `silent=(text)` | Runs what is inside, such as commands, and shows nothing. Useful to hide the `true`/`false` of list commands. | `{silent=({command=(!addlistitem queue / ...)})}` |
+
+Expressions can be nested:
+
+```text
+!addcommand !dice / {USER.displayName} rolled {random=(1,6)} and got {if=({random=(1,10)} == 10 / a critical hit! / a normal hit.)}
+```
+
+Repeated `@` are collapsed into one, so `@{user}` works whether or not the viewer typed the `@`.
+
+### Calling other commands
+
+`{command=(!alias args)}` runs a stored command (or a built-in one) without sending its message to the chat, and inserts its result. Text like `!alias` that is not wrapped this way is never executed.
+
+```text
+!addcommand !clipnow / {if=({STREAM_IS_ONLINE} == true / {command=(!cliprequest)} / The stream is offline.)}
+```
+
+Permissions:
+
+- A command can only call commands whose permission is the same or lower. A `VIP` command cannot call a `MOD` command, but a `MOD` command can call a `VIP` one.
+- **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. This is how a `BASIC` command can add the viewer to a list with `{command=(!addlistitem ...)}`. Built-in list commands return `true` or `false` so they can be used inside `if`.
+
+### Limits
+
+- Up to 12 nesting levels and 200 operations per command.
+- Up to 5 chained subcommands; each subcommand starts its own operation count, so split long logic into subcommands.
+- A command cannot call itself, directly or indirectly.
+
+## Endpoint commands
+
+An endpoint command calls an HTTPS API before answering. It is created with `url=(...)` instead of a text response:
+
+```text
+!addcommand !name / url=(URL METHOD [headers={...}] [body={...}] [optional=a,b] [separator=X] [response="..."] [error="..."]) [/ ROLE] [/ description]
+```
+
+| Part | Description |
+| --- | --- |
+| `URL` | HTTPS URL. Can contain arguments and variables, e.g. `https://api.example.com/users/{user}`. |
+| `METHOD` | `GET`, `POST`, `PATCH`, etc. |
+| `headers={Key=value,...}` | Request headers. An `Authorization` with a Twitch token gets the `Bearer` prefix automatically. |
+| `body={field=value,...}` | JSON body. A bare `field` is shorthand for `field={field}` (an argument of the same name). `Content-Type: application/json` is added automatically. Use `[a,b]` for literal arrays. |
+| `optional=a,b` | Body fields omitted when not provided. |
+| `separator=X` | Splits the positional input into the required arguments. |
+| `response="..."` | Template for the answer. The API result is available as `{ENDPOINT_RESPONSE...}`. |
+| `error="..."` | Template used when the request fails, with `{ENDPOINT_ERROR.status}` and others. A generic message is used if omitted. |
+
+Quote values that contain spaces. Arguments used in the URL or body are required unless they are optional. `{ENDPOINT_ARGUMENT.name}` gives the value received for an argument.
+
+Example: a command that shows a random fact from a public API.
+
+```text
+!addcommand !fact / url=(https://api.example.com/facts/random GET response="Did you know? {ENDPOINT_RESPONSE.text}" error="No facts right now ({ENDPOINT_ERROR.status})") / Shows a random fact
+```
+
+Example with headers, body, and a subcommand (the default `!categoria` command):
+
+```text
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_USER_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
+```
+
+Invoking an endpoint command works like any other command: the first argument can be positional and the rest go as `name=value`. Comma-separated values become arrays:
+
+```text
+!categoria valorant / title=Ranked grind / tags=spanish,fps
+```
+
+For safety, requests must use HTTPS, cannot target IP addresses or local hostnames, do not follow redirects, and have time and size limits.
+
+## Default values
+
+Default values let a command work without arguments, or map a short key to longer values.
+
+**Values used when no argument is sent.** Use the reserved key `VOID_ARGUMENTS` and one value per required argument, in order:
+
+```text
+!addcommanddefaultvalue rango / VOID_ARGUMENTS / name / tag
+```
+
+**Result for a given input.** For a single-argument command, a stored value is returned directly, without running the request:
+
+```text
+!addcommanddefaultvalue gameid / valorant / 516575
+```
+
+**Body fields for a given key.** Use `command.field`, a key, and the values of that field and the following body fields, in order:
+
+```text
+!addcommanddefaultvalue categoria.game_id / valorant / 516575 / Ranked grind / spanish,fps
+```
+
+Here `!categoria valorant` uses `516575` as `game_id`, and the stored title and tags unless the user sends their own. Arguments sent by the user always win over defaults. Keys are case-insensitive and shared by all aliases of the command.
+
+**Removing defaults:**
+
+```text
+!removedefaultvalue categoria.game_id / valorant   # one key
+!removedefaultvalue categoria.game_id              # every key of a field
+!removedefaultvalue categoria                      # every default of the command
+```
+
+## Lists
+
+Lists store items for the channel (a queue, a set of messages, scores...). Each item is a JSON object with a unique `key`, a `value`, and any additional fields. Spaces in list names and field names become `_`.
+
+```text
+!addlist tournament players
+!addlistitem tournament_players / {"key":"p1","value":"Someone","points":12}
+!updatelistitem tournament_players / p1 / {"points":15}
+!removelistitem tournament_players / p1
+!cleanlist tournament_players
+!listoff tournament_players
+!removelist tournament_players
+```
+
+- `!addlistitem` fails when the key already exists or the list is closed (`!listoff`).
+- Every item has a `timestamp` field with the time it was added, in milliseconds. The bot sets it: items sent to `!addlistitem` or `!updatelistitem` cannot include it.
+- `!updatelistitem` merges the given fields into the item, never changes its `key`, and works on closed lists.
+- List commands answer `true` or `false`, so they can be used inside `if`.
+
+In templates:
+
+| Expression | Result |
+| --- | --- |
+| `{LIST.name.value}` | The `value` of every item, as an array. Works with any field. |
+| `{LIST.name.find(key).field}` | One field of the item with that key. Empty if it does not exist. |
+| `{LIST.name.ison}` | `true` if the list is open. |
+| `{LIST.name.find(key).timestamp}` | When the item was added, in milliseconds. |
+
+Missing optional fields render as `void`. Lists are refreshed after each list command, so a template can modify a list and show it in the same response:
+
+```text
+!addcommand !join / {if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}
+!addcommand !players / {separator=({LIST.players.value}, ", ")}
+```
+
+### Items that expire
+
+A list can remove its items a given time after they were added, and run an action for each one:
+
+```text
+!addlist name [/ {first item}] [/ duration [/ action]]
+
+!addlist vips / 14d / {command=(!vipquitar userid={ITEM.key} / usuario={ITEM.value})}
+!addlist giveaway / 12h / {ITEM.value} left the giveaway.
+!addlist giveaway / 1d          # changes the duration and keeps the action
+!addlist giveaway / off         # items no longer expire
+```
+
+- The duration is a number with `m`, `h`, or `d` (up to 366 days). The action is optional and needs a duration before it; it accepts the same forms as an [event action](#twitch-events), and `{ITEM...}` and `{LIST_NAME}` hold the expired item and its list.
+- `!addlist` on an existing list only changes what is sent: the item is added and the expiration is set only when given. It answers `false` when nothing changed.
+- The bot checks every list with a duration when it starts, which also handles what expired while it was closed, and then once a day. An item can therefore stay up to a day after its time.
+- The item is removed only when the action worked, and then its answer is sent to the chat. The action failed when it throws an error, answers `false` (as the list commands do when they fail), or one of its requests fails; the item then stays and is tried again on the next check. An action can answer `true` to remove the item without a message even if a request failed, for errors that mean the work is already done, such as removing a VIP from someone who is no longer one. Without an action, expired items are just removed.
+- Removing an item with `!removelistitem` or `!cleanlist` does not run the action.
+
+## Twitch events
+
+Events run an action when something happens on the channel. The action can be a template, an endpoint, or a command call; the event payload is available as `{DATA...}`.
+
+```text
+!addevent onfollow / Thanks for the follow, {DATA.user_name}!
+!addevent onraid / {command=(!onraid {DATA})}
+!removeevent onfollow
+```
+
+| Event | When it runs |
+| --- | --- |
+| `onfollow` | New follower. |
+| `onsub` | New subscription. |
+| `ongift` | Gifted subscriptions. |
+| `onraid` | Incoming raid. |
+| `onbits` | Bits cheered. |
+| `onchannelupdate` | Title or category changed. |
+| `onstreamonline` / `onstreamoffline` | Stream started / ended. |
+| `onpowerupclaim` | Every channel-point redemption, before the reward's own action. |
+| `onpowerup` | Channel-point redemptions without a specific action. |
+| *Reward title* | A channel-point reward with that exact title (case-insensitive). |
+
+```text
+!addevent Hydrate! / {USER.displayName} says: drink water, chat! 💧
+```
+
+Event names are stored in lowercase. Event actions run with the broadcaster's permissions, so they can call subcommands and admin commands.
+
+## Timers
+
+Timers run an action every given number of minutes, **only while the stream is online**.
+
+```text
+!addtimer hydrate / 60 / 💧 Drink water, chat!
+!addtimer follow / 25 / {command=(!mensajefollow)} / Follow reminder
+!removetimer hydrate
+```
+
+- Names use lowercase letters, numbers, and `_` (spaces become `_`).
+- Intervals go from 1 to 1440 minutes.
+- Actions are like event actions and run with the broadcaster's permissions; `{TIMER_NAME}` holds the timer name.
+- `!addtimer` with an existing name replaces it.
+
+A common pattern is a timer that picks a random message from a list:
+
+```text
+!addcommand !tip / {LIST.tips.find({random=(1,3)}).value} / subcommand
+!addtimer tips / 30 / {command=(!tip)}
+```
+
+## AI assistant
+
+When a chat message mentions the bot (`@BOT_USERNAME`), it is sent to the AI server configured with `AI_URL` and `AI_MODEL`:
+
+```text
+@your_bot what rank is the streamer?
+```
+
+The model receives the visible commands and their descriptions, and decides whether to:
+
+- **Run a command**, when one of them answers the request (for example `!rango` in the message above), with the user's permissions; or
+- **Answer** with a conversational message.
+
+Good command descriptions make the AI choose better. Subcommands are never offered to it.
+
+Details:
+
+- The conversation history is kept in memory, per channel, up to `AI_MEMORY_MESSAGES` messages.
+- Requests are queued and time out after `AI_TIMEOUT_MS`.
+- The bot reads the model's `context_length` from `/v1/models` (refreshed every 15 minutes). If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
+- Fixed AI messages are defined in [`src/services/aiService/aiConfig.ts`](src/services/aiService/aiConfig.ts).
+
+## OBS integration
+
+The bot serves an overlay page at `http://localhost:<OBS_VIEWS_PORT>/`. Add it to OBS as a **browser source**. The page connects to:
+
+- The bot, through the WebSocket at `BOT_EVENTS_URL`, to receive events.
+- OBS, through obs-websocket at `OBS_VIEWS_WS_URL`, to control scenes and sources. Its password must be `BOT_EVENTS_PASSWORD`.
+
+What it does:
+
+| Trigger | Effect in OBS |
+| --- | --- |
+| `!clip` | Shows the new clip. |
+| `!topclip` | Shows the channel's top clip. |
+| `!agenterandom` | Shows the page at `VALORANT_RANDOM_PICKER_URL` for a few seconds. |
+| `!tts` | Reads `data.texto` aloud with the browser's speech synthesis. `!tts` is `{silent=({texto})}`: its `texto` argument only reaches the overlay. Other commands make it speak with `{withevent=(!tts ...)}`: the default `!onbits` reads the cheer from 10 bits on. |
+| `!online` | When OBS is not streaming yet: shows the countdown (`OBS_COUNTDOWN_URL`) in the `OBS_OFFLINE_SCENE_NAME` scene, mutes the global audio sources, starts the stream, and starts Aitum Stream Suite outputs, except those in `OBS_AITUM_OUTPUT_DENY_LIST`. The minutes come from the `minutos` argument, whose default value is 10; values that are not a positive number are ignored. |
+
+Every command or event execution sends a `COMMAND_EXECUTED` message with this shape, so other overlays can react to it too:
+
+```json
+{
+  "type": "COMMAND_EXECUTED",
+  "key": "!clip",
+  "value": {
+    "source": "chat",
+    "data": {},
+    "response": "text sent to the chat",
+    "endpointResponse": {},
+    "endpointError": {},
+    "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." }
+  }
+}
+```
+
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Only the last overlay that connected receives it. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+
+## Export and import
+
+The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
+
+```bash
+yarn export <username> [file.json]           # default file: exports/<username>.json
+yarn import <username> <file.json>           # add what is missing
+yarn import:force <username> <file.json>     # replace everything
+```
+
+- **`import`** keeps existing data: settings, commands whose aliases already exist, events, timers, and lists stay as they are. It only adds what is missing, including missing defaults of existing commands and list items with new keys.
+- **`import:force`** deletes the channel's settings, commands, defaults, events, timers, and lists (including their items) and loads the file, so the database ends equal to the file. User variables are kept.
+- The file is validated before anything is written, and the import runs in one transaction: an invalid file changes nothing.
+- Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
+- **Restart the bot after an import.**
+
+Exports go by default to the `exports/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup. [`data/seed.json`](data/seed.json) is the base configuration shipped with the project; to update it, export to that path explicitly: `yarn export <username> data/seed.json`.
+
+File format (every section and field marked optional can be left out):
+
+```json
+{
+  "settings": { "allowModAdminCommands": false },
+  "commands": [
+    {
+      "aliases": ["!hello", "!hi"],
+      "description": "Greets the user",
+      "requiredRole": "basic",
+      "isSubcommand": false,
+      "definition": {
+        "response": "Hello, @{USER.username}!",
+        "argumentSeparator": " ",
+        "optionalArguments": ["title"],
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/{name}",
+          "headers": {},
+          "body": {},
+          "error": "template sent when the request fails"
+        }
+      },
+      "defaults": [
+        { "targetField": "$arguments", "lookupValues": ["void_arguments"], "values": { "name": "default" } }
+      ]
+    }
+  ],
+  "events": [{ "sourceType": "eventsub", "eventKey": "onfollow", "action": "Thanks, {DATA.user_name}!", "description": "" }],
+  "timers": [{ "name": "hydrate", "intervalMinutes": 60, "action": "Drink water!", "description": "" }],
+  "lists": [
+    { "name": "tips", "isAvailable": true, "items": [{ "key": "1", "value": "Stay hydrated" }] },
+    {
+      "name": "vips",
+      "isAvailable": true,
+      "expireAfterMinutes": 20160,
+      "onExpire": "{command=(!vipquitar userid={ITEM.key} / usuario={ITEM.value})}",
+      "items": [{ "key": "123", "value": "someone", "timestamp": 1764720000000 }]
+    }
+  ]
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `definition.response` | The only required part of a definition. |
+| `definition.request` | Makes it an endpoint command; it runs before `response` is rendered. |
+| `requiredRole` | Optional, default `basic`. |
+| `isSubcommand` | Optional, default `false`. |
+| `defaults` | Optional. `lookupValues` lets several keys share the same values. |
+| `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
+| `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
+| `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
+
+## Security notes
+
+- Keep `.env`, `database.db`, and exported files with private data out of public repositories.
+- Use variables such as `{TWITCH_USER_ACCESS_TOKEN}` or a [user variable](#user-variables) instead of writing secrets in commands; secret values are hidden from logs and overlay events.
+- `yarn variable:set` receives the value as a command-line argument, so it may stay in your shell history.
+- **Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !delete / {command=(!removecommand !{name})}` would let any viewer remove any command. Keep such commands for moderators or the broadcaster, or call admin commands only with fixed arguments.
+- `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
+
+## Database
+
+All data is stored in `database.db` (SQLite). Tables and indexes are created at startup in [`src/db/schema.ts`](src/db/schema.ts). Old database schemas are not migrated: export your data before replacing an old database, and import it afterwards.
+
+```mermaid
+erDiagram
+    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS : owns
+    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_ALIAS : exposed_as
+    USER_ACCOUNT ||--o{ CHAT_COMMAND_ALIAS_EXCLUSION : excludes
+    CHAT_COMMAND_VALUE ||--o{ CHAT_COMMAND_DEFAULT_VALUE : has_defaults
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_COMMAND_VALUE : required_by
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ROLE_ALIAS : named_by
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : required_role
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_PERMISSION_ACCESS : viewer_role
+    CHAT_PERMISSION_ROLE ||--o{ CHAT_BUILTIN_COMMAND_PERMISSION : required_by
+    USER_ACCOUNT ||--o{ CHAT_EVENT : configures
+    USER_ACCOUNT ||--o{ CHAT_TIMER : schedules
+    USER_ACCOUNT ||--o{ CHAT_LIST : owns
+    CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
+    USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
+    USER_ACCOUNT ||--o{ USER_VARIABLE : defines
+
+    USER_ACCOUNT {
+        int id PK
+        string twitch_id UK
+        string username UK
+    }
+    CHAT_COMMAND_VALUE {
+        int id PK
+        string value
+        string description
+        int required_role_id FK
+        boolean is_subcommand
+    }
+    CHAT_COMMAND_ALIAS {
+        int user_id PK
+        string alias PK
+        int chat_command_value_id FK
+    }
+    CHAT_COMMAND_DEFAULT_VALUE {
+        int chat_command_value_id PK
+        string lookup_value PK
+        string target_field PK
+        string values_json
+    }
+    CHAT_COMMAND_ALIAS_EXCLUSION {
+        int user_id PK
+        string alias PK
+    }
+    CHAT_PERMISSION_ROLE {
+        int id PK
+        string role_key UK
+        string description
+        int sort_order UK
+    }
+    CHAT_PERMISSION_ROLE_ALIAS {
+        string alias PK
+        int role_id FK
+    }
+    CHAT_PERMISSION_ACCESS {
+        int required_role_id PK, FK
+        int viewer_role_id PK, FK
+    }
+    CHAT_BUILTIN_COMMAND_PERMISSION {
+        string alias PK
+        int required_role_id FK
+    }
+    CHAT_EVENT {
+        int user_id PK
+        string source_type PK
+        string event_key PK
+        string action
+        string description
+    }
+    CHAT_TIMER {
+        int user_id PK
+        string name PK
+        int interval_minutes
+        string action
+        string description
+    }
+    CHAT_LIST {
+        int id PK
+        int user_id FK
+        string name
+        boolean is_available
+        int created_at
+        int expire_after_minutes
+        string on_expire_action
+    }
+    CHAT_LIST_ITEM {
+        int id PK
+        int list_id FK
+        int position
+        string data_json
+        int created_at
+    }
+    OAUTH_TOKENS {
+        int user_id PK
+        string access_token
+        string refresh_token
+    }
+    USER_VARIABLE {
+        int user_id PK, FK
+        string name PK
+        string value
+        string iv
+    }
+    BOT_TOKENS {
+        int id PK
+        string access_token
+        string refresh_token
+    }
+```
+
+- A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Default values point to the command, not to an alias.
+- Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` is exposed to templates as its `timestamp` field.
+- Channel settings changed from the chat (such as `!allowmodsadmincommands`) are stored in `chat_channel_settings`.
+- Bot tokens and broadcaster tokens are stored separately and encrypted with `ENCRYPTION_KEY`.
+- `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
+
+## Project structure
+
+```text
+data/
+  seed.json                     Default channel configuration (commands, events, timers, lists)
+  command-permissions.json      Roles, their names, and the role of the info and admin commands
+exports/                        Exported channel data (generated, ignored by git)
+obsViews/                       OBS overlay page
+src/
+  start.ts                      Entry point: database, login, then the bot
+  bot.ts                        Chat connection and message handling
+  commandDispatcher.ts          Runs built-in and stored commands
+  actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
+  configuration/                Built-in command names and descriptions, event names, template variables
+    builtinCommands.ts          Names of the built-in commands: INFO_COMMANDS and ADMIN_COMMANDS
+    chatCommandVariables.ts     Built-in template variables and user-variable rules
+  db/                           SQLite schema and data access, export/import, user variables
+  services/
+    chatCommandExecutor.ts      Template language and endpoint requests
+    chatTimers.ts               Timers
+    chatListExpiration.ts       Daily check of list items that expired
+    aiService/                  AI assistant
+    twitch/                     Twitch auth, chat, EventSub
+    obsViewsServer.ts           Serves the overlay page
+    botEvents.ts                WebSocket that sends events to the overlay
+  scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)
+database.db                     Local SQLite database (generated)
+dist/                           Compiled JavaScript (generated)
+```

@@ -5,138 +5,126 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bot Events</title>
-  <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js"></script> 
-  <script> 
-    const WEBSOCKET_URL = "__WEBSOCKET_URL__"; 
-    const OBS_VIEWS_WS_URL = "__OBS_VIEWS_WS_URL__"; 
-    const OBS_CLIPS_FONT_NAME = "__OBS_CLIPS_FONT_NAME__"; 
-    const OBS_OFFLINE_SCENE_NAME = "__OBS_OFFLINE_SCENE_NAME__"; 
-    const OBS_COUNTDOWN_URL = "__OBS_COUNTDOWN_URL__"; 
-    const OBS_COUNTDOWN_MESSAGE = "__OBS_COUNTDOWN_MESSAGE__"; 
-    const OBS_COUNTDOWN_STRING_PARAM = "__OBS_COUNTDOWN_STRING_PARAM__"; 
-    const PASSWORD = "__PASSWORD__"; 
-    const VALORANT_RANDOM_PICKER_URL = "__VALORANT_RANDOM_PICKER_URL__"; 
-    const LOTTERY_URL = "__LOTTERY_URL__";
-    const OBS_AITUM_DENY_OUTPUT_LIST = "__AITUM_DENY_LIST__";
- 
-    const OFFLINE_COUNTDOWN_ITEM_NAME = "OfflineCountdown"; 
-    const DEFAULT_CLIP_TIME = 30000; 
-    const CLIP_PLUS_TIME = 2150; 
- 
-    const VALORANT_RANDOM_PICKER_ITEM_NAME = "VALORANT_RANDOM_PICKER"; 
-    const VALORANT_RANDOM_PICKER_VISIBLE_TIME = 8000; 
-    const LOTTERY_ITEM_NAME = "LOTTERY"; 
-    const LOTTERY_VISIBLE_TIME = 40000; 
+  <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js"></script>
+  <script>
+    const WEBSOCKET_URL = '__WEBSOCKET_URL__';
+    const OBS_VIEWS_WS_URL = '__OBS_VIEWS_WS_URL__';
+    const OBS_CLIPS_FONT_NAME = '__OBS_CLIPS_FONT_NAME__';
+    const OBS_OFFLINE_SCENE_NAME = '__OBS_OFFLINE_SCENE_NAME__';
+    const OBS_COUNTDOWN_URL = '__OBS_COUNTDOWN_URL__';
+    const OBS_COUNTDOWN_MESSAGE = '🚀 Almost time! 🔥';
+    const OBS_COUNTDOWN_STRING_PARAM = '__PARAM__';
+    const PASSWORD = '__PASSWORD__';
+    const VALORANT_RANDOM_PICKER_URL = '__VALORANT_RANDOM_PICKER_URL__';
+    const OBS_AITUM_DENY_OUTPUT_LIST = '__AITUM_DENY_LIST__';
+
+    const COMMAND_EXECUTED = 'COMMAND_EXECUTED';
+
+    const OFFLINE_COUNTDOWN_ITEM_NAME = 'OfflineCountdown';
+    const DEFAULT_CLIP_TIME = 30000;
+    const CLIP_PLUS_TIME = 2150;
+    const CLIP_PROCESSING_DELAY = 15000;
+
+    const VALORANT_RANDOM_PICKER_ITEM_NAME = 'VALORANT_RANDOM_PICKER';
+    const VALORANT_RANDOM_PICKER_VISIBLE_TIME = 8000;
     const AITUM_START_DELAY = 5000;
- 
-    let ws; 
-    let obs; 
-    let voices = []; 
- 
-    window.speechSynthesis.onvoiceschanged = () => { 
-      voices = window.speechSynthesis.getVoices(); 
-    }; 
- 
-    async function connectObs() { 
-      obs = new OBSWebSocket(); 
-      try { 
-        await obs.connect(OBS_VIEWS_WS_URL, PASSWORD); 
-      } catch (error) { 
-        console.error('Error connecting OBS websocket', error); 
-      } 
-    } 
- 
-    async function ensureSceneExists(sceneName) { 
-      try { 
-        const { scenes } = await obs.call('GetSceneList'); 
-        const sceneExists = scenes.some(scene => scene.sceneName === sceneName); 
- 
-        if (!sceneExists) { 
-          await obs.call('CreateScene', { sceneName }); 
-        } 
- 
-        await obs.call('SetCurrentProgramScene', { sceneName }); 
-      } catch (error) { 
-        console.error('Error ensuring scene exists', error); 
-      } 
-    } 
- 
-    async function ensureBrowserItemExists(sceneName, itemName, url = '', options = { width: 1920, height: 1080, centered: false }) { 
-      try { 
-        const { sceneItems } = await obs.call('GetSceneItemList', { sceneName }); 
-        const item = sceneItems.find(item => item.sourceName === itemName); 
- 
-        if (!item) { 
-          await obs.call('CreateInput', { 
-            sceneName, 
-            inputName: itemName, 
-            inputKind: 'browser_source', 
-            inputSettings: { 
-              url, 
-              width: options.width, 
-              height: options.height, 
-              shutdown: true, 
-            } 
-          }); 
- 
-          const updatedSceneItems = await obs.call('GetSceneItemList', { sceneName }); 
-          const newItem = updatedSceneItems.sceneItems.find(item => item.sourceName === itemName); 
- 
-          return newItem; 
-        } else { 
-          await obs.call('SetInputSettings', { 
-            inputName: itemName, 
-            inputSettings: { 
-              url, 
-              is_local_file: false, 
-              shutdown: true, 
-            } 
-          }); 
- 
-          return item; 
-        } 
-      } catch (error) { 
-        console.error('Error ensuring item exists', error); 
-      } 
-    } 
- 
-    async function setSceneItemEnabled(sceneName, itemId, enabled) { 
-      try { 
-        await obs.call('SetSceneItemEnabled', { 
-          sceneName, 
-          sceneItemId: itemId, 
-          sceneItemEnabled: enabled 
-        }); 
-      } catch (error) { 
-        console.error(`Error setting enabled state for item "${itemId}" in scene "${sceneName}":`, error); 
-      } 
-    } 
- 
-    async function setSceneItemIndex(sceneName, itemId, index = 0) { 
-      try { 
-        await obs.call('SetSceneItemIndex', { 
-          sceneName, 
-          sceneItemId: itemId, 
-          sceneItemIndex: index, 
-        }); 
-      } catch (error) { 
-        console.error(`Error setting index for item "${itemId}" in scene "${sceneName}":`, error); 
-      } 
-    } 
- 
-    async function muteGlobalAudioSources() { 
-      if (!obs) return; 
- 
-      try { 
-        const { desktop1, desktop2, mic1, mic2, mic3 } = await obs.call('GetSpecialInputs'); 
-        const globalAudioSources = [desktop1, desktop2, mic1, mic2, mic3].filter(Boolean); 
- 
-        for (const sourceName of globalAudioSources) { 
-          await obs.call('SetInputMute', { inputName: sourceName, inputMuted: true }); 
-        } 
-      } catch (error) { 
-        console.error('Error muting global audio sources:', error); 
-      } 
+
+    const TTS_MAX_LENGTH = 144;
+    const TTS_VOICE_NAME = 'Sabina';
+
+    let obs;
+    let voices = [];
+
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    window.speechSynthesis.onvoiceschanged = () => {
+      voices = window.speechSynthesis.getVoices();
+    };
+
+    function speak(text) {
+      if (!text) return;
+      const utterance = new SpeechSynthesisUtterance([...String(text)].slice(0, TTS_MAX_LENGTH).join(''));
+      utterance.voice = voices.find((voice) => voice.name.includes(TTS_VOICE_NAME)) || voices[0];
+      window.speechSynthesis.speak(utterance);
+    }
+
+    async function connectObs() {
+      obs = new OBSWebSocket();
+      try {
+        await obs.connect(OBS_VIEWS_WS_URL, PASSWORD);
+      } catch (error) {
+        console.error('Error connecting OBS websocket', error);
+      }
+    }
+
+    async function ensureSceneExists(sceneName) {
+      try {
+        const { scenes } = await obs.call('GetSceneList');
+        if (!scenes.some((scene) => scene.sceneName === sceneName)) {
+          await obs.call('CreateScene', { sceneName });
+        }
+        await obs.call('SetCurrentProgramScene', { sceneName });
+      } catch (error) {
+        console.error('Error ensuring scene exists', error);
+      }
+    }
+
+    async function ensureBrowserItemExists(sceneName, itemName, url = '', { width = 1920, height = 1080 } = {}) {
+      try {
+        const findItem = async () => {
+          const { sceneItems } = await obs.call('GetSceneItemList', { sceneName });
+          return sceneItems.find((item) => item.sourceName === itemName);
+        };
+
+        const { inputs } = await obs.call('GetInputList');
+        if (inputs.some((input) => input.inputName === itemName)) {
+          await obs.call('SetInputSettings', {
+            inputName: itemName,
+            inputSettings: { url, is_local_file: false, shutdown: true },
+          });
+          const item = await findItem();
+          if (item) return item;
+          await obs.call('CreateSceneItem', { sceneName, sourceName: itemName });
+          return findItem();
+        }
+
+        await obs.call('CreateInput', {
+          sceneName,
+          inputName: itemName,
+          inputKind: 'browser_source',
+          inputSettings: { url, width, height, shutdown: true },
+        });
+        return findItem();
+      } catch (error) {
+        console.error('Error ensuring item exists', error);
+      }
+    }
+
+    async function setSceneItemEnabled(sceneName, sceneItemId, sceneItemEnabled) {
+      try {
+        await obs.call('SetSceneItemEnabled', { sceneName, sceneItemId, sceneItemEnabled });
+      } catch (error) {
+        console.error(`Error setting enabled state for item "${sceneItemId}" in scene "${sceneName}"`, error);
+      }
+    }
+
+    async function setSceneItemIndex(sceneName, sceneItemId, sceneItemIndex = 0) {
+      try {
+        await obs.call('SetSceneItemIndex', { sceneName, sceneItemId, sceneItemIndex });
+      } catch (error) {
+        console.error(`Error setting index for item "${sceneItemId}" in scene "${sceneName}"`, error);
+      }
+    }
+
+    async function muteGlobalAudioSources() {
+      try {
+        const { desktop1, desktop2, mic1, mic2, mic3 } = await obs.call('GetSpecialInputs');
+        for (const inputName of [desktop1, desktop2, mic1, mic2, mic3].filter(Boolean)) {
+          await obs.call('SetInputMute', { inputName, inputMuted: true });
+        }
+      } catch (error) {
+        console.error('Error muting global audio sources', error);
+      }
     }
 
     async function startAitumStreams() {
@@ -144,174 +132,136 @@
         const response = await obs.call('CallVendorRequest', {
           vendorName: 'aitum-stream-suite',
           requestType: 'get_outputs',
-          requestData: {}
+          requestData: {},
         });
-        
         const outputs = response?.responseData?.outputs || [];
-        if (!outputs || !outputs.length) {
-          throw new Error('Invalid Aitum outputs response');
-        }
+        if (!outputs.length) throw new Error('Invalid Aitum outputs response');
 
-        const filteredOutputs = outputs.filter((output) => !OBS_AITUM_DENY_OUTPUT_LIST.toLowerCase().split(',').includes(output.name.toLowerCase()));
-        for (const output of filteredOutputs) {
+        const deniedOutputs = OBS_AITUM_DENY_OUTPUT_LIST.toLowerCase().split(',');
+        for (const output of outputs.filter(({ name }) => !deniedOutputs.includes(name.toLowerCase()))) {
           await obs.call('CallVendorRequest', {
             vendorName: 'aitum-stream-suite',
             requestType: 'start_output',
-            requestData: {
-              output: output.name
-            }
+            requestData: { output: output.name },
           });
         }
-
-        return true;
       } catch (error) {
-        console.error('Aitum not available or failed:', error);
-        return false;
+        console.error('Aitum not available or failed', error);
       }
     }
- 
-    function connectBotWebSocket() { 
-      ws = new WebSocket(WEBSOCKET_URL); 
-      ws.onopen = function () { 
-        ws.send(PASSWORD); 
-      }; 
-      ws.onmessage = async function (event) { 
-        const data = JSON.parse(event.data); 
-        const { type } = data; 
-        if (type === "TTS" && data.message) { 
-          const utterance = new SpeechSynthesisUtterance(data.message); 
-          utterance.voice = voices.find(voice => voice.name.includes("Sabina")) || voices[0]; 
-          window.speechSynthesis.speak(utterance); 
-          return; 
-        } 
- 
-        if (type === "CLIP" && data.url) { 
-          if (!obs) return; 
- 
-          try { 
-            const url = `${data.url}&parent=localhost&autoplay=true&controls=false`; 
-            await obs.call('SetInputSettings', { 
-              inputName: OBS_CLIPS_FONT_NAME, 
-              inputSettings: { 
-                url, 
-                is_local_file: false, 
-              } 
-            }); 
- 
-            const videoTimeMs = (Number(data.duration || '0') * 1000) || DEFAULT_CLIP_TIME; 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: OBS_CLIPS_FONT_NAME, 
-                inputSettings: { 
-                  url: '', 
-                  is_local_file: false, 
-                } 
-              }); 
-            }, videoTimeMs + CLIP_PLUS_TIME); 
-          } catch (error) { 
-            console.error('Error changing obs font for clips', error); 
-          } 
-          return; 
-        } 
- 
-        if (type === "VALORANT_RANDOM_PICKER") { 
-          if (!obs) return; 
- 
-          try { 
-            const currentScene = await obs.call('GetCurrentProgramScene'); 
-            const valorantPicker = await ensureBrowserItemExists( 
-              currentScene.currentProgramSceneName, 
-              VALORANT_RANDOM_PICKER_ITEM_NAME, 
-              VALORANT_RANDOM_PICKER_URL, 
-              { width: 600, height: 600, centered: true } 
-            ); 
- 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: VALORANT_RANDOM_PICKER_ITEM_NAME, 
-                inputSettings: { url: '' } 
-              }); 
-            }, VALORANT_RANDOM_PICKER_VISIBLE_TIME); 
-          } catch (error) { 
-            console.error('Error handling VALORANT_RANDOM_PICKER', error); 
-          } 
-          return; 
-        } 
- 
-        if (type === "LOTTERY") { 
-          if (!obs) return; 
- 
-          try { 
-            const currentScene = await obs.call('GetCurrentProgramScene'); 
-            const { winner, users } = data; 
-            const url = `${LOTTERY_URL}?winner=${encodeURIComponent(winner)}&users=${encodeURIComponent(users.join(','))}`; 
- 
-            const lottery = await ensureBrowserItemExists( 
-              currentScene.currentProgramSceneName, 
-              LOTTERY_ITEM_NAME, 
-              url, 
-              { width: 600, height: 600, centered: true } 
-            ); 
- 
-            setTimeout(async () => { 
-              await obs.call('SetInputSettings', { 
-                inputName: LOTTERY_ITEM_NAME, 
-                inputSettings: { url: '' } 
-              }); 
-            }, LOTTERY_VISIBLE_TIME); 
-          } catch (error) { 
-            console.error('Error handling LOTTERY', error); 
-          } 
-          return; 
-        } 
- 
-        if (type === "START_STREAM") { 
-          if (!obs) return; 
- 
-          const { startTimeMin } = data; 
-          try { 
-            await ensureSceneExists(OBS_OFFLINE_SCENE_NAME); 
- 
-            const countdownUrl = OBS_COUNTDOWN_URL 
-              .replace(`${OBS_COUNTDOWN_STRING_PARAM}1`, startTimeMin) 
-              .replace(`${OBS_COUNTDOWN_STRING_PARAM}2`, OBS_COUNTDOWN_MESSAGE); 
- 
-            const offlineCountdown = await ensureBrowserItemExists( 
-              OBS_OFFLINE_SCENE_NAME, 
-              OFFLINE_COUNTDOWN_ITEM_NAME, 
-              countdownUrl, 
-            ); 
- 
-            await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, false); 
- 
-            await setSceneItemIndex(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, 1); 
-            await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, offlineCountdown.sceneItemId, true); 
- 
-            await muteGlobalAudioSources();
 
-            await obs.call('StartStream');
-            await new Promise(resolve => setTimeout(resolve, AITUM_START_DELAY));
-            await startAitumStreams();
- 
-            return; 
-          } catch (error) { 
-            console.error('Error changing obs to offline mode', error); 
-          } 
-        } 
-      }; 
-      ws.onclose = function () { }; 
-      ws.onerror = function (error) { 
-        console.error('Error connecting bot websocket', error); 
-      }; 
-    } 
- 
-    window.onload = function () { 
-      connectObs(); 
-      connectBotWebSocket(); 
-    }; 
-  </script> 
-</head> 
- 
-<body></body> 
- 
+    async function showClip(url, duration) {
+      if (!obs || !url) return;
+      try {
+        const setClipUrl = (clipUrl) => obs.call('SetInputSettings', {
+          inputName: OBS_CLIPS_FONT_NAME,
+          inputSettings: { url: clipUrl, is_local_file: false },
+        });
+        await setClipUrl(`${url}&parent=localhost&autoplay=true&controls=false`);
+
+        const videoTimeMs = (Number(duration || '0') * 1000) || DEFAULT_CLIP_TIME;
+        setTimeout(() => setClipUrl(''), videoTimeMs + CLIP_PLUS_TIME);
+      } catch (error) {
+        console.error('Error showing clip', error);
+      }
+    }
+
+    async function showValorantRandomPicker() {
+      if (!obs) return;
+      try {
+        const { currentProgramSceneName } = await obs.call('GetCurrentProgramScene');
+        await ensureBrowserItemExists(
+          currentProgramSceneName,
+          VALORANT_RANDOM_PICKER_ITEM_NAME,
+          VALORANT_RANDOM_PICKER_URL,
+          { width: 600, height: 600 },
+        );
+        setTimeout(() => obs.call('SetInputSettings', {
+          inputName: VALORANT_RANDOM_PICKER_ITEM_NAME,
+          inputSettings: { url: '' },
+        }), VALORANT_RANDOM_PICKER_VISIBLE_TIME);
+      } catch (error) {
+        console.error('Error showing Valorant random picker', error);
+      }
+    }
+
+    function getStreamStartMinutes(minutes) {
+      const value = Number(String(minutes ?? '').trim() || NaN);
+      return Number.isFinite(value) && value > 0 ? value : undefined;
+    }
+
+    async function startStreamCountdown(startTimeMin) {
+      if (!obs) return;
+      try {
+        const { outputActive } = await obs.call('GetStreamStatus');
+        if (outputActive) return;
+
+        await ensureSceneExists(OBS_OFFLINE_SCENE_NAME);
+        const countdownUrl = OBS_COUNTDOWN_URL
+          .replace(`${OBS_COUNTDOWN_STRING_PARAM}1`, startTimeMin)
+          .replace(`${OBS_COUNTDOWN_STRING_PARAM}2`, OBS_COUNTDOWN_MESSAGE);
+        const { sceneItemId } = await ensureBrowserItemExists(
+          OBS_OFFLINE_SCENE_NAME,
+          OFFLINE_COUNTDOWN_ITEM_NAME,
+          countdownUrl,
+        );
+
+        await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, sceneItemId, false);
+        await setSceneItemIndex(OBS_OFFLINE_SCENE_NAME, sceneItemId, 1);
+        await setSceneItemEnabled(OBS_OFFLINE_SCENE_NAME, sceneItemId, true);
+        await muteGlobalAudioSources();
+
+        await obs.call('StartStream');
+        await wait(AITUM_START_DELAY);
+        await startAitumStreams();
+      } catch (error) {
+        console.error('Error starting the stream countdown', error);
+      }
+    }
+
+    const COMMAND_HANDLERS = {
+      '!tts': ({ data }) => speak(data.texto),
+      '!clip': async ({ endpointResponse }) => {
+        const clipId = endpointResponse?.data?.[0]?.id;
+        if (typeof clipId !== 'string') return;
+        await wait(CLIP_PROCESSING_DELAY);
+        await showClip(`https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}`, '0');
+      },
+      '!topclip': async ({ endpointResponse }) => {
+        const clip = endpointResponse?.data?.[0];
+        if (typeof clip?.embed_url === 'string') await showClip(clip.embed_url, clip.duration);
+      },
+      '!agenterandom': () => showValorantRandomPicker(),
+      '!online': async ({ source, data }) => {
+        if (source !== 'chat') return;
+        const startTimeMin = getStreamStartMinutes(data.minutos);
+        if (startTimeMin !== undefined) await startStreamCountdown(startTimeMin);
+      },
+    };
+
+    async function handleBotMessage(message) {
+      const { type, key, value } = JSON.parse(message);
+      if (type !== COMMAND_EXECUTED) return;
+      const handler = COMMAND_HANDLERS[key];
+      if (handler) await handler({ ...value, data: value?.data || {} });
+    }
+
+    function connectBotWebSocket() {
+      const ws = new WebSocket(WEBSOCKET_URL);
+      ws.onopen = () => ws.send(PASSWORD);
+      ws.onmessage = (event) => handleBotMessage(event.data).catch((error) => {
+        console.error('Error handling bot event', error);
+      });
+      ws.onerror = (error) => console.error('Error connecting bot websocket', error);
+    }
+
+    window.onload = () => {
+      connectObs();
+      connectBotWebSocket();
+    };
+  </script>
+</head>
+
+<body></body>
+
 </html>

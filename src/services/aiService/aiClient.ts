@@ -1,12 +1,9 @@
 import axios from 'axios';
 
-import {
-  AI_CONTEXT_LIMIT_MESSAGE,
-  AI_CONTEXT_LIMIT_UNAVAILABLE_MESSAGE,
-} from '../../configuration/chat';
 import logger from '../../utils/logger';
 
 import {
+  AI_CONTEXT_LIMIT_MESSAGE,
   AI_MODEL,
   AI_LOG_TOKEN_USAGE,
   AI_TIMEOUT_MS,
@@ -46,13 +43,6 @@ export class AiContextLimitError extends Error {
   ) {
     super(AI_CONTEXT_LIMIT_MESSAGE);
     this.name = 'AiContextLimitError';
-  }
-}
-
-export class AiContextLimitUnavailableError extends Error {
-  constructor() {
-    super(AI_CONTEXT_LIMIT_UNAVAILABLE_MESSAGE);
-    this.name = 'AiContextLimitUnavailableError';
   }
 }
 
@@ -154,16 +144,10 @@ const getCompletionContent = (messages: ChatMessage[], response: ChatCompletionR
 
 export const requestAiCompletion = async (
   messages: ChatMessage[],
-  requireContextLimit = false,
 ): Promise<string | undefined> => {
   const estimatedPromptTokens = estimatePromptTokens(messages, STRICT_RESPONSE_FORMAT);
   const maxContextTokens = await getMaxContextTokens();
   const estimatedRequestTokens = estimatedPromptTokens + AI_RESPONSE_TOKEN_RESERVE;
-
-  if (requireContextLimit && !maxContextTokens) {
-    logger.warn('AI request rejected before provider call: context limit unavailable');
-    throw new AiContextLimitUnavailableError();
-  }
 
   if (maxContextTokens && estimatedRequestTokens > maxContextTokens) {
     logger.warn(

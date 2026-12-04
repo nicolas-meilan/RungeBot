@@ -1,0 +1,267 @@
+import { delay, http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootApp, OWNER_ID } from '../../helpers/app';
+import { createFakeChat, FakeChat, TAGS } from '../../helpers/chat';
+import { useMockNetwork } from '../../helpers/network';
+import { UserRole } from '../../../src/actions/userRoles';
+import logger from '../../../src/utils/logger';
+
+vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
+vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
+
+const network = useMockNetwork();
+const MODELS_URL = 'https://ai.test/api/v1/models';
+const COMPLETIONS_URL = 'https://ai.test/v1/chat/completions';
+
+type Completion = { model: string; response_format: { type: string }; messages: { role: string; content: string }[] };
+type Reply = string | { status: number; body?: unknown } | 'network-error' | 'slow';
+
+let aiService: typeof import('../../../src/services/aiService/aiService');
+let chat: FakeChat;
+let completions: Completion[];
+let modelRequests: number;
+
+const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  model', key: 'test-model', loaded_instances: [{ config: { context_length: 100_000 } }] }]) => {
+  network.use(
+    http.get(MODELS_URL, () => {
+      modelRequests += 1;
+      return models === 'error' ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ models });
+    }),
+    http.post(COMPLETIONS_URL, async ({ request }) => {
+      completions.push(await request.json() as Completion);
+      const reply = replies.shift() ?? 'network-error';
+      if (reply === 'network-error') return HttpResponse.error();
+      if (reply === 'slow') {
+        await delay(1_500);
+        return HttpResponse.json({});
+      }
+      if (typeof reply === 'object') return HttpResponse.json(reply.body ?? { error: 'bad' }, { status: reply.status });
+      return HttpResponse.json({ choices: [{ message: { content: reply } }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } });
+    }),
+  );
+};
+
+const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
+
+const mention = (message: string, tags = TAGS.viewer) => aiService.handleAiMention(chat.client, '#streamer', tags, message);
+
+beforeEach(async () => {
+  const { chatCommands } = await bootApp();
+  aiService = await import('../../../src/services/aiService/aiService');
+  chat = createFakeChat();
+  completions = [];
+  modelRequests = 0;
+  vi.mocked(logger.info).mockClear();
+  vi.mocked(logger.warn).mockClear();
+  vi.mocked(logger.error).mockClear();
+  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
+  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['silencio'], { response: '{VALUE}' }, '');
+  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
+});
+
+describe('mentions', () => {
+  it('detects mentions of the bot in any case', () => {
+    expect(aiService.isAiMention('hola @BOTTY que tal')).toBe(true);
+    expect(aiService.isAiMention('hola botty')).toBe(false);
+  });
+
+  it('answers the user, asking the configured model with the system prompt and the question', async () => {
+    aiServer([answer('Hola! Probá !saludo o !help')]);
+    await mention('@botty   hola @Botty, qué hacés?');
+    expect(chat.messages()).toEqual(['@viewer, Hola! Probá (!saludo) o (!help)']);
+
+    expect(completions).toHaveLength(1);
+    const [{ model, response_format: format, messages }] = completions;
+    expect(model).toBe('test-model');
+    expect(format.type).toBe('json_schema');
+    expect(messages.map(({ role }) => role)).toEqual(['system', 'user']);
+    expect(messages[1].content).toBe('[user: viewer] hola , qué hacés?');
+    expect(messages[0].content).toContain("You are botty, the bot assistant of streamer's Twitch channel.");
+    expect(messages[0].content).toContain('- (!saludo): saluda; usage: !saludo [text]; permission: todos');
+    expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderador o superior');
+    expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (AI_MODEL display_name match)');
+    expect(logger.info).toHaveBeenCalledWith('AI model context limit discovered: 100000');
+  });
+
+  it('splits long answers at the list separator into several chat messages', async () => {
+    aiServer([answer(Array.from({ length: 60 }, (_, index) => `item${index}`).join(' 💻 '))]);
+    await mention('@botty contame algo largo');
+    expect(chat.messages().length).toBeGreaterThan(1);
+    expect(chat.messages().every((message) => message.startsWith('@viewer, '))).toBe(true);
+  });
+
+  it('remembers the last messages of each channel', async () => {
+    aiServer([answer('uno'), answer('dos'), answer('tres'), answer('cuatro')]);
+    await mention('@botty primera');
+    await mention('@botty segunda', TAGS.vip);
+    await mention('@botty tercera');
+    expect(completions[1].messages.slice(1).map(({ role, content }) => `${role}:${content}`)).toEqual([
+      'user:[user: viewer] primera',
+      'assistant:[user: botty] uno',
+      'user:[user: vippy] segunda',
+    ]);
+    expect(completions[2].messages.slice(1, -1).map(({ content }) => content)).toEqual([
+      '[user: viewer] primera', '[user: botty] uno', '[user: vippy] segunda', '[user: botty] dos',
+    ]);
+
+    await aiService.handleAiMention(chat.client, '#OtroCanal', TAGS.viewer, '@botty hola');
+    expect(completions[3].messages).toHaveLength(2);
+  });
+
+  it('keeps at most the configured number of memory messages', async () => {
+    aiServer([answer('a'), answer('b'), answer('c'), answer('d')]);
+    for (const question of ['1', '2', '3', '4']) await mention(`@botty ${question}`);
+    expect(completions[3].messages.slice(1, -1).map(({ content }) => content)).toEqual([
+      '[user: viewer] 2', '[user: botty] b', '[user: viewer] 3', '[user: botty] c',
+    ]);
+  });
+
+  it('does not ask anything when the mention has no question', async () => {
+    aiServer([]);
+    await mention('@botty');
+    expect(completions).toHaveLength(0);
+    expect(chat.messages()).toEqual(['@viewer, I could not answer. Try again in a moment.']);
+  });
+});
+
+describe('model discovery', () => {
+  it('uses the first model when none matches, and caches the metadata for fifteen minutes', async () => {
+    aiServer([answer('a'), answer('b')], [{ display_name: 'Other', loaded_instances: [] }, { display_name: 'Third', key: 'third' }]);
+    await mention('@botty a');
+    await mention('@botty b');
+    expect(modelRequests).toBe(1);
+    expect(completions.map(({ model }) => model)).toEqual(['Other', 'Other']);
+    expect(logger.info).toHaveBeenCalledWith('AI model selected: Other (first model fallback)');
+  });
+
+  it('falls back to the configured model when the models cannot be listed', async () => {
+    aiServer([answer('ok')], 'error');
+    await mention('@botty hola');
+    expect(completions[0].model).toBe('Test Model');
+    expect(logger.warn).toHaveBeenCalledWith('AI model context limit could not be discovered from /api/v1/models');
+    expect(chat.messages()).toEqual(['@viewer, ok']);
+  });
+
+  it('works with an empty model list', async () => {
+    aiServer([answer('ok')], []);
+    await mention('@botty hola');
+    expect(completions[0].model).toBe('Test Model');
+    expect(logger.info).toHaveBeenCalledWith('AI model selected: none (first model fallback)');
+  });
+
+  it('refuses questions larger than the model context, and remembers the refusal', async () => {
+    aiServer([answer('ok')], [{ display_name: 'Test Model', key: 'tiny', loaded_instances: [{ config: { context_length: 300 } }] }]);
+    await mention('@botty hola');
+    expect(completions).toHaveLength(0);
+    expect(chat.messages()).toEqual([
+      '@viewer, That question has more information than I can process. Try a simpler question or split it into parts.',
+    ]);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/^AI request rejected before provider call: estimated=\d+, max=300$/));
+  });
+});
+
+describe('provider responses', () => {
+  it('retries with the text format when the provider rejects the JSON schema', async () => {
+    aiServer([{ status: 400 }, answer('ok')]);
+    await mention('@botty hola');
+    expect(completions.map(({ response_format: format }) => format.type)).toEqual(['json_schema', 'text']);
+    expect(logger.warn).toHaveBeenCalledWith('AI JSON Schema unavailable; retrying with text format');
+    expect(chat.messages()).toEqual(['@viewer, ok']);
+  });
+
+  it('answers a fixed message when the format is invalid, and nothing useful when it is empty', async () => {
+    aiServer(['no es json', '   ']);
+    await mention('@botty a');
+    expect(logger.warn).toHaveBeenCalledWith('AI returned an invalid response format');
+    await mention('@botty b');
+    expect(chat.messages()).toEqual([
+      '@viewer, I could not get a valid answer. Try again.',
+      '@viewer, I could not answer. Try again in a moment.',
+    ]);
+  });
+
+  it.each([
+    [{ status: 500, body: { error: 'down' } } as Reply, 'AI error: HTTP 500 - {"error":"down"}'],
+    [{ status: 503, body: 'busy' } as Reply, 'AI error: HTTP 503 - busy'],
+    ['network-error' as Reply, 'AI error: connection failed'],
+    ['slow' as Reply, 'AI error: timeout after 1000ms'],
+  ])('logs provider failures: %j', async (reply, log) => {
+    aiServer([reply]);
+    await mention('@botty hola');
+    expect(logger.error).toHaveBeenCalledWith(log);
+    expect(chat.messages()).toEqual(['@viewer, I could not answer. Try again in a moment.']);
+  });
+
+  it('logs unknown errors', async () => {
+    const { logAiRequestError } = await import('../../../src/services/aiService/aiClient');
+    logAiRequestError(new Error('x'));
+    expect(logger.error).toHaveBeenCalledWith('AI error: unknown failure');
+  });
+
+  it('logs the token usage when enabled', async () => {
+    vi.stubEnv('AI_LOG_TOKEN_USAGE', 'true');
+    await bootApp();
+    aiService = await import('../../../src/services/aiService/aiService');
+    aiServer([answer('ok')]);
+    await mention('@botty hola');
+    expect(logger.info).toHaveBeenCalledWith('AI token usage: prompt=10 (provider), completion=2 (provider), total=12, messages=2');
+
+    network.use(http.post(COMPLETIONS_URL, () => HttpResponse.json({ choices: [{ message: { content: answer('12345678') } }] })));
+    await mention('@botty otra');
+    expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^AI token usage: prompt=\d+ \(estimated\), completion=9 \(estimated\), total=\d+, messages=4$/));
+  });
+
+  it('discards mentions when the channel queue is full', async () => {
+    aiServer(Array.from({ length: 7 }, () => answer('ok')));
+    const blocker = Promise.withResolvers<void>();
+    network.use(http.post(COMPLETIONS_URL, async () => {
+      await blocker.promise;
+      return HttpResponse.json({ choices: [{ message: { content: answer('ok') } }] });
+    }));
+    const pending = Array.from({ length: 7 }, (_, index) => mention(`@botty ${index}`));
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('AI request discarded because queue is full: #streamer'));
+    blocker.resolve();
+    await Promise.all(pending);
+    expect(chat.messages().filter((message) => message === '@viewer, ok')).toHaveLength(6);
+    expect(chat.messages()).toContain('@viewer, I could not answer. Try again in a moment.');
+  });
+});
+
+describe('commands chosen by the AI', () => {
+  it('runs the command for the user, mentioning them in the command answer', async () => {
+    aiServer([answer('', { name: 'saludo', value: 'qué tal' })]);
+    await mention('@botty saludame');
+    expect(chat.messages()).toEqual(['@viewer, Hola viewer, qué tal']);
+    expect(logger.info).toHaveBeenCalledWith('AI command processed: !saludo');
+  });
+
+  it('adds the AI answer after the command, or a confirmation when the command said nothing', async () => {
+    aiServer([answer('Listo!', { name: '!saludo', value: '' }), answer('', { name: '!silencio', value: '' })]);
+    await mention('@botty a');
+    await mention('@botty b');
+    expect(chat.messages()).toEqual(['@viewer, Hola viewer,', '@viewer, Listo!', '@viewer, Done, I ran (!silencio).']);
+  });
+
+  it('runs built-in commands too', async () => {
+    aiServer([answer('', { name: '!help', value: '!saludo' })]);
+    await mention('@botty cómo uso saludo?');
+    expect(chat.messages()).toEqual(['@viewer, (!saludo): saluda; usage: (!saludo) [text]; permission: todos.']);
+  });
+
+  it('refuses commands that do not exist', async () => {
+    aiServer([answer('', { name: '!inventado', value: '' })]);
+    await mention('@botty hacé magia');
+    expect(chat.messages()).toEqual(['@viewer, I could not run that action: I need a valid command and its arguments.']);
+  });
+
+  it('checks the permission of the user who asked', async () => {
+    aiServer([answer('', { name: '!ban', value: 'troll' }), answer('', { name: '!ban', value: 'troll' })]);
+    await mention('@botty baneá a troll');
+    expect(chat.messages()).toEqual(['@viewer, You are not allowed to do that: you need to be moderador o superior to use (!ban).']);
+    expect(logger.info).toHaveBeenCalledWith('AI command rejected for permissions: !ban');
+
+    chat.clear();
+    await mention('@botty baneá a troll', TAGS.mod);
+    expect(chat.messages()).toEqual(['@moddy, Baneado troll']);
+  });
+});

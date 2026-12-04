@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { bootApp, execute, OWNER_ID, query } from '../../helpers/app';
+import { UserRole } from '../../../src/actions/userRoles';
+
+type Transfer = typeof import('../../../src/db/dataTransfer');
+let transfer: Transfer;
+let userId: number;
+
+beforeEach(async () => {
+  await bootApp();
+  transfer = await import('../../../src/db/dataTransfer');
+  userId = (await query<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [OWNER_ID]))[0].id;
+});
+
+const sampleData = () => ({
+  settings: { allowModAdminCommands: true },
+  commands: [
+    {
+      aliases: ['!Rango', 'rank'],
+      description: '  Muestra   el rango ',
+      requiredRole: 'moderador',
+      definition: { response: 'Rango de {player}: {region}' },
+      defaults: [
+        { targetField: '$result', lookupValues: ['Runge', ' RUNGE '], values: { $result: 'Inmortal' } as Record<string, string> },
+      ],
+    },
+    {
+      aliases: ['dos'],
+      isSubcommand: true,
+      definition: { response: '{a} y {b}' },
+      defaults: [{ targetField: '$arguments', lookupValues: ['VOID_ARGUMENTS'], values: { a: 'A', b: 'B' } as Record<string, string> }],
+    },
+  ],
+  events: [{ sourceType: 'eventsub', eventKey: ' OnSub ', action: 'Gracias!', description: 'sub' }],
+  timers: [{ name: 'Follow Me', intervalMinutes: 15, action: 'Seguime' }],
+  lists: [{
+    name: 'cola de juego',
+    isAvailable: false,
+    expireAfterMinutes: 60,
+    onExpire: ' Chau {ITEM.value} ',
+    items: [{ key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 }, { key: 'b', value: 'Beto' }],
+  }],
+});
+
+describe('parseExportedData', () => {
+  it('normalizes a valid file', () => {
+    const parsed = transfer.parseExportedData(sampleData());
+    expect(parsed.settings).toEqual({ allowModAdminCommands: true });
+    expect(parsed.commands[0]).toEqual({
+      aliases: ['rango', 'rank'],
+      description: 'Muestra el rango',
+      requiredRole: UserRole.MOD,
+      isSubcommand: false,
+      definition: { response: 'Rango de {player}: {region}' },
+      defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
+    });
+    expect(parsed.events).toEqual([{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }]);
+    expect(parsed.timers).toEqual([{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }]);
+    expect(parsed.lists[0]).toEqual({
+      name: 'cola_de_juego',
+      isAvailable: false,
+      expireAfterMinutes: 60,
+      onExpire: 'Chau {ITEM.value}',
+      items: [{ key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 }, { key: 'b', value: 'Beto' }],
+    });
+  });
+
+  it('accepts missing sections', () => {
+    expect(transfer.parseExportedData({})).toEqual({ settings: undefined, commands: [], events: [], timers: [], lists: [] });
+  });
+
+  it.each([
+    [[], 'The file must contain a JSON object.'],
+    [{ users: [] }, 'Unknown section "users".'],
+    [{ commands: {} }, '"commands" must be an array.'],
+    [{ settings: [] }, '"settings" must be an object.'],
+    [{ settings: { other: true } }, 'Unknown setting "other".'],
+    [{ settings: { allowModAdminCommands: 'yes' } }, 'allowModAdminCommands must be a boolean.'],
+    [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
+    [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],
+    [{ commands: [{ aliases: ['!help'], definition: { response: 'x' } }] }, '!help is a built-in command.'],
+    [{ commands: [{ aliases: ['a'], definition: { response: 'x' } }, { aliases: ['A'], definition: { response: 'y' } }] }, 'Command !a: !a is repeated.'],
+    [{ commands: [{ aliases: ['a'], requiredRole: 'admin', definition: { response: 'x' } }] }, 'Command !a: Unknown permission "admin".'],
+    [{ commands: [{ aliases: ['a'], description: 5, definition: { response: 'x' } }] }, 'Command !a: description must be text.'],
+    [{ commands: [{ aliases: ['a'], isSubcommand: 'no', definition: { response: 'x' } }] }, 'isSubcommand must be a boolean.'],
+    [{ commands: [{ aliases: ['a'], definition: { text: 'x' } }] }, 'Command !a: Command definition requires a response'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: 'x', lookupValues: [], values: {} }] }] }, 'Default values require targetField, lookupValues, and values.'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: '1x', lookupValues: ['k'], values: {} }] }] }, 'Invalid default target field "1x".'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: 'x', lookupValues: ['k'], values: { x: 1 } }] }] }, 'Default values must be strings.'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: 'x', lookupValues: ['k'], values: { x: 'a', X: 'b' } }] }] }, 'Invalid default field "X".'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x} {y}' }, defaults: [{ targetField: '$arguments', lookupValues: ['VOID_ARGUMENTS'], values: { x: '1' } }] }] }, 'Argument defaults must use VOID_ARGUMENTS'],
+    [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: '$result', lookupValues: ['k'], values: { x: '1' } }] }] }, 'Result defaults require one string result value.'],
+    [{ events: [{ sourceType: 'chat', eventKey: 'k', action: 'a' }] }, 'Events require sourceType (eventsub or powerup), eventKey, and action.'],
+    [{ events: [{ sourceType: 'eventsub', eventKey: 'k', action: ' ' }] }, 'Event "k" exceeds the allowed lengths.'],
+    [{ events: [{ sourceType: 'eventsub', eventKey: 'K', action: 'a' }, { sourceType: 'eventsub', eventKey: 'k', action: 'b' }] }, 'Event "k" is repeated.'],
+    [{ timers: [{ name: 't', intervalMinutes: '5', action: 'a' }] }, 'Timers require name, intervalMinutes, and action.'],
+    [{ timers: [{ name: 't', intervalMinutes: 0, action: 'a' }] }, 'The timer minutes must be a whole number'],
+    [{ timers: [{ name: 't', intervalMinutes: 5, action: 'a' }, { name: 'T', intervalMinutes: 5, action: 'b' }] }, 'Timer "t" is repeated.'],
+    [{ lists: [{ name: 'q' }] }, 'Lists require a name and an items array.'],
+    [{ lists: [{ name: '__proto__', items: [] }] }, 'Invalid list name "__proto__".'],
+    [{ lists: [{ name: 'q', items: [] }, { name: 'q', items: [] }] }, 'List "q" is repeated.'],
+    [{ lists: [{ name: 'q', isAvailable: 1, items: [] }] }, 'isAvailable of list "q" must be a boolean.'],
+    [{ lists: [{ name: 'q', expireAfterMinutes: 0, items: [] }] }, 'expireAfterMinutes of list "q" must be a whole number'],
+    [{ lists: [{ name: 'q', onExpire: 'x', items: [] }] }, 'onExpire of list "q" requires expireAfterMinutes.'],
+    [{ lists: [{ name: 'q', expireAfterMinutes: 5, onExpire: ' ', items: [] }] }, 'onExpire of list "q" must be text'],
+    [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1, timestamp: -1 }] }] }, 'must be milliseconds since 1970'],
+    [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }] }, 'Key "a" is repeated in list "q".'],
+    [{ lists: [{ name: 'q', items: ['not an object'] }] }, 'Each list item must be a JSON object.'],
+  ])('rejects %j', (data, message) => {
+    expect(() => transfer.parseExportedData(data)).toThrow(message);
+  });
+});
+
+describe('import and export', () => {
+  it('imports a file into an empty account and exports the same data back', async () => {
+    const summary = await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    expect(summary).toEqual({
+      settings: { added: 1, skipped: 0 },
+      commands: { added: 2, skipped: 0 },
+      events: { added: 1, skipped: 0 },
+      timers: { added: 1, skipped: 0 },
+      lists: { added: 1, skipped: 0 },
+    });
+
+    const exported = await transfer.exportUserData(userId);
+    expect(exported).toEqual({
+      settings: { allowModAdminCommands: true },
+      commands: [
+        {
+          aliases: ['!rango', '!rank'],
+          description: 'Muestra el rango',
+          requiredRole: UserRole.MOD,
+          definition: { response: 'Rango de {player}: {region}' },
+          defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
+        },
+        {
+          aliases: ['!dos'],
+          description: '',
+          isSubcommand: true,
+          definition: { response: '{a} y {b}' },
+          defaults: [{ targetField: '$arguments', lookupValues: ['void_arguments'], values: { a: 'A', b: 'B' } as Record<string, string> }],
+        },
+      ],
+      events: [{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }],
+      timers: [{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }],
+      lists: [{
+        name: 'cola_de_juego',
+        isAvailable: false,
+        expireAfterMinutes: 60,
+        onExpire: 'Chau {ITEM.value}',
+        items: [
+          { key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 },
+          { key: 'b', value: 'Beto', timestamp: expect.any(Number) },
+        ],
+      }],
+    });
+
+    expect(() => transfer.parseExportedData(JSON.parse(JSON.stringify(exported)))).not.toThrow();
+  });
+
+  it('groups lookup keys that share the same values when exporting defaults', async () => {
+    await transfer.importUserData(userId, transfer.parseExportedData({
+      commands: [{
+        aliases: ['x'],
+        definition: { response: '{p}' },
+        defaults: [{ targetField: '$result', lookupValues: ['a', 'b'], values: { $result: 'same' } }],
+      }],
+    }), false);
+    const [command] = (await transfer.exportUserData(userId)).commands;
+    expect(command.defaults).toEqual([{ targetField: '$result', lookupValues: ['a', 'b'], values: { $result: 'same' } }]);
+  });
+
+  it('without force, keeps existing data and only adds what is missing', async () => {
+    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    await execute("UPDATE chat_timer SET action = 'edited locally'");
+
+    const second = sampleData();
+    second.settings.allowModAdminCommands = false;
+    second.commands[0].defaults.push({ targetField: '$result', lookupValues: ['nuevo'], values: { $result: 'Hierro' } });
+    second.lists[0].items.push({ key: 'c', value: 'Caro' });
+    const summary = await transfer.importUserData(userId, transfer.parseExportedData(second), false);
+
+    expect(summary).toEqual({
+      settings: { added: 0, skipped: 1 },
+      commands: { added: 0, skipped: 2 },
+      events: { added: 0, skipped: 1 },
+      timers: { added: 0, skipped: 1 },
+      lists: { added: 0, skipped: 1 },
+    });
+    const exported = await transfer.exportUserData(userId);
+    expect(exported.settings).toEqual({ allowModAdminCommands: true });
+    expect(exported.timers[0].action).toBe('edited locally');
+    expect(exported.commands[0].defaults?.map(({ lookupValues }) => lookupValues)).toEqual([['runge'], ['nuevo']]);
+    expect(exported.lists[0].items.map(({ key }) => key)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('with force, replaces the account data with the file', async () => {
+    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    const summary = await transfer.importUserData(userId, transfer.parseExportedData({
+      commands: [{ aliases: ['solo'], definition: { response: 'único' } }],
+    }), true);
+
+    expect(summary.commands).toEqual({ added: 1, skipped: 0 });
+    const exported = await transfer.exportUserData(userId);
+    expect(exported).toEqual({
+      settings: { allowModAdminCommands: false },
+      commands: [{ aliases: ['!solo'], description: '', definition: { response: 'único' } }],
+      events: [],
+      timers: [],
+      lists: [],
+    });
+    expect(await query('SELECT * FROM chat_command_default_value')).toEqual([]);
+  });
+
+  it('rolls everything back when a write fails', async () => {
+    await execute(`CREATE TRIGGER fail_timer BEFORE INSERT ON chat_timer BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
+    await expect(transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false)).rejects.toThrow('forced failure');
+    expect(await query('SELECT * FROM chat_command_value')).toEqual([]);
+    expect(await query('SELECT * FROM chat_event')).toEqual([]);
+  });
+
+  it('exports an account without data', async () => {
+    await expect(transfer.exportUserData(userId)).resolves.toEqual({
+      settings: { allowModAdminCommands: false },
+      commands: [],
+      events: [],
+      timers: [],
+      lists: [],
+    });
+  });
+});

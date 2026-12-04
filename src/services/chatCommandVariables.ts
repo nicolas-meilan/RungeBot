@@ -1,0 +1,70 @@
+import { getBotTokens, getBroadcastTokens } from './twitch/auth';
+import {
+  BUILTIN_REQUEST_VARIABLES,
+  RequestVariableDefinition,
+  getRequestVariableDefinition,
+} from '../configuration/chatCommandVariables';
+import { getUserVariableValue } from '../db/userVariables';
+
+export const getChatCommandVariableDefinition = (
+  name: string,
+): RequestVariableDefinition | undefined => getRequestVariableDefinition(name);
+
+/** Request variables referenced as {NAME}: built-in ones and uppercase user variables. */
+export const findChatCommandVariableReferences = (source: string): string[] => (
+  [...source.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)]
+    .map((match) => match[1])
+    .filter((name) => getRequestVariableDefinition(name) !== undefined)
+);
+
+/** Built-in request variables must always be written in braces. */
+export const assertDeclaredVariablesAreBraced = (source: string): void => {
+  for (const { name } of BUILTIN_REQUEST_VARIABLES) {
+    let searchFrom = 0;
+    while (true) {
+      const index = source.indexOf(name, searchFrom);
+      if (index < 0) break;
+      const previous = source[index - 1] || '';
+      const next = source[index + name.length] || '';
+      const hasIdentifierBoundary = !/[A-Za-z0-9_]/.test(previous) && !/[A-Za-z0-9_]/.test(next);
+      if (hasIdentifierBoundary && (previous !== '{' || next !== '}')) {
+        throw new Error('Declared chat command variables must use braced placeholders.');
+      }
+      searchFrom = index + name.length;
+    }
+  }
+};
+
+const resolveVariableValue = async (
+  definition: RequestVariableDefinition,
+): Promise<string | undefined> => {
+  switch (definition.source) {
+  case 'environment':
+    if (!definition.key) throw new Error('Environment-backed chat command variables require an environment key.');
+    return process.env[definition.key];
+  case 'botAccessToken':
+    return (await getBotTokens({ avoidLogin: true }))?.access_token;
+  case 'userAccessToken':
+    return (await getBroadcastTokens({ avoidLogin: true }))?.access_token;
+  case 'userVariable':
+    return getUserVariableValue(process.env.BROADCAST_ACCOUNT_ID || '', definition.name);
+  }
+};
+
+export const resolveChatCommandVariables = async (
+  names: Iterable<string>,
+): Promise<Record<string, string>> => {
+  const values: Record<string, string> = {};
+  for (const name of new Set(names)) {
+    const definition = getChatCommandVariableDefinition(name);
+    if (!definition) throw new Error(`Chat command variable "${name}" is not declared.`);
+    const value = await resolveVariableValue(definition);
+    if (!value) {
+      throw new Error(definition.source === 'userVariable'
+        ? `Variable {${name}} is not set. Set it with: yarn variable:set <twitch-username> ${name} <value>.`
+        : `Required chat command variable "{${name}}" is unavailable.`);
+    }
+    values[name] = value;
+  }
+  return values;
+};

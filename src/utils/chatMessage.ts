@@ -1,6 +1,14 @@
-import { COMMANDS_SEPARATOR } from '../configuration/chat';
+export const COMMANDS_SEPARATOR = ' 💻 ';
 
 const TWITCH_CHAT_MESSAGE_MAX_LENGTH = 400;
+
+export const sanitizeChatMessageText = (message: string): string => message
+  .split('')
+  .filter((character) => {
+    const code = character.charCodeAt(0);
+    return code > 0x1f && (code < 0x7f || code > 0x9f);
+  })
+  .join('');
 
 export const splitChatMessage = (message: string): string[] => {
   const commandParts = message.split(COMMANDS_SEPARATOR);
@@ -12,7 +20,7 @@ export const splitChatMessage = (message: string): string[] => {
   for (const commandPart of commandParts.slice(1)) {
     const nextMessage = currentMessage
       ? `${currentMessage}${COMMANDS_SEPARATOR}${commandPart}`
-      : `${COMMANDS_SEPARATOR} ${commandPart}`;
+      : `${COMMANDS_SEPARATOR.trimStart()}${commandPart}`;
 
     if ([...nextMessage].length <= TWITCH_CHAT_MESSAGE_MAX_LENGTH) {
       currentMessage = nextMessage;
@@ -20,7 +28,7 @@ export const splitChatMessage = (message: string): string[] => {
     }
 
     if (currentMessage) messages.push(currentMessage);
-    currentMessage = `${COMMANDS_SEPARATOR} ${commandPart}`;
+    currentMessage = `${COMMANDS_SEPARATOR.trimStart()}${commandPart}`;
   }
 
   if (currentMessage) messages.push(currentMessage);

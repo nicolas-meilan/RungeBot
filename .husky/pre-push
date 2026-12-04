@@ -1,0 +1,9 @@
+# Runs before every git push; the push is aborted if any step fails.
+echo "pre-push: lint"
+yarn lint
+echo "pre-push: build"
+yarn build
+echo "pre-push: typecheck (sources and tests)"
+yarn typecheck
+echo "pre-push: tests"
+yarn test

@@ -2,7 +2,6 @@ import {
   AI_MEMORY_MESSAGES,
   AI_MENTION,
   BOT_USERNAME,
-  AI_EXTERNAL_EXECUTION_PROMPT,
   getSystemPrompt,
 } from './aiConfig';
 import { AiResult, ChatMessage, MemoryMessage } from './types';
@@ -11,7 +10,7 @@ const memoryByChannel = new Map<string, MemoryMessage[]>();
 
 const createUserMessage = (username: string, question: string): ChatMessage => ({
   role: 'user',
-  content: `[usuario: ${username}] ${question}`,
+  content: `[user: ${username}] ${question}`,
 });
 
 export const normalizeChannel = (channel: string): string => channel.toLowerCase();
@@ -27,25 +26,11 @@ export const buildConversation = (channel: string, username: string, question: s
     { role: 'system', content: getSystemPrompt() },
     ...history.map((item) => ({
       role: item.role,
-      content: `[usuario: ${item.username}] ${item.content}`,
+      content: `[user: ${item.username}] ${item.content}`,
     })),
     createUserMessage(username, question),
   ];
 };
-
-export const buildExternalConversation = (
-  _username: string,
-  question: string,
-  workflowMessages: ChatMessage[],
-  systemPrompt = AI_EXTERNAL_EXECUTION_PROMPT,
-): ChatMessage[] => [{
-  role: 'system',
-  content: [
-    systemPrompt,
-    `CONSULTA: ${question}`,
-    ...workflowMessages.map((message) => message.content),
-  ].join('\n\n'),
-}];
 
 export const saveConversationResult = (
   channel: string,
