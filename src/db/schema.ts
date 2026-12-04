@@ -162,6 +162,8 @@ const createApplicationTables = async (): Promise<void> => {
       name TEXT NOT NULL,
       is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1)),
       created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+      expire_after_minutes INTEGER CHECK (expire_after_minutes IS NULL OR expire_after_minutes > 0),
+      on_expire_action TEXT,
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
       UNIQUE (user_id, name)
     )
@@ -172,6 +174,7 @@ const createApplicationTables = async (): Promise<void> => {
       list_id INTEGER NOT NULL,
       position INTEGER NOT NULL,
       data_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
       FOREIGN KEY (list_id) REFERENCES chat_list(id) ON DELETE CASCADE,
       UNIQUE (list_id, position)
     )
@@ -188,22 +191,7 @@ const createApplicationTables = async (): Promise<void> => {
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
     )
   `);
-  await run(`
-    CREATE TABLE IF NOT EXISTS vip_status (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      vip_user_id TEXT NOT NULL,
-      vip_username TEXT NOT NULL,
-      timestamp INTEGER NOT NULL,
-      is_vip BOOLEAN NOT NULL,
-      expiration_timestamp INTEGER NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
-      UNIQUE(user_id, vip_user_id)
-    )
-  `);
   await run('CREATE INDEX IF NOT EXISTS idx_oauth_tokens_user_id ON oauth_tokens(user_id)');
-  await run('CREATE INDEX IF NOT EXISTS idx_vip_status_user_id ON vip_status(user_id)');
-  await run('CREATE INDEX IF NOT EXISTS idx_vip_status_vip_user_id ON vip_status(vip_user_id)');
 };
 
 export const initializeDatabase = async (): Promise<void> => {

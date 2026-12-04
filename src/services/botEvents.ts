@@ -19,7 +19,7 @@ let retryCount = 0;
 
 type CommandExecutedEvent = {
   command: string | null;
-  source: 'chat' | 'event';
+  source: 'chat' | 'event' | 'command';
   data: unknown;
   response: string;
   endpointResponse?: unknown;
@@ -102,9 +102,7 @@ function startWebSocketServer() {
 
       ws.on('close', () => {
         logger.info('Connection closed.');
-        if (ws === activeSocket) {
-          activeSocket = null;
-        }
+        if (ws === activeSocket) activeSocket = null;
       });
 
       ws.on('error', (err) => {
@@ -142,9 +140,8 @@ export const sendEventCommandExecuted = webSocketErrorHandler<[
     return;
   }
 
-  const payload: Record<string, unknown> = {
-    type: BOT_EVENT_COMMAND_EXECUTED,
-    command: event.command ? sanitizeCommandEventText(event.command, 100) : null,
+  const key = event.command ? sanitizeCommandEventText(event.command, 100) : null;
+  const value: Record<string, unknown> = {
     source: event.source,
     data: sanitizeCommandEventData(event.data),
     response: sanitizeCommandEventText(event.response, MAX_COMMAND_EVENT_TEXT_LENGTH),
@@ -156,20 +153,20 @@ export const sendEventCommandExecuted = webSocketErrorHandler<[
       ? {}
       : { endpointError: sanitizeCommandEventData(event.endpointError) }),
   };
-  let serializedPayload = JSON.stringify(payload);
+  const serialize = () => JSON.stringify({ type: BOT_EVENT_COMMAND_EXECUTED, key, value });
+  let serializedPayload = serialize();
   if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
-    payload.data = { truncated: true };
-    payload.response = sanitizeCommandEventText(event.response, 400);
-    if (event.event !== undefined) payload.event = { truncated: true };
-    if (event.endpointResponse !== undefined) payload.endpointResponse = { truncated: true };
-    if (event.endpointError !== undefined) payload.endpointError = { truncated: true };
-    serializedPayload = JSON.stringify(payload);
+    value.data = { truncated: true };
+    value.response = sanitizeCommandEventText(event.response, 400);
+    if (event.event !== undefined) value.event = { truncated: true };
+    if (event.endpointResponse !== undefined) value.endpointResponse = { truncated: true };
+    if (event.endpointError !== undefined) value.endpointError = { truncated: true };
+    serializedPayload = serialize();
   }
   if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
     throw new Error('Command event payload exceeded the WebSocket size limit.');
   }
 
   activeSocket.send(serializedPayload);
+  logger.info(`Overlay event sent: ${key ?? event.event?.key ?? 'unknown'} (${event.source}).`);
 });
-
-export default activeSocket;

@@ -2,8 +2,8 @@ import tmi from 'tmi.js';
 
 import TwitchChatService, { OnNewMessage } from './services/twitch/TwitchChatService';
 import connectToEvents from './services/twitch/events';
-import { unvipExpiredRequests } from './utils/unvip';
 import { startChatTimers } from './services/chatTimers';
+import { startChatListExpiration } from './services/chatListExpiration';
 
 import { executeCommand, parseCommandMessage } from './commandDispatcher';
 import { isAiMention, handleAiMention } from './services/aiService/aiService';
@@ -11,7 +11,7 @@ import { isAiMention, handleAiMention } from './services/aiService/aiService';
 const BOT_USERNAME = process.env.BOT_USERNAME || '';
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
-const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, message, tags, ttsUser, self }) => {
+const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, message, tags, self }) => {
   const formattedMessage = message.trim();
   const isBotMessage = self || Boolean(
     BOT_USERNAME && (tags.username || '').toLowerCase() === BOT_USERNAME.toLowerCase(),
@@ -24,12 +24,10 @@ const messageHandler = (chat: tmi.Client): OnNewMessage => async ({ channel, mes
 
   const { command, value } = parseCommandMessage(formattedMessage);
 
-  await executeCommand({ chat, channel, tags, command, value, ttsUser });
+  await executeCommand({ chat, channel, tags, command, value });
 };
 
 const startBot = async () => {
-  unvipExpiredRequests(BROADCAST_USERNAME);
-
   await TwitchChatService.initialize(
     BOT_USERNAME,
     BROADCAST_USERNAME,
@@ -37,6 +35,7 @@ const startBot = async () => {
   );
 
   await startChatTimers(TwitchChatService.chat);
+  startChatListExpiration(TwitchChatService.chat);
 
   await connectToEvents();
 };

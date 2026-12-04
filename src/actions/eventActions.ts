@@ -10,14 +10,12 @@ import {
   POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
 } from '../configuration/chatEvents';
-import { TWITCH_POWER_UP_VIP_REQUEST } from '../configuration/botEvents';
 import { executeChatEventAction } from '../commandDispatcher';
 import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
 import { getBroadcasterUsername } from '../utils/twitchUsername';
-import { twoWeeksVipRequest } from './powerups';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
@@ -90,20 +88,6 @@ const observeChat = (chat: tmi.Client, responses: string[]): tmi.Client => new P
   },
 });
 
-const runNativePowerUpAction = async (
-  chat: tmi.Client,
-  event: TwitchEventData,
-  rewardTitle: string,
-): Promise<boolean> => {
-  const normalizedTitle = normalizeChatEventKey(rewardTitle);
-  const username = getEventUsername(event);
-  if (normalizedTitle === normalizeChatEventKey(TWITCH_POWER_UP_VIP_REQUEST)) {
-    await twoWeeksVipRequest(chat, username);
-    return true;
-  }
-  return false;
-};
-
 const executeTwitchEvent = async (params: {
   chat: tmi.Client;
   subscriptionType: string;
@@ -158,7 +142,6 @@ const executeTwitchEvent = async (params: {
   };
   let endpointResponse: unknown;
   let endpointError: unknown;
-  let reportedAction = action;
   let actionExecuted = false;
 
   if (claimEvent?.action) {
@@ -186,17 +169,11 @@ const executeTwitchEvent = async (params: {
       endpointResponse = result.endpointResponse;
       endpointError = result.endpointError;
       actionExecuted = true;
-    } else if (isPowerUp) {
-      const handledNatively = await runNativePowerUpAction(chat, event, rewardTitle);
-      if (handledNatively) {
-        reportedAction = 'native';
-        actionExecuted = true;
-      }
     }
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown event action error.';
     logger.error(`Failed to execute Twitch event "${requestedEventKey}": ${errorMessage}`);
-    const publicError = 'No pude ejecutar la acción del evento.';
+    const publicError = 'Could not run the event action.';
     chat.say(BROADCAST_USERNAME, publicError);
     endpointError = { message: publicError };
   }
@@ -213,7 +190,7 @@ const executeTwitchEvent = async (params: {
       key: requestedEventKey,
       sourceType: isPowerUp ? 'powerup' : 'eventsub',
       twitchSource: source,
-      action: reportedAction,
+      action,
       username: getEventUsername(event),
       message: getEventMessage(event),
       ...(params.messageId ? { messageId: params.messageId } : {}),

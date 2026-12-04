@@ -2,10 +2,6 @@ import http, { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
 import path from 'path';
 import logger from '../utils/logger';
-import {
-  STREAM_START_ALERT_SHORT,
-  STRING_PARAM,
-} from '../configuration/chat';
 
 const OBS_VIEWS_PORT = process.env.OBS_VIEWS_PORT || '';
 const OBS_VIEWS_WS_URL = process.env.OBS_VIEWS_WS_URL || '';
@@ -36,8 +32,6 @@ const startObsViewsServer = () => {
             .replace('__OBS_CLIPS_FONT_NAME__', OBS_CLIPS_FONT_NAME)
             .replace('__OBS_OFFLINE_SCENE_NAME__', OBS_OFFLINE_SCENE_NAME)
             .replace('__OBS_COUNTDOWN_URL__', OBS_COUNTDOWN_URL)
-            .replace('__OBS_COUNTDOWN_STRING_PARAM__', STRING_PARAM)
-            .replace('__OBS_COUNTDOWN_MESSAGE__', STREAM_START_ALERT_SHORT)
             .replace('__VALORANT_RANDOM_PICKER_URL__', VALORANT_RANDOM_PICKER_URL)
             .replace('__PASSWORD__', BOT_EVENTS_PASSWORD)
             .replace('__AITUM_DENY_LIST__', OBS_AITUM_OUTPUT_DENY_LIST);

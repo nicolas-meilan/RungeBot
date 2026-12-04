@@ -2,5 +2,3 @@ export const BOT_EVENT_PASSWORD = 'PASSWORD';
 export const BOT_EVENT_WRONG_PASSWORD = 'WRONG_PASSWORD';
 
 export const BOT_EVENT_COMMAND_EXECUTED = 'COMMAND_EXECUTED';
-
-export const TWITCH_POWER_UP_VIP_REQUEST = '🎩✨ VIP por 2 semanitas';

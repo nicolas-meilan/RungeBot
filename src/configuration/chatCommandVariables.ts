@@ -30,6 +30,8 @@ export const RUNTIME_VARIABLES = {
   EVENT_TYPE: 'EVENT_TYPE',
   /** Name of the running timer. */
   TIMER_NAME: 'TIMER_NAME',
+  ITEM: 'ITEM',
+  LIST_NAME: 'LIST_NAME',
   /** Result of the command's request. */
   ENDPOINT_RESPONSE: 'ENDPOINT_RESPONSE',
   /** Error of the command's request. */

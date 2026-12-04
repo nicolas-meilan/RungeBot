@@ -11,7 +11,7 @@ type PermissionRoleSeed = {
 };
 
 type PermissionRoleKey = 'BASIC' | 'SUBSCRIPTOR' | 'VIP' | 'MOD' | 'BOT' | 'BROADCASTER';
-type BuiltinCommandRoleGroupKey = 'users' | 'admin';
+type BuiltinCommandRoleGroupKey = 'info' | 'admin';
 export type BuiltinCommandRoleGroup = {
   group: BuiltinCommandRoleGroupKey;
   requiredRole: UserRole;
@@ -35,7 +35,7 @@ const PERMISSION_ROLE_KEYS: PermissionRoleKey[] = [
   'BOT',
   'BROADCASTER',
 ];
-const BUILTIN_COMMAND_GROUP_KEYS: BuiltinCommandRoleGroupKey[] = ['users', 'admin'];
+const BUILTIN_COMMAND_GROUP_KEYS: BuiltinCommandRoleGroupKey[] = ['info', 'admin'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)

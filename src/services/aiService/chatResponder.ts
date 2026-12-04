@@ -1,13 +1,8 @@
 import tmi from 'tmi.js';
 
-import { userHasAccess } from '../../actions/userRoles';
+import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher';
-import {
-  ACTION_NOT_ALLOWED,
-  AI_COMMAND_ERROR_MESSAGE,
-  BUILTIN_COMMANDS,
-  TTS_KEY,
-} from '../../configuration/chat';
+import { getBuiltinCommands } from '../../configuration/builtinCommands';
 import {
   getChatCommandAliases,
   getConfiguredChatCommandOwnerTwitchId,
@@ -16,18 +11,17 @@ import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, splitChatMessage } from '../../utils/chatMessage';
 
 import {
-  BOT_USERNAME,
+  AI_COMMAND_ERROR_MESSAGE,
   getAiAccessDeniedMessage,
   getAiCommandCompletedMessage,
 } from './aiConfig';
 import { AiResult } from './types';
 
-const BUILTIN_AI_EXECUTABLE_COMMANDS = BUILTIN_COMMANDS;
-export const AI_EXECUTABLE_COMMANDS = new Set(BUILTIN_AI_EXECUTABLE_COMMANDS);
+export const AI_EXECUTABLE_COMMANDS = new Set<string>(getBuiltinCommands());
 
 const getAiExecutableCommands = (): Set<string> => {
   AI_EXECUTABLE_COMMANDS.clear();
-  BUILTIN_AI_EXECUTABLE_COMMANDS.forEach((command) => AI_EXECUTABLE_COMMANDS.add(command));
+  getBuiltinCommands().forEach((command) => AI_EXECUTABLE_COMMANDS.add(command));
   getChatCommandAliases(getConfiguredChatCommandOwnerTwitchId())
     .forEach((alias) => AI_EXECUTABLE_COMMANDS.add(alias));
   return AI_EXECUTABLE_COMMANDS;
@@ -77,19 +71,18 @@ export const executeAiCommand = async (
     return;
   }
 
-  await executeCommand({
+  const responses = await executeCommand({
     chat: mentionedChat,
     channel,
     tags,
     command,
     value,
-    ttsUser: command === TTS_KEY ? BOT_USERNAME : undefined,
   });
 
   logger.info(`AI command processed: ${command}`);
   if (result.answer) {
     sendAiAnswer(chat, channel, username, result.answer);
-  } else if (command !== '!game' && command !== '!categoria') {
+  } else if (!responses.length) {
     sayAi(chat, channel, username, getAiCommandCompletedMessage(command));
   }
 };

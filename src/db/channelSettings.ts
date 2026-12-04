@@ -1,6 +1,6 @@
 import db from './index';
 import { UserRole } from '../actions/userRoles';
-import { ADMIN_COMMANDS_CONFIG, ALLOW_MODS_ADMIN_COMMANDS_KEY } from '../configuration/chat';
+import { isAdminCommand, isChannelSettingsCommand } from '../configuration/builtinCommands';
 import { getBuiltinCommandRole } from './commandPermissions';
 
 /** Per-broadcaster options changed from the chat. */
@@ -58,8 +58,8 @@ export const getBuiltinCommandRequiredRole = (twitchId: string, command: string)
   const role = getBuiltinCommandRole(command);
   if (
     role
-    && ADMIN_COMMANDS_CONFIG.includes(command)
-    && command !== ALLOW_MODS_ADMIN_COMMANDS_KEY
+    && isAdminCommand(command)
+    && !isChannelSettingsCommand(command)
     && getChannelSettings(twitchId).allowModAdminCommands
   ) {
     return UserRole.MOD;

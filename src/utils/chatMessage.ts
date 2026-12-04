@@ -1,4 +1,4 @@
-import { COMMANDS_SEPARATOR } from '../configuration/chat';
+export const COMMANDS_SEPARATOR = ' 💻 ';
 
 const TWITCH_CHAT_MESSAGE_MAX_LENGTH = 400;
 

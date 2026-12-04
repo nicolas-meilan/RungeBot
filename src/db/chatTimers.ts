@@ -30,7 +30,7 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 export const normalizeChatTimerName = (rawName: string): string => {
   const name = sanitizeChatMessageText(rawName).trim().toLowerCase().replace(/\s+/g, '_');
   if (!/^[a-z0-9_]{1,60}$/.test(name)) {
-    throw new ChatTimerError('El nombre del timer debe tener entre 1 y 60 letras, números o guiones bajos.');
+    throw new ChatTimerError('The timer name must have between 1 and 60 letters, numbers, or underscores.');
   }
   return name;
 };
@@ -38,17 +38,17 @@ export const normalizeChatTimerName = (rawName: string): string => {
 export const parseChatTimerMinutes = (rawMinutes: string | number): number => {
   const minutes = Number(String(rawMinutes).trim());
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_CHAT_TIMER_MINUTES) {
-    throw new ChatTimerError(`Los minutos del timer deben ser un entero entre 1 y ${MAX_CHAT_TIMER_MINUTES}.`);
+    throw new ChatTimerError(`The timer minutes must be a whole number between 1 and ${MAX_CHAT_TIMER_MINUTES}.`);
   }
   return minutes;
 };
 
 export const validateChatTimerTexts = (action: string, description: string): void => {
   if (!action || action.length > 4_000) {
-    throw new ChatTimerError('La acción del timer debe tener entre 1 y 4000 caracteres.');
+    throw new ChatTimerError('The timer action must have between 1 and 4000 characters.');
   }
   if (description.length > 500) {
-    throw new ChatTimerError('La descripción del timer no puede superar los 500 caracteres.');
+    throw new ChatTimerError('The timer description cannot be longer than 500 characters.');
   }
 };
 
@@ -77,7 +77,7 @@ export const addChatTimer = async (
   validateChatTimerTexts(action, description);
 
   const owner = await get<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [twitchId.trim()]);
-  if (!owner) throw new ChatTimerError('El broadcaster no está inicializado para guardar timers.');
+  if (!owner) throw new ChatTimerError('The broadcaster is not set up to save timers.');
 
   await run(`
     INSERT INTO chat_timer (user_id, name, interval_minutes, action, description)
@@ -106,6 +106,6 @@ export const removeChatTimer = async (twitchId: string, rawName: string): Promis
     DELETE FROM chat_timer
     WHERE user_id = (SELECT id FROM "user" WHERE twitch_id = ?) AND name = ?
   `, [twitchId.trim(), name]);
-  if (!changes) throw new ChatTimerError(`No encontré el timer ${name}.`);
+  if (!changes) throw new ChatTimerError(`Timer ${name} not found.`);
   return name;
 };

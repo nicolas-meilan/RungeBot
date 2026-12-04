@@ -1,9 +1,9 @@
 import axios from 'axios';
 
-import { AI_CONTEXT_LIMIT_MESSAGE } from '../../configuration/chat';
 import logger from '../../utils/logger';
 
 import {
+  AI_CONTEXT_LIMIT_MESSAGE,
   AI_MODEL,
   AI_LOG_TOKEN_USAGE,
   AI_TIMEOUT_MS,

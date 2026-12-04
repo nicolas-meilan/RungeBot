@@ -3,8 +3,11 @@ import tmi from 'tmi.js';
 import logger from '../../utils/logger';
 
 import {
+  AI_CONTEXT_LIMIT_MESSAGE,
+  AI_INVALID_RESPONSE_MESSAGE,
   AI_MAX_QUEUE_SIZE,
   AI_MENTION,
+  AI_NO_RESPONSE_MESSAGE,
 } from './aiConfig';
 import {
   AiContextLimitError,
@@ -17,11 +20,6 @@ import {
   sayAi,
   sendAiAnswer,
 } from './chatResponder';
-import {
-  AI_CONTEXT_LIMIT_MESSAGE,
-  AI_INVALID_RESPONSE_MESSAGE,
-  AI_NO_RESPONSE_MESSAGE,
-} from '../../configuration/chat';
 import { ChannelQueue } from './channelQueue';
 import {
   buildConversation,

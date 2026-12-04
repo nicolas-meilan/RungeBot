@@ -17,7 +17,7 @@ import {
   sanitizeChatCommandDefaultText,
 } from './chatCommands';
 import { getCommandPermissionRoleId, parseCommandPermissionRole } from './commandPermissions';
-import { normalizeChatListItem, normalizeChatListName } from './chatLists';
+import { CHAT_LIST_TIMESTAMP_FIELD, normalizeChatListItem, normalizeChatListName } from './chatLists';
 import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from './channelSettings';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './chatTimers';
 
@@ -55,8 +55,12 @@ export type ExportedTimer = {
 export type ExportedList = {
   name: string;
   isAvailable: boolean;
+  expireAfterMinutes?: number;
+  onExpire?: string;
   items: Record<string, unknown>[];
 };
+
+const MAX_LIST_EXPIRATION_MINUTES = 366 * 24 * 60;
 
 /**
  * Everything a broadcaster configured: users, permission roles, tokens, and VIPs are not included.
@@ -256,15 +260,40 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   if (entry.isAvailable !== undefined && typeof entry.isAvailable !== 'boolean') {
     throw new Error(`isAvailable of list "${name}" must be a boolean.`);
   }
+  const { expireAfterMinutes, onExpire } = entry;
+  if (expireAfterMinutes !== undefined && (
+    typeof expireAfterMinutes !== 'number'
+    || !Number.isInteger(expireAfterMinutes)
+    || expireAfterMinutes < 1
+    || expireAfterMinutes > MAX_LIST_EXPIRATION_MINUTES
+  )) {
+    throw new Error(`expireAfterMinutes of list "${name}" must be a whole number between 1 and ${MAX_LIST_EXPIRATION_MINUTES}.`);
+  }
+  if (onExpire !== undefined) {
+    if (typeof onExpire !== 'string' || !onExpire.trim() || onExpire.length > 4_000) {
+      throw new Error(`onExpire of list "${name}" must be text of up to 4000 characters.`);
+    }
+    if (expireAfterMinutes === undefined) throw new Error(`onExpire of list "${name}" requires expireAfterMinutes.`);
+  }
   const keys = new Set<string>();
   const items = entry.items.map((item) => {
-    const normalized = normalizeChatListItem(item);
+    const { [CHAT_LIST_TIMESTAMP_FIELD]: timestamp, ...fields }: Record<string, unknown> = isRecord(item) ? item : {};
+    if (timestamp !== undefined && (typeof timestamp !== 'number' || !Number.isSafeInteger(timestamp) || timestamp < 0)) {
+      throw new Error(`The ${CHAT_LIST_TIMESTAMP_FIELD} of the items of list "${name}" must be milliseconds since 1970.`);
+    }
+    const normalized = normalizeChatListItem(isRecord(item) ? fields : item);
     const key = String(normalized.key);
     if (keys.has(key)) throw new Error(`Key "${key}" is repeated in list "${name}".`);
     keys.add(key);
-    return normalized;
+    return timestamp === undefined ? normalized : { ...normalized, [CHAT_LIST_TIMESTAMP_FIELD]: timestamp };
   });
-  return { name, isAvailable: entry.isAvailable !== false, items };
+  return {
+    name,
+    isAvailable: entry.isAvailable !== false,
+    ...(expireAfterMinutes === undefined ? {} : { expireAfterMinutes }),
+    ...(onExpire === undefined ? {} : { onExpire: onExpire.trim() }),
+    items,
+  };
 };
 
 const parseSettings = (value: unknown): ChannelSettings | undefined => {
@@ -378,20 +407,31 @@ export const exportUserData = async (userId: number): Promise<ExportedData> => {
     SELECT name, interval_minutes AS intervalMinutes, action, description
     FROM chat_timer WHERE user_id = ? ORDER BY rowid
   `, [userId]);
-  const listRows = await all<{ id: number; name: string; is_available: number }>(
-    'SELECT id, name, is_available FROM chat_list WHERE user_id = ? ORDER BY id',
+  const listRows = await all<{
+    id: number;
+    name: string;
+    is_available: number;
+    expire_after_minutes: number | null;
+    on_expire_action: string | null;
+  }>(
+    'SELECT id, name, is_available, expire_after_minutes, on_expire_action FROM chat_list WHERE user_id = ? ORDER BY id',
     [userId],
   );
   const lists: ExportedList[] = [];
   for (const list of listRows) {
-    const items = await all<{ data_json: string }>(
-      'SELECT data_json FROM chat_list_item WHERE list_id = ? ORDER BY position',
+    const items = await all<{ data_json: string; created_at: number }>(
+      'SELECT data_json, created_at FROM chat_list_item WHERE list_id = ? ORDER BY position',
       [list.id],
     );
     lists.push({
       name: list.name,
       isAvailable: list.is_available === 1,
-      items: items.map(({ data_json }) => JSON.parse(data_json) as Record<string, unknown>),
+      ...(list.expire_after_minutes === null ? {} : { expireAfterMinutes: list.expire_after_minutes }),
+      ...(list.on_expire_action === null ? {} : { onExpire: list.on_expire_action }),
+      items: items.map(({ data_json, created_at }) => ({
+        ...(JSON.parse(data_json) as Record<string, unknown>),
+        [CHAT_LIST_TIMESTAMP_FIELD]: created_at,
+      })),
     });
   }
   return {
@@ -483,17 +523,18 @@ const importLists = async (userId: number, lists: ExportedList[], summary: Impor
       summary.lists.skipped += 1;
     } else {
       const inserted = await run(
-        'INSERT INTO chat_list (user_id, name, created_at, is_available) VALUES (?, ?, ?, ?)',
-        [userId, list.name, Date.now(), Number(list.isAvailable)],
+        `INSERT INTO chat_list (user_id, name, created_at, is_available, expire_after_minutes, on_expire_action)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [userId, list.name, Date.now(), Number(list.isAvailable), list.expireAfterMinutes ?? null, list.onExpire ?? null],
       );
       listId = inserted.lastID;
       summary.lists.added += 1;
     }
-    for (const item of list.items) {
+    for (const { [CHAT_LIST_TIMESTAMP_FIELD]: timestamp, ...item } of list.items) {
       if (existingKeys.has(String(item.key))) continue;
       await run(
-        'INSERT INTO chat_list_item (list_id, position, data_json) VALUES (?, ?, ?)',
-        [listId, position, JSON.stringify(item)],
+        'INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (?, ?, ?, ?)',
+        [listId, position, JSON.stringify(item), typeof timestamp === 'number' ? timestamp : Date.now()],
       );
       position += 1;
     }

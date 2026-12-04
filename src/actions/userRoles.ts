@@ -4,6 +4,8 @@ import {
   roleHasCommandAccess,
 } from '../db/commandPermissions';
 
+export const ACTION_NOT_ALLOWED = 'You are not allowed to do that';
+
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 const BOT_USERNAME = process.env.BOT_USERNAME || '';
 

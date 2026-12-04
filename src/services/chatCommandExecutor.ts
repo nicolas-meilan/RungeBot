@@ -1,7 +1,6 @@
 import axios, { AxiosResponse } from 'axios';
 import { randomInt } from 'crypto';
 import { isIP } from 'net';
-import { COMMAND_DELIMITER } from '../configuration/chat';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import {
   assertDeclaredVariablesAreBraced,
@@ -10,6 +9,8 @@ import {
   resolveChatCommandVariables,
 } from './chatCommandVariables';
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
+
+const COMMAND_DELIMITER = '/';
 
 export const CHAT_COMMAND_REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type ChatCommandRequestMethod = typeof CHAT_COMMAND_REQUEST_METHODS[number];
@@ -43,6 +44,7 @@ export type TemplateCommandResolver = (
   alias: string,
   rawArguments: string,
   renderValue: (template: string) => Promise<string>,
+  options?: { withEvent?: boolean },
 ) => Promise<unknown>;
 
 export const splitTopLevelCommandSections = (value: string): string[] => {
@@ -99,7 +101,7 @@ const MAX_CHAT_RESPONSE_LENGTH = 400;
 const MAX_TEMPLATE_LENGTH = 4_000;
 const MAX_TEMPLATE_DEPTH = 12;
 const MAX_TEMPLATE_OPERATIONS = 200;
-const DEFAULT_REQUEST_ERROR = 'Ocurrió un error al ejecutar el request.';
+const DEFAULT_REQUEST_ERROR = 'The request failed.';
 const RESERVED_TEMPLATE_VARIABLES = new Set<string>(Object.values(RUNTIME_VARIABLES));
 const DISALLOWED_HEADER_NAMES = new Set([
   'connection',
@@ -661,14 +663,14 @@ export const getChatCommandBodyDefaultValues = (
 ): ChatCommandArguments => {
   const body = definition.request?.body;
   if (!body) {
-    throw new Error('Los valores predeterminados con .campo requieren un comando con request y body.');
+    throw new Error('Default values with .field need a command with a request and a body.');
   }
   const bodyFields = Object.keys(body);
   const normalizedTarget = targetField.toLowerCase();
   const directTargetIndex = bodyFields.findIndex((field) => field.toLowerCase() === normalizedTarget);
-  if (directTargetIndex < 0) throw new Error(`El campo "${targetField}" no existe en el body del request.`);
+  if (directTargetIndex < 0) throw new Error(`The field "${targetField}" is not in the request body.`);
   if (values.length > bodyFields.length - directTargetIndex) {
-    throw new Error('Hay más valores predeterminados que campos disponibles desde el campo indicado.');
+    throw new Error('There are more default values than fields from the given field.');
   }
 
   return Object.fromEntries(values.map((rawValue, index) => {
@@ -676,7 +678,7 @@ export const getChatCommandBodyDefaultValues = (
     const field = bodyField.toLowerCase();
     const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
     if (rawValues.some((item) => typeof item !== 'string' || !sanitizeText(item))) {
-      throw new Error(`El valor predeterminado para "${field}" está vacío o no es válido.`);
+      throw new Error(`The default value for "${field}" is empty or not valid.`);
     }
     const sanitizedInput = rawValues.map(sanitizeText);
     return [field, Array.isArray(rawValue) ? sanitizedInput : sanitizedInput[0]];
@@ -899,7 +901,7 @@ const evaluateCommandExpression = async (
   if (!expression) return '';
 
   const functionPrefixMatch = expression.match(
-    /^(math|random|if|join|separator|split|truncate|sortlist|username|command)\s*=\s*\(/i,
+    /^(math|random|if|join|separator|split|truncate|sortlist|username|command|withevent|silent)\s*=\s*\(/i,
   );
   if (
     functionPrefixMatch
@@ -907,13 +909,17 @@ const evaluateCommandExpression = async (
   ) {
     const normalizedFunctionName = functionPrefixMatch[1].toLowerCase();
     const body = expression.slice(functionPrefixMatch[0].length, -1);
-    if (normalizedFunctionName === 'command') {
+    if (normalizedFunctionName === 'silent') {
+      await renderTemplateInternal(body, context, state, depth + 1, resolveTemplateCommand);
+      return '';
+    }
+    if (normalizedFunctionName === 'command' || normalizedFunctionName === 'withevent') {
       if (!resolveTemplateCommand) {
         throw new Error('Command references are not available in this context.');
       }
       const match = body.trim().match(/^!([a-z0-9]+)(?:\s+([\s\S]*))?$/i);
       if (!match) {
-        throw new Error('Command references must use {command=(!alias ...)} syntax.');
+        throw new Error(`Command references must use {${normalizedFunctionName}=(!alias ...)} syntax.`);
       }
       const alias = `!${match[1].toLowerCase()}`;
       const rawArguments = match[2]?.trim() || '';
@@ -927,6 +933,7 @@ const evaluateCommandExpression = async (
           depth + 1,
           resolveTemplateCommand,
         ),
+        { withEvent: normalizedFunctionName === 'withevent' },
       );
     }
     if (normalizedFunctionName === 'join' || normalizedFunctionName === 'separator' || normalizedFunctionName === 'split') {

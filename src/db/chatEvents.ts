@@ -39,7 +39,7 @@ const get = <T>(query: string, params: unknown[] = []): Promise<T | undefined> =
 const normalizeEventKey = (rawKey: string): string => {
   const eventKey = normalizeChatEventKey(sanitizeChatMessageText(rawKey));
   if (!eventKey || eventKey.length > 120) {
-    throw new ChatEventError('El nombre del evento debe tener entre 1 y 120 caracteres.');
+    throw new ChatEventError('The event name must have between 1 and 120 characters.');
   }
   return eventKey;
 };
@@ -55,17 +55,17 @@ export const addChatEvent = async (
   const action = sanitizeChatMessageText(rawAction).trim();
   const description = sanitizeChatMessageText(rawDescription).trim();
   if (!action || action.length > 4_000) {
-    throw new ChatEventError('La acción del evento debe tener entre 1 y 4000 caracteres.');
+    throw new ChatEventError('The event action must have between 1 and 4000 characters.');
   }
   if (description.length > 500) {
-    throw new ChatEventError('La descripción del evento no puede superar los 500 caracteres.');
+    throw new ChatEventError('The event description cannot be longer than 500 characters.');
   }
 
   const owner = await get<{ id: number }>(
     'SELECT id FROM "user" WHERE twitch_id = ?',
     [twitchId.trim()],
   );
-  if (!owner) throw new ChatEventError('El broadcaster no está inicializado para guardar eventos.');
+  if (!owner) throw new ChatEventError('The broadcaster is not set up to save events.');
 
   await run(`
     INSERT INTO chat_event (user_id, source_type, event_key, action, description)
@@ -111,6 +111,6 @@ export const removeChatEvent = async (
       else resolve({ changes: this.changes });
     });
   });
-  if (!result.changes) throw new ChatEventError(`No encontré el evento ${eventKey}.`);
+  if (!result.changes) throw new ChatEventError(`Event ${eventKey} not found.`);
   return true;
 };

@@ -10,7 +10,7 @@ const memoryByChannel = new Map<string, MemoryMessage[]>();
 
 const createUserMessage = (username: string, question: string): ChatMessage => ({
   role: 'user',
-  content: `[usuario: ${username}] ${question}`,
+  content: `[user: ${username}] ${question}`,
 });
 
 export const normalizeChannel = (channel: string): string => channel.toLowerCase();
@@ -26,7 +26,7 @@ export const buildConversation = (channel: string, username: string, question: s
     { role: 'system', content: getSystemPrompt() },
     ...history.map((item) => ({
       role: item.role,
-      content: `[usuario: ${item.username}] ${item.content}`,
+      content: `[user: ${item.username}] ${item.content}`,
     })),
     createUserMessage(username, question),
   ];

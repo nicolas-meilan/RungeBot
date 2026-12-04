@@ -1,11 +1,7 @@
 import db from './index';
 import { ensureUser as ensureTwitchUser } from './users';
 import { refreshChannelSettings } from './channelSettings';
-import {
-  ADMIN_COMMANDS_CONFIG,
-  BUILTIN_COMMANDS,
-  USERS_ACTIONS_CONFIG,
-} from '../configuration/chat';
+import { getAdminCommands, getBuiltinCommands, getInfoCommands } from '../configuration/builtinCommands';
 import { UserRole } from '../actions/userRoles';
 import {
   getAllowedViewerRoles,
@@ -66,7 +62,7 @@ let initialization: Promise<void> | undefined;
 let permissionInitialization: Promise<void> | undefined;
 let mutationQueue = Promise.resolve();
 
-const reservedAliases = new Set(BUILTIN_COMMANDS.map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
+const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
 
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
@@ -84,7 +80,7 @@ const cacheKey = (twitchId: string, alias: string): string => `${twitchId}:${ali
 const normalizeAlias = (alias: string): string => {
   const normalized = alias.trim().toLowerCase().replace(/^!/, '');
   if (!/^[a-z0-9]+$/.test(normalized)) {
-    throw new ChatCommandError(`El alias "${alias}" no es válido.`);
+    throw new ChatCommandError(`The alias "${alias}" is not valid.`);
   }
   return normalized;
 };
@@ -117,9 +113,9 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 
 const getBuiltinCommandPermissionSeeds = (): Array<{ alias: string; requiredRole: UserRole }> => {
   const permissions = new Map<string, UserRole>();
-  const commandGroups: Record<string, string[]> = {
-    users: USERS_ACTIONS_CONFIG,
-    admin: ADMIN_COMMANDS_CONFIG,
+  const commandGroups: Record<string, readonly string[]> = {
+    info: getInfoCommands(),
+    admin: getAdminCommands(),
   };
   for (const { group, requiredRole } of getBuiltinCommandRoleGroups()) {
     const aliases = commandGroups[group];
@@ -248,7 +244,7 @@ const normalizeDefaultTargetField = (rawTargetField: string): string => {
     && targetField !== DEFAULT_ARGUMENTS_FIELD
     && !/^[a-z][a-z0-9_]*$/.test(targetField)
   ) {
-    throw new ChatCommandError('El campo del valor predeterminado no es válido.');
+    throw new ChatCommandError('The default value field is not valid.');
   }
   return targetField;
 };
@@ -259,36 +255,36 @@ const normalizeDefaultValues = (
   const entries = Object.entries(values).map(([rawField, rawValue]) => {
     const field = normalizeDefaultTargetField(rawField);
     if (field === DEFAULT_VALUE_RESULT_FIELD) {
-      throw new ChatCommandError('El campo de respuesta interna está reservado.');
+      throw new ChatCommandError('The internal response field is reserved.');
     }
     const normalizeValue = (value: unknown): string => {
       if (typeof value !== 'string') {
-        throw new ChatCommandError('Los valores predeterminados deben ser texto.');
+        throw new ChatCommandError('Default values must be text.');
       }
       const sanitized = sanitizeChatMessageText(value).trim();
       const normalized = sanitizeChatCommandDefaultText(sanitized);
       if (!normalized || normalized.length > 500) {
-        throw new ChatCommandError('Los valores predeterminados deben contener entre 1 y 500 caracteres.');
+        throw new ChatCommandError('Default values must have between 1 and 500 characters.');
       }
       return normalized;
     };
     const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
     if (rawValues.some((value) => typeof value !== 'string')) {
-      throw new ChatCommandError('Los valores predeterminados deben ser texto.');
+      throw new ChatCommandError('Default values must be text.');
     }
     const sanitizedInput = rawValues.map((value) => sanitizeChatMessageText(value).trim());
     if (sanitizedInput.some((value) => !value)) {
-      throw new ChatCommandError('Los valores predeterminados deben contener entre 1 y 500 caracteres.');
+      throw new ChatCommandError('Default values must have between 1 and 500 characters.');
     }
     const value = Array.isArray(rawValue)
       ? sanitizedInput.map(normalizeValue)
       : normalizeValue(sanitizedInput[0]);
     if (Array.isArray(value) && value.length === 0) {
-      throw new ChatCommandError('Los arrays de valores predeterminados no pueden estar vacíos.');
+      throw new ChatCommandError('Default value arrays cannot be empty.');
     }
     return [field, value] as const;
   });
-  if (entries.length === 0) throw new ChatCommandError('Agregá al menos un valor predeterminado.');
+  if (entries.length === 0) throw new ChatCommandError('Add at least one default value.');
   return Object.fromEntries(entries);
 };
 
@@ -303,26 +299,26 @@ export const addChatCommandDefaultValue = (
   await initialization;
 
   const command = getChatCommand(twitchId, rawAlias);
-  if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
+  if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
   const targetField = normalizeDefaultTargetField(rawTargetField);
   const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
   if (!lookupValue || lookupValue.length > 500) {
-    throw new ChatCommandError('La clave de búsqueda debe contener entre 1 y 500 caracteres.');
+    throw new ChatCommandError('The lookup key must have between 1 and 500 characters.');
   }
   let values: Record<string, string | string[]>;
   if (targetField === DEFAULT_VALUE_RESULT_FIELD) {
     const result = rawValues[DEFAULT_VALUE_RESULT_FIELD];
     if (typeof result !== 'string') {
-      throw new ChatCommandError('Los comandos de un solo parámetro requieren un único valor de respuesta.');
+      throw new ChatCommandError('Single-argument commands need a single response value.');
     }
     const normalizedResult = sanitizeChatCommandDefaultText(result);
     if (!normalizedResult || normalizedResult.length > 500) {
-      throw new ChatCommandError('La respuesta predeterminada debe contener entre 1 y 500 caracteres.');
+      throw new ChatCommandError('The default response must have between 1 and 500 characters.');
     }
     values = { [DEFAULT_VALUE_RESULT_FIELD]: normalizedResult };
   } else if (targetField === DEFAULT_ARGUMENTS_FIELD) {
     if (lookupValue !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP) {
-      throw new ChatCommandError('Los valores de argumentos solo se guardan con VOID_ARGUMENTS.');
+      throw new ChatCommandError('Argument values are only saved with VOID_ARGUMENTS.');
     }
     const requiredArguments = getChatCommandPositionalArgumentNames(command.definition);
     const normalizedValues = normalizeDefaultValues(rawValues);
@@ -333,7 +329,7 @@ export const addChatCommandDefaultValue = (
         typeof normalizedValues[name] !== 'string'
       ))
     ) {
-      throw new ChatCommandError('VOID_ARGUMENTS debe incluir un valor para cada argumento obligatorio, en el orden del comando.');
+      throw new ChatCommandError('VOID_ARGUMENTS needs one value for each required argument, in the command order.');
     }
     values = Object.fromEntries(requiredArguments.map((name) => [name, normalizedValues[name]]));
   } else {
@@ -420,7 +416,7 @@ export const removeChatCommandDefaultValue = (
   await initialization;
 
   const command = getChatCommand(twitchId, rawAlias);
-  if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
+  if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
   const conditions = ['chat_command_value_id = ?'];
   const params: unknown[] = [command.id];
   if (rawTargetField) {
@@ -429,7 +425,7 @@ export const removeChatCommandDefaultValue = (
   }
   if (rawLookupValue !== undefined) {
     const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
-    if (!lookupValue) throw new ChatCommandError('La clave de búsqueda no es válida.');
+    if (!lookupValue) throw new ChatCommandError('The lookup key is not valid.');
     conditions.push('lookup_value = ?');
     params.push(lookupValue);
   }
@@ -491,13 +487,13 @@ export const addChatCommand = (
 
   const aliases = rawAliases.map(normalizeAlias);
   const normalizedUsername = normalizeTwitchUsername(username);
-  if (!normalizedUsername) throw new ChatCommandError('El nombre de usuario de Twitch no es válido.');
+  if (!normalizedUsername) throw new ChatCommandError('The Twitch username is not valid.');
   if (!isCommandPermissionRole(requiredRole)) {
-    throw new ChatCommandError('El permiso de ejecución no es válido.');
+    throw new ChatCommandError('The permission is not valid.');
   }
   const requiredRoleId = getCommandPermissionRoleId(requiredRole);
   if (typeof isSubcommand !== 'boolean') {
-    throw new ChatCommandError('La marca de subcomando no es válida.');
+    throw new ChatCommandError('The subcommand flag is not valid.');
   }
   const normalizedDefinition: ChatCommandDefinition = {
     ...definition,
@@ -506,19 +502,19 @@ export const addChatCommand = (
   try {
     validateChatCommandDefinition(normalizedDefinition);
   } catch (error) {
-    throw new ChatCommandError(error instanceof Error ? error.message : 'Definición de comando inválida.');
+    throw new ChatCommandError(error instanceof Error ? error.message : 'Invalid command definition.');
   }
   const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
   if (aliases.length === 0 || new Set(aliases).size !== aliases.length) {
-    throw new ChatCommandError('Proporcioná alias de comando únicos.');
+    throw new ChatCommandError('Give unique command aliases.');
   }
-  if (!normalizedDefinition.response) throw new ChatCommandError('El texto de respuesta no puede estar vacío.');
+  if (!normalizedDefinition.response) throw new ChatCommandError('The response cannot be empty.');
 
   const reservedAlias = aliases.find((alias) => reservedAliases.has(alias));
-  if (reservedAlias) throw new ChatCommandError(`${reservedAlias} está reservado para un comando integrado.`);
+  if (reservedAlias) throw new ChatCommandError(`${reservedAlias} is reserved for a built-in command.`);
 
   const existingAlias = aliases.find((alias) => commandByUserAndAlias.has(cacheKey(twitchId, alias)));
-  if (existingAlias) throw new ChatCommandError(`${existingAlias} ya pertenece a un comando.`);
+  if (existingAlias) throw new ChatCommandError(`${existingAlias} already belongs to a command.`);
 
   await run('BEGIN IMMEDIATE');
   let command: ChatCommand;
@@ -566,9 +562,9 @@ export const updateChatCommandDescription = (
   await initialization;
 
   const command = getChatCommand(twitchId, rawAlias);
-  if (!command) throw new ChatCommandError(`No encontré el comando ${rawAlias}.`);
+  if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
   const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
-  if (!normalizedDescription) throw new ChatCommandError('La descripción no puede estar vacía.');
+  if (!normalizedDescription) throw new ChatCommandError('The description cannot be empty.');
 
   await run('UPDATE chat_command_value SET description = ? WHERE id = ?', [
     normalizedDescription,
@@ -592,7 +588,7 @@ export const removeChatCommand = (
 
   const alias = normalizeAlias(rawAlias);
   if (reservedAliases.has(alias)) {
-    throw new ChatCommandError(`${alias} es un comando integrado y no se puede eliminar.`);
+    throw new ChatCommandError(`${alias} is a built-in command and cannot be removed.`);
   }
 
   const userId = await getUserId(twitchId);

@@ -33,6 +33,7 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
    - [Valorant](#valorant)
    - [Stream management](#stream-management)
    - [Moderation](#moderation)
+   - [VIP](#vip)
    - [Clips, OBS, and text-to-speech](#clips-obs-and-text-to-speech)
    - [Player queue](#player-queue)
    - [Default events and timers](#default-events-and-timers)
@@ -224,7 +225,7 @@ Commands that take several parts use these separators:
 
 ## Built-in commands
 
-Built-in commands always exist, have English descriptions, and cannot be removed or overwritten.
+Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations, AI fallbacks) is in English; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
 
 ### Information commands
 
@@ -239,7 +240,7 @@ Anyone can use them.
 | `!subcommands` | Lists the internal subcommands. |
 | `!admincommands` | Lists the built-in admin commands. |
 
-`!help` explains how to use any command, including stored ones: positional arguments appear as `<name>`, optional ones as `[/ name=...]`, and `sin atributos` means the command takes no arguments.
+`!help` explains how to use any command, including stored ones: positional arguments appear as `<name>`, optional ones as `[/ name=...]`, and `no arguments` means the command takes no arguments.
 
 ```text
 !help !addcommand
@@ -261,14 +262,13 @@ They require the **broadcaster**. The broadcaster can let moderators use them wi
 | `!removeevent` | `event` | Removes an event action. |
 | `!addtimer` | `name / minutes / action [/ description]` | Creates or replaces a recurring action. See [Timers](#timers). |
 | `!removetimer` | `name` | Removes a timer. |
-| `!addlist` | `name [/ {first item}]` | Creates a list. See [Lists](#lists). |
+| `!addlist` | `name [/ {first item}] [/ duration [/ action]]` | Creates a list, or changes an existing one: adds the item and sets the expiration that are given. See [Lists](#lists). |
 | `!removelist` | `name` | Removes a list and its items. |
 | `!addlistitem` | `list / {"key":"...","value":"..."}` | Adds an item to a list. |
 | `!updatelistitem` | `list / key / {"field":"value"}` | Changes fields of an item. |
 | `!removelistitem` | `list / key` | Removes an item. |
 | `!cleanlist` | `list` | Removes every item of a list. |
 | `!liston` / `!listoff` | `list` | Opens or closes a list for new items. |
-| `!vip` | `username` | Gives VIP to a user for two weeks; it is removed automatically when it expires. |
 
 All changes apply immediately, without restarting the bot.
 
@@ -334,6 +334,14 @@ The title can have up to 140 characters and up to 10 tags of 25 characters each,
 | `!timeout` | `MOD` | `!timeout user [/ duration]`, e.g. `!timeout @someone / 5m` |
 | `!ban` | `MOD` | `!ban user` |
 
+### VIP
+
+| Command | Role | Usage |
+| --- | --- | --- |
+| `!vip` | `BROADCASTER` | `!vip user`: gives VIP for two weeks. When the user already has a VIP from the bot, the two weeks start again from today. |
+
+VIPs are items of the `vips` list (key: Twitch user ID, value: username), which expires items after 14 days and then calls `!vipquitar` to remove the VIP on Twitch. `!vip` saves the item first and gives the VIP after, and removes the item again if Twitch refuses, so no VIP is left without its expiration. The internal steps are subcommands whose names start with `!vip`.
+
 ### Clips, OBS, and text-to-speech
 
 | Command | Role | Description |
@@ -377,11 +385,9 @@ The rest of the queue logic is implemented with internal subcommands (`!jugadoro
 | --- | --- | --- |
 | Event | `onfollow`, `onsub`, `ongift`, `onraid`, `onbits` | Calls the subcommand of the same name, which thanks the user in the chat. |
 | Event | `onpowerupclaim` | Calls `!oncanje`, which announces who redeemed which reward. |
-| Event | Channel-point rewards | Rewards with specific titles call `!clip`, `!topclip`, `!agenterandom`, `!tts`, and `!onsacrifice` (a random 1–5 minute timeout). Change the titles to match your own rewards. |
+| Event | Channel-point rewards | Rewards with specific titles call `!clip`, `!topclip`, `!agenterandom`, `!tts`, `!onsacrifice` (a random 1–5 minute timeout), and `!vip` (`🎩✨ VIP por 2 semanitas`). Change the titles to match your own rewards. |
 | Timer | `follow` (25 min) | Calls `!mensajefollow`, a random message from the `mensajesfollow` list. |
 | Timer | `prime` (20 min) | Calls `!mensajeprime`, a random message from the `mensajesprime` list. |
-
-A reward titled `🎩✨ VIP por 2 semanitas` is handled in code: it gives VIP to the user for two weeks, like `!vip`.
 
 ## Creating commands
 
@@ -493,6 +499,7 @@ Runtime values:
 | `{LIST...}` | Everywhere | Channel lists. See [Lists](#lists). |
 | `{MESSAGE}`, `{EVENT_NAME}`, `{EVENT_TYPE}` | Events | Event message and identification. |
 | `{TIMER_NAME}` | Timers | Name of the running timer. |
+| `{ITEM...}`, `{LIST_NAME}` | List expiration actions | The expired item (`{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}`, and its other fields) and its list. See [Lists](#lists). |
 | `{ENDPOINT_RESPONSE...}`, `{ENDPOINT_ERROR...}`, `{ENDPOINT_ARGUMENT...}` | Endpoint commands | See [Endpoint commands](#endpoint-commands). |
 
 Request credentials, available only in the URL, headers, and body of [endpoint commands](#endpoint-commands):
@@ -547,6 +554,8 @@ User variables are never exported, because their values are secrets. Set them ag
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |
 | `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
 | `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
+| `withevent=(!alias args)` | Like `command`, but also sends that command's `COMMAND_EXECUTED` message to the overlay, as if it ran from the chat. Use it only where the overlay should react; `command` sends nothing. | `{withevent=(!tts {DATA.user_name} sent {DATA.bits} bits)}` |
+| `silent=(text)` | Runs what is inside, such as commands, and shows nothing. Useful to hide the `true`/`false` of list commands. | `{silent=({command=(!addlistitem queue / ...)})}` |
 
 Expressions can be nested:
 
@@ -663,6 +672,7 @@ Lists store items for the channel (a queue, a set of messages, scores...). Each 
 ```
 
 - `!addlistitem` fails when the key already exists or the list is closed (`!listoff`).
+- Every item has a `timestamp` field with the time it was added, in milliseconds. The bot sets it: items sent to `!addlistitem` or `!updatelistitem` cannot include it.
 - `!updatelistitem` merges the given fields into the item, never changes its `key`, and works on closed lists.
 - List commands answer `true` or `false`, so they can be used inside `if`.
 
@@ -673,6 +683,7 @@ In templates:
 | `{LIST.name.value}` | The `value` of every item, as an array. Works with any field. |
 | `{LIST.name.find(key).field}` | One field of the item with that key. Empty if it does not exist. |
 | `{LIST.name.ison}` | `true` if the list is open. |
+| `{LIST.name.find(key).timestamp}` | When the item was added, in milliseconds. |
 
 Missing optional fields render as `void`. Lists are refreshed after each list command, so a template can modify a list and show it in the same response:
 
@@ -680,6 +691,25 @@ Missing optional fields render as `void`. Lists are refreshed after each list co
 !addcommand !join / {if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}
 !addcommand !players / {separator=({LIST.players.value}, ", ")}
 ```
+
+### Items that expire
+
+A list can remove its items a given time after they were added, and run an action for each one:
+
+```text
+!addlist name [/ {first item}] [/ duration [/ action]]
+
+!addlist vips / 14d / {command=(!vipquitar userid={ITEM.key} / usuario={ITEM.value})}
+!addlist giveaway / 12h / {ITEM.value} left the giveaway.
+!addlist giveaway / 1d          # changes the duration and keeps the action
+!addlist giveaway / off         # items no longer expire
+```
+
+- The duration is a number with `m`, `h`, or `d` (up to 366 days). The action is optional and needs a duration before it; it accepts the same forms as an [event action](#twitch-events), and `{ITEM...}` and `{LIST_NAME}` hold the expired item and its list.
+- `!addlist` on an existing list only changes what is sent: the item is added and the expiration is set only when given. It answers `false` when nothing changed.
+- The bot checks every list with a duration when it starts, which also handles what expired while it was closed, and then once a day. An item can therefore stay up to a day after its time.
+- The item is removed only when the action worked, and then its answer is sent to the chat. The action failed when it throws an error, answers `false` (as the list commands do when they fail), or one of its requests fails; the item then stays and is tried again on the next check. An action can answer `true` to remove the item without a message even if a request failed, for errors that mean the work is already done, such as removing a VIP from someone who is no longer one. Without an action, expired items are just removed.
+- Removing an item with `!removelistitem` or `!cleanlist` does not run the action.
 
 ## Twitch events
 
@@ -752,7 +782,7 @@ Details:
 - The conversation history is kept in memory, per channel, up to `AI_MEMORY_MESSAGES` messages.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
 - The bot reads the model's `context_length` from `/v1/models` (refreshed every 15 minutes). If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
-- Fixed AI messages are defined in [`src/configuration/chat.ts`](src/configuration/chat.ts).
+- Fixed AI messages are defined in [`src/services/aiService/aiConfig.ts`](src/services/aiService/aiConfig.ts).
 
 ## OBS integration
 
@@ -768,28 +798,31 @@ What it does:
 | `!clip` | Shows the new clip. |
 | `!topclip` | Shows the channel's top clip. |
 | `!agenterandom` | Shows the page at `VALORANT_RANDOM_PICKER_URL` for a few seconds. |
-| `!tts` | Reads the text aloud with the browser's speech synthesis. |
+| `!tts` | Reads `data.texto` aloud with the browser's speech synthesis. `!tts` is `{silent=({texto})}`: its `texto` argument only reaches the overlay. Other commands make it speak with `{withevent=(!tts ...)}`: the default `!onbits` reads the cheer from 10 bits on. |
 | `!online` | When OBS is not streaming yet: shows the countdown (`OBS_COUNTDOWN_URL`) in the `OBS_OFFLINE_SCENE_NAME` scene, mutes the global audio sources, starts the stream, and starts Aitum Stream Suite outputs, except those in `OBS_AITUM_OUTPUT_DENY_LIST`. The minutes come from the `minutos` argument, whose default value is 10; values that are not a positive number are ignored. |
 
 Every command or event execution sends a `COMMAND_EXECUTED` message with this shape, so other overlays can react to it too:
 
 ```json
 {
-  "command": "!clip",
-  "source": "chat",
-  "data": {},
-  "response": "text sent to the chat",
-  "endpointResponse": {},
-  "endpointError": {},
-  "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." }
+  "type": "COMMAND_EXECUTED",
+  "key": "!clip",
+  "value": {
+    "source": "chat",
+    "data": {},
+    "response": "text sent to the chat",
+    "endpointResponse": {},
+    "endpointError": {},
+    "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." }
+  }
 }
 ```
 
-`data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `command` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Only the last overlay that connected receives it. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
 
 ## Export and import
 
-The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, VIPs, and [user variables](#user-variables) are never included.
+The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
 
 ```bash
 yarn export <username> [file.json]           # default file: exports/<username>.json
@@ -835,7 +868,16 @@ File format (every section and field marked optional can be left out):
   ],
   "events": [{ "sourceType": "eventsub", "eventKey": "onfollow", "action": "Thanks, {DATA.user_name}!", "description": "" }],
   "timers": [{ "name": "hydrate", "intervalMinutes": 60, "action": "Drink water!", "description": "" }],
-  "lists": [{ "name": "tips", "isAvailable": true, "items": [{ "key": "1", "value": "Stay hydrated" }] }]
+  "lists": [
+    { "name": "tips", "isAvailable": true, "items": [{ "key": "1", "value": "Stay hydrated" }] },
+    {
+      "name": "vips",
+      "isAvailable": true,
+      "expireAfterMinutes": 20160,
+      "onExpire": "{command=(!vipquitar userid={ITEM.key} / usuario={ITEM.value})}",
+      "items": [{ "key": "123", "value": "someone", "timestamp": 1764720000000 }]
+    }
+  ]
 }
 ```
 
@@ -847,6 +889,8 @@ File format (every section and field marked optional can be left out):
 | `isSubcommand` | Optional, default `false`. |
 | `defaults` | Optional. `lookupValues` lets several keys share the same values. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
+| `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
+| `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
 
 ## Security notes
 
@@ -876,7 +920,6 @@ erDiagram
     USER_ACCOUNT ||--o{ CHAT_LIST : owns
     CHAT_LIST ||--o{ CHAT_LIST_ITEM : contains
     USER_ACCOUNT ||--o| OAUTH_TOKENS : authenticates
-    USER_ACCOUNT ||--o{ VIP_STATUS : tracks
     USER_ACCOUNT ||--o{ USER_VARIABLE : defines
 
     USER_ACCOUNT {
@@ -942,27 +985,22 @@ erDiagram
         int id PK
         int user_id FK
         string name
+        boolean is_available
         int created_at
+        int expire_after_minutes
+        string on_expire_action
     }
     CHAT_LIST_ITEM {
         int id PK
         int list_id FK
         int position
         string data_json
+        int created_at
     }
     OAUTH_TOKENS {
         int user_id PK
         string access_token
         string refresh_token
-    }
-    VIP_STATUS {
-        int id PK
-        int user_id FK
-        string vip_user_id
-        string vip_username
-        int timestamp
-        boolean is_vip
-        int expiration_timestamp
     }
     USER_VARIABLE {
         int user_id PK, FK
@@ -978,7 +1016,7 @@ erDiagram
 ```
 
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Default values point to the command, not to an alias.
-- Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items.
+- Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` is exposed to templates as its `timestamp` field.
 - Channel settings changed from the chat (such as `!allowmodsadmincommands`) are stored in `chat_channel_settings`.
 - Bot tokens and broadcaster tokens are stored separately and encrypted with `ENCRYPTION_KEY`.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
@@ -988,22 +1026,24 @@ erDiagram
 ```text
 data/
   seed.json                     Default channel configuration (commands, events, timers, lists)
-  command-permissions.json      Roles and their names
+  command-permissions.json      Roles, their names, and the role of the info and admin commands
 exports/                        Exported channel data (generated, ignored by git)
 obsViews/                       OBS overlay page
 src/
   start.ts                      Entry point: database, login, then the bot
   bot.ts                        Chat connection and message handling
   commandDispatcher.ts          Runs built-in and stored commands
-  actions/                      Built-in commands and event handlers
-  configuration/                Chat texts, command descriptions, event names
+  actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
+  configuration/                Built-in command names and descriptions, event names, template variables
+    builtinCommands.ts          Names of the built-in commands: INFO_COMMANDS and ADMIN_COMMANDS
     chatCommandVariables.ts     Built-in template variables and user-variable rules
   db/                           SQLite schema and data access, export/import, user variables
   services/
     chatCommandExecutor.ts      Template language and endpoint requests
     chatTimers.ts               Timers
+    chatListExpiration.ts       Daily check of list items that expired
     aiService/                  AI assistant
-    twitch/                     Twitch auth, chat, EventSub, users, VIPs
+    twitch/                     Twitch auth, chat, EventSub
     obsViewsServer.ts           Serves the overlay page
     botEvents.ts                WebSocket that sends events to the overlay
   scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)
