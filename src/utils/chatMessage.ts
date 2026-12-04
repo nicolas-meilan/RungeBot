@@ -20,7 +20,7 @@ export const splitChatMessage = (message: string): string[] => {
   for (const commandPart of commandParts.slice(1)) {
     const nextMessage = currentMessage
       ? `${currentMessage}${COMMANDS_SEPARATOR}${commandPart}`
-      : `${COMMANDS_SEPARATOR} ${commandPart}`;
+      : `${COMMANDS_SEPARATOR.trimStart()}${commandPart}`;
 
     if ([...nextMessage].length <= TWITCH_CHAT_MESSAGE_MAX_LENGTH) {
       currentMessage = nextMessage;
@@ -28,7 +28,7 @@ export const splitChatMessage = (message: string): string[] => {
     }
 
     if (currentMessage) messages.push(currentMessage);
-    currentMessage = `${COMMANDS_SEPARATOR} ${commandPart}`;
+    currentMessage = `${COMMANDS_SEPARATOR.trimStart()}${commandPart}`;
   }
 
   if (currentMessage) messages.push(currentMessage);

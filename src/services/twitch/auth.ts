@@ -1,6 +1,5 @@
 import axios, { AxiosError } from 'axios';
 import http from 'http';
-import url from 'url';
 import { BASE_AUTH_URL } from '../../configuration/constants';
 import { openBrowser } from '../../utils/system';
 import { loadTokens, saveTokens, type Tokens, type TwitchIdentity } from '../../db/tokensdb';
@@ -46,12 +45,12 @@ const dispatchLogin = (type: LoginType) => {
 
 const obtainLoginCodeFromRedirect = () => new Promise<string>((resolve) => {
   const server = http.createServer(async (req, res) => {
-    const queryObject = url.parse(req.url || '', true).query;
-    if (queryObject.code) {
+    const code = new URLSearchParams((req.url || '').split('?')[1]).get('code');
+    if (code) {
       res.end('<h1>Success, you can close this window.</h1>');
       logger.info('Login success');
       server.close();
-      resolve(queryObject.code.toString());
+      resolve(code);
     }
   });
   server.listen(LOGIN_PORT);

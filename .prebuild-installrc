@@ -1,0 +1,2 @@
+# sqlite3 prebuilt binary (N-API 6). Yarn does not pass the N-API version prebuild-install needs.
+target=6

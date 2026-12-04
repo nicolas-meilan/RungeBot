@@ -355,7 +355,7 @@ const validateEndpointUrl = (value: string): void => {
   } catch {
     throw new Error('Endpoint requires a valid HTTPS URL.');
   }
-  const hostname = endpointUrl.hostname.toLowerCase();
+  const hostname = endpointUrl.hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '');
   if (
     endpointUrl.protocol !== 'https:'
     || endpointUrl.username
@@ -1190,7 +1190,27 @@ const parseBooleanComparable = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
+const parseNumberComparable = (value: unknown): number | undefined => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && /^\s*-?\d+(?:\.\d+)?\s*$/.test(value)) return Number(value);
+  return undefined;
+};
+
 const IF_BRANCH_BARE_WORD_PATTERN = /^\s*[A-Za-z_][A-Za-z0-9_.-]*\s*$/;
+
+const evaluateTextValue = async (
+  source: string,
+  context: Record<string, unknown>,
+  state: TemplateEvaluationState,
+  depth: number,
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown> => {
+  if (IF_BRANCH_BARE_WORD_PATTERN.test(source) && !/^\s*(?:true|false)\s*$/i.test(source)) {
+    consumeTemplateOperation(state, depth);
+    return source.trim();
+  }
+  return evaluateCommandExpression(source, context, state, depth, resolveTemplateCommand);
+};
 
 const evaluateIfExpression = async (
   source: string,
@@ -1222,10 +1242,12 @@ const evaluateIfExpression = async (
   const rightMissing = right === undefined || right === null || right === 'void';
   const leftBoolean = parseBooleanComparable(left);
   const rightBoolean = parseBooleanComparable(right);
+  const leftNumber = parseNumberComparable(left);
+  const rightNumber = parseNumberComparable(right);
   if (leftMissing || rightMissing) {
     order = leftMissing === rightMissing ? 0 : leftMissing ? -1 : 1;
-  } else if (typeof left === 'number' && typeof right === 'number') {
-    order = left === right ? 0 : left < right ? -1 : 1;
+  } else if (leftNumber !== undefined && rightNumber !== undefined) {
+    order = leftNumber === rightNumber ? 0 : leftNumber < rightNumber ? -1 : 1;
   } else if (typeof left === 'string' && typeof right === 'string') {
     order = left.trim().toLocaleLowerCase('es').localeCompare(
       right.trim().toLocaleLowerCase('es'),
@@ -1248,15 +1270,8 @@ const evaluateIfExpression = async (
     '>=': order >= 0,
     '<=': order <= 0,
   }[comparison.operator];
-  const branch = sections[isMatch ? 1 : 2];
-  // Branches are text: a bare word such as "si" or "ok." is returned as written, not read as a
-  // variable. Variables in a branch use braces, as in {VALUE}.
-  if (IF_BRANCH_BARE_WORD_PATTERN.test(branch) && !/^\s*(?:true|false)\s*$/i.test(branch)) {
-    consumeTemplateOperation(state, depth + 1);
-    return branch.trim();
-  }
-  return evaluateCommandExpression(
-    branch,
+  return evaluateTextValue(
+    sections[isMatch ? 1 : 2],
     context,
     state,
     depth + 1,
@@ -1295,13 +1310,13 @@ const evaluateRandomExpression = async (
     if (index === choices.length - 1) {
       if (colon >= 0) throw new Error('The final weighted random choice receives the remaining probability.');
       weightedChoices.push({
-        value: await evaluateCommandExpression(choice, context, state, depth + 1, resolveTemplateCommand),
+        value: await evaluateTextValue(choice, context, state, depth + 1, resolveTemplateCommand),
         weight: 0,
       });
       continue;
     }
     if (colon < 0) throw new Error('Each weighted random choice except the last requires value:probability.');
-    const value = await evaluateCommandExpression(choice.slice(0, colon), context, state, depth + 1, resolveTemplateCommand);
+    const value = await evaluateTextValue(choice.slice(0, colon), context, state, depth + 1, resolveTemplateCommand);
     const weight = await parseNumberExpressionValue(choice.slice(colon + 1), context, state, depth + 1, resolveTemplateCommand);
     if (weight <= 0 || weight > 100) throw new Error('Random probabilities must be greater than 0 and at most 100.');
     weightedChoices.push({ value, weight });

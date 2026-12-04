@@ -11,10 +11,12 @@ export type OnNewMessage = (props: {
 }) => void;
 
 class TwitchChatService {
-  public static chat: tmi.Client;
-
   private static shared = new TwitchChatService();
 
+  // Always points to the current client, so references kept by timers survive reconnections.
+  public static chat: tmi.Client = TwitchChatService.shared.createChatProxy();
+
+  private client?: tmi.Client;
   private reconnecting = false;
   private reconnectionRetries = 3;
   private reconnectionTime = 10000; // 10 seconds
@@ -30,63 +32,70 @@ class TwitchChatService {
     accountChatUsername: string,
     onNewMessage: OnNewMessage
   ) {
-    TwitchChatService.shared.botUsername = botUsername;
-    TwitchChatService.shared.accountChatUsername = accountChatUsername;
-    TwitchChatService.shared.onNewMessage = onNewMessage;
-    await TwitchChatService.shared.connect();
+    const service = TwitchChatService.shared;
+    service.botUsername = botUsername;
+    service.accountChatUsername = accountChatUsername;
+    service.onNewMessage = onNewMessage;
+    if (!(await service.tryConnect())) await service.retryConnection();
   }
 
   private async retryConnection() {
     if (this.reconnecting) return;
     this.reconnecting = true;
 
-    if (this.currentRetries >= this.reconnectionRetries) {
+    try {
+      while (this.currentRetries < this.reconnectionRetries) {
+        await delay(this.reconnectionTime);
+        this.currentRetries += 1;
+        if (await this.tryConnect()) return;
+      }
       logger.error('Error connecting chat');
+    } finally {
       this.reconnecting = false;
-      return;
     }
-
-    await delay(this.reconnectionTime);
-    this.currentRetries += 1;
-    await this.connect();
-    this.reconnecting = false;
   }
 
-  private createProxiedClient(client: tmi.Client): tmi.Client {
-    return new Proxy(client, {
-      get: (target, prop, receiver) => {
-        if (prop === 'disconnect') {
-          return Reflect.get(target, prop, receiver);
-        }
+  private createChatProxy(): tmi.Client {
+    return new Proxy({} as tmi.Client, {
+      get: (_target, prop) => {
+        const client = this.client;
+        if (!client) return undefined;
 
-        const original = Reflect.get(target, prop, receiver);
+        const original = Reflect.get(client, prop, client);
+        if (typeof original !== 'function') return original;
+        if (prop === 'disconnect') return original.bind(client);
 
-        if (typeof original === 'function') {
-          return async (...args: any[]) => {
-            try {
-              return await original.apply(target, args);
-            } catch (error) {
-              if (!TwitchChatService.chat || TwitchChatService.chat?.readyState() === 'CLOSED') {
-                await this.retryConnection();
-              } else {
-                logger.error(`Error in tmi.js client method ${String(prop)}:`, error);
-              }
+        return async (...args: unknown[]) => {
+          try {
+            return await original.apply(client, args);
+          } catch (error) {
+            if (client.readyState() === 'CLOSED') {
+              await this.retryConnection();
+            } else {
+              logger.error(`Error in tmi.js client method ${String(prop)}:`, error);
             }
-          };
-        }
-
-        return original;
+          }
+        };
       },
     });
   }
 
-  private async connect() {
+  private async closeClient(client?: tmi.Client) {
+    if (!client) return;
+    client.removeAllListeners();
     try {
-      await TwitchChatService.chat?.removeAllListeners();
-      await TwitchChatService.chat?.disconnect();
+      await client.disconnect();
+    } catch {
+      // tmi.js rejects disconnect() when the socket is already closed.
+    }
+  }
 
+  private async tryConnect(): Promise<boolean> {
+    try {
       const token = await getBotTokens({ avoidLogin: true });
-      if (!token) return;
+      if (!token) return true;
+
+      await this.closeClient(this.client);
 
       logger.info(`Connecting to Twitch chat for channel: ${this.accountChatUsername}...`);
 
@@ -98,13 +107,17 @@ class TwitchChatService {
         channels: [this.accountChatUsername],
       });
 
-      TwitchChatService.chat = this.createProxiedClient(client);
+      try {
+        await client.connect();
+      } catch (error) {
+        await this.closeClient(client);
+        throw error;
+      }
 
-      await TwitchChatService.chat.connect();
-
+      this.client = client;
       logger.info('Successfully connected to Twitch chat.');
 
-      TwitchChatService.chat.on('message', (channel, tags, message, self) => {
+      client.on('message', (channel, tags, message, self) => {
         try {
           this.currentRetries = 0;
           this.onNewMessage({ channel, tags, message, self });
@@ -113,13 +126,15 @@ class TwitchChatService {
         }
       });
 
-      TwitchChatService.chat.on('disconnected', (reason: string) => {
+      client.on('disconnected', (reason: string) => {
         logger.warn(`Twitch chat disconnected: ${reason}`);
-        this.retryConnection();
+        void this.retryConnection();
       });
 
+      return true;
     } catch {
       logger.error('Chat error');
+      return false;
     }
   }
 }

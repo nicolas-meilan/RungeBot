@@ -1,0 +1,264 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootApp, OWNER_ID, query } from '../../helpers/app';
+import { getTestDatabase } from '../../setup/testDatabase';
+
+const originalArgv = process.argv;
+let temporaryDirectory: string;
+let log: ReturnType<typeof vi.spyOn>;
+let errorLog: ReturnType<typeof vi.spyOn>;
+
+beforeEach(async () => {
+  await bootApp();
+  temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'twitchbot-scripts-'));
+  log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.stubEnv('INIT_CWD', temporaryDirectory);
+});
+
+afterEach(() => {
+  process.argv = originalArgv;
+  process.exitCode = undefined;
+  fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+const SCRIPTS = {
+  variables: () => import('../../../src/scripts/variables'),
+  exportData: () => import('../../../src/scripts/exportData'),
+  importData: () => import('../../../src/scripts/importData'),
+  deleteUserTokens: () => import('../../../src/scripts/deleteUserTokens'),
+};
+
+const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
+  process.argv = ['node', `${name}.js`, ...args];
+  const db = getTestDatabase();
+  let closed = false;
+  const close = db.close;
+  db.close = ((callback?: (error: Error | null) => void) => {
+    closed = true;
+    db.close = close;
+    callback?.(null);
+    return db;
+  }) as typeof db.close;
+  vi.resetModules();
+  await SCRIPTS[name]();
+  await vi.waitFor(() => expect(closed || process.exitCode === 1).toBe(true));
+  await new Promise((resolve) => setImmediate(resolve));
+  return {
+    output: log.mock.calls.map((call: unknown[]) => call.join(' ')),
+    errors: errorLog.mock.calls.map((call: unknown[]) => call.map((part) => (part instanceof Error ? part.message : part)).join(' ')),
+    exitCode: process.exitCode,
+    closed,
+  };
+};
+
+const reboot = () => bootApp();
+
+
+describe('variables script', () => {
+  it('sets, lists, and removes encrypted user variables', async () => {
+    await expect(runScript('variables', ['set', '@Streamer', 'api_key', 'secreto', 'con', 'espacios'])).resolves.toMatchObject({
+      output: ['Variable API_KEY saved for streamer. Use it in command requests as {API_KEY}.'],
+      closed: true,
+    });
+    const [stored] = await query<{ value: string }>('SELECT * FROM user_variable');
+    expect(JSON.stringify(stored)).not.toContain('secreto');
+
+    log.mockClear();
+    await expect(runScript('variables', ['list', 'streamer'])).resolves.toMatchObject({ output: ['API_KEY'] });
+    log.mockClear();
+    await expect(runScript('variables', ['remove', 'streamer', 'API_KEY'])).resolves.toMatchObject({ output: ['Variable removed for streamer.'] });
+    log.mockClear();
+    await expect(runScript('variables', ['remove', 'streamer', 'API_KEY'])).resolves.toMatchObject({ output: ['streamer has no such variable.'] });
+    log.mockClear();
+    await expect(runScript('variables', ['list', 'streamer'])).resolves.toMatchObject({ output: ['streamer has no variables.'] });
+  });
+
+  it.each([
+    [[]],
+    [['get', 'streamer', 'A']],
+    [['set', 'streamer']],
+    [['remove', 'streamer', 'A', 'extra']],
+    [['list', '!!!']],
+  ])('prints the usage for %j', async (args) => {
+    const result = await runScript('variables', args);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors[0]).toMatch(/^Usage:\n {2}yarn variable:set/);
+    expect(result.closed).toBe(false);
+  });
+
+  it('fails for users that are not in the database, and still closes it', async () => {
+    const result = await runScript('variables', ['list', 'nadie']);
+    expect(result).toMatchObject({
+      exitCode: 1,
+      closed: true,
+      errors: ['User "nadie" is not in the database. Start the bot or import data for it first.'],
+    });
+  });
+
+  it('reports invalid variable names', async () => {
+    const result = await runScript('variables', ['set', 'streamer', 'mal-nombre', 'x']);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toHaveLength(1);
+  });
+});
+
+describe('export and import scripts', () => {
+  const seed = async () => {
+    const commands = await import('../../../src/db/chatCommands');
+    const events = await import('../../../src/db/chatEvents');
+    const timers = await import('../../../src/db/chatTimers');
+    const lists = await import('../../../src/db/chatLists');
+    await commands.addChatCommand(OWNER_ID, 'streamer', ['hola', 'hi'], { response: 'Hola!' }, 'saluda');
+    await events.addChatEvent(OWNER_ID, 'eventsub', 'onsub', 'Gracias!');
+    await timers.addChatTimer(OWNER_ID, 'redes', 15, 'Seguime');
+    await lists.saveChatList(OWNER_ID, 'cola', { initialItem: { key: 'a', value: 'A' } });
+  };
+
+  it('exports a user to the given file, relative to where yarn was run', async () => {
+    await seed();
+    const result = await runScript('exportData', ['@streamer', 'backup.json']);
+    const file = path.join(temporaryDirectory, 'backup.json');
+    expect(result.output).toEqual([`Exported 1 commands, 1 events, 1 timers, and 1 lists to ${file}.`]);
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(data.commands[0]).toMatchObject({ aliases: ['!hola', '!hi'], description: 'saluda', definition: { response: 'Hola!' } });
+    expect(data.lists[0]).toMatchObject({ name: 'cola', items: [{ key: 'a', value: 'A' }] });
+  });
+
+  it('exports to exports/<username>.json by default', async () => {
+    const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
+    await runScript('exportData', ['streamer']);
+    const expected = path.resolve(__dirname, '../../../exports/streamer.json');
+    expect(mkdir).toHaveBeenCalledWith(path.dirname(expected), { recursive: true });
+    expect(write).toHaveBeenCalledWith(expected, expect.stringMatching(/\n$/));
+  });
+
+  it.each([
+    [[], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.'],
+    [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, exports/<twitch-username>.json is written.'],
+    [['nadie', 'a.json'], 'Export failed: User "nadie" is not in the database.'],
+  ])('export fails for %j', async (args, message) => {
+    const result = await runScript('exportData', args);
+    expect(result).toMatchObject({ exitCode: 1, errors: [message] });
+  });
+
+  it('imports a file into an existing user, adding only what is missing, or replacing everything with --force', async () => {
+    await seed();
+    await runScript('exportData', ['streamer', 'backup.json']);
+    await reboot();
+    const commands = await import('../../../src/db/chatCommands');
+    await commands.addChatCommand(OWNER_ID, 'streamer', ['hola'], { response: 'Otro saludo' }, '');
+    await commands.addChatCommand(OWNER_ID, 'streamer', ['extra'], { response: 'Extra' }, '');
+    log.mockClear();
+
+    const result = await runScript('importData', ['streamer', 'backup.json']);
+    expect(result.output).toEqual([
+      'Import for streamer finished:',
+      '  settings: 1 added',
+      '  commands: 0 added, 1 already existed',
+      '  events: 1 added',
+      '  timers: 1 added',
+      '  lists: 1 added',
+    ]);
+    expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'extra' }, { alias: 'hola' }]);
+
+    await reboot();
+    await (await import('../../../src/db/chatCommands')).addChatCommand(OWNER_ID, 'streamer', ['extra'], { response: 'Extra' }, '');
+    log.mockClear();
+    const forced = await runScript('importData', ['--force', 'streamer', path.join(temporaryDirectory, 'backup.json')]);
+    expect(forced.output[0]).toBe('Forced import for streamer finished:');
+    expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'hi' }, { alias: 'hola' }]);
+  });
+
+  it('logs a new user in to resolve its account id before importing', async () => {
+    fs.writeFileSync(path.join(temporaryDirectory, 'data.json'), JSON.stringify({ commands: [], events: [], timers: [], lists: [] }));
+    const initializeBroadcastSession = vi.fn(async () => { process.env.BROADCAST_ACCOUNT_ID = '7777'; });
+    vi.stubEnv('BROADCAST_ACCOUNT_ID', '');
+    vi.doMock('../../../src/services/twitch/auth', () => ({ initializeBroadcastSession }));
+    try {
+      const result = await runScript('importData', ['NuevoCanal', 'data.json']);
+      expect(result.exitCode).toBeUndefined();
+      expect(process.env.BROADCAST_USERNAME).toBe('nuevocanal');
+      expect(initializeBroadcastSession).toHaveBeenCalledOnce();
+      expect(await query('SELECT twitch_id, username FROM "user" WHERE username = ?', ['nuevocanal'])).toEqual([
+        { twitch_id: '7777', username: 'nuevocanal' },
+      ]);
+    } finally {
+      vi.doUnmock('../../../src/services/twitch/auth');
+    }
+  });
+
+  it.each([
+    [[], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
+    [['streamer'], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
+    [['streamer', 'a.json', 'b.json'], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
+  ])('import fails for %j', async (args, message) => {
+    await expect(runScript('importData', args)).resolves.toMatchObject({ exitCode: 1, errors: [message] });
+  });
+
+  it('validates the whole file before touching the database', async () => {
+    await seed();
+    fs.writeFileSync(path.join(temporaryDirectory, 'bad.json'), JSON.stringify({ commands: 'nope' }));
+    const result = await runScript('importData', ['--force', 'streamer', 'bad.json']);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors[0]).toMatch(/^Import failed: /);
+    expect(result.closed).toBe(true);
+  });
+
+  it('fails on files that are not JSON, keeping the existing data', async () => {
+    await seed();
+    fs.writeFileSync(path.join(temporaryDirectory, 'broken.json'), '{not json');
+    const result = await runScript('importData', ['--force', 'streamer', 'broken.json']);
+    expect(result.exitCode).toBe(1);
+    expect(result.errors[0]).toMatch(/^Import failed: /);
+    expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'hi' }, { alias: 'hola' }]);
+  });
+});
+
+describe('deleteUserTokens script', () => {
+  it('deletes the bot tokens and the broadcaster tokens', async () => {
+    const tokens = await import('../../../src/db/tokensdb');
+    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' });
+    await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
+    vi.stubEnv('BROADCAST_USERNAME', '');
+    const result = await runScript('deleteUserTokens', ['@Streamer']);
+    expect(result).toMatchObject({ exitCode: undefined, closed: true });
+    expect(process.env.BROADCAST_USERNAME).toBe('streamer');
+  });
+
+  it('leaves the database empty of tokens', async () => {
+    const tokens = await import('../../../src/db/tokensdb');
+    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' });
+    await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
+    await runScript('deleteUserTokens', ['streamer']);
+    expect(await query('SELECT * FROM bot_tokens')).toEqual([]);
+    expect(await query('SELECT * FROM oauth_tokens')).toEqual([]);
+  });
+
+  it('requires a username, and still closes the database', async () => {
+    const result = await runScript('deleteUserTokens', []);
+    expect(result).toMatchObject({
+      exitCode: 1,
+      closed: true,
+      errors: ['Failed to delete Twitch tokens: Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.'],
+    });
+  });
+});
+
+describe('dataTransferScript helpers', () => {
+  it('resolves paths against INIT_CWD, or the current directory without it', async () => {
+    const { resolveUserPath } = await import('../../../src/scripts/dataTransferScript');
+    expect(resolveUserPath('a.json')).toBe(path.join(temporaryDirectory, 'a.json'));
+    vi.stubEnv('INIT_CWD', '');
+    expect(resolveUserPath('a.json')).toBe(path.resolve(process.cwd(), 'a.json'));
+  });
+
+  it('rejects when the database cannot be closed', async () => {
+    const { closeDatabase } = await import('../../../src/scripts/dataTransferScript');
+    const db = { close: (callback: (error: Error | null) => void) => callback(new Error('busy')) };
+    await expect(closeDatabase(db as never)).rejects.toThrow('busy');
+  });
+});

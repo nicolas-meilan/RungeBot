@@ -53,14 +53,17 @@ import { sanitizeChatMessageText } from '../utils/chatMessage';
 
 const BROADCAST_USERNAME = process.env.BROADCAST_USERNAME || '';
 
-const parseCommandPermission = (value?: string): UserRole => {
-  const permission = (value || 'BASIC')
+const findCommandPermission = (value?: string): UserRole | undefined => parseCommandPermissionRole(
+  (value || 'BASIC')
     .trim()
     .replace(/^(?:permission|role)\s*[:=]\s*/i, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase();
-  const role = parseCommandPermissionRole(permission);
+    .toUpperCase(),
+);
+
+const parseCommandPermission = (value?: string): UserRole => {
+  const role = findCommandPermission(value);
   if (!role) {
     throw new ChatCommandError('Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER.');
   }
@@ -71,12 +74,7 @@ const isCommandOption = (value: string): boolean => {
   if (!value.trim()) return false;
   if (/^subcommand(?:\s*[:=]\s*(?:true|false))?$/i.test(value)) return true;
   if (/^(?:permission|role)\s*[:=]/i.test(value)) return true;
-  try {
-    parseCommandPermission(value);
-    return true;
-  } catch {
-    return false;
-  }
+  return findCommandPermission(value) !== undefined;
 };
 
 const splitTrailingCommandOptions = (value: string): { response: string; options: string[] } => {
@@ -183,14 +181,13 @@ const parseAddCommand = (value: string): {
       continue;
     }
 
-    try {
-      const parsedPermission = parseCommandPermission(option);
-      if (permission) throw new ChatCommandError('The permission is repeated.');
-      permission = parsedPermission;
-    } catch (error) {
-      if (error instanceof ChatCommandError && /duplicado/.test(error.message)) throw error;
+    const bareRole = findCommandPermission(option);
+    if (!bareRole) {
       descriptionParts.push(option);
+      continue;
     }
+    if (permission) throw new ChatCommandError('The permission is repeated.');
+    permission = bareRole;
   }
 
   const description = sanitizeChatMessageText(descriptionParts.join(' / '))
@@ -472,11 +469,6 @@ const addCommand: BuiltinCommandHandler = async ({ chat, value }) => {
     chat.say(BROADCAST_USERNAME, `Command added: ${command.aliases.map((alias) => `!${alias}`).join(' ')}`);
   } catch (error) {
     if (error instanceof ChatCommandError) {
-      chat.say(BROADCAST_USERNAME, error.message);
-      return;
-    }
-
-    if (error instanceof Error && /endpoint/i.test(error.message)) {
       chat.say(BROADCAST_USERNAME, error.message);
       return;
     }
