@@ -4,7 +4,8 @@ import { BASE_AUTH_URL } from '../../configuration/constants';
 import { openBrowser } from '../../utils/system';
 import { loadTokens, saveTokens, type Tokens, type TwitchIdentity } from '../../db/tokensdb';
 import logger from '../../utils/logger';
-import { getBroadcasterAccount, getBotAccount, setBotAccount, setBroadcasterAccount } from './accounts';
+import { getUserByUsername } from '../../db/users';
+import { getChannelBot } from '../../db/channels';
 import { getBroadcasterUsername } from '../../config/activeChannel';
 import { getAppConfig } from '../../config/appConfig';
 
@@ -101,20 +102,12 @@ const validateAccessToken = async (accessToken: string): Promise<TwitchIdentity 
   }
 };
 
-/** Stores the tokens with the account they belong to, and keeps that account for the running bot. */
+/** Stores the tokens with the account they belong to. */
 const storeTokens = async (type: LoginType, tokens: Tokens, identity: TwitchIdentity): Promise<void> => {
-  const account = { twitchId: identity.user_id, twitchUsername: identity.login };
-  if (type === LoginType.BotUser) {
-    await saveTokens(type, tokens, identity);
-    setBotAccount(account);
-    return;
-  }
-
-  if (identity.login !== type.toLowerCase()) {
+  if (type !== LoginType.BotUser && identity.login !== type.toLowerCase()) {
     throw new Error(`The authorized Twitch account "${identity.login}" does not match "${type}".`);
   }
   await saveTokens(type, tokens, identity);
-  setBroadcasterAccount(account);
 };
 
 const saveValidatedTokens = async (type: LoginType, tokens: Tokens): Promise<TwitchIdentity> => {
@@ -202,13 +195,13 @@ export const initializeBroadcastSession = async (): Promise<void> => {
   const broadcaster = getBroadcasterUsername();
   if (!broadcaster) throw new Error('Pass the Twitch username to the start command.');
   await getBroadcastTokens();
-  if (!getBroadcasterAccount()) {
+  if (!await getUserByUsername(broadcaster)) {
     throw new Error(`Could not resolve the Twitch account ID for "${broadcaster}".`);
   }
 };
 
-/** Loads (or asks to log in) the bot account, storing its Twitch ID and username. */
+/** Loads (or asks to log in) the bot account and assigns it to the broadcaster's channel. */
 export const initializeBotSession = async (): Promise<void> => {
   await getBotTokens();
-  if (!getBotAccount()) throw new Error('Could not resolve the Twitch account of the bot.');
+  if (!await getChannelBot(getBroadcasterUsername())) throw new Error('Could not resolve the Twitch account of the bot.');
 };

@@ -1,6 +1,9 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly, OWNER_ID, seedTwitchAccounts } from '../../helpers/app';
+import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts } from '../../helpers/app';
+
+// The channel whose accounts and user variables fill the request variables.
+const channel = createTestChannel();
 import { useMockNetwork } from '../../helpers/network';
 
 vi.mock('../../../src/services/twitch/auth', () => ({
@@ -34,7 +37,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/items/{id}?by={TWITCH_BROADCASTER_ID} GET response="{ENDPOINT_RESPONSE.name} ({ENDPOINT_RESPONSE.stats.power}) para {USER.username}")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, 'a b&c', { runtimeContext: { USER: { username: 'ana' } } }))
+    await expect(executor.executeChatCommandDefinition(definition, 'a b&c', { runtimeContext: { USER: { username: 'ana' } }, channel }))
       .resolves.toBe('Espada (9) para ana');
     expect(seen).toEqual(['https://api.example.com/items/a%20b%26c?by=1001']);
   });
@@ -49,7 +52,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/me GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id={TWITCH_APP_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, '')).resolves.toBe('ok');
+    await expect(executor.executeChatCommandDefinition(definition, '', { channel })).resolves.toBe('ok');
     expect(headers?.get('authorization')).toBe('Bearer user-token');
     expect(headers?.get('client-id')).toBe('test-client-id');
     expect(headers?.get('x-api-key')).toBe('secret-api-key');
@@ -67,7 +70,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/echo GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, X-Api-Key={API_KEY}} response="{ENDPOINT_RESPONSE.echo} [{ENDPOINT_RESPONSE.access_token}] {ENDPOINT_RESPONSE.nested.visible}")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, '', { observeResult }))
+    await expect(executor.executeChatCommandDefinition(definition, '', { observeResult, channel }))
       .resolves.toBe('your token is [redacted] and key [redacted] [] yes');
     expect(observeResult).toHaveBeenCalledWith({
       response: { echo: 'your token is [redacted] and key [redacted]', nested: { visible: 'yes' } },
@@ -78,7 +81,7 @@ describe('GET requests', () => {
     const definition = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/me GET headers={X-Key={UNSET_KEY}} response="ok")',
     );
-    await expect(executor.executeChatCommandDefinition(definition, ''))
+    await expect(executor.executeChatCommandDefinition(definition, '', { channel }))
       .rejects.toThrow('Variable {UNSET_KEY} is not set.');
   });
 });

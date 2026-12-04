@@ -9,6 +9,7 @@ import {
   resolveChatCommandVariables,
 } from './chatCommandVariables';
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
+import { ChannelContext } from '../domain/channel';
 
 const COMMAND_DELIMITER = '/';
 
@@ -647,13 +648,16 @@ export const parseChatCommandArguments = (
   return parseArgumentInput(input, positional[0], positional, definition.argumentSeparator);
 };
 
-const resolveRequestVariables = async (request: ChatCommandRequest): Promise<Record<string, string>> => {
+const resolveRequestVariables = async (
+  request: ChatCommandRequest,
+  channel: ChannelContext | undefined,
+): Promise<Record<string, string>> => {
   const serializedRequest = JSON.stringify({
     url: request.url,
     headers: request.headers,
     body: request.body,
   });
-  return resolveChatCommandVariables(findChatCommandVariableReferences(serializedRequest));
+  return resolveChatCommandVariables(findChatCommandVariableReferences(serializedRequest), channel);
 };
 
 export const getChatCommandBodyDefaultValues = (
@@ -1701,6 +1705,8 @@ export type ChatCommandExecutionOptions = {
   runtimeContext?: Record<string, unknown>;
   resolveDefaultBodyValues?: (lookupValue: string) => Promise<ChatCommandArguments | undefined>;
   resolveTemplateCommand?: TemplateCommandResolver;
+  /** The channel that runs the command: its accounts and user variables fill the request variables. */
+  channel?: ChannelContext;
 };
 
 /**
@@ -1719,6 +1725,7 @@ export const executeChatCommandDefinition = async (
     runtimeContext = {},
     resolveDefaultBodyValues,
     resolveTemplateCommand,
+    channel,
   }: ChatCommandExecutionOptions = {},
 ): Promise<string> => {
   validateChatCommandDefinition(definition);
@@ -1754,7 +1761,7 @@ export const executeChatCommandDefinition = async (
     }
   }
 
-  const credentials = await resolveRequestVariables(request);
+  const credentials = await resolveRequestVariables(request, channel);
   const requestContext = {
     ...runtimeContext,
     ...credentials,

@@ -1,8 +1,8 @@
 import logger from './utils/logger';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
-import { getBroadcasterUsername } from './config/activeChannel';
 import { ChatPort, ChatUser } from './domain/chat';
+import { ChannelContext } from './domain/channel';
 
 import {
   ACTION_NOT_ALLOWED,
@@ -20,7 +20,6 @@ import {
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
   getChatCommand,
   getChatCommandDefaultValues,
-  getConfiguredChatCommandOwnerTwitchId,
 } from './db/chatCommands';
 import {
   ChatCommandArguments,
@@ -35,7 +34,6 @@ import {
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
 import { sendEventCommandExecuted } from './services/botEvents';
-import Stream from './Stream';
 import { getChatListTemplateData } from './db/chatLists';
 import {
   CHAT_COMMAND_DATA_KEY,
@@ -48,7 +46,7 @@ import { getBuiltinCommandRequiredRole } from './db/channelSettings';
 
 export type ExecuteCommandParams = {
   chat: ChatPort;
-  channel: string;
+  channel: ChannelContext;
   user: ChatUser;
   command: string;
   value: string;
@@ -67,17 +65,17 @@ type CommandExecutionMetadata = {
   argumentsDepth?: number;
 };
 
-export const getCommandRequiredRole = (command: string): UserRole | undefined => {
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
+export const getCommandRequiredRole = (command: string, channel: ChannelContext): UserRole | undefined => {
+  const ownerId = channel.broadcaster.twitchId;
   const builtinRole = getBuiltinCommandRequiredRole(ownerId, command);
   if (builtinRole) return builtinRole;
-  const chatCommand = getChatCommand(ownerId, command);
+  const chatCommand = getChatCommand(channel.broadcaster.twitchId, command);
   if (chatCommand) return chatCommand.requiredRole;
   return undefined;
 };
 
-const getRequiredBuiltinRole = (command: string): UserRole => {
-  const requiredRole = getBuiltinCommandRequiredRole(getConfiguredChatCommandOwnerTwitchId(), command);
+const getRequiredBuiltinRole = (command: string, channel: ChannelContext): UserRole => {
+  const requiredRole = getBuiltinCommandRequiredRole(channel.broadcaster.twitchId, command);
   if (!requiredRole) throw new Error(`Built-in command "${command}" has no configured permission role.`);
   return requiredRole;
 };
@@ -119,7 +117,7 @@ type DefinitionExecution = {
   requiredRole: UserRole;
   commandPath: number[];
   user: ChatUser;
-  ownerId: string;
+  channel: ChannelContext;
   executionMetadata?: CommandExecutionMetadata;
   runtimeContext: Record<string, unknown>;
   // Stored commands can have default values; event actions cannot.
@@ -134,7 +132,7 @@ const executeDefinition = async ({
   requiredRole,
   commandPath,
   user,
-  ownerId,
+  channel,
   executionMetadata,
   runtimeContext,
   commandId,
@@ -181,12 +179,12 @@ const executeDefinition = async ({
   try {
     return await executeChatCommandDefinition(definition, argumentsByName, {
       resolveCommandReference: async (alias, referencedArguments, forwardAllArguments) => {
-        const referencedCommand = getChatCommand(ownerId, alias);
+        const referencedCommand = getChatCommand(channel.broadcaster.twitchId, alias);
         if (!referencedCommand) throw new Error(`Request body references an unknown command "${alias}".`);
         if (!areCommandRolesCompatible(requiredRole, referencedCommand.requiredRole)) {
           throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
         }
-        if (!userHasAccess(user, referencedCommand.requiredRole)) {
+        if (!userHasAccess(user, referencedCommand.requiredRole, channel)) {
           throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
         }
         const childArgumentNames = new Set(getChatCommandArgumentNames(referencedCommand.definition));
@@ -200,7 +198,7 @@ const executeDefinition = async ({
           referencedCommand,
           childArguments,
           user,
-          ownerId,
+          channel,
           commandPath,
           undefined,
           runtimeContext,
@@ -224,10 +222,11 @@ const executeDefinition = async ({
         requiredRole,
         commandPath,
         user,
-        ownerId,
+        channel,
         definition.request ? undefined : executionMetadata,
         runtimeContext,
       ),
+      channel,
     });
   } catch (error) {
     if (metadata && metadata.endpointError === undefined) {
@@ -244,7 +243,7 @@ const executeStoredChatCommand = async (
   chatCommand: ChatCommand,
   argumentInput: string | ChatCommandArguments,
   user: ChatUser,
-  ownerId: string,
+  channel: ChannelContext,
   commandPath: number[] = [],
   executionMetadata?: CommandExecutionMetadata,
   runtimeContext: Record<string, unknown> = {},
@@ -253,10 +252,10 @@ const executeStoredChatCommand = async (
     runtimeContext = { ...runtimeContext, TIMESTAMP: Date.now() };
   }
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'BROADCASTER')) {
-    runtimeContext = { ...runtimeContext, BROADCASTER: getBroadcasterUsername() };
+    runtimeContext = { ...runtimeContext, BROADCASTER: channel.broadcaster.twitchUsername };
   }
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
-    runtimeContext = { ...runtimeContext, LIST: await getChatListTemplateData(ownerId) };
+    runtimeContext = { ...runtimeContext, LIST: await getChatListTemplateData(channel.broadcaster.twitchId) };
   }
   if (commandPath.includes(chatCommand.id)) {
     throw new Error('Stored chat command contains a subcommand cycle.');
@@ -271,7 +270,7 @@ const executeStoredChatCommand = async (
     requiredRole: chatCommand.requiredRole,
     commandPath: [...commandPath, chatCommand.id],
     user,
-    ownerId,
+    channel,
     executionMetadata,
     runtimeContext,
     commandId: chatCommand.id,
@@ -284,7 +283,7 @@ const createTemplateCommandResolver = (
   parentRole: UserRole,
   commandPath: number[],
   user: ChatUser,
-  ownerId: string,
+  channel: ChannelContext,
   executionMetadata: CommandExecutionMetadata | undefined,
   runtimeContext: Record<string, unknown>,
 ): TemplateCommandResolver => async (alias, rawArguments, renderValue, options) => {
@@ -314,18 +313,18 @@ const createTemplateCommandResolver = (
   if (isBuiltinCommand(normalizedAlias)) {
     // Channel options are only changed by the broadcaster in the chat.
     if (isChannelSettingsCommand(normalizedAlias)) throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
-    const response = await runTemplateBuiltinCommand(chat, normalizedAlias, argumentsText, user);
-    await refreshListTemplateData(ownerId, runtimeContext);
+    const response = await runTemplateBuiltinCommand(chat, channel, normalizedAlias, argumentsText, user);
+    await refreshListTemplateData(channel, runtimeContext);
     await notifyNestedCommand(response);
     return response;
   }
 
-  const nestedCommand = getChatCommand(ownerId, normalizedAlias);
+  const nestedCommand = getChatCommand(channel.broadcaster.twitchId, normalizedAlias);
   if (!nestedCommand) throw new Error(`Unknown stored command reference "${normalizedAlias}".`);
   if (!areCommandRolesCompatible(parentRole, nestedCommand.requiredRole)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
   }
-  if (!userHasAccess(user, nestedCommand.requiredRole)) {
+  if (!userHasAccess(user, nestedCommand.requiredRole, channel)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
   }
   const response = await executeStoredChatCommand(
@@ -333,7 +332,7 @@ const createTemplateCommandResolver = (
     nestedCommand,
     argumentsText,
     user,
-    ownerId,
+    channel,
     commandPath,
     eventMetadata ?? executionMetadata,
     runtimeContext,
@@ -346,10 +345,10 @@ const createTemplateCommandResolver = (
  * Keeps {LIST...} in sync after a list primitive runs inside a template. The LIST object is
  * mutated in place because rendering contexts are shallow copies that share this reference.
  */
-const refreshListTemplateData = async (ownerId: string, runtimeContext: Record<string, unknown>): Promise<void> => {
+const refreshListTemplateData = async (channel: ChannelContext, runtimeContext: Record<string, unknown>): Promise<void> => {
   const current = runtimeContext.LIST;
   if (!current || typeof current !== 'object') return;
-  const fresh = await getChatListTemplateData(ownerId);
+  const fresh = await getChatListTemplateData(channel.broadcaster.twitchId);
   const target = current as Record<string, unknown>;
   for (const name of Object.keys(target)) delete target[name];
   Object.assign(target, fresh);
@@ -364,6 +363,7 @@ const refreshListTemplateData = async (ownerId: string, runtimeContext: Record<s
  */
 const runTemplateBuiltinCommand = async (
   chat: ChatPort,
+  channel: ChannelContext,
   command: BuiltinCommand,
   value: string,
   user: ChatUser,
@@ -371,13 +371,13 @@ const runTemplateBuiltinCommand = async (
   const captured: string[] = [];
   let capturing = true;
   const capturingChat: ChatPort = {
-    say: async (channel, message) => {
-      if (!capturing) return chat.say(channel, message);
+    say: async (target, message) => {
+      if (!capturing) return chat.say(target, message);
       captured.push(message);
     },
   };
   try {
-    await runBuiltinCommand(command, { chat: capturingChat, value, user });
+    await runBuiltinCommand(command, { chat: capturingChat, channel, value, user });
   } finally {
     capturing = false;
   }
@@ -394,22 +394,21 @@ const executeCommandInternal = async (
 ): Promise<boolean> => {
   if (isBuiltinCommand(command)) {
     // Event and timer actions run as the broadcaster, so they pass this check.
-    if (!userHasAccess(user, getRequiredBuiltinRole(command))) {
-      chat.say(channel, ACTION_NOT_ALLOWED);
+    if (!userHasAccess(user, getRequiredBuiltinRole(command, channel), channel)) {
+      chat.say(channel.name, ACTION_NOT_ALLOWED);
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
       return false;
     }
-    await runBuiltinCommand(command, { chat, value, user });
+    await runBuiltinCommand(command, { chat, channel, value, user });
     return true;
   }
 
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
-  const chatCommand = getChatCommand(ownerId, command);
+  const chatCommand = getChatCommand(channel.broadcaster.twitchId, command);
   if (!chatCommand) return false;
   if (chatCommand.isSubcommand) return false;
 
-  if (!userHasAccess(user, chatCommand.requiredRole)) {
-    chat.say(channel, ACTION_NOT_ALLOWED);
+  if (!userHasAccess(user, chatCommand.requiredRole, channel)) {
+    chat.say(channel.name, ACTION_NOT_ALLOWED);
     return false;
   }
 
@@ -421,7 +420,7 @@ const executeCommandInternal = async (
       chatCommand,
       data ? {} : value,
       user,
-      ownerId,
+      channel,
       [],
       executionMetadata,
       {
@@ -432,10 +431,10 @@ const executeCommandInternal = async (
           isMod: user.isMod,
           isVip: user.isVip,
           isSub: user.isSubscriber,
-          isBroadcaster: getUserRole(user) === UserRole.BROADCASTER,
+          isBroadcaster: getUserRole(user, channel) === UserRole.BROADCASTER,
         },
         VALUE: sanitizeChatMessageText(value),
-        STREAM_IS_ONLINE: Stream.shared.isOnline,
+        STREAM_IS_ONLINE: channel.stream.isOnline,
         ...(data ? { [CHAT_COMMAND_DATA_KEY]: data } : {}),
       } satisfies TemplateRuntimeContext,
     );
@@ -443,7 +442,7 @@ const executeCommandInternal = async (
     const errorMessage = error instanceof Error ? error.message : 'Unknown endpoint error.';
     logger.error(`Failed to execute chat command "${command}": ${errorMessage}`);
     chat.say(
-      channel,
+      channel.name,
       error instanceof ChatCommandPermissionError || error instanceof InvalidCommandDataError
         ? error.message
         : 'Could not run the command.',
@@ -458,22 +457,21 @@ const executeCommandInternal = async (
   logger.info(`BOT: ${sanitizedResponse}`);
 
   for (const message of splitChatMessage(sanitizedResponse)) {
-    chat.say(channel, message);
+    chat.say(channel.name, message);
   }
   return true;
 };
 
 export const executeCommand = async (params: ExecuteCommandParams): Promise<string[]> => {
-  const { chat, command } = params;
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
-  const storedCommand = getChatCommand(ownerId, command);
+  const { chat, channel, command } = params;
+  const storedCommand = getChatCommand(channel.broadcaster.twitchId, command);
   if (!isBuiltinCommand(command) && !storedCommand) return [];
 
   const responses: string[] = [];
   const observedChat: ChatPort = {
-    say: (channel, message) => {
+    say: (target, message) => {
       responses.push(message);
-      return chat.say(channel, message);
+      return chat.say(target, message);
     },
   };
   const executionMetadata: CommandExecutionMetadata = {};
@@ -544,13 +542,13 @@ const getRequestTelemetry = async (
 
 export const sendEventActionResponse = (
   chat: ChatPort,
-  channel: string,
+  channel: ChannelContext,
   response: string,
 ): void => {
   const sanitizedResponse = sanitizeChatMessageText(response).replace(/@{2,}/g, '@');
   if (!sanitizedResponse.trim()) return;
   for (const message of splitChatMessage(sanitizedResponse)) {
-    chat.say(channel, message);
+    chat.say(channel.name, message);
   }
 };
 
@@ -579,7 +577,7 @@ const parseActionDefinition = (action: string): ChatCommandDefinition | undefine
 
 export const executeChatEventAction = async (params: {
   chat: ChatPort;
-  channel: string;
+  channel: ChannelContext;
   action: string;
   runtimeContext: Record<string, unknown>;
   sendResponse?: boolean;
@@ -589,7 +587,7 @@ export const executeChatEventAction = async (params: {
   };
   const action = params.action.trim();
   if (!action) return {};
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
+  const { channel } = params;
   const user = getEventCommandUser(params.runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
   const runtimeValue = typeof params.runtimeContext.VALUE === 'string'
@@ -611,12 +609,12 @@ export const executeChatEventAction = async (params: {
           UserRole.BROADCASTER,
           [],
           user,
-          ownerId,
+          channel,
           undefined,
           params.runtimeContext,
         ),
       );
-    const chatCommand = getChatCommand(ownerId, alias);
+    const chatCommand = getChatCommand(channel.broadcaster.twitchId, alias);
 
     if (chatCommand) {
       const response = await executeStoredChatCommand(
@@ -624,7 +622,7 @@ export const executeChatEventAction = async (params: {
         chatCommand,
         forwardsEventData ? {} : eventValue,
         user,
-        ownerId,
+        channel,
         [],
         executionMetadata,
         params.runtimeContext,
@@ -633,12 +631,12 @@ export const executeChatEventAction = async (params: {
       return { ...(await getRequestTelemetry(executionMetadata)), response };
     } else if (isBuiltinCommand(alias) && !isChannelSettingsCommand(alias)) {
       if (params.sendResponse === false) {
-        const response = await runTemplateBuiltinCommand(params.chat, alias, eventValue, user);
+        const response = await runTemplateBuiltinCommand(params.chat, channel, alias, eventValue, user);
         return { ...(await getRequestTelemetry(executionMetadata)), response };
       }
       await executeCommandInternal({
         chat: params.chat,
-        channel: params.channel,
+        channel,
         user,
         command: alias,
         value: eventValue,
@@ -656,7 +654,7 @@ export const executeChatEventAction = async (params: {
     requiredRole: UserRole.BROADCASTER,
     commandPath: [],
     user,
-    ownerId,
+    channel,
     executionMetadata,
     runtimeContext: params.runtimeContext,
     chat: params.chat,

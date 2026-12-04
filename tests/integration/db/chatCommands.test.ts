@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, bootSchemaOnly, execute, OWNER_ID, query } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
-import { setTestBroadcaster } from '../../setup/activeChannel';
 
 type ChatCommands = typeof import('../../../src/db/chatCommands');
 let commands: ChatCommands;
@@ -15,15 +14,9 @@ const add = (aliases: string[], response: string, options: { role?: UserRole; su
 );
 
 describe('runtime initialization', () => {
-  it('registers the configured broadcaster as the owner', async () => {
+  it('keeps the seeded broadcaster as the only owner', async () => {
     expect(await query('SELECT twitch_id, username FROM "user" WHERE id NOT IN (SELECT user_id FROM bot)'))
       .toEqual([{ twitch_id: OWNER_ID, username: 'streamer' }]);
-    expect(commands.getConfiguredChatCommandOwnerTwitchId()).toBe(OWNER_ID);
-  });
-
-  it('requires the stored account of the broadcaster passed to the start command', () => {
-    setTestBroadcaster('otherchannel');
-    expect(() => commands.getConfiguredChatCommandOwner()).toThrow('The broadcaster account is not registered.');
   });
 
   it('is shared: calling it again does not run it twice', async () => {

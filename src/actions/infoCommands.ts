@@ -1,4 +1,5 @@
 import { ChatPort } from '../domain/chat';
+import { ChannelContext } from '../domain/channel';
 import {
   getAdminCommands,
   getInfoCommands,
@@ -11,48 +12,46 @@ import { getChannelSettings } from '../db/channelSettings';
 import {
   getChatCommandAliases,
   getChatSubcommandAliases,
-  getConfiguredChatCommandOwnerTwitchId,
 } from '../db/chatCommands';
 import { COMMANDS_SEPARATOR, splitChatMessage } from '../utils/chatMessage';
 import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
-import { getBroadcasterUsername } from '../config/activeChannel';
 
-const sayCommandList = (chat: ChatPort, title: string, commands: string[]): void => {
+const sayCommandList = (chat: ChatPort, channel: ChannelContext, title: string, commands: string[]): void => {
   const list = [...commands].sort().join(COMMANDS_SEPARATOR);
   splitChatMessage(`${title}: ${COMMANDS_SEPARATOR.trimStart()}${list}`)
-    .forEach((part) => chat.say(getBroadcasterUsername(), part));
+    .forEach((part) => chat.say(channel.name, part));
 };
 
-const showHelp: BuiltinCommandHandler = ({ chat, value }) => {
-  chat.say(getBroadcasterUsername(), getCommandHelp(value?.trim() || ''));
+const showHelp: BuiltinCommandHandler = ({ chat, channel, value }) => {
+  chat.say(channel.name, getCommandHelp(value?.trim() || '', channel.broadcaster.twitchId));
 };
 
-const listCommands: BuiltinCommandHandler = ({ chat }) => {
-  sayCommandList(chat, 'Commands', [
-    ...getChatCommandAliases(getConfiguredChatCommandOwnerTwitchId(), UserRole.BASIC),
+const listCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  sayCommandList(chat, channel, 'Commands', [
+    ...getChatCommandAliases(channel.broadcaster.twitchId, UserRole.BASIC),
     ...getInfoCommands(),
   ]);
 };
 
-const listModCommands: BuiltinCommandHandler = ({ chat }) => {
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
-  sayCommandList(chat, 'Moderator commands', [
+const listModCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  const ownerId = channel.broadcaster.twitchId;
+  sayCommandList(chat, channel, 'Moderator commands', [
     ...getChatCommandAliases(ownerId, UserRole.MOD),
     ...(getChannelSettings(ownerId).allowModAdminCommands ? getModDelegableAdminCommands() : []),
   ]);
 };
 
-const listVipCommands: BuiltinCommandHandler = ({ chat }) => {
-  sayCommandList(chat, 'VIP commands', getChatCommandAliases(getConfiguredChatCommandOwnerTwitchId(), UserRole.VIP));
+const listVipCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  sayCommandList(chat, channel, 'VIP commands', getChatCommandAliases(channel.broadcaster.twitchId, UserRole.VIP));
 };
 
-const listSubcommands: BuiltinCommandHandler = ({ chat }) => {
-  sayCommandList(chat, 'Subcommands', getChatSubcommandAliases(getConfiguredChatCommandOwnerTwitchId()));
+const listSubcommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  sayCommandList(chat, channel, 'Subcommands', getChatSubcommandAliases(channel.broadcaster.twitchId));
 };
 
-const listAdminCommands: BuiltinCommandHandler = ({ chat }) => {
-  sayCommandList(chat, 'Admin commands', getAdminCommands());
+const listAdminCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  sayCommandList(chat, channel, 'Admin commands', getAdminCommands());
 };
 
 const INFO_COMMAND_HANDLERS: Record<InfoCommand, BuiltinCommandHandler> = {

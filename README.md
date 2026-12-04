@@ -1049,8 +1049,8 @@ scripts/
 src/
   start.ts                      Entry point: configuration, database, permissions, login, then startApplication()
   index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
-  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the broadcaster served (activeChannel.ts)
-  Stream.ts                     Stream online status
+  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the broadcaster whose login runs (activeChannel.ts)
+  domain/                       Core types without transport: chat, Twitch events, and the channel context
   bot.ts                        Chat connection and message handling
   commandDispatcher.ts          Runs built-in and stored commands
   actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
@@ -1059,11 +1059,12 @@ src/
     chatCommandVariables.ts     Built-in template variables and user-variable rules
   db/                           SQLite schema and data access, export/import, user variables
   services/
+    channelContext.ts           Loads the broadcaster and the bot of a channel from the database
     chatCommandExecutor.ts      Template language and endpoint requests
     chatTimers.ts               Timers
     chatListExpiration.ts       Daily check of list items that expired
     aiService/                  AI assistant
-    twitch/                     Twitch auth, chat, EventSub
+    twitch/                     Twitch auth, chat, EventSub, stream status
     obsViewsServer.ts           Serves the overlay page
     botEvents.ts                WebSocket that sends events to the overlay
   scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)

@@ -1,19 +1,18 @@
 import { UserRole } from '../../actions/userRoles';
 import { getCommandPermissionDescription } from '../../db/commandPermissions';
-import { getBotUsername } from '../twitch/accounts';
+import { ChannelContext } from '../../domain/channel';
 
 import {
   getCommandDefinitions,
   getCommandDescription,
 } from '../../configuration/commandDescriptions';
-import { getBroadcasterUsername } from '../../config/activeChannel';
 import { getAppConfig } from '../../config/appConfig';
 
 /** AI settings from the deploy configuration (AI_URL, AI_MODEL, AI_TIMEOUT_MS, AI_MEMORY_MESSAGES, AI_LOG_TOKEN_USAGE). */
 export const getAiConfig = () => getAppConfig().ai;
 
-/** The mention that sends a chat message to the AI: @ plus the bot's stored Twitch username. */
-export const getAiMention = (): string => `@${getBotUsername()}`;
+/** The mention that sends a chat message to the AI: @ plus the username of the channel's bot. */
+export const getAiMention = (channel: ChannelContext): string => `@${channel.bot.twitchUsername}`;
 
 export const AI_MAX_QUEUE_SIZE = 6;
 
@@ -40,19 +39,19 @@ export const getAiAccessDeniedMessage = (actionNotAllowed: string, role: UserRol
 
 export const getAiCommandCompletedMessage = (command: string): string => `Done, I ran ${command}.`;
 
-const getAiCommandsGuide = () => [...getCommandDefinitions().entries()]
+const getAiCommandsGuide = (channel: ChannelContext) => [...getCommandDefinitions(channel.broadcaster.twitchId).entries()]
   .sort(([firstCommand], [secondCommand]) => firstCommand.localeCompare(secondCommand))
   .map(([command, permission]) => {
-    const { description, usage } = getCommandDescription(command);
+    const { description, usage } = getCommandDescription(command, channel.broadcaster.twitchId);
     return `- (${command}): ${description}; usage: ${usage}; permission: ${permission}`;
   })
   .join('\n');
 
-const getAiIdentityPrompt = () => {
-  const broadcaster = getBroadcasterUsername();
+const getAiIdentityPrompt = (channel: ChannelContext) => {
+  const broadcaster = channel.broadcaster.twitchUsername;
   return [
     'IDENTITY AND PERSONALITY',
-    `You are ${getBotUsername()}, the bot assistant of ${broadcaster}'s Twitch channel.`,
+    `You are ${channel.bot.twitchUsername}, the bot assistant of ${broadcaster}'s Twitch channel.`,
     `${broadcaster} is the streamer/broadcaster and owner of the channel. You are not ${broadcaster}: never speak in first person as the streamer or attribute made-up experiences, opinions, or results to them.`,
     `When ${broadcaster} writes to you, it is the streamer talking to you directly; their messages can bring instructions, corrections, or confirmed information about the stream.`,
     'Always answer in Argentine Spanish with voseo: short, natural, direct, and friendly. Use humor, emojis, or slang only when they fit, without forcing or repeating them.',
@@ -66,7 +65,7 @@ const AI_DECISION_PROMPT = [
   `2. ${AI_DECISION_TYPES.CONVERSATION}: if no command does what was asked, reply conversationally in "answer" with "command": null.`,
 ].join('\n');
 
-const getAiCommandPrompt = () => [
+const getAiCommandPrompt = (channel: ChannelContext) => [
   `${AI_DECISION_TYPES.COMMAND}`,
   `Decide based only on the description and usage of each command in ${AVAILABLE_COMMANDS_LIST}.`,
   'The user does not need to write the command name: read the intent of the whole message, not single words. If they correct or rephrase an earlier request, use the most recent intent.',
@@ -75,7 +74,7 @@ const getAiCommandPrompt = () => [
   'Never make up commands or arguments. If a required argument is missing and the command has no default value, do not run it: ask for it in "answer" with "command": null.',
   'Moderation actions (ban, timeout, or similar) need an explicit request to run them now and an unambiguous target. A complaint, an insult, or an opinion such as "they deserve a ban" is not an order.',
   `${AVAILABLE_COMMANDS_LIST}`,
-  `${getAiCommandsGuide()}`,
+  `${getAiCommandsGuide(channel)}`,
   END_LINE,
 ].join('\n');
 
@@ -97,10 +96,10 @@ const AI_OUTPUT_FORMAT_PROMPT = [
   '"answer" must be plain text, without markdown (no bold, italics, or headings).',
 ].join('\n');
 
-export const getSystemPrompt = (): string => [
-  getAiIdentityPrompt(),
+export const getSystemPrompt = (channel: ChannelContext): string => [
+  getAiIdentityPrompt(channel),
   AI_DECISION_PROMPT,
-  getAiCommandPrompt(),
+  getAiCommandPrompt(channel),
   AI_CONVERSATION_PROMPT,
   AI_VERACITY_PROMPT,
   AI_OUTPUT_FORMAT_PROMPT,

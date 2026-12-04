@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, OWNER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID } from '../../helpers/app';
+import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import { toTwitchEvent } from '../../../src/services/twitch/eventSubMapper';
@@ -13,19 +14,17 @@ const network = useMockNetwork();
 
 type EventActions = typeof import('../../../src/actions/eventActions');
 type ChatEvents = typeof import('../../../src/db/chatEvents');
-type StreamModule = typeof import('../../../src/Stream');
 let executeTwitchEvent: EventActions['default'];
 let events: ChatEvents;
-let Stream: StreamModule['default'];
 let chat: FakeChat;
+let channel: ChannelContext;
 
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
   ({ default: executeTwitchEvent } = await import('../../../src/actions/eventActions'));
   events = await import('../../../src/db/chatEvents');
-  ({ default: Stream } = await import('../../../src/Stream'));
-  Stream.shared.isOnline = false;
   chat = createFakeChat();
+  channel = createTestChannel();
   await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['gracias'], { response: 'Gracias {DATA.user_name}!' }, '');
 });
 
@@ -34,7 +33,7 @@ const addEvent = (sourceType: 'eventsub' | 'powerup', key: string, action: strin
 );
 
 const runEvent = (subscriptionType: string, event?: unknown, messageId?: string) => (
-  executeTwitchEvent({ chat: chat.client, event: toTwitchEvent(subscriptionType, event, messageId) })
+  executeTwitchEvent({ chat: chat.client, channel, event: toTwitchEvent(subscriptionType, event, messageId) })
 );
 
 const lastNotification = () => botEvents.sendEventCommandExecuted.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
@@ -78,12 +77,12 @@ describe('Twitch events', () => {
 
   it('updates the stream state on online and offline events, even without an action', async () => {
     await runEvent('stream.online', {});
-    expect(Stream.shared.isOnline).toBe(true);
+    expect(channel.stream.isOnline).toBe(true);
     expect(lastNotification()).toMatchObject({ command: null, response: '', event: { key: 'onstreamonline', action: '' } });
 
     await addEvent('eventsub', 'onstreamoffline', 'Online: {STREAM_IS_ONLINE}');
     await runEvent('stream.offline');
-    expect(Stream.shared.isOnline).toBe(false);
+    expect(channel.stream.isOnline).toBe(false);
     expect(chat.messages()).toEqual(['Online: false']);
   });
 

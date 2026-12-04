@@ -2,17 +2,22 @@
 
 Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local** (más adelante empaquetado en **Electron** y distribuido a otros streamers) y en **remoto** (**AWS**), con una **API** y un **front** separados.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b, A2, A3 y A4** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A5**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b, A2, A3, A4 y A5** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A6**.
 
 ## Estado actual (04/12/2026)
 
-- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`. **A3 y A4 están en el working tree, sin commitear.**
+- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`; A3 y A4, en `8f07209`. **A5 está en el working tree, sin commitear.**
 - `database.db` (raíz) es la base que usa el bot y coincide con [src/db/schema.ts](../src/db/schema.ts). **No borrarla.** Último backup: `backup/database-20261204-155734.db`.
-- `yarn verify` en verde (747 tests).
+- `yarn verify` en verde (751 tests).
 - A3 y A4 dejaron:
   - [src/domain/](../src/domain/): `ChatUser`, `ChatMessage`, `ChatPort` y `TwitchEvent`. El core (acciones, dispatcher, permisos, IA, timers y listas) ya no importa tmi.js.
   - Bordes: [chatMapper.ts](../src/services/twitch/chatMapper.ts) (de los tags de tmi a `ChatUser`, con el canal sin `#`) y [eventSubMapper.ts](../src/services/twitch/eventSubMapper.ts) (de la notificación de EventSub a `TwitchEvent`). `TwitchChatService.chat` es un `ChatPort` que nunca rechaza; si el chat no está conectado, avisa con un warning.
   - Cambio de comportamiento: los founders con la suscripción activa ahora tienen el rol `SUBSCRIPTOR` (antes quedaban en `BASIC`).
+- A5 dejó:
+  - [src/domain/channel.ts](../src/domain/channel.ts): `ChannelContext` (`name`, `broadcaster`, `bot`, `stream.isOnline`). Lo arma [src/services/channelContext.ts](../src/services/channelContext.ts) desde la base, después de los logins, y `start.ts` lo pasa a `startApplication(channel)`.
+  - El core (dispatcher, acciones, eventos, timers, listas, IA, roles y variables de request) recibe el canal explícito. Se borraron `Stream.ts` (pasó a [streamStatus.ts](../src/services/twitch/streamStatus.ts)), la caché `accounts.ts` y `getConfiguredChatCommandOwner*`. La IA arma los comandos ejecutables por canal, en vez de usar un `Set` global.
+  - `activeChannel.ts` sigue existiendo, pero solo para el login (`auth.ts`, `tokensdb.ts`) y los scripts. Se elimina en A9.
+  - Los settings no se copian al contexto: se leen con `getChannelSettings(channel.broadcaster.twitchId)` hasta B2.
 
 ## Decisiones tomadas
 
@@ -33,7 +38,7 @@ Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local*
 
 ## Hallazgos para tener en cuenta
 
-- **Estado global**: quedan singletons (`Stream.shared`, `TwitchChatService.shared`), estado de módulo en `events.ts` y el holder `activeChannel.ts`. Se resuelven en A5 y A7.
+- **Estado global**: quedan el singleton `TwitchChatService.shared`, el estado de módulo en `events.ts`, `chatTimers.ts` y `chatListExpiration.ts` (se resuelven en A7) y el holder `activeChannel.ts` del login (se resuelve en A9).
 - **Efectos al importar**: [src/db/index.ts](../src/db/index.ts) abre (y crea) `./database.db` al importarse, incluso cuando la config es inválida y el bot no arranca. Se resuelve en A6, cuando los repos reciban la conexión inyectada.
 - **Settings del canal en el env**: `OBS_*`, `AI_*`, `VALORANT_*` y `BOT_EVENTS_*` siguen en `AppConfig` (secciones `overlay` y `ai`). Pasan a la base en B2.
 - **tmi.js**: el core solo usa `chat.say`, así que el `ChatPort` es chico.
@@ -49,11 +54,11 @@ Cada paso es un PR chico, con los tests en verde y el README actualizado. Antes 
 |---|---|---|
 | ~~A3~~ | Tipos de dominio (**hecho**) | `ChatMessage`, `ChatUser` y `TwitchEvent`. La traducción desde tmi y EventSub se hace en los bordes, y `tmi` desaparece de las acciones y del dispatcher. |
 | ~~A4~~ | `ChatPort` (**hecho**) | Reemplaza los `chat.say` directos. |
-| A5 | `ChannelContext` | Broadcaster, bot, settings y estado online del canal. Reemplaza `Stream.shared` y el holder [src/config/activeChannel.ts](../src/config/activeChannel.ts) (`getBroadcasterUsername`). |
+| ~~A5~~ | `ChannelContext` (**hecho**) | Broadcaster, bot y estado online del canal. Reemplaza `Stream.shared`, la caché de cuentas y el uso de `getBroadcasterUsername` en el core. |
 | A6 | Repos con interfaz | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). La conexión se abre al arrancar, no al importar `src/db/index.ts`. |
 | A7 | Runtime por canal | Un `ChannelRuntime` por canal (EventSub del broadcaster con su deduplicación y reintentos, timers, expiración de listas, conversación de IA) y un `ChatConnection` por bot que entra a N canales. |
 | A8 | `BotSupervisor` | Arranca todos los canales habilitados; `yarn start` deja de recibir un username. Apagado limpio con `SIGTERM`. |
-| A9 | Alta de canales | `yarn channel:add <broadcaster> [bot]` con el login actual parametrizado por canal. Si el bot es el mismo broadcaster, se piden los scopes combinados. |
+| A9 | Alta de canales | `yarn channel:add <broadcaster> [bot]` con el login actual parametrizado por canal (`auth.ts` y `tokensdb.ts` reciben el broadcaster y se borra [src/config/activeChannel.ts](../src/config/activeChannel.ts)). Si el bot es el mismo broadcaster, se piden los scopes combinados. |
 | A10 | WS de eventos multicanal | Lo descrito en "Decisiones tomadas". Al HTML solo le cambia la URL; el resto del overlay se revisa en B5. |
 
 ## Plan B: largo plazo

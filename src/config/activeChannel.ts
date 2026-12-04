@@ -1,8 +1,9 @@
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
 /**
- * The broadcaster this process serves, set once from the command line by start.ts or a script.
- * Temporary: A5 in docs/ROADMAP.md replaces it with a ChannelContext per channel.
+ * The broadcaster whose OAuth login this process runs, set once from the command line by start.ts or a script.
+ * Only the login flow (auth.ts, tokensdb.ts) and the CLI scripts read it; the core receives a ChannelContext.
+ * Temporary: A9 in docs/ROADMAP.md passes the broadcaster to the login explicitly and removes it.
  */
 let broadcasterUsername = '';
 

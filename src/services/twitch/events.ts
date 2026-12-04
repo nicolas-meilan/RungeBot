@@ -3,13 +3,13 @@ import axios from 'axios';
 
 import logger from '../../utils/logger';
 import { getBroadcastTokens } from './auth';
-import { getBroadcasterAccount } from './accounts';
 import { BASE_URL } from '../../configuration/constants';
 import executeTwitchEvent from '../../actions/eventActions';
 import TwitchChatService from './TwitchChatService';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
 import { getAppConfig } from '../../config/appConfig';
 import { TwitchEvent } from '../../domain/twitchEvent';
+import { ChannelContext } from '../../domain/channel';
 import { toTwitchEvent } from './eventSubMapper';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
@@ -56,10 +56,7 @@ const EVENT_SUB_SUBSCRIPTIONS: {
   version: '1',
 }];
 
-const getBroadcasterTwitchId = (): string => getBroadcasterAccount()?.twitchId || '';
-
-const deleteExistingSubscriptions = async (accessToken: string) => {
-  const broadcasterTwitchId = getBroadcasterTwitchId();
+const deleteExistingSubscriptions = async (accessToken: string, broadcasterTwitchId: string) => {
   try {
     const response = await axios.get(LIST_EVENT_SUBSCRIPTIONS_URL, {
       headers: {
@@ -99,8 +96,7 @@ const deleteExistingSubscriptions = async (accessToken: string) => {
   }
 };
 
-const registerEventSubSubscriptions = async (accessToken: string, sessionId: string) => {
-  const broadcasterTwitchId = getBroadcasterTwitchId();
+const registerEventSubSubscriptions = async (accessToken: string, sessionId: string, broadcasterTwitchId: string) => {
   const headers = {
     'Client-ID': getAppConfig().twitch.clientId,
     'Authorization': `Bearer ${accessToken}`,
@@ -134,19 +130,19 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
   }));
 };
 
-const connectToEvents = async () => {
+const connectToEvents = async (channel: ChannelContext) => {
   try {
     const runHandler = async (twitchEvent: TwitchEvent): Promise<void> => {
       if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchEvent.type]) return;
 
       logger.info(`Received Twitch event ${twitchEvent.type}.`);
-      await executeTwitchEvent({ chat: TwitchChatService.chat, event: twitchEvent });
+      await executeTwitchEvent({ chat: TwitchChatService.chat, channel, event: twitchEvent });
     };
 
     const token = await getBroadcastTokens({ avoidLogin: true });
     if (!token) return;
 
-    await deleteExistingSubscriptions(token.access_token);
+    await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);
     const ws = new WebSocket(WEB_SOCKET_URL);
 
     ws.on('open', () => {
@@ -164,7 +160,7 @@ const connectToEvents = async () => {
           const sessionId = data.payload.session.id;
           logger.info('Session ID received:', sessionId);
 
-          await registerEventSubSubscriptions(token.access_token, sessionId);
+          await registerEventSubSubscriptions(token.access_token, sessionId, channel.broadcaster.twitchId);
         }
 
         if (data.metadata?.message_type !== 'notification') return;
@@ -196,14 +192,14 @@ const connectToEvents = async () => {
     ws.on('close', async (code) => {
       if (code === 4004) logger.error('Token expired');
 
-      eventsReconnection();
+      eventsReconnection(channel);
     });
   } catch {
-    eventsReconnection();
+    eventsReconnection(channel);
   }
 };
 
-const eventsReconnection = () => {
+const eventsReconnection = (channel: ChannelContext) => {
   setTimeout(() => {
     if (reconnectionCurrentRetries >= RECONNECTION_RETRIES) {
       logger.error('Error connecting websocket');
@@ -211,7 +207,7 @@ const eventsReconnection = () => {
     }
 
     logger.info('Reconnecting websocket...');
-    connectToEvents();
+    connectToEvents(channel);
     reconnectionCurrentRetries += 1;
   }, RECONNECTION_TIME);
 };

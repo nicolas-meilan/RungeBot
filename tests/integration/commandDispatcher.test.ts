@@ -1,7 +1,8 @@
 import type { ChatUser } from '../../src/domain/chat';
+import type { ChannelContext } from '../../src/domain/channel';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, OWNER_ID, query } from '../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID, query } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
@@ -20,16 +21,18 @@ type ChatCommands = typeof import('../../src/db/chatCommands');
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
+let channel: ChannelContext;
 
 beforeEach(async () => {
   ({ chatCommands: commands } = await bootApp());
   dispatcher = await import('../../src/commandDispatcher');
   chat = createFakeChat();
+  channel = createTestChannel();
 });
 
 const send = (message: string, user: ChatUser = CHAT_USERS.viewer) => {
   const { command, value } = dispatcher.parseCommandMessage(message);
-  return dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user, command, value });
+  return dispatcher.executeCommand({ chat: chat.client, channel, user, command, value });
 };
 
 const addCommand = (
@@ -59,7 +62,7 @@ describe('stored commands', () => {
   it('answers with the rendered response and notifies the overlay', async () => {
     await addCommand(['saludo'], 'Hola {USER.displayName} ({USER.isSub}), dijiste: {VALUE}');
     await expect(send('!SALUDO que tal', CHAT_USERS.subscriber)).resolves.toEqual(['Hola Subby (true), dijiste: que tal']);
-    expect(chat.say).toHaveBeenCalledWith('#streamer', 'Hola Subby (true), dijiste: que tal');
+    expect(chat.say).toHaveBeenCalledWith('streamer', 'Hola Subby (true), dijiste: que tal');
     expect(notifications()).toEqual([{
       command: '!saludo',
       source: 'chat',
@@ -71,8 +74,7 @@ describe('stored commands', () => {
   it('exposes the broadcaster, the stream state, and a timestamp', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(1_234_567);
-    const { default: Stream } = await import('../../src/Stream');
-    Stream.shared.isOnline = true;
+    channel.stream.isOnline = true;
     await addCommand(['info'], '{BROADCASTER} {STREAM_IS_ONLINE} {TIMESTAMP} {USER.isBroadcaster}');
     await send('!info', CHAT_USERS.broadcaster);
     expect(chat.messages()).toEqual(['streamer true 1234567 true']);
@@ -275,16 +277,16 @@ describe('endpoint commands', () => {
 describe('getCommandRequiredRole', () => {
   it('returns the role of built-in and stored commands', async () => {
     await addCommand(['vipcmd'], 'x', { role: UserRole.VIP });
-    expect(dispatcher.getCommandRequiredRole('!help')).toBe(UserRole.BASIC);
-    expect(dispatcher.getCommandRequiredRole('!addcommand')).toBe(UserRole.BROADCASTER);
-    expect(dispatcher.getCommandRequiredRole('!vipcmd')).toBe(UserRole.VIP);
-    expect(dispatcher.getCommandRequiredRole('!nothing')).toBeUndefined();
+    expect(dispatcher.getCommandRequiredRole('!help', channel)).toBe(UserRole.BASIC);
+    expect(dispatcher.getCommandRequiredRole('!addcommand', channel)).toBe(UserRole.BROADCASTER);
+    expect(dispatcher.getCommandRequiredRole('!vipcmd', channel)).toBe(UserRole.VIP);
+    expect(dispatcher.getCommandRequiredRole('!nothing', channel)).toBeUndefined();
   });
 });
 
 describe('executeChatEventAction', () => {
   const runAction = (action: string, runtimeContext: Record<string, unknown> = {}, sendResponse?: boolean) => (
-    dispatcher.executeChatEventAction({ chat: chat.client, channel: 'streamer', action, runtimeContext, sendResponse })
+    dispatcher.executeChatEventAction({ chat: chat.client, channel, action, runtimeContext, sendResponse })
   );
 
   it('does nothing for an empty action', async () => {
@@ -342,8 +344,8 @@ describe('executeChatEventAction', () => {
 
 describe('sendEventActionResponse', () => {
   it('sanitizes, collapses repeated @, and skips empty responses', () => {
-    dispatcher.sendEventActionResponse(chat.client, 'streamer', '@@@ana\u0007 hola');
-    dispatcher.sendEventActionResponse(chat.client, 'streamer', ' \u0000 ');
+    dispatcher.sendEventActionResponse(chat.client, channel, '@@@ana\u0007 hola');
+    dispatcher.sendEventActionResponse(chat.client, channel, ' \u0000 ');
     expect(chat.messages()).toEqual(['@ana hola']);
   });
 });

@@ -18,7 +18,6 @@ import {
   validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
-import { getBroadcasterAccount, loadTwitchAccounts } from '../services/twitch/accounts';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 
 export const CHAT_COMMAND_DEFAULT_RESULT_FIELD = '$result';
@@ -66,15 +65,6 @@ let mutationQueue = Promise.resolve();
 const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
 
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
-
-/** The broadcaster that owns the chat commands, read from the stored account. */
-export const getConfiguredChatCommandOwner = () => {
-  const account = getBroadcasterAccount();
-  if (!account) {
-    throw new Error('The broadcaster account is not registered. Start the bot with yarn start <twitch-username> to log in.');
-  }
-  return { twitchId: account.twitchId, username: account.twitchUsername };
-};
 
 const cacheKey = (twitchId: string, alias: string): string => `${twitchId}:${alias}`;
 
@@ -153,11 +143,6 @@ const getUserId = async (twitchId: string): Promise<number> => {
   return rows[0].id;
 };
 
-const ensureConfiguredOwner = async (): Promise<void> => {
-  await loadTwitchAccounts();
-  getConfiguredChatCommandOwner();
-};
-
 export const sanitizeChatCommandDefaultText = (value: string): string => sanitizeChatMessageText(value)
   .replace(/\s+/g, ' ')
   .trim();
@@ -214,14 +199,6 @@ export const refreshChatCommandCache = async (): Promise<void> => {
 
 const initializeRuntime = async (): Promise<void> => {
   await initializeChatCommandPermissions();
-  await run('BEGIN IMMEDIATE');
-  try {
-    await ensureConfiguredOwner();
-    await run('COMMIT');
-  } catch (error) {
-    await run('ROLLBACK');
-    throw error;
-  }
   await refreshChatCommandCache();
   await refreshChannelSettings();
 };
@@ -631,4 +608,3 @@ export const removeChatCommand = (
   }
 });
 
-export const getConfiguredChatCommandOwnerTwitchId = (): string => getConfiguredChatCommandOwner().twitchId;

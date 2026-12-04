@@ -1,9 +1,8 @@
 import { ChatPort } from '../domain/chat';
-import Stream from '../Stream';
+import { ChannelContext } from '../domain/channel';
 import {
   getChatEvent,
 } from '../db/chatEvents';
-import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
 import {
   normalizeChatEventKey,
   POWER_UP_CLAIM_EVENT_KEY,
@@ -14,7 +13,6 @@ import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
-import { getBroadcasterUsername } from '../config/activeChannel';
 import { TwitchEvent } from '../domain/twitchEvent';
 
 type TwitchEventData = Record<string, unknown>;
@@ -70,14 +68,16 @@ const observeChat = (chat: ChatPort, responses: string[]): ChatPort => ({
 
 const executeTwitchEvent = async (params: {
   chat: ChatPort;
+  channel: ChannelContext;
   event: TwitchEvent;
 }): Promise<void> => {
+  const { channel } = params;
   const { type: source, messageId } = params.event;
   const event = asEventData(params.event.data);
   const username = sanitizeEventString(params.event.username);
   const message = sanitizeEventString(params.event.message);
-  if (source === 'stream.online') Stream.shared.isOnline = true;
-  if (source === 'stream.offline') Stream.shared.isOnline = false;
+  if (source === 'stream.online') channel.stream.isOnline = true;
+  if (source === 'stream.offline') channel.stream.isOnline = false;
 
   const isPowerUp = source === 'channel.channel_points_custom_reward_redemption.add';
   const rewardTitle = sanitizeEventString(params.event.rewardTitle);
@@ -87,7 +87,7 @@ const executeTwitchEvent = async (params: {
   if (!requestedEventKey) return;
 
   const sourceType = isPowerUp ? 'powerup' : 'eventsub';
-  const ownerId = getConfiguredChatCommandOwnerTwitchId();
+  const ownerId = channel.broadcaster.twitchId;
   let configuredEvent = await getChatEvent(ownerId, sourceType, requestedEventKey);
   if (isPowerUp && !configuredEvent?.action) {
     const genericPowerUpEvent = await getChatEvent(ownerId, 'eventsub', 'onpowerup');
@@ -106,8 +106,8 @@ const executeTwitchEvent = async (params: {
     [CHAT_COMMAND_DATA_KEY]: event,
     EVENT_NAME: requestedEventKey,
     EVENT_TYPE: source,
-    STREAM_IS_ONLINE: Stream.shared.isOnline,
-    BROADCASTER: getBroadcasterUsername(),
+    STREAM_IS_ONLINE: channel.stream.isOnline,
+    BROADCASTER: channel.broadcaster.twitchUsername,
     USER: {
       username,
       displayName: username,
@@ -123,7 +123,7 @@ const executeTwitchEvent = async (params: {
     try {
       await executeChatEventAction({
         chat,
-        channel: getBroadcasterUsername(),
+        channel,
         action: claimEvent.action,
         runtimeContext,
       });
@@ -137,7 +137,7 @@ const executeTwitchEvent = async (params: {
     if (action) {
       const result = await executeChatEventAction({
         chat,
-        channel: getBroadcasterUsername(),
+        channel,
         action,
         runtimeContext,
       });
@@ -149,7 +149,7 @@ const executeTwitchEvent = async (params: {
     const errorMessage = error instanceof Error ? error.message : 'Unknown event action error.';
     logger.error(`Failed to execute Twitch event "${requestedEventKey}": ${errorMessage}`);
     const publicError = 'Could not run the event action.';
-    chat.say(getBroadcasterUsername(), publicError);
+    chat.say(channel.name, publicError);
     endpointError = { message: publicError };
   }
 

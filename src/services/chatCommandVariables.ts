@@ -6,7 +6,7 @@ import {
 } from '../configuration/chatCommandVariables';
 import { getUserVariableValue } from '../db/userVariables';
 import { getAppConfig } from '../config/appConfig';
-import { getBotAccount, getBroadcasterAccount, type TwitchAccount } from './twitch/accounts';
+import { ChannelContext, TwitchAccount } from '../domain/channel';
 
 export const getChatCommandVariableDefinition = (
   name: string,
@@ -47,6 +47,7 @@ const readAccountField = (
 
 const resolveVariableValue = async (
   definition: RequestVariableDefinition,
+  channel: ChannelContext | undefined,
 ): Promise<string | undefined> => {
   switch (definition.source) {
   case 'appClientId':
@@ -56,22 +57,24 @@ const resolveVariableValue = async (
   case 'userAccessToken':
     return (await getBroadcastTokens({ avoidLogin: true }))?.access_token;
   case 'broadcasterAccount':
-    return readAccountField(getBroadcasterAccount(), definition);
+    return readAccountField(channel?.broadcaster, definition);
   case 'botAccount':
-    return readAccountField(getBotAccount(), definition);
+    return readAccountField(channel?.bot, definition);
   case 'userVariable':
-    return getUserVariableValue(getBroadcasterAccount()?.twitchId || '', definition.name);
+    return channel ? getUserVariableValue(channel.broadcaster.twitchId, definition.name) : undefined;
   }
 };
 
+/** Resolves request variables. Account and user variables need the channel that runs the command; without one they are unavailable. */
 export const resolveChatCommandVariables = async (
   names: Iterable<string>,
+  channel: ChannelContext | undefined,
 ): Promise<Record<string, string>> => {
   const values: Record<string, string> = {};
   for (const name of new Set(names)) {
     const definition = getChatCommandVariableDefinition(name);
     if (!definition) throw new Error(`Chat command variable "${name}" is not declared.`);
-    const value = await resolveVariableValue(definition);
+    const value = await resolveVariableValue(definition, channel);
     if (!value) {
       throw new Error(definition.source === 'userVariable'
         ? `Variable {${name}} is not set. Set it with: yarn variable:set <twitch-username> ${name} <value>.`

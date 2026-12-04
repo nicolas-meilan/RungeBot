@@ -1,7 +1,7 @@
 import { ChatPort, ChatUser } from '../../domain/chat';
+import { ChannelContext } from '../../domain/channel';
 
 import logger from '../../utils/logger';
-import { getBotUsername } from '../twitch/accounts';
 
 import {
   AI_CONTEXT_LIMIT_MESSAGE,
@@ -34,7 +34,6 @@ import {
 
 export type { AiCommand, AiResult } from './types';
 export {
-  AI_EXECUTABLE_COMMANDS,
   createMentionedChat,
   formatAiResponseForChat,
   sayAi,
@@ -43,11 +42,11 @@ export {
 const aiQueue = new ChannelQueue(AI_MAX_QUEUE_SIZE);
 
 const askAiInternal = async (
-  channel: string,
+  channel: ChannelContext,
   username: string,
   message: string,
 ): Promise<AiResult | undefined> => {
-  const question = cleanAiMention(message);
+  const question = cleanAiMention(message, channel);
   if (!question) return;
 
   try {
@@ -77,29 +76,29 @@ const askAiInternal = async (
 export const askAi = askAiInternal;
 
 export const askAiQueued = async (
-  channel: string,
+  channel: ChannelContext,
   username: string,
   message: string,
 ): Promise<AiResult | undefined> => {
   const queued = await aiQueue.run(
-    channel,
+    channel.name,
     () => askAiInternal(channel, username, message),
   );
   if (!queued.accepted) {
-    logger.info(`AI request discarded because queue is full: ${channel}`);
+    logger.info(`AI request discarded because queue is full: ${channel.name}`);
     return;
   }
 
   return queued.value;
 };
 
-export const isAiMention = (message: string): boolean => (
-  getBotUsername() !== '' && message.toLowerCase().includes(getAiMention().toLowerCase())
+export const isAiMention = (message: string, channel: ChannelContext): boolean => (
+  message.toLowerCase().includes(getAiMention(channel).toLowerCase())
 );
 
 export const handleAiMention = async (
   chat: ChatPort,
-  channel: string,
+  channel: ChannelContext,
   user: ChatUser,
   message: string,
 ): Promise<void> => {
@@ -112,7 +111,7 @@ export const handleAiMention = async (
   }
 
   if (result.command) {
-    await executeAiCommand(chat, createMentionedChat(chat, username), channel, user, username, result);
+    await executeAiCommand(chat, createMentionedChat(chat, channel, username), channel, user, username, result);
     return;
   }
 

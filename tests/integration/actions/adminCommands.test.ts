@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, execute, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, createTestChannel, execute, OWNER_ID, query } from '../../helpers/app';
+import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { UserRole } from '../../../src/actions/userRoles';
 
@@ -11,16 +12,18 @@ type ChatCommands = typeof import('../../../src/db/chatCommands');
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
+let channel: ChannelContext;
 
 beforeEach(async () => {
   ({ chatCommands: commands } = await bootApp());
   dispatcher = await import('../../../src/commandDispatcher');
   chat = createFakeChat();
+  channel = createTestChannel();
 });
 
 const admin = async (message: string): Promise<string[]> => {
   const { command, value } = dispatcher.parseCommandMessage(message);
-  return dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user: CHAT_USERS.broadcaster, command, value });
+  return dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.broadcaster, command, value });
 };
 
 const stored = (alias: string) => commands.getChatCommand(OWNER_ID, alias);
@@ -67,7 +70,7 @@ describe('!addcommand', () => {
     expect(stored('par')?.definition).toEqual({ response: '{a} vs {b} {c}', argumentSeparator: ' ', optionalArguments: ['c'] });
     chat.clear();
     const { command, value } = dispatcher.parseCommandMessage('!par uno dos');
-    await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user: CHAT_USERS.viewer, command, value });
+    await dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.viewer, command, value });
     expect(chat.messages()).toEqual(['uno vs dos']);
   });
 

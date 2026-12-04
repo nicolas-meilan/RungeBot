@@ -129,7 +129,7 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
-database.db
+database*.db
 
 aiExtraData
 # Database backups (yarn backup) and channel exports (yarn export)

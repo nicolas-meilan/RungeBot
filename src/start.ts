@@ -4,6 +4,7 @@ import { setBroadcasterUsername } from './config/activeChannel';
 import { initializeDatabase } from './db/schema';
 import { initializeChatCommandPermissions } from './db/chatCommands';
 import { initializeBroadcastSession, initializeBotSession } from './services/twitch/auth';
+import { loadChannelContext } from './services/channelContext';
 import { startApplication } from './index';
 
 const start = async (): Promise<void> => {
@@ -20,7 +21,7 @@ const start = async (): Promise<void> => {
   await initializeChatCommandPermissions();
   await initializeBroadcastSession();
   await initializeBotSession();
-  await startApplication();
+  await startApplication(await loadChannelContext(username));
 };
 
 start().catch((error: unknown) => {

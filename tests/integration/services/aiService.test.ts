@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, OWNER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_ID } from '../../helpers/app';
+import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import { UserRole } from '../../../src/actions/userRoles';
@@ -18,6 +19,7 @@ type Reply = string | { status: number; body?: unknown } | 'network-error' | 'sl
 
 let aiService: typeof import('../../../src/services/aiService/aiService');
 let chat: FakeChat;
+let channel: ChannelContext;
 let completions: Completion[];
 let modelRequests: number;
 
@@ -43,12 +45,13 @@ const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  mo
 
 const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
 
-const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(chat.client, '#streamer', user, message);
+const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(chat.client, channel, user, message);
 
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
   aiService = await import('../../../src/services/aiService/aiService');
   chat = createFakeChat();
+  channel = createTestChannel();
   completions = [];
   modelRequests = 0;
   vi.mocked(logger.info).mockClear();
@@ -61,8 +64,8 @@ beforeEach(async () => {
 
 describe('mentions', () => {
   it('detects mentions of the bot in any case', () => {
-    expect(aiService.isAiMention('hola @BOTTY que tal')).toBe(true);
-    expect(aiService.isAiMention('hola botty')).toBe(false);
+    expect(aiService.isAiMention('hola @BOTTY que tal', channel)).toBe(true);
+    expect(aiService.isAiMention('hola botty', channel)).toBe(false);
   });
 
   it('answers the user, asking the configured model with the system prompt and the question', async () => {
@@ -104,7 +107,7 @@ describe('mentions', () => {
       '[user: viewer] primera', '[user: botty] uno', '[user: vippy] segunda', '[user: botty] dos',
     ]);
 
-    await aiService.handleAiMention(chat.client, '#OtroCanal', CHAT_USERS.viewer, '@botty hola');
+    await aiService.handleAiMention(chat.client, createTestChannel({ name: 'otrocanal' }), CHAT_USERS.viewer, '@botty hola');
     expect(completions[3].messages).toHaveLength(2);
   });
 
@@ -219,7 +222,7 @@ describe('provider responses', () => {
       return HttpResponse.json({ choices: [{ message: { content: answer('ok') } }] });
     }));
     const pending = Array.from({ length: 7 }, (_, index) => mention(`@botty ${index}`));
-    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('AI request discarded because queue is full: #streamer'));
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('AI request discarded because queue is full: streamer'));
     blocker.resolve();
     await Promise.all(pending);
     expect(chat.messages().filter((message) => message === '@viewer, ok')).toHaveLength(6);

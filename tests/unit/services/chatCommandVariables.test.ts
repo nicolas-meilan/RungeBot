@@ -14,8 +14,9 @@ import {
   getChatCommandVariableDefinition,
   resolveChatCommandVariables,
 } from '../../../src/services/chatCommandVariables';
-import { setBotAccount, setBroadcasterAccount } from '../../../src/services/twitch/accounts';
-import { setTestBroadcaster } from '../../setup/activeChannel';
+import { createTestChannel } from '../../helpers/app';
+
+const channel = createTestChannel();
 
 describe('findChatCommandVariableReferences', () => {
   it('returns built-in request variables and uppercase user variables, in order', () => {
@@ -56,8 +57,6 @@ describe('resolveChatCommandVariables', () => {
     auth.getBotTokens.mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
     auth.getBroadcastTokens.mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
     userVariables.getUserVariableValue.mockResolvedValue('api-secret');
-    setBroadcasterAccount({ twitchId: '1001', twitchUsername: 'streamer' });
-    setBotAccount({ twitchId: '2002', twitchUsername: 'botty' });
   });
 
   it('resolves each source once, without starting a login', async () => {
@@ -71,7 +70,7 @@ describe('resolveChatCommandVariables', () => {
       'TWITCH_BOT_USERNAME',
       'API_KEY',
       'API_KEY',
-    ]);
+    ], channel);
     expect(values).toEqual({
       TWITCH_BOT_ACCESS_TOKEN: 'bot-token',
       TWITCH_USER_ACCESS_TOKEN: 'user-token',
@@ -89,27 +88,38 @@ describe('resolveChatCommandVariables', () => {
   });
 
   it('reads the app client ID from the configuration', async () => {
-    expect(await resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'])).toEqual({ TWITCH_APP_CLIENT_ID: 'test-client-id' });
+    expect(await resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'], channel)).toEqual({ TWITCH_APP_CLIENT_ID: 'test-client-id' });
   });
 
   it('fails when a name is not a request variable', async () => {
-    await expect(resolveChatCommandVariables(['lowercase'])).rejects.toThrow('Chat command variable "lowercase" is not declared.');
+    await expect(resolveChatCommandVariables(['lowercase'], channel)).rejects.toThrow('Chat command variable "lowercase" is not declared.');
   });
 
   it('explains how to set a missing user variable', async () => {
     userVariables.getUserVariableValue.mockResolvedValue(undefined);
-    await expect(resolveChatCommandVariables(['API_KEY']))
+    await expect(resolveChatCommandVariables(['API_KEY'], channel))
       .rejects.toThrow('Variable {API_KEY} is not set. Set it with: yarn variable:set <twitch-username> API_KEY <value>.');
   });
 
   it('fails when a built-in value is unavailable', async () => {
     auth.getBotTokens.mockResolvedValue(undefined);
-    await expect(resolveChatCommandVariables(['TWITCH_BOT_ACCESS_TOKEN']))
+    await expect(resolveChatCommandVariables(['TWITCH_BOT_ACCESS_TOKEN'], channel))
       .rejects.toThrow('Required chat command variable "{TWITCH_BOT_ACCESS_TOKEN}" is unavailable.');
   });
 
-  it('fails when the broadcaster account is not the one passed to the start command', async () => {
-    setTestBroadcaster('otherchannel');
-    await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID'])).rejects.toThrow(/unavailable/);
+  it('reads the accounts and user variables of the channel that runs the command', async () => {
+    const other = createTestChannel({
+      name: 'other',
+      broadcaster: { twitchId: '7007', twitchUsername: 'other' },
+      bot: { twitchId: '8008', twitchUsername: 'otherbot' },
+    });
+    await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID', 'TWITCH_BOT_USERNAME', 'API_KEY'], other))
+      .resolves.toEqual({ TWITCH_BROADCASTER_ID: '7007', TWITCH_BOT_USERNAME: 'otherbot', API_KEY: 'api-secret' });
+    expect(userVariables.getUserVariableValue).toHaveBeenLastCalledWith('7007', 'API_KEY');
+  });
+
+  it('leaves account variables unavailable without a channel', async () => {
+    await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID'], undefined)).rejects.toThrow(/unavailable/);
+    await expect(resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'], undefined)).resolves.toEqual({ TWITCH_APP_CLIENT_ID: 'test-client-id' });
   });
 });

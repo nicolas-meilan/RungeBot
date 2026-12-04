@@ -9,7 +9,6 @@ import {
   ChatCommand,
   getChatCommand,
   getChatCommands,
-  getConfiguredChatCommandOwnerTwitchId,
 } from '../db/chatCommands';
 import { UserRole } from '../actions/userRoles';
 import { getCommandPermissionDescription } from '../db/commandPermissions';
@@ -103,7 +102,8 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
 
 const getRoleDescription = (role: UserRole): string => getCommandPermissionDescription(role);
 
-export const getCommandDefinitions = (userId = getConfiguredChatCommandOwnerTwitchId()) => {
+/** Every command of a broadcaster's channel, stored and built-in, with the description of its permission. */
+export const getCommandDefinitions = (userId: string) => {
   const commands = new Map<string, string>();
   for (const command of getChatCommands(userId)) {
     addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(command.requiredRole));
@@ -151,7 +151,7 @@ const getStoredCommandArguments = ({ definition }: ChatCommand): string => {
 
 export const getCommandDescription = (
   command: string,
-  userId = getConfiguredChatCommandOwnerTwitchId(),
+  userId: string,
 ): CommandDescription => {
   const chatCommand = getChatCommand(userId, command);
   if (chatCommand) {
@@ -167,10 +167,9 @@ export const getCommandDescription = (
 
 export const getUsageMessage = (command: BuiltinCommand): string => `Usage: ${COMMAND_DESCRIPTIONS[command].usage}`;
 
-export const getCommandHelp = (command: string) => {
+export const getCommandHelp = (command: string, userId: string) => {
   const requestedCommand = command.trim() || INFO_COMMANDS.HELP;
   const normalizedCommand = requestedCommand.toLowerCase().startsWith('!') ? requestedCommand.toLowerCase() : `!${requestedCommand.toLowerCase()}`;
-  const userId = getConfiguredChatCommandOwnerTwitchId();
   const permission = getCommandDefinitions(userId).get(normalizedCommand);
   if (!permission) return `Unknown command ${normalizedCommand}. Use ${INFO_COMMANDS.HELP} !command to check a command.`;
 

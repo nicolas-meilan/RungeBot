@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '../../src/utils/logger';
 import { CHAT_USERS } from '../helpers/chat';
 import type { ChatMessage } from '../../src/domain/chat';
+import { createTestChannel } from '../helpers/app';
+
+const channel = createTestChannel();
 
 const calls = vi.hoisted(() => [] as string[]);
 
@@ -48,6 +51,7 @@ const app = vi.hoisted(() => ({
   startBotEventsServer: vi.fn(),
   startBot: vi.fn(),
   startApplication: vi.fn(),
+  loadChannelContext: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -61,9 +65,8 @@ beforeEach(() => {
 
 describe('bot', () => {
   const loadBot = async () => {
-    const { setBotAccount } = await import('../../src/services/twitch/accounts');
-    setBotAccount({ twitchId: '2002', twitchUsername: 'botty' });
-    return (await import('../../src/bot')).default;
+    const startBot = (await import('../../src/bot')).default;
+    return () => startBot(channel);
   };
 
   it('connects the chat, then starts the timers, the list expiration, and the Twitch events', async () => {
@@ -71,15 +74,16 @@ describe('bot', () => {
     await startBot();
     expect(calls).toEqual(['chat', 'timers', 'lists', 'events']);
     expect(chatService.initialize).toHaveBeenCalledWith('botty', 'streamer', expect.any(Function));
-    expect(timers.startChatTimers).toHaveBeenCalledWith(chatClient);
-    expect(lists.startChatListExpiration).toHaveBeenCalledWith(chatClient);
+    expect(timers.startChatTimers).toHaveBeenCalledWith(chatClient, channel);
+    expect(lists.startChatListExpiration).toHaveBeenCalledWith(chatClient, channel);
+    expect(events.connect).toHaveBeenCalledWith(channel);
   });
 
   it('sends trimmed chat messages to the command dispatcher', async () => {
     await (await loadBot())();
     await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '  !Saludo  hola  ', self: false });
     expect(dispatcher.executeCommand).toHaveBeenCalledWith({
-      chat: chatClient, channel: 'streamer', user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
+      chat: chatClient, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
     });
     expect(ai.handleAiMention).not.toHaveBeenCalled();
   });
@@ -87,7 +91,7 @@ describe('bot', () => {
   it('sends mentions of the bot to the AI, unless they are commands', async () => {
     await (await loadBot())();
     await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: ' hola @Botty ', self: false });
-    expect(ai.handleAiMention).toHaveBeenCalledWith(chatClient, 'streamer', CHAT_USERS.viewer, 'hola @Botty');
+    expect(ai.handleAiMention).toHaveBeenCalledWith(chatClient, channel, CHAT_USERS.viewer, 'hola @Botty');
     expect(dispatcher.executeCommand).not.toHaveBeenCalled();
 
     await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '!help @botty', self: false });
@@ -110,7 +114,7 @@ describe('index', () => {
     vi.doMock('../../src/bot', () => ({ default: app.startBot }));
     vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
     vi.doMock('../../src/services/botEvents', () => ({ startBotEventsServer: app.startBotEventsServer }));
-    vi.doMock('../../src/Stream', () => ({ default: { shared: { initialize: app.streamInitialize } } }));
+    vi.doMock('../../src/services/twitch/streamStatus', () => ({ initializeStreamStatus: app.streamInitialize }));
   });
 
   afterEach(() => {
@@ -118,7 +122,7 @@ describe('index', () => {
     vi.doUnmock('../../src/bot');
     vi.doUnmock('../../src/services/obsViewsServer');
     vi.doUnmock('../../src/services/botEvents');
-    vi.doUnmock('../../src/Stream');
+    vi.doUnmock('../../src/services/twitch/streamStatus');
     process.exitCode = undefined;
   });
 
@@ -131,7 +135,9 @@ describe('index', () => {
   it('starts the runtime, the stream state, the bot, the overlay events server, and the OBS views', async () => {
     app.startBot.mockResolvedValue(undefined);
     const { startApplication } = await import('../../src/index');
-    await startApplication();
+    await startApplication(channel);
+    expect(app.streamInitialize).toHaveBeenCalledWith(channel);
+    expect(app.startBot).toHaveBeenCalledWith(channel);
     expect(app.startBotEventsServer).toHaveBeenCalledOnce();
     expect(app.startObsViewsServer).toHaveBeenCalled();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])
@@ -144,7 +150,7 @@ describe('index', () => {
     const error = new Error('chat down');
     app.startBot.mockRejectedValue(error);
     const { startApplication } = await import('../../src/index');
-    await startApplication();
+    await startApplication(channel);
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Bot startup failed:', error));
     expect(app.startObsViewsServer).toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
@@ -154,7 +160,7 @@ describe('index', () => {
     const error = new Error('db down');
     app.initializeChatCommandRuntime.mockRejectedValue(error);
     const { startApplication } = await import('../../src/index');
-    await expect(startApplication()).rejects.toBe(error);
+    await expect(startApplication(channel)).rejects.toBe(error);
     expect(app.startBot).not.toHaveBeenCalled();
     expect(app.startBotEventsServer).not.toHaveBeenCalled();
     expect(app.startObsViewsServer).not.toHaveBeenCalled();
@@ -172,6 +178,8 @@ describe('start', () => {
       initializeBotSession: app.initializeBotSession,
     }));
     vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
+    vi.doMock('../../src/services/channelContext', () => ({ loadChannelContext: app.loadChannelContext }));
+    app.loadChannelContext.mockResolvedValue(channel);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -182,6 +190,7 @@ describe('start', () => {
     vi.doUnmock('../../src/db/chatCommands');
     vi.doUnmock('../../src/services/twitch/auth');
     vi.doUnmock('../../src/index');
+    vi.doUnmock('../../src/services/channelContext');
   });
 
   const runStart = async (username?: string) => {
@@ -192,6 +201,8 @@ describe('start', () => {
   it('sets the broadcaster from the command line and starts everything in order', async () => {
     await runStart('@StreamerX');
     await vi.waitFor(() => expect(app.startApplication).toHaveBeenCalled());
+    expect(app.loadChannelContext).toHaveBeenCalledWith('streamerx');
+    expect(app.startApplication).toHaveBeenCalledWith(channel);
     const { getBroadcasterUsername } = await import('../../src/config/activeChannel');
     expect(getBroadcasterUsername()).toBe('streamerx');
     expect(process.env.BROADCAST_USERNAME).toBeUndefined();
@@ -200,6 +211,7 @@ describe('start', () => {
       app.initializeChatCommandPermissions,
       app.initializeBroadcastSession,
       app.initializeBotSession,
+      app.loadChannelContext,
       app.startApplication,
     ]
       .map((mock) => mock.mock.invocationCallOrder[0]);

@@ -1,10 +1,9 @@
 import { ChatUser } from '../domain/chat';
+import { ChannelContext } from '../domain/channel';
 import {
   areCommandRolesCompatible,
   roleHasCommandAccess,
 } from '../db/commandPermissions';
-import { getBotUsername } from '../services/twitch/accounts';
-import { getBroadcasterUsername } from '../config/activeChannel';
 
 export const ACTION_NOT_ALLOWED = 'You are not allowed to do that';
 
@@ -17,13 +16,11 @@ export enum UserRole {
   BROADCASTER = 'BROADCASTER'
 }
 
-export const getUserRole = (user: ChatUser): UserRole => {
+/** The user's role in a channel: the channel's broadcaster and bot are recognized by username, everyone else by badges. */
+export const getUserRole = (user: ChatUser, channel: ChannelContext): UserRole => {
   const username = user.username.toLowerCase();
-  const broadcaster = getBroadcasterUsername();
-  if (broadcaster && username === broadcaster) return UserRole.BROADCASTER;
-
-  const botUsername = getBotUsername();
-  if (botUsername && username === botUsername) return UserRole.BOT;
+  if (username === channel.broadcaster.twitchUsername) return UserRole.BROADCASTER;
+  if (username === channel.bot.twitchUsername) return UserRole.BOT;
 
   if (user.isVip) return UserRole.VIP;
   if (user.isMod) return UserRole.MOD;
@@ -35,8 +32,8 @@ export const getUserRole = (user: ChatUser): UserRole => {
   return UserRole.BASIC;
 };
 
-export const userHasAccess = (user: ChatUser, roleToCompare: UserRole) => {
-  const userRole = getUserRole(user);
+export const userHasAccess = (user: ChatUser, roleToCompare: UserRole, channel: ChannelContext) => {
+  const userRole = getUserRole(user, channel);
 
   return roleHasCommandAccess(userRole, roleToCompare);
 };

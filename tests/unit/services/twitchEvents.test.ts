@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMockNetwork } from '../../helpers/network';
+import { createTestChannel } from '../../helpers/app';
 import logger from '../../../src/utils/logger';
 
 type FakeSocket = import('node:events').EventEmitter & { url: string; send: ReturnType<typeof vi.fn> };
@@ -32,6 +33,7 @@ let connectToEvents: typeof import('../../../src/services/twitch/events').defaul
 const registered: Record<string, unknown>[] = [];
 const deleted: string[] = [];
 let existingSubscriptions: Record<string, unknown>[] = [];
+const channel = createTestChannel();
 
 const socket = (index = -1) => sockets.at(index) as FakeSocket;
 
@@ -74,8 +76,6 @@ beforeEach(async () => {
     }),
   );
   ({ default: connectToEvents } = await import('../../../src/services/twitch/events'));
-  const { setBroadcasterAccount } = await import('../../../src/services/twitch/accounts');
-  setBroadcasterAccount({ twitchId: '1001', twitchUsername: 'streamer' });
 });
 
 afterEach(() => {
@@ -85,7 +85,7 @@ afterEach(() => {
 describe('Twitch EventSub connection', () => {
   it('does nothing without broadcaster tokens', async () => {
     auth.getBroadcastTokens.mockResolvedValue(undefined);
-    await connectToEvents();
+    await connectToEvents(channel);
     expect(auth.getBroadcastTokens).toHaveBeenCalledWith({ avoidLogin: true });
     expect(sockets).toHaveLength(0);
   });
@@ -98,7 +98,7 @@ describe('Twitch EventSub connection', () => {
       { id: 'd', type: 'channel.follow', condition: { broadcaster_user_id: '999' } },
       { id: 'e', type: 'channel.ban', condition: { broadcaster_user_id: '1001' } },
     ];
-    await connectToEvents();
+    await connectToEvents(channel);
     expect(deleted).toEqual(['a', 'b', 'c']);
     expect(logger.info).toHaveBeenCalledWith('Deleted subscription with ID: a');
     expect(socket().url).toBe('wss://eventsub.wss.twitch.tv/ws');
@@ -108,13 +108,13 @@ describe('Twitch EventSub connection', () => {
 
   it('keeps connecting when the old subscriptions cannot be listed', async () => {
     network.use(http.get(SUBSCRIPTIONS_URL, () => HttpResponse.json({}, { status: 500 })));
-    await connectToEvents();
+    await connectToEvents(channel);
     expect(logger.error).toHaveBeenCalledWith('Error deleting existing subscriptions');
     expect(sockets).toHaveLength(1);
   });
 
   it('registers every subscription with the session id when Twitch welcomes the socket', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     await receive({ metadata: { message_type: 'session_welcome' }, payload: { session: { id: 'session-1' } } });
     await vi.waitFor(() => expect(registered).toHaveLength(9));
     expect(registered.map(({ type, version }) => `${type as string}@${version as string}`).sort()).toEqual([
@@ -136,13 +136,13 @@ describe('Twitch EventSub connection', () => {
   });
 
   it('answers PING with PONG', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     await receive({ type: 'PING' });
     expect(socket().send).toHaveBeenCalledWith(JSON.stringify({ type: 'PONG' }));
   });
 
   it('runs known notifications once per message id', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'));
     await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'));
     await receive(notification('channel.follow', { user_name: 'Beto' }));
@@ -156,15 +156,15 @@ describe('Twitch EventSub connection', () => {
       data: { user_name: username },
     });
     expect(executeTwitchEvent.mock.calls).toEqual([
-      [{ chat: chatClient, event: follow('Ana', 'm1') }],
-      [{ chat: chatClient, event: follow('Beto') }],
-      [{ chat: chatClient, event: follow('Beto') }],
+      [{ chat: chatClient, channel, event: follow('Ana', 'm1') }],
+      [{ chat: chatClient, channel, event: follow('Beto') }],
+      [{ chat: chatClient, channel, event: follow('Beto') }],
     ]);
     expect(logger.info).toHaveBeenCalledWith('Received Twitch event channel.follow.');
   });
 
   it('forgets the oldest message ids after a thousand', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     for (let index = 0; index <= 1_000; index += 1) {
       socket().emit('message', Buffer.from(JSON.stringify(notification('channel.ban', {}, `id-${index}`))));
     }
@@ -174,7 +174,7 @@ describe('Twitch EventSub connection', () => {
   });
 
   it('ignores other message types and unknown subscriptions, and logs broken frames', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     await receive({ metadata: { message_type: 'session_keepalive' } });
     await receive(notification('channel.ban', {}));
     await receive('not json');
@@ -195,7 +195,7 @@ describe('reconnection', () => {
   });
 
   it('reconnects ten seconds after the socket closes, and logs expired tokens', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     socket().emit('close', 4004);
     expect(logger.error).toHaveBeenCalledWith('Token expired');
     await vi.advanceTimersByTimeAsync(9_999);
@@ -206,7 +206,7 @@ describe('reconnection', () => {
   });
 
   it('stops after three reconnections without messages, and counts again after a message', async () => {
-    await connectToEvents();
+    await connectToEvents(channel);
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       socket().emit('close', 1006);
       await vi.advanceTimersByTimeAsync(10_000);
@@ -225,7 +225,7 @@ describe('reconnection', () => {
 
   it('reconnects when the tokens cannot be loaded', async () => {
     auth.getBroadcastTokens.mockRejectedValueOnce(new Error('db'));
-    await connectToEvents();
+    await connectToEvents(channel);
     expect(sockets).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(10_000);
     await vi.waitFor(() => expect(sockets).toHaveLength(1));
