@@ -22,22 +22,12 @@ const createBaseTables = async (): Promise<void> => {
       twitch_username TEXT NOT NULL COLLATE NOCASE UNIQUE
     )
   `);
-  // The account the bot chats with, filled from its OAuth token. There is a single bot account.
+  // A bot is a user account that chats for one or more channels. Its tokens are in oauth_tokens, like any user.
   await run(`
-    CREATE TABLE IF NOT EXISTS bot_user (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      twitch_id TEXT NOT NULL UNIQUE,
-      username TEXT NOT NULL COLLATE NOCASE,
-      twitch_username TEXT NOT NULL COLLATE NOCASE
-    )
-  `);
-  await run(`
-    CREATE TABLE IF NOT EXISTS bot_tokens (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      access_token TEXT NOT NULL,
-      refresh_token TEXT NOT NULL,
-      iv_access_token TEXT NOT NULL,
-      iv_refresh_token TEXT NOT NULL
+    CREATE TABLE IF NOT EXISTS bot (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
     )
   `);
 };
@@ -114,14 +104,20 @@ const createChatCommandTables = async (): Promise<void> => {
   await run('CREATE INDEX IF NOT EXISTS idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
 };
 
+// One row per channel, created when the broadcaster logs in. bot_id stays NULL until the bot logs in.
+// Settings columns are NULL until the broadcaster changes them, and NULL means the default value.
 const createChannelSettingsTables = async (): Promise<void> => {
   await run(`
     CREATE TABLE IF NOT EXISTS chat_channel_settings (
       user_id INTEGER PRIMARY KEY,
-      allow_mod_admin_commands INTEGER NOT NULL DEFAULT 0 CHECK (allow_mod_admin_commands IN (0, 1)),
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+      bot_id INTEGER,
+      overlay_token TEXT NOT NULL UNIQUE,
+      allow_mod_admin_commands INTEGER CHECK (allow_mod_admin_commands IN (0, 1)),
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
+      FOREIGN KEY (bot_id) REFERENCES bot(id)
     )
   `);
+  await run('CREATE INDEX IF NOT EXISTS idx_chat_channel_settings_bot_id ON chat_channel_settings(bot_id)');
 };
 
 // Key-value variables each user defines for their commands. Values are encrypted with ENCRYPTION_KEY.
@@ -131,7 +127,6 @@ const createUserVariableTables = async (): Promise<void> => {
       user_id INTEGER NOT NULL,
       name TEXT NOT NULL CHECK (name = upper(name) AND length(name) BETWEEN 1 AND 64 AND name NOT GLOB '*[^A-Z0-9_]*'),
       value TEXT NOT NULL,
-      iv TEXT NOT NULL,
       PRIMARY KEY (user_id, name),
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
     )
@@ -198,8 +193,6 @@ const createApplicationTables = async (): Promise<void> => {
       user_id INTEGER PRIMARY KEY,
       access_token TEXT NOT NULL,
       refresh_token TEXT NOT NULL,
-      iv_access_token TEXT NOT NULL,
-      iv_refresh_token TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
     )
   `);

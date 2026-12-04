@@ -2,6 +2,7 @@ import db from './index';
 import { UserRole } from '../actions/userRoles';
 import { isAdminCommand, isChannelSettingsCommand } from '../configuration/builtinCommands';
 import { getBuiltinCommandRole } from './commandPermissions';
+import { createOverlayToken } from './channels';
 
 /** Per-broadcaster options changed from the chat. */
 export type ChannelSettings = {
@@ -12,7 +13,7 @@ export const DEFAULT_CHANNEL_SETTINGS: ChannelSettings = {
   allowModAdminCommands: false,
 };
 
-type SettingsRow = { twitch_id: string; allow_mod_admin_commands: number };
+type SettingsRow = { twitch_id: string; allow_mod_admin_commands: number | null };
 
 const settingsByTwitchId = new Map<string, ChannelSettings>();
 
@@ -33,7 +34,11 @@ export const refreshChannelSettings = async (): Promise<void> => {
   `);
   settingsByTwitchId.clear();
   for (const row of rows) {
-    settingsByTwitchId.set(row.twitch_id, { allowModAdminCommands: row.allow_mod_admin_commands === 1 });
+    settingsByTwitchId.set(row.twitch_id, {
+      allowModAdminCommands: row.allow_mod_admin_commands === null
+        ? DEFAULT_CHANNEL_SETTINGS.allowModAdminCommands
+        : row.allow_mod_admin_commands === 1,
+    });
   }
 };
 
@@ -43,10 +48,10 @@ export const getChannelSettings = (twitchId: string): ChannelSettings => (
 
 export const setAllowModAdminCommands = async (twitchId: string, allow: boolean): Promise<void> => {
   await run(`
-    INSERT INTO chat_channel_settings (user_id, allow_mod_admin_commands)
-    SELECT id, ? FROM "user" WHERE twitch_id = ?
+    INSERT INTO chat_channel_settings (user_id, allow_mod_admin_commands, overlay_token)
+    SELECT id, ?, ? FROM "user" WHERE twitch_id = ?
     ON CONFLICT(user_id) DO UPDATE SET allow_mod_admin_commands = excluded.allow_mod_admin_commands
-  `, [Number(allow), twitchId]);
+  `, [Number(allow), createOverlayToken(), twitchId]);
   settingsByTwitchId.set(twitchId, { ...getChannelSettings(twitchId), allowModAdminCommands: allow });
 };
 

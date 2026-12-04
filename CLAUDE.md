@@ -49,7 +49,7 @@ Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_
 
 ## Twitch identities
 
-- Broadcaster and bot Twitch IDs and usernames come from the database. They are written when a token is validated (`/oauth2/validate` returns `user_id` and `login`): the broadcaster goes in `"user"`, the bot in the single-row `bot_user` table. `BROADCAST_USERNAME` is the only identity env var, set at runtime from the CLI argument.
+- Broadcaster and bot Twitch IDs and usernames come from the database. They are written when a token is validated (`/oauth2/validate` returns `user_id` and `login`): both accounts go in `"user"`. The bot is also a row in `bot` (`user_id`), assigned to the broadcaster's channel in `chat_channel_settings.bot_id`. The broadcaster logs in first, the bot after, and the bot must be another account for now. Every token is in `oauth_tokens`. `BROADCAST_USERNAME` is the only identity env var, set at runtime from the CLI argument.
 - Synchronous code reads identities through [src/services/twitch/accounts.ts](src/services/twitch/accounts.ts) (`getBroadcasterAccount`, `getBotAccount`, `getBotUsername`). `auth.ts` fills that cache and `loadTwitchAccounts()` reloads it from the database. `getBroadcasterAccount()` returns `undefined` if the cached account is not the current `BROADCAST_USERNAME`.
 - `getConfiguredChatCommandOwnerTwitchId()` gives the owning broadcaster to the db and command code.
 - `"user"` has `username` plus `twitch_username` (same value for now; logins with other platforms are planned). The README ER diagram calls this table `USER_ACCOUNT`.
@@ -59,7 +59,8 @@ Startup ([src/start.ts](src/start.ts)): CLI username → `process.env.BROADCAST_
 - `initializeDatabase` runs `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` in one transaction. It only describes the current schema; the code never adapts existing data or old formats at runtime.
 - To change the schema of an existing `database.db`, write a one-off migration script outside the repo (in the scratchpad). Back up first to `exports/backup-<date>/` (gitignored). Rebuild tables with `PRAGMA foreign_keys=OFF` plus `legacy_alter_table=ON` (rename the old table, `CREATE` with the exact DDL, copy, drop), then check `foreign_key_check` and `integrity_check`. Verify by diffing `sqlite_master` against a fresh database created by `dist/db/schema.js`: it must be identical. To rehearse, copy `database.db` to the scratchpad and run from there (the db path is `./database.db`, relative to the cwd).
 - When the schema changes, update the README mermaid ER diagram and the `creates every table` test in [tests/integration/db/coreTables.test.ts](tests/integration/db/coreTables.test.ts).
-- Tokens and user variables are encrypted with `ENCRYPTION_KEY` ([src/utils/encryption.ts](src/utils/encryption.ts)).
+- Tokens and user variables are encrypted with `ENCRYPTION_KEY` ([src/utils/encryption.ts](src/utils/encryption.ts)): AES-256-GCM, one random IV per value, stored as `v1:<iv>:<tag>:<ciphertext>`.
+- Settings columns in `chat_channel_settings` are NULL until the broadcaster changes them, and NULL means the default. The row also holds `bot_id` and `overlay_token`, which exports do not include, so import never deletes it.
 
 ## Template request variables
 

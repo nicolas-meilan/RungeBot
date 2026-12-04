@@ -15,7 +15,8 @@ const add = (aliases: string[], response: string, options: { role?: UserRole; su
 
 describe('runtime initialization', () => {
   it('registers the configured broadcaster as the owner', async () => {
-    expect(await query('SELECT twitch_id, username FROM "user"')).toEqual([{ twitch_id: OWNER_ID, username: 'streamer' }]);
+    expect(await query('SELECT twitch_id, username FROM "user" WHERE id NOT IN (SELECT user_id FROM bot)'))
+      .toEqual([{ twitch_id: OWNER_ID, username: 'streamer' }]);
     expect(commands.getConfiguredChatCommandOwnerTwitchId()).toBe(OWNER_ID);
   });
 

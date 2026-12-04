@@ -20,9 +20,9 @@ const sendChatText = async () => {
     await initializeDatabase();
 
     const { getBotTokens } = await import('../services/twitch/auth');
-    const { getBotUser } = await import('../db/botUser');
+    const { getChannelBot } = await import('../db/channels');
     const tokens = await getBotTokens({ avoidLogin: true });
-    const botUsername = (await getBotUser())?.twitchUsername;
+    const botUsername = (await getChannelBot(username))?.twitchUsername;
     if (!tokens || !botUsername) {
       throw new Error('Bot credentials are unavailable. Authorize the bot before using chat-text.');
     }

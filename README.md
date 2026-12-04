@@ -109,7 +109,7 @@ Then type `!commands` in the channel's chat to check that the bot answers.
 
 All variables live in `.env` (template: [`.env.example`](.env.example)). Never commit `.env`.
 
-The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot_user` tables).
+The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
 
 #### Twitch and authentication
 
@@ -157,11 +157,11 @@ At startup the bot:
 
 1. Creates any missing database tables in `database.db` and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
 2. Authenticates **two accounts**, each with its own token:
-   - The **bot account**, which reads and writes in the chat, creates clips, and moderates.
    - The **broadcaster account** (the username you passed), which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
+   - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel when it logs in, and it must be a different Twitch account than the broadcaster.
 3. Connects to the chat, subscribes to Twitch events, starts the timers, and starts the overlay server.
 
-When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the bot account, then the broadcaster account. Tokens are stored encrypted and refreshed automatically, so this only happens once. Use `yarn deleteUserTokens <username>` to force a new login.
+When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the broadcaster account, then the bot account. Tokens are stored encrypted and refreshed automatically, so this only happens once. Use `yarn deleteUserTokens <username>` to force a new login.
 
 > The bot does not load any custom command on its own. Run `yarn import <username> data/seed.json` once (or import your own file) before the first start; otherwise only the [built-in commands](#built-in-commands) exist.
 
@@ -925,7 +925,8 @@ erDiagram
     user ||--o{ chat_list : owns
     chat_list ||--o{ chat_list_item : contains
     user ||--o| oauth_tokens : authenticates
-    bot_user ||--o| bot_tokens : authenticates
+    user ||--o| bot : chats_as
+    bot |o--o{ chat_channel_settings : chats_in
 
     user {
         int id PK
@@ -933,25 +934,14 @@ erDiagram
         string username UK "COLLATE NOCASE"
         string twitch_username UK "COLLATE NOCASE"
     }
-    bot_user {
-        int id PK "always 1"
-        string twitch_id UK
-        string username "COLLATE NOCASE"
-        string twitch_username "COLLATE NOCASE"
-    }
-    bot_tokens {
-        int id PK "always 1"
-        string access_token
-        string refresh_token
-        string iv_access_token
-        string iv_refresh_token
+    bot {
+        int id PK
+        int user_id FK, UK
     }
     oauth_tokens {
         int user_id PK, FK
-        string access_token
-        string refresh_token
-        string iv_access_token
-        string iv_refresh_token
+        string access_token "encrypted"
+        string refresh_token "encrypted"
     }
     chat_permission_role {
         int id PK
@@ -991,13 +981,14 @@ erDiagram
     }
     chat_channel_settings {
         int user_id PK, FK
-        boolean allow_mod_admin_commands
+        int bot_id FK "nullable"
+        string overlay_token UK
+        boolean allow_mod_admin_commands "nullable"
     }
     user_variable {
         int user_id PK, FK
         string name PK
-        string value
-        string iv
+        string value "encrypted"
     }
     chat_event {
         int user_id PK, FK
@@ -1031,14 +1022,16 @@ erDiagram
     }
 ```
 
-- `user` stores the channels (broadcaster accounts). Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
+- `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
 - Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
-- `chat_channel_settings` has one row per channel with the settings changed from the chat, such as `!allowmodsadmincommands`.
+- `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in), and `overlay_token` is a random secret for the channel's overlay. The other columns are the settings changed from the chat, such as `!allowmodsadmincommands`; they are empty until changed, and empty means the default.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
-- `bot_user` is the single account the bot chats with (one row), filled from its login token. Its tokens are the single row in `bot_tokens`; broadcaster tokens are stored per user in `oauth_tokens`. All tokens are encrypted with `ENCRYPTION_KEY`.
+- A `bot` is a `user` that chats for channels. One bot can serve several channels, and each channel has one bot. A bot still assigned to a channel cannot be removed. For now the bot must be a different Twitch account than the broadcaster.
+- Every account's tokens, broadcaster or bot, are stored in `oauth_tokens`.
+- Tokens and user variables are encrypted with `ENCRYPTION_KEY` (AES-256-GCM). Each value has its own random IV and is stored as `v1:<iv>:<auth tag>:<ciphertext>`. A value that was changed, or that was encrypted with another key, fails to decrypt.
 - Removing a `user` row removes everything that channel owns (`ON DELETE CASCADE`).
 
 ## Project structure

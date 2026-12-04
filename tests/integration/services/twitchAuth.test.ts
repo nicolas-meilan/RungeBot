@@ -49,6 +49,9 @@ beforeEach(async () => {
   vi.stubEnv('LOGIN_PORT', String(loginPort));
   vi.stubEnv('ENVIRONMENT', 'local');
   await bootSchemaOnly();
+  // The broadcaster logs in before the bot, so the bot can be assigned to their channel.
+  const { ensureUser } = await import('../../../src/db/users');
+  await ensureUser(STREAMER.user_id, STREAMER.login);
   auth = await import('../../../src/services/twitch/auth');
   tokensDb = await import('../../../src/db/tokensdb');
   accounts = await import('../../../src/services/twitch/accounts');
@@ -100,8 +103,10 @@ describe('refresh', () => {
       client_id: 'test-client-id', client_secret: 'test-client-secret', grant_type: 'refresh_token', refresh_token: 'old-r',
     }]);
     await expect(tokensDb.loadTokens('BOT_USER')).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
-    const { getBotUser } = await import('../../../src/db/botUser');
-    await expect(getBotUser()).resolves.toEqual({ twitchId: '2002', username: 'botty_renamed', twitchUsername: 'botty_renamed' });
+    const { getChannelBot } = await import('../../../src/db/channels');
+    await expect(getChannelBot('streamer')).resolves.toEqual({
+      id: expect.any(Number), twitchId: '2002', username: 'botty_renamed', twitchUsername: 'botty_renamed',
+    });
     expect(accounts.getBotUsername()).toBe('botty_renamed');
   });
 

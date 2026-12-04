@@ -5,15 +5,16 @@ export const OWNER_USERNAME = 'streamer';
 export const BOT_ID = '2002';
 export const BOT_USERNAME = 'botty';
 
-/** Stores the broadcaster and bot accounts, as a Twitch login would, and loads them. */
+/** Stores the broadcaster and the bot of their channel, as both Twitch logins would, and loads them. */
 export const seedTwitchAccounts = async () => {
   // Scripts under test assign BROADCAST_USERNAME directly, so it is reset to the seeded broadcaster.
   vi.stubEnv('BROADCAST_USERNAME', OWNER_USERNAME);
   const { ensureUser } = await import('../../src/db/users');
-  const { saveBotUser } = await import('../../src/db/botUser');
+  const { assignBotToChannel, ensureBot } = await import('../../src/db/channels');
   const { loadTwitchAccounts } = await import('../../src/services/twitch/accounts');
-  await ensureUser(OWNER_ID, OWNER_USERNAME);
-  await saveBotUser(BOT_ID, BOT_USERNAME);
+  const owner = await ensureUser(OWNER_ID, OWNER_USERNAME);
+  const botUser = await ensureUser(BOT_ID, BOT_USERNAME);
+  await assignBotToChannel(owner.id, await ensureBot(botUser.id));
   await loadTwitchAccounts();
 };
 

@@ -1,10 +1,11 @@
-import { getBotUser, type BotUser } from '../../db/botUser';
+import { getChannelBot } from '../../db/channels';
 import { getUserByUsername } from '../../db/users';
 import { getBroadcasterUsername } from '../../utils/twitchUsername';
 
 /**
- * Twitch identities of the broadcaster and the bot. They are stored in the database ("user" and
- * bot_user) when an OAuth token is validated, and kept here so synchronous code can read them.
+ * Twitch identities of the broadcaster and the bot of their channel. They are stored in the database
+ * ("user", bot, and chat_channel_settings.bot_id) when an OAuth token is validated, and kept here so
+ * synchronous code can read them.
  */
 export type TwitchAccount = {
   twitchId: string;
@@ -20,16 +21,16 @@ export const setBroadcasterAccount = (account: TwitchAccount): void => {
   broadcasterAccount = toAccount(account);
 };
 
-export const setBotAccount = (account: BotUser | TwitchAccount): void => {
+export const setBotAccount = (account: TwitchAccount): void => {
   botAccount = toAccount(account);
 };
 
-/** Reloads both accounts from the database. */
+/** Reloads the broadcaster and the bot of their channel from the database. */
 export const loadTwitchAccounts = async (): Promise<void> => {
   const username = getBroadcasterUsername();
   const broadcaster = username ? await getUserByUsername(username) : undefined;
   broadcasterAccount = broadcaster && toAccount(broadcaster);
-  const bot = await getBotUser();
+  const bot = username ? await getChannelBot(username) : undefined;
   botAccount = bot && toAccount(bot);
 };
 

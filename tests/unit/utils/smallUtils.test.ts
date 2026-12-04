@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getBroadcasterUsername, normalizeTwitchUsername } from '../../../src/utils/twitchUsername';
 import { random } from '../../../src/utils/numbers';
-import { createEncryptionIv, decrypt, encrypt } from '../../../src/utils/encryption';
+import { decrypt, encrypt } from '../../../src/utils/encryption';
 
 describe('normalizeTwitchUsername', () => {
   it.each([
@@ -59,41 +59,50 @@ describe('random', () => {
 });
 
 describe('encryption', () => {
-  it('round-trips text, including unicode', () => {
-    const iv = createEncryptionIv();
+  const tamper = (payload: string, index: number) => {
+    const parts = payload.split(':');
+    const bytes = Buffer.from(parts[index], 'base64url');
+    bytes[0] ^= 1;
+    parts[index] = bytes.toString('base64url');
+    return parts.join(':');
+  };
+
+  it('round-trips text, including unicode and empty text', () => {
     const secret = 'token-ñ-💻-'.repeat(10);
-    const encrypted = encrypt(secret, iv);
+    const encrypted = encrypt(secret);
     expect(encrypted).not.toContain('token');
-    expect(encrypted).toMatch(/^[0-9a-f]+$/);
-    expect(decrypt(encrypted, iv.toString('hex'))).toBe(secret);
+    expect(encrypted).toMatch(/^v1:[\w-]{16}:[\w-]{22}:[\w-]+$/);
+    expect(decrypt(encrypted)).toBe(secret);
+    expect(decrypt(encrypt(''))).toBe('');
   });
 
-  it('creates a random 16-byte IV every time, so equal texts encrypt differently', () => {
-    const firstIv = createEncryptionIv();
-    const secondIv = createEncryptionIv();
-    expect(firstIv).toHaveLength(16);
-    expect(firstIv.equals(secondIv)).toBe(false);
-    expect(encrypt('same', firstIv)).not.toBe(encrypt('same', secondIv));
+  it('uses a new IV every time, so equal texts encrypt differently', () => {
+    const first = encrypt('same');
+    const second = encrypt('same');
+    expect(first).not.toBe(second);
+    expect(first.split(':')[1]).not.toBe(second.split(':')[1]);
   });
 
-  it('does not recover the original text with a different IV', () => {
-    const secret = 'secret value that spans blocks';
-    const encrypted = encrypt(secret, createEncryptionIv());
-    let decrypted: string | undefined;
-    try {
-      decrypted = decrypt(encrypted, createEncryptionIv().toString('hex'));
-    } catch {
-      decrypted = undefined;
-    }
-    expect(decrypted).not.toBe(secret);
+  it.each([[1, 'IV'], [2, 'auth tag'], [3, 'ciphertext']])('rejects a value with a changed %s', (index) => {
+    const encrypted = encrypt('secret value');
+    expect(() => decrypt(tamper(encrypted, index as number))).toThrow();
+  });
+
+  it.each([
+    'plain text',
+    'v2:aaaaaaaaaaaaaaaa:aaaaaaaaaaaaaaaaaaaaaa:aaaa',
+    'v1:aaaa:aaaaaaaaaaaaaaaaaaaaaa:aaaa',
+    'v1:aaaaaaaaaaaaaaaa:aaaa:aaaa',
+    'v1:aaaaaaaaaaaaaaaa:aaaaaaaaaaaaaaaaaaaaaa:aaaa:extra',
+  ])('rejects the unsupported value %j', (payload) => {
+    expect(() => decrypt(payload)).toThrow('Unsupported encrypted value.');
   });
 
   it('derives the key from ENCRYPTION_KEY, so another key cannot read the data', async () => {
-    const iv = createEncryptionIv();
-    const encrypted = encrypt('secret', iv);
+    const encrypted = encrypt('secret');
     vi.resetModules();
     vi.stubEnv('ENCRYPTION_KEY', 'a-different-key');
     const other = await import('../../../src/utils/encryption');
-    expect(() => other.decrypt(encrypted, iv.toString('hex'))).toThrow();
+    expect(() => other.decrypt(encrypted)).toThrow();
   });
 });

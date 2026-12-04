@@ -19,6 +19,7 @@ import {
 import { getCommandPermissionRoleId, parseCommandPermissionRole } from './commandPermissions';
 import { CHAT_LIST_TIMESTAMP_FIELD, normalizeChatListItem, normalizeChatListName } from './chatLists';
 import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from './channelSettings';
+import { createOverlayToken } from './channels';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './chatTimers';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -395,7 +396,7 @@ const exportCommands = async (userId: number): Promise<ExportedCommand[]> => {
 };
 
 export const exportUserData = async (userId: number): Promise<ExportedData> => {
-  const [settingsRow] = await all<{ allow_mod_admin_commands: number }>(
+  const [settingsRow] = await all<{ allow_mod_admin_commands: number | null }>(
     'SELECT allow_mod_admin_commands FROM chat_channel_settings WHERE user_id = ?',
     [userId],
   );
@@ -435,7 +436,7 @@ export const exportUserData = async (userId: number): Promise<ExportedData> => {
     });
   }
   return {
-    settings: settingsRow
+    settings: settingsRow && settingsRow.allow_mod_admin_commands !== null
       ? { allowModAdminCommands: settingsRow.allow_mod_admin_commands === 1 }
       : DEFAULT_CHANNEL_SETTINGS,
     commands: await exportCommands(userId),
@@ -445,8 +446,10 @@ export const exportUserData = async (userId: number): Promise<ExportedData> => {
   };
 };
 
+// The channel row stays because it holds the bot and the overlay token, which exports do not include.
+// Only its settings go back to unset (NULL).
 const deleteUserData = async (userId: number): Promise<void> => {
-  await run('DELETE FROM chat_channel_settings WHERE user_id = ?', [userId]);
+  await run('UPDATE chat_channel_settings SET allow_mod_admin_commands = NULL WHERE user_id = ?', [userId]);
   await run(`
     DELETE FROM chat_command_value
     WHERE id IN (SELECT chat_command_value_id FROM chat_command_alias WHERE user_id = ?)
@@ -563,9 +566,11 @@ export const importUserData = async (
     if (force) await deleteUserData(userId);
     if (data.settings) {
       const { changes } = await run(`
-        INSERT OR IGNORE INTO chat_channel_settings (user_id, allow_mod_admin_commands)
-        VALUES (?, ?)
-      `, [userId, Number(data.settings.allowModAdminCommands)]);
+        INSERT INTO chat_channel_settings (user_id, allow_mod_admin_commands, overlay_token)
+        VALUES (?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET allow_mod_admin_commands = excluded.allow_mod_admin_commands
+        WHERE chat_channel_settings.allow_mod_admin_commands IS NULL
+      `, [userId, Number(data.settings.allowModAdminCommands), createOverlayToken()]);
       summary.settings[changes ? 'added' : 'skipped'] += 1;
     }
     await importCommands(userId, data.commands, summary);

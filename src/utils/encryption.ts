@@ -1,18 +1,44 @@
 import crypto from 'crypto';
 
+const ALGORITHM = 'aes-256-gcm';
+// The version names the algorithm and key of a stored value, so both can change later without breaking old values.
+const FORMAT_VERSION = 'v1';
+const IV_BYTES = 12;
+const AUTH_TAG_BYTES = 16;
 const KEY = crypto.createHash('sha256').update(process.env.ENCRYPTION_KEY || '').digest();
 
-export const createEncryptionIv = (): Buffer => crypto.randomBytes(16);
-
-/** Encrypts text with ENCRYPTION_KEY; the IV must be stored next to the result to decrypt it. */
-export const encrypt = (text: string, iv: Buffer): string => {
-  const cipher = crypto.createCipheriv('aes-256-cbc', KEY, iv);
-  const encrypted = cipher.update(text, 'utf8', 'hex');
-  return encrypted + cipher.final('hex');
+/**
+ * Encrypts text with ENCRYPTION_KEY (AES-256-GCM, a new random IV on every call).
+ * The result is self-contained: "v1:<iv>:<auth tag>:<ciphertext>", each part in base64url.
+ */
+export const encrypt = (text: string): string => {
+  const iv = crypto.randomBytes(IV_BYTES);
+  const cipher = crypto.createCipheriv(ALGORITHM, KEY, iv, { authTagLength: AUTH_TAG_BYTES });
+  const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return [FORMAT_VERSION, iv, cipher.getAuthTag(), ciphertext]
+    .map((part) => (typeof part === 'string' ? part : part.toString('base64url')))
+    .join(':');
 };
 
-export const decrypt = (encryptedData: string, iv: string): string => {
-  const decipher = crypto.createDecipheriv('aes-256-cbc', KEY, Buffer.from(iv, 'hex'));
-  const decrypted = decipher.update(encryptedData, 'hex', 'utf8');
-  return decrypted + decipher.final('utf8');
+/** Decrypts a value from encrypt(). Throws when the value was changed or the key is different. */
+export const decrypt = (payload: string): string => {
+  const parts = payload.split(':');
+  const [version, ivText, tagText, ciphertextText] = parts;
+  const iv = Buffer.from(ivText || '', 'base64url');
+  const tag = Buffer.from(tagText || '', 'base64url');
+  if (
+    parts.length !== 4
+    || version !== FORMAT_VERSION
+    || iv.length !== IV_BYTES
+    || tag.length !== AUTH_TAG_BYTES
+  ) {
+    throw new Error('Unsupported encrypted value.');
+  }
+
+  const decipher = crypto.createDecipheriv(ALGORITHM, KEY, iv, { authTagLength: AUTH_TAG_BYTES });
+  decipher.setAuthTag(tag);
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertextText, 'base64url')),
+    decipher.final(),
+  ]).toString('utf8');
 };

@@ -238,7 +238,6 @@ describe('deleteUserTokens script', () => {
     await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
     await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
     await runScript('deleteUserTokens', ['streamer']);
-    expect(await query('SELECT * FROM bot_tokens')).toEqual([]);
     expect(await query('SELECT * FROM oauth_tokens')).toEqual([]);
   });
 

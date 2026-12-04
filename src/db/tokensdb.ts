@@ -1,9 +1,11 @@
 import logger from '../utils/logger';
-import { createEncryptionIv, decrypt, encrypt } from '../utils/encryption';
+import { decrypt, encrypt } from '../utils/encryption';
+import { getBroadcasterUsername } from '../utils/twitchUsername';
 import db from './index';
 import { ensureUser, getUserByUsername } from './users';
-import { saveBotUser } from './botUser';
+import { assignBotToChannel, ensureBot, ensureChannelSettings, getChannelBot } from './channels';
 
+/** Stands for the bot of the current broadcaster's channel (BROADCAST_USERNAME). */
 const BOT_ACCOUNT = 'BOT_USER';
 
 export type Tokens = {
@@ -19,28 +21,6 @@ export type TwitchIdentity = {
 type StoredTokens = Tokens & {
   userId?: number;
 };
-
-type EncryptedTokens = {
-  access_token: string;
-  refresh_token: string;
-  iv_access_token: string;
-  iv_refresh_token: string;
-};
-
-const encryptTokens = ({ access_token, refresh_token }: Tokens): EncryptedTokens => {
-  const iv = createEncryptionIv();
-  return {
-    access_token: encrypt(access_token, iv),
-    refresh_token: encrypt(refresh_token, iv),
-    iv_access_token: iv.toString('hex'),
-    iv_refresh_token: iv.toString('hex'),
-  };
-};
-
-const decryptTokens = (row: EncryptedTokens): Tokens => ({
-  access_token: decrypt(row.access_token, row.iv_access_token),
-  refresh_token: decrypt(row.refresh_token, row.iv_refresh_token),
-});
 
 const get = <T>(query: string, params: unknown[] = []): Promise<T | undefined> => new Promise((resolve, reject) => {
   db.get<T>(query, params, (error, row) => {
@@ -64,22 +44,45 @@ const run = (query: string, params: unknown[] = []): Promise<void> => new Promis
   });
 });
 
+const loadUserTokens = async (userId: number): Promise<Tokens | undefined> => {
+  const row = await get<Tokens>('SELECT access_token, refresh_token FROM oauth_tokens WHERE user_id = ?', [userId]);
+  return row && { access_token: decrypt(row.access_token), refresh_token: decrypt(row.refresh_token) };
+};
+
+const saveUserTokens = async (userId: number, { access_token, refresh_token }: Tokens): Promise<void> => {
+  await run(`
+    INSERT INTO oauth_tokens (user_id, access_token, refresh_token) VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      access_token = excluded.access_token,
+      refresh_token = excluded.refresh_token
+  `, [userId, encrypt(access_token), encrypt(refresh_token)]);
+};
+
+/**
+ * Stores the bot's tokens and assigns the bot to the current broadcaster's channel. The broadcaster
+ * logs in first. The bot must be another account until both scope sets can be requested in one login.
+ */
+const saveBotTokens = async (tokens: Tokens, identity: TwitchIdentity): Promise<void> => {
+  const broadcaster = await getUserByUsername(getBroadcasterUsername());
+  if (!broadcaster) throw new Error('Log in with the broadcaster account before the bot account.');
+  if (broadcaster.twitchId === identity.user_id) {
+    throw new Error('The bot must be a different Twitch account than the broadcaster.');
+  }
+
+  const botUser = await ensureUser(identity.user_id, identity.login);
+  await assignBotToChannel(broadcaster.id, await ensureBot(botUser.id));
+  await saveUserTokens(botUser.id, tokens);
+};
+
 export const loadTokens = async (account: string): Promise<StoredTokens | undefined> => {
   if (account === BOT_ACCOUNT) {
-    const row = await get<EncryptedTokens>('SELECT * FROM bot_tokens WHERE id = 1');
-    return row && decryptTokens(row);
+    const bot = await getChannelBot(getBroadcasterUsername());
+    return bot && loadUserTokens(bot.id);
   }
 
   const user = await getUserByUsername(account);
-  if (user) {
-    const row = await get<EncryptedTokens>(
-      'SELECT access_token, refresh_token, iv_access_token, iv_refresh_token FROM oauth_tokens WHERE user_id = ?',
-      [user.id],
-    );
-    if (row) return { ...decryptTokens(row), userId: user.id };
-  }
-
-  return undefined;
+  const tokens = user && await loadUserTokens(user.id);
+  return tokens && { ...tokens, userId: user.id };
 };
 
 export const saveTokens = async (
@@ -88,43 +91,22 @@ export const saveTokens = async (
   identity?: TwitchIdentity,
 ): Promise<void> => {
   if (!identity) throw new Error('Twitch identity is required to store OAuth tokens.');
-  const encrypted = encryptTokens(tokens);
   if (account === BOT_ACCOUNT) {
-    await saveBotUser(identity.user_id, identity.login);
-    await run(`
-      INSERT INTO bot_tokens (
-        id, access_token, refresh_token, iv_access_token, iv_refresh_token
-      ) VALUES (1, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        access_token = excluded.access_token,
-        refresh_token = excluded.refresh_token,
-        iv_access_token = excluded.iv_access_token,
-        iv_refresh_token = excluded.iv_refresh_token
-    `, [encrypted.access_token, encrypted.refresh_token, encrypted.iv_access_token, encrypted.iv_refresh_token]);
+    await saveBotTokens(tokens, identity);
     return;
   }
 
   const user = await ensureUser(identity.user_id, identity.login);
-  await run(`
-    INSERT INTO oauth_tokens (
-      user_id, access_token, refresh_token, iv_access_token, iv_refresh_token
-    ) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET
-      access_token = excluded.access_token,
-      refresh_token = excluded.refresh_token,
-      iv_access_token = excluded.iv_access_token,
-      iv_refresh_token = excluded.iv_refresh_token
-  `, [user.id, encrypted.access_token, encrypted.refresh_token, encrypted.iv_access_token, encrypted.iv_refresh_token]);
+  await ensureChannelSettings(user.id);
+  await saveUserTokens(user.id, tokens);
 };
 
 export const deleteTokens = async (account: string): Promise<void> => {
   try {
-    if (account === BOT_ACCOUNT) {
-      await run('DELETE FROM bot_tokens WHERE id = 1');
-    } else {
-      const user = await getUserByUsername(account);
-      if (user) await run('DELETE FROM oauth_tokens WHERE user_id = ?', [user.id]);
-    }
+    const user = account === BOT_ACCOUNT
+      ? await getChannelBot(getBroadcasterUsername())
+      : await getUserByUsername(account);
+    if (user) await run('DELETE FROM oauth_tokens WHERE user_id = ?', [user.id]);
 
     logger.info(`Tokens for account ${account} have been deleted.`);
   } catch (error) {

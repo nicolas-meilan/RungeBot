@@ -94,8 +94,8 @@ describe('chat-text script', () => {
     expect(tmi.clients).toHaveLength(0);
   });
 
-  it('requires the stored bot account', async () => {
-    getTestDatabase().run('DELETE FROM bot_user');
+  it('requires a bot assigned to the channel', async () => {
+    getTestDatabase().run('UPDATE chat_channel_settings SET bot_id = NULL');
     await run('streamer', 'hola');
     expect(failure()).toBe('Bot credentials are unavailable. Authorize the bot before using chat-text.');
   });

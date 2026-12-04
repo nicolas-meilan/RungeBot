@@ -1,5 +1,5 @@
 import db from './index';
-import { createEncryptionIv, decrypt, encrypt } from '../utils/encryption';
+import { decrypt, encrypt } from '../utils/encryption';
 import {
   normalizeUserVariableName,
   normalizeUserVariableValue,
@@ -20,11 +20,10 @@ const all = <T>(query: string, params: unknown[] = []): Promise<T[]> => new Prom
 export const setUserVariable = async (userId: number, rawName: string, rawValue: string): Promise<string> => {
   const name = normalizeUserVariableName(rawName);
   const value = normalizeUserVariableValue(rawValue);
-  const iv = createEncryptionIv();
   await run(`
-    INSERT INTO user_variable (user_id, name, value, iv) VALUES (?, ?, ?, ?)
-    ON CONFLICT (user_id, name) DO UPDATE SET value = excluded.value, iv = excluded.iv
-  `, [userId, name, encrypt(value, iv), iv.toString('hex')]);
+    INSERT INTO user_variable (user_id, name, value) VALUES (?, ?, ?)
+    ON CONFLICT (user_id, name) DO UPDATE SET value = excluded.value
+  `, [userId, name, encrypt(value)]);
   return name;
 };
 
@@ -44,11 +43,11 @@ export const getUserVariableNames = async (userId: number): Promise<string[]> =>
 );
 
 export const getUserVariableValue = async (twitchId: string, name: string): Promise<string | undefined> => {
-  const [row] = await all<{ value: string; iv: string }>(`
-    SELECT variables.value, variables.iv
+  const [row] = await all<{ value: string }>(`
+    SELECT variables.value
     FROM user_variable AS variables
     JOIN "user" AS users ON users.id = variables.user_id
     WHERE users.twitch_id = ? AND variables.name = ?
   `, [twitchId, name]);
-  return row ? decrypt(row.value, row.iv) : undefined;
+  return row ? decrypt(row.value) : undefined;
 };

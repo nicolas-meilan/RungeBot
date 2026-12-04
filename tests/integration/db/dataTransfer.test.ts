@@ -212,6 +212,23 @@ describe('import and export', () => {
     expect(await query('SELECT * FROM chat_command_default_value')).toEqual([]);
   });
 
+  it('keeps the channel bot and overlay token, with and without force', async () => {
+    const channel = () => query('SELECT bot_id, overlay_token FROM chat_channel_settings WHERE user_id = ?', [userId]);
+    const before = await channel();
+    expect(before).toEqual([{ bot_id: expect.any(Number), overlay_token: expect.any(String) }]);
+
+    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), true);
+    expect(await channel()).toEqual(before);
+  });
+
+  it('creates the channel row with an overlay token when the account has none', async () => {
+    await execute('DELETE FROM chat_channel_settings');
+    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    expect(await query('SELECT bot_id, overlay_token, allow_mod_admin_commands FROM chat_channel_settings'))
+      .toEqual([{ bot_id: null, overlay_token: expect.stringMatching(/^[\w-]{43}$/), allow_mod_admin_commands: 1 }]);
+  });
+
   it('rolls everything back when a write fails', async () => {
     await execute(`CREATE TRIGGER fail_timer BEFORE INSERT ON chat_timer BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
     await expect(transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false)).rejects.toThrow('forced failure');

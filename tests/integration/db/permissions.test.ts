@@ -137,4 +137,18 @@ describe('channel settings', () => {
     await settings.refreshChannelSettings();
     expect(settings.getChannelSettings(OWNER_ID).allowModAdminCommands).toBe(false);
   });
+
+  it('uses the default for settings the broadcaster never changed', async () => {
+    const settings = await import('../../../src/db/channelSettings');
+    await execute('UPDATE chat_channel_settings SET allow_mod_admin_commands = NULL');
+    await settings.refreshChannelSettings();
+    expect(settings.getChannelSettings(OWNER_ID)).toEqual(settings.DEFAULT_CHANNEL_SETTINGS);
+  });
+
+  it('keeps the channel bot and overlay token when the setting changes', async () => {
+    const settings = await import('../../../src/db/channelSettings');
+    const before = await query('SELECT bot_id, overlay_token FROM chat_channel_settings');
+    await settings.setAllowModAdminCommands(OWNER_ID, true);
+    expect(await query('SELECT bot_id, overlay_token FROM chat_channel_settings')).toEqual(before);
+  });
 });
