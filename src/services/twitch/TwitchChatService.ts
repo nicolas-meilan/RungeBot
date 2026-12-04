@@ -2,19 +2,18 @@ import tmi from 'tmi.js';
 import logger from '../../utils/logger';
 import { getBotTokens } from './auth';
 import { delay } from '../../utils/system';
+import { ChatMessage, ChatPort } from '../../domain/chat';
+import { toChatMessage } from './chatMapper';
 
-export type OnNewMessage = (props: {
-  channel: string;
-  tags: tmi.ChatUserstate;
-  message: string;
-  self: boolean;
-}) => void;
+export type OnNewMessage = (message: ChatMessage) => void;
 
 class TwitchChatService {
   private static shared = new TwitchChatService();
 
-  // Always points to the current client, so references kept by timers survive reconnections.
-  public static chat: tmi.Client = TwitchChatService.shared.createChatProxy();
+  // Always sends through the current client, so references kept by timers survive reconnections.
+  public static chat: ChatPort = {
+    say: (channel, message) => TwitchChatService.shared.say(channel, message),
+  };
 
   private client?: tmi.Client;
   private reconnecting = false;
@@ -55,29 +54,22 @@ class TwitchChatService {
     }
   }
 
-  private createChatProxy(): tmi.Client {
-    return new Proxy({} as tmi.Client, {
-      get: (_target, prop) => {
-        const client = this.client;
-        if (!client) return undefined;
+  private async say(channel: string, message: string): Promise<void> {
+    const client = this.client;
+    if (!client) {
+      logger.warn('Twitch chat is not connected; the message was not sent.');
+      return;
+    }
 
-        const original = Reflect.get(client, prop, client);
-        if (typeof original !== 'function') return original;
-        if (prop === 'disconnect') return original.bind(client);
-
-        return async (...args: unknown[]) => {
-          try {
-            return await original.apply(client, args);
-          } catch (error) {
-            if (client.readyState() === 'CLOSED') {
-              await this.retryConnection();
-            } else {
-              logger.error(`Error in tmi.js client method ${String(prop)}:`, error);
-            }
-          }
-        };
-      },
-    });
+    try {
+      await client.say(channel, message);
+    } catch (error) {
+      if (client.readyState() === 'CLOSED') {
+        await this.retryConnection();
+      } else {
+        logger.error('Error sending a Twitch chat message:', error);
+      }
+    }
   }
 
   private async closeClient(client?: tmi.Client) {
@@ -120,7 +112,7 @@ class TwitchChatService {
       client.on('message', (channel, tags, message, self) => {
         try {
           this.currentRetries = 0;
-          this.onNewMessage({ channel, tags, message, self });
+          this.onNewMessage(toChatMessage(channel, tags, message, self));
         } catch {
           logger.error('Error in message handler:');
         }

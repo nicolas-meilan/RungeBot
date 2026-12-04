@@ -1,8 +1,8 @@
-import type tmi from 'tmi.js';
+import type { ChatUser } from '../../src/domain/chat';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID, query } from '../helpers/app';
-import { createFakeChat, FakeChat, TAGS } from '../helpers/chat';
+import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
 
@@ -27,9 +27,9 @@ beforeEach(async () => {
   chat = createFakeChat();
 });
 
-const send = (message: string, tags: tmi.ChatUserstate = TAGS.viewer) => {
+const send = (message: string, user: ChatUser = CHAT_USERS.viewer) => {
   const { command, value } = dispatcher.parseCommandMessage(message);
-  return dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', tags, command, value });
+  return dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user, command, value });
 };
 
 const addCommand = (
@@ -58,7 +58,7 @@ describe('stored commands', () => {
 
   it('answers with the rendered response and notifies the overlay', async () => {
     await addCommand(['saludo'], 'Hola {USER.displayName} ({USER.isSub}), dijiste: {VALUE}');
-    await expect(send('!SALUDO que tal', TAGS.subscriber)).resolves.toEqual(['Hola Subby (true), dijiste: que tal']);
+    await expect(send('!SALUDO que tal', CHAT_USERS.subscriber)).resolves.toEqual(['Hola Subby (true), dijiste: que tal']);
     expect(chat.say).toHaveBeenCalledWith('#streamer', 'Hola Subby (true), dijiste: que tal');
     expect(notifications()).toEqual([{
       command: '!saludo',
@@ -74,7 +74,7 @@ describe('stored commands', () => {
     const { default: Stream } = await import('../../src/Stream');
     Stream.shared.isOnline = true;
     await addCommand(['info'], '{BROADCASTER} {STREAM_IS_ONLINE} {TIMESTAMP} {USER.isBroadcaster}');
-    await send('!info', TAGS.broadcaster);
+    await send('!info', CHAT_USERS.broadcaster);
     expect(chat.messages()).toEqual(['streamer true 1234567 true']);
     vi.useRealTimers();
   });
@@ -91,13 +91,13 @@ describe('stored commands', () => {
     expect(botEvents.sendEventCommandExecuted).not.toHaveBeenCalled();
 
     chat.clear();
-    await expect(send('!modonly', TAGS.mod)).resolves.toEqual(['secreto']);
-    await expect(send('!modonly', TAGS.bot)).resolves.toEqual(['secreto']);
+    await expect(send('!modonly', CHAT_USERS.mod)).resolves.toEqual(['secreto']);
+    await expect(send('!modonly', CHAT_USERS.bot)).resolves.toEqual(['secreto']);
   });
 
   it('does not run subcommands from the chat', async () => {
     await addCommand(['interno'], 'oculto', { sub: true });
-    await expect(send('!interno', TAGS.broadcaster)).resolves.toEqual([]);
+    await expect(send('!interno', CHAT_USERS.broadcaster)).resolves.toEqual([]);
     expect(chat.say).not.toHaveBeenCalled();
   });
 
@@ -157,7 +157,7 @@ describe('commands calling commands', () => {
   it('refuses to call commands with a higher permission', async () => {
     await addCommand(['secreto'], 'mod only', { role: UserRole.MOD, sub: true });
     await addCommand(['publico'], '{command=(!secreto)}');
-    await expect(send('!publico', TAGS.mod)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!publico', CHAT_USERS.mod)).resolves.toEqual(['You are not allowed to do that']);
   });
 
   it('stops cycles between commands', async () => {
@@ -189,7 +189,7 @@ describe('commands calling commands', () => {
 
     await expect(send('!join')).resolves.toEqual(['You joined!']);
     await expect(send('!join')).resolves.toEqual(['You are already in or the list is closed.']);
-    await expect(send('!join', TAGS.vip)).resolves.toEqual(['You joined!']);
+    await expect(send('!join', CHAT_USERS.vip)).resolves.toEqual(['You joined!']);
     await expect(send('!players')).resolves.toEqual(['Viewer, Vippy']);
   });
 
@@ -205,7 +205,7 @@ describe('commands calling commands', () => {
 
   it('never lets templates change channel settings', async () => {
     await addCommand(['hack'], '{command=(!allowmodsadmincommands on)}');
-    await expect(send('!hack', TAGS.broadcaster)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!hack', CHAT_USERS.broadcaster)).resolves.toEqual(['You are not allowed to do that']);
     const settings = await import('../../src/db/channelSettings');
     expect(settings.getChannelSettings(OWNER_ID).allowModAdminCommands).toBe(false);
   });
@@ -229,11 +229,11 @@ describe('built-in commands from the chat', () => {
   });
 
   it('keeps admin commands for the broadcaster unless moderators are allowed', async () => {
-    await expect(send('!addcommand !x / y', TAGS.mod)).resolves.toEqual(['You are not allowed to do that']);
-    await send('!allowmodsadmincommands on', TAGS.broadcaster);
+    await expect(send('!addcommand !x / y', CHAT_USERS.mod)).resolves.toEqual(['You are not allowed to do that']);
+    await send('!allowmodsadmincommands on', CHAT_USERS.broadcaster);
     chat.clear();
-    await expect(send('!addcommand !x / y', TAGS.mod)).resolves.toEqual(['Command added: !x']);
-    await expect(send('!allowmodsadmincommands off', TAGS.mod)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!addcommand !x / y', CHAT_USERS.mod)).resolves.toEqual(['Command added: !x']);
+    await expect(send('!allowmodsadmincommands off', CHAT_USERS.mod)).resolves.toEqual(['You are not allowed to do that']);
     await expect(send('!x')).resolves.toEqual(['y']);
   });
 });
@@ -241,7 +241,7 @@ describe('built-in commands from the chat', () => {
 describe('endpoint commands', () => {
   it('reports the endpoint response to the overlay', async () => {
     network.use(http.get('https://api.example.com/rank/:player', ({ params }) => HttpResponse.json({ tier: `Oro de ${params.player}` })));
-    await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="{ENDPOINT_RESPONSE.tier}")', TAGS.broadcaster);
+    await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="{ENDPOINT_RESPONSE.tier}")', CHAT_USERS.broadcaster);
     chat.clear();
     botEvents.sendEventCommandExecuted.mockClear();
 
@@ -257,7 +257,7 @@ describe('endpoint commands', () => {
 
   it('reports endpoint errors to the overlay', async () => {
     network.use(http.get('https://api.example.com/rank/:player', () => HttpResponse.json({ message: 'nope' }, { status: 500 })));
-    await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="ok" error="Falló: {ENDPOINT_ERROR.status}")', TAGS.broadcaster);
+    await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="ok" error="Falló: {ENDPOINT_ERROR.status}")', CHAT_USERS.broadcaster);
     botEvents.sendEventCommandExecuted.mockClear();
 
     await expect(send('!rank x')).resolves.toEqual(['Falló: 500']);
@@ -265,7 +265,7 @@ describe('endpoint commands', () => {
   });
 
   it('reports the error when a request cannot even start', async () => {
-    await send('!addcommand !needs / url=(https://api.example.com/x GET headers={X-Key={MISSING_KEY}} response="ok")', TAGS.broadcaster);
+    await send('!addcommand !needs / url=(https://api.example.com/x GET headers={X-Key={MISSING_KEY}} response="ok")', CHAT_USERS.broadcaster);
     botEvents.sendEventCommandExecuted.mockClear();
     await expect(send('!needs')).resolves.toEqual(['Could not run the command.']);
     expect(notifications()[0].endpointError).toEqual({ message: expect.stringContaining('Variable {MISSING_KEY} is not set.') });
@@ -350,9 +350,9 @@ describe('sendEventActionResponse', () => {
 
 describe('database side effects', () => {
   it('stores a command created from the chat and runs it', async () => {
-    await send('!addcommand !hola,!hi / Hola {USER.displayName}! / MOD / Saluda', TAGS.broadcaster);
+    await send('!addcommand !hola,!hi / Hola {USER.displayName}! / MOD / Saluda', CHAT_USERS.broadcaster);
     expect(chat.messages()).toEqual(['Command added: !hola !hi']);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'hi' }, { alias: 'hola' }]);
-    await expect(send('!hi', TAGS.mod)).resolves.toEqual(['Hola Moddy!']);
+    await expect(send('!hi', CHAT_USERS.mod)).resolves.toEqual(['Hola Moddy!']);
   });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp } from '../../helpers/app';
-import { createFakeChat, FakeChat, TAGS } from '../../helpers/chat';
+import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 
 vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
 vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
@@ -15,14 +15,14 @@ beforeEach(async () => {
   chat = createFakeChat();
 });
 
-const send = async (message: string, tags = TAGS.viewer): Promise<string[]> => {
+const send = async (message: string, user = CHAT_USERS.viewer): Promise<string[]> => {
   const { command, value } = dispatcher.parseCommandMessage(message);
-  await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', tags, command, value });
+  await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user, command, value });
   return chat.messages();
 };
 
 const admin = async (message: string) => {
-  await send(message, TAGS.broadcaster);
+  await send(message, CHAT_USERS.broadcaster);
   chat.clear();
 };
 

@@ -1,9 +1,9 @@
-import type tmi from 'tmi.js';
 import { vi } from 'vitest';
+import type { ChatPort, ChatUser } from '../../src/domain/chat';
 
 export const createFakeChat = () => {
-  const say = vi.fn<(channel: string, message: string) => Promise<[string]>>(async (channel) => [channel]);
-  const client = { say } as unknown as tmi.Client;
+  const say = vi.fn<ChatPort['say']>(async () => undefined);
+  const client: ChatPort = { say };
   return {
     client,
     say,
@@ -14,41 +14,22 @@ export const createFakeChat = () => {
 
 export type FakeChat = ReturnType<typeof createFakeChat>;
 
-export const TAGS = {
-  broadcaster: {
-    username: 'streamer',
-    'display-name': 'Streamer',
-    'user-id': '1001',
-    badges: { broadcaster: '1' },
-  },
-  bot: {
-    username: 'botty',
-    'display-name': 'Botty',
-    'user-id': '2002',
-  },
-  mod: {
-    username: 'moddy',
-    'display-name': 'Moddy',
-    'user-id': '3003',
-    mod: true,
-    badges: { moderator: '1' },
-  },
-  vip: {
-    username: 'vippy',
-    'display-name': 'Vippy',
-    'user-id': '4004',
-    badges: { vip: '1' },
-  },
-  subscriber: {
-    username: 'subby',
-    'display-name': 'Subby',
-    'user-id': '5005',
-    subscriber: true,
-    badges: { subscriber: '12' },
-  },
-  viewer: {
-    username: 'viewer',
-    'display-name': 'Viewer',
-    'user-id': '6006',
-  },
-} satisfies Record<string, tmi.ChatUserstate>;
+export const chatUser = (overrides: Partial<ChatUser> = {}): ChatUser => ({
+  id: '',
+  username: '',
+  displayName: '',
+  isBroadcaster: false,
+  isMod: false,
+  isVip: false,
+  isSubscriber: false,
+  ...overrides,
+});
+
+export const CHAT_USERS = {
+  broadcaster: chatUser({ id: '1001', username: 'streamer', displayName: 'Streamer', isBroadcaster: true }),
+  bot: chatUser({ id: '2002', username: 'botty', displayName: 'Botty' }),
+  mod: chatUser({ id: '3003', username: 'moddy', displayName: 'Moddy', isMod: true }),
+  vip: chatUser({ id: '4004', username: 'vippy', displayName: 'Vippy', isVip: true }),
+  subscriber: chatUser({ id: '5005', username: 'subby', displayName: 'Subby', isSubscriber: true }),
+  viewer: chatUser({ id: '6006', username: 'viewer', displayName: 'Viewer' }),
+} satisfies Record<string, ChatUser>;

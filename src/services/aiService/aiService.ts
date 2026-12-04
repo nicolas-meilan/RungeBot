@@ -1,4 +1,4 @@
-import tmi from 'tmi.js';
+import { ChatPort, ChatUser } from '../../domain/chat';
 
 import logger from '../../utils/logger';
 import { getBotUsername } from '../twitch/accounts';
@@ -98,12 +98,12 @@ export const isAiMention = (message: string): boolean => (
 );
 
 export const handleAiMention = async (
-  chat: tmi.Client,
+  chat: ChatPort,
   channel: string,
-  tags: tmi.ChatUserstate,
+  user: ChatUser,
   message: string,
 ): Promise<void> => {
-  const username = tags.username || 'chat';
+  const username = user.username || 'chat';
   const result = await askAiQueued(channel, username, message);
 
   if (!result) {
@@ -112,7 +112,7 @@ export const handleAiMention = async (
   }
 
   if (result.command) {
-    await executeAiCommand(chat, createMentionedChat(chat, username), channel, tags, username, result);
+    await executeAiCommand(chat, createMentionedChat(chat, username), channel, user, username, result);
     return;
   }
 

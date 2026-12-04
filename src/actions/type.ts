@@ -1,8 +1,7 @@
-import tmi from 'tmi.js';
+import { ChatPort, ChatUser } from '../domain/chat';
 
 export type BuiltinCommandHandler = (params: {
-  chat: tmi.Client
+  chat: ChatPort
   value?: string;
-  username?: string;
-  tags?: tmi.ChatUserstate;
+  user?: ChatUser;
 }) => void | Promise<void>;

@@ -2,17 +2,17 @@
 
 Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local** (más adelante empaquetado en **Electron** y distribuido a otros streamers) y en **remoto** (**AWS**), con una **API** y un **front** separados.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b y A2** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A3**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b, A2, A3 y A4** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A5**.
 
 ## Estado actual (04/12/2026)
 
-- Branch de trabajo: `chore/structure-upgrade` (no es `main`). Commits: `c204a85` (backups), `612e906` (roadmap), `ef5de81` (A1 + A1b: schema multicanal y AES-256-GCM). **A2 está en el working tree, sin commitear.**
+- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`. **A3 y A4 están en el working tree, sin commitear.**
 - `database.db` (raíz) es la base que usa el bot y coincide con [src/db/schema.ts](../src/db/schema.ts). **No borrarla.** Último backup: `backup/database-20261204-155734.db`.
-- `yarn verify` en verde (738 tests).
-- A2 dejó:
-  - [src/config/appConfig.ts](../src/config/appConfig.ts): `getAppConfig()` carga `.env` y lo valida con Zod una sola vez (requeridas: `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT` y `ENCRYPTION_KEY` de ≥ 32 caracteres). Es el único módulo que lee `process.env`, y nada lo escribe.
-  - [src/config/activeChannel.ts](../src/config/activeChannel.ts): `setBroadcasterUsername` / `getBroadcasterUsername`. Es un holder **temporal** que se elimina en A5.
-  - `start.ts` con imports estáticos y `startApplication()` exportada desde `index.ts`. El WS de eventos del overlay ya no arranca al importarse (`startBotEventsServer()`).
+- `yarn verify` en verde (747 tests).
+- A3 y A4 dejaron:
+  - [src/domain/](../src/domain/): `ChatUser`, `ChatMessage`, `ChatPort` y `TwitchEvent`. El core (acciones, dispatcher, permisos, IA, timers y listas) ya no importa tmi.js.
+  - Bordes: [chatMapper.ts](../src/services/twitch/chatMapper.ts) (de los tags de tmi a `ChatUser`, con el canal sin `#`) y [eventSubMapper.ts](../src/services/twitch/eventSubMapper.ts) (de la notificación de EventSub a `TwitchEvent`). `TwitchChatService.chat` es un `ChatPort` que nunca rechaza; si el chat no está conectado, avisa con un warning.
+  - Cambio de comportamiento: los founders con la suscripción activa ahora tienen el rol `SUBSCRIPTOR` (antes quedaban en `BASIC`).
 
 ## Decisiones tomadas
 
@@ -47,8 +47,8 @@ Cada paso es un PR chico, con los tests en verde y el README actualizado. Antes 
 
 | # | Paso | Detalle |
 |---|---|---|
-| A3 | Tipos de dominio | `ChatMessage`, `ChatUser` y `TwitchEvent`. La traducción desde tmi y EventSub se hace en los bordes, y `tmi` desaparece de las acciones y del dispatcher. |
-| A4 | `ChatPort` | Reemplaza los `chat.say` directos. |
+| ~~A3~~ | Tipos de dominio (**hecho**) | `ChatMessage`, `ChatUser` y `TwitchEvent`. La traducción desde tmi y EventSub se hace en los bordes, y `tmi` desaparece de las acciones y del dispatcher. |
+| ~~A4~~ | `ChatPort` (**hecho**) | Reemplaza los `chat.say` directos. |
 | A5 | `ChannelContext` | Broadcaster, bot, settings y estado online del canal. Reemplaza `Stream.shared` y el holder [src/config/activeChannel.ts](../src/config/activeChannel.ts) (`getBroadcasterUsername`). |
 | A6 | Repos con interfaz | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). La conexión se abre al arrancar, no al importar `src/db/index.ts`. |
 | A7 | Runtime por canal | Un `ChannelRuntime` por canal (EventSub del broadcaster con su deduplicación y reintentos, timers, expiración de listas, conversación de IA) y un `ChatConnection` por bot que entra a N canales. |

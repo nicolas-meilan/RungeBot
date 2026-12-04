@@ -106,10 +106,10 @@ describe('chat timers', () => {
 
   it('is reloaded by the admin commands', async () => {
     const dispatcher = await import('../../../src/commandDispatcher');
-    const { TAGS } = await import('../../helpers/chat');
+    const { CHAT_USERS } = await import('../../helpers/chat');
     await service.startChatTimers(chat.client);
     const { command, value } = dispatcher.parseCommandMessage('!addtimer saludo / 1 / Hola chat');
-    await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', tags: TAGS.broadcaster, command, value });
+    await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user: CHAT_USERS.broadcaster, command, value });
     chat.clear();
     await advanceMinutes(1);
     await vi.waitFor(() => expect(chat.messages()).toEqual(['Hola chat']));

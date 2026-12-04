@@ -1,5 +1,4 @@
-import tmi from 'tmi.js';
-
+import { ChatPort } from '../domain/chat';
 import {
   getAdminCommands,
   getInfoCommands,
@@ -19,7 +18,7 @@ import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
 import { getBroadcasterUsername } from '../config/activeChannel';
 
-const sayCommandList = (chat: tmi.Client, title: string, commands: string[]): void => {
+const sayCommandList = (chat: ChatPort, title: string, commands: string[]): void => {
   const list = [...commands].sort().join(COMMANDS_SEPARATOR);
   splitChatMessage(`${title}: ${COMMANDS_SEPARATOR.trimStart()}${list}`)
     .forEach((part) => chat.say(getBroadcasterUsername(), part));

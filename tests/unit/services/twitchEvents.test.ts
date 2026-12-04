@@ -147,10 +147,18 @@ describe('Twitch EventSub connection', () => {
     await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'));
     await receive(notification('channel.follow', { user_name: 'Beto' }));
     await receive(notification('channel.follow', { user_name: 'Beto' }));
+    const follow = (username: string, messageId?: string) => ({
+      type: 'channel.follow',
+      ...(messageId ? { messageId } : {}),
+      username,
+      message: '',
+      rewardTitle: '',
+      data: { user_name: username },
+    });
     expect(executeTwitchEvent.mock.calls).toEqual([
-      [{ chat: chatClient, subscriptionType: 'channel.follow', event: { user_name: 'Ana' }, messageId: 'm1' }],
-      [{ chat: chatClient, subscriptionType: 'channel.follow', event: { user_name: 'Beto' }, messageId: undefined }],
-      [{ chat: chatClient, subscriptionType: 'channel.follow', event: { user_name: 'Beto' }, messageId: undefined }],
+      [{ chat: chatClient, event: follow('Ana', 'm1') }],
+      [{ chat: chatClient, event: follow('Beto') }],
+      [{ chat: chatClient, event: follow('Beto') }],
     ]);
     expect(logger.info).toHaveBeenCalledWith('Received Twitch event channel.follow.');
   });

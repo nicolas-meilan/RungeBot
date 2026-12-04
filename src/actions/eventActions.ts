@@ -1,5 +1,4 @@
-import tmi from 'tmi.js';
-
+import { ChatPort } from '../domain/chat';
 import Stream from '../Stream';
 import {
   getChatEvent,
@@ -16,6 +15,7 @@ import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
 import { getBroadcasterUsername } from '../config/activeChannel';
+import { TwitchEvent } from '../domain/twitchEvent';
 
 type TwitchEventData = Record<string, unknown>;
 
@@ -59,49 +59,28 @@ const asEventData = (event: unknown): TwitchEventData => {
     : {};
 };
 
-const getString = (event: TwitchEventData, key: string): string => (
-  typeof event[key] === 'string' ? event[key] as string : ''
-);
+const sanitizeEventString = (value: string): string => sanitizeEventValue(value) as string;
 
-const getEventUsername = (event: TwitchEventData): string => (
-  getString(event, 'user_name')
-  || getString(event, 'from_broadcaster_user_name')
-  || getString(event, 'broadcaster_user_name')
-);
-
-const getEventMessage = (event: TwitchEventData): string => (
-  getString(event, 'user_input') || getString(event, 'message')
-);
-
-const observeChat = (chat: tmi.Client, responses: string[]): tmi.Client => new Proxy(chat, {
-  get(target, property) {
-    if (property === 'say') {
-      return (...args: Parameters<tmi.Client['say']>) => {
-        if (typeof args[1] === 'string') responses.push(args[1]);
-        return target.say(...args);
-      };
-    }
-    const propertyValue = Reflect.get(target, property, target);
-    return typeof propertyValue === 'function' ? propertyValue.bind(target) : propertyValue;
+const observeChat = (chat: ChatPort, responses: string[]): ChatPort => ({
+  say: (channel, message) => {
+    responses.push(message);
+    return chat.say(channel, message);
   },
 });
 
 const executeTwitchEvent = async (params: {
-  chat: tmi.Client;
-  subscriptionType: string;
-  event?: unknown;
-  messageId?: string;
+  chat: ChatPort;
+  event: TwitchEvent;
 }): Promise<void> => {
-  const source = params.subscriptionType.trim().toLowerCase();
-  const event = asEventData(params.event);
+  const { type: source, messageId } = params.event;
+  const event = asEventData(params.event.data);
+  const username = sanitizeEventString(params.event.username);
+  const message = sanitizeEventString(params.event.message);
   if (source === 'stream.online') Stream.shared.isOnline = true;
   if (source === 'stream.offline') Stream.shared.isOnline = false;
 
   const isPowerUp = source === 'channel.channel_points_custom_reward_redemption.add';
-  const reward = event.reward && typeof event.reward === 'object'
-    ? event.reward as Record<string, unknown>
-    : {};
-  const rewardTitle = typeof reward.title === 'string' ? reward.title.trim() : '';
+  const rewardTitle = sanitizeEventString(params.event.rewardTitle);
   const requestedEventKey = isPowerUp
     ? normalizeChatEventKey(rewardTitle)
     : TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[source];
@@ -130,13 +109,11 @@ const executeTwitchEvent = async (params: {
     STREAM_IS_ONLINE: Stream.shared.isOnline,
     BROADCASTER: getBroadcasterUsername(),
     USER: {
-      username: getEventUsername(event),
-      displayName: getEventUsername(event),
+      username,
+      displayName: username,
     },
-    MESSAGE: getEventMessage(event),
-    VALUE: getString(event, 'user_input')
-      || getString(event, 'message')
-      || getEventUsername(event),
+    MESSAGE: message,
+    VALUE: message || username,
   };
   let endpointResponse: unknown;
   let endpointError: unknown;
@@ -189,9 +166,9 @@ const executeTwitchEvent = async (params: {
       sourceType: isPowerUp ? 'powerup' : 'eventsub',
       twitchSource: source,
       action,
-      username: getEventUsername(event),
-      message: getEventMessage(event),
-      ...(params.messageId ? { messageId: params.messageId } : {}),
+      username,
+      message,
+      ...(messageId ? { messageId } : {}),
     },
     ...(endpointResponse === undefined ? {} : { endpointResponse }),
     ...(endpointError === undefined ? {} : { endpointError }),

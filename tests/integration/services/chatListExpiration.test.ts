@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, execute, OWNER_ID, query } from '../../helpers/app';
-import { createFakeChat, FakeChat, TAGS } from '../../helpers/chat';
+import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import logger from '../../../src/utils/logger';
 
@@ -39,7 +39,7 @@ afterEach(() => {
 
 const admin = async (message: string) => {
   const { command, value } = dispatcher.parseCommandMessage(message);
-  await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', tags: TAGS.broadcaster, command, value });
+  await dispatcher.executeCommand({ chat: chat.client, channel: '#streamer', user: CHAT_USERS.broadcaster, command, value });
   chat.clear();
 };
 

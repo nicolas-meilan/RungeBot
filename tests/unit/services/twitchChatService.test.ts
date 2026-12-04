@@ -89,25 +89,40 @@ describe('TwitchChatService', () => {
     auth.getBotTokens.mockResolvedValue(undefined);
     await initialize();
     expect(clients()).toHaveLength(0);
-    expect(TwitchChatService.chat.say).toBeUndefined();
+    await expect(TwitchChatService.chat.say('streamer', 'hola')).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith('Twitch chat is not connected; the message was not sent.');
   });
 
   it('forwards chat messages to the handler and logs handler errors', async () => {
     await initialize();
-    clients()[0].emit('message', '#streamer', { username: 'ana' }, 'hola', false);
-    expect(onNewMessage).toHaveBeenCalledWith({ channel: '#streamer', tags: { username: 'ana' }, message: 'hola', self: false });
+    clients()[0].emit('message', '#streamer', { username: 'ana', 'user-id': '7' }, 'hola', false);
+    expect(onNewMessage).toHaveBeenCalledWith({
+      channel: 'streamer',
+      text: 'hola',
+      self: false,
+      user: {
+        id: '7',
+        username: 'ana',
+        displayName: 'ana',
+        isBroadcaster: false,
+        isMod: false,
+        isVip: false,
+        isSubscriber: false,
+      },
+    });
 
     onNewMessage.mockImplementation(() => { throw new Error('boom'); });
     clients()[0].emit('message', '#streamer', {}, 'x', false);
     expect(logger.error).toHaveBeenCalledWith('Error in message handler:');
   });
 
-  it('exposes a client whose methods never throw', async () => {
+  it('exposes a chat port that never throws', async () => {
     await initialize();
     clients()[0].say.mockRejectedValueOnce(new Error('rate limited'));
     await expect(TwitchChatService.chat.say('streamer', 'hola')).resolves.toBeUndefined();
-    expect(logger.error).toHaveBeenCalledWith('Error in tmi.js client method say:', expect.any(Error));
-    await expect(TwitchChatService.chat.say('streamer', 'otra')).resolves.toEqual(['streamer']);
+    expect(logger.error).toHaveBeenCalledWith('Error sending a Twitch chat message:', expect.any(Error));
+    await expect(TwitchChatService.chat.say('streamer', 'otra')).resolves.toBeUndefined();
+    expect(clients()[0].say).toHaveBeenLastCalledWith('streamer', 'otra');
   });
 
   it('reconnects after a disconnection, waiting ten seconds, even though the old socket cannot be closed', async () => {
@@ -140,7 +155,7 @@ describe('TwitchChatService', () => {
     first.say.mockRejectedValueOnce(new Error('closed'));
     await TwitchChatService.chat.say('streamer', 'hola');
     expect(clients()).toHaveLength(2);
-    expect(logger.error).not.toHaveBeenCalledWith('Error in tmi.js client method say:', expect.anything());
+    expect(logger.error).not.toHaveBeenCalledWith('Error sending a Twitch chat message:', expect.anything());
   });
 
   it('gives up after three reconnections without messages, and starts counting again after a message', async () => {

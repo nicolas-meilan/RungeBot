@@ -37,7 +37,8 @@ Startup ([src/start.ts](src/start.ts), static imports): CLI username → `getApp
 - Config: [src/config/appConfig.ts](src/config/appConfig.ts) loads `.env` and validates it with Zod once (`getAppConfig()`, frozen and cached). Only that module reads `process.env`; nothing writes it. Read config at call time, never into module-level constants, and do not start servers or timers at import time.
 - Broadcaster: [src/config/activeChannel.ts](src/config/activeChannel.ts) (`setBroadcasterUsername` / `getBroadcasterUsername`), set once by `start.ts` or a script. Temporary until the per-channel `ChannelContext` (A5 in [docs/ROADMAP.md](docs/ROADMAP.md)).
 
-- [src/bot.ts](src/bot.ts): tmi.js client, chat listeners, EventSub, timers, and list expiration.
+- [src/domain/](src/domain/): transport-free types the core works with: `ChatUser`, `ChatMessage`, `ChatPort` (the only way the core sends chat messages: `say(channel, message)`, never rejects), and `TwitchEvent`. Translation from tmi.js and EventSub happens only at the edges, in [src/services/twitch/chatMapper.ts](src/services/twitch/chatMapper.ts) and [src/services/twitch/eventSubMapper.ts](src/services/twitch/eventSubMapper.ts); tmi.js types never reach actions, the dispatcher, or the AI. Channels are logins without `#`.
+- [src/bot.ts](src/bot.ts): wires chat messages, EventSub, timers, and list expiration to the core.
 - [src/commandDispatcher.ts](src/commandDispatcher.ts): parses chat messages and runs built-in or stored commands with permission checks; also runs event and timer actions.
 - [src/services/chatCommandExecutor.ts](src/services/chatCommandExecutor.ts): template engine, endpoint requests (`url=(...)`), and definition validation. Large file: search it, don't read it whole.
 - [src/services/chatCommandVariables.ts](src/services/chatCommandVariables.ts): resolves request variables (tokens, account fields, user variables).
@@ -76,7 +77,7 @@ Startup ([src/start.ts](src/start.ts), static imports): CLI username → `getApp
 - Vitest has two projects, `tests/unit` and `tests/integration`. [tests/setup/env.ts](tests/setup/env.ts) sets a fake, valid env (`CLIENT_ID=test-client-id`). [tests/setup/globalMocks.ts](tests/setup/globalMocks.ts) replaces `src/db/index` with an in-memory SQLite database, mocks the logger and dotenv, and keeps `src/config/activeChannel` across `vi.resetModules()`, resetting the broadcaster to `streamer` before each test. Change it with `setTestBroadcaster` ([tests/setup/activeChannel.ts](tests/setup/activeChannel.ts)), or `vi.spyOn` its `getBroadcasterUsername`.
 - [tests/helpers/app.ts](tests/helpers/app.ts): `bootApp()` resets modules, creates the schema, seeds the accounts (`1001`/`streamer`, bot `2002`/`botty`), and starts the command runtime. `bootSchemaOnly()` leaves the database empty. `seedTwitchAccounts()` seeds only the accounts.
 - `getAppConfig()` is cached per module instance: to test another env, `vi.stubEnv` then `vi.resetModules()` and re-import. After a reset the `accounts.ts` cache is empty: seed it with `setBroadcasterAccount`/`setBotAccount` on the freshly imported module, or with `seedTwitchAccounts()`.
-- HTTP is mocked with MSW ([tests/helpers/network.ts](tests/helpers/network.ts)). Chat helpers are in [tests/helpers/chat.ts](tests/helpers/chat.ts).
+- HTTP is mocked with MSW ([tests/helpers/network.ts](tests/helpers/network.ts)). Chat helpers are in [tests/helpers/chat.ts](tests/helpers/chat.ts): `createFakeChat()` (a `ChatPort` that records messages), `CHAT_USERS`, and `chatUser(overrides)`.
 
 ## Style
 

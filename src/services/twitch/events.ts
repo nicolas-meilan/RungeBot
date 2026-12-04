@@ -9,6 +9,8 @@ import executeTwitchEvent from '../../actions/eventActions';
 import TwitchChatService from './TwitchChatService';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
 import { getAppConfig } from '../../config/appConfig';
+import { TwitchEvent } from '../../domain/twitchEvent';
+import { toTwitchEvent } from './eventSubMapper';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
 
@@ -134,20 +136,11 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
 
 const connectToEvents = async () => {
   try {
-    const runHandler = async (
-      subscriptionType: string = '',
-      event?: unknown,
-      messageId?: string,
-    ): Promise<void> => {
-      if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[subscriptionType]) return;
+    const runHandler = async (twitchEvent: TwitchEvent): Promise<void> => {
+      if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchEvent.type]) return;
 
-      logger.info(`Received Twitch event ${subscriptionType}.`);
-      await executeTwitchEvent({
-        chat: TwitchChatService.chat,
-        subscriptionType,
-        event,
-        messageId,
-      });
+      logger.info(`Received Twitch event ${twitchEvent.type}.`);
+      await executeTwitchEvent({ chat: TwitchChatService.chat, event: twitchEvent });
     };
 
     const token = await getBroadcastTokens({ avoidLogin: true });
@@ -189,8 +182,7 @@ const connectToEvents = async () => {
           }
         }
 
-        const event = data?.payload?.event;
-        await runHandler(data.payload?.subscription?.type, event, messageId);
+        await runHandler(toTwitchEvent(data.payload?.subscription?.type, data.payload?.event, messageId));
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown websocket processing error.';
         logger.error(`Error processing Twitch websocket message: ${errorMessage}`);

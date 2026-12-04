@@ -1,4 +1,4 @@
-import tmi from 'tmi.js';
+import { ChatUser } from '../domain/chat';
 import {
   areCommandRolesCompatible,
   roleHasCommandAccess,
@@ -17,31 +17,26 @@ export enum UserRole {
   BROADCASTER = 'BROADCASTER'
 }
 
-export const getUserRole = (userTags: tmi.ChatUserstate) => {
+export const getUserRole = (user: ChatUser): UserRole => {
+  const username = user.username.toLowerCase();
   const broadcaster = getBroadcasterUsername();
-  if (broadcaster && userTags.username?.toLowerCase() === broadcaster) {
-    return UserRole.BROADCASTER;
-  }
+  if (broadcaster && username === broadcaster) return UserRole.BROADCASTER;
 
   const botUsername = getBotUsername();
-  if (botUsername && userTags.username?.toLowerCase() === botUsername) {
-    return UserRole.BOT;
-  }
+  if (botUsername && username === botUsername) return UserRole.BOT;
 
-  if (!userTags.badges) return UserRole.BASIC;
+  if (user.isVip) return UserRole.VIP;
+  if (user.isMod) return UserRole.MOD;
+  if (user.isBroadcaster) return UserRole.BROADCASTER;
 
-  if (userTags.badges.vip) return UserRole.VIP;
-  if (userTags.badges.moderator) return UserRole.MOD;
-  if (userTags.badges.broadcaster) return UserRole.BROADCASTER;
-
-  // An user can be vip/mod/broadcaster and also subscriptor
-  if (userTags.badges.subscriber) return UserRole.SUBSCRIPTOR;
+  // A user can be VIP, moderator, or broadcaster and also a subscriber.
+  if (user.isSubscriber) return UserRole.SUBSCRIPTOR;
 
   return UserRole.BASIC;
 };
 
-export const userHasAccess = (userTags: tmi.ChatUserstate, roleToCompare: UserRole) => {
-  const userRole = getUserRole(userTags);
+export const userHasAccess = (user: ChatUser, roleToCompare: UserRole) => {
+  const userRole = getUserRole(user);
 
   return roleHasCommandAccess(userRole, roleToCompare);
 };

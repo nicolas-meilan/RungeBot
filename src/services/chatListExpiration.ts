@@ -1,5 +1,4 @@
-import tmi from 'tmi.js';
-
+import { ChatPort } from '../domain/chat';
 import { executeChatEventAction, sendEventActionResponse } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
@@ -17,7 +16,7 @@ const REMOVE_ITEM_RESPONSE = 'true';
 let checkInterval: ReturnType<typeof setInterval> | undefined;
 let isChecking = false;
 
-const expireItem = async (chat: tmi.Client, { listName, action, item }: ExpiredChatListItem): Promise<boolean> => {
+const expireItem = async (chat: ChatPort, { listName, action, item }: ExpiredChatListItem): Promise<boolean> => {
   if (!action) return true;
   const { response, endpointError } = await executeChatEventAction({
     chat,
@@ -42,7 +41,7 @@ const expireItem = async (chat: tmi.Client, { listName, action, item }: ExpiredC
   return true;
 };
 
-const checkExpiredListItems = async (chat: tmi.Client): Promise<void> => {
+const checkExpiredListItems = async (chat: ChatPort): Promise<void> => {
   if (isChecking) return;
   isChecking = true;
   try {
@@ -70,7 +69,7 @@ const checkExpiredListItems = async (chat: tmi.Client): Promise<void> => {
   }
 };
 
-export const startChatListExpiration = (chat: tmi.Client): void => {
+export const startChatListExpiration = (chat: ChatPort): void => {
   if (checkInterval) clearInterval(checkInterval);
   void checkExpiredListItems(chat);
   checkInterval = setInterval(() => { void checkExpiredListItems(chat); }, CHECK_INTERVAL_MS);

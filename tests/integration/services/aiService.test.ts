@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID } from '../../helpers/app';
-import { createFakeChat, FakeChat, TAGS } from '../../helpers/chat';
+import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import { UserRole } from '../../../src/actions/userRoles';
 import logger from '../../../src/utils/logger';
@@ -43,7 +43,7 @@ const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  mo
 
 const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
 
-const mention = (message: string, tags = TAGS.viewer) => aiService.handleAiMention(chat.client, '#streamer', tags, message);
+const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(chat.client, '#streamer', user, message);
 
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
@@ -93,7 +93,7 @@ describe('mentions', () => {
   it('remembers the last messages of each channel', async () => {
     aiServer([answer('uno'), answer('dos'), answer('tres'), answer('cuatro')]);
     await mention('@botty primera');
-    await mention('@botty segunda', TAGS.vip);
+    await mention('@botty segunda', CHAT_USERS.vip);
     await mention('@botty tercera');
     expect(completions[1].messages.slice(1).map(({ role, content }) => `${role}:${content}`)).toEqual([
       'user:[user: viewer] primera',
@@ -104,7 +104,7 @@ describe('mentions', () => {
       '[user: viewer] primera', '[user: botty] uno', '[user: vippy] segunda', '[user: botty] dos',
     ]);
 
-    await aiService.handleAiMention(chat.client, '#OtroCanal', TAGS.viewer, '@botty hola');
+    await aiService.handleAiMention(chat.client, '#OtroCanal', CHAT_USERS.viewer, '@botty hola');
     expect(completions[3].messages).toHaveLength(2);
   });
 
@@ -261,7 +261,7 @@ describe('commands chosen by the AI', () => {
     expect(logger.info).toHaveBeenCalledWith('AI command rejected for permissions: !ban');
 
     chat.clear();
-    await mention('@botty baneá a troll', TAGS.mod);
+    await mention('@botty baneá a troll', CHAT_USERS.mod);
     expect(chat.messages()).toEqual(['@moddy, Baneado troll']);
   });
 });

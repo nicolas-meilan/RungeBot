@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '../../src/utils/logger';
-import { TAGS } from '../helpers/chat';
+import { CHAT_USERS } from '../helpers/chat';
+import type { ChatMessage } from '../../src/domain/chat';
 
 const calls = vi.hoisted(() => [] as string[]);
 
 const chatClient = vi.hoisted(() => ({ say: () => undefined }));
 const chatService = vi.hoisted(() => ({
-  handler: undefined as undefined | ((params: { channel: string; tags: object; message: string; self: boolean }) => unknown),
+  handler: undefined as undefined | ((message: ChatMessage) => unknown),
   initialize: vi.fn(),
 }));
 vi.mock('../../src/services/twitch/TwitchChatService', () => ({
@@ -76,28 +77,28 @@ describe('bot', () => {
 
   it('sends trimmed chat messages to the command dispatcher', async () => {
     await (await loadBot())();
-    await chatService.handler!({ channel: '#streamer', tags: TAGS.viewer, message: '  !Saludo  hola  ', self: false });
+    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '  !Saludo  hola  ', self: false });
     expect(dispatcher.executeCommand).toHaveBeenCalledWith({
-      chat: chatClient, channel: '#streamer', tags: TAGS.viewer, command: '!saludo', value: 'hola',
+      chat: chatClient, channel: 'streamer', user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
     });
     expect(ai.handleAiMention).not.toHaveBeenCalled();
   });
 
   it('sends mentions of the bot to the AI, unless they are commands', async () => {
     await (await loadBot())();
-    await chatService.handler!({ channel: '#streamer', tags: TAGS.viewer, message: ' hola @Botty ', self: false });
-    expect(ai.handleAiMention).toHaveBeenCalledWith(chatClient, '#streamer', TAGS.viewer, 'hola @Botty');
+    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: ' hola @Botty ', self: false });
+    expect(ai.handleAiMention).toHaveBeenCalledWith(chatClient, 'streamer', CHAT_USERS.viewer, 'hola @Botty');
     expect(dispatcher.executeCommand).not.toHaveBeenCalled();
 
-    await chatService.handler!({ channel: '#streamer', tags: TAGS.viewer, message: '!help @botty', self: false });
+    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '!help @botty', self: false });
     expect(ai.handleAiMention).toHaveBeenCalledOnce();
     expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
   });
 
   it('never sends the bot own messages to the AI', async () => {
     await (await loadBot())();
-    await chatService.handler!({ channel: '#streamer', tags: TAGS.viewer, message: 'hola @botty', self: true });
-    await chatService.handler!({ channel: '#streamer', tags: { ...TAGS.bot, username: 'BOTTY' }, message: 'hola @botty', self: false });
+    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: 'hola @botty', self: true });
+    await chatService.handler!({ channel: 'streamer', user: { ...CHAT_USERS.bot, username: 'BOTTY' }, text: 'hola @botty', self: false });
     expect(ai.handleAiMention).not.toHaveBeenCalled();
     expect(dispatcher.executeCommand).toHaveBeenCalledTimes(2);
   });

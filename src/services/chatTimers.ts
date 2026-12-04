@@ -1,5 +1,4 @@
-import tmi from 'tmi.js';
-
+import { ChatPort } from '../domain/chat';
 import { executeChatEventAction } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import { getConfiguredChatCommandOwnerTwitchId } from '../db/chatCommands';
@@ -9,7 +8,7 @@ import Stream from '../Stream';
 import logger from '../utils/logger';
 import { getBroadcasterUsername } from '../config/activeChannel';
 
-let timerChat: tmi.Client | undefined;
+let timerChat: ChatPort | undefined;
 const scheduledTimers = new Map<string, ReturnType<typeof setInterval>>();
 
 const runChatTimer = async (timer: ChatTimer): Promise<void> => {
@@ -59,7 +58,7 @@ export const reloadChatTimers = async (): Promise<void> => {
   logger.info(`Chat timers scheduled: ${timers.map(({ name, intervalMinutes }) => `${name} (${intervalMinutes} min)`).join(', ') || 'none'}`);
 };
 
-export const startChatTimers = async (chat: tmi.Client): Promise<void> => {
+export const startChatTimers = async (chat: ChatPort): Promise<void> => {
   timerChat = chat;
   try {
     await reloadChatTimers();

@@ -1,4 +1,4 @@
-import tmi from 'tmi.js';
+import { ChatPort, ChatUser } from '../../domain/chat';
 
 import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher';
@@ -31,28 +31,25 @@ export const formatAiResponseForChat = (message: string): string => (
   formatKnownCommandsForChat(message, getAiExecutableCommands())
 );
 
-export const createMentionedChat = (chat: tmi.Client, username: string): tmi.Client => new Proxy(chat, {
-  get: (target, property, receiver) => {
-    if (property !== 'say') return Reflect.get(target, property, receiver);
-    return (channel: string, message: string) => target.say(channel, `@${username}, ${formatAiResponseForChat(message)}`);
-  },
+export const createMentionedChat = (chat: ChatPort, username: string): ChatPort => ({
+  say: (channel, message) => chat.say(channel, `@${username}, ${formatAiResponseForChat(message)}`),
 });
 
-export const sayAi = (chat: tmi.Client, channel: string, username: string, response: string): void => {
+export const sayAi = (chat: ChatPort, channel: string, username: string, response: string): void => {
   const formattedResponse = formatAiResponseForChat(response);
   chat.say(channel, `@${username}, ${formattedResponse}`);
 };
 
-export const sendAiAnswer = (chat: tmi.Client, channel: string, username: string, answer: string): void => {
+export const sendAiAnswer = (chat: ChatPort, channel: string, username: string, answer: string): void => {
   logger.info(`AI answer: ${answer}`);
   for (const message of splitChatMessage(answer)) sayAi(chat, channel, username, message);
 };
 
 export const executeAiCommand = async (
-  chat: tmi.Client,
-  mentionedChat: tmi.Client,
+  chat: ChatPort,
+  mentionedChat: ChatPort,
   channel: string,
-  tags: tmi.ChatUserstate,
+  user: ChatUser,
   username: string,
   result: AiResult,
 ): Promise<void> => {
@@ -65,7 +62,7 @@ export const executeAiCommand = async (
   }
 
   const requiredRole = getCommandRequiredRole(command);
-  if (requiredRole && !userHasAccess(tags, requiredRole)) {
+  if (requiredRole && !userHasAccess(user, requiredRole)) {
     sayAi(chat, channel, username, getAiAccessDeniedMessage(ACTION_NOT_ALLOWED, requiredRole, command));
     logger.info(`AI command rejected for permissions: ${command}`);
     return;
@@ -74,7 +71,7 @@ export const executeAiCommand = async (
   const responses = await executeCommand({
     chat: mentionedChat,
     channel,
-    tags,
+    user,
     command,
     value,
   });
