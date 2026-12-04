@@ -12,6 +12,11 @@ export interface StreamState {
   isOnline: boolean;
 }
 
+/** Reschedules the stored timers of a channel after they change. The channel runtime provides it. */
+export interface ChannelTimers {
+  reload: () => Promise<void>;
+}
+
 /**
  * One channel the bot serves: who owns it, which bot chats in it, whether it is live, and the
  * repositories that read and write its data. The core receives it explicitly instead of reading
@@ -26,4 +31,6 @@ export interface ChannelContext {
   stream: StreamState;
   /** Shared by every channel of the process. B1 moves the repository interfaces out of src/db. */
   repos: Repositories;
+  /** Set by the channel runtime when it starts; before that, stored timers wait for it. */
+  timers: ChannelTimers;
 }

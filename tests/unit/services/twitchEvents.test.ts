@@ -4,12 +4,14 @@ import { useMockNetwork } from '../../helpers/network';
 import { createTestChannel } from '../../helpers/app';
 import logger from '../../../src/utils/logger';
 
-type FakeSocket = import('node:events').EventEmitter & { url: string; send: ReturnType<typeof vi.fn> };
+type FakeSocket = import('node:events').EventEmitter & { url: string; send: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 const sockets = vi.hoisted(() => [] as unknown[]);
 vi.mock('ws', async () => {
   const { EventEmitter } = await import('node:events');
   class WebSocket extends EventEmitter {
     send = vi.fn();
+
+    close = vi.fn();
 
     constructor(public url: string) {
       super();
@@ -23,13 +25,13 @@ const auth = vi.hoisted(() => ({ getBroadcastTokens: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 const executeTwitchEvent = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../../../src/actions/eventActions', () => ({ default: executeTwitchEvent }));
-const chatClient = vi.hoisted(() => ({ say: () => undefined }));
-vi.mock('../../../src/services/twitch/TwitchChatService', () => ({ default: { chat: chatClient } }));
+const chatClient = { say: async () => undefined };
 
 const network = useMockNetwork();
 const SUBSCRIPTIONS_URL = 'https://api.twitch.tv/helix/eventsub/subscriptions';
 
-let connectToEvents: typeof import('../../../src/services/twitch/events').default;
+let EventSubConnection: typeof import('../../../src/services/twitch/events').EventSubConnection;
+let connection: InstanceType<typeof EventSubConnection>;
 const registered: Record<string, unknown>[] = [];
 const deleted: string[] = [];
 let existingSubscriptions: Record<string, unknown>[] = [];
@@ -75,7 +77,8 @@ beforeEach(async () => {
         : HttpResponse.json({ data: [body] }, { status: 202 });
     }),
   );
-  ({ default: connectToEvents } = await import('../../../src/services/twitch/events'));
+  ({ EventSubConnection } = await import('../../../src/services/twitch/events'));
+  connection = new EventSubConnection(channel, chatClient);
 });
 
 afterEach(() => {
@@ -85,7 +88,7 @@ afterEach(() => {
 describe('Twitch EventSub connection', () => {
   it('does nothing without broadcaster tokens', async () => {
     auth.getBroadcastTokens.mockResolvedValue(undefined);
-    await connectToEvents(channel);
+    await connection.start();
     expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos, { avoidLogin: true });
     expect(sockets).toHaveLength(0);
   });
@@ -98,7 +101,7 @@ describe('Twitch EventSub connection', () => {
       { id: 'd', type: 'channel.follow', condition: { broadcaster_user_id: '999' } },
       { id: 'e', type: 'channel.ban', condition: { broadcaster_user_id: '1001' } },
     ];
-    await connectToEvents(channel);
+    await connection.start();
     expect(deleted).toEqual(['a', 'b', 'c']);
     expect(logger.info).toHaveBeenCalledWith('Deleted subscription with ID: a');
     expect(socket().url).toBe('wss://eventsub.wss.twitch.tv/ws');
@@ -108,13 +111,13 @@ describe('Twitch EventSub connection', () => {
 
   it('keeps connecting when the old subscriptions cannot be listed', async () => {
     network.use(http.get(SUBSCRIPTIONS_URL, () => HttpResponse.json({}, { status: 500 })));
-    await connectToEvents(channel);
+    await connection.start();
     expect(logger.error).toHaveBeenCalledWith('Error deleting existing subscriptions');
     expect(sockets).toHaveLength(1);
   });
 
   it('registers every subscription with the session id when Twitch welcomes the socket', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     await receive({ metadata: { message_type: 'session_welcome' }, payload: { session: { id: 'session-1' } } });
     await vi.waitFor(() => expect(registered).toHaveLength(9));
     expect(registered.map(({ type, version }) => `${type as string}@${version as string}`).sort()).toEqual([
@@ -136,13 +139,13 @@ describe('Twitch EventSub connection', () => {
   });
 
   it('answers PING with PONG', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     await receive({ type: 'PING' });
     expect(socket().send).toHaveBeenCalledWith(JSON.stringify({ type: 'PONG' }));
   });
 
   it('runs known notifications once per message id', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'));
     await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'));
     await receive(notification('channel.follow', { user_name: 'Beto' }));
@@ -164,7 +167,7 @@ describe('Twitch EventSub connection', () => {
   });
 
   it('forgets the oldest message ids after a thousand', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     for (let index = 0; index <= 1_000; index += 1) {
       socket().emit('message', Buffer.from(JSON.stringify(notification('channel.ban', {}, `id-${index}`))));
     }
@@ -174,7 +177,7 @@ describe('Twitch EventSub connection', () => {
   });
 
   it('ignores other message types and unknown subscriptions, and logs broken frames', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     await receive({ metadata: { message_type: 'session_keepalive' } });
     await receive(notification('channel.ban', {}));
     await receive('not json');
@@ -187,15 +190,24 @@ describe('Twitch EventSub connection', () => {
     socket().emit('error', new Error('x'));
     expect(logger.error).toHaveBeenCalledWith('Error in webSocket');
   });
+
+  it('keeps the message ids of each channel apart', async () => {
+    const other = new EventSubConnection(createTestChannel({ name: 'other' }), chatClient);
+    await connection.start();
+    await other.start();
+    await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'), 0);
+    await receive(notification('channel.follow', { user_name: 'Ana' }, 'm1'), 1);
+    expect(executeTwitchEvent).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('reconnection', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
 
   it('reconnects ten seconds after the socket closes, and logs expired tokens', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     socket().emit('close', 4004);
     expect(logger.error).toHaveBeenCalledWith('Token expired');
     await vi.advanceTimersByTimeAsync(9_999);
@@ -206,7 +218,7 @@ describe('reconnection', () => {
   });
 
   it('stops after three reconnections without messages, and counts again after a message', async () => {
-    await connectToEvents(channel);
+    await connection.start();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       socket().emit('close', 1006);
       await vi.advanceTimersByTimeAsync(10_000);
@@ -223,9 +235,28 @@ describe('reconnection', () => {
     await vi.waitFor(() => expect(sockets).toHaveLength(5));
   });
 
+  it('closes the socket and never reconnects once stopped', async () => {
+    await connection.start();
+    const first = socket();
+    connection.stop();
+    expect(first.close).toHaveBeenCalledOnce();
+    first.emit('close', 1006);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it('cancels a pending reconnection when stopped', async () => {
+    await connection.start();
+    socket().emit('close', 1006);
+    connection.stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sockets).toHaveLength(1);
+    expect(logger.info).not.toHaveBeenCalledWith('Reconnecting websocket...');
+  });
+
   it('reconnects when the tokens cannot be loaded', async () => {
     auth.getBroadcastTokens.mockRejectedValueOnce(new Error('db'));
-    await connectToEvents(channel);
+    await connection.start();
     expect(sockets).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(10_000);
     await vi.waitFor(() => expect(sockets).toHaveLength(1));

@@ -1,42 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '../../src/utils/logger';
-import { CHAT_USERS } from '../helpers/chat';
-import type { ChatMessage } from '../../src/domain/chat';
 import { createTestChannel } from '../helpers/app';
 import type { Repositories } from '../../src/db/repositories';
 
 const calls = vi.hoisted(() => [] as string[]);
 
 const chatClient = vi.hoisted(() => ({ say: () => undefined }));
-const chatService = vi.hoisted(() => ({
-  handler: undefined as undefined | ((message: ChatMessage) => unknown),
-  initialize: vi.fn(),
+const wiring = vi.hoisted(() => ({
+  connections: [] as { args: unknown[]; joined: [string, unknown][] }[],
+  runtimes: [] as { args: unknown[]; handleMessage: () => undefined }[],
+  connect: vi.fn(async () => undefined),
+  start: vi.fn(async () => undefined),
 }));
-vi.mock('../../src/services/twitch/TwitchChatService', () => ({
-  default: {
-    chat: chatClient,
-    initialize: (...args: unknown[]) => {
+vi.mock('../../src/services/twitch/chatConnection', () => ({
+  ChatConnection: class {
+    chat = chatClient;
+
+    joined: [string, unknown][] = [];
+
+    constructor(...args: unknown[]) {
+      wiring.connections.push({ args, joined: this.joined });
+    }
+
+    join(name: string, handler: unknown) { this.joined.push([name, handler]); }
+
+    async connect() {
       calls.push('chat');
-      chatService.handler = args[2] as typeof chatService.handler;
-      return chatService.initialize(...args);
-    },
+      await wiring.connect();
+    }
   },
 }));
-const events = vi.hoisted(() => ({ connect: vi.fn() }));
-vi.mock('../../src/services/twitch/events', () => ({ default: (...args: unknown[]) => { calls.push('events'); return events.connect(...args); } }));
-const timers = vi.hoisted(() => ({ startChatTimers: vi.fn(async () => { calls.push('timers'); }) }));
-vi.mock('../../src/services/chatTimers', () => timers);
-const lists = vi.hoisted(() => ({ startChatListExpiration: vi.fn(() => { calls.push('lists'); }) }));
-vi.mock('../../src/services/chatListExpiration', () => lists);
-const dispatcher = vi.hoisted(() => ({ executeCommand: vi.fn(async () => []) }));
-vi.mock('../../src/commandDispatcher', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/commandDispatcher')>()),
-  executeCommand: dispatcher.executeCommand,
-}));
-const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
-vi.mock('../../src/services/aiService/aiService', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/services/aiService/aiService')>()),
-  handleAiMention: ai.handleAiMention,
+vi.mock('../../src/runtime/channelRuntime', () => ({
+  ChannelRuntime: class {
+    handleMessage = () => undefined;
+
+    constructor(...args: unknown[]) {
+      wiring.runtimes.push({ args, handleMessage: this.handleMessage });
+    }
+
+    async start() {
+      calls.push('runtime');
+      await wiring.start();
+    }
+  },
 }));
 
 const app = vi.hoisted(() => ({
@@ -68,54 +74,33 @@ const db = { close: app.closeDatabase };
 beforeEach(() => {
   vi.resetModules();
   calls.splice(0);
-  for (const mock of [chatService.initialize, events.connect, dispatcher.executeCommand, ai.handleAiMention, ...Object.values(app)]) {
+  wiring.connections.splice(0);
+  wiring.runtimes.splice(0);
+  for (const mock of [wiring.connect, wiring.start, ...Object.values(app)]) {
     mock.mockReset();
   }
   vi.mocked(logger.error).mockClear();
 });
 
 describe('bot', () => {
-  const loadBot = async () => {
+  it("connects the bot to the channel's chat, then starts the channel runtime", async () => {
     const startBot = (await import('../../src/bot')).default;
-    return () => startBot(channel);
-  };
-
-  it('connects the chat, then starts the timers, the list expiration, and the Twitch events', async () => {
-    const startBot = await loadBot();
-    await startBot();
-    expect(calls).toEqual(['chat', 'timers', 'lists', 'events']);
-    expect(chatService.initialize).toHaveBeenCalledWith('botty', 'streamer', expect.any(Function), repos);
-    expect(timers.startChatTimers).toHaveBeenCalledWith(chatClient, channel);
-    expect(lists.startChatListExpiration).toHaveBeenCalledWith(chatClient, channel);
-    expect(events.connect).toHaveBeenCalledWith(channel);
+    const running = await startBot(channel);
+    expect(calls).toEqual(['chat', 'runtime']);
+    expect(wiring.connections).toHaveLength(1);
+    expect(wiring.connections[0].args).toEqual(['botty', repos]);
+    expect(wiring.runtimes).toHaveLength(1);
+    expect(wiring.runtimes[0].args).toEqual([channel, chatClient]);
+    expect(wiring.connections[0].joined).toEqual([['streamer', wiring.runtimes[0].handleMessage]]);
+    expect(running.runtime).toBeDefined();
+    expect(running.connection.chat).toBe(chatClient);
   });
 
-  it('sends trimmed chat messages to the command dispatcher', async () => {
-    await (await loadBot())();
-    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '  !Saludo  hola  ', self: false });
-    expect(dispatcher.executeCommand).toHaveBeenCalledWith({
-      chat: chatClient, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
-    });
-    expect(ai.handleAiMention).not.toHaveBeenCalled();
-  });
-
-  it('sends mentions of the bot to the AI, unless they are commands', async () => {
-    await (await loadBot())();
-    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: ' hola @Botty ', self: false });
-    expect(ai.handleAiMention).toHaveBeenCalledWith(chatClient, channel, CHAT_USERS.viewer, 'hola @Botty');
-    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
-
-    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: '!help @botty', self: false });
-    expect(ai.handleAiMention).toHaveBeenCalledOnce();
-    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
-  });
-
-  it('never sends the bot own messages to the AI', async () => {
-    await (await loadBot())();
-    await chatService.handler!({ channel: 'streamer', user: CHAT_USERS.viewer, text: 'hola @botty', self: true });
-    await chatService.handler!({ channel: 'streamer', user: { ...CHAT_USERS.bot, username: 'BOTTY' }, text: 'hola @botty', self: false });
-    expect(ai.handleAiMention).not.toHaveBeenCalled();
-    expect(dispatcher.executeCommand).toHaveBeenCalledTimes(2);
+  it('does not start the runtime when the chat connection fails', async () => {
+    wiring.connect.mockRejectedValue(new Error('no chat'));
+    const startBot = (await import('../../src/bot')).default;
+    await expect(startBot(channel)).rejects.toThrow('no chat');
+    expect(wiring.start).not.toHaveBeenCalled();
   });
 });
 

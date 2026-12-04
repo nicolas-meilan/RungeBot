@@ -6,7 +6,10 @@ import {
 import { ChannelContext } from '../../domain/channel';
 import { AiResult, ChatMessage, MemoryMessage } from './types';
 
-const memoryByChannel = new Map<string, MemoryMessage[]>();
+/** The last messages of one channel's conversation with the AI, kept by its runtime. */
+export interface ConversationMemory {
+  messages: MemoryMessage[];
+}
 
 const createUserMessage = (username: string, question: string): ChatMessage => ({
   role: 'user',
@@ -17,8 +20,13 @@ export const cleanAiMention = (message: string, channel: ChannelContext): string
   message.replace(new RegExp(getAiMention(channel), 'ig'), '').trim()
 );
 
-export const buildConversation = (channel: ChannelContext, username: string, question: string): ChatMessage[] => {
-  const history = memoryByChannel.get(channel.name) || [];
+export const buildConversation = (
+  memory: ConversationMemory,
+  channel: ChannelContext,
+  username: string,
+  question: string,
+): ChatMessage[] => {
+  const history = memory.messages;
 
   return [
     { role: 'system', content: getSystemPrompt(channel) },
@@ -31,13 +39,13 @@ export const buildConversation = (channel: ChannelContext, username: string, que
 };
 
 export const saveConversationResult = (
+  memory: ConversationMemory,
   channel: ChannelContext,
   username: string,
   question: string,
   result: AiResult,
 ): void => {
-  const channelKey = channel.name;
-  const history = memoryByChannel.get(channelKey) || [];
+  const history = memory.messages;
   const assistantContent = result.answer || JSON.stringify(result.command);
 
   const updatedHistory: MemoryMessage[] = [
@@ -46,5 +54,5 @@ export const saveConversationResult = (
     { username: channel.bot.twitchUsername, role: 'assistant', content: assistantContent },
   ];
 
-  memoryByChannel.set(channelKey, updatedHistory.slice(-getAiConfig().memoryMessages));
+  memory.messages = updatedHistory.slice(-getAiConfig().memoryMessages);
 };

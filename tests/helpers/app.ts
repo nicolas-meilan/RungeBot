@@ -3,6 +3,7 @@ import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
 import { setTestBroadcaster } from '../setup/activeChannel';
 import type { ChannelContext } from '../../src/domain/channel';
 import type { Repositories } from '../../src/db/repositories';
+import { IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
 
 export const OWNER_ID = '1001';
 export const OWNER_USERNAME = 'streamer';
@@ -37,6 +38,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
   bot: { twitchId: BOT_ID, twitchUsername: BOT_USERNAME },
   stream: { isOnline: false },
   repos: bootedRepos ?? missingRepos,
+  timers: IDLE_CHANNEL_TIMERS,
   ...overrides,
 });
 

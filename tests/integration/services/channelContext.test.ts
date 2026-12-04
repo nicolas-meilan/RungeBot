@@ -11,7 +11,10 @@ beforeEach(async () => {
 describe('loadChannelContext', () => {
   it('loads the broadcaster and the bot of the channel, offline', async () => {
     await seedTwitchAccounts();
-    await expect(loadChannelContext(getBootedRepos(), '@Streamer')).resolves.toEqual(createTestChannel());
+    const context = await loadChannelContext(getBootedRepos(), '@Streamer');
+    // Timers are idle until a runtime starts: nothing to reschedule yet.
+    expect(context).toEqual({ ...createTestChannel(), timers: { reload: expect.any(Function) } });
+    await expect(context.timers.reload()).resolves.toBeUndefined();
   });
 
   it('gives every channel its own stream state', async () => {

@@ -25,6 +25,7 @@ import { ChannelQueue } from './channelQueue';
 import {
   buildConversation,
   cleanAiMention,
+  ConversationMemory,
   saveConversationResult,
 } from './conversation';
 import {
@@ -39,9 +40,19 @@ export {
   sayAi,
 } from './chatResponder';
 
-const aiQueue = new ChannelQueue(AI_MAX_QUEUE_SIZE);
+/** The AI state of one channel: its request queue and its conversation memory. Each channel runtime owns one. */
+export interface AiSession {
+  queue: ChannelQueue;
+  memory: ConversationMemory;
+}
+
+export const createAiSession = (): AiSession => ({
+  queue: new ChannelQueue(AI_MAX_QUEUE_SIZE),
+  memory: { messages: [] },
+});
 
 const askAiInternal = async (
+  session: AiSession,
   channel: ChannelContext,
   username: string,
   message: string,
@@ -50,7 +61,7 @@ const askAiInternal = async (
   if (!question) return;
 
   try {
-    const content = await requestAiCompletion(buildConversation(channel, username, question));
+    const content = await requestAiCompletion(buildConversation(session.memory, channel, username, question));
     if (!content) return;
 
     const parsed = parseAiRawResult(content);
@@ -59,12 +70,12 @@ const askAiInternal = async (
       ? { answer: parsed.answer, command: parsed.command }
       : { answer: AI_INVALID_RESPONSE_MESSAGE };
 
-    saveConversationResult(channel, username, question, result);
+    saveConversationResult(session.memory, channel, username, question, result);
     return result;
   } catch (error) {
     if (error instanceof AiContextLimitError) {
       const result = { answer: AI_CONTEXT_LIMIT_MESSAGE };
-      saveConversationResult(channel, username, question, result);
+      saveConversationResult(session.memory, channel, username, question, result);
       return result;
     }
 
@@ -76,13 +87,14 @@ const askAiInternal = async (
 export const askAi = askAiInternal;
 
 export const askAiQueued = async (
+  session: AiSession,
   channel: ChannelContext,
   username: string,
   message: string,
 ): Promise<AiResult | undefined> => {
-  const queued = await aiQueue.run(
+  const queued = await session.queue.run(
     channel.name,
-    () => askAiInternal(channel, username, message),
+    () => askAiInternal(session, channel, username, message),
   );
   if (!queued.accepted) {
     logger.info(`AI request discarded because queue is full: ${channel.name}`);
@@ -97,13 +109,14 @@ export const isAiMention = (message: string, channel: ChannelContext): boolean =
 );
 
 export const handleAiMention = async (
+  session: AiSession,
   chat: ChatPort,
   channel: ChannelContext,
   user: ChatUser,
   message: string,
 ): Promise<void> => {
   const username = user.username || 'chat';
-  const result = await askAiQueued(channel, username, message);
+  const result = await askAiQueued(session, channel, username, message);
 
   if (!result) {
     sayAi(chat, channel, username, AI_NO_RESPONSE_MESSAGE);

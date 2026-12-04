@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_USERS } from '../../helpers/chat';
+import { createTestChannel } from '../../helpers/app';
+import type { ChatPort } from '../../../src/domain/chat';
+
+const parts = vi.hoisted(() => ({
+  calls: [] as string[],
+  instances: [] as { kind: string; args: unknown[] }[],
+}));
+
+const { fakePart } = vi.hoisted(() => ({
+  fakePart: (kind: string) => class {
+    reload = vi.fn(async () => undefined);
+
+    constructor(...args: unknown[]) {
+      parts.instances.push({ kind, args });
+    }
+
+    async start() { parts.calls.push(`start ${kind}`); }
+
+    stop() { parts.calls.push(`stop ${kind}`); }
+  },
+}));
+
+vi.mock('../../../src/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
+vi.mock('../../../src/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
+vi.mock('../../../src/services/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
+const dispatcher = vi.hoisted(() => ({ executeCommand: vi.fn(async () => []) }));
+vi.mock('../../../src/commandDispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/commandDispatcher')>()),
+  executeCommand: dispatcher.executeCommand,
+}));
+const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
+vi.mock('../../../src/services/aiService/aiService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/services/aiService/aiService')>()),
+  handleAiMention: ai.handleAiMention,
+}));
+
+import { ChannelRuntime } from '../../../src/runtime/channelRuntime';
+
+const chat: ChatPort = { say: async () => undefined };
+
+beforeEach(() => {
+  parts.calls.splice(0);
+  parts.instances.splice(0);
+  dispatcher.executeCommand.mockClear();
+  ai.handleAiMention.mockClear();
+});
+
+const message = (text: string, user = CHAT_USERS.viewer, self = false) => ({ channel: 'streamer', user, text, self });
+
+describe('ChannelRuntime', () => {
+  it('builds its timers, list expiration, and EventSub connection for its channel and chat', () => {
+    const channel = createTestChannel();
+    new ChannelRuntime(channel, chat);
+    expect(parts.instances).toEqual([
+      { kind: 'timers', args: [chat, channel] },
+      { kind: 'lists', args: [chat, channel] },
+      { kind: 'events', args: [channel, chat] },
+    ]);
+  });
+
+  it('lets the admin commands reload its timers through the channel', async () => {
+    const channel = createTestChannel();
+    const before = channel.timers;
+    new ChannelRuntime(channel, chat);
+    expect(channel.timers).not.toBe(before);
+    await channel.timers.reload();
+    expect(vi.mocked(channel.timers.reload)).toHaveBeenCalledOnce();
+  });
+
+  it('starts the timers, the list expiration, and the EventSub connection in order, and stops them', async () => {
+    const runtime = new ChannelRuntime(createTestChannel(), chat);
+    await runtime.start();
+    runtime.stop();
+    expect(parts.calls).toEqual([
+      'start timers', 'start lists', 'start events',
+      'stop timers', 'stop lists', 'stop events',
+    ]);
+  });
+
+  it('sends trimmed chat messages to the command dispatcher', async () => {
+    const channel = createTestChannel();
+    const runtime = new ChannelRuntime(channel, chat);
+    await runtime.handleMessage(message('  !Saludo  hola  '));
+    expect(dispatcher.executeCommand).toHaveBeenCalledWith({
+      chat, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
+    });
+    expect(ai.handleAiMention).not.toHaveBeenCalled();
+  });
+
+  it('sends mentions of the bot to the AI, unless they are commands', async () => {
+    const channel = createTestChannel();
+    const runtime = new ChannelRuntime(channel, chat);
+    await runtime.handleMessage(message(' hola @Botty '));
+    expect(ai.handleAiMention).toHaveBeenCalledWith(expect.anything(), chat, channel, CHAT_USERS.viewer, 'hola @Botty');
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
+
+    await runtime.handleMessage(message('!help @botty'));
+    expect(ai.handleAiMention).toHaveBeenCalledOnce();
+    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+  });
+
+  it('never sends the bot own messages to the AI', async () => {
+    const runtime = new ChannelRuntime(createTestChannel(), chat);
+    await runtime.handleMessage(message('hola @botty', CHAT_USERS.viewer, true));
+    await runtime.handleMessage(message('hola @botty', { ...CHAT_USERS.bot, username: 'BOTTY' }));
+    expect(ai.handleAiMention).not.toHaveBeenCalled();
+    expect(dispatcher.executeCommand).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps one AI session per channel', async () => {
+    const first = new ChannelRuntime(createTestChannel(), chat);
+    const second = new ChannelRuntime(createTestChannel({ name: 'other' }), chat);
+    await first.handleMessage(message('hola @botty'));
+    await first.handleMessage(message('otra @botty'));
+    await second.handleMessage(message('hola @botty'));
+    const [[firstSession], [sameSession], [secondSession]] = ai.handleAiMention.mock.calls as unknown as unknown[][];
+    expect(sameSession).toBe(firstSession);
+    expect(secondSession).not.toBe(firstSession);
+  });
+});

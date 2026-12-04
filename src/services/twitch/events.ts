@@ -5,20 +5,18 @@ import logger from '../../utils/logger';
 import { getBroadcastTokens } from './auth';
 import { BASE_URL } from '../../configuration/constants';
 import executeTwitchEvent from '../../actions/eventActions';
-import TwitchChatService from './TwitchChatService';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
 import { getAppConfig } from '../../config/appConfig';
 import { TwitchEvent } from '../../domain/twitchEvent';
 import { ChannelContext } from '../../domain/channel';
+import { ChatPort } from '../../domain/chat';
 import { toTwitchEvent } from './eventSubMapper';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
 
 const RECONNECTION_TIME = 10000; // 10 seconds
 const RECONNECTION_RETRIES = 3;
-let reconnectionCurrentRetries = 0;
-const processedMessageIds = new Set<string>();
-const processedMessageOrder: string[] = [];
+const PROCESSED_MESSAGE_IDS_LIMIT = 1_000;
 
 const REGISTER_EVENT_SUBSCRIPTION_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
 const LIST_EVENT_SUBSCRIPTIONS_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
@@ -130,86 +128,129 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
   }));
 };
 
-const connectToEvents = async (channel: ChannelContext) => {
-  try {
-    const runHandler = async (twitchEvent: TwitchEvent): Promise<void> => {
-      if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchEvent.type]) return;
+/**
+ * The EventSub WebSocket of one channel: it subscribes with the broadcaster's token, runs each
+ * notification once (deduplicated by message id), and reconnects up to three times in a row.
+ */
+export class EventSubConnection {
+  private reconnectionCurrentRetries = 0;
+  private readonly processedMessageIds = new Set<string>();
+  private readonly processedMessageOrder: string[] = [];
+  private socket?: WebSocket;
+  private reconnectionTimeout?: ReturnType<typeof setTimeout>;
+  private stopped = false;
 
-      logger.info(`Received Twitch event ${twitchEvent.type}.`);
-      await executeTwitchEvent({ chat: TwitchChatService.chat, channel, event: twitchEvent });
-    };
+  public constructor(
+    private readonly channel: ChannelContext,
+    private readonly chat: ChatPort,
+  ) {}
 
-    const token = await getBroadcastTokens(channel.repos, { avoidLogin: true });
-    if (!token) return;
-
-    await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);
-    const ws = new WebSocket(WEB_SOCKET_URL);
-
-    ws.on('open', () => {
-      logger.info('Twitch websocket connected');
-    });
-
-    ws.on('message', async (message) => {
-      try {
-        reconnectionCurrentRetries = 0;
-        const data = JSON.parse(message.toString());
-
-        if (data.type === 'PING') ws.send(JSON.stringify({ type: 'PONG' }));
-
-        if (data.metadata && data.metadata.message_type === 'session_welcome') {
-          const sessionId = data.payload.session.id;
-          logger.info('Session ID received:', sessionId);
-
-          await registerEventSubSubscriptions(token.access_token, sessionId, channel.broadcaster.twitchId);
-        }
-
-        if (data.metadata?.message_type !== 'notification') return;
-
-        const messageId = typeof data.metadata.message_id === 'string'
-          ? data.metadata.message_id
-          : undefined;
-        if (messageId) {
-          if (processedMessageIds.has(messageId)) return;
-          processedMessageIds.add(messageId);
-          processedMessageOrder.push(messageId);
-          if (processedMessageOrder.length > 1_000) {
-            const oldestMessageId = processedMessageOrder.shift();
-            if (oldestMessageId) processedMessageIds.delete(oldestMessageId);
-          }
-        }
-
-        await runHandler(toTwitchEvent(data.payload?.subscription?.type, data.payload?.event, messageId));
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown websocket processing error.';
-        logger.error(`Error processing Twitch websocket message: ${errorMessage}`);
-      }
-    });
-
-    ws.on('error', () => {
-      logger.error('Error in webSocket');
-    });
-
-    ws.on('close', async (code) => {
-      if (code === 4004) logger.error('Token expired');
-
-      eventsReconnection(channel);
-    });
-  } catch {
-    eventsReconnection(channel);
+  public async start(): Promise<void> {
+    this.stopped = false;
+    await this.connect();
   }
-};
 
-const eventsReconnection = (channel: ChannelContext) => {
-  setTimeout(() => {
-    if (reconnectionCurrentRetries >= RECONNECTION_RETRIES) {
-      logger.error('Error connecting websocket');
-      return;
+  /** Closes the socket for good: no more notifications or reconnections. */
+  public stop(): void {
+    this.stopped = true;
+    if (this.reconnectionTimeout) clearTimeout(this.reconnectionTimeout);
+    this.reconnectionTimeout = undefined;
+    const socket = this.socket;
+    this.socket = undefined;
+    if (socket) {
+      socket.removeAllListeners();
+      socket.close();
     }
+  }
 
-    logger.info('Reconnecting websocket...');
-    connectToEvents(channel);
-    reconnectionCurrentRetries += 1;
-  }, RECONNECTION_TIME);
-};
+  private async runHandler(twitchEvent: TwitchEvent): Promise<void> {
+    if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchEvent.type]) return;
 
-export default connectToEvents;
+    logger.info(`Received Twitch event ${twitchEvent.type}.`);
+    await executeTwitchEvent({ chat: this.chat, channel: this.channel, event: twitchEvent });
+  }
+
+  /** Remembers the last thousand message ids. Returns false for one already processed. */
+  private markProcessed(messageId: string): boolean {
+    if (this.processedMessageIds.has(messageId)) return false;
+    this.processedMessageIds.add(messageId);
+    this.processedMessageOrder.push(messageId);
+    if (this.processedMessageOrder.length > PROCESSED_MESSAGE_IDS_LIMIT) {
+      const oldestMessageId = this.processedMessageOrder.shift();
+      if (oldestMessageId) this.processedMessageIds.delete(oldestMessageId);
+    }
+    return true;
+  }
+
+  private async connect(): Promise<void> {
+    const { channel } = this;
+    try {
+      const token = await getBroadcastTokens(channel.repos, { avoidLogin: true });
+      if (!token || this.stopped) return;
+
+      await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);
+      if (this.stopped) return;
+      const ws = new WebSocket(WEB_SOCKET_URL);
+      this.socket = ws;
+
+      ws.on('open', () => {
+        logger.info('Twitch websocket connected');
+      });
+
+      ws.on('message', async (message) => {
+        try {
+          this.reconnectionCurrentRetries = 0;
+          const data = JSON.parse(message.toString());
+
+          if (data.type === 'PING') ws.send(JSON.stringify({ type: 'PONG' }));
+
+          if (data.metadata && data.metadata.message_type === 'session_welcome') {
+            const sessionId = data.payload.session.id;
+            logger.info('Session ID received:', sessionId);
+
+            await registerEventSubSubscriptions(token.access_token, sessionId, channel.broadcaster.twitchId);
+          }
+
+          if (data.metadata?.message_type !== 'notification') return;
+
+          const messageId = typeof data.metadata.message_id === 'string'
+            ? data.metadata.message_id
+            : undefined;
+          if (messageId && !this.markProcessed(messageId)) return;
+
+          await this.runHandler(toTwitchEvent(data.payload?.subscription?.type, data.payload?.event, messageId));
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown websocket processing error.';
+          logger.error(`Error processing Twitch websocket message: ${errorMessage}`);
+        }
+      });
+
+      ws.on('error', () => {
+        logger.error('Error in webSocket');
+      });
+
+      ws.on('close', async (code) => {
+        if (code === 4004) logger.error('Token expired');
+
+        this.scheduleReconnection();
+      });
+    } catch {
+      this.scheduleReconnection();
+    }
+  }
+
+  private scheduleReconnection(): void {
+    if (this.stopped) return;
+    this.reconnectionTimeout = setTimeout(() => {
+      this.reconnectionTimeout = undefined;
+      if (this.reconnectionCurrentRetries >= RECONNECTION_RETRIES) {
+        logger.error('Error connecting websocket');
+        return;
+      }
+
+      logger.info('Reconnecting websocket...');
+      void this.connect();
+      this.reconnectionCurrentRetries += 1;
+    }, RECONNECTION_TIME);
+  }
+}

@@ -1,40 +1,25 @@
-import { ChatPort } from './domain/chat';
 import { ChannelContext } from './domain/channel';
-import TwitchChatService, { OnNewMessage } from './services/twitch/TwitchChatService';
-import connectToEvents from './services/twitch/events';
-import { startChatTimers } from './services/chatTimers';
-import { startChatListExpiration } from './services/chatListExpiration';
+import { ChatConnection } from './services/twitch/chatConnection';
+import { ChannelRuntime } from './runtime/channelRuntime';
 
-import { executeCommand, parseCommandMessage } from './commandDispatcher';
-import { isAiMention, handleAiMention } from './services/aiService/aiService';
+export interface RunningBot {
+  connection: ChatConnection;
+  runtime: ChannelRuntime;
+}
 
-// tmi joins only this channel, so every message belongs to it. A7 routes messages by channel name.
-const messageHandler = (chat: ChatPort, channel: ChannelContext): OnNewMessage => async ({ text, user, self }) => {
-  const formattedMessage = text.trim();
-  const isBotMessage = self || user.username.toLowerCase() === channel.bot.twitchUsername;
+/**
+ * Connects the channel's bot to its chat and starts the channel runtime. One connection per bot
+ * account can join several channels; A8 starts every enabled channel this way.
+ */
+const startBot = async (channel: ChannelContext): Promise<RunningBot> => {
+  const connection = new ChatConnection(channel.bot.twitchUsername, channel.repos);
+  const runtime = new ChannelRuntime(channel, connection.chat);
+  connection.join(channel.name, runtime.handleMessage);
 
-  if (!isBotMessage && !formattedMessage.startsWith('!') && isAiMention(formattedMessage, channel)) {
-    await handleAiMention(chat, channel, user, formattedMessage);
-    return;
-  }
+  await connection.connect();
+  await runtime.start();
 
-  const { command, value } = parseCommandMessage(formattedMessage);
-
-  await executeCommand({ chat, channel, user, command, value });
-};
-
-const startBot = async (channel: ChannelContext) => {
-  await TwitchChatService.initialize(
-    channel.bot.twitchUsername,
-    channel.name,
-    (params) => messageHandler(TwitchChatService.chat, channel)(params),
-    channel.repos,
-  );
-
-  await startChatTimers(TwitchChatService.chat, channel);
-  startChatListExpiration(TwitchChatService.chat, channel);
-
-  await connectToEvents(channel);
+  return { connection, runtime };
 };
 
 export default startBot;

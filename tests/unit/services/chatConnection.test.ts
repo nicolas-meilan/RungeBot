@@ -37,8 +37,9 @@ vi.mock('../../../src/services/twitch/auth', () => auth);
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
 vi.mock('../../../src/utils/system', () => system);
 
-type Service = typeof import('../../../src/services/twitch/TwitchChatService').default;
-let TwitchChatService: Service;
+type ChatConnectionClass = typeof import('../../../src/services/twitch/chatConnection').ChatConnection;
+let ChatConnection: ChatConnectionClass;
+let connection: InstanceType<ChatConnectionClass>;
 const onNewMessage = vi.fn();
 
 type Client = EventEmitter & {
@@ -66,13 +67,17 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  ({ default: TwitchChatService } = await import('../../../src/services/twitch/TwitchChatService'));
+  ({ ChatConnection } = await import('../../../src/services/twitch/chatConnection'));
+  connection = new ChatConnection('botty', repos);
 });
 
 const repos = {} as import('../../../src/db/repositories').Repositories;
-const initialize = () => TwitchChatService.initialize('botty', 'streamer', onNewMessage, repos);
+const initialize = () => {
+  connection.join('streamer', onNewMessage);
+  return connection.connect();
+};
 
-describe('TwitchChatService', () => {
+describe('ChatConnection', () => {
   it('connects the bot to the broadcaster channel with its token', async () => {
     await initialize();
     expect(auth.getBotTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
@@ -90,7 +95,7 @@ describe('TwitchChatService', () => {
     auth.getBotTokens.mockResolvedValue(undefined);
     await initialize();
     expect(clients()).toHaveLength(0);
-    await expect(TwitchChatService.chat.say('streamer', 'hola')).resolves.toBeUndefined();
+    await expect(connection.chat.say('streamer', 'hola')).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledWith('Twitch chat is not connected; the message was not sent.');
   });
 
@@ -112,17 +117,22 @@ describe('TwitchChatService', () => {
       },
     });
 
-    onNewMessage.mockImplementation(() => { throw new Error('boom'); });
+    const error = new Error('boom');
+    onNewMessage.mockImplementation(() => { throw error; });
     clients()[0].emit('message', '#streamer', {}, 'x', false);
-    expect(logger.error).toHaveBeenCalledWith('Error in message handler:');
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Error in message handler:', error));
+
+    onNewMessage.mockRejectedValue(error);
+    clients()[0].emit('message', '#streamer', {}, 'y', false);
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledTimes(2));
   });
 
   it('exposes a chat port that never throws', async () => {
     await initialize();
     clients()[0].say.mockRejectedValueOnce(new Error('rate limited'));
-    await expect(TwitchChatService.chat.say('streamer', 'hola')).resolves.toBeUndefined();
+    await expect(connection.chat.say('streamer', 'hola')).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith('Error sending a Twitch chat message:', expect.any(Error));
-    await expect(TwitchChatService.chat.say('streamer', 'otra')).resolves.toBeUndefined();
+    await expect(connection.chat.say('streamer', 'otra')).resolves.toBeUndefined();
     expect(clients()[0].say).toHaveBeenLastCalledWith('streamer', 'otra');
   });
 
@@ -141,7 +151,7 @@ describe('TwitchChatService', () => {
 
   it('keeps the same chat reference working after reconnecting', async () => {
     await initialize();
-    const chat = TwitchChatService.chat;
+    const chat = connection.chat;
     dropConnection();
     await vi.waitFor(() => expect(clients()).toHaveLength(2));
     await chat.say('streamer', 'hola');
@@ -154,7 +164,7 @@ describe('TwitchChatService', () => {
     const [first] = clients();
     first.state = 'CLOSED';
     first.say.mockRejectedValueOnce(new Error('closed'));
-    await TwitchChatService.chat.say('streamer', 'hola');
+    await connection.chat.say('streamer', 'hola');
     expect(clients()).toHaveLength(2);
     expect(logger.error).not.toHaveBeenCalledWith('Error sending a Twitch chat message:', expect.anything());
   });
@@ -214,5 +224,44 @@ describe('TwitchChatService', () => {
     await initialize();
     expect(logger.error).toHaveBeenCalledWith('Chat error');
     expect(clients()).toHaveLength(1);
+  });
+
+  it('joins every registered channel with one client and routes each message to its channel', async () => {
+    const other = vi.fn();
+    connection.join('Otro', other);
+    await initialize();
+    expect(clients()).toHaveLength(1);
+    expect((clients()[0].options as { channels: string[] }).channels).toEqual(['otro', 'streamer']);
+
+    clients()[0].emit('message', '#streamer', {}, 'hola', false);
+    clients()[0].emit('message', '#otro', {}, 'chau', false);
+    clients()[0].emit('message', '#nadie', {}, 'x', false);
+    expect(onNewMessage).toHaveBeenCalledOnce();
+    expect(onNewMessage.mock.calls[0][0]).toMatchObject({ channel: 'streamer', text: 'hola' });
+    expect(other).toHaveBeenCalledOnce();
+    expect(other.mock.calls[0][0]).toMatchObject({ channel: 'otro', text: 'chau' });
+    expect(logger.warn).toHaveBeenCalledWith('Ignoring a chat message from a channel without a runtime: nadie');
+  });
+
+  it('disconnects for good when stopped', async () => {
+    await initialize();
+    const [client] = clients();
+    await connection.stop();
+    expect(client.disconnect).toHaveBeenCalled();
+    expect(client.listenerCount('disconnected')).toBe(0);
+    await connection.chat.say('streamer', 'hola');
+    expect(client.say).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('Twitch chat is not connected; the message was not sent.');
+  });
+
+  it('stops retrying a failing connection once stopped', async () => {
+    tmi.failConnect.value = true;
+    system.delay.mockImplementationOnce(async () => {
+      await connection.stop();
+      return undefined;
+    });
+    await initialize();
+    expect(clients()).toHaveLength(1);
+    expect(logger.error).not.toHaveBeenCalledWith('Error connecting chat');
   });
 });

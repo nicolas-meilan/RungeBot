@@ -45,13 +45,16 @@ const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  mo
 
 const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
 
-const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(chat.client, channel, user, message);
+let session: import('../../../src/services/aiService/aiService').AiSession;
+
+const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(session, chat.client, channel, user, message);
 
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
   aiService = await import('../../../src/services/aiService/aiService');
   chat = createFakeChat();
   channel = createTestChannel();
+  session = aiService.createAiSession();
   completions = [];
   modelRequests = 0;
   vi.mocked(logger.info).mockClear();
@@ -93,7 +96,7 @@ describe('mentions', () => {
     expect(chat.messages().every((message) => message.startsWith('@viewer, '))).toBe(true);
   });
 
-  it('remembers the last messages of each channel', async () => {
+  it('remembers the last messages of its session', async () => {
     aiServer([answer('uno'), answer('dos'), answer('tres'), answer('cuatro')]);
     await mention('@botty primera');
     await mention('@botty segunda', CHAT_USERS.vip);
@@ -107,7 +110,8 @@ describe('mentions', () => {
       '[user: viewer] primera', '[user: botty] uno', '[user: vippy] segunda', '[user: botty] dos',
     ]);
 
-    await aiService.handleAiMention(chat.client, createTestChannel({ name: 'otrocanal' }), CHAT_USERS.viewer, '@botty hola');
+    // Another channel has its own session, so it starts without history.
+    await aiService.handleAiMention(aiService.createAiSession(), chat.client, createTestChannel({ name: 'otrocanal' }), CHAT_USERS.viewer, '@botty hola');
     expect(completions[3].messages).toHaveLength(2);
   });
 

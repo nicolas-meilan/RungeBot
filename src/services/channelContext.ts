@@ -1,6 +1,9 @@
-import { ChannelContext, TwitchAccount } from '../domain/channel';
+import { ChannelContext, ChannelTimers, TwitchAccount } from '../domain/channel';
 import type { Repositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+
+/** Timers of a channel without a running runtime: nothing to reschedule, the runtime loads them when it starts. */
+export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefined };
 
 const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount => ({ twitchId, twitchUsername });
 
@@ -23,5 +26,6 @@ export const loadChannelContext = async (repos: Repositories, broadcasterUsernam
     bot: toAccount(bot),
     stream: { isOnline: false },
     repos,
+    timers: IDLE_CHANNEL_TIMERS,
   };
 };

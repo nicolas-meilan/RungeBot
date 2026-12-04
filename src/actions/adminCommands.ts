@@ -17,7 +17,6 @@ import {
 } from '../db/chatCommands';
 import { ChatEventError } from '../db/chatEvents';
 import { ChatTimerError } from '../db/chatTimers';
-import { reloadChatTimers } from '../services/chatTimers';
 import { ChatListExpirationChange } from '../db/chatLists';
 import { ChannelContext } from '../domain/channel';
 import {
@@ -658,7 +657,7 @@ const addTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
       timer.action,
       timer.description,
     );
-    await reloadChatTimers();
+    await channel.timers.reload();
     chat.say(channel.name, `Timer added: ${savedTimer.name}, every ${savedTimer.intervalMinutes} min.`);
   } catch (error) {
     if (error instanceof ChatCommandError || error instanceof ChatTimerError) {
@@ -675,7 +674,7 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
     const name = (value || '').trim();
     if (!name) throw new ChatTimerError('Give the timer to remove.');
     const removedName = await channel.repos.chatTimers.removeChatTimer(channel.broadcaster.twitchId, name);
-    await reloadChatTimers();
+    await channel.timers.reload();
     chat.say(channel.name, `Timer removed: ${removedName}.`);
   } catch (error) {
     if (error instanceof ChatTimerError) {

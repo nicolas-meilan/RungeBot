@@ -13,7 +13,8 @@ vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), get
 
 const network = useMockNetwork();
 
-let startChatListExpiration: typeof import('../../../src/services/chatListExpiration').startChatListExpiration;
+let ChatListExpiration: typeof import('../../../src/services/chatListExpiration').ChatListExpiration;
+let expiration: InstanceType<typeof ChatListExpiration>;
 let dispatcher: typeof import('../../../src/commandDispatcher');
 let chat: FakeChat;
 let channel: ChannelContext;
@@ -23,10 +24,11 @@ const DAY = 24 * 60 * 60 * 1000;
 beforeEach(async () => {
   const { chatCommands } = await bootApp();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-  ({ startChatListExpiration } = await import('../../../src/services/chatListExpiration'));
+  ({ ChatListExpiration } = await import('../../../src/services/chatListExpiration'));
   dispatcher = await import('../../../src/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel();
+  expiration = new ChatListExpiration(chat.client, channel);
   system.delay.mockClear();
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
@@ -66,7 +68,7 @@ describe('list expiration', () => {
   it('removes expired items, says the action response, and waits between items', async () => {
     await createList('Chau {ITEM.value} de {LIST_NAME}', ['a', 'b', 'c']);
     await ageItems(['a', 'b'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await waitForCheck();
     await vi.waitFor(async () => expect(await remainingKeys()).toEqual(['c']));
     await vi.waitFor(() => expect(chat.messages()).toEqual(['Chau V-a de cola', 'Chau V-b de cola']));
@@ -77,7 +79,7 @@ describe('list expiration', () => {
   it('removes expired items without saying anything when there is no action', async () => {
     await createList(undefined, ['a']);
     await ageItems(['a'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(async () => expect(await remainingKeys()).toEqual([]));
     expect(chat.say).not.toHaveBeenCalled();
   });
@@ -85,7 +87,7 @@ describe('list expiration', () => {
   it('removes the item silently when the action answers true', async () => {
     await createList('{command=(!si)}', ['a']);
     await ageItems(['a'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(async () => expect(await remainingKeys()).toEqual([]));
     expect(chat.say).not.toHaveBeenCalled();
   });
@@ -93,7 +95,7 @@ describe('list expiration', () => {
   it('keeps the item silently when the action answers false', async () => {
     await createList('{command=(!no)}', ['b']);
     await ageItems(['b'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(() => expect(logger.warn).toHaveBeenCalledWith('Expired list item "b" of list "cola" kept: its action failed or answered false.'));
     expect(await remainingKeys()).toEqual(['b']);
     expect(chat.say).not.toHaveBeenCalled();
@@ -104,7 +106,7 @@ describe('list expiration', () => {
     await admin('!addlist cola / 1d / url=(https://api.example.com/expire POST body={key={ITEM.key}} response="ok")');
     await admin('!addlistitem cola / {"key":"a","value":"A"}');
     await ageItems(['a'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(() => expect(logger.warn).toHaveBeenCalled());
     expect(await remainingKeys()).toEqual(['a']);
   });
@@ -113,21 +115,28 @@ describe('list expiration', () => {
     await createList('Chau', ['a']);
     await execute("UPDATE chat_list SET on_expire_action = '{command=(!noexiste)}'");
     await ageItems(['a'], DAY);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith(expect.stringMatching(/^Failed to expire list item "a" of list "cola": /)));
     expect(await remainingKeys()).toEqual(['a']);
   });
 
   it('logs when the expired items cannot be read', async () => {
     await execute('DROP TABLE chat_list_item');
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Failed to check expired list items:', expect.any(Error)));
+  });
+
+  it('stops checking when stopped', async () => {
+    expiration.start();
+    expect(vi.getTimerCount()).toBe(1);
+    expiration.stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('checks again every day and replaces the previous interval when started again', async () => {
     await createList('Chau {ITEM.key}', ['a']);
-    startChatListExpiration(chat.client, channel);
-    startChatListExpiration(chat.client, channel);
+    expiration.start();
+    expiration.start();
     expect(vi.getTimerCount()).toBe(1);
     await vi.waitFor(async () => expect(await remainingKeys()).toEqual(['a']));
 
