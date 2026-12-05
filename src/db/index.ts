@@ -1,9 +1,7 @@
 import { Database, openSqliteDatabase } from './database';
+import { getDatabasePath } from '../config/paths';
 
 export type { Database } from './database';
 
-/** The bot's database file, relative to the directory the process runs in. */
-export const DATABASE = './database.db';
-
-/** Opens the bot's database. Entry points call it at startup and close it when they finish. */
-export const openDatabase = (file: string = DATABASE): Promise<Database> => openSqliteDatabase(file);
+/** Opens the bot's database (database.db in the data folder). Entry points call it at startup and close it when they finish. */
+export const openDatabase = (file: string = getDatabasePath()): Promise<Database> => openSqliteDatabase(file);

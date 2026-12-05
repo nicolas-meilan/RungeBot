@@ -1,3 +1,4 @@
+import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { AppConfigError, getAppConfig, parseAppConfig } from '../../../src/config/appConfig';
 import { TEST_ENV } from '../../setup/env';
@@ -24,6 +25,7 @@ describe('parseAppConfig', () => {
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
       environment: 'test',
+      dataDir: '',
       encryptionKey: 'test-encryption-key-of-32-characters',
       twitch: {
         clientId: 'test-client-id',
@@ -56,6 +58,7 @@ describe('parseAppConfig', () => {
   it('only needs the Twitch app, its login port, and the encryption key, and uses defaults for the rest', () => {
     const config = parseAppConfig(REQUIRED_ENV);
     expect(config.environment).toBe('');
+    expect(config.dataDir).toBe('');
     expect(config.overlay.botEventsPort).toBeUndefined();
     expect(config.overlay.botEventsPassword).toBe('');
     expect(config.ai).toEqual({ url: '', model: '', timeoutMs: 30_000, memoryMessages: 10, logTokenUsage: false });
@@ -127,6 +130,7 @@ describe('getAppConfig', () => {
     expect(fresh.getAppConfig()).toBe(first);
     expect(first.twitch.clientId).toBe('test-client-id');
     expect(dotenv.default.config).toHaveBeenCalledOnce();
+    expect(dotenv.default.config).toHaveBeenCalledWith({ path: path.resolve(__dirname, '../../../.env') });
     expect(Object.isFrozen(first)).toBe(true);
   });
 

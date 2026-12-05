@@ -1,0 +1,15 @@
+import path from 'path';
+import { getAppConfig } from './appConfig';
+import { PACKAGE_ROOT } from './packageRoot';
+
+/** Where the bot writes its data: DATA_DIR (relative paths count from the package root), or the package root. */
+export const getDataDir = (): string => path.resolve(PACKAGE_ROOT, getAppConfig().dataDir || '.');
+
+/** The SQLite database file, in the data folder. */
+export const getDatabasePath = (): string => path.join(getDataDir(), 'database.db');
+
+/** Default folder for database backups and channel exports (git-ignored: they hold channel data and encrypted tokens). */
+export const getBackupDir = (): string => path.join(getDataDir(), 'backup');
+
+/** Files shipped with the bot (data/, obsViews/), resolved from the package root. */
+export const getAssetPath = (...segments: string[]): string => path.join(PACKAGE_ROOT, ...segments);

@@ -1,8 +1,5 @@
 import path from 'path';
 
-// Exports and database backups hold channel data (and encrypted tokens): they go to a git-ignored folder.
-export const DEFAULT_BACKUP_DIRECTORY = path.resolve(__dirname, '../../backup');
-
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 /** database-YYYYMMDD-HHmmss.db, in local time. */

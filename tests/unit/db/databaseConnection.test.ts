@@ -1,3 +1,5 @@
+import os from 'os';
+import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('../../../src/db/index');
@@ -47,14 +49,21 @@ describe('database connection', () => {
     expect(sqlite.opened).toEqual([]);
   });
 
-  it('opens database.db and turns foreign keys on', async () => {
-    const { openDatabase, DATABASE } = await import('../../../src/db/index');
-    expect(DATABASE).toBe('./database.db');
+  it('opens database.db in the data folder and turns foreign keys on', async () => {
+    const { openDatabase } = await import('../../../src/db/index');
     const db = await openDatabase();
-    expect(sqlite.opened).toEqual(['./database.db']);
+    expect(sqlite.opened).toEqual([path.resolve(__dirname, '../../../database.db')]);
     expect(sqlite.statements).toEqual(['PRAGMA foreign_keys = ON']);
     await db.close();
     expect(sqlite.closed).toBe(1);
+  });
+
+  it('opens database.db inside DATA_DIR', async () => {
+    const dataDir = path.join(os.tmpdir(), 'twitchbot-data');
+    vi.stubEnv('DATA_DIR', dataDir);
+    const { openDatabase } = await import('../../../src/db/index');
+    await openDatabase();
+    expect(sqlite.opened).toEqual([path.join(dataDir, 'database.db')]);
   });
 
   it('rejects when the database cannot be opened', async () => {

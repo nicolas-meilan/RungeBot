@@ -1,8 +1,8 @@
 import http, { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
-import path from 'path';
 import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
+import { getAssetPath } from '../config/paths';
 import type { ChannelRepository } from '../db/channels';
 
 const OVERLAY_PATH = /^\/overlay\/([^/?#]+)$/;
@@ -36,7 +36,7 @@ const startObsViewsServer = (
     const port = overlay.viewsPort ?? 0;
 
     const serveOverlay = (token: string, res: ServerResponse) => {
-      fs.readFile(path.resolve(__dirname, '../../obsViews/botEventsHandler.html'), 'utf8', (err, data) => {
+      fs.readFile(getAssetPath('obsViews', 'botEventsHandler.html'), 'utf8', (err, data) => {
         if (err) {
           res.statusCode = 500;
           res.end('Error reading the HTML file');

@@ -114,6 +114,9 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `LOGIN_PORT` | Yes | Port of the local server that receives the OAuth redirect, e.g. `3339`. |
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
+| `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
+
+`.env` is always read from the project folder, so the bot and the scripts work from any directory.
 
 #### AI assistant
 
@@ -782,7 +785,7 @@ File format (every section and field marked optional can be left out):
 
 ## Database
 
-All data is stored in `database.db` (SQLite). Tables and indexes are created at startup in [`src/db/schema.ts`](src/db/schema.ts). Old database schemas are not migrated: export your data before replacing an old database, and import it afterwards.
+All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). Tables and indexes are created at startup in [`src/db/schema.ts`](src/db/schema.ts). Old database schemas are not migrated: export your data before replacing an old database, and import it afterwards.
 
 Run `yarn backup` to keep a full copy of the database in `backup/`. A backup holds the encrypted tokens and user variables of every channel, so it can only be read with the same `ENCRYPTION_KEY`: keep that key with it.
 
@@ -917,14 +920,14 @@ erDiagram
 ```text
 data/
   command-permissions.json      Roles, their names, and the role of the info and admin commands
-backup/                         Database backups and exported channel data (generated, ignored by git)
+backup/                         Database backups and exported channel data (generated, ignored by git; inside DATA_DIR when set)
 obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
 src/
   start.ts                      Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
   index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
-  config/                       Deploy configuration from .env, validated once (appConfig.ts)
+  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   domain/                       Core types without transport: chat, Twitch events, and the channel context
   runtime/                      Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
   commandDispatcher.ts          Runs built-in and stored commands
@@ -948,6 +951,6 @@ tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)
   setup/, helpers/              Test environment, test database, and shared helpers
-database.db                     Local SQLite database (generated)
+database.db                     Local SQLite database (generated; inside DATA_DIR when set)
 dist/                           Compiled JavaScript (generated)
 ```

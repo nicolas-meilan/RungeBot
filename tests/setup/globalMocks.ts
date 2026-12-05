@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 // Entry points open the database with openDatabase(); in tests they get the in-memory test database.
 vi.mock('../../src/db/index', async () => {
   const { getTestDatabase } = await import('./testDatabase');
-  return { DATABASE: ':memory:', openDatabase: async () => getTestDatabase() };
+  return { openDatabase: async () => getTestDatabase() };
 });
 
 vi.mock('../../src/utils/logger', () => ({

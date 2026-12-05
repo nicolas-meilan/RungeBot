@@ -137,6 +137,16 @@ describe('export and import scripts', () => {
     expect(write).toHaveBeenCalledWith(expected, expect.stringMatching(/\n$/));
   });
 
+  it('exports to <DATA_DIR>/backup/<username>.json when DATA_DIR is set', async () => {
+    const dataDir = path.join(temporaryDirectory, 'data');
+    vi.stubEnv('DATA_DIR', dataDir);
+    vi.stubEnv('INIT_CWD', os.tmpdir());
+    const result = await runScript('exportData', ['streamer']);
+    const file = path.join(dataDir, 'backup', 'streamer.json');
+    expect(result.output).toEqual([`Exported 0 commands, 0 events, 0 timers, and 0 lists to ${file}.`]);
+    expect(fs.existsSync(file)).toBe(true);
+  });
+
   it.each([
     [[], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
     [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
@@ -365,6 +375,14 @@ describe('backup script', () => {
     expect(rows).toEqual([{ alias: 'hola' }]);
   });
 
+  it('writes to <DATA_DIR>/backup/database-<date>-<time>.db without a file', async () => {
+    const dataDir = path.join(temporaryDirectory, 'data');
+    vi.stubEnv('DATA_DIR', dataDir);
+    const result = await runScript('backupDatabase', []);
+    expect(result).toMatchObject({ exitCode: undefined, closed: true });
+    expect(fs.readdirSync(path.join(dataDir, 'backup'))).toEqual([expect.stringMatching(/^database-\d{8}-\d{6}\.db$/)]);
+  });
+
   it('does not overwrite an existing file', async () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'copy.db'), 'previous');
     const result = await runScript('backupDatabase', ['copy.db']);
@@ -383,10 +401,9 @@ describe('backup script', () => {
 });
 
 describe('dataTransferScript helpers', () => {
-  it('names default backups with the local date and time, in the backup folder', async () => {
-    const { DEFAULT_BACKUP_DIRECTORY, defaultBackupFileName } = await import('../../../src/scripts/dataTransferScript');
+  it('names default backups with the local date and time', async () => {
+    const { defaultBackupFileName } = await import('../../../src/scripts/dataTransferScript');
     expect(defaultBackupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
-    expect(DEFAULT_BACKUP_DIRECTORY).toBe(path.resolve(__dirname, '../../../backup'));
   });
 
   it('resolves paths against INIT_CWD, or the current directory without it', async () => {

@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { openDatabase } from '../db';
-import { DEFAULT_BACKUP_DIRECTORY, resolveUserPath } from './dataTransferScript';
+import { getBackupDir } from '../config/paths';
+import { resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { initializeDatabase } from '../db/schema';
 import { createRepositories } from '../db/repositories';
@@ -14,7 +15,7 @@ const exportData = async () => {
   if (!username || rest.length > 0) throw new Error(USAGE);
   const filePath = fileArgument
     ? resolveUserPath(fileArgument)
-    : path.join(DEFAULT_BACKUP_DIRECTORY, `${username}.json`);
+    : path.join(getBackupDir(),`${username}.json`);
 
   const db = await openDatabase();
   try {

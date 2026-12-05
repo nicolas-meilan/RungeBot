@@ -1,6 +1,6 @@
 import fs from 'fs';
-import path from 'path';
 import type { UserRole } from '../actions/userRoles';
+import { getAssetPath } from '../config/paths';
 import type { Database } from './database';
 
 type PermissionRoleSeed = {
@@ -57,7 +57,7 @@ let permissionSeedData: PermissionSeedData | undefined;
 
 const loadPermissionSeedData = (): PermissionSeedData => {
   if (permissionSeedData) return permissionSeedData;
-  const seedPath = path.resolve(__dirname, '../../data/command-permissions.json');
+  const seedPath = getAssetPath('data', 'command-permissions.json');
   const parsed: unknown = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
   if (!isRecord(parsed) || !Array.isArray(parsed.roles) || !Array.isArray(parsed.builtinCommandRoleGroups)) {
     throw new Error('Command permission seed file must contain roles and built-in command role groups.');

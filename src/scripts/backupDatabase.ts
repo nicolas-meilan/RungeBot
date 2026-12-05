@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { openDatabase } from '../db';
-import { DEFAULT_BACKUP_DIRECTORY, defaultBackupFileName, resolveUserPath } from './dataTransferScript';
+import { getBackupDir } from '../config/paths';
+import { defaultBackupFileName, resolveUserPath } from './dataTransferScript';
 
 const USAGE = 'Usage: yarn backup [file.db]. Without a file, backup/database-<date>-<time>.db is written.';
 
@@ -10,7 +11,7 @@ const backupDatabase = async () => {
   if (rest.length > 0) throw new Error(USAGE);
   const filePath = fileArgument
     ? resolveUserPath(fileArgument)
-    : path.join(DEFAULT_BACKUP_DIRECTORY, defaultBackupFileName(new Date()));
+    : path.join(getBackupDir(),defaultBackupFileName(new Date()));
   if (fs.existsSync(filePath)) throw new Error(`${filePath} already exists.`);
 
   const db = await openDatabase();

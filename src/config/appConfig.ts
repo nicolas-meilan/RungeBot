@@ -1,5 +1,7 @@
+import path from 'path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { PACKAGE_ROOT } from './packageRoot';
 
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
@@ -22,6 +24,7 @@ const positiveInteger = (defaultValue: number) => z.preprocess(
 
 const envSchema = z.object({
   ENVIRONMENT: optionalText,
+  DATA_DIR: optionalText,
   ENCRYPTION_KEY: z.preprocess(
     blankToUndefined,
     z.string({ error: 'is required' })
@@ -55,6 +58,8 @@ const envSchema = z.object({
 export type AppConfig = {
   /** "local" (or empty) opens the browser for Twitch logins; any other value prints the URL. */
   environment: string;
+  /** Folder for the database, backups, and exports, as written in DATA_DIR. Empty means the package root; resolve it with getDataDir(). */
+  dataDir: string;
   encryptionKey: string;
   twitch: {
     clientId: string;
@@ -102,6 +107,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
   const values = result.data;
   return {
     environment: values.ENVIRONMENT,
+    dataDir: values.DATA_DIR,
     encryptionKey: values.ENCRYPTION_KEY,
     twitch: {
       clientId: values.CLIENT_ID,
@@ -133,10 +139,13 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
 
 let appConfig: AppConfig | undefined;
 
+/** The .env file read at startup: the one in the package root, wherever the process runs from. */
+export const ENV_FILE = path.join(PACKAGE_ROOT, '.env');
+
 /** The deploy configuration. The first call loads .env and validates it; later calls reuse the result. */
 export const getAppConfig = (): AppConfig => {
   if (!appConfig) {
-    dotenv.config();
+    dotenv.config({ path: ENV_FILE });
     appConfig = Object.freeze(parseAppConfig(process.env));
   }
   return appConfig;

@@ -2,7 +2,7 @@
 
 Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local** (un streamer lo instala y lo usa sin tocar un `.env`) y en un **servidor** (AWS), con una **API** y un **front** separados del bot.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. El paso siguiente es **B1**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1 está hecho; el paso siguiente es **B2**.
 
 ## Reglas para cada paso
 
@@ -15,7 +15,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`main`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (799 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (813 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -44,9 +44,9 @@ flowchart LR
 | [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
 | [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
 | [src/db/](../src/db/) | `Database` (promesas sobre `sqlite3`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, schema con `CREATE TABLE IF NOT EXISTS`, export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
-| [src/config/](../src/config/) | `appConfig.ts`: el `.env` validado con Zod (`getAppConfig()`, único lector de `process.env`). |
+| [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
 | [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
-| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Algunos corren con `ts-node`. |
+| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
 | [obsViews/](../obsViews/) | `botEventsHandler.html`: el overlay para OBS (se le inyecta la URL del WS y el password de OBS). |
 | [data/](../data/) | `command-permissions.json`: roles y permisos de los built-ins (seed). |
 | [tests/](../tests/) | Vitest con proyectos `unit` e `integration`, base en memoria, MSW para HTTP. |
@@ -57,15 +57,13 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 ### Config (`.env`)
 
-- **Del deploy**: `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`.
+- **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`.
 - **Del canal, pero todavía en el env** (pasa a la base en B5): `OBS_*`, `VALORANT_RANDOM_PICKER_URL`, `AI_*`, `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL`.
 
 ### Lo que hoy impide empaquetar o deployar
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| Rutas relativas al `cwd` o al repo: `./database.db`, `backup/`, `data/`, `obsViews/` (con `__dirname`). | `db/index.ts`, `dataTransferScript.ts`, `commandPermissions.ts`, `obsViewsServer.ts` | B1 |
-| Scripts que corren con `ts-node`. | `package.json` | B1 |
 | Sin migraciones: una base vieja no se actualiza (`CREATE TABLE IF NOT EXISTS`). | `db/schema.ts` | B3 |
 | SQL propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). | `db/schema.ts` | B3 |
 | El core importa tipos de `src/db` (`ChatTimer`, `Repositories`, ...): la dependencia está al revés. | `domain/channel.ts`, `services/chatTimers.ts`, etc. | B4 |
@@ -151,7 +149,7 @@ flowchart TB
 
 Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot y overlay en un puerto, el alta de canales se puede hacer por HTTP, y la base se migra sola. Todo sigue andando por CLI.
 
-### B1. Carpeta de datos y assets
+### B1. Carpeta de datos y assets ✅
 
 - `DATA_DIR` (config del deploy; default: la raíz del repo, para que `database.db` y `backup/` no se muevan en dev) para la base, los backups y los exports. Los assets (`data/command-permissions.json`, `obsViews/`) se resuelven desde un único módulo de rutas, no con `__dirname` sueltos.
 - Todos los scripts corren desde `dist/` (sin `ts-node` en producción; `yarn dev` puede seguir usándolo).
