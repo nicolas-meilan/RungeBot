@@ -1,104 +1,252 @@
-# Roadmap de reestructuración
+# Roadmap
 
-Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local** (más adelante empaquetado en **Electron** y distribuido a otros streamers) y en **remoto** (**AWS**), con una **API** y un **front** separados.
+Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local** (un streamer lo instala y lo usa sin tocar un `.env`) y en un **servidor** (AWS), con una **API** y un **front** separados del bot.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A está completo (**A1 a A10**; sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **B1**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. El paso siguiente es **B1**.
 
-## Estado actual (04/12/2026)
+## Reglas para cada paso
 
-- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`; A3 y A4, en `8f07209`; A5, en `c2b2dda`; A6, en `4a8c256`; A7, en `bc74df5`; A8, en `6b611a3`; A9, en `9193d47`; A10, en `c7a1f48`.
-- `database.db` (raíz) es la base que usa el bot y coincide con [src/db/schema.ts](../src/db/schema.ts). **No borrarla.** Último backup: `backup/database-20261204-155734.db`.
-- `yarn verify` en verde (799 tests).
-- A3 y A4 dejaron:
-  - [src/domain/](../src/domain/): `ChatUser`, `ChatMessage`, `ChatPort` y `TwitchEvent`. El core (acciones, dispatcher, permisos, IA, timers y listas) ya no importa tmi.js.
-  - Bordes: [chatMapper.ts](../src/services/twitch/chatMapper.ts) (de los tags de tmi a `ChatUser`, con el canal sin `#`) y [eventSubMapper.ts](../src/services/twitch/eventSubMapper.ts) (de la notificación de EventSub a `TwitchEvent`). `ChatConnection.chat` es un `ChatPort` que nunca rechaza; si el chat no está conectado, avisa con un warning.
-  - Cambio de comportamiento: los founders con la suscripción activa ahora tienen el rol `SUBSCRIPTOR` (antes quedaban en `BASIC`).
-- A5 dejó:
-  - [src/domain/channel.ts](../src/domain/channel.ts): `ChannelContext` (`name`, `broadcaster`, `bot`, `stream.isOnline`). Lo arma [src/services/channelContext.ts](../src/services/channelContext.ts) desde la base, después de los logins, y `start.ts` lo pasa a `startApplication(channel)`.
-  - El core (dispatcher, acciones, eventos, timers, listas, IA, roles y variables de request) recibe el canal explícito. Se borraron `Stream.ts` (pasó a [streamStatus.ts](../src/services/twitch/streamStatus.ts)), la caché `accounts.ts` y `getConfiguredChatCommandOwner*`. La IA arma los comandos ejecutables por canal, en vez de usar un `Set` global.
-  - Los settings no se copian al contexto: se leen con `channel.repos.channelSettings.getChannelSettings(channel.broadcaster.twitchId)` hasta B2.
-- A6 dejó:
-  - [src/db/database.ts](../src/db/database.ts): `Database` (`run`, `get`, `all`, `close` con promesas) sobre una conexión de sqlite3. [src/db/index.ts](../src/db/index.ts) ya no abre nada al importarse: exporta `openDatabase()`.
-  - Cada módulo de `src/db/*` exporta una interfaz `XRepository` y `createXRepository(db, deps)`. Las cachés (permisos, settings, comandos) viven en cada instancia. [src/db/repositories.ts](../src/db/repositories.ts) arma todos con `createRepositories(db)`. Los helpers puros, constantes y errores siguen exportados a nivel de módulo.
-  - `ChannelContext.repos` lleva los repos al core (`channel.repos.chatCommands...`). `auth.ts` y la conexión del chat reciben `repos`; `loadChannelContext(repos, username)`.
-  - `start.ts` abre la conexión, crea el schema y los repos, y la cierra solo si el arranque falla. Los scripts validan los argumentos antes de abrir la base y la cierran en un `finally`.
-  - `src/domain/channel.ts` importa el tipo `Repositories` de `src/db`: en B1 los ports pasan al core y la dependencia se invierte.
-- A7 dejó:
-  - [src/services/twitch/chatConnection.ts](../src/services/twitch/chatConnection.ts): `ChatConnection` reemplaza al singleton `TwitchChatService`. Hay una por bot; `join(canal, handler)` registra canales, un solo cliente de tmi.js entra a todos y cada mensaje va al handler de su canal. Tiene `stop()`.
-  - [src/runtime/channelRuntime.ts](../src/runtime/channelRuntime.ts): `ChannelRuntime` por canal, con `handleMessage`, `ChatTimerScheduler`, `ChatListExpiration`, `EventSubConnection` (deduplicación y reintentos propios) y su `AiSession` (cola y memoria). `start()` y `stop()` (`stop` cancela intervals, el WebSocket y las reconexiones pendientes).
-  - `ChannelContext.timers` es el port `ChannelTimers`: el runtime pone su scheduler y `!addtimer`/`!removetimer` llaman `channel.timers.reload()`. Sin runtime es `IDLE_CHANNEL_TIMERS` (no hace nada; el runtime carga los timers al arrancar).
-  - [src/bot.ts](../src/bot.ts) arma una `ChatConnection` y un `ChannelRuntime` para el canal de `yarn start`. Arrancar varios canales y el apagado con `SIGTERM` quedan para A8.
-  - Errores del handler de mensajes, sincrónicos o rechazos, ahora se loguean con el error (antes un rechazo quedaba sin manejar).
-- A8 dejó:
-  - [src/runtime/botSupervisor.ts](../src/runtime/botSupervisor.ts): `BotSupervisor.load(repos)` arma un contexto por canal listo (`channels.getReadyChannels()`: bot asignado y tokens guardados del broadcaster y del bot; sin columna `enabled` ni cambio de schema) y rechaza si no hay ninguno. `start()` chequea cada stream, conecta una `ChatConnection` por bot (entra a todos sus canales) y arranca un `ChannelRuntime` por canal; uno que falla se loguea y no frena a los demás. `stop()` frena todo. `src/bot.ts` se borró.
-  - Tokens en tiempo de ejecución por cuenta: `getAccountTokens(repos, account)` (`auth.ts`) carga por Twitch ID, valida que el token sea de esa cuenta, refresca y nunca abre un login. Lo usan EventSub, el stream, el chat, las variables `{TWITCH_*_ACCESS_TOKEN}` y `chat-text` (que ya no usa `activeChannel`).
-  - Apagado: `SIGTERM`/`SIGINT` (una vez) frenan el supervisor, cierran el WS del overlay (`stopBotEventsServer`) y el servidor HTTP (`startObsViewsServer` devuelve el server), y después la base.
-  - Pendiente: dos refresh simultáneos de la misma cuenta pueden pedir tokens dos veces.
-- A9 dejó:
-  - `yarn channel:add <broadcaster> <bot>` ([src/scripts/addChannel.ts](../src/scripts/addChannel.ts)): loguea al broadcaster (crea la fila del canal) y después al bot (lo asigna). `yarn start` no recibe argumentos; se borró `src/config/activeChannel.ts` (y su mock en los tests).
-  - Login por cuenta explícita (`ensureBroadcasterLogin`, `ensureBotLogin` en `auth.ts`), con `force_verify=true`. Si Twitch autoriza otra cuenta, o la cuenta guardada con ese username tiene otro Twitch ID, o faltan scopes, no se guarda nada.
-  - Scopes por cuenta = unión de sus roles (`getScopesForRoles`, roles con `channels.getAccountRoles`): un broadcaster que además es bot de otro canal tiene un solo token con todos los scopes. Si los tokens guardados ya tienen todos, no se pide login. Los scopes se chequean solo en el login (con `/oauth2/validate`), no en tiempo de ejecución.
-  - El bot puede ser la misma cuenta del broadcaster. En ese caso `ChannelRuntime` solo toma como del bot lo que tiene `self`, así que los mensajes del broadcaster siguen corriendo comandos (con rol `BROADCASTER`) y la IA.
-  - `tokensdb.ts` es por cuenta: `loadAccountTokens(twitchId)`, `saveAccountTokens(identity, tokens)`, `deleteAccountTokens(twitchId)`. `yarn deleteUserTokens <username>` borra solo los tokens de esa cuenta. `yarn import` de un canal que no está en la base loguea solo al broadcaster.
-- A10 dejó:
-  - `ChannelContext.id`: el `user.id` del broadcaster en la base (no el Twitch ID), para todo lo que es por canal y no es una llamada a Twitch. Así no depende de la plataforma (Kick, multiplataforma).
-  - [botEvents.ts](../src/services/botEvents.ts): `BotEventsServer` (sin estado de módulo) acepta overlays en `/events/<overlay_token>`, agrupados por `channel.id`, varios por canal y solo del servidor al cliente. Un token inválido o desconocido se corta con 1008. Se sacó el handshake con password del WS y el reinicio del server cuando falla un envío.
-  - El core manda los eventos por el port `channel.overlay.commandExecuted` (`ChannelOverlay`; sin server es `IDLE_CHANNEL_OVERLAY`). `BotSupervisor.load(repos, overlays)`.
-  - La página del overlay se sirve en `/overlay/<overlay_token>` (`/` da 404). Al HTML solo le cambió la URL del WS y dejó de mandarle el password al bot.
-  - `yarn overlay:url <broadcaster> [--regenerate]` imprime la URL (y `yarn channel:add` también). Como el script corre en otro proceso, el bot cierra los overlays con un token regenerado cuando manda el siguiente evento del canal (relee el token en cada envío). Con la API (B3) se puede cortar en el momento.
+1. **El bot sigue andando en local al terminar cada paso**: `yarn start` levanta todos los canales listos, y los scripts (`channel:add`, `export`, `import`, `backup`, etc.) siguen funcionando. No hay pasos "a medio camino" que dejen el bot roto hasta el siguiente.
+2. Cada paso es un PR chico, con `yarn verify` en verde, y el README y CLAUDE.md actualizados. Antes de cada paso que toque la base: `yarn backup`.
+3. **Pensado para empaquetar**: nada depende del `cwd` ni de que exista el repo (rutas de datos y de assets resueltas desde un lugar configurable), nada corre con `ts-node` en producción, no se suman dependencias nativas sin confirmar que se pueden recompilar para Electron, y todo lo que arranca algo tiene su `stop()`.
+4. **Una sola base de código, varias formas de correr** (ver "Modos de ejecución"). Nada de `if (electron)` en el core: las diferencias viven en la app que arma todo.
+5. Lo que es por canal se indexa por `channel.id` (el `user.id` de la base), no por el Twitch ID. No hay estado de módulo por canal.
+6. Sin SQL propio de SQLite en código nuevo (ver B3).
+
+## Estructura actual (`main`, 05/12/2026)
+
+Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (799 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+
+```mermaid
+flowchart LR
+  start[start.ts] --> db[(database.db<br/>SQLite)]
+  start --> sup[BotSupervisor]
+  sup --> cc[ChatConnection<br/>una por bot]
+  cc --> irc[Twitch IRC<br/>tmi.js]
+  sup --> rt[ChannelRuntime<br/>uno por canal]
+  rt --> es[EventSub WS<br/>del broadcaster]
+  rt --> core[core: dispatcher,<br/>acciones, timers,<br/>listas, IA]
+  core -->|ChatPort| cc
+  core -->|ChannelOverlay| bev[BotEventsServer<br/>WS /events/token]
+  start --> obs[HTTP<br/>/overlay/token]
+  cli[scripts CLI] --> db
+  cli --> login[server de login<br/>LOGIN_PORT]
+```
+
+### Carpetas
+
+| Carpeta | Qué tiene |
+|---|---|
+| [src/start.ts](../src/start.ts), [src/index.ts](../src/index.ts) | Arranque: `getAppConfig()` → `openDatabase()` → `initializeDatabase(db)` → `createRepositories(db)` → permisos → `startApplication(repos)` (runtime de comandos, `BotEventsServer`, `BotSupervisor`, servidor HTTP del overlay). `SIGTERM`/`SIGINT` llaman a `stop()` una vez y cierran la base. |
+| [src/domain/](../src/domain/) | Tipos sin transporte: `ChatUser`, `ChatMessage`, `ChatPort`, `TwitchEvent` y `ChannelContext` (`id`, `name`, `broadcaster`, `bot`, `stream`, `repos`, `timers`, `overlay`). |
+| [src/runtime/](../src/runtime/) | `BotSupervisor` (carga los canales listos, una `ChatConnection` por bot, un `ChannelRuntime` por canal; uno que falla no frena a los demás) y `ChannelRuntime` (mensajes, timers, expiración de listas, EventSub y sesión de IA del canal). |
+| [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
+| [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
+| [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
+| [src/db/](../src/db/) | `Database` (promesas sobre `sqlite3`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, schema con `CREATE TABLE IF NOT EXISTS`, export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
+| [src/config/](../src/config/) | `appConfig.ts`: el `.env` validado con Zod (`getAppConfig()`, único lector de `process.env`). |
+| [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
+| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Algunos corren con `ts-node`. |
+| [obsViews/](../obsViews/) | `botEventsHandler.html`: el overlay para OBS (se le inyecta la URL del WS y el password de OBS). |
+| [data/](../data/) | `command-permissions.json`: roles y permisos de los built-ins (seed). |
+| [tests/](../tests/) | Vitest con proyectos `unit` e `integration`, base en memoria, MSW para HTTP. |
+
+### Base de datos
+
+Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por canal: `bot_id`, `overlay_token`, settings `NULL` = default), `chat_permission_role`, `chat_permission_role_alias`, `chat_permission_access`, `chat_builtin_command_permission`, `chat_command_value`, `chat_command_alias`, `chat_command_default_value`, `chat_event`, `chat_timer`, `chat_list`, `chat_list_item` y `user_variable`. Diagrama ER en el [README](../README.md).
+
+### Config (`.env`)
+
+- **Del deploy**: `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`.
+- **Del canal, pero todavía en el env** (pasa a la base en B5): `OBS_*`, `VALORANT_RANDOM_PICKER_URL`, `AI_*`, `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL`.
+
+### Lo que hoy impide empaquetar o deployar
+
+| Problema | Dónde | Se resuelve en |
+|---|---|---|
+| Rutas relativas al `cwd` o al repo: `./database.db`, `backup/`, `data/`, `obsViews/` (con `__dirname`). | `db/index.ts`, `dataTransferScript.ts`, `commandPermissions.ts`, `obsViewsServer.ts` | B1 |
+| Scripts que corren con `ts-node`. | `package.json` | B1 |
+| Sin migraciones: una base vieja no se actualiza (`CREATE TABLE IF NOT EXISTS`). | `db/schema.ts` | B3 |
+| SQL propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). | `db/schema.ts` | B3 |
+| El core importa tipos de `src/db` (`ChatTimer`, `Repositories`, ...): la dependencia está al revés. | `domain/channel.ts`, `services/chatTimers.ts`, etc. | B4 |
+| Settings del canal en el `.env`. | `appConfig.ts` | B5 |
+| Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |
+| Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `auth.ts`, `index.ts` | B7, B8 |
+| `yarn start` falla si no hay canales listos (no hay onboarding). | `botSupervisor.ts` | B8 |
+| El HTML del overlay recibe el password de OBS desde el servidor. | `obsViews/botEventsHandler.html` | D1 |
+
+## A dónde vamos
+
+### Estructura objetivo
+
+Monorepo con yarn workspaces. El core es una librería; las apps la arman.
+
+```
+libs/
+  core/        dominio, ports, casos de uso (CommandService, ...), dispatcher, templates, IA. Sin I/O ni decorators.
+  db/          Kysely: repos que implementan los ports del core, migraciones, dialectos SQLite y Postgres.
+  twitch/      OAuth, EventSub, chat (tmi.js; más adelante EventSub chat), estado del stream.
+  contracts/   tipos y schemas Zod compartidos por la API, el front y el overlay.
+apps/
+  server/      Nest: módulos Bot (supervisor) y Api (REST, WS, OAuth, estáticos). Modos all | api | bot.
+  cli/         los scripts actuales, sobre los mismos casos de uso.
+  web/         front (React + Vite + TanStack Query).            → Plan C
+  overlay/     overlay para OBS.                                 → Plan D
+  desktop/     Electron: levanta apps/server en modo all.        → Plan E
+```
+
+### Modos de ejecución
+
+| Modo | Procesos | Base | Bus | Front y overlay |
+|---|---|---|---|---|
+| **Dev local** (`yarn start`) | uno, modo `all` | SQLite (`DATA_DIR`) | en memoria | servidos por el server en un solo puerto |
+| **Ejecutable** (Electron) | uno, modo `all` en un `utilityProcess` | SQLite en `userData` | en memoria | el server; la ventana abre el front |
+| **Servidor simple** | uno, modo `all` en Docker | SQLite + Litestream a S3 | en memoria | S3 + CloudFront, o el server |
+| **Servidor separado** | `api` (N réplicas) + `bot` (1) | Postgres | Postgres `LISTEN/NOTIFY` o Redis | S3 + CloudFront |
+
+```mermaid
+flowchart TB
+  subgraph server[apps/server]
+    api[ApiModule<br/>REST, WS, OAuth]
+    bot[BotModule<br/>BotSupervisor]
+    api <-->|EventBus / BotControl| bot
+  end
+  web[apps/web] --> api
+  overlay[apps/overlay] --> api
+  cli[apps/cli] --> core
+  api --> core[libs/core<br/>casos de uso]
+  bot --> core
+  core -->|ports| db[libs/db]
+  bot --> twitch[libs/twitch]
+  db --> sqlite[(SQLite)]
+  db --> pg[(Postgres)]
+```
 
 ## Decisiones tomadas
 
 | Tema | Decisión | Motivo |
 |---|---|---|
+| Orden | **Local primero.** El backend queda listo para empaquetar (B); después UI (C), overlay (D), ejecutable (E) y servidor (F). | El caso principal es el streamer que instala la app; el servidor reusa lo mismo. |
 | Arquitectura | **Core** en TypeScript puro + **adapters** (Twitch, DB, HTTP, IA) mediante *ports*. | El core se testea sin I/O, y la CLI, la API y el bot lo comparten. |
-| Casos de uso | El chat y la API REST llaman a los **mismos servicios** (`!addcommand` y `POST /commands` terminan en `CommandService.create`). | No duplicar validaciones ni reglas. |
-| Framework | **Nest**, solo en las apps (`apps/api`, `apps/bot`). El core no usa decorators. | El autor ya conoce Nest. Hay que sumar `unplugin-swc` en Vitest por `emitDecoratorMetadata`. |
-| Procesos | Dos procesos posibles, **`api`** y **`bot`**, más un modo **`all`** (uno solo). El core es una librería, no un servicio. | Deployar la API sin cortar el chat. El bot no se replica: cada canal tiene una sola conexión. |
-| Comunicación | Port `EventBus` / `BotControl`: en memoria en modo `all`; Redis o Postgres `LISTEN/NOTIFY` en modo separado. | Recargar timers, mandar mensajes desde el panel y emitir eventos en vivo al front. |
-| Base de datos | **SQLite** en local y Electron, **Postgres** en cloud separado. Queries con **Kysely** y schema portable. | Electron necesita SQLite; con procesos separados en AWS no se puede compartir un archivo. |
-| Bot ↔ canal | Tabla **`bot (id, user_id UNIQUE → user)`**, como extensión de `user` (sin identidad propia). `chat_channel_settings.bot_id → bot`, **sin UNIQUE y nullable**: cada canal tiene 1 bot y 1 bot puede servir N canales. La fila del canal se crea en el login del broadcaster con `bot_id` en `NULL`, y el bot se asigna cuando se loguea. La FK no tiene `ON DELETE`: no se puede borrar un bot que todavía tiene canales. El bot puede ser la misma cuenta del broadcaster (A9). | Un bot es una cuenta de Twitch más: comparte `user` y `oauth_tokens`, y no se duplican tokens ni identidad. El token de una cuenta lleva los scopes de todos sus roles. |
-| Settings del canal | Las columnas de settings son `NULL` hasta que el broadcaster las cambia, y `NULL` significa el default. El import nunca borra la fila del canal, porque tiene `bot_id` y `overlay_token`. | Como la fila del canal existe siempre, sin esto el import sin `--force` nunca aplicaría los settings del archivo. |
-| WS de eventos | Un solo servidor con ruta **`/events/<overlay_token>`**. El token es **aleatorio** (32 bytes de `crypto.randomBytes`, base64url), está en `chat_channel_settings.overlay_token UNIQUE`, se puede **regenerar** y al regenerarlo se cortan las conexiones abiertas. Permite varios clientes por canal. Solo va del servidor al cliente. | Se descartó el hash del `id`: el `id` es autoincremental y el repo es público, así que se puede adivinar. El token aleatorio no necesita además un password. |
-| Config | **Del deploy** (env, validada con Zod) separada de **la del canal** (en la base y editable desde el front: `OBS_*`, `AI_*`, `VALORANT_*`). | Un streamer que instala la app no edita un `.env`. |
-| Migraciones | **No hay migraciones versionadas por ahora.** `schema.ts` describe solo el schema actual. Los cambios en la base local se hacen con un script único fuera del repo, o con export, base nueva e import. Las migraciones se suman en B2 con el `Migrator` de Kysely. | Todavía no hay deploy ni bases ajenas. Un runner propio sobre `sqlite3` se iba a tirar al pasar a Kysely. |
-| Distribución | La app de Electron **se distribuye**. El tema del client secret y el Device Code Flow **queda para el final** (B8). | Cambia mucho la lógica de auth y hoy limitaría lo que puede hacer el bot. |
+| Casos de uso | El chat, la CLI y la API llaman a los **mismos servicios** (`!addcommand`, `yarn ...` y `POST /commands` terminan en `CommandService.create`). | No duplicar validaciones ni reglas. |
+| Framework | **Nest**, solo en `apps/server`. El core no usa decorators. | El autor ya conoce Nest. Hay que sumar `unplugin-swc` en Vitest por `emitDecoratorMetadata`. |
+| Procesos | Modos **`all`**, **`api`** y **`bot`** del mismo server. El core es una librería, no un servicio. | Deployar la API sin cortar el chat. El bot no se replica: cada canal tiene una sola conexión. |
+| Comunicación | Port `EventBus` / `BotControl`: en memoria en modo `all`; Postgres `LISTEN/NOTIFY` o Redis en modo separado. | Recargar timers, mandar mensajes desde el panel y emitir eventos en vivo al front. |
+| Un puerto | En modo `all`, API, WS de eventos, overlay, callback de OAuth y front van por **un solo puerto HTTP**. | Un ejecutable no puede pedirle al usuario que abra o configure tres puertos. |
+| Base de datos | **SQLite** en local, Electron y servidor simple; **Postgres** en servidor separado. Queries con **Kysely** y schema portable. | Electron necesita SQLite; con procesos separados no se puede compartir un archivo. |
+| Migraciones | Versionadas con el `Migrator` de Kysely desde B3 (la `001` es el schema actual). Hasta entonces, los cambios en `database.db` se hacen con un script único fuera del repo. | Tienen que estar antes del primer release o deploy. Un runner propio sobre `sqlite3` se iba a tirar. |
+| Bot ↔ canal | Tabla **`bot (id, user_id UNIQUE → user)`**. `chat_channel_settings.bot_id → bot`, nullable y sin UNIQUE: cada canal tiene 1 bot y un bot sirve N canales. La FK no tiene `ON DELETE`. El bot puede ser la cuenta del broadcaster. | Un bot es una cuenta más: comparte `user` y `oauth_tokens`. El token de una cuenta lleva los scopes de todos sus roles. |
+| Settings del canal | Columnas `NULL` hasta que el broadcaster las cambia (`NULL` = default). El import nunca borra la fila del canal (tiene `bot_id` y `overlay_token`). | Sin esto, el import sin `--force` nunca aplicaría los settings del archivo. |
+| WS de eventos | Ruta **`/events/<overlay_token>`**; token aleatorio de 32 bytes (base64url) en `chat_channel_settings.overlay_token UNIQUE`, regenerable (corta las conexiones). Varios clientes por canal, solo del servidor al cliente. | El `id` es autoincremental y el repo es público: un hash del `id` se puede adivinar. |
+| Config | **Del deploy** (env validada con Zod; en Electron la arma la app) separada de **la del canal** (en la base, editable desde la CLI y el front). | Un streamer que instala la app no edita un `.env`. |
+| Distribución | Electron. El client secret y el Device Code Flow **quedan para E3**. | Cambia mucho la lógica de auth y hoy limitaría lo que puede hacer el bot. |
+
+## Decisiones abiertas
+
+- **Driver de SQLite** (B2): Kysely no trae dialecto para `sqlite3`. La opción natural es `better-sqlite3` (sincrónico, bien soportado en Electron); la alternativa es un dialecto propio sobre `sqlite3`. Las dos son nativas.
+- **Auth del panel en local** (B9): en el ejecutable el front corre en `localhost`. ¿Login con Twitch igual que en el servidor, o una sesión local de la app? Hay que evitar que otra página del navegador le pegue a la API local (CORS y token de sesión como mínimo).
+- **Cuándo sumar Postgres a CI** (F2): se puede adelantar si aparece SQL que no sea portable.
+
+## Plan B: backend listo para empaquetar
+
+Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot y overlay en un puerto, el alta de canales se puede hacer por HTTP, y la base se migra sola. Todo sigue andando por CLI.
+
+### B1. Carpeta de datos y assets
+
+- `DATA_DIR` (config del deploy; default: la raíz del repo, para que `database.db` y `backup/` no se muevan en dev) para la base, los backups y los exports. Los assets (`data/command-permissions.json`, `obsViews/`) se resuelven desde un único módulo de rutas, no con `__dirname` sueltos.
+- Todos los scripts corren desde `dist/` (sin `ts-node` en producción; `yarn dev` puede seguir usándolo).
+- **Bot en local**: igual que hoy. **Hecho cuando**: ningún módulo arma rutas por su cuenta y los tests cubren `DATA_DIR` distinto del cwd.
+
+### B2. Kysely sobre SQLite
+
+- Reemplazar `Database` (`sqlite3`) por Kysely con el driver elegido. Los repos mantienen sus interfaces; cambian las implementaciones.
+- Tipos de tablas de Kysely generados a mano desde `schema.ts` (todavía sin migraciones).
+- **Bot en local**: misma `database.db`, mismo schema. **Hecho cuando**: no queda `sqlite3` en el código y los tests de integración pasan sin cambios de comportamiento.
+
+### B3. Migraciones versionadas y schema portable
+
+- `Migrator` de Kysely. La `001` crea el schema actual exacto. Al arrancar sobre una base existente sin tabla de migraciones, se verifica que el schema coincide con la `001` y se la marca como aplicada; si no coincide, se aborta sin tocar nada.
+- Backup automático (`VACUUM INTO` en `DATA_DIR/backup`) antes de aplicar migraciones pendientes.
+- `002`: sacar `COLLATE NOCASE` (normalizar a minúsculas en el código), `CHECK ... GLOB` (validar en el código y con `CHECK` portables) y `AUTOINCREMENT`.
+- Se borra `initializeDatabase` y la regla de "script único fuera del repo" de CLAUDE.md.
+- **Bot en local**: `yarn start` migra `database.db` solo. **Hecho cuando**: una base creada con el schema de hoy migra a la última versión y queda igual que una base nueva.
+
+### B4. Ports en el core y casos de uso
+
+- Los tipos de dominio que hoy viven en `src/db` (comandos, eventos, timers, listas, variables) pasan a `src/domain`, junto con las interfaces de los repos (ports). `src/db` implementa esos ports: la dependencia se invierte.
+- Servicios de casos de uso (`CommandService`, `EventService`, `TimerService`, `ListService`, `VariableService`, `ChannelSettingsService`, `ChannelService`) con las validaciones que hoy están repartidas entre built-ins, scripts y repos. Los built-ins del chat y los scripts los usan.
+- **Bot en local**: sin cambios de comportamiento. **Hecho cuando**: el core no importa nada de `src/db`, `src/services/twitch` ni librerías de I/O, y los built-ins solo llaman a servicios.
+
+### B5. Config del canal a la base
+
+- `OBS_*`, `VALORANT_RANDOM_PICKER_URL`, `AI_*` y el trigger de la IA pasan a columnas (o una tabla) de settings del canal, con migración. `BOT_EVENTS_PASSWORD` y `BOT_EVENTS_URL` se van en D1 (hasta entonces quedan en el env).
+- Se cargan con `yarn channel:config <broadcaster> <clave> <valor>` y viajan en export/import. Los valores sensibles (claves de IA) se cifran como las variables.
+- El estado de `aiClient.ts` (modelo y límite de contexto) pasa a una caché por endpoint dentro de la `AiSession` o de un servicio inyectado.
+- **Bot en local**: un script único copia los valores del `.env` actual a la base. **Hecho cuando**: `AppConfig` solo tiene config del deploy.
+
+### B6. Monorepo
+
+- Yarn workspaces: `libs/core`, `libs/db`, `libs/twitch`, `libs/contracts`, `apps/bot` (lo que hoy es `start.ts` + `index.ts` + `runtime/`) y `apps/cli` (los scripts). Solo se mueven archivos y se ajustan imports, tsconfig (project references) y Vitest.
+- Los comandos de la raíz (`yarn start`, `yarn verify`, `yarn channel:add`, ...) siguen existiendo.
+- **Bot en local**: igual. **Hecho cuando**: cada lib compila sola y sus dependencias respetan el diagrama (core no depende de nadie).
+
+### B7. Server Nest en modo `all`
+
+- `apps/server` reemplaza a `apps/bot`: `BotModule` (supervisor y runtimes), `ApiModule` (por ahora `/health` y el overlay), `EventBus` / `BotControl` en memoria. Modos `all`, `api` y `bot` por flag; solo `all` se usa.
+- Un solo puerto HTTP: el WS de eventos y el overlay se montan en el server de Nest (`BOT_EVENTS_PORT` y `OBS_VIEWS_PORT` se reemplazan por `PORT`).
+- **Bot en local**: `yarn start` levanta el server. **Hecho cuando**: el apagado con `SIGTERM` sigue cerrando todo y los tests de arranque cubren el modo `all`.
+
+### B8. Login por la web y onboarding
+
+- `/auth/twitch/login?role=broadcaster|bot` y `/auth/twitch/callback` en el server; desaparece el server temporal de `LOGIN_PORT` (el redirect pasa a ser `http://localhost:<PORT>/auth/twitch/callback`). Se mantienen las reglas de A9: cuenta explícita, `force_verify`, scopes por roles.
+- El server arranca aunque no haya canales listos; cuando un canal queda listo, el supervisor lo arranca sin reiniciar (vía `BotControl`).
+- `yarn channel:add` abre el navegador contra el server (o levanta uno efímero si no está corriendo).
+- Un **único dueño del refresh** de tokens (el `BotModule`) con un lock por cuenta: se arregla el doble refresh simultáneo.
+- **Bot en local**: se puede dar de alta un canal con el bot andando. **Hecho cuando**: hay tests del callback (cuenta equivocada, scopes faltantes) y del arranque en caliente de un canal.
+
+### B9. API REST y gateway WS
+
+- CRUD de comandos, eventos, timers, listas, variables y settings sobre los servicios de B4; estado del bot por canal; mandar un mensaje; regenerar el token del overlay (corta las conexiones en el momento).
+- Contratos en `libs/contracts` (Zod), usados para validar y para tipar el front.
+- Auth del panel (ver "Decisiones abiertas"): el broadcaster y los mods que habilite.
+- Gateway WS para eventos en vivo al panel (distinto del WS del overlay).
+- **Bot en local**: lo que se cambia por la API se ve en el chat sin reiniciar (timers recargados por el bus). **Hecho cuando**: cada endpoint tiene tests de integración y de permisos.
+
+## Plan C: UI
+
+`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto.
+
+1. **C1. Base**: proyecto, login del panel, layout, estado del bot por canal.
+2. **C2. Onboarding**: alta del canal y del bot desde la UI (reemplaza a `yarn channel:add` para el usuario final; la CLI queda).
+3. **C3. Contenido**: comandos, eventos, timers, listas y variables, con la validación de templates del core.
+4. **C4. Settings y overlay**: settings del canal (B5), URL del overlay y su regeneración, export/import desde la UI.
+
+## Plan D: Overlay
+
+1. **D1. Password de OBS del lado del cliente**: el server deja de inyectarlo; el overlay lo toma de la URL (fragmento `#`, que no viaja al servidor) o de un formulario guardado en el browser source. Se borran `BOT_EVENTS_PASSWORD` y `BOT_EVENTS_URL`.
+2. **D2. Overlay como app**: `apps/overlay` con los tipos de eventos de `libs/contracts`, servido por el server en `/overlay/<overlay_token>`.
+3. **D3. Configuración desde la UI**: qué eventos muestra y cómo, por canal.
+
+## Plan E: Ejecutable local
+
+1. **E1. Ejecutable simple**: `apps/desktop` con Electron. El server en modo `all` dentro de un `utilityProcess`, `DATA_DIR` en `userData`, `ENCRYPTION_KEY` generada y guardada con `safeStorage`, ventana con el front y tray. `@electron/rebuild` para el driver de SQLite. Sin firma ni updater.
+2. **E2. Distribución**: electron-builder, firma (Azure Trusted Signing / Apple notarization), `electron-updater` y backup antes de migrar (ya existe desde B3).
+3. **E3. Client secret / Device Code Flow**: app de Twitch **Public** para el ejecutable (sin secret; los refresh tokens son de un solo uso, así que el lock de B8 pasa a ser obligatorio) y **Confidential** para el servidor.
+
+## Plan F: Servidor
+
+1. **F1. Servidor simple**: una imagen Docker con los tres entrypoints (`all`, `api`, `bot`), EC2 o Lightsail con docker compose, SQLite con Litestream a S3, front en S3 + CloudFront.
+2. **F2. Postgres**: dialecto Postgres en `libs/db`, las migraciones corren en los dos y CI corre los tests de integración contra Postgres.
+3. **F3. Procesos separados**: bus con Postgres `LISTEN/NOTIFY` (o Redis), ECS (api con N réplicas, bot con 1 task), RDS y Secrets Manager.
+4. **F4. Multi-tenant**: EventSub chat con bot compartido (`user:bot` / `channel:bot`) en lugar de tmi.js; endpoints de comandos con allowlist o bloqueo de IPs privadas y metadata, timeouts, tamaño máximo y cuotas; sharding por canal.
 
 ## Hallazgos para tener en cuenta
 
-- **Estado global**: la IA todavía guarda a nivel de módulo el modelo elegido y su límite de contexto (`aiClient.ts`), que dependen de `AI_URL` y no del canal.
-- **Settings del canal en el env**: `OBS_*`, `AI_*`, `VALORANT_*` y `BOT_EVENTS_*` siguen en `AppConfig` (secciones `overlay` y `ai`). Pasan a la base en B2.
-- **tmi.js**: el core solo usa `chat.say`, así que el `ChatPort` es chico.
-- **Overlay**: el mismo `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML que se sirve sin autenticación ([obsViews/botEventsHandler.html](../obsViews/botEventsHandler.html)). En cloud el servidor nunca debe servir el password de OBS.
-- **Endpoint commands**: en cloud multi-tenant son un riesgo de SSRF y de abuso (hacen falta allowlist o bloqueo de IPs privadas y metadata, timeouts, tamaño máximo y cuotas).
-- **Bot = broadcaster**: el trigger de la IA es `@<bot username>`, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Si molesta, hace falta un trigger configurable por canal (B2).
-- **Schema**: hoy las bases viejas no se migran (`CREATE TABLE IF NOT EXISTS`). Se resuelve en B2, y tiene que estar resuelto antes del primer release o deploy.
-
-## Plan A: core inicial (multicanal)
-
-Cada paso es un PR chico, con los tests en verde y el README actualizado. Antes de cada paso que toque la base: `yarn backup`.
-
-| # | Paso | Detalle |
-|---|---|---|
-| ~~A3~~ | Tipos de dominio (**hecho**) | `ChatMessage`, `ChatUser` y `TwitchEvent`. La traducción desde tmi y EventSub se hace en los bordes, y `tmi` desaparece de las acciones y del dispatcher. |
-| ~~A4~~ | `ChatPort` (**hecho**) | Reemplaza los `chat.say` directos. |
-| ~~A5~~ | `ChannelContext` (**hecho**) | Broadcaster, bot y estado online del canal. Reemplaza `Stream.shared`, la caché de cuentas y el uso de `getBroadcasterUsername` en el core. |
-| ~~A6~~ | Repos con interfaz (**hecho**) | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). La conexión se abre al arrancar, no al importar `src/db/index.ts`. |
-| ~~A7~~ | Runtime por canal (**hecho**) | Un `ChannelRuntime` por canal (EventSub del broadcaster con su deduplicación y reintentos, timers, expiración de listas, conversación de IA) y un `ChatConnection` por bot que entra a N canales. |
-| ~~A8~~ | `BotSupervisor` (**hecho**) | Arranca todos los canales habilitados; `yarn start` deja de recibir un username. Apagado limpio con `SIGTERM`. |
-| ~~A9~~ | Alta de canales (**hecho**) | `yarn channel:add <broadcaster> <bot>` con login por cuenta explícita; se borró `activeChannel.ts`. Scopes por cuenta = unión de sus roles, así que el bot puede ser el mismo broadcaster. |
-| ~~A10~~ | WS de eventos multicanal (**hecho**) | Lo descrito en "Decisiones tomadas". Al HTML solo le cambia la URL; el resto del overlay se revisa en B5. |
-
-## Plan B: largo plazo
-
-1. **Monorepo con Nest**: `apps/api`, `apps/bot`; `libs/core`, `libs/db`, `libs/twitch`, `libs/contracts`. Modos de arranque `all`, `api` y `bot`, con el bus en memoria. Una sola imagen Docker con tres entrypoints.
-2. **Datos**: Kysely con schema portable entre SQLite y Postgres. Migraciones versionadas con el `Migrator` de Kysely, donde la `001` es el schema de ese momento (**obligatorio antes del primer release o deploy**). Sacar lo propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). Los tests de CI también corren contra Postgres. La config del canal pasa del `.env` a la base.
-3. **API**: OAuth web (`/auth/twitch/login` y `/auth/twitch/callback`; el servidor arranca aunque no haya tokens). CRUD de comandos, eventos, timers, listas y variables, estado del bot, `/health`, gateway WS, y login con Twitch para el panel (el broadcaster y los mods que habilite). Un **único dueño del refresh** de tokens: el bot-worker.
-4. **Front**: React + Vite + TanStack Query, con los contratos tipados desde `libs/contracts`. Settings, comandos, onboarding y URL del overlay.
-5. **Overlay HTML**: el password de OBS pasa al lado del cliente y deja de salir del servidor.
-6. **Cloud (AWS)**: primero la variante simple (EC2 o Lightsail con docker compose, SQLite, Litestream a S3, y S3 + CloudFront para el front). Después ECS (api con N réplicas, bot con 1 task) + RDS + bus + Secrets Manager. EventSub chat con bot compartido (`user:bot` / `channel:bot`) en lugar de tmi.js. Reforzar el multi-tenant (SSRF, cuotas, sharding por canal).
-7. **Electron**: Nest en modo `all` dentro de un `utilityProcess`, SQLite en `userData`, `safeStorage` para la clave, electron-builder, `@electron/rebuild`, firma (Azure Trusted Signing / Apple notarization), `electron-updater`, backup antes de migrar y onboarding.
-8. **Client secret / Device Code Flow**: app de Twitch **Public** para desktop (sin secret; los refresh tokens son de un solo uso) y **Confidential** para cloud.
+- **Endpoint commands**: en un servidor multi-tenant son un riesgo de SSRF y de abuso (F4). En el ejecutable el riesgo es del propio streamer.
+- **Bot = broadcaster**: el trigger de la IA es `@<bot username>`, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Se resuelve con el trigger configurable de B5.
+- **Doble refresh**: dos refresh simultáneos de la misma cuenta pueden pedir tokens dos veces. Se resuelve en B8.
+- **Overlay**: hoy `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML, que se sirve sin autenticación. En un servidor nunca debe servirse (D1).
+- **Token regenerado desde la CLI**: el bot cierra los overlays viejos recién con el siguiente evento del canal, porque el script corre en otro proceso. Con la API (B9) se corta en el momento.
 
 ## Backups
 
