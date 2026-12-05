@@ -1,0 +1,134 @@
+import type { Generated } from 'kysely';
+
+/**
+ * Kysely types of the tables created by schema.ts. Written by hand: keep them in step with the DDL.
+ * Generated<T> marks columns the database fills (autoincrement IDs and DEFAULT values). Booleans are
+ * INTEGER 0/1.
+ */
+
+export interface UserTable {
+  id: Generated<number>;
+  twitch_id: string;
+  username: string;
+  twitch_username: string;
+}
+
+export interface BotTable {
+  id: Generated<number>;
+  user_id: number;
+}
+
+export interface ChatPermissionRoleTable {
+  id: Generated<number>;
+  role_key: string;
+  description: string;
+  sort_order: number;
+}
+
+export interface ChatPermissionRoleAliasTable {
+  alias: string;
+  role_id: number;
+}
+
+export interface ChatPermissionAccessTable {
+  required_role_id: number;
+  viewer_role_id: number;
+}
+
+export interface ChatBuiltinCommandPermissionTable {
+  alias: string;
+  required_role_id: number;
+}
+
+export interface ChatCommandValueTable {
+  id: Generated<number>;
+  value: string;
+  description: string;
+  required_role_id: number;
+  is_subcommand: Generated<number>;
+}
+
+export interface ChatCommandAliasTable {
+  user_id: number;
+  alias: string;
+  chat_command_value_id: number;
+}
+
+export interface ChatCommandDefaultValueTable {
+  chat_command_value_id: number;
+  lookup_value: string;
+  target_field: string;
+  values_json: string;
+}
+
+export interface ChatChannelSettingsTable {
+  user_id: number;
+  bot_id: number | null;
+  overlay_token: string;
+  allow_mod_admin_commands: number | null;
+}
+
+export interface UserVariableTable {
+  user_id: number;
+  name: string;
+  value: string;
+}
+
+export interface ChatEventTable {
+  user_id: number;
+  source_type: string;
+  event_key: string;
+  action: string;
+  description: Generated<string>;
+}
+
+export interface ChatTimerTable {
+  user_id: number;
+  name: string;
+  interval_minutes: number;
+  action: string;
+  description: Generated<string>;
+}
+
+export interface ChatListTable {
+  id: Generated<number>;
+  user_id: number;
+  name: string;
+  is_available: Generated<number>;
+  created_at: Generated<number>;
+  expire_after_minutes: number | null;
+  on_expire_action: string | null;
+}
+
+export interface ChatListItemTable {
+  id: Generated<number>;
+  list_id: number;
+  position: number;
+  data_json: string;
+  created_at: Generated<number>;
+}
+
+export interface OauthTokensTable {
+  user_id: number;
+  access_token: string;
+  refresh_token: string;
+}
+
+export interface Tables {
+  user: UserTable;
+  bot: BotTable;
+  chat_permission_role: ChatPermissionRoleTable;
+  chat_permission_role_alias: ChatPermissionRoleAliasTable;
+  chat_permission_access: ChatPermissionAccessTable;
+  chat_builtin_command_permission: ChatBuiltinCommandPermissionTable;
+  chat_command_value: ChatCommandValueTable;
+  chat_command_alias: ChatCommandAliasTable;
+  chat_command_default_value: ChatCommandDefaultValueTable;
+  chat_channel_settings: ChatChannelSettingsTable;
+  user_variable: UserVariableTable;
+  chat_event: ChatEventTable;
+  chat_timer: ChatTimerTable;
+  chat_list: ChatListTable;
+  chat_list_item: ChatListItemTable;
+  oauth_tokens: OauthTokensTable;
+}

@@ -4,34 +4,34 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('../../../src/db/index');
 
-type Callback = (error: Error | null) => void;
 const sqlite = vi.hoisted(() => ({
   openError: null as Error | null,
   pragmaError: null as Error | null,
   opened: [] as string[],
-  statements: [] as string[],
+  pragmas: [] as string[],
   closed: 0,
 }));
 
-vi.mock('sqlite3', () => {
+vi.mock('better-sqlite3', () => {
   class Database {
-    constructor(file: string, callback: Callback) {
+    open = true;
+
+    constructor(file: string) {
       sqlite.opened.push(file);
-      // sqlite3 reports the opening asynchronously.
-      queueMicrotask(() => callback.call(this, sqlite.openError));
+      if (sqlite.openError) throw sqlite.openError;
     }
 
-    run(sql: string, _params: unknown[], callback: (this: { changes: number; lastID: number }, error: Error | null) => void) {
-      sqlite.statements.push(sql);
-      queueMicrotask(() => callback.call({ changes: 0, lastID: 0 }, sqlite.pragmaError));
+    pragma(source: string) {
+      sqlite.pragmas.push(source);
+      if (sqlite.pragmaError) throw sqlite.pragmaError;
     }
 
-    close(callback: Callback) {
+    close() {
+      this.open = false;
       sqlite.closed += 1;
-      queueMicrotask(() => callback(null));
     }
   }
-  return { default: { Database } };
+  return { default: Database };
 });
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ beforeEach(() => {
   sqlite.openError = null;
   sqlite.pragmaError = null;
   sqlite.opened.splice(0);
-  sqlite.statements.splice(0);
+  sqlite.pragmas.splice(0);
   sqlite.closed = 0;
 });
 
@@ -53,7 +53,7 @@ describe('database connection', () => {
     const { openDatabase } = await import('../../../src/db/index');
     const db = await openDatabase();
     expect(sqlite.opened).toEqual([path.resolve(__dirname, '../../../database.db')]);
-    expect(sqlite.statements).toEqual(['PRAGMA foreign_keys = ON']);
+    expect(sqlite.pragmas).toEqual(['foreign_keys = ON']);
     await db.close();
     expect(sqlite.closed).toBe(1);
   });
@@ -70,7 +70,7 @@ describe('database connection', () => {
     sqlite.openError = new Error('locked');
     const { openDatabase } = await import('../../../src/db/index');
     await expect(openDatabase()).rejects.toThrow('locked');
-    expect(sqlite.statements).toEqual([]);
+    expect(sqlite.pragmas).toEqual([]);
   });
 
   it('closes the connection and rejects when foreign keys cannot be turned on', async () => {
@@ -79,5 +79,25 @@ describe('database connection', () => {
     await expect(openDatabase('other.db')).rejects.toThrow('pragma failed');
     expect(sqlite.opened).toEqual(['other.db']);
     expect(sqlite.closed).toBe(1);
+  });
+});
+
+describe('raw queries on the connection', () => {
+  it('binds booleans as 0/1 and undefined as NULL, and reports changes and the inserted ID', async () => {
+    vi.doUnmock('better-sqlite3');
+    vi.resetModules();
+    const { openSqliteDatabase } = await import('../../../src/db/database');
+    const db = await openSqliteDatabase(':memory:');
+    try {
+      await db.run('CREATE TABLE t (id INTEGER PRIMARY KEY, flag INTEGER, note TEXT)');
+      await expect(db.run('INSERT INTO t (flag, note) VALUES (?, ?)', [true, undefined])).resolves.toEqual({ changes: 1, lastID: 1 });
+      await expect(db.get('SELECT flag, note FROM t')).resolves.toEqual({ flag: 1, note: null });
+      await expect(db.run('UPDATE t SET flag = ?', [false])).resolves.toMatchObject({ changes: 1 });
+      await expect(db.all('SELECT flag FROM t')).resolves.toEqual([{ flag: 0 }]);
+      await expect(db.get('SELECT * FROM t WHERE id = 2')).resolves.toBeUndefined();
+    } finally {
+      await db.close();
+    }
+    await expect(db.get('SELECT 1')).rejects.toThrow();
   });
 });

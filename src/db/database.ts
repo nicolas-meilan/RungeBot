@@ -1,48 +1,62 @@
-import sqlite3 from 'sqlite3';
+import BetterSqlite3 from 'better-sqlite3';
+import { CompiledQuery, Kysely, SqliteDialect } from 'kysely';
+import type { Tables } from './tables';
 
 export type RunResult = { changes: number; lastID: number };
 
 /**
- * Promise access to one SQLite connection. Repositories receive it from whoever opened it; no module
- * opens a connection when it is imported.
+ * One SQLite connection. Repositories receive it from whoever opened it; no module opens a connection
+ * when it is imported. `kysely` is the typed query builder; `run`, `get`, and `all` run raw SQL on the
+ * same connection (repositories are moving to `kysely`).
  */
 export interface Database {
+  kysely: Kysely<Tables>;
   run: (query: string, params?: unknown[]) => Promise<RunResult>;
   get: <T>(query: string, params?: unknown[]) => Promise<T | undefined>;
   all: <T>(query: string, params?: unknown[]) => Promise<T[]>;
   close: () => Promise<void>;
 }
 
-/** Wraps an open sqlite3 connection. */
-export const wrapDatabase = (connection: sqlite3.Database): Database => ({
-  run: (query, params = []) => new Promise((resolve, reject) => {
-    connection.run(query, params, function onRun(error) {
-      if (error) reject(error);
-      else resolve({ changes: this.changes, lastID: this.lastID });
-    });
-  }),
-  get: <T>(query: string, params: unknown[] = []) => new Promise<T | undefined>((resolve, reject) => {
-    connection.get<T>(query, params, (error, row) => (error ? reject(error) : resolve(row)));
-  }),
-  all: <T>(query: string, params: unknown[] = []) => new Promise<T[]>((resolve, reject) => {
-    connection.all<T>(query, params, (error, rows) => (error ? reject(error) : resolve(rows)));
-  }),
-  close: () => new Promise((resolve, reject) => {
-    connection.close((error) => (error ? reject(error) : resolve()));
-  }),
-});
+// better-sqlite3 only binds numbers, strings, bigints, buffers, and null: bind booleans as 0/1 and
+// undefined as NULL, as sqlite3 did.
+const toParameter = (value: unknown): unknown => {
+  if (typeof value === 'boolean') return Number(value);
+  return value === undefined ? null : value;
+};
+
+/** Wraps a Kysely instance. */
+export const wrapKysely = (kysely: Kysely<Tables>): Database => {
+  const execute = <T>(query: string, params: unknown[] = []) => (
+    kysely.executeQuery<T>(CompiledQuery.raw(query, params.map(toParameter)))
+  );
+  return {
+    kysely,
+    run: async (query, params) => {
+      const result = await execute(query, params);
+      return { changes: Number(result.numAffectedRows ?? 0), lastID: Number(result.insertId ?? 0) };
+    },
+    get: async <T>(query: string, params?: unknown[]) => (await execute<T>(query, params)).rows[0],
+    all: async <T>(query: string, params?: unknown[]) => [...(await execute<T>(query, params)).rows],
+    close: () => kysely.destroy(),
+  };
+};
 
 /** Opens (and creates, when missing) a SQLite database with foreign keys on. */
 export const openSqliteDatabase = async (file: string): Promise<Database> => {
-  const connection = await new Promise<sqlite3.Database>((resolve, reject) => {
-    const opened = new sqlite3.Database(file, (error) => (error ? reject(error) : resolve(opened)));
-  });
-  const db = wrapDatabase(connection);
+  const connection = new BetterSqlite3(file);
   try {
-    await db.run('PRAGMA foreign_keys = ON');
+    connection.pragma('foreign_keys = ON');
   } catch (error) {
-    await db.close();
+    connection.close();
     throw error;
   }
-  return db;
+  const db = wrapKysely(new Kysely<Tables>({ dialect: new SqliteDialect({ database: connection }) }));
+  return {
+    ...db,
+    // Kysely only closes the connection if it ran a query: close it here too.
+    close: async () => {
+      await db.close();
+      if (connection.open) connection.close();
+    },
+  };
 };

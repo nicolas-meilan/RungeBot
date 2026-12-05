@@ -366,12 +366,10 @@ describe('backup script', () => {
     const file = path.join(temporaryDirectory, 'copy.db');
     expect(result).toMatchObject({ exitCode: undefined, closed: true, output: [`Database backed up to ${file}.`] });
 
-    const sqlite3 = (await import('sqlite3')).default;
-    const copy = new sqlite3.Database(file, sqlite3.OPEN_READONLY);
-    const rows = await new Promise<{ alias: string }[]>((resolve, reject) => {
-      copy.all('SELECT alias FROM chat_command_alias', (error, found: { alias: string }[]) => (error ? reject(error) : resolve(found)));
-    });
-    await new Promise<void>((resolve) => copy.close(() => resolve()));
+    const BetterSqlite3 = (await import('better-sqlite3')).default;
+    const copy = new BetterSqlite3(file, { readonly: true });
+    const rows = copy.prepare('SELECT alias FROM chat_command_alias').all();
+    copy.close();
     expect(rows).toEqual([{ alias: 'hola' }]);
   });
 
