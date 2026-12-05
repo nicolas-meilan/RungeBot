@@ -399,9 +399,10 @@ describe('backup script', () => {
 });
 
 describe('dataTransferScript helpers', () => {
-  it('names default backups with the local date and time', async () => {
-    const { defaultBackupFileName } = await import('../../../src/scripts/dataTransferScript');
-    expect(defaultBackupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
+  it('names backups with the local date and time, and an optional label', async () => {
+    const { backupFileName } = await import('../../../src/db/backup');
+    expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
+    expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5), 'pre-migration')).toBe('database-20260102-030405-pre-migration.db');
   });
 
   it('resolves paths against INIT_CWD, or the current directory without it', async () => {

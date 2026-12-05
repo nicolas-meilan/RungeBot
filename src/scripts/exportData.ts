@@ -4,7 +4,7 @@ import { openDatabase } from '../db';
 import { getBackupDir } from '../config/paths';
 import { resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 
 const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
@@ -19,7 +19,7 @@ const exportData = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
     const user = await repos.users.getUserByUsername(username);

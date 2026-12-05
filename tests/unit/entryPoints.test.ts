@@ -5,7 +5,7 @@ import type { Repositories } from '../../src/db/repositories';
 const app = vi.hoisted(() => ({
   initializeChatCommandRuntime: vi.fn(),
   initializeChatCommandPermissions: vi.fn(),
-  initializeDatabase: vi.fn(),
+  migrateDatabase: vi.fn(),
   loadSupervisor: vi.fn(),
   supervisorStart: vi.fn(),
   supervisorStop: vi.fn(),
@@ -127,7 +127,7 @@ describe('start', () => {
 
   beforeEach(() => {
     vi.doMock('../../src/db/index', () => ({ openDatabase: app.openDatabase }));
-    vi.doMock('../../src/db/schema', () => ({ initializeDatabase: app.initializeDatabase }));
+    vi.doMock('../../src/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
     vi.doMock('../../src/db/repositories', () => ({ createRepositories: app.createRepositories }));
     vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
     app.openDatabase.mockResolvedValue(db);
@@ -146,7 +146,7 @@ describe('start', () => {
     process.exitCode = undefined;
     vi.mocked(process.once).mockRestore();
     vi.doUnmock('../../src/db/index');
-    vi.doUnmock('../../src/db/schema');
+    vi.doUnmock('../../src/db/migrate');
     vi.doUnmock('../../src/db/repositories');
     vi.doUnmock('../../src/index');
   });
@@ -161,12 +161,12 @@ describe('start', () => {
   it('starts every ready channel, in order', async () => {
     await runStart();
     await started();
-    expect(app.initializeDatabase).toHaveBeenCalledWith(db);
+    expect(app.migrateDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
     expect(app.startApplication).toHaveBeenCalledWith(repos);
     expect(app.closeDatabase).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
-    const order = [app.openDatabase, app.initializeDatabase, app.initializeChatCommandPermissions, app.startApplication]
+    const order = [app.openDatabase, app.migrateDatabase, app.initializeChatCommandPermissions, app.startApplication]
       .map((mock) => mock.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
   });

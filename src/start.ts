@@ -1,6 +1,6 @@
 import { AppConfigError, getAppConfig } from './config/appConfig';
 import { openDatabase } from './db';
-import { initializeDatabase } from './db/schema';
+import { migrateDatabase } from './db/migrate';
 import { createRepositories } from './db/repositories';
 import { RunningApplication, startApplication } from './index';
 import logger from './utils/logger';
@@ -19,7 +19,7 @@ const start = async (): Promise<void> => {
   const db = await openDatabase();
   let application: RunningApplication;
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
     application = await startApplication(repos);

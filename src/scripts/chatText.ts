@@ -1,6 +1,6 @@
 import tmi from 'tmi.js';
 import { openDatabase } from '../db';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { getAccountTokens } from '../services/twitch/auth';
@@ -17,7 +17,7 @@ const sendChatText = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const repos = createRepositories(db);
 
     const bot = await repos.channels.getChannelBot(username);

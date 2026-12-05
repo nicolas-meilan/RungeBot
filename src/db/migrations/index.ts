@@ -1,0 +1,13 @@
+import type { Migration } from 'kysely/migration';
+import { initialMigration } from './001_initial';
+
+/** Name of the migration that holds the schema from before versioned migrations. */
+export const INITIAL_MIGRATION = '001_initial';
+
+/**
+ * Every migration, by name. Names sort in the order they run. Listed in code (not read from a folder)
+ * so they work the same once the app is packaged.
+ */
+export const MIGRATIONS: Record<string, Migration> = {
+  [INITIAL_MIGRATION]: initialMigration,
+};

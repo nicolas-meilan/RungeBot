@@ -1,5 +1,5 @@
 import { openDatabase } from '../db';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { getAppConfig } from '../config/appConfig';
@@ -21,7 +21,7 @@ const addChannel = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
     const broadcaster = await ensureBroadcasterLogin(repos, broadcasterUsername);

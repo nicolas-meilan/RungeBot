@@ -2,7 +2,7 @@ import fs from 'fs';
 import { openDatabase } from '../db';
 import { resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 import { ensureBroadcasterLogin } from '../services/twitch/auth';
 
@@ -18,7 +18,7 @@ const importData = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
     // The whole file is validated before the database is touched.

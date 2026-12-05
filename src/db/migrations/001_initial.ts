@@ -1,5 +1,9 @@
-import { sql } from 'kysely';
-import type { Database } from './database';
+import { sql, type Kysely } from 'kysely';
+import type { Migration } from 'kysely/migration';
+
+// The schema as it was before versioned migrations (the former initializeDatabase). Databases created
+// before migrations existed are checked against it and marked as migrated (see migrate.ts).
+// Never edit an applied migration: change the schema with a new one.
 
 type Run = (ddl: string) => Promise<void>;
 
@@ -7,7 +11,7 @@ const createBaseTables = async (run: Run): Promise<void> => {
   // username is the account name in the bot; twitch_username is the Twitch login linked to it.
   // Both hold the same value until accounts can log in with other platforms.
   await run(`
-    CREATE TABLE IF NOT EXISTS "user" (
+    CREATE TABLE "user" (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       twitch_id TEXT NOT NULL UNIQUE,
       username TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -16,7 +20,7 @@ const createBaseTables = async (run: Run): Promise<void> => {
   `);
   // A bot is a user account that chats for one or more channels. Its tokens are in oauth_tokens, like any user.
   await run(`
-    CREATE TABLE IF NOT EXISTS bot (
+    CREATE TABLE bot (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL UNIQUE,
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
@@ -26,7 +30,7 @@ const createBaseTables = async (run: Run): Promise<void> => {
 
 const createPermissionTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_permission_role (
+    CREATE TABLE chat_permission_role (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       role_key TEXT NOT NULL UNIQUE
         CHECK (role_key = lower(role_key) AND length(role_key) > 0),
@@ -35,7 +39,7 @@ const createPermissionTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_permission_role_alias (
+    CREATE TABLE chat_permission_role_alias (
       alias TEXT PRIMARY KEY
         CHECK (alias = lower(alias) AND length(alias) > 0),
       role_id INTEGER NOT NULL,
@@ -43,7 +47,7 @@ const createPermissionTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_permission_access (
+    CREATE TABLE chat_permission_access (
       required_role_id INTEGER NOT NULL,
       viewer_role_id INTEGER NOT NULL,
       PRIMARY KEY (required_role_id, viewer_role_id),
@@ -52,7 +56,7 @@ const createPermissionTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_builtin_command_permission (
+    CREATE TABLE chat_builtin_command_permission (
       alias TEXT PRIMARY KEY
         CHECK (alias = lower(alias) AND length(alias) > 0),
       required_role_id INTEGER NOT NULL,
@@ -63,7 +67,7 @@ const createPermissionTables = async (run: Run): Promise<void> => {
 
 const createChatCommandTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_value (
+    CREATE TABLE chat_command_value (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       value TEXT NOT NULL,
       description TEXT NOT NULL,
@@ -72,7 +76,7 @@ const createChatCommandTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_alias (
+    CREATE TABLE chat_command_alias (
       user_id INTEGER NOT NULL,
       alias TEXT NOT NULL,
       chat_command_value_id INTEGER NOT NULL,
@@ -83,7 +87,7 @@ const createChatCommandTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_command_default_value (
+    CREATE TABLE chat_command_default_value (
       chat_command_value_id INTEGER NOT NULL,
       lookup_value TEXT NOT NULL,
       target_field TEXT NOT NULL,
@@ -92,15 +96,15 @@ const createChatCommandTables = async (run: Run): Promise<void> => {
       FOREIGN KEY (chat_command_value_id) REFERENCES chat_command_value(id) ON DELETE CASCADE
     )
   `);
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_alias_value ON chat_command_alias(chat_command_value_id)');
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
+  await run('CREATE INDEX idx_chat_command_alias_value ON chat_command_alias(chat_command_value_id)');
+  await run('CREATE INDEX idx_chat_command_default_lookup ON chat_command_default_value(chat_command_value_id, lookup_value)');
 };
 
 // One row per channel, created when the broadcaster logs in. bot_id stays NULL until the bot logs in.
 // Settings columns are NULL until the broadcaster changes them, and NULL means the default value.
 const createChannelSettingsTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_channel_settings (
+    CREATE TABLE chat_channel_settings (
       user_id INTEGER PRIMARY KEY,
       bot_id INTEGER,
       overlay_token TEXT NOT NULL UNIQUE,
@@ -109,13 +113,13 @@ const createChannelSettingsTables = async (run: Run): Promise<void> => {
       FOREIGN KEY (bot_id) REFERENCES bot(id)
     )
   `);
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_channel_settings_bot_id ON chat_channel_settings(bot_id)');
+  await run('CREATE INDEX idx_chat_channel_settings_bot_id ON chat_channel_settings(bot_id)');
 };
 
 // Key-value variables each user defines for their commands. Values are encrypted with ENCRYPTION_KEY.
 const createUserVariableTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS user_variable (
+    CREATE TABLE user_variable (
       user_id INTEGER NOT NULL,
       name TEXT NOT NULL CHECK (name = upper(name) AND length(name) BETWEEN 1 AND 64 AND name NOT GLOB '*[^A-Z0-9_]*'),
       value TEXT NOT NULL,
@@ -127,7 +131,7 @@ const createUserVariableTables = async (run: Run): Promise<void> => {
 
 const createChatEventTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_event (
+    CREATE TABLE chat_event (
       user_id INTEGER NOT NULL,
       source_type TEXT NOT NULL CHECK (source_type IN ('eventsub', 'powerup')),
       event_key TEXT NOT NULL CHECK (event_key = lower(trim(event_key)) AND length(event_key) BETWEEN 1 AND 120),
@@ -141,7 +145,7 @@ const createChatEventTables = async (run: Run): Promise<void> => {
 
 const createChatTimerTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_timer (
+    CREATE TABLE chat_timer (
       user_id INTEGER NOT NULL,
       name TEXT NOT NULL CHECK (name = lower(name) AND length(name) BETWEEN 1 AND 60 AND name NOT GLOB '*[^a-z0-9_]*'),
       interval_minutes INTEGER NOT NULL CHECK (interval_minutes BETWEEN 1 AND 1440),
@@ -155,7 +159,7 @@ const createChatTimerTables = async (run: Run): Promise<void> => {
 
 const createApplicationTables = async (run: Run): Promise<void> => {
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_list (
+    CREATE TABLE chat_list (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
       name TEXT NOT NULL,
@@ -168,7 +172,7 @@ const createApplicationTables = async (run: Run): Promise<void> => {
     )
   `);
   await run(`
-    CREATE TABLE IF NOT EXISTS chat_list_item (
+    CREATE TABLE chat_list_item (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       list_id INTEGER NOT NULL,
       position INTEGER NOT NULL,
@@ -178,30 +182,31 @@ const createApplicationTables = async (run: Run): Promise<void> => {
       UNIQUE (list_id, position)
     )
   `);
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_list_user_name ON chat_list(user_id, name)');
-  await run('CREATE INDEX IF NOT EXISTS idx_chat_list_item_list_position ON chat_list_item(list_id, position)');
+  await run('CREATE INDEX idx_chat_list_user_name ON chat_list(user_id, name)');
+  await run('CREATE INDEX idx_chat_list_item_list_position ON chat_list_item(list_id, position)');
   await run(`
-    CREATE TABLE IF NOT EXISTS oauth_tokens (
+    CREATE TABLE oauth_tokens (
       user_id INTEGER PRIMARY KEY,
       access_token TEXT NOT NULL,
       refresh_token TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
     )
   `);
-  await run('CREATE INDEX IF NOT EXISTS idx_oauth_tokens_user_id ON oauth_tokens(user_id)');
+  await run('CREATE INDEX idx_oauth_tokens_user_id ON oauth_tokens(user_id)');
 };
 
-/** Creates the tables and indexes that do not exist yet, in one transaction. */
-export const initializeDatabase = (db: Database): Promise<void> => db.transaction(async (trx) => {
-  const run: Run = async (ddl) => {
-    await sql.raw(ddl).execute(trx);
-  };
-  await createBaseTables(run);
-  await createPermissionTables(run);
-  await createChatCommandTables(run);
-  await createChannelSettingsTables(run);
-  await createUserVariableTables(run);
-  await createChatEventTables(run);
-  await createChatTimerTables(run);
-  await createApplicationTables(run);
-});
+export const initialMigration: Migration = {
+  up: async (db: Kysely<any>) => {
+    const run: Run = async (ddl) => {
+      await sql.raw(ddl).execute(db);
+    };
+    await createBaseTables(run);
+    await createPermissionTables(run);
+    await createChatCommandTables(run);
+    await createChannelSettingsTables(run);
+    await createUserVariableTables(run);
+    await createChatEventTables(run);
+    await createChatTimerTables(run);
+    await createApplicationTables(run);
+  },
+};

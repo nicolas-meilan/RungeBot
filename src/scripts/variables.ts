@@ -1,6 +1,6 @@
 import { openDatabase } from '../db';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 
 const USAGE = [
@@ -19,7 +19,7 @@ const manageVariables = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const { users, userVariables } = createRepositories(db);
     const user = await users.getUserByUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database. Start the bot or import data for it first.`);

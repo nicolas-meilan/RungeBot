@@ -37,7 +37,7 @@ flowchart LR
 
 | Carpeta | Qué tiene |
 |---|---|
-| [src/start.ts](../src/start.ts), [src/index.ts](../src/index.ts) | Arranque: `getAppConfig()` → `openDatabase()` → `initializeDatabase(db)` → `createRepositories(db)` → permisos → `startApplication(repos)` (runtime de comandos, `BotEventsServer`, `BotSupervisor`, servidor HTTP del overlay). `SIGTERM`/`SIGINT` llaman a `stop()` una vez y cierran la base. |
+| [src/start.ts](../src/start.ts), [src/index.ts](../src/index.ts) | Arranque: `getAppConfig()` → `openDatabase()` → `migrateDatabase(db)` → `createRepositories(db)` → permisos → `startApplication(repos)` (runtime de comandos, `BotEventsServer`, `BotSupervisor`, servidor HTTP del overlay). `SIGTERM`/`SIGINT` llaman a `stop()` una vez y cierran la base. |
 | [src/domain/](../src/domain/) | Tipos sin transporte: `ChatUser`, `ChatMessage`, `ChatPort`, `TwitchEvent` y `ChannelContext` (`id`, `name`, `broadcaster`, `bot`, `stream`, `repos`, `timers`, `overlay`). |
 | [src/runtime/](../src/runtime/) | `BotSupervisor` (carga los canales listos, una `ChatConnection` por bot, un `ChannelRuntime` por canal; uno que falla no frena a los demás) y `ChannelRuntime` (mensajes, timers, expiración de listas, EventSub y sesión de IA del canal). |
 | [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
@@ -64,8 +64,7 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| Sin migraciones: una base vieja no se actualiza (`CREATE TABLE IF NOT EXISTS`). | `db/schema.ts` | B3 |
-| SQL propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). | `db/schema.ts` | B3 |
+| SQL propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). | `db/migrations/001_initial.ts` | B3 (`002`) |
 | El core importa tipos de `src/db` (`ChatTimer`, `Repositories`, ...): la dependencia está al revés. | `domain/channel.ts`, `services/chatTimers.ts`, etc. | B4 |
 | Settings del canal en el `.env`. | `appConfig.ts` | B5 |
 | Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |

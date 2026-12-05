@@ -1,5 +1,5 @@
 import { openDatabase } from '../db';
-import { initializeDatabase } from '../db/schema';
+import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 
@@ -12,7 +12,7 @@ const deleteUserTokens = async () => {
 
   const db = await openDatabase();
   try {
-    await initializeDatabase(db);
+    await migrateDatabase(db);
     const { users, tokens } = createRepositories(db);
     const user = await users.getUserByUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database.`);

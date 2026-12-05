@@ -63,8 +63,8 @@ export const seedTwitchAccounts = async (repos: Repositories = getBootedRepos())
 export const bootSchemaOnly = async () => {
   vi.resetModules();
   const db = await openTestDatabase();
-  const { initializeDatabase } = await import('../../src/db/schema');
-  await initializeDatabase(db);
+  const { migrateDatabase } = await import('../../src/db/migrate');
+  await migrateDatabase(db);
   const { createRepositories } = await import('../../src/db/repositories');
   const repos = createRepositories(db);
   bootedRepos = repos;

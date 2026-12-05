@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootSchemaOnly, execute, query, getBootedRepos } from '../../helpers/app';
-import { getTestDatabase, openTestDatabase } from '../../setup/testDatabase';
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -9,7 +8,7 @@ beforeEach(async () => {
 describe('schema', () => {
   it('creates every table', async () => {
     const tables = (await query<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'kysely_%' ORDER BY name",
     )).map(({ name }) => name);
     expect(tables).toEqual([
       'bot',
@@ -29,24 +28,6 @@ describe('schema', () => {
       'user',
       'user_variable',
     ]);
-  });
-
-  it('can run again on an existing database without changing it', async () => {
-    await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
-    const { initializeDatabase } = await import('../../../src/db/schema');
-    await initializeDatabase(getTestDatabase());
-    expect(await query('SELECT twitch_id, username, twitch_username FROM "user"'))
-      .toEqual([{ twitch_id: '1', username: 'someone', twitch_username: 'someone' }]);
-  });
-
-  it('rolls back and reports the error when a statement fails', async () => {
-    const db = await openTestDatabase();
-    // An index cannot take the name of a table, even with IF NOT EXISTS: the last statements fail.
-    await execute('CREATE TABLE idx_oauth_tokens_user_id (id INTEGER)');
-    const { initializeDatabase } = await import('../../../src/db/schema');
-
-    await expect(initializeDatabase(db)).rejects.toThrow('there is already a table named idx_oauth_tokens_user_id');
-    expect(await query("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")).toEqual([{ name: 'idx_oauth_tokens_user_id' }]);
   });
 
   it('enforces the data rules with constraints', async () => {

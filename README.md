@@ -149,7 +149,7 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 ### First start and Twitch login
 
-`yarn channel:add <broadcaster> <bot>` adds a channel. It creates any missing database tables and logs in **two accounts**:
+`yarn channel:add <broadcaster> <bot>` adds a channel. It migrates the database (see [Database](#database)) and logs in **two accounts**:
 
 - The **broadcaster account**, which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
 - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel. It may be the broadcaster's own account, and one bot account may serve several channels.
@@ -160,7 +160,7 @@ Tokens are stored encrypted and refreshed automatically, so restarting the bot n
 
 `yarn start` takes no arguments. At startup the bot:
 
-1. Creates any missing database tables in `database.db` and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
+1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
 2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Then it starts the overlay server.
 
 If no channel is ready, the bot stops and asks you to add one. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
@@ -785,7 +785,7 @@ File format (every section and field marked optional can be left out):
 
 ## Database
 
-All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). Tables and indexes are created at startup in [`src/db/schema.ts`](src/db/schema.ts). Old database schemas are not migrated: export your data before replacing an old database, and import it afterwards.
+All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). The schema is built by versioned migrations in [`src/db/migrations/`](src/db/migrations/), applied at startup and by every script that opens the database (except `yarn backup`). Before applying new migrations to a database that has data, the bot writes a copy to `backup/database-<date>-<time>-pre-migration.db`. If a migration fails, its changes are rolled back and the error names that copy. A database from before migrations is recognized when its schema matches the first migration; otherwise the bot stops without changing it. Stop the bot before running a new version of a script on the same database: the running bot does not reload the schema.
 
 Run `yarn backup` to keep a full copy of the database in `backup/`. A backup holds the encrypted tokens and user variables of every channel, so it can only be read with the same `ENCRYPTION_KEY`: keep that key with it.
 
