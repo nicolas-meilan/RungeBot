@@ -1,6 +1,7 @@
+import { sql } from 'kysely';
 import type { Database } from './database';
 
-type Run = Database['run'];
+type Run = (ddl: string) => Promise<void>;
 
 const createBaseTables = async (run: Run): Promise<void> => {
   // username is the account name in the bot; twitch_username is the Twitch login linked to it.
@@ -191,21 +192,16 @@ const createApplicationTables = async (run: Run): Promise<void> => {
 };
 
 /** Creates the tables and indexes that do not exist yet, in one transaction. */
-export const initializeDatabase = async (db: Database): Promise<void> => {
-  const { run } = db;
-  await run('BEGIN IMMEDIATE');
-  try {
-    await createBaseTables(run);
-    await createPermissionTables(run);
-    await createChatCommandTables(run);
-    await createChannelSettingsTables(run);
-    await createUserVariableTables(run);
-    await createChatEventTables(run);
-    await createChatTimerTables(run);
-    await createApplicationTables(run);
-    await run('COMMIT');
-  } catch (error) {
-    await run('ROLLBACK');
-    throw error;
-  }
-};
+export const initializeDatabase = (db: Database): Promise<void> => db.transaction(async (trx) => {
+  const run: Run = async (ddl) => {
+    await sql.raw(ddl).execute(trx);
+  };
+  await createBaseTables(run);
+  await createPermissionTables(run);
+  await createChatCommandTables(run);
+  await createChannelSettingsTables(run);
+  await createUserVariableTables(run);
+  await createChatEventTables(run);
+  await createChatTimerTables(run);
+  await createApplicationTables(run);
+});

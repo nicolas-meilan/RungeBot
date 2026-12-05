@@ -2,7 +2,7 @@
 
 Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local** (un streamer lo instala y lo usa sin tocar un `.env`) y en un **servidor** (AWS), con una **API** y un **front** separados del bot.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1 está hecho; el paso siguiente es **B2**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1 y B2 están hechos (en `chore/structure-upgrade`); el paso siguiente es **B3**.
 
 ## Reglas para cada paso
 
@@ -15,7 +15,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`main`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (813 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (816 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
 | [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
 | [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
 | [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
-| [src/db/](../src/db/) | `Database` (promesas sobre `sqlite3`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, schema con `CREATE TABLE IF NOT EXISTS`, export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
+| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, schema con `CREATE TABLE IF NOT EXISTS`, export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
 | [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
 | [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
 | [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
@@ -138,10 +138,10 @@ flowchart TB
 | WS de eventos | Ruta **`/events/<overlay_token>`**; token aleatorio de 32 bytes (base64url) en `chat_channel_settings.overlay_token UNIQUE`, regenerable (corta las conexiones). Varios clientes por canal, solo del servidor al cliente. | El `id` es autoincremental y el repo es público: un hash del `id` se puede adivinar. |
 | Config | **Del deploy** (env validada con Zod; en Electron la arma la app) separada de **la del canal** (en la base, editable desde la CLI y el front). | Un streamer que instala la app no edita un `.env`. |
 | Distribución | Electron. El client secret y el Device Code Flow **quedan para E3**. | Cambia mucho la lógica de auth y hoy limitaría lo que puede hacer el bot. |
+| Driver de SQLite | **`better-sqlite3`** con el `SqliteDialect` de Kysely. Trae binarios precompilados (N-API): `dependenciesMeta` evita que Yarn intente compilarlo. En E1 se recompila para Electron con `@electron/rebuild`. | Kysely no trae dialecto para `sqlite3`, y uno propio era código para mantener sin ganar nada (los dos son nativos). |
 
 ## Decisiones abiertas
 
-- **Driver de SQLite** (B2): Kysely no trae dialecto para `sqlite3`. La opción natural es `better-sqlite3` (sincrónico, bien soportado en Electron); la alternativa es un dialecto propio sobre `sqlite3`. Las dos son nativas.
 - **Auth del panel en local** (B9): en el ejecutable el front corre en `localhost`. ¿Login con Twitch igual que en el servidor, o una sesión local de la app? Hay que evitar que otra página del navegador le pegue a la API local (CORS y token de sesión como mínimo).
 - **Cuándo sumar Postgres a CI** (F2): se puede adelantar si aparece SQL que no sea portable.
 
@@ -155,7 +155,7 @@ Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot 
 - Todos los scripts corren desde `dist/` (sin `ts-node` en producción; `yarn dev` puede seguir usándolo).
 - **Bot en local**: igual que hoy. **Hecho cuando**: ningún módulo arma rutas por su cuenta y los tests cubren `DATA_DIR` distinto del cwd.
 
-### B2. Kysely sobre SQLite
+### B2. Kysely sobre SQLite ✅
 
 - Reemplazar `Database` (`sqlite3`) por Kysely con el driver elegido. Los repos mantienen sus interfaces; cambian las implementaciones.
 - Tipos de tablas de Kysely generados a mano desde `schema.ts` (todavía sin migraciones).
@@ -242,6 +242,7 @@ Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot 
 
 - **Endpoint commands**: en un servidor multi-tenant son un riesgo de SSRF y de abuso (F4). En el ejecutable el riesgo es del propio streamer.
 - **Bot = broadcaster**: el trigger de la IA es `@<bot username>`, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Se resuelve con el trigger configurable de B5.
+- **Transacciones en una conexión compartida** (resuelto en B2): con `sqlite3`, una query de otro canal podía correr dentro de un `BEGIN IMMEDIATE` ajeno, y dos transacciones a la vez fallaban con "cannot start a transaction within a transaction". `Database.transaction` retiene la conexión. Dentro de una transacción, todo pasa por `trx`.
 - **Doble refresh**: dos refresh simultáneos de la misma cuenta pueden pedir tokens dos veces. Se resuelve en B8.
 - **Overlay**: hoy `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML, que se sirve sin autenticación. En un servidor nunca debe servirse (D1).
 - **Token regenerado desde la CLI**: el bot cierra los overlays viejos recién con el siguiente evento del canal, porque el script corre en otro proceso. Con la API (B9) se corta en el momento.

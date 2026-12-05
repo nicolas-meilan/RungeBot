@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { bootSchemaOnly, execute, query, getBootedRepos } from '../../helpers/app';
-import { getTestDatabase } from '../../setup/testDatabase';
+import { getTestDatabase, openTestDatabase } from '../../setup/testDatabase';
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -40,16 +40,13 @@ describe('schema', () => {
   });
 
   it('rolls back and reports the error when a statement fails', async () => {
-    const db = getTestDatabase();
-    const originalRun = db.run;
-    const run = vi.spyOn(db, 'run').mockImplementation(async (sql, params) => {
-      if (sql.includes('CREATE TABLE IF NOT EXISTS chat_timer')) throw new Error('disk full');
-      return originalRun(sql, params);
-    });
+    const db = await openTestDatabase();
+    // An index cannot take the name of a table, even with IF NOT EXISTS: the last statements fail.
+    await execute('CREATE TABLE idx_oauth_tokens_user_id (id INTEGER)');
     const { initializeDatabase } = await import('../../../src/db/schema');
 
-    await expect(initializeDatabase(db)).rejects.toThrow('disk full');
-    expect(run.mock.calls.map(([sql]) => sql)).toContain('ROLLBACK');
+    await expect(initializeDatabase(db)).rejects.toThrow('there is already a table named idx_oauth_tokens_user_id');
+    expect(await query("SELECT name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")).toEqual([{ name: 'idx_oauth_tokens_user_id' }]);
   });
 
   it('enforces the data rules with constraints', async () => {

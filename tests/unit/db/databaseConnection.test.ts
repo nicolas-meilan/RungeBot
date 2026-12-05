@@ -1,6 +1,8 @@
 import os from 'os';
 import path from 'path';
+import { sql } from 'kysely';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Database } from '../../../src/db/database';
 
 vi.unmock('../../../src/db/index');
 
@@ -82,22 +84,54 @@ describe('database connection', () => {
   });
 });
 
-describe('raw queries on the connection', () => {
-  it('binds booleans as 0/1 and undefined as NULL, and reports changes and the inserted ID', async () => {
+describe('transactions', () => {
+  const openReal = async () => {
     vi.doUnmock('better-sqlite3');
     vi.resetModules();
     const { openSqliteDatabase } = await import('../../../src/db/database');
     const db = await openSqliteDatabase(':memory:');
+    await sql`CREATE TABLE t (id INTEGER PRIMARY KEY, note TEXT NOT NULL)`.execute(db.kysely);
+    return db;
+  };
+  const insert = (query: Database['kysely'], note: string) => sql`INSERT INTO t (note) VALUES (${note})`.execute(query);
+  const notes = async (db: Database) => (
+    (await sql<{ note: string }>`SELECT note FROM t ORDER BY id`.execute(db.kysely)).rows.map(({ note }) => note)
+  );
+
+  it('commits the work and returns its result, and rolls back when it fails', async () => {
+    const db = await openReal();
     try {
-      await db.run('CREATE TABLE t (id INTEGER PRIMARY KEY, flag INTEGER, note TEXT)');
-      await expect(db.run('INSERT INTO t (flag, note) VALUES (?, ?)', [true, undefined])).resolves.toEqual({ changes: 1, lastID: 1 });
-      await expect(db.get('SELECT flag, note FROM t')).resolves.toEqual({ flag: 1, note: null });
-      await expect(db.run('UPDATE t SET flag = ?', [false])).resolves.toMatchObject({ changes: 1 });
-      await expect(db.all('SELECT flag FROM t')).resolves.toEqual([{ flag: 0 }]);
-      await expect(db.get('SELECT * FROM t WHERE id = 2')).resolves.toBeUndefined();
+      await expect(db.transaction(async (trx) => {
+        await insert(trx, 'kept');
+        return 'done';
+      })).resolves.toBe('done');
+      await expect(db.transaction(async (trx) => {
+        await insert(trx, 'lost');
+        throw new Error('failed');
+      })).rejects.toThrow('failed');
+      expect(await notes(db)).toEqual(['kept']);
     } finally {
       await db.close();
     }
-    await expect(db.get('SELECT 1')).rejects.toThrow();
+    await expect(sql`SELECT 1`.execute(db.kysely)).rejects.toThrow();
+  });
+
+  it('makes queries outside the transaction wait until it finishes', async () => {
+    const db = await openReal();
+    try {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const transaction = db.transaction(async (trx) => {
+        await insert(trx, 'first');
+        await gate;
+        await insert(trx, 'second');
+      });
+      const outside = insert(db.kysely, 'outside');
+      release();
+      await Promise.all([transaction, outside]);
+      expect(await notes(db)).toEqual(['first', 'second', 'outside']);
+    } finally {
+      await db.close();
+    }
   });
 });

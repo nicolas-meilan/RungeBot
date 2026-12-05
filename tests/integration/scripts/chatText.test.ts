@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp } from '../../helpers/app';
+import { bootApp, execute } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
 
 const tmi = vi.hoisted(() => ({
@@ -94,7 +94,7 @@ describe('chat-text script', () => {
   });
 
   it('requires a bot assigned to the channel', async () => {
-    getTestDatabase().run('UPDATE chat_channel_settings SET bot_id = NULL');
+    await execute('UPDATE chat_channel_settings SET bot_id = NULL');
     await run('streamer', 'hola');
     expect(failure()).toBe('Bot credentials are unavailable. Authorize the bot before using chat-text.');
   });

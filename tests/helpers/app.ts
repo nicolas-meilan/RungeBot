@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { CompiledQuery } from 'kysely';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
 import type { ChannelContext } from '../../src/domain/channel';
 import type { Repositories } from '../../src/db/repositories';
@@ -78,10 +79,12 @@ export const bootApp = async () => {
   return { db, repos, chatCommands: repos.chatCommands, channel: createTestChannel() };
 };
 
-export const query = <T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> => (
-  getTestDatabase().all<T>(sql, params)
+/** Runs raw SQL on the test database and returns its rows. */
+export const query = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> => (
+  [...(await getTestDatabase().kysely.executeQuery<T>(CompiledQuery.raw(sql, params))).rows]
 );
 
+/** Runs raw SQL on the test database. */
 export const execute = async (sql: string, params: unknown[] = []): Promise<void> => {
-  await getTestDatabase().run(sql, params);
+  await query(sql, params);
 };

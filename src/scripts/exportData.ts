@@ -15,7 +15,7 @@ const exportData = async () => {
   if (!username || rest.length > 0) throw new Error(USAGE);
   const filePath = fileArgument
     ? resolveUserPath(fileArgument)
-    : path.join(getBackupDir(),`${username}.json`);
+    : path.join(getBackupDir(), `${username}.json`);
 
   const db = await openDatabase();
   try {
