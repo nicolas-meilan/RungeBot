@@ -38,7 +38,7 @@ export const createUserRepository = (db: Database): UserRepository => {
     await query.selectFrom('user').select(USER_COLUMNS).where('twitch_id', '=', twitchId).executeTakeFirst(),
   );
 
-  // username is COLLATE NOCASE in the schema, so the comparison ignores case.
+  // Usernames are stored in lowercase (the schema checks it), and the input is normalized the same way.
   const getUserByUsername = async (username: string): Promise<TwitchUser | undefined> => {
     const normalizedUsername = normalizeTwitchUsername(username);
     if (!normalizedUsername) return undefined;

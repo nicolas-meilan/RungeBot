@@ -2,7 +2,7 @@
 
 Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local** (un streamer lo instala y lo usa sin tocar un `.env`) y en un **servidor** (AWS), con una **API** y un **front** separados del bot.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1 y B2 están hechos (en `chore/structure-upgrade`); el paso siguiente es **B3**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1, B2 y B3 están hechos (en `chore/structure-upgrade`); el paso siguiente es **B4**.
 
 ## Reglas para cada paso
 
@@ -64,7 +64,6 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| SQL propio de SQLite (`COLLATE NOCASE`, `CHECK ... GLOB`, `AUTOINCREMENT`). | `db/migrations/001_initial.ts` | B3 (`002`) |
 | El core importa tipos de `src/db` (`ChatTimer`, `Repositories`, ...): la dependencia está al revés. | `domain/channel.ts`, `services/chatTimers.ts`, etc. | B4 |
 | Settings del canal en el `.env`. | `appConfig.ts` | B5 |
 | Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |
@@ -160,13 +159,14 @@ Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot 
 - Tipos de tablas de Kysely generados a mano desde `schema.ts` (todavía sin migraciones).
 - **Bot en local**: misma `database.db`, mismo schema. **Hecho cuando**: no queda `sqlite3` en el código y los tests de integración pasan sin cambios de comportamiento.
 
-### B3. Migraciones versionadas y schema portable
+### B3. Migraciones versionadas y schema portable ✅
 
 - `Migrator` de Kysely. La `001` crea el schema actual exacto. Al arrancar sobre una base existente sin tabla de migraciones, se verifica que el schema coincide con la `001` y se la marca como aplicada; si no coincide, se aborta sin tocar nada.
 - Backup automático (`VACUUM INTO` en `DATA_DIR/backup`) antes de aplicar migraciones pendientes.
 - `002`: sacar `COLLATE NOCASE` (normalizar a minúsculas en el código), `CHECK ... GLOB` (validar en el código y con `CHECK` portables) y `AUTOINCREMENT`.
 - Se borra `initializeDatabase` y la regla de "script único fuera del repo" de CLAUDE.md.
 - **Bot en local**: `yarn start` migra `database.db` solo. **Hecho cuando**: una base creada con el schema de hoy migra a la última versión y queda igual que una base nueva.
+- **Cómo quedó**: `migrateDatabase` en `src/db/migrate.ts`; las migraciones en `src/db/migrations/` (listadas en código). El adaptador de SQLite de Kysely no corre las migraciones en transacción, así que cada una se envuelve en la suya. La `002` también sacó los `DEFAULT (unixepoch() * 1000)` y vació `sqlite_sequence` (SQLite no deja borrarla); los `INSERT OR IGNORE` pasaron a `ON CONFLICT DO NOTHING`.
 
 ### B4. Ports en el core y casos de uso
 
@@ -233,7 +233,7 @@ Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot 
 ## Plan F: Servidor
 
 1. **F1. Servidor simple**: una imagen Docker con los tres entrypoints (`all`, `api`, `bot`), EC2 o Lightsail con docker compose, SQLite con Litestream a S3, front en S3 + CloudFront.
-2. **F2. Postgres**: dialecto Postgres en `libs/db`, las migraciones corren en los dos y CI corre los tests de integración contra Postgres.
+2. **F2. Postgres**: dialecto Postgres en `libs/db`, las migraciones corren en los dos y CI corre los tests de integración contra Postgres. Pendientes conocidos: las migraciones `001`/`002` son DDL crudo de SQLite (Postgres necesita su propia línea base, con `GENERATED ... AS IDENTITY` para los IDs), y el export ordena por `rowid` (hay que sumar columnas de orden en alias, defaults, eventos y timers).
 3. **F3. Procesos separados**: bus con Postgres `LISTEN/NOTIFY` (o Redis), ECS (api con N réplicas, bot con 1 task), RDS y Secrets Manager.
 4. **F4. Multi-tenant**: EventSub chat con bot compartido (`user:bot` / `channel:bot`) en lugar de tmi.js; endpoints de comandos con allowlist o bloqueo de IPs privadas y metadata, timeouts, tamaño máximo y cuotas; sharding por canal.
 

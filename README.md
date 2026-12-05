@@ -812,8 +812,8 @@ erDiagram
     user {
         int id PK
         string twitch_id UK
-        string username UK "COLLATE NOCASE"
-        string twitch_username UK "COLLATE NOCASE"
+        string username UK "lowercase"
+        string twitch_username UK "lowercase"
     }
     bot {
         int id PK

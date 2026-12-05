@@ -1,7 +1,8 @@
 import type { Generated } from 'kysely';
 
 /**
- * Kysely types of the tables created by schema.ts. Written by hand: keep them in step with the DDL.
+ * Kysely types of the tables, as the latest migration leaves them. Written by hand: keep them in step
+ * with the migrations.
  * Generated<T> marks columns the database fills (autoincrement IDs and DEFAULT values). Booleans are
  * INTEGER 0/1.
  */
@@ -95,7 +96,7 @@ export interface ChatListTable {
   user_id: number;
   name: string;
   is_available: Generated<number>;
-  created_at: Generated<number>;
+  created_at: number;
   expire_after_minutes: number | null;
   on_expire_action: string | null;
 }
@@ -105,7 +106,7 @@ export interface ChatListItemTable {
   list_id: number;
   position: number;
   data_json: string;
-  created_at: Generated<number>;
+  created_at: number;
 }
 
 export interface OauthTokensTable {

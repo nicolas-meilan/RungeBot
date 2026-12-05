@@ -47,27 +47,29 @@ const openLegacyDatabase = async (): Promise<Database> => {
   return db;
 };
 
-const withMigration = (name: string, migration: Migration) => ({ ...MIGRATIONS, [name]: migration });
+// The mechanism is tested with the initial migration alone, plus test migrations.
+const ONLY_INITIAL = { [INITIAL_MIGRATION]: MIGRATIONS[INITIAL_MIGRATION] };
+const withMigration = (name: string, migration: Migration) => ({ ...ONLY_INITIAL, [name]: migration });
 
 describe('migrateDatabase', () => {
   it('creates the schema on a new database, without a backup', async () => {
     const db = await open();
-    await expect(migrateDatabase(db, { backupDir })).resolves.toEqual({ applied: [INITIAL_MIGRATION], backup: undefined });
+    await expect(migrateDatabase(db, { backupDir, migrations: ONLY_INITIAL })).resolves.toEqual({ applied: [INITIAL_MIGRATION], backup: undefined });
     expect(await schemaOf(db)).toEqual(await schemaOf(await openLegacyDatabase()));
     expect(await appliedMigrations(db)).toEqual([INITIAL_MIGRATION]);
     expect(fs.readdirSync(backupDir)).toEqual([]);
   });
 
-  it('does nothing the second time', async () => {
+  it('applies every migration on a new database, and nothing the second time', async () => {
     const db = await open();
-    await migrateDatabase(db, { backupDir });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toEqual({ applied: Object.keys(MIGRATIONS), backup: undefined });
     await expect(migrateDatabase(db, { backupDir })).resolves.toEqual({ applied: [] });
   });
 
   it('marks a database from before migrations as migrated when its schema matches, keeping its data', async () => {
     const db = await openLegacyDatabase();
     const schema = await schemaOf(db);
-    await expect(migrateDatabase(db, { backupDir })).resolves.toEqual({ applied: [] });
+    await expect(migrateDatabase(db, { backupDir, migrations: ONLY_INITIAL })).resolves.toEqual({ applied: [] });
     expect(await appliedMigrations(db)).toEqual([INITIAL_MIGRATION]);
     expect(await schemaOf(db)).toEqual(schema);
     expect(await rows(db, 'SELECT username FROM "user"')).toEqual([{ username: 'someone' }]);
@@ -77,7 +79,7 @@ describe('migrateDatabase', () => {
   it('changes nothing when a database from before migrations has another schema', async () => {
     const db = await openLegacyDatabase();
     await sql`ALTER TABLE chat_timer ADD COLUMN extra TEXT`.execute(db.kysely);
-    const error = await migrateDatabase(db, { backupDir }).catch((caught: unknown) => caught);
+    const error = await migrateDatabase(db, { backupDir, migrations: ONLY_INITIAL }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(DatabaseMigrationError);
     expect((error as Error).message).toBe(
       'The database has no migration history and its schema does not match migration 001_initial (table chat_timer is different). Nothing was changed.',
@@ -110,7 +112,7 @@ describe('migrateDatabase', () => {
 
   it('rolls back a failed migration and points to the backup', async () => {
     const db = await openLegacyDatabase();
-    await migrateDatabase(db, { backupDir });
+    await migrateDatabase(db, { backupDir, migrations: ONLY_INITIAL });
     const migrations = withMigration('900_test', {
       up: async (trx) => {
         await sql`CREATE TABLE added (id INTEGER PRIMARY KEY)`.execute(trx);
@@ -129,12 +131,88 @@ describe('migrateDatabase', () => {
 
   it('fails when the migrations leave broken foreign keys', async () => {
     const db = await openLegacyDatabase();
-    await migrateDatabase(db, { backupDir });
+    await migrateDatabase(db, { backupDir, migrations: ONLY_INITIAL });
     const migrations = withMigration('900_test', {
       up: async (trx) => {
         await sql`INSERT INTO bot (user_id) VALUES (999)`.execute(trx);
       },
     });
     await expect(migrateDatabase(db, { backupDir, migrations })).rejects.toThrow('Migrations left 1 foreign key violations.');
+  });
+});
+
+describe('002_portable_schema', () => {
+  const TABLES = [
+    'user', 'bot', 'oauth_tokens', 'chat_channel_settings', 'chat_permission_role', 'chat_permission_role_alias',
+    'chat_permission_access', 'chat_builtin_command_permission', 'chat_command_value', 'chat_command_alias',
+    'chat_command_default_value', 'user_variable', 'chat_event', 'chat_timer', 'chat_list', 'chat_list_item',
+  ];
+
+  const contents = async (db: Database) => Object.fromEntries(await Promise.all(
+    TABLES.map(async (table) => [table, await rows(db, `SELECT * FROM "${table}" ORDER BY rowid`)] as const),
+  ));
+
+  /** A database with the initial schema and a row in every table, with IDs that are not consecutive. */
+  const openLegacyDatabaseWithData = async (): Promise<Database> => {
+    const db = await open();
+    await MIGRATIONS[INITIAL_MIGRATION].up(db.kysely as Kysely<any>);
+    const statements = [
+      `INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`,
+      'INSERT INTO bot (id, user_id) VALUES (3, 9)',
+      `INSERT INTO oauth_tokens (user_id, access_token, refresh_token) VALUES (5, 'a', 'r')`,
+      `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, allow_mod_admin_commands) VALUES (5, 3, 'token', 1)`,
+      `INSERT INTO chat_permission_role (id, role_key, description, sort_order) VALUES (40, 'basic', 'everyone', 0), (41, 'mod', 'mods', 1)`,
+      `INSERT INTO chat_permission_role_alias (alias, role_id) VALUES ('todos', 40)`,
+      'INSERT INTO chat_permission_access (required_role_id, viewer_role_id) VALUES (40, 41)',
+      `INSERT INTO chat_builtin_command_permission (alias, required_role_id) VALUES ('comandos', 40)`,
+      `INSERT INTO chat_command_value (id, value, description, required_role_id, is_subcommand) VALUES (77, '{"response":"Hola"}', 'saluda', 40, 0)`,
+      `INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (5, 'hola', 77), (5, 'hi', 77)`,
+      `INSERT INTO chat_command_default_value (chat_command_value_id, lookup_value, target_field, values_json) VALUES (77, 'x', '$result', '{}')`,
+      `INSERT INTO user_variable (user_id, name, value) VALUES (5, 'API_KEY', 'v1:secret')`,
+      `INSERT INTO chat_event (user_id, source_type, event_key, action) VALUES (5, 'eventsub', 'onsub', 'Gracias')`,
+      `INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (5, 'redes', 15, 'Seguime')`,
+      `INSERT INTO chat_list (id, user_id, name, created_at, expire_after_minutes, on_expire_action) VALUES (12, 5, 'cola', 1000, 30, 'Chau')`,
+      `INSERT INTO chat_list_item (id, list_id, position, data_json, created_at) VALUES (60, 12, 0, '{"key":"a","value":"A"}', 2000)`,
+    ];
+    for (const statement of statements) await sql.raw(statement).execute(db.kysely);
+    return db;
+  };
+
+  it('keeps every row and ID, and leaves the schema of a new database', async () => {
+    const db = await openLegacyDatabaseWithData();
+    const before = await contents(db);
+    const result = await migrateDatabase(db, { backupDir });
+    expect(result.applied).toEqual(['002_portable_schema']);
+    expect(await contents(db)).toEqual(before);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
+    expect(await rows(db, 'PRAGMA legacy_alter_table')).toEqual([{ legacy_alter_table: 0 }]);
+  });
+
+  it('removes what only SQLite understands, and still cascades deletes', async () => {
+    const db = await openLegacyDatabaseWithData();
+    await migrateDatabase(db, { backupDir });
+    const ddl = (await schemaOf(db)).map((object) => object.sql ?? '').join('\n');
+    expect(ddl).not.toMatch(/COLLATE|GLOB|AUTOINCREMENT|unixepoch/i);
+    expect(await rows(db, 'SELECT * FROM sqlite_sequence')).toEqual([]);
+    await expect(sql`INSERT INTO "user" (twitch_id, username, twitch_username) VALUES ('3', 'Upper', 'upper')`.execute(db.kysely))
+      .rejects.toThrow(/CHECK/);
+    await sql`DELETE FROM "user" WHERE id = 5`.execute(db.kysely);
+    expect(await rows(db, 'SELECT * FROM chat_list_item')).toEqual([]);
+    expect(await rows(db, 'SELECT * FROM chat_command_alias')).toEqual([]);
+    expect(await rows(db, 'SELECT * FROM chat_channel_settings')).toEqual([]);
+  });
+
+  it('names a second backup in the same second apart from the first', async () => {
+    const first = await openLegacyDatabaseWithData();
+    const second = await openLegacyDatabaseWithData();
+    const backups = [(await migrateDatabase(first, { backupDir })).backup, (await migrateDatabase(second, { backupDir })).backup];
+    expect(new Set(backups).size).toBe(2);
+    expect(fs.readdirSync(backupDir)).toHaveLength(2);
   });
 });

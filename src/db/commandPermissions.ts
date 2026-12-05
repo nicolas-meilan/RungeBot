@@ -151,8 +151,8 @@ export const createCommandPermissionRepository = (db: Database): CommandPermissi
     for (const [index, role] of permissionRoleSeeds.entries()) {
       const roleKey = role.key.toLowerCase();
       await query.insertInto('chat_permission_role')
-        .orIgnore()
         .values({ role_key: roleKey, description: role.description.toLowerCase(), sort_order: index })
+        .onConflict((conflict) => conflict.doNothing())
         .execute();
     }
 
@@ -166,7 +166,10 @@ export const createCommandPermissionRepository = (db: Database): CommandPermissi
       if (roleId === undefined) throw new Error(`Permission role "${role.key}" is not initialized.`);
       if (shouldSeedAliases) {
         for (const alias of role.aliases) {
-          await query.insertInto('chat_permission_role_alias').orIgnore().values({ alias: normalizeAlias(alias), role_id: roleId }).execute();
+          await query.insertInto('chat_permission_role_alias')
+            .values({ alias: normalizeAlias(alias), role_id: roleId })
+            .onConflict((conflict) => conflict.doNothing())
+            .execute();
         }
       }
       if (shouldSeedAccess) {
@@ -174,8 +177,8 @@ export const createCommandPermissionRepository = (db: Database): CommandPermissi
           const viewerRoleId = roleIdByKey.get(viewerRole.toLowerCase());
           if (viewerRoleId === undefined) throw new Error(`Permission role "${viewerRole}" is not initialized.`);
           await query.insertInto('chat_permission_access')
-            .orIgnore()
             .values({ required_role_id: roleId, viewer_role_id: viewerRoleId })
+            .onConflict((conflict) => conflict.doNothing())
             .execute();
         }
       }

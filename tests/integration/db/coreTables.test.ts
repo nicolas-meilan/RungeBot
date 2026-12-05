@@ -32,10 +32,15 @@ describe('schema', () => {
 
   it('enforces the data rules with constraints', async () => {
     await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'someone', 'other']))
+      .rejects.toThrow(/UNIQUE/);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'other', 'someone']))
+      .rejects.toThrow(/UNIQUE/);
+    // Usernames are stored in lowercase, so uniqueness ignores case.
     await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'SOMEONE', 'other']))
-      .rejects.toThrow(/UNIQUE/);
+      .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'other', 'SOMEONE']))
-      .rejects.toThrow(/UNIQUE/);
+      .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['3', 'third']))
       .rejects.toThrow(/NOT NULL/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['Bad Name', 'x']))
@@ -51,8 +56,8 @@ describe('schema', () => {
   it('deletes everything a user owns when the user is deleted', async () => {
     await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
     await execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['t', 'x']);
-    await execute('INSERT INTO chat_list (user_id, name) VALUES (1, ?)', ['queue']);
-    await execute('INSERT INTO chat_list_item (list_id, position, data_json) VALUES (1, 0, ?)', ['{}']);
+    await execute('INSERT INTO chat_list (user_id, name, created_at) VALUES (1, ?, 0)', ['queue']);
+    await execute('INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (1, 0, ?, 0)', ['{}']);
     await execute('DELETE FROM "user" WHERE id = 1');
     expect(await query('SELECT * FROM chat_timer')).toEqual([]);
     expect(await query('SELECT * FROM chat_list_item')).toEqual([]);

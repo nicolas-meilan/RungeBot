@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { sql, type Kysely } from 'kysely';
 import { Migrator, type Migration, type MigrationResultSet } from 'kysely/migration';
@@ -129,7 +130,12 @@ export const migrateDatabase = async (
 
   let backup: string | undefined;
   if (schema.length > 0) {
-    backup = path.join(backupDir ?? getBackupDir(), backupFileName(new Date(), 'pre-migration'));
+    const folder = backupDir ?? getBackupDir();
+    const now = new Date();
+    backup = path.join(folder, backupFileName(now, 'pre-migration'));
+    for (let attempt = 2; fs.existsSync(backup); attempt += 1) {
+      backup = path.join(folder, backupFileName(now, `pre-migration-${attempt}`));
+    }
     await writeBackup(db, backup);
     logger.info(`Database backed up to ${backup} before migrating.`);
   }

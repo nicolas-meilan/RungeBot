@@ -456,8 +456,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     for (const { targetField, lookupValues, values } of defaults) {
       for (const lookupValue of lookupValues) {
         await trx.insertInto('chat_command_default_value')
-          .orIgnore()
           .values({ chat_command_value_id: valueId, lookup_value: lookupValue, target_field: targetField, values_json: JSON.stringify(values) })
+          .onConflict((conflict) => conflict.doNothing())
           .execute();
       }
     }
@@ -563,15 +563,15 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       await importCommands(trx, userId, data.commands, summary);
       for (const event of data.events) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
-          .orIgnore()
           .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })
+          .onConflict((conflict) => conflict.doNothing())
           .executeTakeFirstOrThrow();
         summary.events[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
       for (const timer of data.timers) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_timer')
-          .orIgnore()
           .values({ user_id: userId, name: timer.name, interval_minutes: timer.intervalMinutes, action: timer.action, description: timer.description })
+          .onConflict((conflict) => conflict.doNothing())
           .executeTakeFirstOrThrow();
         summary.timers[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
