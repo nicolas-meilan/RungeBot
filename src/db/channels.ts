@@ -29,6 +29,8 @@ export interface ChannelRepository {
   assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
   getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
   getReadyChannels: () => Promise<ReadyChannel[]>;
+  /** Whether a user owns a channel and whether it is the bot of any channel. */
+  getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;
 }
 
 export const createChannelRepository = (db: Database, { users }: { users: UserRepository }): ChannelRepository => {
@@ -98,11 +100,23 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     }));
   };
 
+  const getAccountRoles = async (userId: number): Promise<{ broadcaster: boolean; bot: boolean }> => {
+    const row = await get<{ broadcaster: number; bot: number }>(`
+      SELECT
+        EXISTS (SELECT 1 FROM chat_channel_settings WHERE user_id = ?) AS broadcaster,
+        EXISTS (
+          SELECT 1 FROM chat_channel_settings AS settings JOIN bot ON bot.id = settings.bot_id WHERE bot.user_id = ?
+        ) AS bot
+    `, [userId, userId]);
+    return { broadcaster: !!row?.broadcaster, bot: !!row?.bot };
+  };
+
   return {
     ensureChannelSettings,
     ensureBot,
     assignBotToChannel,
     getChannelBot,
     getReadyChannels,
+    getAccountRoles,
   };
 };

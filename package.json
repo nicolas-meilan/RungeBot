@@ -9,6 +9,7 @@
     "build": "tsc",
     "start": "yarn build && node dist/start.js",
     "deleteUserTokens": "yarn build && node dist/scripts/deleteUserTokens.js",
+    "channel:add": "yarn build && node dist/scripts/addChannel.js",
     "backup": "node -r ts-node/register/transpile-only src/scripts/backupDatabase.ts",
     "export": "yarn build && node dist/scripts/exportData.js",
     "import": "yarn build && node dist/scripts/importData.js",

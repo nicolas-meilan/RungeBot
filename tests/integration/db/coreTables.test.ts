@@ -112,114 +112,72 @@ describe('tokens', () => {
   const STREAMER = { user_id: '1001', login: 'streamer' };
   const BOT = { user_id: '2002', login: 'botty' };
 
-  // The broadcaster logs in first; BOT_USER is the bot of their channel (BROADCAST_USERNAME is "streamer").
-  const loginBroadcaster = async () => {
-    const tokens = getBootedRepos().tokens;
-    await tokens.saveTokens('streamer', { access_token: 'ua', refresh_token: 'ur' }, STREAMER);
-    return tokens;
-  };
+  it('stores one pair of tokens per account, encrypted, creating or renaming the user', async () => {
+    const { tokens } = getBootedRepos();
+    const user = await tokens.saveAccountTokens(BOT, { access_token: 'access-1', refresh_token: 'refresh-1' });
+    expect(user).toMatchObject({ twitchId: '2002', twitchUsername: 'botty' });
+    await tokens.saveAccountTokens({ ...BOT, login: 'Botty_New' }, { access_token: 'access-2', refresh_token: 'refresh-2' });
 
-  it('stores bot tokens encrypted in oauth_tokens, as a user, and assigns the bot to the channel', async () => {
-    const tokens = await loginBroadcaster();
-    await tokens.saveTokens('BOT_USER', { access_token: 'access-1', refresh_token: 'refresh-1' }, BOT);
-    await tokens.saveTokens('BOT_USER', { access_token: 'access-2', refresh_token: 'refresh-2' }, { ...BOT, login: 'botty_new' });
-
-    await expect(tokens.loadTokens('BOT_USER')).resolves.toEqual({ access_token: 'access-2', refresh_token: 'refresh-2' });
+    await expect(tokens.loadAccountTokens('2002')).resolves.toEqual({ access_token: 'access-2', refresh_token: 'refresh-2' });
     const rows = await query<Record<string, string>>('SELECT * FROM oauth_tokens');
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toMatch(/access-2|refresh-2/);
-    for (const row of rows) {
-      expect(row.access_token).toMatch(/^v1:/);
-      expect(row.access_token).not.toBe(row.refresh_token);
-    }
-    expect(await query(`
-      SELECT users.twitch_id, users.username
-      FROM chat_channel_settings AS settings
-      JOIN bot ON bot.id = settings.bot_id
-      JOIN "user" AS users ON users.id = bot.user_id
-    `)).toEqual([{ twitch_id: '2002', username: 'botty_new' }]);
-    expect(await query('SELECT COUNT(*) AS bots FROM bot')).toEqual([{ bots: 1 }]);
+    expect(rows[0].access_token).toMatch(/^v1:/);
+    expect(rows[0].access_token).not.toBe(rows[0].refresh_token);
+    expect(await query('SELECT twitch_id, username FROM "user"')).toEqual([{ twitch_id: '2002', username: 'botty_new' }]);
   });
 
-  it('stores user tokens with the Twitch identity, creating the user and their channel', async () => {
-    const tokens = await loginBroadcaster();
-
-    const loaded = await tokens.loadTokens('Streamer');
-    expect(loaded).toEqual({ access_token: 'ua', refresh_token: 'ur', userId: expect.any(Number) });
-    expect(await query('SELECT twitch_id, username FROM "user"')).toEqual([{ twitch_id: '1001', username: 'streamer' }]);
-    expect(JSON.stringify(await query('SELECT * FROM oauth_tokens'))).not.toContain('ua');
-    const [settings] = await query<{ bot_id: number | null; overlay_token: string; allow_mod_admin_commands: number | null }>(
-      'SELECT bot_id, overlay_token, allow_mod_admin_commands FROM chat_channel_settings',
-    );
-    expect(settings).toEqual({ bot_id: null, overlay_token: expect.stringMatching(/^[\w-]{43}$/), allow_mod_admin_commands: null });
-
-    await tokens.saveTokens('streamer', { access_token: 'ua2', refresh_token: 'ur2' }, STREAMER);
-    expect(await query('SELECT overlay_token FROM chat_channel_settings')).toEqual([{ overlay_token: settings.overlay_token }]);
+  it('returns nothing for accounts without tokens', async () => {
+    const { tokens, users } = getBootedRepos();
+    await expect(tokens.loadAccountTokens('404')).resolves.toBeUndefined();
+    await users.ensureUser('9', 'no_tokens');
+    await expect(tokens.loadAccountTokens('9')).resolves.toBeUndefined();
   });
 
-  it('requires the identity for bot and user tokens', async () => {
-    const tokens = getBootedRepos().tokens;
-    await expect(tokens.saveTokens('streamer', { access_token: 'a', refresh_token: 'r' }))
-      .rejects.toThrow('Twitch identity is required to store OAuth tokens.');
-    await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }))
-      .rejects.toThrow('Twitch identity is required to store OAuth tokens.');
-  });
-
-  it('requires the broadcaster to log in before the bot', async () => {
-    const tokens = getBootedRepos().tokens;
-    await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, BOT))
-      .rejects.toThrow('Log in with the broadcaster account before the bot account.');
-    expect(await query('SELECT * FROM "user"')).toEqual([]);
-  });
-
-  it('rejects the broadcaster account as the bot, keeping the broadcaster tokens', async () => {
-    const tokens = await loginBroadcaster();
-    await expect(tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, STREAMER))
-      .rejects.toThrow('The bot must be a different Twitch account than the broadcaster.');
-    await expect(tokens.loadTokens('streamer')).resolves.toMatchObject({ access_token: 'ua' });
-    expect(await query('SELECT * FROM bot')).toEqual([]);
+  it('deletes the tokens of one account and says whether it had any', async () => {
+    const { tokens } = getBootedRepos();
+    await tokens.saveAccountTokens(STREAMER, { access_token: 'a', refresh_token: 'r' });
+    await tokens.saveAccountTokens(BOT, { access_token: 'b', refresh_token: 'r' });
+    await expect(tokens.deleteAccountTokens('1001')).resolves.toBe(true);
+    await expect(tokens.deleteAccountTokens('1001')).resolves.toBe(false);
+    await expect(tokens.deleteAccountTokens('404')).resolves.toBe(false);
+    await expect(tokens.loadAccountTokens('1001')).resolves.toBeUndefined();
+    await expect(tokens.loadAccountTokens('2002')).resolves.toBeDefined();
   });
 
   it('does not delete a bot that still chats in a channel', async () => {
-    const tokens = await loginBroadcaster();
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, BOT);
+    const { users, channels } = getBootedRepos();
+    const owner = await users.ensureUser(STREAMER.user_id, STREAMER.login);
+    const bot = await users.ensureUser(BOT.user_id, BOT.login);
+    await channels.assignBotToChannel(owner.id, await channels.ensureBot(bot.id));
     await expect(execute('DELETE FROM "user" WHERE twitch_id = ?', [BOT.user_id])).rejects.toThrow(/FOREIGN KEY/);
     await execute('DELETE FROM "user" WHERE twitch_id = ?', [STREAMER.user_id]);
     await execute('DELETE FROM "user" WHERE twitch_id = ?', [BOT.user_id]);
     expect(await query('SELECT * FROM bot')).toEqual([]);
   });
+});
 
-  it('returns nothing for accounts without tokens', async () => {
-    const tokens = getBootedRepos().tokens;
-    await expect(tokens.loadTokens('BOT_USER')).resolves.toBeUndefined();
-    await expect(tokens.loadTokens('nobody')).resolves.toBeUndefined();
-    const users = getBootedRepos().users;
-    await users.ensureUser('9', 'no_tokens');
-    await expect(tokens.loadTokens('no_tokens')).resolves.toBeUndefined();
-    await loginBroadcaster();
-    await expect(tokens.loadTokens('BOT_USER')).resolves.toBeUndefined();
+describe('account roles', () => {
+  it('says whether an account owns a channel and whether it is the bot of any channel', async () => {
+    const { users, channels } = getBootedRepos();
+    const owner = await users.ensureUser('1001', 'streamer');
+    const other = await users.ensureUser('3003', 'other');
+    const nobody = await users.ensureUser('9', 'nobody');
+    await channels.ensureChannelSettings(owner.id);
+    await expect(channels.getAccountRoles(owner.id)).resolves.toEqual({ broadcaster: true, bot: false });
+
+    // streamer is also the bot of other's channel.
+    await channels.assignBotToChannel(other.id, await channels.ensureBot(owner.id));
+    await expect(channels.getAccountRoles(owner.id)).resolves.toEqual({ broadcaster: true, bot: true });
+    await expect(channels.getAccountRoles(other.id)).resolves.toEqual({ broadcaster: true, bot: false });
+    await expect(channels.getAccountRoles(nobody.id)).resolves.toEqual({ broadcaster: false, bot: false });
   });
 
-  it('deletes tokens per account and logs it', async () => {
-    const tokens = await loginBroadcaster();
-    const { default: logger } = await import('../../../src/utils/logger');
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'r' }, BOT);
-
-    await tokens.deleteTokens('streamer');
-    await expect(tokens.loadTokens('streamer')).resolves.toBeUndefined();
-    await expect(tokens.loadTokens('BOT_USER')).resolves.toBeDefined();
-    await tokens.deleteTokens('BOT_USER');
-    await expect(tokens.loadTokens('BOT_USER')).resolves.toBeUndefined();
-    await tokens.deleteTokens('unknown_user');
-    expect(logger.info).toHaveBeenCalledWith('Tokens for account streamer have been deleted.');
-  });
-
-  it('logs and rethrows database errors while deleting', async () => {
-    const tokens = await loginBroadcaster();
-    const { default: logger } = await import('../../../src/utils/logger');
-    await execute('DROP TABLE oauth_tokens');
-    await expect(tokens.deleteTokens('streamer')).rejects.toThrow(/no such table/);
-    expect(logger.error).toHaveBeenCalledWith('Error deleting tokens for account streamer:', expect.any(Error));
+  it('counts a bot row as a bot only while it is assigned to a channel', async () => {
+    const { users, channels } = getBootedRepos();
+    const bot = await users.ensureUser('2002', 'botty');
+    await channels.ensureBot(bot.id);
+    await expect(channels.getAccountRoles(bot.id)).resolves.toEqual({ broadcaster: false, bot: false });
   });
 });
 

@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
-import { setTestBroadcaster } from '../setup/activeChannel';
 import type { ChannelContext } from '../../src/domain/channel';
 import type { Repositories } from '../../src/db/repositories';
 import { IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
@@ -50,8 +49,6 @@ export const getBootedRepos = (): Repositories => {
 
 /** Stores the broadcaster and the bot of their channel, as both Twitch logins would. */
 export const seedTwitchAccounts = async (repos: Repositories = getBootedRepos()) => {
-  // Scripts under test set the broadcaster themselves, so it is reset to the seeded one.
-  setTestBroadcaster(OWNER_USERNAME);
   const owner = await repos.users.ensureUser(OWNER_ID, OWNER_USERNAME);
   const botUser = await repos.users.ensureUser(BOT_ID, BOT_USERNAME);
   await repos.channels.assignBotToChannel(owner.id, await repos.channels.ensureBot(botUser.id));

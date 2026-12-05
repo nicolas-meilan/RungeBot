@@ -31,7 +31,10 @@ export class ChannelRuntime {
   public readonly handleMessage = async ({ text, user, self }: ChatMessage): Promise<void> => {
     const { chat, channel } = this;
     const formattedMessage = text.trim();
-    const isBotMessage = self || user.username.toLowerCase() === channel.bot.twitchUsername;
+    // When the bot is the broadcaster's own account, only what this process sent (self) is the bot's:
+    // the broadcaster typing in the chat is still the broadcaster.
+    const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
+    const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
 
     if (!isBotMessage && !formattedMessage.startsWith('!') && isAiMention(formattedMessage, channel)) {
       await handleAiMention(this.ai, chat, channel, user, formattedMessage);

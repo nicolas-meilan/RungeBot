@@ -21,7 +21,7 @@ export class BotSupervisor {
   public static async load(repos: Repositories): Promise<BotSupervisor> {
     const channels = await loadReadyChannelContexts(repos);
     if (!channels.length) {
-      throw new Error('No channel is ready: log in the broadcaster and the bot with yarn start <twitch-username>.');
+      throw new Error('No channel is ready: add one with yarn channel:add <broadcaster> <bot>.');
     }
     return new BotSupervisor(channels);
   }

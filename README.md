@@ -85,14 +85,17 @@ yarn install
 # 2. Create your environment file and fill it in (see Configuration)
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 
-# 3. Load the default commands, events, timers, and lists for your channel
+# 3. Add your channel: log in the broadcaster and the bot accounts
+yarn channel:add <your_channel> <your_bot>
+
+# 4. Load the default commands, events, timers, and lists for your channel
 yarn import <your_channel> data/seed.json
 
-# 4. Start the bot (the first time, with your channel so it can log in)
-yarn start <your_channel>
+# 5. Start the bot
+yarn start
 ```
 
-`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, with or without `@`. On the first run, a browser opens to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` without a username starts every channel that already logged in.
+`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, and `<your_bot>` the account the bot chats with (it may be `<your_channel>` itself). Both may include an optional `@`. `yarn channel:add` opens a browser to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` starts every channel that was added.
 
 Then type `!commands` in the channel's chat to check that the bot answers.
 
@@ -111,7 +114,7 @@ All variables live in `.env` (template: [`.env.example`](.env.example)). Never c
 
 The bot reads and validates them once, when it starts ([src/config/appConfig.ts](src/config/appConfig.ts)). An empty value counts as not set. If a required variable is missing or a value is invalid (for example a port or a number that is not one), the bot does not start and lists every variable to fix, without printing their values.
 
-The broadcaster is **not** configured here: a channel logs in by passing its username on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
+The broadcaster is **not** configured here: a channel is added from the command line (`yarn channel:add <broadcaster> <bot>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
 
 #### Twitch and authentication
 
@@ -155,17 +158,23 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 ### First start and Twitch login
 
-At startup the bot:
+`yarn channel:add <broadcaster> <bot>` adds a channel. It creates any missing database tables and logs in **two accounts**:
+
+- The **broadcaster account**, which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
+- The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel. It may be the broadcaster's own account, and one bot account may serve several channels.
+
+For each account it opens (or prints) a Twitch login URL. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
+
+Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
+
+`yarn start` takes no arguments. At startup the bot:
 
 1. Creates any missing database tables in `database.db` and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. When you pass a username, authenticates **two accounts** for that channel, each with its own token:
-   - The **broadcaster account** (the username you passed), which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
-   - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel when it logs in, and it must be a different Twitch account than the broadcaster.
-3. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Then it starts the overlay server.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Then it starts the overlay server.
 
-If no channel is ready, the bot stops and asks you to log one in. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
+If no channel is ready, the bot stops and asks you to add one. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
-When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the broadcaster account, then the bot account. Tokens are stored encrypted and refreshed automatically, so this only happens once. If a refresh token expires while the bot runs, that channel loses access until you run `yarn start <username>` again. Use `yarn deleteUserTokens <username>` to force a new login.
+When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
 > The bot does not load any custom command on its own. Run `yarn import <username> data/seed.json` once (or import your own file) before the first start; otherwise only the [built-in commands](#built-in-commands) exist.
 
@@ -173,9 +182,10 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 
 | Script | Purpose |
 | --- | --- |
-| `yarn start [username]` | Build and start every ready channel. With a username, that channel logs in first when its tokens are missing. |
-| `yarn dev [username]` | Start in development mode, restarting automatically when the source changes. |
-| `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js <username>`. |
+| `yarn start` | Build and start every ready channel. |
+| `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. |
+| `yarn dev` | Start in development mode, restarting automatically when the source changes. |
+| `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -184,7 +194,7 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 | `yarn variable:set <username> <NAME> <value>` | Create or replace a [user variable](#user-variables). |
 | `yarn variable:list <username>` | List the names of the channel's user variables. |
 | `yarn variable:remove <username> <NAME>` | Remove a user variable. |
-| `yarn deleteUserTokens <username>` | Delete the stored bot and broadcaster tokens. |
+| `yarn deleteUserTokens <username>` | Delete the stored tokens of that one account, so it logs in again with `yarn channel:add`. |
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 | `yarn typecheck` | Type-check the source and the tests. |
 | `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:watch`, and `yarn test:coverage`. |
@@ -1049,9 +1059,9 @@ obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
 src/
-  start.ts                      Entry point: configuration, database, permissions, optional login, startApplication(), and shutdown on SIGTERM/SIGINT
+  start.ts                      Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
   index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
-  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the broadcaster whose login runs (activeChannel.ts)
+  config/                       Deploy configuration from .env, validated once (appConfig.ts)
   domain/                       Core types without transport: chat, Twitch events, and the channel context
   runtime/                      Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
   commandDispatcher.ts          Runs built-in and stored commands
@@ -1069,7 +1079,7 @@ src/
     twitch/                     Twitch auth, chat connection, EventSub, stream status
     obsViewsServer.ts           Serves the overlay page
     botEvents.ts                WebSocket that sends events to the overlay
-  scripts/                      CLI scripts (export, import, variables, chat-text, deleteUserTokens)
+  scripts/                      CLI scripts (channel:add, export, import, variables, chat-text, deleteUserTokens)
   utils/                        Logger, encryption, chat text, usernames, system helpers
 tests/
   unit/                         Unit tests

@@ -1,21 +1,16 @@
-import { normalizeTwitchUsername } from './utils/twitchUsername';
 import { AppConfigError, getAppConfig } from './config/appConfig';
-import { setBroadcasterUsername } from './config/activeChannel';
 import { openDatabase } from './db';
 import { initializeDatabase } from './db/schema';
 import { createRepositories } from './db/repositories';
-import { initializeBroadcastSession, initializeBotSession } from './services/twitch/auth';
 import { RunningApplication, startApplication } from './index';
 import logger from './utils/logger';
 
-const USAGE = 'Usage: yarn start [twitch-username]. With a username, its broadcaster and bot log in first when needed. Usernames may include an optional leading @.';
+const USAGE = 'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>.';
 
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
 const start = async (): Promise<void> => {
-  const argument = process.argv[2];
-  const username = argument === undefined ? undefined : normalizeTwitchUsername(argument);
-  if ((argument !== undefined && !username) || process.argv.length > 3) throw new Error(USAGE);
+  if (process.argv.length > 2) throw new Error(USAGE);
 
   // Fails before anything starts when .env is missing a required value or has an invalid one.
   getAppConfig();
@@ -27,12 +22,6 @@ const start = async (): Promise<void> => {
     await initializeDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
-    if (username) {
-      // Logs in the channel's broadcaster and bot when their tokens are missing or expired. A9 moves this to yarn channel:add.
-      setBroadcasterUsername(username);
-      await initializeBroadcastSession(repos);
-      await initializeBotSession(repos);
-    }
     application = await startApplication(repos);
   } catch (error) {
     await db.close();

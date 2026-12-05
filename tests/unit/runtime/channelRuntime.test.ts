@@ -109,6 +109,17 @@ describe('ChannelRuntime', () => {
     expect(dispatcher.executeCommand).toHaveBeenCalledTimes(2);
   });
 
+  it('treats the broadcaster as a viewer when they are their own bot, except for what the bot sent', async () => {
+    const channel = createTestChannel({ bot: { twitchId: '1001', twitchUsername: 'streamer' } });
+    const runtime = new ChannelRuntime(channel, chat);
+    await runtime.handleMessage(message('hola @streamer', CHAT_USERS.broadcaster));
+    expect(ai.handleAiMention).toHaveBeenCalledWith(expect.anything(), chat, channel, CHAT_USERS.broadcaster, 'hola @streamer');
+
+    await runtime.handleMessage(message('hola @streamer', CHAT_USERS.broadcaster, true));
+    expect(ai.handleAiMention).toHaveBeenCalledOnce();
+    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+  });
+
   it('keeps one AI session per channel', async () => {
     const first = new ChannelRuntime(createTestChannel(), chat);
     const second = new ChannelRuntime(createTestChannel({ name: 'other' }), chat);

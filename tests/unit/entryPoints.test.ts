@@ -6,8 +6,6 @@ const app = vi.hoisted(() => ({
   initializeChatCommandRuntime: vi.fn(),
   initializeChatCommandPermissions: vi.fn(),
   initializeDatabase: vi.fn(),
-  initializeBroadcastSession: vi.fn(),
-  initializeBotSession: vi.fn(),
   loadSupervisor: vi.fn(),
   supervisorStart: vi.fn(),
   supervisorStop: vi.fn(),
@@ -129,10 +127,6 @@ describe('start', () => {
     vi.doMock('../../src/db/index', () => ({ openDatabase: app.openDatabase }));
     vi.doMock('../../src/db/schema', () => ({ initializeDatabase: app.initializeDatabase }));
     vi.doMock('../../src/db/repositories', () => ({ createRepositories: app.createRepositories }));
-    vi.doMock('../../src/services/twitch/auth', () => ({
-      initializeBroadcastSession: app.initializeBroadcastSession,
-      initializeBotSession: app.initializeBotSession,
-    }));
     vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
     app.openDatabase.mockResolvedValue(db);
     app.createRepositories.mockReturnValue(repos);
@@ -152,7 +146,6 @@ describe('start', () => {
     vi.doUnmock('../../src/db/index');
     vi.doUnmock('../../src/db/schema');
     vi.doUnmock('../../src/db/repositories');
-    vi.doUnmock('../../src/services/twitch/auth');
     vi.doUnmock('../../src/index');
   });
 
@@ -163,50 +156,31 @@ describe('start', () => {
 
   const started = () => vi.waitFor(() => expect(signalHandlers.size).toBe(2));
 
-  it('logs in the channel given on the command line, then starts every ready channel, in order', async () => {
-    await runStart('@StreamerX');
+  it('starts every ready channel, in order', async () => {
+    await runStart();
     await started();
     expect(app.initializeDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
-    expect(app.initializeBroadcastSession).toHaveBeenCalledWith(repos);
-    expect(app.initializeBotSession).toHaveBeenCalledWith(repos);
     expect(app.startApplication).toHaveBeenCalledWith(repos);
     expect(app.closeDatabase).not.toHaveBeenCalled();
-    const { getBroadcasterUsername } = await import('../../src/config/activeChannel');
-    expect(getBroadcasterUsername()).toBe('streamerx');
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
-    const order = [
-      app.openDatabase,
-      app.initializeDatabase,
-      app.initializeChatCommandPermissions,
-      app.initializeBroadcastSession,
-      app.initializeBotSession,
-      app.startApplication,
-    ]
+    const order = [app.openDatabase, app.initializeDatabase, app.initializeChatCommandPermissions, app.startApplication]
       .map((mock) => mock.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
   });
 
-  it('starts every ready channel without logging anyone in when no username is given', async () => {
-    await runStart();
-    await started();
-    expect(app.initializeBroadcastSession).not.toHaveBeenCalled();
-    expect(app.initializeBotSession).not.toHaveBeenCalled();
-    expect(app.startApplication).toHaveBeenCalledWith(repos);
-  });
-
-  it.each([[['!!!']], [['streamer', 'extra']]])('rejects the arguments %j before opening the database', async (args) => {
-    await runStart(...args);
+  it('rejects arguments before opening the database, pointing to channel:add', async () => {
+    await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
     expect(console.error).toHaveBeenCalledWith('Application startup failed:', new Error(
-      'Usage: yarn start [twitch-username]. With a username, its broadcaster and bot log in first when needed. Usernames may include an optional leading @.',
+      'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>.',
     ));
     expect(app.openDatabase).not.toHaveBeenCalled();
   });
 
   it('does not start without a valid configuration, and says what to fix', async () => {
     vi.stubEnv('ENCRYPTION_KEY', 'short');
-    await runStart('streamer');
+    await runStart();
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
     expect(console.error).toHaveBeenCalledWith(
       'Application startup failed:',
@@ -216,11 +190,11 @@ describe('start', () => {
   });
 
   it.each([
-    ['the broadcaster session', () => app.initializeBroadcastSession.mockRejectedValue(new Error('no login'))],
+    ['the permissions', () => app.initializeChatCommandPermissions.mockRejectedValue(new Error('db down'))],
     ['the application', () => app.startApplication.mockRejectedValue(new Error('No channel is ready'))],
   ])('closes the database and stops when %s cannot start', async (_case, fail) => {
     fail();
-    await runStart('streamer');
+    await runStart();
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
     expect(app.closeDatabase).toHaveBeenCalledOnce();
     expect(signalHandlers.size).toBe(0);

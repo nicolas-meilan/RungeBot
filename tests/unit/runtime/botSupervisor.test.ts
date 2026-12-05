@@ -79,7 +79,7 @@ beforeEach(() => {
 
 describe('BotSupervisor', () => {
   it('refuses to load without a ready channel', async () => {
-    await expect(BotSupervisor.load(repos)).rejects.toThrow('No channel is ready: log in the broadcaster and the bot with yarn start <twitch-username>.');
+    await expect(BotSupervisor.load(repos)).rejects.toThrow('No channel is ready: add one with yarn channel:add <broadcaster> <bot>.');
   });
 
   it('shares one chat connection per bot and gives every channel its own runtime', async () => {

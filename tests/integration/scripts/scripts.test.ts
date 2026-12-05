@@ -4,8 +4,6 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
-import { setTestBroadcaster } from '../../setup/activeChannel';
-import { getBroadcasterUsername } from '../../../src/config/activeChannel';
 
 const originalArgv = process.argv;
 let temporaryDirectory: string;
@@ -32,6 +30,7 @@ const SCRIPTS = {
   importData: () => import('../../../src/scripts/importData'),
   deleteUserTokens: () => import('../../../src/scripts/deleteUserTokens'),
   backupDatabase: () => import('../../../src/scripts/backupDatabase'),
+  addChannel: () => import('../../../src/scripts/addChannel'),
 };
 
 const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
@@ -177,16 +176,14 @@ describe('export and import scripts', () => {
   it('logs a new user in to resolve its account id before importing', async () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'data.json'), JSON.stringify({ commands: [], events: [], timers: [], lists: [] }));
     // The real login stores the user from the identity Twitch returns for the token.
-    const initializeBroadcastSession = vi.fn(async () => {
-      const { ensureUser } = getBootedRepos().users;
-      await ensureUser('7777', 'nuevocanal');
-    });
-    vi.doMock('../../../src/services/twitch/auth', () => ({ initializeBroadcastSession }));
+    const ensureBroadcasterLogin = vi.fn(async (_repos: unknown, username: string) => (
+      getBootedRepos().users.ensureUser('7777', username)
+    ));
+    vi.doMock('../../../src/services/twitch/auth', () => ({ ensureBroadcasterLogin }));
     try {
       const result = await runScript('importData', ['NuevoCanal', 'data.json']);
       expect(result.exitCode).toBeUndefined();
-      expect(getBroadcasterUsername()).toBe('nuevocanal');
-      expect(initializeBroadcastSession).toHaveBeenCalledOnce();
+      expect(ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
       expect(await query('SELECT twitch_id, username FROM "user" WHERE username = ?', ['nuevocanal'])).toEqual([
         { twitch_id: '7777', username: 'nuevocanal' },
       ]);
@@ -223,31 +220,84 @@ describe('export and import scripts', () => {
 });
 
 describe('deleteUserTokens script', () => {
-  it('deletes the bot tokens and the broadcaster tokens', async () => {
-    const tokens = getBootedRepos().tokens;
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
-    await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
-    setTestBroadcaster('other');
+  const saveTokens = () => Promise.all([
+    getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'a', refresh_token: 'b' }),
+    getBootedRepos().tokens.saveAccountTokens({ user_id: OWNER_ID, login: 'streamer' }, { access_token: 'c', refresh_token: 'd' }),
+  ]);
+
+  it('deletes only the tokens of the given account', async () => {
+    await saveTokens();
     const result = await runScript('deleteUserTokens', ['@Streamer']);
-    expect(result).toMatchObject({ exitCode: undefined, closed: true });
-    expect(getBroadcasterUsername()).toBe('streamer');
+    expect(result).toMatchObject({ exitCode: undefined, closed: true, output: ['Tokens of streamer deleted.'] });
+    expect(await query('SELECT "user".username FROM oauth_tokens JOIN "user" ON "user".id = oauth_tokens.user_id')).toEqual([{ username: 'botty' }]);
+
+    log.mockClear();
+    await expect(runScript('deleteUserTokens', ['streamer'])).resolves.toMatchObject({ output: ['streamer had no tokens.'] });
   });
 
-  it('leaves the database empty of tokens', async () => {
-    const tokens = getBootedRepos().tokens;
-    await tokens.saveTokens('BOT_USER', { access_token: 'a', refresh_token: 'b' }, { user_id: '2002', login: 'botty' });
-    await tokens.saveTokens('streamer', { access_token: 'c', refresh_token: 'd' }, { user_id: OWNER_ID, login: 'streamer' });
-    await runScript('deleteUserTokens', ['streamer']);
-    expect(await query('SELECT * FROM oauth_tokens')).toEqual([]);
+  it('fails for users that are not in the database', async () => {
+    await expect(runScript('deleteUserTokens', ['nadie'])).resolves.toMatchObject({
+      exitCode: 1,
+      closed: true,
+      errors: ['Failed to delete Twitch tokens: User "nadie" is not in the database.'],
+    });
   });
 
-  it('requires a username before opening the database', async () => {
-    const result = await runScript('deleteUserTokens', []);
+  it.each([[[]], [['streamer', 'extra']]])('requires one username before opening the database: %j', async (args) => {
+    const result = await runScript('deleteUserTokens', args);
     expect(result).toMatchObject({
       exitCode: 1,
       closed: false,
       errors: ['Failed to delete Twitch tokens: Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.'],
     });
+  });
+});
+
+describe('channel:add script', () => {
+  const auth = {
+    ensureBroadcasterLogin: vi.fn(async (_repos: unknown, username: string) => getBootedRepos().users.ensureUser('7777', username)),
+    ensureBotLogin: vi.fn(async (_repos: unknown, _broadcaster: unknown, username: string) => getBootedRepos().users.ensureUser('8888', username)),
+  };
+
+  beforeEach(() => {
+    auth.ensureBroadcasterLogin.mockClear();
+    auth.ensureBotLogin.mockClear();
+    vi.doMock('../../../src/services/twitch/auth', () => auth);
+  });
+
+  afterEach(() => {
+    vi.doUnmock('../../../src/services/twitch/auth');
+  });
+
+  it('logs in the broadcaster, then the bot of their channel', async () => {
+    const result = await runScript('addChannel', ['@NuevoCanal', 'NuevoBot']);
+    expect(result).toMatchObject({
+      exitCode: undefined,
+      closed: true,
+      output: ['Channel nuevocanal is ready with the bot nuevobot. Start (or restart) the bot with yarn start.'],
+    });
+    expect(auth.ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
+    expect(auth.ensureBotLogin).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ twitchId: '7777' }), 'nuevobot');
+    expect(auth.ensureBroadcasterLogin.mock.invocationCallOrder[0]).toBeLessThan(auth.ensureBotLogin.mock.invocationCallOrder[0]);
+  });
+
+  it('reports a failed login and still closes the database', async () => {
+    auth.ensureBotLogin.mockRejectedValueOnce(new Error('Twitch authorized "otro", not "nuevobot".'));
+    await expect(runScript('addChannel', ['nuevocanal', 'nuevobot'])).resolves.toMatchObject({
+      exitCode: 1,
+      closed: true,
+      errors: ['Adding the channel failed: Twitch authorized "otro", not "nuevobot".'],
+    });
+  });
+
+  it.each([[[]], [['nuevocanal']], [['nuevocanal', '!!!']], [['a', 'b', 'c']]])('requires a broadcaster and a bot: %j', async (args) => {
+    const result = await runScript('addChannel', args);
+    expect(result).toMatchObject({
+      exitCode: 1,
+      closed: false,
+      errors: ["Adding the channel failed: Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster's own account. Usernames may include an optional leading @."],
+    });
+    expect(auth.ensureBroadcasterLogin).not.toHaveBeenCalled();
   });
 });
 

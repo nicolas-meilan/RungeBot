@@ -45,7 +45,7 @@ export const createRepositories = (db: Database): Repositories => {
     chatTimers: createChatTimerRepository(db),
     chatLists: createChatListRepository(db),
     userVariables: createUserVariableRepository(db),
-    tokens: createTokenRepository(db, { users, channels }),
+    tokens: createTokenRepository(db, { users }),
     dataTransfer: createDataTransfer(db, { permissions }),
   };
 };

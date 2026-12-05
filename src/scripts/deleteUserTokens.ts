@@ -2,30 +2,28 @@ import { openDatabase } from '../db';
 import { initializeDatabase } from '../db/schema';
 import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
-import { setBroadcasterUsername } from '../config/activeChannel';
-import { LoginType } from '../services/twitch/auth';
 
+/** Deletes the tokens of one Twitch account, so it logs in again with yarn channel:add. Other accounts keep theirs. */
 const deleteUserTokens = async () => {
   const username = normalizeTwitchUsername(process.argv[2] || '');
-  if (!username) {
+  if (!username || process.argv.length > 3) {
     throw new Error('Usage: yarn deleteUserTokens <twitch-username>. Usernames may include an optional leading @.');
   }
-  setBroadcasterUsername(username);
 
   const db = await openDatabase();
   try {
     await initializeDatabase(db);
-    const { tokens } = createRepositories(db);
-    await Promise.all([
-      tokens.deleteTokens(LoginType.BotUser),
-      tokens.deleteTokens(LoginType.BroadcastUser),
-    ]);
+    const { users, tokens } = createRepositories(db);
+    const user = await users.getUserByUsername(username);
+    if (!user) throw new Error(`User "${username}" is not in the database.`);
+    const deleted = await tokens.deleteAccountTokens(user.twitchId);
+    console.log(deleted ? `Tokens of ${username} deleted.` : `${username} had no tokens.`);
   } finally {
     await db.close();
   }
 };
 
 deleteUserTokens().catch((error: unknown) => {
-  console.error('Failed to delete Twitch tokens:', error);
+  console.error('Failed to delete Twitch tokens:', error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });
