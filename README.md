@@ -56,8 +56,8 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 
 ## Requirements
 
-- **Node.js 20** or newer (see [`.nvmrc`](.nvmrc)).
-- **Yarn 4** (the project pins `yarn@4.5.3`; run `corepack enable` if Yarn is not installed).
+- **Node.js 26** or newer (see [`.nvmrc`](.nvmrc)).
+- **Yarn 4** (the project pins `yarn@4.5.3`). Node 25 and newer no longer ship Corepack: if Yarn is not installed, run `npm install -g corepack` and then `corepack enable`.
 - A **Twitch application** (client ID and secret) and a **Twitch account for the bot**.
 - SQLite is bundled through the `better-sqlite3` package (prebuilt binaries, nothing to compile); no separate database server is needed.
 

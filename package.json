@@ -5,6 +5,9 @@
   "repository": "https://github.com/nicolas-meilan/twitchBot.git",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
   "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "build": "tsc",
     "start": "yarn build && node dist/start.js",
@@ -34,7 +37,7 @@
   "devDependencies": {
     "@eslint/js": "^9.15.0",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^22.19.0",
+    "@types/node": "^26.6.11",
     "@types/tmi.js": "^1.8.6",
     "@types/ws": "^8",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
