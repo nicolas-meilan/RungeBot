@@ -20,7 +20,9 @@ import { CHAT_LIST_TIMESTAMP_FIELD, normalizeChatListItem, normalizeChatListName
 import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from './channelSettings';
 import { createOverlayToken } from './channels';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './chatTimers';
+import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
+import type { Tables } from './tables';
 
 type DefaultValues = Record<string, string | string[]>;
 
@@ -85,7 +87,7 @@ export interface DataTransfer {
 }
 
 export const createDataTransfer = (db: Database, { permissions }: { permissions: CommandPermissionRepository }): DataTransfer => {
-  const { run, all } = db;
+  const { kysely } = db;
 
   const isRecord = (value: unknown): value is Record<string, unknown> => (
     !!value && typeof value === 'object' && !Array.isArray(value)
@@ -327,35 +329,24 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   };
 
   const exportCommands = async (userId: number): Promise<ExportedCommand[]> => {
-    const rows = await all<{
-      id: number;
-      alias: string;
-      value: string;
-      description: string;
-      role_key: string;
-      is_subcommand: number;
-    }>(`
-      SELECT command_values.id, aliases.alias, command_values.value, command_values.description,
-        roles.role_key, command_values.is_subcommand
-      FROM chat_command_alias AS aliases
-      JOIN chat_command_value AS command_values ON command_values.id = aliases.chat_command_value_id
-      JOIN chat_permission_role AS roles ON roles.id = command_values.required_role_id
-      WHERE aliases.user_id = ?
-      ORDER BY command_values.id, aliases.rowid
-    `, [userId]);
-    const defaultRows = await all<{
-      chat_command_value_id: number;
-      lookup_value: string;
-      target_field: string;
-      values_json: string;
-    }>(`
-      SELECT defaults.chat_command_value_id, defaults.lookup_value, defaults.target_field, defaults.values_json
-      FROM chat_command_default_value AS defaults
-      WHERE defaults.chat_command_value_id IN (
-        SELECT chat_command_value_id FROM chat_command_alias WHERE user_id = ?
-      )
-      ORDER BY defaults.rowid
-    `, [userId]);
+    const rows = await kysely.selectFrom('chat_command_alias as aliases')
+      .innerJoin('chat_command_value as command_values', 'command_values.id', 'aliases.chat_command_value_id')
+      .innerJoin('chat_permission_role as roles', 'roles.id', 'command_values.required_role_id')
+      .select([
+        'command_values.id', 'aliases.alias', 'command_values.value', 'command_values.description',
+        'roles.role_key', 'command_values.is_subcommand',
+      ])
+      .where('aliases.user_id', '=', userId)
+      .orderBy('command_values.id')
+      .orderBy(sql`aliases.rowid`)
+      .execute();
+    const defaultRows = await kysely.selectFrom('chat_command_default_value as defaults')
+      .select(['defaults.chat_command_value_id', 'defaults.lookup_value', 'defaults.target_field', 'defaults.values_json'])
+      .where('defaults.chat_command_value_id', 'in', kysely.selectFrom('chat_command_alias')
+        .select('chat_command_value_id')
+        .where('user_id', '=', userId))
+      .orderBy(sql`defaults.rowid`)
+      .execute();
 
     // Lookup keys that share a field and values are grouped into one entry.
     const defaultsByCommand = new Map<number, Map<string, ExportedCommandDefault>>();
@@ -395,34 +386,38 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   };
 
   const exportUserData = async (userId: number): Promise<ExportedData> => {
-    const [settingsRow] = await all<{ allow_mod_admin_commands: number | null }>(
-      'SELECT allow_mod_admin_commands FROM chat_channel_settings WHERE user_id = ?',
-      [userId],
-    );
-    const events = await all<ExportedEvent>(`
-      SELECT source_type AS sourceType, event_key AS eventKey, action, description
-      FROM chat_event WHERE user_id = ? ORDER BY rowid
-    `, [userId]);
-    const timers = await all<ExportedTimer>(`
-      SELECT name, interval_minutes AS intervalMinutes, action, description
-      FROM chat_timer WHERE user_id = ? ORDER BY rowid
-    `, [userId]);
-    const listRows = await all<{
-      id: number;
-      name: string;
-      is_available: number;
-      expire_after_minutes: number | null;
-      on_expire_action: string | null;
-    }>(
-      'SELECT id, name, is_available, expire_after_minutes, on_expire_action FROM chat_list WHERE user_id = ? ORDER BY id',
-      [userId],
-    );
+    const settingsRow = await kysely.selectFrom('chat_channel_settings')
+      .select('allow_mod_admin_commands')
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    const eventRows = await kysely.selectFrom('chat_event')
+      .select(['source_type', 'event_key', 'action', 'description'])
+      .where('user_id', '=', userId)
+      .orderBy(sql`rowid`)
+      .execute();
+    const events: ExportedEvent[] = eventRows.map((row) => ({
+      sourceType: row.source_type as ChatEventSourceType,
+      eventKey: row.event_key,
+      action: row.action,
+      description: row.description,
+    }));
+    const timers: ExportedTimer[] = await kysely.selectFrom('chat_timer')
+      .select(['name', 'interval_minutes as intervalMinutes', 'action', 'description'])
+      .where('user_id', '=', userId)
+      .orderBy(sql`rowid`)
+      .execute();
+    const listRows = await kysely.selectFrom('chat_list')
+      .select(['id', 'name', 'is_available', 'expire_after_minutes', 'on_expire_action'])
+      .where('user_id', '=', userId)
+      .orderBy('id')
+      .execute();
     const lists: ExportedList[] = [];
     for (const list of listRows) {
-      const items = await all<{ data_json: string; created_at: number }>(
-        'SELECT data_json, created_at FROM chat_list_item WHERE list_id = ? ORDER BY position',
-        [list.id],
-      );
+      const items = await kysely.selectFrom('chat_list_item')
+        .select(['data_json', 'created_at'])
+        .where('list_id', '=', list.id)
+        .orderBy('position')
+        .execute();
       lists.push({
         name: list.name,
         isAvailable: list.is_available === 1,
@@ -447,97 +442,91 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
 
   // The channel row stays because it holds the bot and the overlay token, which exports do not include.
   // Only its settings go back to unset (NULL).
-  const deleteUserData = async (userId: number): Promise<void> => {
-    await run('UPDATE chat_channel_settings SET allow_mod_admin_commands = NULL WHERE user_id = ?', [userId]);
-    await run(`
-      DELETE FROM chat_command_value
-      WHERE id IN (SELECT chat_command_value_id FROM chat_command_alias WHERE user_id = ?)
-    `, [userId]);
-    await run('DELETE FROM chat_event WHERE user_id = ?', [userId]);
-    await run('DELETE FROM chat_timer WHERE user_id = ?', [userId]);
-    await run('DELETE FROM chat_list WHERE user_id = ?', [userId]);
+  const deleteUserData = async (trx: Kysely<Tables>, userId: number): Promise<void> => {
+    await trx.updateTable('chat_channel_settings').set({ allow_mod_admin_commands: null }).where('user_id', '=', userId).execute();
+    await trx.deleteFrom('chat_command_value')
+      .where('id', 'in', trx.selectFrom('chat_command_alias').select('chat_command_value_id').where('user_id', '=', userId))
+      .execute();
+    await trx.deleteFrom('chat_event').where('user_id', '=', userId).execute();
+    await trx.deleteFrom('chat_timer').where('user_id', '=', userId).execute();
+    await trx.deleteFrom('chat_list').where('user_id', '=', userId).execute();
   };
 
-  const insertDefaults = async (valueId: number, defaults: ExportedCommandDefault[] = []): Promise<void> => {
+  const insertDefaults = async (trx: Kysely<Tables>, valueId: number, defaults: ExportedCommandDefault[] = []): Promise<void> => {
     for (const { targetField, lookupValues, values } of defaults) {
       for (const lookupValue of lookupValues) {
-        await run(`
-          INSERT OR IGNORE INTO chat_command_default_value
-            (chat_command_value_id, lookup_value, target_field, values_json)
-          VALUES (?, ?, ?, ?)
-        `, [valueId, lookupValue, targetField, JSON.stringify(values)]);
+        await trx.insertInto('chat_command_default_value')
+          .orIgnore()
+          .values({ chat_command_value_id: valueId, lookup_value: lookupValue, target_field: targetField, values_json: JSON.stringify(values) })
+          .execute();
       }
     }
   };
 
-  const importCommands = async (userId: number, commands: ExportedCommand[], summary: ImportSummary) => {
+  const importCommands = async (trx: Kysely<Tables>, userId: number, commands: ExportedCommand[], summary: ImportSummary) => {
     for (const command of commands) {
-      const placeholders = command.aliases.map(() => '?').join(', ');
-      const existing = await all<{ chat_command_value_id: number }>(`
-        SELECT DISTINCT chat_command_value_id FROM chat_command_alias
-        WHERE user_id = ? AND alias IN (${placeholders})
-      `, [userId, ...command.aliases]);
+      const existing = await trx.selectFrom('chat_command_alias')
+        .select('chat_command_value_id')
+        .distinct()
+        .where('user_id', '=', userId)
+        .where('alias', 'in', command.aliases)
+        .execute();
       if (existing.length > 0) {
         // The command already exists: only the default values it is missing are added.
-        if (existing.length === 1) await insertDefaults(existing[0].chat_command_value_id, command.defaults);
+        if (existing.length === 1) await insertDefaults(trx, existing[0].chat_command_value_id, command.defaults);
         summary.commands.skipped += 1;
         continue;
       }
 
-      const { lastID } = await run(`
-        INSERT INTO chat_command_value (value, description, required_role_id, is_subcommand)
-        VALUES (?, ?, ?, ?)
-      `, [
-        JSON.stringify(command.definition),
-        command.description,
-        permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
-        Number(command.isSubcommand === true),
-      ]);
+      const inserted = await trx.insertInto('chat_command_value')
+        .values({
+          value: JSON.stringify(command.definition),
+          description: command.description,
+          required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
+          is_subcommand: Number(command.isSubcommand === true),
+        })
+        .executeTakeFirstOrThrow();
+      const valueId = Number(inserted.insertId);
       for (const alias of command.aliases) {
-        await run(
-          'INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (?, ?, ?)',
-          [userId, alias, lastID],
-        );
+        await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: valueId }).execute();
       }
-      await insertDefaults(lastID, command.defaults);
+      await insertDefaults(trx, valueId, command.defaults);
       summary.commands.added += 1;
     }
   };
 
-  const importLists = async (userId: number, lists: ExportedList[], summary: ImportSummary) => {
+  const importLists = async (trx: Kysely<Tables>, userId: number, lists: ExportedList[], summary: ImportSummary) => {
     for (const list of lists) {
-      const existing = await all<{ id: number }>(
-        'SELECT id FROM chat_list WHERE user_id = ? AND name = ?',
-        [userId, list.name],
-      );
+      const existing = await trx.selectFrom('chat_list').select('id').where('user_id', '=', userId).where('name', '=', list.name).executeTakeFirst();
       let listId: number;
       let existingKeys = new Set<string>();
       let position = 0;
-      if (existing[0]) {
+      if (existing) {
         // The list already exists: only the items with a new key are appended.
-        listId = existing[0].id;
-        const items = await all<{ data_json: string; position: number }>(
-          'SELECT data_json, position FROM chat_list_item WHERE list_id = ?',
-          [listId],
-        );
+        listId = existing.id;
+        const items = await trx.selectFrom('chat_list_item').select(['data_json', 'position']).where('list_id', '=', listId).execute();
         existingKeys = new Set(items.map(({ data_json }) => String((JSON.parse(data_json) as { key: unknown }).key)));
         position = items.reduce((max, item) => Math.max(max, item.position + 1), 0);
         summary.lists.skipped += 1;
       } else {
-        const inserted = await run(
-          `INSERT INTO chat_list (user_id, name, created_at, is_available, expire_after_minutes, on_expire_action)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [userId, list.name, Date.now(), Number(list.isAvailable), list.expireAfterMinutes ?? null, list.onExpire ?? null],
-        );
-        listId = inserted.lastID;
+        const inserted = await trx.insertInto('chat_list')
+          .values({
+            user_id: userId,
+            name: list.name,
+            created_at: Date.now(),
+            is_available: Number(list.isAvailable),
+            expire_after_minutes: list.expireAfterMinutes ?? null,
+            on_expire_action: list.onExpire ?? null,
+          })
+          .executeTakeFirstOrThrow();
+        listId = Number(inserted.insertId);
         summary.lists.added += 1;
       }
       for (const { [CHAT_LIST_TIMESTAMP_FIELD]: timestamp, ...item } of list.items) {
         if (existingKeys.has(String(item.key))) continue;
-        await run(
-          'INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (?, ?, ?, ?)',
-          [listId, position, JSON.stringify(item), typeof timestamp === 'number' ? timestamp : Date.now()],
-        );
+        await trx.insertInto('chat_list_item')
+          .values({ list_id: listId, position, data_json: JSON.stringify(item), created_at: typeof timestamp === 'number' ? timestamp : Date.now() })
+          .execute();
         position += 1;
       }
     }
@@ -560,39 +549,34 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       timers: { added: 0, skipped: 0 },
       lists: { added: 0, skipped: 0 },
     };
-    await run('BEGIN IMMEDIATE');
-    try {
-      if (force) await deleteUserData(userId);
+    await db.transaction(async (trx) => {
+      if (force) await deleteUserData(trx, userId);
       if (data.settings) {
-        const { changes } = await run(`
-          INSERT INTO chat_channel_settings (user_id, allow_mod_admin_commands, overlay_token)
-          VALUES (?, ?, ?)
-          ON CONFLICT(user_id) DO UPDATE SET allow_mod_admin_commands = excluded.allow_mod_admin_commands
-          WHERE chat_channel_settings.allow_mod_admin_commands IS NULL
-        `, [userId, Number(data.settings.allowModAdminCommands), createOverlayToken()]);
-        summary.settings[changes ? 'added' : 'skipped'] += 1;
+        const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_channel_settings')
+          .values({ user_id: userId, allow_mod_admin_commands: Number(data.settings.allowModAdminCommands), overlay_token: createOverlayToken() })
+          .onConflict((conflict) => conflict.column('user_id')
+            .doUpdateSet((eb) => ({ allow_mod_admin_commands: eb.ref('excluded.allow_mod_admin_commands') }))
+            .where('chat_channel_settings.allow_mod_admin_commands', 'is', null))
+          .executeTakeFirstOrThrow();
+        summary.settings[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
-      await importCommands(userId, data.commands, summary);
+      await importCommands(trx, userId, data.commands, summary);
       for (const event of data.events) {
-        const { changes } = await run(`
-          INSERT OR IGNORE INTO chat_event (user_id, source_type, event_key, action, description)
-          VALUES (?, ?, ?, ?, ?)
-        `, [userId, event.sourceType, event.eventKey, event.action, event.description]);
-        summary.events[changes ? 'added' : 'skipped'] += 1;
+        const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
+          .orIgnore()
+          .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })
+          .executeTakeFirstOrThrow();
+        summary.events[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
       for (const timer of data.timers) {
-        const { changes } = await run(`
-          INSERT OR IGNORE INTO chat_timer (user_id, name, interval_minutes, action, description)
-          VALUES (?, ?, ?, ?, ?)
-        `, [userId, timer.name, timer.intervalMinutes, timer.action, timer.description]);
-        summary.timers[changes ? 'added' : 'skipped'] += 1;
+        const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_timer')
+          .orIgnore()
+          .values({ user_id: userId, name: timer.name, interval_minutes: timer.intervalMinutes, action: timer.action, description: timer.description })
+          .executeTakeFirstOrThrow();
+        summary.timers[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
-      await importLists(userId, data.lists, summary);
-      await run('COMMIT');
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
-    }
+      await importLists(trx, userId, data.lists, summary);
+    });
     return summary;
   };
 
