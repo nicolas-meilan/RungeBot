@@ -250,3 +250,63 @@ describe('initializeBroadcastSession', () => {
     await expect(auth.getBroadcastTokens(getBootedRepos())).rejects.toThrow('A broadcaster username is required to load user tokens.');
   });
 });
+
+describe('getAccountTokens', () => {
+  const BROADCASTER_ACCOUNT = { twitchId: '1001', twitchUsername: 'streamer' };
+
+  beforeEach(async () => {
+    await tokensDb.saveTokens('streamer', { access_token: 'user-a', refresh_token: 'user-r' }, { user_id: '1001', login: 'streamer' });
+  });
+
+  it('returns the valid tokens of the account without a login or a refresh', async () => {
+    validTokens({ 'user-a': STREAMER });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toEqual({ access_token: 'user-a', refresh_token: 'user-r' });
+    expect(tokenRequests).toEqual([]);
+    expect(system.openBrowser).not.toHaveBeenCalled();
+  });
+
+  it('returns nothing for an account without tokens', async () => {
+    await expect(auth.getAccountTokens(getBootedRepos(), { twitchId: '9', twitchUsername: 'nadie' })).resolves.toBeUndefined();
+  });
+
+  it('rejects stored tokens that Twitch says belong to another account', async () => {
+    validTokens({ 'user-a': { user_id: '9', login: 'otro' } });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT))
+      .rejects.toThrow('The stored token of "streamer" belongs to "otro".');
+  });
+
+  it('refreshes expired tokens and stores them, updating the login', async () => {
+    validTokens({ new: { user_id: '1001', login: 'Streamer_Renamed' } });
+    tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
+    expect(tokenRequests).toEqual([{
+      client_id: 'test-client-id', client_secret: 'test-client-secret', grant_type: 'refresh_token', refresh_token: 'user-r',
+    }]);
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
+    expect((await getBootedRepos().users.getUserByTwitchId('1001'))?.twitchUsername).toBe('streamer_renamed');
+  });
+
+  it('refuses refreshed tokens of another account or that cannot be validated', async () => {
+    tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
+    validTokens({ new: { user_id: '9', login: 'otro' } });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).rejects.toThrow('belongs to "otro"');
+    validTokens({});
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).rejects.toThrow('could not be validated');
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toMatchObject({ access_token: 'user-a' });
+  });
+
+  it('returns nothing, without opening a login, when the refresh token expired', async () => {
+    validTokens({});
+    tokenEndpoint({ error: 'invalid_grant', status: 400 });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+    expect(system.openBrowser).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn start <broadcaster-username>.');
+  });
+
+  it('rethrows other refresh errors', async () => {
+    validTokens({});
+    tokenEndpoint({ error: 'server_error', status: 500 });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).rejects.toThrow();
+  });
+});
+

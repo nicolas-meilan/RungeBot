@@ -4,6 +4,7 @@ import { BASE_AUTH_URL } from '../../configuration/constants';
 import { openBrowser } from '../../utils/system';
 import type { Tokens, TwitchIdentity } from '../../db/tokensdb';
 import type { Repositories } from '../../db/repositories';
+import type { TwitchAccount } from '../../domain/channel';
 import logger from '../../utils/logger';
 import { getBroadcasterUsername } from '../../config/activeChannel';
 import { getAppConfig } from '../../config/appConfig';
@@ -194,6 +195,60 @@ export const getBotTokens = (repos: Repositories, params?: { avoidLogin: boolean
 export const getBroadcastTokens = (repos: Repositories, params?: { avoidLogin: boolean }) => (
   getTokens(repos, LoginType.BroadcastUser, params)
 );
+
+const isInvalidGrant = (error: unknown): boolean => (
+  (error as AxiosError<{ error: string }>).response?.data?.error === 'invalid_grant'
+);
+
+/** Rejects tokens that Twitch says belong to another account than the one they are stored for. */
+const assertTokenAccount = (account: TwitchAccount, identity: TwitchIdentity): void => {
+  if (identity.user_id !== account.twitchId) {
+    throw new Error(`The stored token of "${account.twitchUsername}" belongs to "${identity.login}".`);
+  }
+};
+
+/**
+ * Valid tokens of a stored account (a channel's broadcaster or bot), refreshed when they expired.
+ * Used while the bot runs, so it never opens a login: it returns undefined when the account has no
+ * tokens or has to log in again.
+ */
+export const getAccountTokens = async (repos: Repositories, account: TwitchAccount): Promise<Tokens | undefined> => {
+  const tokens = await repos.tokens.loadAccountTokens(account.twitchId);
+  if (!tokens) return undefined;
+
+  const identity = await validateAccessToken(tokens.access_token);
+  if (identity) {
+    assertTokenAccount(account, identity);
+    return tokens;
+  }
+
+  try {
+    logger.info(`Refreshing tokens for ${account.twitchUsername}...`);
+    const { clientId, clientSecret } = getAppConfig().twitch;
+    const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
+      params: {
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+      },
+    });
+    const newTokens = { access_token: response.data.access_token, refresh_token: response.data.refresh_token };
+    const newIdentity = await validateAccessToken(newTokens.access_token);
+    if (!newIdentity) throw new Error(`The refreshed access token for ${account.twitchUsername} could not be validated.`);
+    assertTokenAccount(account, newIdentity);
+    await repos.tokens.saveAccountTokens(newIdentity, newTokens);
+    logger.info(`Tokens refreshed successfully for ${account.twitchUsername}.`);
+    return newTokens;
+  } catch (error) {
+    if (isInvalidGrant(error)) {
+      logger.error(`Tokens expired for ${account.twitchUsername}. Log in again with yarn start <broadcaster-username>.`);
+      return undefined;
+    }
+    logger.error(`Error refreshing tokens for ${account.twitchUsername}.`);
+    throw error;
+  }
+};
 
 export const initializeBroadcastSession = async (repos: Repositories): Promise<void> => {
   const broadcaster = getBroadcasterUsername();

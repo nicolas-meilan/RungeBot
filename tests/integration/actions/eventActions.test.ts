@@ -8,7 +8,7 @@ import { toTwitchEvent } from '../../../src/services/twitch/eventSubMapper';
 
 const botEvents = vi.hoisted(() => ({ sendEventCommandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 vi.mock('../../../src/services/botEvents', () => botEvents);
-vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
 

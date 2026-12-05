@@ -1,9 +1,10 @@
 import tmi from 'tmi.js';
 import logger from '../../utils/logger';
-import { getBotTokens } from './auth';
+import { getAccountTokens } from './auth';
 import { delay } from '../../utils/system';
 import { ChatMessage, ChatPort } from '../../domain/chat';
 import type { Repositories } from '../../db/repositories';
+import type { TwitchAccount } from '../../domain/channel';
 import { toChatMessage } from './chatMapper';
 
 export type OnNewMessage = (message: ChatMessage) => void | Promise<void>;
@@ -29,7 +30,7 @@ export class ChatConnection {
   private readonly handlers = new Map<string, OnNewMessage>();
 
   public constructor(
-    private readonly botUsername: string,
+    private readonly bot: TwitchAccount,
     private readonly repos: Repositories,
   ) {}
 
@@ -110,7 +111,7 @@ export class ChatConnection {
 
   private async tryConnect(): Promise<boolean> {
     try {
-      const token = await getBotTokens(this.repos, { avoidLogin: true });
+      const token = await getAccountTokens(this.repos, this.bot);
       if (!token) return true;
 
       await this.closeClient(this.client);
@@ -121,7 +122,7 @@ export class ChatConnection {
 
       const client = new tmi.Client({
         identity: {
-          username: this.botUsername,
+          username: this.bot.twitchUsername,
           password: `oauth:${token.access_token}`,
         },
         channels,

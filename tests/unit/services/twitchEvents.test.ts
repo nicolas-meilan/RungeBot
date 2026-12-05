@@ -21,7 +21,7 @@ vi.mock('ws', async () => {
   return { default: WebSocket, WebSocket };
 });
 
-const auth = vi.hoisted(() => ({ getBroadcastTokens: vi.fn() }));
+const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 const executeTwitchEvent = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../../../src/actions/eventActions', () => ({ default: executeTwitchEvent }));
@@ -56,7 +56,7 @@ beforeEach(async () => {
   deleted.splice(0);
   existingSubscriptions = [];
   executeTwitchEvent.mockClear();
-  auth.getBroadcastTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
+  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
   network.use(
@@ -87,9 +87,9 @@ afterEach(() => {
 
 describe('Twitch EventSub connection', () => {
   it('does nothing without broadcaster tokens', async () => {
-    auth.getBroadcastTokens.mockResolvedValue(undefined);
+    auth.getAccountTokens.mockResolvedValue(undefined);
     await connection.start();
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos, { avoidLogin: true });
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(channel.repos, channel.broadcaster);
     expect(sockets).toHaveLength(0);
   });
 
@@ -255,7 +255,7 @@ describe('reconnection', () => {
   });
 
   it('reconnects when the tokens cannot be loaded', async () => {
-    auth.getBroadcastTokens.mockRejectedValueOnce(new Error('db'));
+    auth.getAccountTokens.mockRejectedValueOnce(new Error('db'));
     await connection.start();
     expect(sockets).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(10_000);

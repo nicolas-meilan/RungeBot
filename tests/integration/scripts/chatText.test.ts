@@ -32,7 +32,7 @@ vi.mock('tmi.js', () => {
   return { default: { Client } };
 });
 
-const auth = vi.hoisted(() => ({ getBotTokens: vi.fn() }));
+const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 
 const originalArgv = process.argv;
@@ -43,7 +43,7 @@ beforeEach(async () => {
   tmi.clients.splice(0);
   tmi.failConnect = false;
   tmi.failSay = false;
-  auth.getBotTokens.mockReset().mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
+  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const db = getTestDatabase();
@@ -77,7 +77,7 @@ describe('chat-text script', () => {
       channels: ['streamer'],
     });
     expect(tmi.clients[0].calls).toEqual(['connect', 'say streamer hola chat!', 'disconnect']);
-    expect(auth.getBotTokens).toHaveBeenCalledWith(expect.objectContaining({ tokens: expect.any(Object) }), { avoidLogin: true });
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(expect.objectContaining({ tokens: expect.any(Object) }), expect.objectContaining({ twitchId: '2002', twitchUsername: 'botty' }));
     expect(console.info).toHaveBeenCalledWith('Message sent to #streamer.');
     expect(process.exitCode).toBeUndefined();
   });
@@ -100,7 +100,7 @@ describe('chat-text script', () => {
   });
 
   it('requires authorized bot credentials', async () => {
-    auth.getBotTokens.mockResolvedValue(undefined);
+    auth.getAccountTokens.mockResolvedValue(undefined);
     await run('streamer', 'hola');
     expect(failure()).toBe('Bot credentials are unavailable. Authorize the bot before using chat-text.');
   });

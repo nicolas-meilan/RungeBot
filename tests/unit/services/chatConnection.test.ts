@@ -32,7 +32,7 @@ vi.mock('tmi.js', async () => {
   return { default: { Client }, Client };
 });
 
-const auth = vi.hoisted(() => ({ getBotTokens: vi.fn() }));
+const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
 vi.mock('../../../src/utils/system', () => system);
@@ -61,14 +61,14 @@ beforeEach(async () => {
   vi.resetModules();
   tmi.clients.splice(0);
   tmi.failConnect.value = false;
-  auth.getBotTokens.mockReset().mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
+  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
   system.delay.mockClear();
   onNewMessage.mockReset();
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
   ({ ChatConnection } = await import('../../../src/services/twitch/chatConnection'));
-  connection = new ChatConnection('botty', repos);
+  connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, repos);
 });
 
 const repos = {} as import('../../../src/db/repositories').Repositories;
@@ -80,7 +80,7 @@ const initialize = () => {
 describe('ChatConnection', () => {
   it('connects the bot to the broadcaster channel with its token', async () => {
     await initialize();
-    expect(auth.getBotTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, { twitchId: '2002', twitchUsername: 'botty' });
     expect(clients()).toHaveLength(1);
     expect(clients()[0].options).toEqual({
       identity: { username: 'botty', password: 'oauth:bot-token' },
@@ -92,7 +92,7 @@ describe('ChatConnection', () => {
   });
 
   it('does not connect without bot tokens', async () => {
-    auth.getBotTokens.mockResolvedValue(undefined);
+    auth.getAccountTokens.mockResolvedValue(undefined);
     await initialize();
     expect(clients()).toHaveLength(0);
     await expect(connection.chat.say('streamer', 'hola')).resolves.toBeUndefined();
@@ -220,7 +220,7 @@ describe('ChatConnection', () => {
   });
 
   it('retries when the bot tokens cannot be loaded', async () => {
-    auth.getBotTokens.mockRejectedValueOnce(new Error('db down'));
+    auth.getAccountTokens.mockRejectedValueOnce(new Error('db down'));
     await initialize();
     expect(logger.error).toHaveBeenCalledWith('Chat error');
     expect(clients()).toHaveLength(1);

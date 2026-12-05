@@ -1,4 +1,4 @@
-import { getBotTokens, getBroadcastTokens } from './twitch/auth';
+import { getAccountTokens } from './twitch/auth';
 import {
   BUILTIN_REQUEST_VARIABLES,
   RequestVariableDefinition,
@@ -52,9 +52,9 @@ const resolveVariableValue = async (
   case 'appClientId':
     return getAppConfig().twitch.clientId;
   case 'botAccessToken':
-    return channel && (await getBotTokens(channel.repos, { avoidLogin: true }))?.access_token;
+    return channel && (await getAccountTokens(channel.repos, channel.bot))?.access_token;
   case 'userAccessToken':
-    return channel && (await getBroadcastTokens(channel.repos, { avoidLogin: true }))?.access_token;
+    return channel && (await getAccountTokens(channel.repos, channel.broadcaster))?.access_token;
   case 'broadcasterAccount':
     return readAccountField(channel?.broadcaster, definition);
   case 'botAccount':

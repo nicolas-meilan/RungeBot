@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = vi.hoisted(() => ({
-  getBotTokens: vi.fn(),
-  getBroadcastTokens: vi.fn(),
-}));
+const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
 const userVariables = vi.hoisted(() => ({ getUserVariableValue: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 
@@ -55,8 +52,9 @@ describe('assertDeclaredVariablesAreBraced', () => {
 
 describe('resolveChatCommandVariables', () => {
   beforeEach(() => {
-    auth.getBotTokens.mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
-    auth.getBroadcastTokens.mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
+    auth.getAccountTokens.mockImplementation(async (_repos: unknown, account: { twitchUsername: string }) => (
+      { access_token: account.twitchUsername === 'botty' ? 'bot-token' : 'user-token', refresh_token: 'r' }
+    ));
     userVariables.getUserVariableValue.mockResolvedValue('api-secret');
   });
 
@@ -82,8 +80,8 @@ describe('resolveChatCommandVariables', () => {
       TWITCH_BOT_USERNAME: 'botty',
       API_KEY: 'api-secret',
     });
-    expect(auth.getBotTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(repos, { avoidLogin: true });
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, channel.bot);
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, channel.broadcaster);
     expect(userVariables.getUserVariableValue).toHaveBeenCalledTimes(1);
     expect(userVariables.getUserVariableValue).toHaveBeenCalledWith('1001', 'API_KEY');
   });
@@ -103,7 +101,7 @@ describe('resolveChatCommandVariables', () => {
   });
 
   it('fails when a built-in value is unavailable', async () => {
-    auth.getBotTokens.mockResolvedValue(undefined);
+    auth.getAccountTokens.mockResolvedValue(undefined);
     await expect(resolveChatCommandVariables(['TWITCH_BOT_ACCESS_TOKEN'], channel))
       .rejects.toThrow('Required chat command variable "{TWITCH_BOT_ACCESS_TOKEN}" is unavailable.');
   });

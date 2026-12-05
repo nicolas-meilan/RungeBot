@@ -4,7 +4,8 @@ import path from 'path';
 import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
 
-const startObsViewsServer = () => {
+/** Serves the overlay page. Returns the server so it can be closed, or undefined when it could not start. */
+const startObsViewsServer = (): http.Server | undefined => {
   try {
     const hostname = '0.0.0.0';
     const overlay = getAppConfig().overlay;
@@ -42,8 +43,10 @@ const startObsViewsServer = () => {
     server.listen(port, hostname, () => {
       logger.info(`Obs views server running`);
     });
+    return server;
   } catch {
     logger.error('Error starting obs views server');
+    return undefined;
   }
 };
 

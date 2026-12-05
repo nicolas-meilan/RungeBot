@@ -1,39 +1,65 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOT_ID, BOT_USERNAME, bootSchemaOnly, createTestChannel, OWNER_ID, OWNER_USERNAME, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
 
-let loadChannelContext: typeof import('../../../src/services/channelContext').loadChannelContext;
+let loadReadyChannelContexts: typeof import('../../../src/services/channelContext').loadReadyChannelContexts;
+
+const TOKENS = { access_token: 'a', refresh_token: 'r' };
+
+/** Stores tokens for an account, as a login would. */
+const storeTokens = (twitchId: string, login: string) => getBootedRepos().tokens.saveAccountTokens({ user_id: twitchId, login }, TOKENS);
+
+/** A second channel with its own bot, both logged in. */
+const seedOtherChannel = async () => {
+  const { users, channels } = getBootedRepos();
+  const owner = await users.ensureUser('3003', 'other');
+  const bot = await users.ensureUser('4004', 'otherbot');
+  await channels.assignBotToChannel(owner.id, await channels.ensureBot(bot.id));
+  await storeTokens('3003', 'other');
+  await storeTokens('4004', 'otherbot');
+};
 
 beforeEach(async () => {
   await bootSchemaOnly();
-  ({ loadChannelContext } = await import('../../../src/services/channelContext'));
+  ({ loadReadyChannelContexts } = await import('../../../src/services/channelContext'));
 });
 
-describe('loadChannelContext', () => {
-  it('loads the broadcaster and the bot of the channel, offline', async () => {
+describe('loadReadyChannelContexts', () => {
+  it('loads every channel whose broadcaster and bot have tokens, offline', async () => {
     await seedTwitchAccounts();
-    const context = await loadChannelContext(getBootedRepos(), '@Streamer');
+    await storeTokens(OWNER_ID, OWNER_USERNAME);
+    await storeTokens(BOT_ID, BOT_USERNAME);
+    await seedOtherChannel();
+
+    const contexts = await loadReadyChannelContexts(getBootedRepos());
     // Timers are idle until a runtime starts: nothing to reschedule yet.
-    expect(context).toEqual({ ...createTestChannel(), timers: { reload: expect.any(Function) } });
-    await expect(context.timers.reload()).resolves.toBeUndefined();
+    expect(contexts).toEqual([
+      { ...createTestChannel({ name: 'other', broadcaster: { twitchId: '3003', twitchUsername: 'other' }, bot: { twitchId: '4004', twitchUsername: 'otherbot' } }), timers: { reload: expect.any(Function) } },
+      { ...createTestChannel(), timers: { reload: expect.any(Function) } },
+    ]);
+    await expect(contexts[0].timers.reload()).resolves.toBeUndefined();
   });
 
   it('gives every channel its own stream state', async () => {
-    await seedTwitchAccounts();
-    const first = await loadChannelContext(getBootedRepos(), OWNER_USERNAME);
-    const second = await loadChannelContext(getBootedRepos(), OWNER_USERNAME);
+    await seedOtherChannel();
+    const [first] = await loadReadyChannelContexts(getBootedRepos());
+    const [second] = await loadReadyChannelContexts(getBootedRepos());
     first.stream.isOnline = true;
     expect(second.stream.isOnline).toBe(false);
   });
 
-  it('requires the broadcaster to be registered', async () => {
-    await expect(loadChannelContext(getBootedRepos(), 'nobody')).rejects.toThrow('The broadcaster "nobody" is not registered.');
-    await expect(loadChannelContext(getBootedRepos(), 'not a login')).rejects.toThrow('is not registered');
-  });
+  it('skips channels without a bot or without the tokens of either account', async () => {
+    await seedTwitchAccounts();
+    await expect(loadReadyChannelContexts(getBootedRepos())).resolves.toEqual([]);
+    await storeTokens(OWNER_ID, OWNER_USERNAME);
+    await expect(loadReadyChannelContexts(getBootedRepos())).resolves.toEqual([]);
 
-  it('requires a bot assigned to the channel', async () => {
-    const { ensureUser } = getBootedRepos().users;
-    await ensureUser(OWNER_ID, OWNER_USERNAME);
-    await ensureUser(BOT_ID, BOT_USERNAME);
-    await expect(loadChannelContext(getBootedRepos(), OWNER_USERNAME)).rejects.toThrow('The channel "streamer" has no bot.');
+    const { users, channels } = getBootedRepos();
+    const lonely = await users.ensureUser('5005', 'lonely');
+    await channels.ensureChannelSettings(lonely.id);
+    await storeTokens('5005', 'lonely');
+    await expect(loadReadyChannelContexts(getBootedRepos())).resolves.toEqual([]);
+
+    await storeTokens(BOT_ID, BOT_USERNAME);
+    expect((await loadReadyChannelContexts(getBootedRepos())).map(({ name }) => name)).toEqual(['streamer']);
   });
 });

@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../src/services/twitch/auth', () => ({
-  getBotTokens: vi.fn(),
-  getBroadcastTokens: vi.fn(),
-}));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 import {
   ChatCommandDefinition,

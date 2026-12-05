@@ -5,7 +5,7 @@ import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { UserRole } from '../../../src/actions/userRoles';
 
 vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
-vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 type Dispatcher = typeof import('../../../src/commandDispatcher');
 type ChatCommands = import('../../../src/db/repositories').Repositories['chatCommands'];

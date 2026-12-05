@@ -2,11 +2,11 @@
 
 Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local** (más adelante empaquetado en **Electron** y distribuido a otros streamers) y en **remoto** (**AWS**), con una **API** y un **front** separados.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b, A2, A3, A4, A5, A6 y A7** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A8**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Ya están hechos **A1, A1b, A2, A3, A4, A5, A6, A7 y A8** (sus detalles quedan en el historial de git y en CLAUDE.md). El paso siguiente es **A9**.
 
 ## Estado actual (04/12/2026)
 
-- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`; A3 y A4, en `8f07209`; A5, en `c2b2dda`; A6, en `4a8c256`. **A7 está en el working tree, sin commitear.**
+- Branch de trabajo: `chore/structure-upgrade` (no es `main`). A2 está en `ad0f60f`; A3 y A4, en `8f07209`; A5, en `c2b2dda`; A6, en `4a8c256`; A7, en `bc74df5`. **A8 está en el working tree, sin commitear.**
 - `database.db` (raíz) es la base que usa el bot y coincide con [src/db/schema.ts](../src/db/schema.ts). **No borrarla.** Último backup: `backup/database-20261204-155734.db`.
 - `yarn verify` en verde (751 tests).
 - A3 y A4 dejaron:
@@ -30,6 +30,12 @@ Objetivo: que el bot sea **multicanal** y que el mismo código corra en **local*
   - `ChannelContext.timers` es el port `ChannelTimers`: el runtime pone su scheduler y `!addtimer`/`!removetimer` llaman `channel.timers.reload()`. Sin runtime es `IDLE_CHANNEL_TIMERS` (no hace nada; el runtime carga los timers al arrancar).
   - [src/bot.ts](../src/bot.ts) arma una `ChatConnection` y un `ChannelRuntime` para el canal de `yarn start`. Arrancar varios canales y el apagado con `SIGTERM` quedan para A8.
   - Errores del handler de mensajes, sincrónicos o rechazos, ahora se loguean con el error (antes un rechazo quedaba sin manejar).
+- A8 dejó:
+  - [src/runtime/botSupervisor.ts](../src/runtime/botSupervisor.ts): `BotSupervisor.load(repos)` arma un contexto por canal listo (`channels.getReadyChannels()`: bot asignado y tokens guardados del broadcaster y del bot; sin columna `enabled` ni cambio de schema) y rechaza si no hay ninguno. `start()` chequea cada stream, conecta una `ChatConnection` por bot (entra a todos sus canales) y arranca un `ChannelRuntime` por canal; uno que falla se loguea y no frena a los demás. `stop()` frena todo. `src/bot.ts` se borró.
+  - Tokens en tiempo de ejecución por cuenta: `getAccountTokens(repos, account)` (`auth.ts`) carga por Twitch ID, valida que el token sea de esa cuenta, refresca y nunca abre un login. Lo usan EventSub, el stream, el chat, las variables `{TWITCH_*_ACCESS_TOKEN}` y `chat-text` (que ya no usa `activeChannel`).
+  - `yarn start [username]`: sin username arranca todos los canales listos; con username primero corre los logins de ese canal (lo único que todavía usa `activeChannel.ts`, junto con los scripts). A9 lo reemplaza por `yarn channel:add` y saca el argumento.
+  - Apagado: `SIGTERM`/`SIGINT` (una vez) frenan el supervisor, cierran el WS del overlay (`stopBotEventsServer`) y el servidor HTTP (`startObsViewsServer` devuelve el server), y después la base.
+  - Pendiente: el WS del overlay sigue siendo uno solo, así que con varios canales recibe los eventos de todos (A10). Dos refresh simultáneos de la misma cuenta pueden pedir tokens dos veces.
 
 ## Decisiones tomadas
 
@@ -68,7 +74,7 @@ Cada paso es un PR chico, con los tests en verde y el README actualizado. Antes 
 | ~~A5~~ | `ChannelContext` (**hecho**) | Broadcaster, bot y estado online del canal. Reemplaza `Stream.shared`, la caché de cuentas y el uso de `getBroadcasterUsername` en el core. |
 | ~~A6~~ | Repos con interfaz (**hecho**) | Las funciones de `src/db/*` se agrupan en repos que se inyectan (todavía con sqlite3). La conexión se abre al arrancar, no al importar `src/db/index.ts`. |
 | ~~A7~~ | Runtime por canal (**hecho**) | Un `ChannelRuntime` por canal (EventSub del broadcaster con su deduplicación y reintentos, timers, expiración de listas, conversación de IA) y un `ChatConnection` por bot que entra a N canales. |
-| A8 | `BotSupervisor` | Arranca todos los canales habilitados; `yarn start` deja de recibir un username. Apagado limpio con `SIGTERM`. |
+| ~~A8~~ | `BotSupervisor` (**hecho**) | Arranca todos los canales habilitados; `yarn start` deja de recibir un username. Apagado limpio con `SIGTERM`. |
 | A9 | Alta de canales | `yarn channel:add <broadcaster> [bot]` con el login actual parametrizado por canal (`auth.ts` y `tokensdb.ts` reciben el broadcaster y se borra [src/config/activeChannel.ts](../src/config/activeChannel.ts)). Si el bot es el mismo broadcaster, se piden los scopes combinados. |
 | A10 | WS de eventos multicanal | Lo descrito en "Decisiones tomadas". Al HTML solo le cambia la URL; el resto del overlay se revisa en B5. |
 

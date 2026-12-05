@@ -14,6 +14,8 @@ const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
 
 let activeSocket: WebSocket | null = null;
 let retryCount = 0;
+let server: WebSocketServer | undefined;
+let retryTimeout: ReturnType<typeof setTimeout> | undefined;
 
 type CommandExecutedEvent = {
   command: string | null;
@@ -76,6 +78,7 @@ export function startBotEventsServer() {
   try {
     const { botEventsPassword, botEventsPort } = getAppConfig().overlay;
     const wss = new WebSocketServer({ port: botEventsPort ?? 0 });
+    server = wss;
     logger.info(`WebSocket server started on port ${botEventsPort ?? ''}`);
 
     wss.on('connection', (ws) => {
@@ -114,12 +117,24 @@ export function startBotEventsServer() {
     if (retryCount < MAX_RETRIES) {
       retryCount++;
       logger.info(`Retrying to start WebSocket server... Attempt ${retryCount}/${MAX_RETRIES}`);
-      setTimeout(startBotEventsServer, RETRIES_TIME);
+      retryTimeout = setTimeout(startBotEventsServer, RETRIES_TIME);
     } else {
       logger.error('Max retries reached. WebSocket server failed to start.');
     }
   }
 }
+
+/** Closes the overlay WebSocket server and its connections, and cancels a pending restart. */
+export const stopBotEventsServer = async (): Promise<void> => {
+  if (retryTimeout) clearTimeout(retryTimeout);
+  retryTimeout = undefined;
+  activeSocket = null;
+  const wss = server;
+  server = undefined;
+  if (!wss) return;
+  wss.clients.forEach((client) => client.terminate());
+  await new Promise<void>((resolve) => { wss.close(() => resolve()); });
+};
 
 const webSocketErrorHandler = <T extends Array<unknown>>(callback: (...args: T) => Promise<void>) => async (...args: T): Promise<void> => {
   try {

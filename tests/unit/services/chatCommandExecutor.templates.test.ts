@@ -5,10 +5,7 @@ vi.mock('crypto', async (importOriginal) => {
   const actual = await importOriginal<typeof import('crypto')>();
   return { ...actual, default: actual, randomInt };
 });
-vi.mock('../../../src/services/twitch/auth', () => ({
-  getBotTokens: vi.fn(),
-  getBroadcastTokens: vi.fn(),
-}));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 import {
   renderChatCommandTemplate as render,

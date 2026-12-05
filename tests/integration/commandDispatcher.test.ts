@@ -10,8 +10,9 @@ import { UserRole } from '../../src/actions/userRoles';
 const botEvents = vi.hoisted(() => ({ sendEventCommandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 vi.mock('../../src/services/botEvents', () => botEvents);
 vi.mock('../../src/services/twitch/auth', () => ({
-  getBotTokens: vi.fn(async () => ({ access_token: 'bot-token', refresh_token: 'r' })),
-  getBroadcastTokens: vi.fn(async () => ({ access_token: 'user-token', refresh_token: 'r' })),
+  getAccountTokens: vi.fn(async (_repos: unknown, account: { twitchId: string }) => (
+    account.twitchId === '2002' ? { access_token: 'bot-token', refresh_token: 'r' } : { access_token: 'user-token', refresh_token: 'r' }
+  )),
 }));
 
 const network = useMockNetwork();

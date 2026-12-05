@@ -67,4 +67,12 @@ describe('OBS views server', () => {
     startObsViewsServer();
     expect(logger.error).toHaveBeenCalledWith('Error starting obs views server');
   });
+
+  it('returns the server so it can be closed, or nothing when it could not start', async () => {
+    const { default: startObsViewsServer } = await import('../../../src/services/obsViewsServer');
+    expect(startObsViewsServer()).toBe(servers[0]);
+    vi.mocked(http.createServer).mockImplementationOnce(() => { throw new Error('no sockets'); });
+    expect(startObsViewsServer()).toBeUndefined();
+  });
 });
+

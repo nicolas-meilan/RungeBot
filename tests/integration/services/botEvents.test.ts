@@ -226,4 +226,25 @@ describe('bot events server', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(servers.list).toHaveLength(1);
   });
+
+  it('closes the server and its connections when stopped, and forgets the overlay', async () => {
+    await loadModule();
+    const { client } = await connect('overlay-secret');
+    const closed = new Promise((resolve) => client.once('close', resolve));
+    await botEvents.stopBotEventsServer();
+    await closed;
+    await botEvents.sendEventCommandExecuted(commandEvent());
+    expect(logger.info).toHaveBeenCalledWith('No active WebSocket connection. Command event not sent.');
+    await expect(botEvents.stopBotEventsServer()).resolves.toBeUndefined();
+  });
+
+  it('cancels a pending restart when stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    servers.failures = 1;
+    await loadModule();
+    await botEvents.stopBotEventsServer();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(servers.list).toHaveLength(0);
+  });
 });
+

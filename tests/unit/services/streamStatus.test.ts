@@ -5,7 +5,7 @@ import { createTestChannel } from '../../helpers/app';
 import logger from '../../../src/utils/logger';
 import type { ChannelContext } from '../../../src/domain/channel';
 
-const auth = vi.hoisted(() => ({ getBroadcastTokens: vi.fn(), getBotTokens: vi.fn() }));
+const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
 vi.mock('../../../src/services/twitch/auth', () => auth);
 
 const network = useMockNetwork();
@@ -24,8 +24,7 @@ const streams = (data: unknown[], status = 200) => network.use(http.get('https:/
 beforeEach(async () => {
   vi.resetModules();
   requests.splice(0);
-  auth.getBroadcastTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
-  auth.getBotTokens.mockReset().mockResolvedValue({ access_token: 'bot', refresh_token: 'r' });
+  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
   vi.mocked(logger.error).mockClear();
   streamStatus = await import('../../../src/services/twitch/streamStatus');
   channel = createTestChannel();
@@ -36,7 +35,7 @@ describe('fetchStreamOnline', () => {
     streams([{ started_at: '2026-01-01T00:00:00Z' }]);
     await expect(streamStatus.fetchStreamOnline(channel)).resolves.toBe(true);
     expect(channel.stream.isOnline).toBe(true);
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos, { avoidLogin: true });
+    expect(auth.getAccountTokens).toHaveBeenCalledWith(channel.repos, channel.broadcaster);
     expect(requests).toEqual([{
       url: 'https://api.twitch.tv/helix/streams?user_id=1001',
       headers: { clientId: 'test-client-id', authorization: 'Bearer user-token' },
@@ -57,7 +56,7 @@ describe('fetchStreamOnline', () => {
   });
 
   it('skips the check without broadcaster tokens', async () => {
-    auth.getBroadcastTokens.mockResolvedValue(undefined);
+    auth.getAccountTokens.mockResolvedValue(undefined);
     await expect(streamStatus.fetchStreamOnline(channel)).resolves.toBeUndefined();
     expect(requests).toEqual([]);
   });
@@ -70,14 +69,12 @@ describe('fetchStreamOnline', () => {
 });
 
 describe('initializeStreamStatus', () => {
-  it('loads both sessions and the stream state, swallowing errors', async () => {
+  it('loads the stream state, swallowing errors', async () => {
     streams([{ started_at: 'x' }]);
     await streamStatus.initializeStreamStatus(channel);
-    expect(auth.getBroadcastTokens).toHaveBeenCalledWith(channel.repos);
-    expect(auth.getBotTokens).toHaveBeenCalledWith(channel.repos);
     expect(channel.stream.isOnline).toBe(true);
 
-    auth.getBotTokens.mockRejectedValue(new Error('login failed'));
+    auth.getAccountTokens.mockRejectedValue(new Error('refresh failed'));
     await expect(streamStatus.initializeStreamStatus(channel)).resolves.toBeUndefined();
   });
 });

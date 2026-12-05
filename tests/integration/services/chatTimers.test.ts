@@ -5,7 +5,7 @@ import { createFakeChat, FakeChat } from '../../helpers/chat';
 import logger from '../../../src/utils/logger';
 
 vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
-vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 type ChatTimerScheduler = import('../../../src/services/chatTimers').ChatTimerScheduler;
 type ChatTimersDb = import('../../../src/db/repositories').Repositories['chatTimers'];

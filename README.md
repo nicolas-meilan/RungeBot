@@ -88,11 +88,11 @@ cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 # 3. Load the default commands, events, timers, and lists for your channel
 yarn import <your_channel> data/seed.json
 
-# 4. Start the bot
+# 4. Start the bot (the first time, with your channel so it can log in)
 yarn start <your_channel>
 ```
 
-`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, with or without `@`. On the first run, a browser opens to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)).
+`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, with or without `@`. On the first run, a browser opens to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` without a username starts every channel that already logged in.
 
 Then type `!commands` in the channel's chat to check that the bot answers.
 
@@ -111,7 +111,7 @@ All variables live in `.env` (template: [`.env.example`](.env.example)). Never c
 
 The bot reads and validates them once, when it starts ([src/config/appConfig.ts](src/config/appConfig.ts)). An empty value counts as not set. If a required variable is missing or a value is invalid (for example a port or a number that is not one), the bot does not start and lists every variable to fix, without printing their values.
 
-The broadcaster is **not** configured here: it is passed on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
+The broadcaster is **not** configured here: a channel logs in by passing its username on the command line (`yarn start <username>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
 
 #### Twitch and authentication
 
@@ -158,12 +158,14 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 At startup the bot:
 
 1. Creates any missing database tables in `database.db` and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Authenticates **two accounts**, each with its own token:
+2. When you pass a username, authenticates **two accounts** for that channel, each with its own token:
    - The **broadcaster account** (the username you passed), which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
    - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel when it logs in, and it must be a different Twitch account than the broadcaster.
-3. Connects to the chat, subscribes to Twitch events, starts the timers, and starts the overlay server.
+3. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Then it starts the overlay server.
 
-When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the broadcaster account, then the bot account. Tokens are stored encrypted and refreshed automatically, so this only happens once. Use `yarn deleteUserTokens <username>` to force a new login.
+If no channel is ready, the bot stops and asks you to log one in. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
+
+When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in with the account it asks for**: first the broadcaster account, then the bot account. Tokens are stored encrypted and refreshed automatically, so this only happens once. If a refresh token expires while the bot runs, that channel loses access until you run `yarn start <username>` again. Use `yarn deleteUserTokens <username>` to force a new login.
 
 > The bot does not load any custom command on its own. Run `yarn import <username> data/seed.json` once (or import your own file) before the first start; otherwise only the [built-in commands](#built-in-commands) exist.
 
@@ -171,8 +173,8 @@ When a token is missing, the bot opens (or prints) a Twitch login URL. **Log in 
 
 | Script | Purpose |
 | --- | --- |
-| `yarn start <username>` | Build and start the bot for the given channel. |
-| `yarn dev <username>` | Start in development mode, restarting automatically when the source changes. |
+| `yarn start [username]` | Build and start every ready channel. With a username, that channel logs in first when its tokens are missing. |
+| `yarn dev [username]` | Start in development mode, restarting automatically when the source changes. |
 | `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js <username>`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
@@ -1047,12 +1049,11 @@ obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
 src/
-  start.ts                      Entry point: configuration, database, permissions, login, then startApplication()
+  start.ts                      Entry point: configuration, database, permissions, optional login, startApplication(), and shutdown on SIGTERM/SIGINT
   index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
   config/                       Deploy configuration from .env, validated once (appConfig.ts), and the broadcaster whose login runs (activeChannel.ts)
   domain/                       Core types without transport: chat, Twitch events, and the channel context
-  bot.ts                        Connects the bot to the chat and starts the channel runtime
-  runtime/                      Channel runtime: message handling, timers, list expiration, EventSub, and AI state of one channel
+  runtime/                      Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
   commandDispatcher.ts          Runs built-in and stored commands
   actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
   configuration/                Built-in command names and descriptions, event names, template variables

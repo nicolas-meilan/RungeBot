@@ -1,13 +1,13 @@
 import axios from 'axios';
 import logger from '../../utils/logger';
 import { BASE_URL } from '../../configuration/constants';
-import { getBroadcastTokens, getBotTokens } from './auth';
+import { getAccountTokens } from './auth';
 import { getAppConfig } from '../../config/appConfig';
 import { ChannelContext } from '../../domain/channel';
 
 /** Asks Twitch whether the channel is live and stores the answer in channel.stream. Returns undefined without broadcaster tokens. */
 export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolean | undefined> => {
-  const tokens = await getBroadcastTokens(channel.repos, { avoidLogin: true });
+  const tokens = await getAccountTokens(channel.repos, channel.broadcaster);
 
   if (!tokens) return undefined;
 
@@ -32,11 +32,9 @@ export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolea
   }
 };
 
-/** Loads both sessions and the stream state at startup. Errors are ignored: the stream stays offline. */
+/** Loads the stream state at startup. Errors are ignored: the stream stays offline until stream.online arrives. */
 export const initializeStreamStatus = async (channel: ChannelContext): Promise<void> => {
   try {
-    await getBroadcastTokens(channel.repos);
-    await getBotTokens(channel.repos);
     await fetchStreamOnline(channel);
   } catch {/* empty */}
 };

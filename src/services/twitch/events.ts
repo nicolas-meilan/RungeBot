@@ -2,7 +2,7 @@ import WebSocket from 'ws';
 import axios from 'axios';
 
 import logger from '../../utils/logger';
-import { getBroadcastTokens } from './auth';
+import { getAccountTokens } from './auth';
 import { BASE_URL } from '../../configuration/constants';
 import executeTwitchEvent from '../../actions/eventActions';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '../../configuration/chatEvents';
@@ -185,7 +185,7 @@ export class EventSubConnection {
   private async connect(): Promise<void> {
     const { channel } = this;
     try {
-      const token = await getBroadcastTokens(channel.repos, { avoidLogin: true });
+      const token = await getAccountTokens(channel.repos, channel.broadcaster);
       if (!token || this.stopped) return;
 
       await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);

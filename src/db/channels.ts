@@ -4,6 +4,19 @@ import type { Database } from './database';
 
 type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
 
+/** A channel the bot can run: its broadcaster and its bot, both with stored tokens. */
+export interface ReadyChannel {
+  broadcaster: TwitchUser;
+  bot: TwitchUser;
+}
+
+const toTwitchUser = (row: UserRow): TwitchUser => ({
+  id: row.id,
+  twitchId: row.twitch_id,
+  username: row.username,
+  twitchUsername: row.twitch_username,
+});
+
 const OVERLAY_TOKEN_BYTES = 32;
 
 /** Random secret that identifies a channel's overlay connection. It cannot be guessed from the channel. */
@@ -15,10 +28,11 @@ export interface ChannelRepository {
   ensureBot: (userId: number) => Promise<number>;
   assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
   getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
+  getReadyChannels: () => Promise<ReadyChannel[]>;
 }
 
 export const createChannelRepository = (db: Database, { users }: { users: UserRepository }): ChannelRepository => {
-  const { run, get } = db;
+  const { run, get, all } = db;
 
   /** Creates the channel row of a broadcaster, without a bot, when it does not exist yet. */
   const ensureChannelSettings = async (broadcasterUserId: number): Promise<void> => {
@@ -53,12 +67,35 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       JOIN "user" AS bot_users ON bot_users.id = bot.user_id
       WHERE settings.user_id = ?
     `, [broadcaster.id]);
-    return row && {
-      id: row.id,
-      twitchId: row.twitch_id,
-      username: row.username,
-      twitchUsername: row.twitch_username,
-    };
+    return row && toTwitchUser(row);
+  };
+
+  /**
+   * Every channel with a bot assigned whose broadcaster and bot both have stored tokens, by
+   * broadcaster login. These are the channels the supervisor starts.
+   */
+  const getReadyChannels = async (): Promise<ReadyChannel[]> => {
+    const rows = await all<{
+      b_id: number; b_twitch_id: string; b_username: string; b_twitch_username: string;
+      bot_id: number; bot_twitch_id: string; bot_username: string; bot_twitch_username: string;
+    }>(`
+      SELECT
+        broadcaster.id AS b_id, broadcaster.twitch_id AS b_twitch_id,
+        broadcaster.username AS b_username, broadcaster.twitch_username AS b_twitch_username,
+        bot_users.id AS bot_id, bot_users.twitch_id AS bot_twitch_id,
+        bot_users.username AS bot_username, bot_users.twitch_username AS bot_twitch_username
+      FROM chat_channel_settings AS settings
+      JOIN "user" AS broadcaster ON broadcaster.id = settings.user_id
+      JOIN bot ON bot.id = settings.bot_id
+      JOIN "user" AS bot_users ON bot_users.id = bot.user_id
+      WHERE EXISTS (SELECT 1 FROM oauth_tokens WHERE oauth_tokens.user_id = broadcaster.id)
+        AND EXISTS (SELECT 1 FROM oauth_tokens WHERE oauth_tokens.user_id = bot_users.id)
+      ORDER BY broadcaster.twitch_username
+    `);
+    return rows.map((row) => ({
+      broadcaster: toTwitchUser({ id: row.b_id, twitch_id: row.b_twitch_id, username: row.b_username, twitch_username: row.b_twitch_username }),
+      bot: toTwitchUser({ id: row.bot_id, twitch_id: row.bot_twitch_id, username: row.bot_username, twitch_username: row.bot_twitch_username }),
+    }));
   };
 
   return {
@@ -66,5 +103,6 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     ensureBot,
     assignBotToChannel,
     getChannelBot,
+    getReadyChannels,
   };
 };

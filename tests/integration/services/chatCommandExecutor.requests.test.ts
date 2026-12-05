@@ -5,8 +5,9 @@ import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBoo
 import { useMockNetwork } from '../../helpers/network';
 
 vi.mock('../../../src/services/twitch/auth', () => ({
-  getBotTokens: vi.fn(async () => ({ access_token: 'bot-token', refresh_token: 'bot-refresh' })),
-  getBroadcastTokens: vi.fn(async () => ({ access_token: 'user-token', refresh_token: 'user-refresh' })),
+  getAccountTokens: vi.fn(async (_repos: unknown, account: { twitchId: string }) => (
+    account.twitchId === '2002' ? { access_token: 'bot-token', refresh_token: 'bot-refresh' } : { access_token: 'user-token', refresh_token: 'user-refresh' }
+  )),
 }));
 
 const network = useMockNetwork();

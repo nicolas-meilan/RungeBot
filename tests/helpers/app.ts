@@ -21,7 +21,7 @@ const REPOSITORY_NAMES = {
 // Only the repositories throw, so matchers can still inspect and compare the object.
 const missingRepos = new Proxy({} as Repositories, {
   get: (_target, property) => {
-    if (typeof property === 'string' && property in REPOSITORY_NAMES) {
+    if (typeof property === 'string' && Object.hasOwn(REPOSITORY_NAMES, property)) {
       throw new Error(`The test channel has no repositories (repos.${property}): boot the app or pass repos.`);
     }
     return undefined;

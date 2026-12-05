@@ -27,6 +27,10 @@ export interface TokenRepository {
   loadTokens: (account: string) => Promise<StoredTokens | undefined>;
   saveTokens: (account: string, tokens: Tokens, identity?: TwitchIdentity) => Promise<void>;
   deleteTokens: (account: string) => Promise<void>;
+  /** Tokens of a stored account, by Twitch ID. Used while the bot runs, for every channel. */
+  loadAccountTokens: (twitchId: string) => Promise<Tokens | undefined>;
+  /** Replaces the tokens of the account the identity belongs to, updating its login if it changed. */
+  saveAccountTokens: (identity: TwitchIdentity, tokens: Tokens) => Promise<void>;
 }
 
 export const createTokenRepository = (db: Database, { users, channels }: { users: UserRepository; channels: ChannelRepository }): TokenRepository => {
@@ -103,9 +107,21 @@ export const createTokenRepository = (db: Database, { users, channels }: { users
     }
   };
 
+  const loadAccountTokens = async (twitchId: string): Promise<Tokens | undefined> => {
+    const user = await users.getUserByTwitchId(twitchId);
+    return user && loadUserTokens(user.id);
+  };
+
+  const saveAccountTokens = async (identity: TwitchIdentity, tokens: Tokens): Promise<void> => {
+    const user = await users.ensureUser(identity.user_id, identity.login);
+    await saveUserTokens(user.id, tokens);
+  };
+
   return {
     loadTokens,
     saveTokens,
     deleteTokens,
+    loadAccountTokens,
+    saveAccountTokens,
   };
 };

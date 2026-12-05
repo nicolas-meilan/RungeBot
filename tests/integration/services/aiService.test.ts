@@ -8,7 +8,7 @@ import { UserRole } from '../../../src/actions/userRoles';
 import logger from '../../../src/utils/logger';
 
 vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
-vi.mock('../../../src/services/twitch/auth', () => ({ getBotTokens: vi.fn(), getBroadcastTokens: vi.fn() }));
+vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
 const MODELS_URL = 'https://ai.test/api/v1/models';

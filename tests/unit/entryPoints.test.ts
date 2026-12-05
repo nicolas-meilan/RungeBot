@@ -1,49 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '../../src/utils/logger';
-import { createTestChannel } from '../helpers/app';
 import type { Repositories } from '../../src/db/repositories';
-
-const calls = vi.hoisted(() => [] as string[]);
-
-const chatClient = vi.hoisted(() => ({ say: () => undefined }));
-const wiring = vi.hoisted(() => ({
-  connections: [] as { args: unknown[]; joined: [string, unknown][] }[],
-  runtimes: [] as { args: unknown[]; handleMessage: () => undefined }[],
-  connect: vi.fn(async () => undefined),
-  start: vi.fn(async () => undefined),
-}));
-vi.mock('../../src/services/twitch/chatConnection', () => ({
-  ChatConnection: class {
-    chat = chatClient;
-
-    joined: [string, unknown][] = [];
-
-    constructor(...args: unknown[]) {
-      wiring.connections.push({ args, joined: this.joined });
-    }
-
-    join(name: string, handler: unknown) { this.joined.push([name, handler]); }
-
-    async connect() {
-      calls.push('chat');
-      await wiring.connect();
-    }
-  },
-}));
-vi.mock('../../src/runtime/channelRuntime', () => ({
-  ChannelRuntime: class {
-    handleMessage = () => undefined;
-
-    constructor(...args: unknown[]) {
-      wiring.runtimes.push({ args, handleMessage: this.handleMessage });
-    }
-
-    async start() {
-      calls.push('runtime');
-      await wiring.start();
-    }
-  },
-}));
 
 const app = vi.hoisted(() => ({
   initializeChatCommandRuntime: vi.fn(),
@@ -51,12 +8,15 @@ const app = vi.hoisted(() => ({
   initializeDatabase: vi.fn(),
   initializeBroadcastSession: vi.fn(),
   initializeBotSession: vi.fn(),
-  streamInitialize: vi.fn(),
+  loadSupervisor: vi.fn(),
+  supervisorStart: vi.fn(),
+  supervisorStop: vi.fn(),
   startObsViewsServer: vi.fn(),
   startBotEventsServer: vi.fn(),
-  startBot: vi.fn(),
+  stopBotEventsServer: vi.fn(),
+  closeObsViewsServer: vi.fn(),
   startApplication: vi.fn(),
-  loadChannelContext: vi.fn(),
+  stopApplication: vi.fn(),
   openDatabase: vi.fn(),
   closeDatabase: vi.fn(),
   createRepositories: vi.fn(),
@@ -68,94 +28,94 @@ const repos = {
     initializeChatCommandPermissions: app.initializeChatCommandPermissions,
   },
 } as unknown as Repositories;
-const channel = createTestChannel({ repos });
 const db = { close: app.closeDatabase };
 
 beforeEach(() => {
   vi.resetModules();
-  calls.splice(0);
-  wiring.connections.splice(0);
-  wiring.runtimes.splice(0);
-  for (const mock of [wiring.connect, wiring.start, ...Object.values(app)]) {
-    mock.mockReset();
-  }
+  for (const mock of Object.values(app)) mock.mockReset();
+  vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
 });
 
-describe('bot', () => {
-  it("connects the bot to the channel's chat, then starts the channel runtime", async () => {
-    const startBot = (await import('../../src/bot')).default;
-    const running = await startBot(channel);
-    expect(calls).toEqual(['chat', 'runtime']);
-    expect(wiring.connections).toHaveLength(1);
-    expect(wiring.connections[0].args).toEqual(['botty', repos]);
-    expect(wiring.runtimes).toHaveLength(1);
-    expect(wiring.runtimes[0].args).toEqual([channel, chatClient]);
-    expect(wiring.connections[0].joined).toEqual([['streamer', wiring.runtimes[0].handleMessage]]);
-    expect(running.runtime).toBeDefined();
-    expect(running.connection.chat).toBe(chatClient);
-  });
-
-  it('does not start the runtime when the chat connection fails', async () => {
-    wiring.connect.mockRejectedValue(new Error('no chat'));
-    const startBot = (await import('../../src/bot')).default;
-    await expect(startBot(channel)).rejects.toThrow('no chat');
-    expect(wiring.start).not.toHaveBeenCalled();
-  });
-});
-
 describe('index', () => {
+  const supervisor = { channelNames: ['streamer', 'other'], start: app.supervisorStart, stop: app.supervisorStop };
+  const obsViewsServer = {
+    get listening() { return true; },
+    close: (callback: () => void) => { app.closeObsViewsServer(); callback(); },
+  };
+
   beforeEach(() => {
-    vi.doMock('../../src/bot', () => ({ default: app.startBot }));
+    vi.doMock('../../src/runtime/botSupervisor', () => ({ BotSupervisor: { load: app.loadSupervisor } }));
     vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
-    vi.doMock('../../src/services/botEvents', () => ({ startBotEventsServer: app.startBotEventsServer }));
-    vi.doMock('../../src/services/twitch/streamStatus', () => ({ initializeStreamStatus: app.streamInitialize }));
+    vi.doMock('../../src/services/botEvents', () => ({
+      startBotEventsServer: app.startBotEventsServer,
+      stopBotEventsServer: app.stopBotEventsServer,
+    }));
+    app.loadSupervisor.mockResolvedValue(supervisor);
+    app.supervisorStart.mockResolvedValue(undefined);
+    app.startObsViewsServer.mockReturnValue(obsViewsServer);
   });
 
   afterEach(() => {
-    vi.doUnmock('../../src/bot');
+    vi.doUnmock('../../src/runtime/botSupervisor');
     vi.doUnmock('../../src/services/obsViewsServer');
     vi.doUnmock('../../src/services/botEvents');
-    vi.doUnmock('../../src/services/twitch/streamStatus');
     process.exitCode = undefined;
   });
 
   it('starts nothing when it is imported', async () => {
     await import('../../src/index');
     expect(app.initializeChatCommandRuntime).not.toHaveBeenCalled();
-    expect(app.startBot).not.toHaveBeenCalled();
+    expect(app.loadSupervisor).not.toHaveBeenCalled();
   });
 
-  it('starts the runtime, the stream state, the bot, the overlay events server, and the OBS views', async () => {
-    app.startBot.mockResolvedValue(undefined);
+  it('starts the command runtime, every ready channel, the overlay events server, and the OBS views', async () => {
     const { startApplication } = await import('../../src/index');
-    await startApplication(channel);
-    expect(app.streamInitialize).toHaveBeenCalledWith(channel);
-    expect(app.startBot).toHaveBeenCalledWith(channel);
+    const application = await startApplication(repos);
+    expect(application.channels).toEqual(['streamer', 'other']);
+    expect(app.loadSupervisor).toHaveBeenCalledWith(repos);
+    expect(app.supervisorStart).toHaveBeenCalledOnce();
     expect(app.startBotEventsServer).toHaveBeenCalledOnce();
-    expect(app.startObsViewsServer).toHaveBeenCalled();
+    expect(app.startObsViewsServer).toHaveBeenCalledOnce();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])
-      .toBeLessThan(app.streamInitialize.mock.invocationCallOrder[0]);
-    expect(app.streamInitialize.mock.invocationCallOrder[0]).toBeLessThan(app.startBot.mock.invocationCallOrder[0]);
+      .toBeLessThan(app.loadSupervisor.mock.invocationCallOrder[0]);
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('logs a failing bot without stopping the OBS views', async () => {
-    const error = new Error('chat down');
-    app.startBot.mockRejectedValue(error);
+  it('stops the channels and closes both overlay servers', async () => {
     const { startApplication } = await import('../../src/index');
-    await startApplication(channel);
+    const application = await startApplication(repos);
+    await application.stop();
+    expect(app.supervisorStop).toHaveBeenCalledOnce();
+    expect(app.stopBotEventsServer).toHaveBeenCalledOnce();
+    expect(app.closeObsViewsServer).toHaveBeenCalledOnce();
+  });
+
+  it('stops without an OBS views server when it could not start', async () => {
+    app.startObsViewsServer.mockReturnValue(undefined);
+    const { startApplication } = await import('../../src/index');
+    await expect((await startApplication(repos)).stop()).resolves.toBeUndefined();
+    expect(app.closeObsViewsServer).not.toHaveBeenCalled();
+  });
+
+  it('logs a failing channel startup without stopping the OBS views', async () => {
+    const error = new Error('chat down');
+    app.supervisorStart.mockRejectedValue(error);
+    const { startApplication } = await import('../../src/index');
+    await startApplication(repos);
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Bot startup failed:', error));
     expect(app.startObsViewsServer).toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
-  it('rejects a failing startup and starts nothing else', async () => {
-    const error = new Error('db down');
-    app.initializeChatCommandRuntime.mockRejectedValue(error);
+  it.each([
+    ['the command runtime', () => app.initializeChatCommandRuntime.mockRejectedValue(new Error('db down')), 'db down'],
+    ['there is no ready channel', () => app.loadSupervisor.mockRejectedValue(new Error('No channel is ready')), 'No channel is ready'],
+  ])('rejects and starts nothing else when %s fails', async (_case, fail, message) => {
+    fail();
     const { startApplication } = await import('../../src/index');
-    await expect(startApplication(channel)).rejects.toBe(error);
-    expect(app.startBot).not.toHaveBeenCalled();
+    await expect(startApplication(repos)).rejects.toThrow(message);
+    expect(app.supervisorStart).not.toHaveBeenCalled();
     expect(app.startBotEventsServer).not.toHaveBeenCalled();
     expect(app.startObsViewsServer).not.toHaveBeenCalled();
   });
@@ -163,73 +123,85 @@ describe('index', () => {
 
 describe('start', () => {
   const originalArgv = process.argv;
+  let signalHandlers: Map<string, () => void>;
 
   beforeEach(() => {
     vi.doMock('../../src/db/index', () => ({ openDatabase: app.openDatabase }));
     vi.doMock('../../src/db/schema', () => ({ initializeDatabase: app.initializeDatabase }));
     vi.doMock('../../src/db/repositories', () => ({ createRepositories: app.createRepositories }));
-    app.openDatabase.mockResolvedValue(db);
-    app.createRepositories.mockReturnValue(repos);
     vi.doMock('../../src/services/twitch/auth', () => ({
       initializeBroadcastSession: app.initializeBroadcastSession,
       initializeBotSession: app.initializeBotSession,
     }));
     vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
-    vi.doMock('../../src/services/channelContext', () => ({ loadChannelContext: app.loadChannelContext }));
-    app.loadChannelContext.mockResolvedValue(channel);
+    app.openDatabase.mockResolvedValue(db);
+    app.createRepositories.mockReturnValue(repos);
+    app.startApplication.mockResolvedValue({ channels: ['streamer'], stop: app.stopApplication });
+    signalHandlers = new Map();
+    vi.spyOn(process, 'once').mockImplementation(((signal: string, handler: () => void) => {
+      signalHandlers.set(signal, handler);
+      return process;
+    }) as typeof process.once);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     process.argv = originalArgv;
     process.exitCode = undefined;
+    vi.mocked(process.once).mockRestore();
     vi.doUnmock('../../src/db/index');
     vi.doUnmock('../../src/db/schema');
     vi.doUnmock('../../src/db/repositories');
     vi.doUnmock('../../src/services/twitch/auth');
     vi.doUnmock('../../src/index');
-    vi.doUnmock('../../src/services/channelContext');
   });
 
-  const runStart = async (username?: string) => {
-    process.argv = ['node', 'start.js', ...(username === undefined ? [] : [username])];
+  const runStart = async (...args: string[]) => {
+    process.argv = ['node', 'start.js', ...args];
     await import('../../src/start');
   };
 
-  it('sets the broadcaster from the command line and starts everything in order', async () => {
+  const started = () => vi.waitFor(() => expect(signalHandlers.size).toBe(2));
+
+  it('logs in the channel given on the command line, then starts every ready channel, in order', async () => {
     await runStart('@StreamerX');
-    await vi.waitFor(() => expect(app.startApplication).toHaveBeenCalled());
+    await started();
     expect(app.initializeDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
     expect(app.initializeBroadcastSession).toHaveBeenCalledWith(repos);
     expect(app.initializeBotSession).toHaveBeenCalledWith(repos);
-    expect(app.loadChannelContext).toHaveBeenCalledWith(repos, 'streamerx');
-    expect(app.startApplication).toHaveBeenCalledWith(channel);
+    expect(app.startApplication).toHaveBeenCalledWith(repos);
     expect(app.closeDatabase).not.toHaveBeenCalled();
     const { getBroadcasterUsername } = await import('../../src/config/activeChannel');
     expect(getBroadcasterUsername()).toBe('streamerx');
-    expect(process.env.BROADCAST_USERNAME).toBeUndefined();
+    expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
     const order = [
       app.openDatabase,
       app.initializeDatabase,
       app.initializeChatCommandPermissions,
       app.initializeBroadcastSession,
       app.initializeBotSession,
-      app.loadChannelContext,
       app.startApplication,
     ]
       .map((mock) => mock.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
   });
 
-  it('requires a valid username', async () => {
+  it('starts every ready channel without logging anyone in when no username is given', async () => {
     await runStart();
-    await vi.waitFor(() => expect(console.error).toHaveBeenCalledWith(
-      'Application startup failed:',
-      new Error('Usage: yarn start <twitch-username>. Usernames may include an optional leading @.'),
+    await started();
+    expect(app.initializeBroadcastSession).not.toHaveBeenCalled();
+    expect(app.initializeBotSession).not.toHaveBeenCalled();
+    expect(app.startApplication).toHaveBeenCalledWith(repos);
+  });
+
+  it.each([[['!!!']], [['streamer', 'extra']]])('rejects the arguments %j before opening the database', async (args) => {
+    await runStart(...args);
+    await vi.waitFor(() => expect(process.exitCode).toBe(1));
+    expect(console.error).toHaveBeenCalledWith('Application startup failed:', new Error(
+      'Usage: yarn start [twitch-username]. With a username, its broadcaster and bot log in first when needed. Usernames may include an optional leading @.',
     ));
     expect(app.openDatabase).not.toHaveBeenCalled();
-    expect(process.exitCode).toBe(1);
   });
 
   it('does not start without a valid configuration, and says what to fix', async () => {
@@ -243,11 +215,37 @@ describe('start', () => {
     expect(app.openDatabase).not.toHaveBeenCalled();
   });
 
-  it('stops and closes the database when the broadcaster session cannot start', async () => {
-    app.initializeBroadcastSession.mockRejectedValue(new Error('no login'));
+  it.each([
+    ['the broadcaster session', () => app.initializeBroadcastSession.mockRejectedValue(new Error('no login'))],
+    ['the application', () => app.startApplication.mockRejectedValue(new Error('No channel is ready'))],
+  ])('closes the database and stops when %s cannot start', async (_case, fail) => {
+    fail();
     await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
-    expect(app.startApplication).not.toHaveBeenCalled();
     expect(app.closeDatabase).toHaveBeenCalledOnce();
+    expect(signalHandlers.size).toBe(0);
+  });
+
+  it('stops the application and closes the database once on SIGTERM or SIGINT', async () => {
+    await runStart();
+    await started();
+    signalHandlers.get('SIGTERM')!();
+    signalHandlers.get('SIGINT')!();
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Bot stopped.'));
+    expect(logger.info).toHaveBeenCalledWith('SIGTERM received. Stopping the bot...');
+    expect(app.stopApplication).toHaveBeenCalledOnce();
+    expect(app.closeDatabase).toHaveBeenCalledOnce();
+    expect(app.stopApplication.mock.invocationCallOrder[0]).toBeLessThan(app.closeDatabase.mock.invocationCallOrder[0]);
+  });
+
+  it('still closes the database when stopping fails, and reports it', async () => {
+    const error = new Error('stuck');
+    app.stopApplication.mockRejectedValue(error);
+    await runStart();
+    await started();
+    signalHandlers.get('SIGINT')!();
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Shutdown failed:', error));
+    expect(app.closeDatabase).toHaveBeenCalledOnce();
+    expect(process.exitCode).toBe(1);
   });
 });
