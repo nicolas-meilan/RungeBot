@@ -7,7 +7,6 @@ import { useMockNetwork } from '../../helpers/network';
 import { UserRole } from '../../../src/actions/userRoles';
 import logger from '../../../src/utils/logger';
 
-vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
 vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();

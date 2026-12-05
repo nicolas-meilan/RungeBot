@@ -6,7 +6,6 @@ import {
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
 } from '../configuration/chatEvents';
 import { executeChatEventAction } from '../commandDispatcher';
-import { sendEventCommandExecuted } from '../services/botEvents';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
@@ -151,7 +150,7 @@ const executeTwitchEvent = async (params: {
   }
 
   const eventCommandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+[\s\S]*?)?\s*\)\s*\}$/i.exec(action.trim());
-  await sendEventCommandExecuted({
+  await channel.overlay.commandExecuted({
     command: actionExecuted && eventCommandMatch
       ? `!${eventCommandMatch[1].toLowerCase()}`
       : null,

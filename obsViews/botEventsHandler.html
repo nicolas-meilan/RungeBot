@@ -248,7 +248,6 @@
 
     function connectBotWebSocket() {
       const ws = new WebSocket(WEBSOCKET_URL);
-      ws.onopen = () => ws.send(PASSWORD);
       ws.onmessage = (event) => handleBotMessage(event.data).catch((error) => {
         console.error('Error handling bot event', error);
       });

@@ -4,7 +4,6 @@ import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import logger from '../../../src/utils/logger';
 
-vi.mock('../../../src/services/botEvents', () => ({ sendEventCommandExecuted: vi.fn(async () => undefined) }));
 vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 type ChatTimerScheduler = import('../../../src/services/chatTimers').ChatTimerScheduler;

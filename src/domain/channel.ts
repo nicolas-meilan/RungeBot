@@ -17,6 +17,35 @@ export interface ChannelTimers {
   reload: () => Promise<void>;
 }
 
+/** What ran after a command or an event action: the overlay of the channel receives it. */
+export interface CommandExecutedEvent {
+  command: string | null;
+  source: 'chat' | 'event' | 'command';
+  data: unknown;
+  response: string;
+  endpointResponse?: unknown;
+  endpointError?: unknown;
+  event?: {
+    key: string;
+    sourceType: 'eventsub' | 'powerup';
+    twitchSource: string;
+    action: string;
+    username: string;
+    message: string;
+    messageId?: string;
+  };
+}
+
+/** Sends events to the overlays connected to a channel. Never rejects. */
+export interface ChannelOverlay {
+  commandExecuted: (event: CommandExecutedEvent) => Promise<void>;
+}
+
+/** Gives each channel its overlay, by channel ID. */
+export interface ChannelOverlays {
+  forChannel: (channelId: number) => ChannelOverlay;
+}
+
 /**
  * One channel the bot serves: who owns it, which bot chats in it, whether it is live, and the
  * repositories that read and write its data. The core receives it explicitly instead of reading
@@ -24,6 +53,11 @@ export interface ChannelTimers {
  * (channel.repos.channelSettings.getChannelSettings(channel.broadcaster.twitchId)).
  */
 export interface ChannelContext {
+  /**
+   * The channel's ID in the database: its broadcaster's user ID, not tied to Twitch. Use it to key
+   * anything per channel that is not a Twitch API call.
+   */
+  id: number;
   /** Channel login, lowercase and without the leading '#': the channel passed to ChatPort.say. */
   name: string;
   broadcaster: TwitchAccount;
@@ -33,4 +67,6 @@ export interface ChannelContext {
   repos: Repositories;
   /** Set by the channel runtime when it starts; before that, stored timers wait for it. */
   timers: ChannelTimers;
+  /** The overlays of the channel; without an overlay server, events go nowhere. */
+  overlay: ChannelOverlay;
 }

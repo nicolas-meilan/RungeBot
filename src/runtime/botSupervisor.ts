@@ -1,4 +1,4 @@
-import { ChannelContext } from '../domain/channel';
+import { ChannelContext, ChannelOverlays } from '../domain/channel';
 import type { Repositories } from '../db/repositories';
 import { ChatConnection } from '../services/twitch/chatConnection';
 import { initializeStreamStatus } from '../services/twitch/streamStatus';
@@ -17,9 +17,12 @@ export class BotSupervisor {
 
   private constructor(private readonly channels: ChannelContext[]) {}
 
-  /** Loads the ready channels. Rejects when there is none, since the bot would have nothing to run. */
-  public static async load(repos: Repositories): Promise<BotSupervisor> {
-    const channels = await loadReadyChannelContexts(repos);
+  /**
+   * Loads the ready channels, each with its overlay. Rejects when there is none, since the bot would
+   * have nothing to run.
+   */
+  public static async load(repos: Repositories, overlays?: ChannelOverlays): Promise<BotSupervisor> {
+    const channels = await loadReadyChannelContexts(repos, overlays);
     if (!channels.length) {
       throw new Error('No channel is ready: add one with yarn channel:add <broadcaster> <bot>.');
     }

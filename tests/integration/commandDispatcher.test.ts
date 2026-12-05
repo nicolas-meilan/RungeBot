@@ -7,8 +7,7 @@ import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
 
-const botEvents = vi.hoisted(() => ({ sendEventCommandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
-vi.mock('../../src/services/botEvents', () => botEvents);
+const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 vi.mock('../../src/services/twitch/auth', () => ({
   getAccountTokens: vi.fn(async (_repos: unknown, account: { twitchId: string }) => (
     account.twitchId === '2002' ? { access_token: 'bot-token', refresh_token: 'r' } : { access_token: 'user-token', refresh_token: 'r' }
@@ -28,7 +27,7 @@ beforeEach(async () => {
   ({ chatCommands: commands } = await bootApp());
   dispatcher = await import('../../src/commandDispatcher');
   chat = createFakeChat();
-  channel = createTestChannel();
+  channel = createTestChannel({ overlay });
 });
 
 const send = (message: string, user: ChatUser = CHAT_USERS.viewer) => {
@@ -42,7 +41,7 @@ const addCommand = (
   options: { role?: UserRole; sub?: boolean } = {},
 ) => commands.addChatCommand(OWNER_ID, 'streamer', aliases, { response }, '', options.role, options.sub);
 
-const notifications = () => botEvents.sendEventCommandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
+const notifications = () => overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
 
 describe('parseCommandMessage', () => {
   it('lowercases the command and keeps the rest of the message as the value', () => {
@@ -57,7 +56,7 @@ describe('stored commands', () => {
     await expect(send('hola a todos')).resolves.toEqual([]);
     await expect(send('!unknown')).resolves.toEqual([]);
     expect(chat.say).not.toHaveBeenCalled();
-    expect(botEvents.sendEventCommandExecuted).not.toHaveBeenCalled();
+    expect(overlay.commandExecuted).not.toHaveBeenCalled();
   });
 
   it('answers with the rendered response and notifies the overlay', async () => {
@@ -91,7 +90,7 @@ describe('stored commands', () => {
   it('denies commands above the user role, without notifying the overlay', async () => {
     await addCommand(['modonly'], 'secreto', { role: UserRole.MOD });
     await expect(send('!modonly')).resolves.toEqual(['You are not allowed to do that']);
-    expect(botEvents.sendEventCommandExecuted).not.toHaveBeenCalled();
+    expect(overlay.commandExecuted).not.toHaveBeenCalled();
 
     chat.clear();
     await expect(send('!modonly', CHAT_USERS.mod)).resolves.toEqual(['secreto']);
@@ -246,7 +245,7 @@ describe('endpoint commands', () => {
     network.use(http.get('https://api.example.com/rank/:player', ({ params }) => HttpResponse.json({ tier: `Oro de ${params.player}` })));
     await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="{ENDPOINT_RESPONSE.tier}")', CHAT_USERS.broadcaster);
     chat.clear();
-    botEvents.sendEventCommandExecuted.mockClear();
+    overlay.commandExecuted.mockClear();
 
     await expect(send('!rank runge')).resolves.toEqual(['Oro de runge']);
     expect(notifications()).toEqual([{
@@ -261,7 +260,7 @@ describe('endpoint commands', () => {
   it('reports endpoint errors to the overlay', async () => {
     network.use(http.get('https://api.example.com/rank/:player', () => HttpResponse.json({ message: 'nope' }, { status: 500 })));
     await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="ok" error="Falló: {ENDPOINT_ERROR.status}")', CHAT_USERS.broadcaster);
-    botEvents.sendEventCommandExecuted.mockClear();
+    overlay.commandExecuted.mockClear();
 
     await expect(send('!rank x')).resolves.toEqual(['Falló: 500']);
     expect(notifications()[0]).toMatchObject({ endpointError: { status: 500, data: { message: 'nope' } } });
@@ -269,7 +268,7 @@ describe('endpoint commands', () => {
 
   it('reports the error when a request cannot even start', async () => {
     await send('!addcommand !needs / url=(https://api.example.com/x GET headers={X-Key={MISSING_KEY}} response="ok")', CHAT_USERS.broadcaster);
-    botEvents.sendEventCommandExecuted.mockClear();
+    overlay.commandExecuted.mockClear();
     await expect(send('!needs')).resolves.toEqual(['Could not run the command.']);
     expect(notifications()[0].endpointError).toEqual({ message: expect.stringContaining('Variable {MISSING_KEY} is not set.') });
   });

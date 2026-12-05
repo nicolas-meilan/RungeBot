@@ -142,9 +142,9 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | Variable | Description |
 | --- | --- |
 | `BOT_EVENTS_PORT` | Port of the WebSocket server the bot opens to send events to the overlay. |
-| `BOT_EVENTS_URL` | URL the overlay uses to reach that WebSocket server, e.g. `ws://localhost:<BOT_EVENTS_PORT>`. |
-| `BOT_EVENTS_PASSWORD` | Shared password. The overlay sends it to the bot's WebSocket, and also uses it to connect to obs-websocket, so set the same password in OBS. |
-| `OBS_VIEWS_PORT` | Port of the HTTP server that serves the overlay page (add `http://localhost:<OBS_VIEWS_PORT>/` as a browser source in OBS). |
+| `BOT_EVENTS_URL` | Base URL the overlay uses to reach that WebSocket server, e.g. `ws://localhost:<BOT_EVENTS_PORT>`. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. |
+| `BOT_EVENTS_PASSWORD` | Password of obs-websocket: the overlay uses it to connect to OBS, so set the same password in OBS. |
+| `OBS_VIEWS_PORT` | Port of the HTTP server that serves each channel's overlay page (see [OBS integration](#obs-integration)). |
 | `OBS_VIEWS_WS_URL` | obs-websocket URL, e.g. `ws://localhost:4455`. |
 | `OBS_CLIPS_FONT_NAME` | Font used to show clip information on screen. |
 | `OBS_OFFLINE_SCENE_NAME` | Scene where the start-of-stream countdown is shown (created if it does not exist). |
@@ -163,7 +163,7 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 - The **broadcaster account**, which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
 - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel. It may be the broadcaster's own account, and one bot account may serve several channels.
 
-For each account it opens (or prints) a Twitch login URL. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
+For each account it opens (or prints) a Twitch login URL. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
@@ -184,6 +184,7 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | --- | --- |
 | `yarn start` | Build and start every ready channel. |
 | `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. |
+| `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
 | `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
@@ -802,9 +803,11 @@ Details:
 
 ## OBS integration
 
-The bot serves an overlay page at `http://localhost:<OBS_VIEWS_PORT>/`. Add it to OBS as a **browser source**. The page connects to:
+Each channel has its own overlay page at `http://localhost:<OBS_VIEWS_PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-- The bot, through the WebSocket at `BOT_EVENTS_URL`, to receive events.
+The page connects to:
+
+- The bot, through the WebSocket at `<BOT_EVENTS_URL>/events/<overlay token>`, to receive the events of its channel. Messages only go from the bot to the overlay.
 - OBS, through obs-websocket at `OBS_VIEWS_WS_URL`, to control scenes and sources. Its password must be `BOT_EVENTS_PASSWORD`.
 
 What it does:
@@ -834,7 +837,7 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 }
 ```
 
-`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Only the last overlay that connected receives it. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
 
 ## Export and import
 
@@ -1077,9 +1080,9 @@ src/
     chatListExpiration.ts       Daily check of list items that expired
     aiService/                  AI assistant
     twitch/                     Twitch auth, chat connection, EventSub, stream status
-    obsViewsServer.ts           Serves the overlay page
-    botEvents.ts                WebSocket that sends events to the overlay
-  scripts/                      CLI scripts (channel:add, export, import, variables, chat-text, deleteUserTokens)
+    obsViewsServer.ts           Serves the overlay page of each channel
+    botEvents.ts                WebSocket that sends each channel's events to its overlays
+  scripts/                      CLI scripts (channel:add, overlay:url, export, import, variables, chat-text, deleteUserTokens)
   utils/                        Logger, encryption, chat text, usernames, system helpers
 tests/
   unit/                         Unit tests

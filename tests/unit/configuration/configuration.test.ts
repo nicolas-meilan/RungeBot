@@ -30,11 +30,7 @@ import {
   normalizeUserVariableValue,
 } from '../../../src/configuration/chatCommandVariables';
 import { BASE_AUTH_URL, BASE_URL } from '../../../src/configuration/constants';
-import {
-  BOT_EVENT_COMMAND_EXECUTED,
-  BOT_EVENT_PASSWORD,
-  BOT_EVENT_WRONG_PASSWORD,
-} from '../../../src/configuration/botEvents';
+import { BOT_EVENT_COMMAND_EXECUTED } from '../../../src/configuration/botEvents';
 
 describe('chat events configuration', () => {
   it('normalizes event keys to trimmed lowercase', () => {
@@ -172,7 +168,7 @@ describe('constants', () => {
     expect(BASE_URL).toBe('https://api.twitch.tv');
   });
 
-  it('has distinct overlay event types', () => {
-    expect(new Set([BOT_EVENT_PASSWORD, BOT_EVENT_WRONG_PASSWORD, BOT_EVENT_COMMAND_EXECUTED]).size).toBe(3);
+  it('names the overlay event type', () => {
+    expect(BOT_EVENT_COMMAND_EXECUTED).toBe('COMMAND_EXECUTED');
   });
 });

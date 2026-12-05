@@ -2,9 +2,11 @@ import { vi } from 'vitest';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
 import type { ChannelContext } from '../../src/domain/channel';
 import type { Repositories } from '../../src/db/repositories';
-import { IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
+import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
 
 export const OWNER_ID = '1001';
+/** Database user ID of the seeded broadcaster: the first user, so the channel ID too. */
+export const OWNER_USER_ID = 1;
 export const OWNER_USERNAME = 'streamer';
 export const BOT_ID = '2002';
 export const BOT_USERNAME = 'botty';
@@ -32,12 +34,14 @@ const missingRepos = new Proxy({} as Repositories, {
  * overridden. Its repositories are those of the last boot, unless overridden.
  */
 export const createTestChannel = (overrides: Partial<ChannelContext> = {}): ChannelContext => ({
+  id: OWNER_USER_ID,
   name: OWNER_USERNAME,
   broadcaster: { twitchId: OWNER_ID, twitchUsername: OWNER_USERNAME },
   bot: { twitchId: BOT_ID, twitchUsername: BOT_USERNAME },
   stream: { isOnline: false },
   repos: bootedRepos ?? missingRepos,
   timers: IDLE_CHANNEL_TIMERS,
+  overlay: IDLE_CHANNEL_OVERLAY,
   ...overrides,
 });
 

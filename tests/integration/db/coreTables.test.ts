@@ -179,6 +179,26 @@ describe('account roles', () => {
     await channels.ensureBot(bot.id);
     await expect(channels.getAccountRoles(bot.id)).resolves.toEqual({ broadcaster: false, bot: false });
   });
+
+  it('finds a channel by its overlay token and regenerates the token', async () => {
+    const { users, channels } = getBootedRepos();
+    const owner = await users.ensureUser('1001', 'streamer');
+    const nobody = await users.ensureUser('9', 'nobody');
+    await channels.ensureChannelSettings(owner.id);
+    const token = await channels.getOverlayToken(owner.id);
+    expect(token).toMatch(/^[\w-]{43}$/);
+    await expect(channels.getChannelIdByOverlayToken(token!)).resolves.toBe(owner.id);
+    await expect(channels.getChannelIdByOverlayToken('x'.repeat(43))).resolves.toBeUndefined();
+    await expect(channels.getChannelIdByOverlayToken(`${token}'`)).resolves.toBeUndefined();
+    await expect(channels.getOverlayToken(nobody.id)).resolves.toBeUndefined();
+
+    const regenerated = await channels.regenerateOverlayToken(owner.id);
+    expect(regenerated).toMatch(/^[\w-]{43}$/);
+    expect(regenerated).not.toBe(token);
+    await expect(channels.getOverlayToken(owner.id)).resolves.toBe(regenerated);
+    await expect(channels.getChannelIdByOverlayToken(token!)).resolves.toBeUndefined();
+    await expect(channels.regenerateOverlayToken(nobody.id)).rejects.toThrow('The broadcaster has no channel.');
+  });
 });
 
 describe('user variables', () => {

@@ -4,6 +4,7 @@ import { createRepositories } from '../db/repositories';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { getAppConfig } from '../config/appConfig';
 import { ensureBotLogin, ensureBroadcasterLogin } from '../services/twitch/auth';
+import { getOverlayPageUrl } from '../services/obsViewsServer';
 
 const USAGE = 'Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster\'s own account. Usernames may include an optional leading @.';
 
@@ -26,6 +27,8 @@ const addChannel = async () => {
     const broadcaster = await ensureBroadcasterLogin(repos, broadcasterUsername);
     const bot = await ensureBotLogin(repos, broadcaster, botUsername);
     console.log(`Channel ${broadcaster.twitchUsername} is ready with the bot ${bot.twitchUsername}. Start (or restart) the bot with yarn start.`);
+    const overlayToken = await repos.channels.getOverlayToken(broadcaster.id);
+    if (overlayToken) console.log(`Overlay (OBS browser source, keep it secret): ${getOverlayPageUrl(overlayToken)}`);
   } finally {
     await db.close();
   }

@@ -1,6 +1,6 @@
 import http from 'http';
 import startObsViewsServer from './services/obsViewsServer';
-import { startBotEventsServer, stopBotEventsServer } from './services/botEvents';
+import { BotEventsServer } from './services/botEvents';
 import type { Repositories } from './db/repositories';
 import { BotSupervisor } from './runtime/botSupervisor';
 import logger from './utils/logger';
@@ -26,19 +26,20 @@ const closeServer = (server: http.Server | undefined): Promise<void> => new Prom
  */
 export const startApplication = async (repos: Repositories): Promise<RunningApplication> => {
   await repos.chatCommands.initializeChatCommandRuntime();
-  const supervisor = await BotSupervisor.load(repos);
+  const botEvents = new BotEventsServer(repos.channels);
+  const supervisor = await BotSupervisor.load(repos, botEvents);
   supervisor.start().catch((error: unknown) => {
     logger.error('Bot startup failed:', error);
     process.exitCode = 1;
   });
-  startBotEventsServer();
-  const obsViewsServer = startObsViewsServer();
+  botEvents.start();
+  const obsViewsServer = startObsViewsServer(repos.channels);
 
   return {
     channels: supervisor.channelNames,
     stop: async () => {
       await supervisor.stop();
-      await stopBotEventsServer();
+      await botEvents.stop();
       await closeServer(obsViewsServer);
     },
   };

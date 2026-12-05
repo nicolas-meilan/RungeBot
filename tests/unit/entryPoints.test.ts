@@ -46,8 +46,10 @@ describe('index', () => {
     vi.doMock('../../src/runtime/botSupervisor', () => ({ BotSupervisor: { load: app.loadSupervisor } }));
     vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
     vi.doMock('../../src/services/botEvents', () => ({
-      startBotEventsServer: app.startBotEventsServer,
-      stopBotEventsServer: app.stopBotEventsServer,
+      BotEventsServer: class {
+        public readonly start = app.startBotEventsServer;
+        public readonly stop = app.stopBotEventsServer;
+      },
     }));
     app.loadSupervisor.mockResolvedValue(supervisor);
     app.supervisorStart.mockResolvedValue(undefined);
@@ -71,7 +73,7 @@ describe('index', () => {
     const { startApplication } = await import('../../src/index');
     const application = await startApplication(repos);
     expect(application.channels).toEqual(['streamer', 'other']);
-    expect(app.loadSupervisor).toHaveBeenCalledWith(repos);
+    expect(app.loadSupervisor).toHaveBeenCalledWith(repos, expect.objectContaining({ start: app.startBotEventsServer }));
     expect(app.supervisorStart).toHaveBeenCalledOnce();
     expect(app.startBotEventsServer).toHaveBeenCalledOnce();
     expect(app.startObsViewsServer).toHaveBeenCalledOnce();

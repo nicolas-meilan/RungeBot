@@ -30,7 +30,6 @@ import {
   renderChatCommandTemplate,
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
-import { sendEventCommandExecuted } from './services/botEvents';
 import {
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT,
@@ -295,7 +294,7 @@ const createTemplateCommandResolver = (
     if (!eventMetadata) return;
     const text = String(response ?? '');
     await notifyCommandExecuted(
-      { command: normalizedAlias, value: argumentsText, user },
+      { channel, command: normalizedAlias, value: argumentsText, user },
       text ? [text] : [],
       eventMetadata,
       'command',
@@ -484,7 +483,7 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
 };
 
 const notifyCommandExecuted = async (
-  { command, value, user }: Pick<ExecuteCommandParams, 'command' | 'value' | 'user'>,
+  { channel, command, value, user }: Pick<ExecuteCommandParams, 'channel' | 'command' | 'value' | 'user'>,
   responses: string[],
   executionMetadata: CommandExecutionMetadata,
   source: 'chat' | 'command' = 'chat',
@@ -496,7 +495,7 @@ const notifyCommandExecuted = async (
   } catch {
     // Non-JSON command input is represented as request parameters or raw input below.
   }
-  await sendEventCommandExecuted({
+  await channel.overlay.commandExecuted({
     command: `!${command.replace(/^!/, '').toLowerCase()}`,
     source,
     data: inputData ?? executionMetadata.commandArguments ?? executionMetadata.parameters ?? {

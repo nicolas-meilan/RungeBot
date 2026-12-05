@@ -22,6 +22,9 @@ const OVERLAY_TOKEN_BYTES = 32;
 /** Random secret that identifies a channel's overlay connection. It cannot be guessed from the channel. */
 export const createOverlayToken = (): string => crypto.randomBytes(OVERLAY_TOKEN_BYTES).toString('base64url');
 
+/** Whether a value has the shape of an overlay token, before looking it up. */
+export const isOverlayToken = (value: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(value);
+
 /** Channel rows and the bot assigned to each channel. */
 export interface ChannelRepository {
   ensureChannelSettings: (broadcasterUserId: number) => Promise<void>;
@@ -31,6 +34,12 @@ export interface ChannelRepository {
   getReadyChannels: () => Promise<ReadyChannel[]>;
   /** Whether a user owns a channel and whether it is the bot of any channel. */
   getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;
+  /** The channel (its broadcaster's user ID) whose overlay uses this token. */
+  getChannelIdByOverlayToken: (token: string) => Promise<number | undefined>;
+  /** The overlay token of a channel, by its broadcaster's user ID. */
+  getOverlayToken: (broadcasterUserId: number) => Promise<string | undefined>;
+  /** Replaces the overlay token of a broadcaster's channel and returns the new one. */
+  regenerateOverlayToken: (broadcasterUserId: number) => Promise<string>;
 }
 
 export const createChannelRepository = (db: Database, { users }: { users: UserRepository }): ChannelRepository => {
@@ -111,6 +120,27 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     return { broadcaster: !!row?.broadcaster, bot: !!row?.bot };
   };
 
+  const getChannelIdByOverlayToken = async (token: string): Promise<number | undefined> => {
+    if (!isOverlayToken(token)) return undefined;
+    const row = await get<{ user_id: number }>('SELECT user_id FROM chat_channel_settings WHERE overlay_token = ?', [token]);
+    return row?.user_id;
+  };
+
+  const getOverlayToken = async (broadcasterUserId: number): Promise<string | undefined> => {
+    const row = await get<{ overlay_token: string }>(
+      'SELECT overlay_token FROM chat_channel_settings WHERE user_id = ?',
+      [broadcasterUserId],
+    );
+    return row?.overlay_token;
+  };
+
+  const regenerateOverlayToken = async (broadcasterUserId: number): Promise<string> => {
+    const token = createOverlayToken();
+    const result = await run('UPDATE chat_channel_settings SET overlay_token = ? WHERE user_id = ?', [token, broadcasterUserId]);
+    if (!result.changes) throw new Error('The broadcaster has no channel.');
+    return token;
+  };
+
   return {
     ensureChannelSettings,
     ensureBot,
@@ -118,5 +148,8 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     getChannelBot,
     getReadyChannels,
     getAccountRoles,
+    getChannelIdByOverlayToken,
+    getOverlayToken,
+    regenerateOverlayToken,
   };
 };

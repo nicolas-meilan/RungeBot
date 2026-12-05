@@ -31,6 +31,7 @@ const SCRIPTS = {
   deleteUserTokens: () => import('../../../src/scripts/deleteUserTokens'),
   backupDatabase: () => import('../../../src/scripts/backupDatabase'),
   addChannel: () => import('../../../src/scripts/addChannel'),
+  overlayUrl: () => import('../../../src/scripts/overlayUrl'),
 };
 
 const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
@@ -255,7 +256,11 @@ describe('deleteUserTokens script', () => {
 
 describe('channel:add script', () => {
   const auth = {
-    ensureBroadcasterLogin: vi.fn(async (_repos: unknown, username: string) => getBootedRepos().users.ensureUser('7777', username)),
+    ensureBroadcasterLogin: vi.fn(async (_repos: unknown, username: string) => {
+      const user = await getBootedRepos().users.ensureUser('7777', username);
+      await getBootedRepos().channels.ensureChannelSettings(user.id);
+      return user;
+    }),
     ensureBotLogin: vi.fn(async (_repos: unknown, _broadcaster: unknown, username: string) => getBootedRepos().users.ensureUser('8888', username)),
   };
 
@@ -274,7 +279,10 @@ describe('channel:add script', () => {
     expect(result).toMatchObject({
       exitCode: undefined,
       closed: true,
-      output: ['Channel nuevocanal is ready with the bot nuevobot. Start (or restart) the bot with yarn start.'],
+      output: [
+        'Channel nuevocanal is ready with the bot nuevobot. Start (or restart) the bot with yarn start.',
+        expect.stringMatching(/^Overlay \(OBS browser source, keep it secret\): http:\/\/localhost:<OBS_VIEWS_PORT>\/overlay\/[\w-]{43}$/),
+      ],
     });
     expect(auth.ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
     expect(auth.ensureBotLogin).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ twitchId: '7777' }), 'nuevobot');
@@ -298,6 +306,45 @@ describe('channel:add script', () => {
       errors: ["Adding the channel failed: Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster's own account. Usernames may include an optional leading @."],
     });
     expect(auth.ensureBroadcasterLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('overlay:url script', () => {
+  const tokenOf = async () => (await query<{ overlay_token: string }>('SELECT overlay_token FROM chat_channel_settings'))[0].overlay_token;
+  const urlLine = (token: string) => `Overlay of streamer (OBS browser source, keep it secret): http://localhost:<OBS_VIEWS_PORT>/overlay/${token}`;
+
+  it('prints the overlay URL of a channel', async () => {
+    const token = await tokenOf();
+    await expect(runScript('overlayUrl', ['@Streamer'])).resolves.toMatchObject({
+      exitCode: undefined, closed: true, output: [urlLine(token)],
+    });
+    expect(await tokenOf()).toBe(token);
+  });
+
+  it('regenerates the token before printing the URL', async () => {
+    const token = await tokenOf();
+    const result = await runScript('overlayUrl', ['--regenerate', 'streamer']);
+    const regenerated = await tokenOf();
+    expect(regenerated).not.toBe(token);
+    expect(result).toMatchObject({
+      exitCode: undefined,
+      closed: true,
+      output: ['Overlay token regenerated. Update the browser source in OBS.', urlLine(regenerated)],
+    });
+  });
+
+  it('fails for a user without a channel', async () => {
+    await expect(runScript('overlayUrl', ['nadie'])).resolves.toMatchObject({
+      exitCode: 1, closed: true, errors: ['Getting the overlay URL failed: nadie has no channel: add it with yarn channel:add.'],
+    });
+  });
+
+  it.each([[[]], [['--regenerate']], [['streamer', 'otro']], [['streamer', '--regenerate', '--regenerate']]])('requires one broadcaster: %j', async (args) => {
+    await expect(runScript('overlayUrl', args)).resolves.toMatchObject({
+      exitCode: 1,
+      closed: false,
+      errors: ['Getting the overlay URL failed: Usage: yarn overlay:url <broadcaster> [--regenerate]. Usernames may include an optional leading @.'],
+    });
   });
 });
 

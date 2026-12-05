@@ -54,10 +54,12 @@ vi.mock('../../../src/services/twitch/streamStatus', () => ({
 }));
 vi.mock('../../../src/services/channelContext', () => ({
   IDLE_CHANNEL_TIMERS: { reload: async () => undefined },
+  IDLE_CHANNEL_OVERLAY: { commandExecuted: async () => undefined },
   loadReadyChannelContexts: vi.fn(async () => fakes.contexts),
 }));
 
 import { BotSupervisor } from '../../../src/runtime/botSupervisor';
+import { loadReadyChannelContexts } from '../../../src/services/channelContext';
 
 const repos = {} as Repositories;
 const channelWithBot = (name: string, botId: string, botUsername: string): ChannelContext => createTestChannel({
@@ -80,6 +82,13 @@ beforeEach(() => {
 describe('BotSupervisor', () => {
   it('refuses to load without a ready channel', async () => {
     await expect(BotSupervisor.load(repos)).rejects.toThrow('No channel is ready: add one with yarn channel:add <broadcaster> <bot>.');
+  });
+
+  it('loads the channels with the overlays it is given', async () => {
+    fakes.contexts = [channelWithBot('uno', '10', 'botty')];
+    const overlays = { forChannel: () => ({ commandExecuted: async () => undefined }) };
+    await BotSupervisor.load(repos, overlays);
+    expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays);
   });
 
   it('shares one chat connection per bot and gives every channel its own runtime', async () => {

@@ -1,39 +1,18 @@
+import type { IncomingMessage } from 'http';
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
-import {
-  BOT_EVENT_COMMAND_EXECUTED,
-  BOT_EVENT_PASSWORD,
-  BOT_EVENT_WRONG_PASSWORD,
-} from '../configuration/botEvents';
+import { BOT_EVENT_COMMAND_EXECUTED } from '../configuration/botEvents';
+import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent } from '../domain/channel';
+import type { ChannelRepository } from '../db/channels';
 
 const MAX_RETRIES = 5;
 const RETRIES_TIME = 5000;
 const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
-
-let activeSocket: WebSocket | null = null;
-let retryCount = 0;
-let server: WebSocketServer | undefined;
-let retryTimeout: ReturnType<typeof setTimeout> | undefined;
-
-type CommandExecutedEvent = {
-  command: string | null;
-  source: 'chat' | 'event' | 'command';
-  data: unknown;
-  response: string;
-  endpointResponse?: unknown;
-  endpointError?: unknown;
-  event?: {
-    key: string;
-    sourceType: 'eventsub' | 'powerup';
-    twitchSource: string;
-    action: string;
-    username: string;
-    message: string;
-    messageId?: string;
-  };
-};
+/** Close code for a connection whose overlay token is unknown or was regenerated. */
+const POLICY_VIOLATION = 1008;
+const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
 
 const sanitizeCommandEventText = (value: string, limit: number): string => value
   .split('')
@@ -73,86 +52,7 @@ const sanitizeCommandEventData = (value: unknown, depth = 0): unknown => {
   );
 };
 
-/** Starts the password-protected WebSocket server for the overlay. Retries when it cannot start. */
-export function startBotEventsServer() {
-  try {
-    const { botEventsPassword, botEventsPort } = getAppConfig().overlay;
-    const wss = new WebSocketServer({ port: botEventsPort ?? 0 });
-    server = wss;
-    logger.info(`WebSocket server started on port ${botEventsPort ?? ''}`);
-
-    wss.on('connection', (ws) => {
-      logger.info('New connection established.');
-
-      ws.send(JSON.stringify({ type: BOT_EVENT_PASSWORD }));
-
-      ws.on('message', (data) => {
-        try {
-          retryCount = 0;
-          const message = data.toString('utf8');
-          if (message === botEventsPassword) {
-            logger.info('Correct password. Storing WebSocket connection.');
-            activeSocket = ws;
-          } else {
-            logger.error('Incorrect password. Disconnecting.');
-            ws.send(JSON.stringify({ type: BOT_EVENT_WRONG_PASSWORD }));
-            ws.close();
-          }
-        } catch (error) {
-          logger.error('Error processing message:', error);
-        }
-      });
-
-      ws.on('close', () => {
-        logger.info('Connection closed.');
-        if (ws === activeSocket) activeSocket = null;
-      });
-
-      ws.on('error', (err) => {
-        logger.error('WebSocket error:', err);
-      });
-    });
-  } catch {
-    logger.error('WebSocket server error:');
-    if (retryCount < MAX_RETRIES) {
-      retryCount++;
-      logger.info(`Retrying to start WebSocket server... Attempt ${retryCount}/${MAX_RETRIES}`);
-      retryTimeout = setTimeout(startBotEventsServer, RETRIES_TIME);
-    } else {
-      logger.error('Max retries reached. WebSocket server failed to start.');
-    }
-  }
-}
-
-/** Closes the overlay WebSocket server and its connections, and cancels a pending restart. */
-export const stopBotEventsServer = async (): Promise<void> => {
-  if (retryTimeout) clearTimeout(retryTimeout);
-  retryTimeout = undefined;
-  activeSocket = null;
-  const wss = server;
-  server = undefined;
-  if (!wss) return;
-  wss.clients.forEach((client) => client.terminate());
-  await new Promise<void>((resolve) => { wss.close(() => resolve()); });
-};
-
-const webSocketErrorHandler = <T extends Array<unknown>>(callback: (...args: T) => Promise<void>) => async (...args: T): Promise<void> => {
-  try {
-    await callback(...args);
-  } catch {
-    logger.error('WebSocket Error');
-    startBotEventsServer();
-  }
-};
-
-export const sendEventCommandExecuted = webSocketErrorHandler<[
-  event: CommandExecutedEvent,
-]>(async (event) => {
-  if (!activeSocket || activeSocket.readyState !== WebSocket.OPEN) {
-    logger.info('No active WebSocket connection. Command event not sent.');
-    return;
-  }
-
+const serializeCommandEvent = (event: CommandExecutedEvent): string => {
   const key = event.command ? sanitizeCommandEventText(event.command, 100) : null;
   const value: Record<string, unknown> = {
     source: event.source,
@@ -179,7 +79,126 @@ export const sendEventCommandExecuted = webSocketErrorHandler<[
   if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
     throw new Error('Command event payload exceeded the WebSocket size limit.');
   }
+  return serializedPayload;
+};
 
-  activeSocket.send(serializedPayload);
-  logger.info(`Overlay event sent: ${key ?? event.event?.key ?? 'unknown'} (${event.source}).`);
-});
+/**
+ * WebSocket server that pushes events to the overlays. Each overlay connects to
+ * /events/<overlay_token> and only receives the events of that token's channel; a channel may have
+ * several overlays. Messages only go from the server to the overlays.
+ */
+export class BotEventsServer implements ChannelOverlays {
+  /** Open overlays by channel ID, each with the token it connected with. */
+  private readonly overlays = new Map<number, Map<WebSocket, string>>();
+  private server: WebSocketServer | undefined;
+  private retryCount = 0;
+  private retryTimeout: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>) {}
+
+  /** Starts listening on BOT_EVENTS_PORT. Retries when it cannot start. */
+  public start(): void {
+    try {
+      const { botEventsPort } = getAppConfig().overlay;
+      const wss = new WebSocketServer({ port: botEventsPort ?? 0 });
+      this.server = wss;
+      this.retryCount = 0;
+      logger.info(`WebSocket server started on port ${botEventsPort ?? ''}`);
+      wss.on('connection', (ws, request) => {
+        ws.on('error', (err) => {
+          logger.error('WebSocket error:', err);
+        });
+        this.accept(wss, ws, request).catch((error: unknown) => {
+          logger.error('Could not accept the overlay connection:', error);
+          ws.terminate();
+        });
+      });
+    } catch {
+      logger.error('WebSocket server error:');
+      if (this.retryCount < MAX_RETRIES) {
+        this.retryCount++;
+        logger.info(`Retrying to start WebSocket server... Attempt ${this.retryCount}/${MAX_RETRIES}`);
+        this.retryTimeout = setTimeout(() => this.start(), RETRIES_TIME);
+      } else {
+        logger.error('Max retries reached. WebSocket server failed to start.');
+      }
+    }
+  }
+
+  /** Closes the server and every overlay connection, and cancels a pending restart. */
+  public async stop(): Promise<void> {
+    if (this.retryTimeout) clearTimeout(this.retryTimeout);
+    this.retryTimeout = undefined;
+    this.overlays.clear();
+    const wss = this.server;
+    this.server = undefined;
+    if (!wss) return;
+    wss.clients.forEach((client) => client.terminate());
+    await new Promise<void>((resolve) => { wss.close(() => resolve()); });
+  }
+
+  public forChannel(channelId: number): ChannelOverlay {
+    return { commandExecuted: (event) => this.sendCommandExecuted(channelId, event) };
+  }
+
+  /**
+   * Sends a COMMAND_EXECUTED message to every overlay of the channel. Overlays that connected with
+   * a token the channel no longer has are closed instead. Never rejects.
+   */
+  public async sendCommandExecuted(channelId: number, event: CommandExecutedEvent): Promise<void> {
+    const name = event.command ?? event.event?.key ?? 'unknown';
+    try {
+      const overlays = this.overlays.get(channelId);
+      if (!overlays?.size) {
+        logger.info('No overlay connected to the channel. Command event not sent.');
+        return;
+      }
+      const payload = serializeCommandEvent(event);
+      const currentToken = await this.channels.getOverlayToken(channelId);
+      let sent = 0;
+      for (const [ws, token] of overlays) {
+        if (token !== currentToken) {
+          logger.info('Closing an overlay whose token was regenerated.');
+          this.forget(channelId, ws);
+          ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
+        } else if (ws.readyState === WebSocket.OPEN) {
+          ws.send(payload);
+          sent++;
+        }
+      }
+      if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
+    } catch (error) {
+      logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);
+    }
+  }
+
+  /** Registers a connection under its channel when its path has a known overlay token, or closes it. */
+  private async accept(wss: WebSocketServer, ws: WebSocket, request: IncomingMessage): Promise<void> {
+    const token = EVENTS_PATH.exec(request.url ?? '')?.[1];
+    const channelId = token ? await this.channels.getChannelIdByOverlayToken(token) : undefined;
+    if (!token || channelId === undefined) {
+      logger.error('Overlay connection with an unknown token. Disconnecting.');
+      ws.close(POLICY_VIOLATION, 'Unknown overlay token');
+      return;
+    }
+    // The server stopped, or the overlay left, while the token was looked up.
+    if (this.server !== wss || ws.readyState !== WebSocket.OPEN) {
+      ws.terminate();
+      return;
+    }
+    const overlays = this.overlays.get(channelId) ?? new Map<WebSocket, string>();
+    overlays.set(ws, token);
+    this.overlays.set(channelId, overlays);
+    logger.info('Overlay connected.');
+    ws.on('close', () => {
+      this.forget(channelId, ws);
+      logger.info('Overlay disconnected.');
+    });
+  }
+
+  private forget(channelId: number, ws: WebSocket): void {
+    const overlays = this.overlays.get(channelId);
+    overlays?.delete(ws);
+    if (overlays && !overlays.size) this.overlays.delete(channelId);
+  }
+}

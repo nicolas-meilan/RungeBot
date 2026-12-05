@@ -6,8 +6,7 @@ import { createFakeChat, FakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import { toTwitchEvent } from '../../../src/services/twitch/eventSubMapper';
 
-const botEvents = vi.hoisted(() => ({ sendEventCommandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
-vi.mock('../../../src/services/botEvents', () => botEvents);
+const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
@@ -24,7 +23,7 @@ beforeEach(async () => {
   ({ default: executeTwitchEvent } = await import('../../../src/actions/eventActions'));
   events = getBootedRepos().chatEvents;
   chat = createFakeChat();
-  channel = createTestChannel();
+  channel = createTestChannel({ overlay });
   await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['gracias'], { response: 'Gracias {DATA.user_name}!' }, '');
 });
 
@@ -36,7 +35,7 @@ const runEvent = (subscriptionType: string, event?: unknown, messageId?: string)
   executeTwitchEvent({ chat: chat.client, channel, event: toTwitchEvent(subscriptionType, event, messageId) })
 );
 
-const lastNotification = () => botEvents.sendEventCommandExecuted.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
+const lastNotification = () => overlay.commandExecuted.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
 
 describe('Twitch events', () => {
   it('runs the configured action with the event data and notifies the overlay', async () => {
@@ -88,7 +87,7 @@ describe('Twitch events', () => {
 
   it('ignores subscription types it does not know', async () => {
     await runEvent('channel.ban', { user_name: 'x' });
-    expect(botEvents.sendEventCommandExecuted).not.toHaveBeenCalled();
+    expect(overlay.commandExecuted).not.toHaveBeenCalled();
   });
 
   it('says a public error and reports it when the action fails', async () => {
@@ -146,7 +145,7 @@ describe('Power Ups', () => {
 
   it('ignores redemptions without a title', async () => {
     await redeem('');
-    expect(botEvents.sendEventCommandExecuted).not.toHaveBeenCalled();
+    expect(overlay.commandExecuted).not.toHaveBeenCalled();
   });
 });
 
