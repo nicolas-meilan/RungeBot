@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootApp, bootSchemaOnly, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
+import { bootApp, bootSchemaOnly, execute, OWNER_ID, query, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
 import { getTestDatabase } from '../../setup/testDatabase';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from '../../../src/db/chatCommands';
 
-type ChatCommands = import('../../../src/db/repositories').Repositories['chatCommands'];
+type ChatCommands = import('../../../src/domain/ports').Repositories['chatCommands'];
 let commands: ChatCommands;
 
 beforeEach(async () => {
@@ -12,7 +12,7 @@ beforeEach(async () => {
 });
 
 const add = (aliases: string[], response: string, options: { role?: UserRole; sub?: boolean; description?: string } = {}) => (
-  commands.addChatCommand(OWNER_ID, 'streamer', aliases, { response }, options.description, options.role, options.sub)
+  commands.addChatCommand(OWNER_USER_ID, aliases, { response }, options.description, options.role, options.sub)
 );
 
 describe('runtime initialization', () => {
@@ -30,8 +30,8 @@ describe('runtime initialization', () => {
   it('refuses to change commands before it runs', async () => {
     await bootSchemaOnly();
     const fresh = getBootedRepos().chatCommands;
-    await expect(fresh.addChatCommand(OWNER_ID, 'streamer', ['x'], { response: 'y' })).rejects.toThrow('Chat commands have not been initialized.');
-    await expect(fresh.removeChatCommand(OWNER_ID, 'x')).rejects.toThrow('have not been initialized');
+    await expect(fresh.addChatCommand(OWNER_USER_ID, ['x'], { response: 'y' })).rejects.toThrow('Chat commands have not been initialized.');
+    await expect(fresh.removeChatCommand(OWNER_USER_ID, 'x')).rejects.toThrow('have not been initialized');
     await expect(fresh.getChatCommandDefaultValues(1, 'x')).rejects.toThrow('have not been initialized');
   });
 
@@ -41,9 +41,9 @@ describe('runtime initialization', () => {
     await execute(`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, 'help', 2)`);
 
     const { chatCommands: reloaded } = await bootAppKeepingDatabase();
-    const command = reloaded.getChatCommand(OWNER_ID, '!HOLA');
+    const command = reloaded.getChatCommand(OWNER_USER_ID, '!HOLA');
     expect(command).toMatchObject({ aliases: ['hola', 'saludo'], requiredRole: UserRole.VIP, description: 'Saluda' });
-    expect(reloaded.getChatCommand(OWNER_ID, '!help')).toBeUndefined();
+    expect(reloaded.getChatCommand(OWNER_USER_ID, '!help')).toBeUndefined();
   });
 
   it('rejects stored commands with invalid permission data', async () => {
@@ -64,8 +64,7 @@ const bootAppKeepingDatabase = async () => {
 describe('addChatCommand', () => {
   it('stores the command with normalized aliases, sanitized texts, role, and subcommand flag', async () => {
     const command = await commands.addChatCommand(
-      OWNER_ID,
-      '@Streamer',
+      OWNER_USER_ID,
       ['!Dado', 'roll'],
       { response: '  Sacaste {random=(1,6)}\u0007 ' },
       '  Tira   un dado\u0000 ',
@@ -74,15 +73,14 @@ describe('addChatCommand', () => {
     );
 
     expect(command).toMatchObject({
-      twitchId: OWNER_ID,
-      username: 'streamer',
+      channelId: OWNER_USER_ID,
       aliases: ['dado', 'roll'],
       definition: { response: 'Sacaste {random=(1,6)}' },
       description: 'Tira un dado',
       requiredRole: UserRole.SUBSCRIPTOR,
       isSubcommand: true,
     });
-    expect(commands.getChatCommand(OWNER_ID, 'roll')).toBe(command);
+    expect(commands.getChatCommand(OWNER_USER_ID, 'roll')).toBe(command);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'dado' }, { alias: 'roll' }]);
   });
 
@@ -98,16 +96,15 @@ describe('addChatCommand', () => {
   it('rejects aliases that already belong to a command', async () => {
     await add(['uno'], 'x');
     await expect(add(['dos', 'uno'], 'y')).rejects.toThrow('uno already belongs to a command.');
-    expect(commands.getChatCommand(OWNER_ID, 'dos')).toBeUndefined();
+    expect(commands.getChatCommand(OWNER_USER_ID, 'dos')).toBeUndefined();
   });
 
   it('validates the definition and the other fields', async () => {
     await expect(add(['x'], '  \u0007 ')).rejects.toThrow('The response cannot be empty.');
-    await expect(commands.addChatCommand(OWNER_ID, 'bad name', ['x'], { response: 'y' })).rejects.toThrow('The Twitch username is not valid.');
     await expect(add(['x'], 'y', { role: 'ADMIN' as UserRole })).rejects.toThrow('The permission is not valid.');
-    await expect(commands.addChatCommand(OWNER_ID, 'streamer', ['x'], { response: '{a}', argumentSeparator: '|' }))
+    await expect(commands.addChatCommand(OWNER_USER_ID, ['x'], { response: '{a}', argumentSeparator: '|' }))
       .rejects.toThrow('Command argument separators require at least two arguments.');
-    await expect(commands.addChatCommand(OWNER_ID, 'streamer', ['x'], { response: 'y' }, '', UserRole.BASIC, 'yes' as never))
+    await expect(commands.addChatCommand(OWNER_USER_ID, ['x'], { response: 'y' }, '', UserRole.BASIC, 'yes' as never))
       .rejects.toThrow('The subcommand flag is not valid.');
   });
 
@@ -122,7 +119,7 @@ describe('addChatCommand', () => {
       BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
     await expect(add(['first', 'second'], 'x')).rejects.toThrow('forced failure');
     expect(await query('SELECT * FROM chat_command_value')).toEqual([]);
-    expect(commands.getChatCommand(OWNER_ID, 'first')).toBeUndefined();
+    expect(commands.getChatCommand(OWNER_USER_ID, 'first')).toBeUndefined();
   });
 });
 
@@ -135,24 +132,24 @@ describe('listing commands', () => {
   });
 
   it('lists every alias of the visible commands for a role, without subcommands', () => {
-    expect(commands.getChatCommandAliases(OWNER_ID).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
-    expect(commands.getChatCommandAliases(OWNER_ID, UserRole.BASIC).sort()).toEqual(['!pub', '!publico']);
-    expect(commands.getChatCommandAliases(OWNER_ID, UserRole.VIP).sort()).toEqual(['!pub', '!publico', '!vip']);
-    expect(commands.getChatCommandAliases(OWNER_ID, UserRole.MOD).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
-    expect(commands.getChatCommandAliases('other')).toEqual([]);
+    expect(commands.getChatCommandAliases(OWNER_USER_ID).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
+    expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.BASIC).sort()).toEqual(['!pub', '!publico']);
+    expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.VIP).sort()).toEqual(['!pub', '!publico', '!vip']);
+    expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.MOD).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
+    expect(commands.getChatCommandAliases(999)).toEqual([]);
   });
 
   it('lists subcommands separately', () => {
-    expect(commands.getChatSubcommandAliases(OWNER_ID)).toEqual(['!interno']);
+    expect(commands.getChatSubcommandAliases(OWNER_USER_ID)).toEqual(['!interno']);
   });
 
   it('lists each command once', () => {
-    expect(commands.getChatCommands(OWNER_ID).map(({ aliases }) => aliases)).toEqual([['publico', 'pub'], ['vip'], ['mods']]);
+    expect(commands.getChatCommands(OWNER_USER_ID).map(({ aliases }) => aliases)).toEqual([['publico', 'pub'], ['vip'], ['mods']]);
   });
 
   it('finds commands with or without !, ignoring case, and rejects invalid aliases', () => {
-    expect(commands.getChatCommand(OWNER_ID, ' !PUB ')?.aliases).toContain('pub');
-    expect(commands.getChatCommand(OWNER_ID, '!pu b')).toBeUndefined();
+    expect(commands.getChatCommand(OWNER_USER_ID, ' !PUB ')?.aliases).toContain('pub');
+    expect(commands.getChatCommand(OWNER_USER_ID, '!pu b')).toBeUndefined();
     expect(isBuiltinChatCommandAlias('addcommand')).toBe(true);
     expect(isBuiltinChatCommandAlias('pub')).toBe(false);
   });
@@ -161,36 +158,36 @@ describe('listing commands', () => {
 describe('updating and removing', () => {
   it('updates the description', async () => {
     await add(['a', 'b'], 'x');
-    const updated = await commands.updateChatCommandDescription(OWNER_ID, '!B', '  Nueva   Descripción ');
+    const updated = await commands.updateChatCommandDescription(OWNER_USER_ID, '!B', '  Nueva   Descripción ');
     expect(updated.description).toBe('Nueva Descripción');
-    expect(commands.getChatCommand(OWNER_ID, 'a')?.description).toBe('Nueva Descripción');
+    expect(commands.getChatCommand(OWNER_USER_ID, 'a')?.description).toBe('Nueva Descripción');
     expect(await query('SELECT description FROM chat_command_value')).toEqual([{ description: 'Nueva Descripción' }]);
-    await expect(commands.updateChatCommandDescription(OWNER_ID, '!nope', 'x')).rejects.toThrow('Command !nope not found.');
-    await expect(commands.updateChatCommandDescription(OWNER_ID, '!a', ' \u0000 ')).rejects.toThrow('The description cannot be empty.');
+    await expect(commands.updateChatCommandDescription(OWNER_USER_ID, '!nope', 'x')).rejects.toThrow('Command !nope not found.');
+    await expect(commands.updateChatCommandDescription(OWNER_USER_ID, '!a', ' \u0000 ')).rejects.toThrow('The description cannot be empty.');
   });
 
   it('removes one alias and keeps the command while it has others', async () => {
     await add(['a', 'b'], 'x');
-    await expect(commands.removeChatCommand(OWNER_ID, '!A')).resolves.toEqual({ alias: 'a', valueDeleted: false });
-    expect(commands.getChatCommand(OWNER_ID, 'a')).toBeUndefined();
-    expect(commands.getChatCommand(OWNER_ID, 'b')?.aliases).toEqual(['b']);
+    await expect(commands.removeChatCommand(OWNER_USER_ID, '!A')).resolves.toEqual({ alias: 'a', valueDeleted: false });
+    expect(commands.getChatCommand(OWNER_USER_ID, 'a')).toBeUndefined();
+    expect(commands.getChatCommand(OWNER_USER_ID, 'b')?.aliases).toEqual(['b']);
 
-    await expect(commands.removeChatCommand(OWNER_ID, 'b')).resolves.toEqual({ alias: 'b', valueDeleted: true });
+    await expect(commands.removeChatCommand(OWNER_USER_ID, 'b')).resolves.toEqual({ alias: 'b', valueDeleted: true });
     expect(await query('SELECT * FROM chat_command_value')).toEqual([]);
   });
 
   it('reports unknown aliases and protects built-in commands', async () => {
-    await expect(commands.removeChatCommand(OWNER_ID, 'ghost')).resolves.toBeUndefined();
-    await expect(commands.removeChatCommand(OWNER_ID, '!help')).rejects.toThrow('help is a built-in command and cannot be removed.');
-    await expect(commands.removeChatCommand(OWNER_ID, 'bad alias')).rejects.toThrow('is not valid');
-    await expect(commands.removeChatCommand('unknown-user', 'x')).rejects.toThrow('Twitch user unknown-user is not registered');
+    await expect(commands.removeChatCommand(OWNER_USER_ID, 'ghost')).resolves.toBeUndefined();
+    await expect(commands.removeChatCommand(OWNER_USER_ID, '!help')).rejects.toThrow('help is a built-in command and cannot be removed.');
+    await expect(commands.removeChatCommand(OWNER_USER_ID, 'bad alias')).rejects.toThrow('is not valid');
+    await expect(commands.removeChatCommand(999, 'x')).resolves.toBeUndefined();
   });
 });
 
 describe('default values', () => {
   it('stores a single response per lookup key, normalizing the key', async () => {
     const command = await add(['rango'], 'Rango de {player}');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'rango', '$result', '  RUNGE  Kutta ', { $result: ' Inmortal   3 ' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'rango', '$result', '  RUNGE  Kutta ', { $result: ' Inmortal   3 ' });
 
     await expect(commands.getChatCommandDefaultValues(command.id, 'runge kutta')).resolves.toEqual({ body: {}, result: 'Inmortal 3' });
     await expect(commands.getChatCommandDefaultValues(command.id, 'otro')).resolves.toBeUndefined();
@@ -198,32 +195,32 @@ describe('default values', () => {
   });
 
   it('stores body field values and replaces them on conflict', async () => {
-    const command = await commands.addChatCommand(OWNER_ID, 'streamer', ['rank'], {
+    const command = await commands.addChatCommand(OWNER_USER_ID, ['rank'], {
       response: 'ok',
       request: { method: 'POST', url: 'https://api.example.com/rank', headers: {}, body: { name: '{name}', region: '{region}' }, error: 'e' },
     });
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'rank', 'region', 'runge', { region: 'las', tags: ['a', 'b'] });
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'rank', 'region', 'runge', { region: 'na' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'rank', 'region', 'runge', { region: 'las', tags: ['a', 'b'] });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'rank', 'region', 'runge', { region: 'na' });
     await expect(commands.getChatCommandDefaultValues(command.id, 'RUNGE')).resolves.toEqual({ body: { region: 'na' } });
   });
 
   it('stores VOID_ARGUMENTS with one value per required argument', async () => {
     const command = await add(['dos'], '{a} y {b}');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { b: 'B', a: 'A' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { b: 'B', a: 'A' });
     await expect(commands.getChatCommandDefaultValues(command.id, 'void_arguments')).resolves.toEqual({ body: {}, arguments: { a: 'A', b: 'B' } });
 
-    await expect(commands.addChatCommandDefaultValue(OWNER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'A' }))
+    await expect(commands.addChatCommandDefaultValue(OWNER_USER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'A' }))
       .rejects.toThrow('VOID_ARGUMENTS needs one value for each required argument');
-    await expect(commands.addChatCommandDefaultValue(OWNER_ID, 'dos', '$arguments', 'other', { a: 'A', b: 'B' }))
+    await expect(commands.addChatCommandDefaultValue(OWNER_USER_ID, 'dos', '$arguments', 'other', { a: 'A', b: 'B' }))
       .rejects.toThrow('Argument values are only saved with VOID_ARGUMENTS.');
   });
 
   it('validates defaults', async () => {
     await add(['x'], '{a}');
     const addDefault = (field: string, lookup: string, values: Record<string, string | string[]>) => (
-      commands.addChatCommandDefaultValue(OWNER_ID, 'x', field, lookup, values)
+      commands.addChatCommandDefaultValue(OWNER_USER_ID, 'x', field, lookup, values)
     );
-    await expect(commands.addChatCommandDefaultValue(OWNER_ID, 'nope', 'a', 'k', { a: 'v' })).rejects.toThrow('Command nope not found.');
+    await expect(commands.addChatCommandDefaultValue(OWNER_USER_ID, 'nope', 'a', 'k', { a: 'v' })).rejects.toThrow('Command nope not found.');
     await expect(addDefault('1bad', 'k', { a: 'v' })).rejects.toThrow('The default value field is not valid.');
     await expect(addDefault('a', '   ', { a: 'v' })).rejects.toThrow('The lookup key must have between 1 and 500 characters.');
     await expect(addDefault('$result', 'k', { other: 'v' })).rejects.toThrow('Single-argument commands need a single response value.');
@@ -238,22 +235,22 @@ describe('default values', () => {
 
   it('removes defaults by command, field, or lookup key', async () => {
     await add(['x'], '{a}');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'x', 'a', 'k1', { a: '1' });
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'x', 'a', 'k2', { a: '2' });
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'x', 'b', 'k1', { b: '3' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'x', 'a', 'k1', { a: '1' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'x', 'a', 'k2', { a: '2' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'x', 'b', 'k1', { b: '3' });
 
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'x', 'a', 'K1')).resolves.toBe(1);
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'x', 'b')).resolves.toBe(1);
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'x')).resolves.toBe(1);
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'x')).resolves.toBe(0);
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'x', undefined, '  ')).rejects.toThrow('The lookup key is not valid.');
-    await expect(commands.removeChatCommandDefaultValue(OWNER_ID, 'nope')).rejects.toThrow('Command nope not found.');
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'x', 'a', 'K1')).resolves.toBe(1);
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'x', 'b')).resolves.toBe(1);
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'x')).resolves.toBe(1);
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'x')).resolves.toBe(0);
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'x', undefined, '  ')).rejects.toThrow('The lookup key is not valid.');
+    await expect(commands.removeChatCommandDefaultValue(OWNER_USER_ID, 'nope')).rejects.toThrow('Command nope not found.');
   });
 
   it('removes the defaults together with the command', async () => {
     await add(['x'], '{a}');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'x', 'a', 'k', { a: '1' });
-    await commands.removeChatCommand(OWNER_ID, 'x');
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'x', 'a', 'k', { a: '1' });
+    await commands.removeChatCommand(OWNER_USER_ID, 'x');
     expect(await query('SELECT * FROM chat_command_default_value')).toEqual([]);
   });
 

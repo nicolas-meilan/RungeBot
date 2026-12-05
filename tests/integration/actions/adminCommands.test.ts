@@ -1,13 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, execute, OWNER_ID, query } from '../../helpers/app';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { bootApp, createTestChannel, execute, query, OWNER_USER_ID } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { UserRole } from '../../../src/actions/userRoles';
 
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 type Dispatcher = typeof import('../../../src/commandDispatcher');
-type ChatCommands = import('../../../src/db/repositories').Repositories['chatCommands'];
+type ChatCommands = import('../../../src/domain/ports').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
@@ -25,7 +24,7 @@ const admin = async (message: string): Promise<string[]> => {
   return dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.broadcaster, command, value });
 };
 
-const stored = (alias: string) => commands.getChatCommand(OWNER_ID, alias);
+const stored = (alias: string) => commands.getChatCommand(OWNER_USER_ID, alias);
 
 describe('!addcommand', () => {
   it('adds a text command with several aliases', async () => {

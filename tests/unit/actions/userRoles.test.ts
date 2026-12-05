@@ -8,7 +8,7 @@ import {
   userHasAccess,
 } from '../../../src/actions/userRoles';
 import { createTestChannel } from '../../helpers/app';
-import type { Repositories } from '../../../src/db/repositories';
+import type { Repositories } from '../../../src/domain/ports';
 
 const permissions = { roleHasCommandAccess: vi.fn() };
 const channel = createTestChannel({ repos: { permissions } as unknown as Repositories });

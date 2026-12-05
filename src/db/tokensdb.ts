@@ -1,26 +1,7 @@
 import { decrypt, encrypt } from '../utils/encryption';
-import type { TwitchUser, UserRepository } from './users';
+import type { Tokens, TwitchIdentity, TwitchUser } from '../domain/accounts';
+import type { TokenRepository, UserRepository } from '../domain/ports';
 import type { Database } from './database';
-
-export type Tokens = {
-  access_token: string;
-  refresh_token: string;
-};
-
-export type TwitchIdentity = {
-  user_id: string;
-  login: string;
-};
-
-/** Encrypted OAuth tokens, one pair per Twitch account, whatever roles the account has. */
-export interface TokenRepository {
-  /** Tokens of a stored account, by Twitch ID. */
-  loadAccountTokens: (twitchId: string) => Promise<Tokens | undefined>;
-  /** Stores the account the identity belongs to (updating its login if it changed) and replaces its tokens. */
-  saveAccountTokens: (identity: TwitchIdentity, tokens: Tokens) => Promise<TwitchUser>;
-  /** Deletes the tokens of an account. Returns whether it had any. */
-  deleteAccountTokens: (twitchId: string) => Promise<boolean>;
-}
 
 export const createTokenRepository = (db: Database, { users }: { users: UserRepository }): TokenRepository => {
   const { kysely } = db;

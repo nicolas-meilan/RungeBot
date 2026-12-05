@@ -1,6 +1,5 @@
-import axios, { AxiosResponse } from 'axios';
 import { randomInt } from 'crypto';
-import { isIP } from 'net';
+import { HttpClient, HttpResponse, isHttpRequestError } from '../domain/http';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import {
   assertDeclaredVariablesAreBraced,
@@ -346,6 +345,14 @@ const normalizeEndpointHeaders = (headers: Record<string, unknown>): Record<stri
   return normalizedHeaders;
 };
 
+/**
+ * Whether a hostname parsed by URL is an IP address: URL rewrites every IPv4 form (hex, octal,
+ * shortened) to a dotted quad, and only IPv6 hostnames contain ':' (brackets already removed).
+ */
+const isIpAddress = (hostname: string): boolean => (
+  /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')
+);
+
 const validateEndpointUrl = (value: string): void => {
   if (findChatCommandVariableReferences(value).some(
     (name) => getChatCommandVariableDefinition(name)?.sensitive,
@@ -368,7 +375,7 @@ const validateEndpointUrl = (value: string): void => {
     || endpointUrl.username
     || endpointUrl.password
     || endpointUrl.hash
-    || isIP(hostname)
+    || isIpAddress(hostname)
     || hostname === 'localhost'
     || hostname.endsWith('.localhost')
     || hostname.endsWith('.local')
@@ -1735,6 +1742,8 @@ export type ChatCommandExecutionOptions = {
   resolveTemplateCommand?: TemplateCommandResolver;
   /** The channel that runs the command: its accounts and user variables fill the request variables. */
   channel?: ChannelContext;
+  /** Sends the request of the command; without it, commands with a request fail. */
+  http?: HttpClient;
   output?: CommandSideOutput;
 };
 
@@ -1755,6 +1764,7 @@ export const executeChatCommandDefinition = async (
     resolveDefaultBodyValues,
     resolveTemplateCommand,
     channel,
+    http,
     output,
   }: ChatCommandExecutionOptions = {},
 ): Promise<string> => {
@@ -1778,6 +1788,7 @@ export const executeChatCommandDefinition = async (
 
   const { request } = definition;
   if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand, output);
+  if (!http) throw new Error('Command requests are unavailable here.');
 
   // Arguments used by the request are required unless declared optional; response-only ones may be empty.
   for (const name of new Set(findArgumentPlaceholders([request.url, request.body]))) {
@@ -1828,21 +1839,18 @@ export const executeChatCommandDefinition = async (
     requestHeaders['Content-Type'] = 'application/json';
   }
 
-  let response: AxiosResponse<unknown>;
+  let response: HttpResponse;
   try {
-    response = await axios.request<unknown>({
+    response = await http.request({
       method: request.method,
       url: requestUrl,
       headers: requestHeaders,
-      data: requestBody,
-      timeout: MAX_ENDPOINT_TIMEOUT_MS,
-      maxRedirects: 0,
-      maxContentLength: MAX_ENDPOINT_RESPONSE_BYTES,
-      maxBodyLength: MAX_ENDPOINT_RESPONSE_BYTES,
-      validateStatus: () => true,
+      body: requestBody,
+      timeoutMs: MAX_ENDPOINT_TIMEOUT_MS,
+      maxBytes: MAX_ENDPOINT_RESPONSE_BYTES,
     });
   } catch (error) {
-    const safeError = axios.isAxiosError(error)
+    const safeError = isHttpRequestError(error)
       ? { status: error.response?.status, data: redactSecrets(error.response?.data, credentials) }
       : { message: 'Request failed' };
     observeResult?.({ error: safeError });

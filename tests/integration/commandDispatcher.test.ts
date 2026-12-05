@@ -2,22 +2,17 @@ import type { ChatUser } from '../../src/domain/chat';
 import type { ChannelContext } from '../../src/domain/channel';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID, query, getBootedRepos } from '../helpers/app';
+import { bootApp, createTestChannel, query, getBootedRepos, OWNER_USER_ID } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
 
 const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
-vi.mock('../../src/services/twitch/auth', () => ({
-  getAccountTokens: vi.fn(async (_repos: unknown, account: { twitchId: string }) => (
-    account.twitchId === '2002' ? { access_token: 'bot-token', refresh_token: 'r' } : { access_token: 'user-token', refresh_token: 'r' }
-  )),
-}));
 
 const network = useMockNetwork();
 
 type Dispatcher = typeof import('../../src/commandDispatcher');
-type ChatCommands = import('../../src/db/repositories').Repositories['chatCommands'];
+type ChatCommands = import('../../src/domain/ports').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
@@ -39,7 +34,7 @@ const addCommand = (
   aliases: string[],
   response: string,
   options: { role?: UserRole; sub?: boolean } = {},
-) => commands.addChatCommand(OWNER_ID, 'streamer', aliases, { response }, '', options.role, options.sub);
+) => commands.addChatCommand(OWNER_USER_ID, aliases, { response }, '', options.role, options.sub);
 
 const notifications = () => overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
 
@@ -131,9 +126,9 @@ describe('stored commands', () => {
 
   it('uses default values for a lookup key and for missing arguments', async () => {
     const rank = await addCommand(['rango'], 'Rango de {player}: desconocido');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'rango', '$result', 'runge', { $result: 'Inmortal 3' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'rango', '$result', 'runge', { $result: 'Inmortal 3' });
     await addCommand(['dos'], '{a} y {b}');
-    await commands.addChatCommandDefaultValue(OWNER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'uno', b: 'dos' });
+    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'uno', b: 'dos' });
 
     await expect(send('!rango RUNGE')).resolves.toEqual(['Inmortal 3']);
     await expect(send('!rango otro')).resolves.toEqual(['Rango de otro: desconocido']);
@@ -182,12 +177,12 @@ describe('commands calling commands', () => {
   });
 
   it('lets a viewer command write to a list through a built-in command (README !join example)', async () => {
-    await commands.addChatCommand(OWNER_ID, 'streamer', ['join'], {
+    await commands.addChatCommand(OWNER_USER_ID, ['join'], {
       response: '{if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}',
     });
     await addCommand(['players'], '{join=({LIST.players.value}, ", ")}');
     const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_ID, 'players');
+    await lists.saveChatList(OWNER_USER_ID, 'players');
 
     await expect(send('!join')).resolves.toEqual(['You joined!']);
     await expect(send('!join')).resolves.toEqual(['You are already in or the list is closed.']);
@@ -197,8 +192,8 @@ describe('commands calling commands', () => {
 
   it('refreshes {LIST} after a list command runs inside the same template', async () => {
     const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_ID, 'q');
-    await commands.addChatCommand(OWNER_ID, 'streamer', ['add'], {
+    await lists.saveChatList(OWNER_USER_ID, 'q');
+    await commands.addChatCommand(OWNER_USER_ID, ['add'], {
       response: '{silent=({command=(!addlistitem q / {"key":"{VALUE}","value":"{VALUE}"})})}En cola: {join=({LIST.q.value}, ", ")}',
     });
     await expect(send('!add ana')).resolves.toEqual(['En cola: ana']);
@@ -209,7 +204,7 @@ describe('commands calling commands', () => {
     await addCommand(['hack'], '{command=(!allowmodsadmincommands on)}');
     await expect(send('!hack', CHAT_USERS.broadcaster)).resolves.toEqual(['You are not allowed to do that']);
     const settings = getBootedRepos().channelSettings;
-    expect(settings.getChannelSettings(OWNER_ID).allowModAdminCommands).toBe(false);
+    expect(settings.getChannelSettings(OWNER_USER_ID).allowModAdminCommands).toBe(false);
   });
 
   it('sends a separate overlay event for withevent calls', async () => {
@@ -371,7 +366,7 @@ describe('executeChatEventAction', () => {
 
   it('runs built-in commands, returning their answer when the response is not sent', async () => {
     const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_ID, 'q');
+    await lists.saveChatList(OWNER_USER_ID, 'q');
     await expect(runAction('{command=(!addlistitem q / {"key":"a","value":"A"})}', {}, false)).resolves.toEqual({ response: 'true' });
     expect(chat.say).not.toHaveBeenCalled();
     await runAction('{command=(!addlistitem q / {"key":"b","value":"B"})}');

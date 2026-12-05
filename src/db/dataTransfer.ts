@@ -8,16 +8,22 @@ import {
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import {
-  CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
-  CHAT_COMMAND_DEFAULT_RESULT_FIELD,
-  CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
   isBuiltinChatCommandAlias,
   normalizeChatCommandDefaultLookup,
   sanitizeChatCommandDefaultText,
 } from './chatCommands';
-import type { CommandPermissionRepository } from './commandPermissions';
-import { CHAT_LIST_TIMESTAMP_FIELD, normalizeChatListItem, normalizeChatListName } from './chatLists';
-import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from './channelSettings';
+import {
+  CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
+  CHAT_COMMAND_DEFAULT_RESULT_FIELD,
+  CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
+} from '../domain/commands';
+import type {
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedTimer, ImportSummary,
+} from '../domain/dataTransfer';
+import type { CommandPermissionRepository, DataTransfer } from '../domain/ports';
+import { normalizeChatListItem, normalizeChatListName } from './chatLists';
+import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
+import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '../domain/settings';
 import { createOverlayToken } from './channels';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './chatTimers';
 import { sql, type Kysely } from 'kysely';
@@ -26,65 +32,7 @@ import type { Tables } from './tables';
 
 type DefaultValues = Record<string, string | string[]>;
 
-export type ExportedCommandDefault = {
-  targetField: string;
-  lookupValues: string[];
-  values: DefaultValues;
-};
-
-export type ExportedCommand = {
-  aliases: string[];
-  description: string;
-  requiredRole?: UserRole;
-  isSubcommand?: boolean;
-  definition: ChatCommandDefinition;
-  defaults?: ExportedCommandDefault[];
-};
-
-export type ExportedEvent = {
-  sourceType: ChatEventSourceType;
-  eventKey: string;
-  action: string;
-  description: string;
-};
-
-export type ExportedTimer = {
-  name: string;
-  intervalMinutes: number;
-  action: string;
-  description: string;
-};
-
-export type ExportedList = {
-  name: string;
-  isAvailable: boolean;
-  expireAfterMinutes?: number;
-  onExpire?: string;
-  items: Record<string, unknown>[];
-};
-
 const MAX_LIST_EXPIRATION_MINUTES = 366 * 24 * 60;
-
-/**
- * Everything a broadcaster configured: users, permission roles, tokens, and VIPs are not included.
- * Settings are optional in a file; a forced import without them restores the defaults.
- */
-export type ExportedData = {
-  settings?: ChannelSettings;
-  commands: ExportedCommand[];
-  events: ExportedEvent[];
-  timers: ExportedTimer[];
-  lists: ExportedList[];
-};
-
-export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }>;
-
-/** Export and import of a broadcaster's channel data. */
-export interface DataTransfer {
-  parseExportedData: (raw: unknown) => ExportedData;
-  exportUserData: (userId: number) => Promise<ExportedData>;
-  importUserData: (userId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
-}
 
 export const createDataTransfer = (db: Database, { permissions }: { permissions: CommandPermissionRepository }): DataTransfer => {
   const { kysely } = db;

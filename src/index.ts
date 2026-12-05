@@ -1,7 +1,7 @@
 import http from 'http';
 import startObsViewsServer from './services/obsViewsServer';
 import { BotEventsServer } from './services/botEvents';
-import type { Repositories } from './db/repositories';
+import type { Repositories } from './domain/ports';
 import { BotSupervisor } from './runtime/botSupervisor';
 import logger from './utils/logger';
 

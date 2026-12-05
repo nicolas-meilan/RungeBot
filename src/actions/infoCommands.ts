@@ -24,25 +24,25 @@ const showHelp: BuiltinCommandHandler = ({ chat, channel, value }) => {
 
 const listCommands: BuiltinCommandHandler = ({ chat, channel }) => {
   sayCommandList(chat, channel, 'Commands', [
-    ...channel.repos.chatCommands.getChatCommandAliases(channel.broadcaster.twitchId, UserRole.BASIC),
+    ...channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.BASIC),
     ...getInfoCommands(),
   ]);
 };
 
 const listModCommands: BuiltinCommandHandler = ({ chat, channel }) => {
-  const ownerId = channel.broadcaster.twitchId;
+  const channelId = channel.id;
   sayCommandList(chat, channel, 'Moderator commands', [
-    ...channel.repos.chatCommands.getChatCommandAliases(ownerId, UserRole.MOD),
-    ...(channel.repos.channelSettings.getChannelSettings(ownerId).allowModAdminCommands ? getModDelegableAdminCommands() : []),
+    ...channel.repos.chatCommands.getChatCommandAliases(channelId, UserRole.MOD),
+    ...(channel.repos.channelSettings.getChannelSettings(channelId).allowModAdminCommands ? getModDelegableAdminCommands() : []),
   ]);
 };
 
 const listVipCommands: BuiltinCommandHandler = ({ chat, channel }) => {
-  sayCommandList(chat, channel, 'VIP commands', channel.repos.chatCommands.getChatCommandAliases(channel.broadcaster.twitchId, UserRole.VIP));
+  sayCommandList(chat, channel, 'VIP commands', channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.VIP));
 };
 
 const listSubcommands: BuiltinCommandHandler = ({ chat, channel }) => {
-  sayCommandList(chat, channel, 'Subcommands', channel.repos.chatCommands.getChatSubcommandAliases(channel.broadcaster.twitchId));
+  sayCommandList(chat, channel, 'Subcommands', channel.repos.chatCommands.getChatSubcommandAliases(channel.id));
 };
 
 const listAdminCommands: BuiltinCommandHandler = ({ chat, channel }) => {

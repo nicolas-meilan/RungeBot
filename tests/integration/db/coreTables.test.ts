@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootSchemaOnly, execute, query, getBootedRepos } from '../../helpers/app';
+import { bootSchemaOnly, execute, query, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -195,9 +195,9 @@ describe('user variables', () => {
     await variables.setUserVariable(user.id, 'weather_key', 'replaced');
 
     await expect(variables.getUserVariableNames(user.id)).resolves.toEqual(['ANOTHER', 'WEATHER_KEY']);
-    await expect(variables.getUserVariableValue('1001', 'WEATHER_KEY')).resolves.toBe('replaced');
-    await expect(variables.getUserVariableValue('1001', 'MISSING')).resolves.toBeUndefined();
-    await expect(variables.getUserVariableValue('9999', 'WEATHER_KEY')).resolves.toBeUndefined();
+    await expect(variables.getUserVariableValue(OWNER_USER_ID, 'WEATHER_KEY')).resolves.toBe('replaced');
+    await expect(variables.getUserVariableValue(OWNER_USER_ID, 'MISSING')).resolves.toBeUndefined();
+    await expect(variables.getUserVariableValue(9999, 'WEATHER_KEY')).resolves.toBeUndefined();
     expect(JSON.stringify(await query('SELECT value FROM user_variable'))).not.toContain('replaced');
   });
 

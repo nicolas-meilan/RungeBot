@@ -3,7 +3,7 @@ import fs from 'fs';
 import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
 import { getAssetPath } from '../config/paths';
-import type { ChannelRepository } from '../db/channels';
+import type { ChannelRepository } from '../domain/ports';
 
 const OVERLAY_PATH = /^\/overlay\/([^/?#]+)$/;
 

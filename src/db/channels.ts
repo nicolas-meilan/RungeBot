@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type { Kysely } from 'kysely';
-import type { TwitchUser, UserRepository } from './users';
+import type { ReadyChannel, TwitchUser } from '../domain/accounts';
+import type { ChannelRepository, UserRepository } from '../domain/ports';
 import type { Database } from './database';
 import type { Tables } from './tables';
 
@@ -10,12 +11,6 @@ type UserRow = { id: number; twitch_id: string; username: string; twitch_usernam
 const channelsWithBots = (kysely: Kysely<Tables>) => kysely.selectFrom('chat_channel_settings as settings')
   .innerJoin('bot', 'bot.id', 'settings.bot_id')
   .innerJoin('user as bot_users', 'bot_users.id', 'bot.user_id');
-
-/** A channel the bot can run: its broadcaster and its bot, both with stored tokens. */
-export interface ReadyChannel {
-  broadcaster: TwitchUser;
-  bot: TwitchUser;
-}
 
 const toTwitchUser = (row: UserRow): TwitchUser => ({
   id: row.id,
@@ -31,23 +26,6 @@ export const createOverlayToken = (): string => crypto.randomBytes(OVERLAY_TOKEN
 
 /** Whether a value has the shape of an overlay token, before looking it up. */
 export const isOverlayToken = (value: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(value);
-
-/** Channel rows and the bot assigned to each channel. */
-export interface ChannelRepository {
-  ensureChannelSettings: (broadcasterUserId: number) => Promise<void>;
-  ensureBot: (userId: number) => Promise<number>;
-  assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
-  getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
-  getReadyChannels: () => Promise<ReadyChannel[]>;
-  /** Whether a user owns a channel and whether it is the bot of any channel. */
-  getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;
-  /** The channel (its broadcaster's user ID) whose overlay uses this token. */
-  getChannelIdByOverlayToken: (token: string) => Promise<number | undefined>;
-  /** The overlay token of a channel, by its broadcaster's user ID. */
-  getOverlayToken: (broadcasterUserId: number) => Promise<string | undefined>;
-  /** Replaces the overlay token of a broadcaster's channel and returns the new one. */
-  regenerateOverlayToken: (broadcasterUserId: number) => Promise<string>;
-}
 
 export const createChannelRepository = (db: Database, { users }: { users: UserRepository }): ChannelRepository => {
   const { kysely } = db;

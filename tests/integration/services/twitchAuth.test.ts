@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { getFreePort, useMockNetwork } from '../../helpers/network';
 import logger from '../../../src/utils/logger';
-import type { TwitchUser } from '../../../src/db/users';
+import type { TwitchUser } from '../../../src/domain/accounts';
 
 const system = vi.hoisted(() => ({ openBrowser: vi.fn(), delay: vi.fn() }));
 vi.mock('../../../src/utils/system', () => system);

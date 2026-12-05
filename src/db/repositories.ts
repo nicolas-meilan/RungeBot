@@ -1,35 +1,22 @@
 import type { Database } from './database';
-import { createUserRepository, type UserRepository } from './users';
-import { createChannelRepository, type ChannelRepository } from './channels';
-import { createCommandPermissionRepository, type CommandPermissionRepository } from './commandPermissions';
-import { createChannelSettingsRepository, type ChannelSettingsRepository } from './channelSettings';
-import { createChatCommandRepository, type ChatCommandRepository } from './chatCommands';
-import { createChatEventRepository, type ChatEventRepository } from './chatEvents';
-import { createChatTimerRepository, type ChatTimerRepository } from './chatTimers';
-import { createChatListRepository, type ChatListRepository } from './chatLists';
-import { createUserVariableRepository, type UserVariableRepository } from './userVariables';
-import { createTokenRepository, type TokenRepository } from './tokensdb';
-import { createDataTransfer, type DataTransfer } from './dataTransfer';
+import type { Repositories } from '../domain/ports';
+import { createUserRepository } from './users';
+import { createChannelRepository } from './channels';
+import { createCommandPermissionRepository } from './commandPermissions';
+import { createChannelSettingsRepository } from './channelSettings';
+import { createChatCommandRepository } from './chatCommands';
+import { createChatEventRepository } from './chatEvents';
+import { createChatTimerRepository } from './chatTimers';
+import { createChatListRepository } from './chatLists';
+import { createUserVariableRepository } from './userVariables';
+import { createTokenRepository } from './tokensdb';
+import { createDataTransfer } from './dataTransfer';
 
 /**
- * Data access of the bot. Entry points build it once over an open connection and pass it down:
- * the core reaches it through ChannelContext.repos. Repositories with caches (permissions, channel
- * settings, chat commands) keep them per instance, never in module state.
+ * Builds the repositories (the storage ports of src/domain/ports.ts) over an open connection.
+ * Repositories with caches (permissions, channel settings, chat commands) keep them per instance,
+ * never in module state.
  */
-export interface Repositories {
-  users: UserRepository;
-  channels: ChannelRepository;
-  permissions: CommandPermissionRepository;
-  channelSettings: ChannelSettingsRepository;
-  chatCommands: ChatCommandRepository;
-  chatEvents: ChatEventRepository;
-  chatTimers: ChatTimerRepository;
-  chatLists: ChatListRepository;
-  userVariables: UserVariableRepository;
-  tokens: TokenRepository;
-  dataTransfer: DataTransfer;
-}
-
 export const createRepositories = (db: Database): Repositories => {
   const users = createUserRepository(db);
   const channels = createChannelRepository(db, { users });
@@ -40,7 +27,7 @@ export const createRepositories = (db: Database): Repositories => {
     channels,
     permissions,
     channelSettings,
-    chatCommands: createChatCommandRepository(db, { users, channelSettings, permissions }),
+    chatCommands: createChatCommandRepository(db, { channelSettings, permissions }),
     chatEvents: createChatEventRepository(db),
     chatTimers: createChatTimerRepository(db),
     chatLists: createChatListRepository(db),

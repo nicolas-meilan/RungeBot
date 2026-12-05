@@ -1,4 +1,5 @@
-import type { Repositories } from '../db/repositories';
+import type { HttpClient } from './http';
+import type { Repositories } from './ports';
 
 /** A Twitch account as the core sees it: the broadcaster of a channel or the bot that chats in it. */
 export interface TwitchAccount {
@@ -10,6 +11,14 @@ export interface TwitchAccount {
 /** Live state of a channel's stream, updated by the stream check at startup and by stream.online/offline events. */
 export interface StreamState {
   isOnline: boolean;
+}
+
+/**
+ * Access tokens of the channel's accounts, refreshed when needed. Never opens a login: without
+ * usable tokens it resolves undefined.
+ */
+export interface AccessTokens {
+  get: (account: TwitchAccount) => Promise<string | undefined>;
 }
 
 /** Reschedules the stored timers of a channel after they change. The channel runtime provides it. */
@@ -56,8 +65,8 @@ export interface ChannelOverlays {
 /**
  * One channel the bot serves: who owns it, which bot chats in it, whether it is live, and the
  * repositories that read and write its data. The core receives it explicitly instead of reading
- * process-wide state. Channel settings are read by broadcaster ID
- * (channel.repos.channelSettings.getChannelSettings(channel.broadcaster.twitchId)).
+ * process-wide state. Everything stored per channel is keyed by `id`
+ * (channel.repos.channelSettings.getChannelSettings(channel.id)).
  */
 export interface ChannelContext {
   /**
@@ -70,8 +79,12 @@ export interface ChannelContext {
   broadcaster: TwitchAccount;
   bot: TwitchAccount;
   stream: StreamState;
-  /** Shared by every channel of the process. B1 moves the repository interfaces out of src/db. */
+  /** The storage ports (src/domain/ports.ts), shared by every channel of the process. */
   repos: Repositories;
+  /** Access tokens of `broadcaster` and `bot`, for request variables. */
+  accessTokens: AccessTokens;
+  /** Sends the requests of commands (url=(...)). */
+  http: HttpClient;
   /** Set by the channel runtime when it starts; before that, stored timers wait for it. */
   timers: ChannelTimers;
   /** The overlays of the channel; without an overlay server, events go nowhere. */

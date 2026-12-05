@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '../../src/utils/logger';
-import type { Repositories } from '../../src/db/repositories';
+import type { Repositories } from '../../src/domain/ports';
 
 const app = vi.hoisted(() => ({
   initializeChatCommandRuntime: vi.fn(),

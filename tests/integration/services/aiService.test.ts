@@ -1,13 +1,12 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_USER_ID } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import { UserRole } from '../../../src/actions/userRoles';
 import logger from '../../../src/utils/logger';
 
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
 const MODELS_URL = 'https://ai.test/api/v1/models';
@@ -59,9 +58,9 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['silencio'], { response: '{VALUE}' }, '');
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['silencio'], { response: '{VALUE}' }, '');
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
 });
 
 describe('mentions', () => {

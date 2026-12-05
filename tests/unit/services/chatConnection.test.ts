@@ -71,7 +71,7 @@ beforeEach(async () => {
   connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, repos);
 });
 
-const repos = {} as import('../../../src/db/repositories').Repositories;
+const repos = {} as import('../../../src/domain/ports').Repositories;
 const initialize = () => {
   connection.join('streamer', onNewMessage);
   return connection.connect();

@@ -3,12 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
 
 import { useMockNetwork } from '../../helpers/network';
+import { createAxiosHttpClient } from '../../../src/services/httpClient';
 
-vi.mock('../../../src/services/twitch/auth', () => ({
-  getAccountTokens: vi.fn(async (_repos: unknown, account: { twitchId: string }) => (
-    account.twitchId === '2002' ? { access_token: 'bot-token', refresh_token: 'bot-refresh' } : { access_token: 'user-token', refresh_token: 'user-refresh' }
-  )),
-}));
 
 const network = useMockNetwork();
 
@@ -16,6 +12,11 @@ type Executor = typeof import('../../../src/services/chatCommandExecutor');
 let executor: Executor;
 // The channel whose accounts and user variables fill the request variables.
 let channel: ReturnType<typeof createTestChannel>;
+const httpClient = createAxiosHttpClient();
+// Runs a command with the axios HttpClient (requests are mocked with MSW).
+const execute: Executor['executeChatCommandDefinition'] = (definition, input, options = {}) => (
+  executor.executeChatCommandDefinition(definition, input, { http: httpClient, ...options })
+);
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -39,7 +40,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/items/{id}?by={TWITCH_BROADCASTER_ID} GET response="{ENDPOINT_RESPONSE.name} ({ENDPOINT_RESPONSE.stats.power}) para {USER.username}")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, 'a b&c', { runtimeContext: { USER: { username: 'ana' } }, channel }))
+    await expect(execute(definition, 'a b&c', { runtimeContext: { USER: { username: 'ana' } }, channel }))
       .resolves.toBe('Espada (9) para ana');
     expect(seen).toEqual(['https://api.example.com/items/a%20b%26c?by=1001']);
   });
@@ -54,7 +55,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/me GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id={TWITCH_APP_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, '', { channel })).resolves.toBe('ok');
+    await expect(execute(definition, '', { channel })).resolves.toBe('ok');
     expect(headers?.get('authorization')).toBe('Bearer user-token');
     expect(headers?.get('client-id')).toBe('test-client-id');
     expect(headers?.get('x-api-key')).toBe('secret-api-key');
@@ -72,7 +73,7 @@ describe('GET requests', () => {
       'url=(https://api.example.com/echo GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, X-Api-Key={API_KEY}} response="{ENDPOINT_RESPONSE.echo} [{ENDPOINT_RESPONSE.access_token}] {ENDPOINT_RESPONSE.nested.visible}")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, '', { observeResult, channel }))
+    await expect(execute(definition, '', { observeResult, channel }))
       .resolves.toBe('your token is [redacted] and key [redacted] [] yes');
     expect(observeResult).toHaveBeenCalledWith({
       response: { echo: 'your token is [redacted] and key [redacted]', nested: { visible: 'yes' } },
@@ -83,7 +84,7 @@ describe('GET requests', () => {
     const definition = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/me GET headers={X-Key={UNSET_KEY}} response="ok")',
     );
-    await expect(executor.executeChatCommandDefinition(definition, '', { channel }))
+    await expect(execute(definition, '', { channel }))
       .rejects.toThrow('Variable {UNSET_KEY} is not set.');
   });
 });
@@ -102,7 +103,7 @@ describe('request bodies', () => {
       + 'optional=note,region response="Clip {ENDPOINT_RESPONSE.id}: {title}")',
     );
 
-    await expect(executor.executeChatCommandDefinition(definition, '  Mi clip  ', {
+    await expect(execute(definition, '  Mi clip  ', {
       runtimeContext: { USER: { username: 'ana' } },
       defaultBodyValues: { region: 'las' },
     })).resolves.toBe('Clip clip-1: Mi clip');
@@ -119,7 +120,7 @@ describe('request bodies', () => {
     const definition = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/rank POST body={name, region} optional=region response="ok")',
     );
-    await executor.executeChatCommandDefinition(definition, 'ana / region=na', { defaultBodyValues: { region: 'las' } });
+    await execute(definition, 'ana / region=na', { defaultBodyValues: { region: 'las' } });
     expect(body).toEqual({ name: 'ana', region: 'na' });
   });
 
@@ -136,7 +137,7 @@ describe('request bodies', () => {
       value === 'runge' ? { region: 'las', tag: 'rk93' } : undefined
     ));
 
-    await executor.executeChatCommandDefinition(definition, 'runge', { resolveDefaultBodyValues });
+    await execute(definition, 'runge', { resolveDefaultBodyValues });
     expect(body).toEqual({ player: 'runge', region: 'las', tag: 'rk93' });
     expect(resolveDefaultBodyValues).toHaveBeenCalledWith('runge');
   });
@@ -151,7 +152,7 @@ describe('request bodies', () => {
     const definition = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/msg POST body={a={command=(!other who={name})}, b={command=(!forward)}} response="ok")',
     );
-    await executor.executeChatCommandDefinition(definition, 'zoe', { resolveCommandReference });
+    await execute(definition, 'zoe', { resolveCommandReference });
     expect(body).toEqual({ a: '!other:{"who":"zoe"}', b: '!forward:{"name":"zoe"}' });
     expect(resolveCommandReference).toHaveBeenNthCalledWith(1, '!other', { who: 'zoe' }, false);
     expect(resolveCommandReference).toHaveBeenNthCalledWith(2, '!forward', { name: 'zoe' }, true);
@@ -161,9 +162,9 @@ describe('request bodies', () => {
     const definition = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/msg POST body={a={command=(!empty)}} response="ok")',
     );
-    await expect(executor.executeChatCommandDefinition(definition, '', { resolveCommandReference: async () => '   ' }))
+    await expect(execute(definition, '', { resolveCommandReference: async () => '   ' }))
       .rejects.toThrow('Command "!empty" returned an empty value.');
-    await expect(executor.executeChatCommandDefinition(definition, ''))
+    await expect(execute(definition, ''))
       .rejects.toThrow('Endpoint command references are not available in this context.');
   });
 });
@@ -174,17 +175,17 @@ describe('argument checks', () => {
   );
 
   it('requires the arguments the request uses', async () => {
-    await expect(executor.executeChatCommandDefinition(definition(), '')).rejects.toThrow('Missing command argument "user".');
+    await expect(execute(definition(), '')).rejects.toThrow('Missing command argument "user".');
   });
 
   it('rejects arguments the command does not use', async () => {
-    await expect(executor.executeChatCommandDefinition(definition(), { user: 'a', other: 'b' }))
+    await expect(execute(definition(), { user: 'a', other: 'b' }))
       .rejects.toThrow('Command argument "other" is not used by the command.');
   });
 
   it('fills missing arguments with default argument values', async () => {
     network.use(http.get('https://api.example.com/u/:user', () => HttpResponse.json({})));
-    await expect(executor.executeChatCommandDefinition(definition(), '', { defaultArgumentValues: { user: 'def' } }))
+    await expect(execute(definition(), '', { defaultArgumentValues: { user: 'def' } }))
       .resolves.toBe('def');
   });
 
@@ -192,11 +193,19 @@ describe('argument checks', () => {
     const optionalInUrl = executor.parseChatCommandRequestDirective(
       'url=(https://api.example.com/u/{user} GET optional=user response="x")',
     );
-    await expect(executor.executeChatCommandDefinition(optionalInUrl, ''))
+    await expect(execute(optionalInUrl, ''))
       .rejects.toThrow('Optional command argument "user" cannot be used in the request URL.');
   });
 
   it('renders commands without a request directly', async () => {
+    await expect(execute({ response: 'Hola {name}!' }, 'Ana')).resolves.toBe('Hola Ana!');
+  });
+});
+
+describe('without an HttpClient', () => {
+  it('fails commands with a request and still renders those without one', async () => {
+    const definition = executor.parseChatCommandRequestDirective('url=(https://api.example.com/x GET response="ok")');
+    await expect(executor.executeChatCommandDefinition(definition, '')).rejects.toThrow('Command requests are unavailable here.');
     await expect(executor.executeChatCommandDefinition({ response: 'Hola {name}!' }, 'Ana')).resolves.toBe('Hola Ana!');
   });
 });
@@ -209,7 +218,7 @@ describe('failed requests', () => {
   it('renders the error template for non-2xx responses', async () => {
     network.use(http.get('https://api.example.com/fail', () => HttpResponse.json({ message: 'not found' }, { status: 404 })));
     const observeResult = vi.fn();
-    await expect(executor.executeChatCommandDefinition(failing(), '', { observeResult })).resolves.toBe('Error 404: not found');
+    await expect(execute(failing(), '', { observeResult })).resolves.toBe('Error 404: not found');
     expect(observeResult).toHaveBeenCalledWith({ error: { status: 404, data: { message: 'not found' } } });
   });
 
@@ -218,25 +227,25 @@ describe('failed requests', () => {
       status: 302,
       headers: { Location: 'https://internal.example.com/' },
     })));
-    await expect(executor.executeChatCommandDefinition(failing(), '')).resolves.toBe('Error 302:');
+    await expect(execute(failing(), '')).resolves.toBe('Error 302:');
   });
 
   it('renders the error template when the network fails', async () => {
     network.use(http.get('https://api.example.com/fail', () => HttpResponse.error()));
     const observeResult = vi.fn();
-    await expect(executor.executeChatCommandDefinition(failing(), '', { observeResult })).resolves.toBe('Error :');
+    await expect(execute(failing(), '', { observeResult })).resolves.toBe('Error :');
     expect(observeResult).toHaveBeenCalledWith({ error: { status: undefined, data: undefined } });
   });
 
   it('rejects responses larger than 64 KB', async () => {
     network.use(http.get('https://api.example.com/fail', () => HttpResponse.text('x'.repeat(70 * 1024))));
-    await expect(executor.executeChatCommandDefinition(failing(), '')).resolves.toBe('Error :');
+    await expect(execute(failing(), '')).resolves.toBe('Error :');
   });
 
   it('uses the default error message', async () => {
     network.use(http.get('https://api.example.com/x', () => HttpResponse.json({}, { status: 500 })));
     const definition = executor.parseChatCommandRequestDirective('url=(https://api.example.com/x GET response="ok")');
-    await expect(executor.executeChatCommandDefinition(definition, '')).resolves.toBe('The request failed.');
+    await expect(execute(definition, '')).resolves.toBe('The request failed.');
   });
 });
 

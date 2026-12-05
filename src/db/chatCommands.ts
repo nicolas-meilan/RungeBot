@@ -1,65 +1,44 @@
-import type { UserRepository } from './users';
-import type { ChannelSettingsRepository } from './channelSettings';
 import { getAdminCommands, getBuiltinCommands, getInfoCommands } from '../configuration/builtinCommands';
 import { UserRole } from '../actions/userRoles';
-import { getBuiltinCommandRoleGroups, type CommandPermissionRepository } from './commandPermissions';
+import { getBuiltinCommandRoleGroups, type DbCommandPermissionRepository } from './commandPermissions';
+import {
+  CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
+  CHAT_COMMAND_DEFAULT_RESULT_FIELD,
+  CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
+  ChatCommand,
+  ChatCommandDefaultValues,
+  ChatCommandError,
+  RemoveChatCommandResult,
+} from '../domain/commands';
+import type { ChannelSettingsRepository, ChatCommandRepository } from '../domain/ports';
 import {
   ChatCommandDefinition,
   getChatCommandPositionalArgumentNames,
   parseChatCommandDefinition,
   validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
-import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import type { Database } from './database';
-
-export const CHAT_COMMAND_DEFAULT_RESULT_FIELD = '$result';
-
-export const CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD = '$arguments';
-
-export const CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP = 'void_arguments';
 
 const DEFAULT_VALUE_RESULT_FIELD = CHAT_COMMAND_DEFAULT_RESULT_FIELD;
 
 const DEFAULT_ARGUMENTS_FIELD = CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD;
 
-export type ChatCommand = {
-  id: number;
-  userId: number;
-  twitchId: string;
-  username: string;
-  aliases: string[];
-  definition: ChatCommandDefinition;
-  description: string;
-  requiredRole: UserRole;
-  isSubcommand: boolean;
-};
-
-export type ChatCommandDefaultValues = {
-  result?: string;
-  arguments?: Record<string, string | string[]>;
-  body: Record<string, string | string[]>;
-};
-
 type AliasRow = {
   alias: string;
   command_value_id: number;
   user_id: number;
-  twitch_id: string;
-  username: string;
   value: string;
   description: string;
   required_role: string;
   is_subcommand: number;
 };
 
-export class ChatCommandError extends Error {}
-
 const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim().toLowerCase().replace(/^!/, '')));
 
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
-const cacheKey = (twitchId: string, alias: string): string => `${twitchId}:${alias}`;
+const cacheKey = (channelId: number, alias: string): string => `${channelId}:${alias}`;
 
 const normalizeAlias = (alias: string): string => {
   const normalized = alias.trim().toLowerCase().replace(/^!/, '');
@@ -150,32 +129,9 @@ const normalizeDefaultValues = (
   return Object.fromEntries(entries);
 };
 
-export type RemoveChatCommandResult = {
-  alias: string;
-  valueDeleted: boolean;
-};
-
-/** Stored chat commands and their default values, cached in memory after initializeChatCommandRuntime. */
-export interface ChatCommandRepository {
-  initializeChatCommandPermissions: () => Promise<void>;
-  refreshChatCommandCache: () => Promise<void>;
-  initializeChatCommandRuntime: () => Promise<void>;
-  getChatCommand: (twitchId: string, alias: string) => ChatCommand | undefined;
-  addChatCommandDefaultValue: (twitchId: string, rawAlias: string, rawTargetField: string, rawLookupValue: string, rawValues: Record<string, string | string[]>) => Promise<void>;
-  getChatCommandDefaultValues: (commandValueId: number, rawLookupValue: string) => Promise<ChatCommandDefaultValues | undefined>;
-  removeChatCommandDefaultValue: (twitchId: string, rawAlias: string, rawTargetField?: string, rawLookupValue?: string) => Promise<number>;
-  getChatCommandAliases: (twitchId: string, viewerRole?: UserRole) => string[];
-  getChatSubcommandAliases: (twitchId: string) => string[];
-  getChatCommands: (twitchId: string) => ChatCommand[];
-  addChatCommand: (twitchId: string, username: string, rawAliases: string[], definition: ChatCommandDefinition, description?: string, requiredRole?: UserRole, isSubcommand?: boolean) => Promise<ChatCommand>;
-  updateChatCommandDescription: (twitchId: string, rawAlias: string, description: string) => Promise<ChatCommand>;
-  removeChatCommand: (twitchId: string, rawAlias: string) => Promise<RemoveChatCommandResult | undefined>;
-}
-
-export const createChatCommandRepository = (db: Database, { users, channelSettings, permissions }: {
-  users: UserRepository;
+export const createChatCommandRepository = (db: Database, { channelSettings, permissions }: {
   channelSettings: ChannelSettingsRepository;
-  permissions: CommandPermissionRepository;
+  permissions: DbCommandPermissionRepository;
 }): ChatCommandRepository => {
   const { kysely } = db;
 
@@ -194,19 +150,12 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     return permissionInitialization;
   };
 
-  const getUserId = async (twitchId: string): Promise<number> => {
-    const row = await kysely.selectFrom('user').select('id').where('twitch_id', '=', twitchId).executeTakeFirst();
-    if (!row) throw new Error(`Twitch user ${twitchId} is not registered for chat commands.`);
-    return row.id;
-  };
-
   const refreshChatCommandCache = async (): Promise<void> => {
     const rows: AliasRow[] = await kysely.selectFrom('chat_command_alias as aliases')
       .innerJoin('chat_command_value as values_table', 'values_table.id', 'aliases.chat_command_value_id')
       .innerJoin('chat_permission_role as permission_role', 'permission_role.id', 'values_table.required_role_id')
-      .innerJoin('user as users', 'users.id', 'aliases.user_id')
       .select([
-        'aliases.user_id', 'users.twitch_id', 'users.username', 'aliases.alias',
+        'aliases.user_id', 'aliases.alias',
         'aliases.chat_command_value_id as command_value_id',
         'values_table.value', 'values_table.description',
         'permission_role.role_key as required_role', 'values_table.is_subcommand',
@@ -224,12 +173,10 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
         throw new Error(`Chat command ${row.command_value_id} has invalid permission metadata.`);
       }
       if (reservedAliases.has(row.alias)) continue;
-      const key = `${row.twitch_id}:${row.command_value_id}`;
+      const key = `${row.user_id}:${row.command_value_id}`;
       const command = commandsById.get(key) || {
         id: row.command_value_id,
-        userId: row.user_id,
-        twitchId: row.twitch_id,
-        username: row.username,
+        channelId: row.user_id,
         aliases: [],
         definition: parseChatCommandDefinition(row.value),
         description: row.description,
@@ -242,7 +189,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
 
     commandByUserAndAlias.clear();
     for (const command of commandsById.values()) {
-      command.aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(command.twitchId, alias), command));
+      command.aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(command.channelId, alias), command));
     }
   };
 
@@ -257,15 +204,15 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     return initialization;
   };
 
-  const getChatCommand = (twitchId: string, alias: string): ChatCommand | undefined => {
+  const getChatCommand = (channelId: number, alias: string): ChatCommand | undefined => {
     const normalizedAlias = commandAlias(alias);
     return normalizedAlias
-      ? commandByUserAndAlias.get(cacheKey(twitchId, normalizedAlias))
+      ? commandByUserAndAlias.get(cacheKey(channelId, normalizedAlias))
       : undefined;
   };
 
   const addChatCommandDefaultValue = (
-    twitchId: string,
+    channelId: number,
     rawAlias: string,
     rawTargetField: string,
     rawLookupValue: string,
@@ -274,7 +221,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     if (!initialization) throw new Error('Chat commands have not been initialized.');
     await initialization;
 
-    const command = getChatCommand(twitchId, rawAlias);
+    const command = getChatCommand(channelId, rawAlias);
     if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
     const targetField = normalizeDefaultTargetField(rawTargetField);
     const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
@@ -381,7 +328,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
   };
 
   const removeChatCommandDefaultValue = (
-    twitchId: string,
+    channelId: number,
     rawAlias: string,
     rawTargetField?: string,
     rawLookupValue?: string,
@@ -389,7 +336,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     if (!initialization) throw new Error('Chat commands have not been initialized.');
     await initialization;
 
-    const command = getChatCommand(twitchId, rawAlias);
+    const command = getChatCommand(channelId, rawAlias);
     if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
     let deletion = kysely.deleteFrom('chat_command_default_value').where('chat_command_value_id', '=', command.id);
     if (rawTargetField) {
@@ -404,12 +351,12 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     return Number(numDeletedRows);
   });
 
-  const getChatCommandAliases = (twitchId: string, viewerRole?: UserRole): string[] => (
+  const getChatCommandAliases = (channelId: number, viewerRole?: UserRole): string[] => (
     [...new Set(
       [...new Map(
         [...commandByUserAndAlias.values()]
           .filter((command) => (
-            command.twitchId === twitchId
+            command.channelId === channelId
             && !command.isSubcommand
             && (!viewerRole || permissions.getAllowedViewerRoles(command.requiredRole).has(viewerRole))
           ))
@@ -419,18 +366,18 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     )].map((alias) => `!${alias}`)
   );
 
-  const getChatSubcommandAliases = (twitchId: string): string[] => (
+  const getChatSubcommandAliases = (channelId: number): string[] => (
     [...commandByUserAndAlias.values()]
-      .filter((command) => command.twitchId === twitchId && command.isSubcommand)
+      .filter((command) => command.channelId === channelId && command.isSubcommand)
       .flatMap((command) => command.aliases)
       .filter((alias, index, aliases) => aliases.indexOf(alias) === index)
       .map((alias) => `!${alias}`)
   );
 
-  const getChatCommands = (twitchId: string): ChatCommand[] => (
+  const getChatCommands = (channelId: number): ChatCommand[] => (
     [...new Map(
       [...commandByUserAndAlias.values()]
-        .filter((command) => command.twitchId === twitchId && !command.isSubcommand)
+        .filter((command) => command.channelId === channelId && !command.isSubcommand)
         .map((command) => [command.id, command]),
     ).values()]
   );
@@ -442,8 +389,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
   };
 
   const addChatCommand = (
-    twitchId: string,
-    username: string,
+    channelId: number,
     rawAliases: string[],
     definition: ChatCommandDefinition,
     description = '',
@@ -454,8 +400,6 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     await initialization;
 
     const aliases = rawAliases.map(normalizeAlias);
-    const normalizedUsername = normalizeTwitchUsername(username);
-    if (!normalizedUsername) throw new ChatCommandError('The Twitch username is not valid.');
     if (!permissions.isCommandPermissionRole(requiredRole)) {
       throw new ChatCommandError('The permission is not valid.');
     }
@@ -481,11 +425,10 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     const reservedAlias = aliases.find((alias) => reservedAliases.has(alias));
     if (reservedAlias) throw new ChatCommandError(`${reservedAlias} is reserved for a built-in command.`);
 
-    const existingAlias = aliases.find((alias) => commandByUserAndAlias.has(cacheKey(twitchId, alias)));
+    const existingAlias = aliases.find((alias) => commandByUserAndAlias.has(cacheKey(channelId, alias)));
     if (existingAlias) throw new ChatCommandError(`${existingAlias} already belongs to a command.`);
 
     const command: ChatCommand = await db.transaction(async (trx) => {
-      const { id: userId } = await users.ensureUser(twitchId, normalizedUsername, trx);
       const inserted = await trx.insertInto('chat_command_value')
         .values({
           value: JSON.stringify(normalizedDefinition),
@@ -496,13 +439,11 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
         .executeTakeFirstOrThrow();
       const id = Number(inserted.insertId);
       await trx.insertInto('chat_command_alias')
-        .values(aliases.map((alias) => ({ user_id: userId, alias, chat_command_value_id: id })))
+        .values(aliases.map((alias) => ({ user_id: channelId, alias, chat_command_value_id: id })))
         .execute();
       return {
         id,
-        userId,
-        twitchId,
-        username: normalizedUsername,
+        channelId,
         aliases,
         definition: normalizedDefinition,
         description: normalizedDescription,
@@ -511,19 +452,19 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
       };
     });
 
-    aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(twitchId, alias), command));
+    aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
     return command;
   });
 
   const updateChatCommandDescription = (
-    twitchId: string,
+    channelId: number,
     rawAlias: string,
     description: string,
   ): Promise<ChatCommand> => withMutationLock(async () => {
     if (!initialization) throw new Error('Chat commands have not been initialized.');
     await initialization;
 
-    const command = getChatCommand(twitchId, rawAlias);
+    const command = getChatCommand(channelId, rawAlias);
     if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
     const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
     if (!normalizedDescription) throw new ChatCommandError('The description cannot be empty.');
@@ -534,7 +475,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
   });
 
   const removeChatCommand = (
-    twitchId: string,
+    channelId: number,
     rawAlias: string,
   ): Promise<RemoveChatCommandResult | undefined> => withMutationLock(async () => {
     if (!initialization) throw new Error('Chat commands have not been initialized.');
@@ -545,17 +486,16 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
       throw new ChatCommandError(`${alias} is a built-in command and cannot be removed.`);
     }
 
-    const userId = await getUserId(twitchId);
     const valueDeleted = await db.transaction(async (trx) => {
       const existing = await trx.selectFrom('chat_command_alias')
         .select('chat_command_value_id')
-        .where('user_id', '=', userId)
+        .where('user_id', '=', channelId)
         .where('alias', '=', alias)
         .executeTakeFirst();
       if (!existing) return undefined;
 
       const valueId = existing.chat_command_value_id;
-      await trx.deleteFrom('chat_command_alias').where('user_id', '=', userId).where('alias', '=', alias).execute();
+      await trx.deleteFrom('chat_command_alias').where('user_id', '=', channelId).where('alias', '=', alias).execute();
       const { numDeletedRows } = await trx.deleteFrom('chat_command_value')
         .where('id', '=', valueId)
         .where(({ not, exists, selectFrom }) => not(exists(
@@ -566,10 +506,10 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     });
     if (valueDeleted === undefined) return undefined;
 
-    const cachedCommand = commandByUserAndAlias.get(cacheKey(twitchId, alias));
+    const cachedCommand = commandByUserAndAlias.get(cacheKey(channelId, alias));
     if (cachedCommand) {
       cachedCommand.aliases = cachedCommand.aliases.filter((cachedAlias) => cachedAlias !== alias);
-      commandByUserAndAlias.delete(cacheKey(twitchId, alias));
+      commandByUserAndAlias.delete(cacheKey(channelId, alias));
     }
 
     return { alias, valueDeleted };

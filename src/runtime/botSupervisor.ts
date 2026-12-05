@@ -1,5 +1,5 @@
 import { ChannelContext, ChannelOverlays } from '../domain/channel';
-import type { Repositories } from '../db/repositories';
+import type { Repositories } from '../domain/ports';
 import { ChatConnection } from '../services/twitch/chatConnection';
 import { initializeStreamStatus } from '../services/twitch/streamStatus';
 import { loadReadyChannelContexts } from '../services/channelContext';

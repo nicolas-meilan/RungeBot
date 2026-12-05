@@ -4,6 +4,8 @@ import { getAssetPath } from '../config/paths';
 import type { Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
+import type { BuiltinCommandPermission } from '../domain/permissions';
+import type { CommandPermissionRepository } from '../domain/ports';
 
 type PermissionRoleSeed = {
   key: PermissionRoleKey;
@@ -21,10 +23,6 @@ export type BuiltinCommandRoleGroup = {
   requiredRole: UserRole;
 };
 
-export type BuiltinCommandPermission = {
-  alias: string;
-  requiredRole: UserRole;
-};
 
 type PermissionSeedData = {
   roles: PermissionRoleSeed[];
@@ -103,21 +101,12 @@ export const getBuiltinCommandRoleGroups = (): BuiltinCommandRoleGroup[] => (
   loadPermissionSeedData().builtinCommandRoleGroups
 );
 
-/** Permission roles and built-in command roles, kept in memory after initializeCommandPermissions. */
-export interface CommandPermissionRepository {
-  /** Seeds the roles and built-in command roles and loads them. `query` runs it inside a transaction (Database.transaction). */
+/** The permission repository as src/db uses it: `query` runs the seeding inside a transaction (Database.transaction). */
+export interface DbCommandPermissionRepository extends CommandPermissionRepository {
   initializeCommandPermissions: (builtinCommands: BuiltinCommandPermission[], query?: Kysely<Tables>) => Promise<void>;
-  getCommandPermissionRoleId: (role: UserRole) => number;
-  parseCommandPermissionRole: (value: string) => UserRole | undefined;
-  isCommandPermissionRole: (value: string) => value is UserRole;
-  getBuiltinCommandRole: (alias: string) => UserRole | undefined;
-  getCommandPermissionDescription: (role: UserRole) => string;
-  getAllowedViewerRoles: (requiredRole: UserRole) => ReadonlySet<UserRole>;
-  roleHasCommandAccess: (viewerRole: UserRole, requiredRole: UserRole) => boolean;
-  areCommandRolesCompatible: (parentRole: UserRole, referencedRole: UserRole) => boolean;
 }
 
-export const createCommandPermissionRepository = (db: Database): CommandPermissionRepository => {
+export const createCommandPermissionRepository = (db: Database): DbCommandPermissionRepository => {
   const { kysely } = db;
 
   const countRows = async (query: Kysely<Tables>, table: 'chat_permission_role_alias' | 'chat_permission_access'): Promise<number> => (

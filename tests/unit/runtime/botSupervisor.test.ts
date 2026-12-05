@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestChannel } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
-import type { Repositories } from '../../../src/db/repositories';
+import type { Repositories } from '../../../src/domain/ports';
 import logger from '../../../src/utils/logger';
 
 const fakes = vi.hoisted(() => ({

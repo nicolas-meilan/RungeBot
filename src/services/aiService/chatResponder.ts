@@ -17,7 +17,7 @@ import { AiResult } from './types';
 /** Commands the AI may run in a channel: the built-in ones and the channel's stored commands. */
 export const getAiExecutableCommands = (channel: ChannelContext): Set<string> => new Set([
   ...getBuiltinCommands(),
-  ...channel.repos.chatCommands.getChatCommandAliases(channel.broadcaster.twitchId),
+  ...channel.repos.chatCommands.getChatCommandAliases(channel.id),
 ]);
 
 export const formatAiResponseForChat = (message: string, channel: ChannelContext): string => (

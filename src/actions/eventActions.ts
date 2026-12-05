@@ -83,15 +83,15 @@ const executeTwitchEvent = async (params: {
   if (!requestedEventKey) return;
 
   const sourceType = isPowerUp ? 'powerup' : 'eventsub';
-  const ownerId = channel.broadcaster.twitchId;
-  let configuredEvent = await channel.repos.chatEvents.getChatEvent(ownerId, sourceType, requestedEventKey);
+  const channelId = channel.id;
+  let configuredEvent = await channel.repos.chatEvents.getChatEvent(channelId, sourceType, requestedEventKey);
   if (isPowerUp && !configuredEvent?.action) {
-    const genericPowerUpEvent = await channel.repos.chatEvents.getChatEvent(ownerId, 'eventsub', 'onpowerup');
+    const genericPowerUpEvent = await channel.repos.chatEvents.getChatEvent(channelId, 'eventsub', 'onpowerup');
     if (genericPowerUpEvent?.action) configuredEvent = genericPowerUpEvent;
   }
 
   const claimEvent = isPowerUp
-    ? await channel.repos.chatEvents.getChatEvent(ownerId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
+    ? await channel.repos.chatEvents.getChatEvent(channelId, 'eventsub', POWER_UP_CLAIM_EVENT_KEY)
     : undefined;
 
   const responses: string[] = [];

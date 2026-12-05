@@ -2,7 +2,7 @@ import { ChatPort } from '../domain/chat';
 import { ChannelContext, ChannelTimers } from '../domain/channel';
 import { executeChatEventAction } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
-import { ChatTimer } from '../db/chatTimers';
+import { ChatTimer } from '../domain/timers';
 import logger from '../utils/logger';
 
 /** The stored timers of one channel, each on its own interval. */
@@ -31,7 +31,7 @@ export class ChatTimerScheduler implements ChannelTimers {
    */
   public readonly reload = async (): Promise<void> => {
     if (!this.running) return;
-    const timers = await this.channel.repos.chatTimers.getChatTimers(this.channel.broadcaster.twitchId);
+    const timers = await this.channel.repos.chatTimers.getChatTimers(this.channel.id);
     // Stopped while reading: leave nothing scheduled.
     if (!this.running) return;
     this.clear();
@@ -69,7 +69,7 @@ export class ChatTimerScheduler implements ChannelTimers {
           STREAM_IS_ONLINE: channel.stream.isOnline,
           BROADCASTER: channel.broadcaster.twitchUsername,
           TIMESTAMP: Date.now(),
-          LIST: await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId),
+          LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
           USER: { username: channel.broadcaster.twitchUsername, displayName: channel.broadcaster.twitchUsername },
           VALUE: '',
         } satisfies TemplateRuntimeContext,

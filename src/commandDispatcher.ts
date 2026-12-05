@@ -17,7 +17,7 @@ import { BuiltinCommandHandler } from './actions/type';
 import {
   ChatCommand,
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
-} from './db/chatCommands';
+} from './domain/commands';
 import {
   ChatCommandArguments,
   ChatCommandDefinition,
@@ -62,16 +62,16 @@ type CommandExecutionMetadata = {
 };
 
 export const getCommandRequiredRole = (command: string, channel: ChannelContext): UserRole | undefined => {
-  const ownerId = channel.broadcaster.twitchId;
-  const builtinRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(ownerId, command);
+  const channelId = channel.id;
+  const builtinRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channelId, command);
   if (builtinRole) return builtinRole;
-  const chatCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, command);
+  const chatCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (chatCommand) return chatCommand.requiredRole;
   return undefined;
 };
 
 const getRequiredBuiltinRole = (command: string, channel: ChannelContext): UserRole => {
-  const requiredRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channel.broadcaster.twitchId, command);
+  const requiredRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channel.id, command);
   if (!requiredRole) throw new Error(`Built-in command "${command}" has no configured permission role.`);
   return requiredRole;
 };
@@ -177,7 +177,7 @@ const executeDefinition = async ({
   try {
     return await executeChatCommandDefinition(definition, argumentsByName, {
       resolveCommandReference: async (alias, referencedArguments, forwardAllArguments) => {
-        const referencedCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, alias);
+        const referencedCommand = channel.repos.chatCommands.getChatCommand(channel.id, alias);
         if (!referencedCommand) throw new Error(`Request body references an unknown command "${alias}".`);
         if (!channel.repos.permissions.areCommandRolesCompatible(requiredRole, referencedCommand.requiredRole)) {
           throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
@@ -227,6 +227,7 @@ const executeDefinition = async ({
         output,
       ),
       channel,
+      http: channel.http,
       output,
     });
   } catch (error) {
@@ -257,7 +258,7 @@ const executeStoredChatCommand = async (
     runtimeContext = { ...runtimeContext, BROADCASTER: channel.broadcaster.twitchUsername };
   }
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
-    runtimeContext = { ...runtimeContext, LIST: await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId) };
+    runtimeContext = { ...runtimeContext, LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id) };
   }
   if (commandPath.includes(chatCommand.id)) {
     throw new Error('Stored chat command contains a subcommand cycle.');
@@ -326,7 +327,7 @@ const createTemplateCommandResolver = (
     return response;
   }
 
-  const nestedCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, normalizedAlias);
+  const nestedCommand = channel.repos.chatCommands.getChatCommand(channel.id, normalizedAlias);
   if (!nestedCommand) throw new Error(`Unknown stored command reference "${normalizedAlias}".`);
   if (!channel.repos.permissions.areCommandRolesCompatible(parentRole, nestedCommand.requiredRole)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
@@ -356,7 +357,7 @@ const createTemplateCommandResolver = (
 const refreshListTemplateData = async (channel: ChannelContext, runtimeContext: Record<string, unknown>): Promise<void> => {
   const current = runtimeContext.LIST;
   if (!current || typeof current !== 'object') return;
-  const fresh = await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId);
+  const fresh = await channel.repos.chatLists.getChatListTemplateData(channel.id);
   const target = current as Record<string, unknown>;
   for (const name of Object.keys(target)) delete target[name];
   Object.assign(target, fresh);
@@ -412,7 +413,7 @@ const executeCommandInternal = async (
     return true;
   }
 
-  const chatCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, command);
+  const chatCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (!chatCommand) return false;
   if (chatCommand.isSubcommand) return false;
 
@@ -475,7 +476,7 @@ const executeCommandInternal = async (
 
 export const executeCommand = async (params: ExecuteCommandParams): Promise<string[]> => {
   const { chat, channel, command } = params;
-  const storedCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, command);
+  const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (!isBuiltinCommand(command) && !storedCommand) return [];
 
   const responses: string[] = [];
@@ -650,7 +651,7 @@ export const executeChatEventAction = async (params: {
           output,
         ),
       );
-    const chatCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, alias);
+    const chatCommand = channel.repos.chatCommands.getChatCommand(channel.id, alias);
 
     if (chatCommand) {
       const response = await executeStoredChatCommand(

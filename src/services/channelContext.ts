@@ -1,7 +1,9 @@
 import {
-  ChannelContext, ChannelOverlay, ChannelOverlays, ChannelTimers, TwitchAccount,
+  AccessTokens, ChannelContext, ChannelOverlay, ChannelOverlays, ChannelTimers, TwitchAccount,
 } from '../domain/channel';
-import type { Repositories } from '../db/repositories';
+import type { Repositories } from '../domain/ports';
+import { getAccountTokens } from './twitch/auth';
+import { createAxiosHttpClient } from './httpClient';
 
 /** Timers of a channel without a running runtime: nothing to reschedule, the runtime loads them when it starts. */
 export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefined };
@@ -10,6 +12,11 @@ export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefine
 export const IDLE_CHANNEL_OVERLAY: ChannelOverlay = { commandExecuted: async () => undefined };
 
 const NO_OVERLAYS: ChannelOverlays = { forChannel: () => IDLE_CHANNEL_OVERLAY };
+
+/** Access tokens read from the database and refreshed with Twitch when needed. */
+export const createAccessTokens = (repos: Repositories): AccessTokens => ({
+  get: async (account) => (await getAccountTokens(repos, account))?.access_token,
+});
 
 const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount => ({ twitchId, twitchUsername });
 
@@ -21,15 +28,19 @@ const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount =
 export const loadReadyChannelContexts = async (
   repos: Repositories,
   overlays: ChannelOverlays = NO_OVERLAYS,
-): Promise<ChannelContext[]> => (
-  (await repos.channels.getReadyChannels()).map(({ broadcaster, bot }) => ({
+): Promise<ChannelContext[]> => {
+  const accessTokens = createAccessTokens(repos);
+  const http = createAxiosHttpClient();
+  return (await repos.channels.getReadyChannels()).map(({ broadcaster, bot }) => ({
     id: broadcaster.id,
     name: broadcaster.twitchUsername,
     broadcaster: toAccount(broadcaster),
     bot: toAccount(bot),
     stream: { isOnline: false },
     repos,
+    accessTokens,
+    http,
     timers: IDLE_CHANNEL_TIMERS,
     overlay: overlays.forChannel(broadcaster.id),
-  }))
-);
+  }));
+};

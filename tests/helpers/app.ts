@@ -1,9 +1,10 @@
 import { vi } from 'vitest';
 import { CompiledQuery } from 'kysely';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
-import type { ChannelContext } from '../../src/domain/channel';
-import type { Repositories } from '../../src/db/repositories';
+import type { AccessTokens, ChannelContext } from '../../src/domain/channel';
+import type { Repositories } from '../../src/domain/ports';
 import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
+import { createAxiosHttpClient } from '../../src/services/httpClient';
 
 export const OWNER_ID = '1001';
 /** Database user ID of the seeded broadcaster: the first user, so the channel ID too. */
@@ -30,9 +31,15 @@ const missingRepos = new Proxy({} as Repositories, {
   },
 });
 
+/** Fake access tokens: 'bot-token' for the bot, 'user-token' for any other account. */
+export const TEST_ACCESS_TOKENS: AccessTokens = {
+  get: async (account) => (account.twitchId === BOT_ID ? 'bot-token' : 'user-token'),
+};
+
 /**
  * The context of the seeded channel (broadcaster 1001/streamer, bot 2002/botty), offline unless
- * overridden. Its repositories are those of the last boot, unless overridden.
+ * overridden. Its repositories are those of the last boot, its access tokens TEST_ACCESS_TOKENS,
+ * and its requests go through axios (mocked with MSW), unless overridden.
  */
 export const createTestChannel = (overrides: Partial<ChannelContext> = {}): ChannelContext => ({
   id: OWNER_USER_ID,
@@ -41,6 +48,8 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
   bot: { twitchId: BOT_ID, twitchUsername: BOT_USERNAME },
   stream: { isOnline: false },
   repos: bootedRepos ?? missingRepos,
+  accessTokens: TEST_ACCESS_TOKENS,
+  http: createAxiosHttpClient(),
   timers: IDLE_CHANNEL_TIMERS,
   overlay: IDLE_CHANNEL_OVERLAY,
   ...overrides,

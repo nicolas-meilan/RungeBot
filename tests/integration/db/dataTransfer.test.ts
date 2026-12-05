@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
 import { UserRole } from '../../../src/actions/userRoles';
 
-type Transfer = import('../../../src/db/repositories').Repositories['dataTransfer'];
+type Transfer = import('../../../src/domain/ports').Repositories['dataTransfer'];
 let transfer: Transfer;
 let userId: number;
 

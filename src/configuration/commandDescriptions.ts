@@ -7,7 +7,7 @@ import {
 } from './builtinCommands';
 import {
   ChatCommand,
-} from '../db/chatCommands';
+} from '../domain/commands';
 import { UserRole } from '../actions/userRoles';
 import { ChannelContext } from '../domain/channel';
 import {
@@ -103,13 +103,13 @@ const getRoleDescription = (channel: ChannelContext, role: UserRole): string => 
 
 /** Every command of a broadcaster's channel, stored and built-in, with the description of its permission. */
 export const getCommandDefinitions = (channel: ChannelContext) => {
-  const userId = channel.broadcaster.twitchId;
+  const channelId = channel.id;
   const commands = new Map<string, string>();
-  for (const command of channel.repos.chatCommands.getChatCommands(userId)) {
+  for (const command of channel.repos.chatCommands.getChatCommands(channelId)) {
     addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(channel, command.requiredRole));
   }
   for (const command of getBuiltinCommands()) {
-    const role = channel.repos.channelSettings.getBuiltinCommandRequiredRole(userId, command);
+    const role = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channelId, command);
     if (!role) throw new Error(`Built-in command "${command}" has no configured permission role.`);
     addCommands(commands, [command], getRoleDescription(channel, role));
   }
@@ -153,8 +153,8 @@ export const getCommandDescription = (
   command: string,
   channel: ChannelContext,
 ): CommandDescription => {
-  const userId = channel.broadcaster.twitchId;
-  const chatCommand = channel.repos.chatCommands.getChatCommand(userId, command);
+  const channelId = channel.id;
+  const chatCommand = channel.repos.chatCommands.getChatCommand(channelId, command);
   if (chatCommand) {
     const commandArguments = getStoredCommandArguments(chatCommand);
     return {

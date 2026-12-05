@@ -1,14 +1,7 @@
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import type { Database } from './database';
-
-export type ChatTimer = {
-  name: string;
-  intervalMinutes: number;
-  action: string;
-  description: string;
-};
-
-export class ChatTimerError extends Error {}
+import { ChatTimer, ChatTimerError } from '../domain/timers';
+import type { ChatTimerRepository } from '../domain/ports';
 
 export const MAX_CHAT_TIMER_MINUTES = 1440;
 
@@ -37,26 +30,19 @@ export const validateChatTimerTexts = (action: string, description: string): voi
   }
 };
 
-/** Actions that run every N minutes while the stream is live. */
-export interface ChatTimerRepository {
-  addChatTimer: (twitchId: string, rawName: string, rawMinutes: string | number, rawAction: string, rawDescription?: string) => Promise<ChatTimer>;
-  getChatTimer: (twitchId: string, rawName: string) => Promise<ChatTimer | undefined>;
-  getChatTimers: (twitchId: string) => Promise<ChatTimer[]>;
-  removeChatTimer: (twitchId: string, rawName: string) => Promise<string>;
-}
-
 export const createChatTimerRepository = (db: Database): ChatTimerRepository => {
   const { kysely } = db;
 
-  const ownerId = (twitchId: string) => kysely.selectFrom('user').select('id').where('twitch_id', '=', twitchId.trim());
+  const channelExists = async (channelId: number): Promise<boolean> => (
+    !!await kysely.selectFrom('user').select('id').where('id', '=', channelId).executeTakeFirst()
+  );
 
-  const selectTimers = (twitchId: string) => kysely.selectFrom('chat_timer as timers')
-    .innerJoin('user as users', 'users.id', 'timers.user_id')
-    .select(['timers.name', 'timers.interval_minutes as intervalMinutes', 'timers.action', 'timers.description'])
-    .where('users.twitch_id', '=', twitchId.trim());
+  const selectTimers = (channelId: number) => kysely.selectFrom('chat_timer')
+    .select(['name', 'interval_minutes as intervalMinutes', 'action', 'description'])
+    .where('user_id', '=', channelId);
 
   const addChatTimer = async (
-    twitchId: string,
+    channelId: number,
     rawName: string,
     rawMinutes: string | number,
     rawAction: string,
@@ -68,11 +54,10 @@ export const createChatTimerRepository = (db: Database): ChatTimerRepository => 
     const description = sanitizeChatMessageText(rawDescription).trim();
     validateChatTimerTexts(action, description);
 
-    const owner = await ownerId(twitchId).executeTakeFirst();
-    if (!owner) throw new ChatTimerError('The broadcaster is not set up to save timers.');
+    if (!await channelExists(channelId)) throw new ChatTimerError('The broadcaster is not set up to save timers.');
 
     await kysely.insertInto('chat_timer')
-      .values({ user_id: owner.id, name, interval_minutes: intervalMinutes, action, description })
+      .values({ user_id: channelId, name, interval_minutes: intervalMinutes, action, description })
       .onConflict((conflict) => conflict.columns(['user_id', 'name']).doUpdateSet((eb) => ({
         interval_minutes: eb.ref('excluded.interval_minutes'),
         action: eb.ref('excluded.action'),
@@ -83,18 +68,18 @@ export const createChatTimerRepository = (db: Database): ChatTimerRepository => 
     return { name, intervalMinutes, action, description };
   };
 
-  const getChatTimer = async (twitchId: string, rawName: string): Promise<ChatTimer | undefined> => (
-    selectTimers(twitchId).where('timers.name', '=', normalizeChatTimerName(rawName)).executeTakeFirst()
+  const getChatTimer = async (channelId: number, rawName: string): Promise<ChatTimer | undefined> => (
+    selectTimers(channelId).where('name', '=', normalizeChatTimerName(rawName)).executeTakeFirst()
   );
 
-  const getChatTimers = async (twitchId: string): Promise<ChatTimer[]> => (
-    selectTimers(twitchId).orderBy('timers.name').execute()
+  const getChatTimers = async (channelId: number): Promise<ChatTimer[]> => (
+    selectTimers(channelId).orderBy('name').execute()
   );
 
-  const removeChatTimer = async (twitchId: string, rawName: string): Promise<string> => {
+  const removeChatTimer = async (channelId: number, rawName: string): Promise<string> => {
     const name = normalizeChatTimerName(rawName);
     const { numDeletedRows } = await kysely.deleteFrom('chat_timer')
-      .where('user_id', '=', ownerId(twitchId))
+      .where('user_id', '=', channelId)
       .where('name', '=', name)
       .executeTakeFirst();
     if (!numDeletedRows) throw new ChatTimerError(`Timer ${name} not found.`);

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-const userVariables = vi.hoisted(() => ({ getUserVariableValue: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+const userVariables = { getUserVariableValue: vi.fn() };
+const accessTokens = { get: vi.fn() };
 
 import {
   assertDeclaredVariablesAreBraced,
@@ -11,10 +10,10 @@ import {
   resolveChatCommandVariables,
 } from '../../../src/services/chatCommandVariables';
 import { createTestChannel } from '../../helpers/app';
-import type { Repositories } from '../../../src/db/repositories';
+import type { Repositories } from '../../../src/domain/ports';
 
 const repos = { userVariables } as unknown as Repositories;
-const channel = createTestChannel({ repos });
+const channel = createTestChannel({ repos, accessTokens });
 
 describe('findChatCommandVariableReferences', () => {
   it('returns built-in request variables and uppercase user variables, in order', () => {
@@ -52,8 +51,8 @@ describe('assertDeclaredVariablesAreBraced', () => {
 
 describe('resolveChatCommandVariables', () => {
   beforeEach(() => {
-    auth.getAccountTokens.mockImplementation(async (_repos: unknown, account: { twitchUsername: string }) => (
-      { access_token: account.twitchUsername === 'botty' ? 'bot-token' : 'user-token', refresh_token: 'r' }
+    accessTokens.get.mockImplementation(async (account: { twitchUsername: string }) => (
+      account.twitchUsername === 'botty' ? 'bot-token' : 'user-token'
     ));
     userVariables.getUserVariableValue.mockResolvedValue('api-secret');
   });
@@ -80,10 +79,10 @@ describe('resolveChatCommandVariables', () => {
       TWITCH_BOT_USERNAME: 'botty',
       API_KEY: 'api-secret',
     });
-    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, channel.bot);
-    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, channel.broadcaster);
+    expect(accessTokens.get).toHaveBeenCalledWith(channel.bot);
+    expect(accessTokens.get).toHaveBeenCalledWith(channel.broadcaster);
     expect(userVariables.getUserVariableValue).toHaveBeenCalledTimes(1);
-    expect(userVariables.getUserVariableValue).toHaveBeenCalledWith('1001', 'API_KEY');
+    expect(userVariables.getUserVariableValue).toHaveBeenCalledWith(channel.id, 'API_KEY');
   });
 
   it('reads the app client ID from the configuration', async () => {
@@ -101,21 +100,23 @@ describe('resolveChatCommandVariables', () => {
   });
 
   it('fails when a built-in value is unavailable', async () => {
-    auth.getAccountTokens.mockResolvedValue(undefined);
+    accessTokens.get.mockResolvedValue(undefined);
     await expect(resolveChatCommandVariables(['TWITCH_BOT_ACCESS_TOKEN'], channel))
       .rejects.toThrow('Required chat command variable "{TWITCH_BOT_ACCESS_TOKEN}" is unavailable.');
   });
 
   it('reads the accounts and user variables of the channel that runs the command', async () => {
     const other = createTestChannel({
+      id: 7,
       name: 'other',
       broadcaster: { twitchId: '7007', twitchUsername: 'other' },
       bot: { twitchId: '8008', twitchUsername: 'otherbot' },
       repos,
+      accessTokens,
     });
     await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID', 'TWITCH_BOT_USERNAME', 'API_KEY'], other))
       .resolves.toEqual({ TWITCH_BROADCASTER_ID: '7007', TWITCH_BOT_USERNAME: 'otherbot', API_KEY: 'api-secret' });
-    expect(userVariables.getUserVariableValue).toHaveBeenLastCalledWith('7007', 'API_KEY');
+    expect(userVariables.getUserVariableValue).toHaveBeenLastCalledWith(7, 'API_KEY');
   });
 
   it('leaves account variables unavailable without a channel', async () => {

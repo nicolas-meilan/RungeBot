@@ -2,7 +2,7 @@ import { ChatPort } from '../domain/chat';
 import { ChannelContext } from '../domain/channel';
 import { executeChatEventAction, sendEventActionResponse } from '../commandDispatcher';
 import { TemplateRuntimeContext } from '../configuration/chatCommandVariables';
-import { ExpiredChatListItem } from '../db/chatLists';
+import { ExpiredChatListItem } from '../domain/lists';
 import logger from '../utils/logger';
 import { delay } from '../utils/system';
 
@@ -28,7 +28,7 @@ const expireItem = async (
       STREAM_IS_ONLINE: channel.stream.isOnline,
       BROADCASTER: channel.broadcaster.twitchUsername,
       TIMESTAMP: Date.now(),
-      LIST: await channel.repos.chatLists.getChatListTemplateData(channel.broadcaster.twitchId),
+      LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
       USER: { username: channel.broadcaster.twitchUsername, displayName: channel.broadcaster.twitchUsername },
       VALUE: '',
     } satisfies TemplateRuntimeContext,
@@ -66,7 +66,7 @@ export class ChatListExpiration {
     if (this.isChecking) return;
     this.isChecking = true;
     try {
-      const expiredItems = await channel.repos.chatLists.getExpiredChatListItems(channel.broadcaster.twitchId);
+      const expiredItems = await channel.repos.chatLists.getExpiredChatListItems(channel.id);
       if (expiredItems.length) logger.info(`Expired list items to process: ${expiredItems.length}`);
       for (const [index, expiredItem] of expiredItems.entries()) {
         if (index > 0) await delay(ACTION_INTERVAL_MS);

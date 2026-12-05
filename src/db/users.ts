@@ -2,13 +2,8 @@ import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import type { Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
-
-export type TwitchUser = {
-  id: number;
-  twitchId: string;
-  username: string;
-  twitchUsername: string;
-};
+import type { TwitchUser } from '../domain/accounts';
+import type { UserRepository } from '../domain/ports';
 
 type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
 
@@ -23,15 +18,12 @@ const mapUser = (row: UserRow | undefined): TwitchUser | undefined => (
   }
 );
 
-/** User accounts, created from their Twitch identity. */
-export interface UserRepository {
-  getUserByTwitchId: (twitchId: string) => Promise<TwitchUser | undefined>;
-  getUserByUsername: (username: string) => Promise<TwitchUser | undefined>;
-  /** `query` runs it inside a transaction (Database.transaction). */
+/** The user repository as src/db uses it: `query` runs ensureUser inside a transaction (Database.transaction). */
+export interface DbUserRepository extends UserRepository {
   ensureUser: (twitchId: string, username: string, query?: Kysely<Tables>) => Promise<TwitchUser>;
 }
 
-export const createUserRepository = (db: Database): UserRepository => {
+export const createUserRepository = (db: Database): DbUserRepository => {
   const { kysely } = db;
 
   const getUserByTwitchId = async (twitchId: string, query: Kysely<Tables> = kysely): Promise<TwitchUser | undefined> => mapUser(

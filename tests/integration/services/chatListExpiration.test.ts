@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, execute, OWNER_ID, query } from '../../helpers/app';
+import { bootApp, createTestChannel, execute, query, OWNER_USER_ID } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
@@ -8,7 +8,6 @@ import logger from '../../../src/utils/logger';
 
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
 vi.mock('../../../src/utils/system', () => system);
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
 
@@ -32,8 +31,8 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['si'], { response: 'TRUE' }, '');
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['no'], { response: ' false ' }, '');
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['si'], { response: 'TRUE' }, '');
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['no'], { response: ' false ' }, '');
 });
 
 afterEach(() => {

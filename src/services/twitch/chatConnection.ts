@@ -3,7 +3,7 @@ import logger from '../../utils/logger';
 import { getAccountTokens } from './auth';
 import { delay } from '../../utils/system';
 import { ChatMessage, ChatPort } from '../../domain/chat';
-import type { Repositories } from '../../db/repositories';
+import type { Repositories } from '../../domain/ports';
 import type { TwitchAccount } from '../../domain/channel';
 import { toChatMessage } from './chatMapper';
 

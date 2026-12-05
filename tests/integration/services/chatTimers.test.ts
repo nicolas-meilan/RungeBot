@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID, getBootedRepos } from '../../helpers/app';
+import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import logger from '../../../src/utils/logger';
 
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 type ChatTimerScheduler = import('../../../src/services/chatTimers').ChatTimerScheduler;
-type ChatTimersDb = import('../../../src/db/repositories').Repositories['chatTimers'];
+type ChatTimersDb = import('../../../src/domain/ports').Repositories['chatTimers'];
 let scheduler: ChatTimerScheduler;
 let timersDb: ChatTimersDb;
 let chat: FakeChat;
@@ -25,7 +24,7 @@ beforeEach(async () => {
   scheduler = new ChatTimerScheduler(chat.client, channel);
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['redes'], { response: 'Seguime en redes' }, '');
+  await chatCommands.addChatCommand(OWNER_USER_ID, ['redes'], { response: 'Seguime en redes' }, '');
 });
 
 afterEach(() => {
@@ -40,14 +39,14 @@ const advanceMinutes = async (minutes: number) => {
 
 describe('chat timers', () => {
   it('does nothing until it is started', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'uno', 1, 'x');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'uno', 1, 'x');
     await scheduler.reload();
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('runs every stored timer on its own interval with the timer context', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'rapido', 1, '{TIMER_NAME}: {USER.username} online={STREAM_IS_ONLINE}');
-    await timersDb.addChatTimer(OWNER_ID, 'lento', 3, '{command=(!redes)}');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'rapido', 1, '{TIMER_NAME}: {USER.username} online={STREAM_IS_ONLINE}');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'lento', 3, '{command=(!redes)}');
     await scheduler.start();
     expect(vi.getTimerCount()).toBe(2);
     expect(logger.info).toHaveBeenCalledWith('Chat timers scheduled: lento (3 min), rapido (1 min)');
@@ -62,7 +61,7 @@ describe('chat timers', () => {
   });
 
   it('stays quiet while the stream is offline', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'uno', 1, 'hola');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'uno', 1, 'hola');
     await scheduler.start();
     channel.stream.isOnline = false;
     await advanceMinutes(5);
@@ -73,9 +72,9 @@ describe('chat timers', () => {
   });
 
   it('reloads the timers, replacing the old intervals', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'uno', 1, 'viejo');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'uno', 1, 'viejo');
     await scheduler.start();
-    await timersDb.addChatTimer(OWNER_ID, 'uno', 2, 'nuevo');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'uno', 2, 'nuevo');
     await scheduler.reload();
     expect(vi.getTimerCount()).toBe(1);
     await advanceMinutes(1);
@@ -83,14 +82,14 @@ describe('chat timers', () => {
     await advanceMinutes(1);
     await vi.waitFor(() => expect(chat.messages()).toEqual(['nuevo']));
 
-    await timersDb.removeChatTimer(OWNER_ID, 'uno');
+    await timersDb.removeChatTimer(OWNER_USER_ID, 'uno');
     await scheduler.reload();
     expect(vi.getTimerCount()).toBe(0);
     expect(logger.info).toHaveBeenLastCalledWith('Chat timers scheduled: none');
   });
 
   it('logs failing actions and keeps the timer running', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'roto', 1, '{command=(!noexiste)}');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'roto', 1, '{command=(!noexiste)}');
     await scheduler.start();
     await advanceMinutes(1);
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith(expect.stringMatching(/^Failed to execute chat timer "roto": /)));
@@ -105,7 +104,7 @@ describe('chat timers', () => {
   });
 
   it('stops every interval and ignores later reloads', async () => {
-    await timersDb.addChatTimer(OWNER_ID, 'uno', 1, 'hola');
+    await timersDb.addChatTimer(OWNER_USER_ID, 'uno', 1, 'hola');
     await scheduler.start();
     scheduler.stop();
     expect(vi.getTimerCount()).toBe(0);

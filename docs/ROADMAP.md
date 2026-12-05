@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2 y B3 están hechos en la rama `chore/structure-upgrade` (pusheada, todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B4**, en la misma rama.
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4a están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B4b** (servicios de casos de uso), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -17,7 +17,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (824 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (826 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -40,12 +40,12 @@ flowchart LR
 | Carpeta | Qué tiene |
 |---|---|
 | [src/start.ts](../src/start.ts), [src/index.ts](../src/index.ts) | Arranque: `getAppConfig()` → `openDatabase()` → `migrateDatabase(db)` → `createRepositories(db)` → permisos → `startApplication(repos)` (runtime de comandos, `BotEventsServer`, `BotSupervisor`, servidor HTTP del overlay). `SIGTERM`/`SIGINT` llaman a `stop()` una vez y cierran la base. |
-| [src/domain/](../src/domain/) | Tipos sin transporte: `ChatUser`, `ChatMessage`, `ChatPort`, `TwitchEvent` y `ChannelContext` (`id`, `name`, `broadcaster`, `bot`, `stream`, `repos`, `timers`, `overlay`). |
+| [src/domain/](../src/domain/) | Tipos sin transporte: `ChatUser`, `ChatMessage`, `ChatPort`, `TwitchEvent`, `ChannelContext` (`id`, `name`, `broadcaster`, `bot`, `stream`, `repos`, `accessTokens`, `http`, `timers`, `overlay`), las entidades por canal (comandos, eventos, timers, listas, settings, export) con sus errores, los ports de storage (`ports.ts`, todo por `channelId`) y `HttpClient`. |
 | [src/runtime/](../src/runtime/) | `BotSupervisor` (carga los canales listos, una `ChatConnection` por bot, un `ChannelRuntime` por canal; uno que falla no frena a los demás) y `ChannelRuntime` (mensajes, timers, expiración de listas, EventSub y sesión de IA del canal). |
 | [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
 | [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
 | [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
-| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, migraciones versionadas (`migrate.ts` + `migrations/`, con backup previo), export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
+| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `createXRepository(db, deps)` por grupo de tablas que implementa su port de `domain/ports.ts`, `createRepositories(db)`, migraciones versionadas (`migrate.ts` + `migrations/`, con backup previo), export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
 | [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
 | [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
 | [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
@@ -66,7 +66,8 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| El core importa tipos de `src/db` (`ChatTimer`, `Repositories`, ...): la dependencia está al revés. | `domain/channel.ts`, `services/chatTimers.ts`, etc. | B4 |
+| Las validaciones de comandos, eventos, timers y listas están repartidas entre built-ins, repos y `dataTransfer`; los scripts llaman a los repos. | `actions/adminCommands.ts`, `db/*.ts`, `scripts/` | B4b, B4c |
+| El cliente de IA usa `axios` directo (queda fuera de la regla del core). | `aiService/aiClient.ts` | B5 |
 | Settings del canal en el `.env`. | `appConfig.ts` | B5 |
 | Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |
 | Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `auth.ts`, `index.ts` | B7, B8 |
@@ -172,9 +173,24 @@ Al terminar B, `yarn start` levanta un único server en modo `all` con API, bot 
 
 ### B4. Ports en el core y casos de uso
 
-- Los tipos de dominio que hoy viven en `src/db` (comandos, eventos, timers, listas, variables) pasan a `src/domain`, junto con las interfaces de los repos (ports). `src/db` implementa esos ports: la dependencia se invierte.
-- Servicios de casos de uso (`CommandService`, `EventService`, `TimerService`, `ListService`, `VariableService`, `ChannelSettingsService`, `ChannelService`) con las validaciones que hoy están repartidas entre built-ins, scripts y repos. Los built-ins del chat y los scripts los usan.
+Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
+
 - **Bot en local**: sin cambios de comportamiento. **Hecho cuando**: el core no importa nada de `src/db`, `src/services/twitch` ni librerías de I/O, y los built-ins solo llaman a servicios.
+
+#### B4a. Tipos y ports en `src/domain` ✅
+
+- Los tipos de dominio que vivían en `src/db` pasan a `src/domain`, junto con las interfaces de los repos (ports). `src/db` implementa esos ports: la dependencia se invierte. Los ports reciben `channelId` (no el Twitch ID).
+- **Cómo quedó**: entidades y errores en `domain/{commands,events,timers,lists,settings,dataTransfer,accounts,permissions}.ts`; los ports y `Repositories` en `domain/ports.ts`. `users` y `permissions` devuelven `DbUserRepository` / `DbCommandPermissionRepository`, que suman el executor opcional (`trx`) que solo usa `src/db`, así Kysely no aparece en los ports. Los repos de contenido filtran por `user_id = channelId` (sin join a `user`); las cachés de comandos y settings se indexan por `channelId`. `ChatCommand` tiene `channelId` (ya no `twitchId`/`username`), y `addChatCommand` ya no recibe el username ni crea el usuario. Dos ports nuevos en el `ChannelContext`: `accessTokens.get(account)` (lo arma `channelContext.ts` sobre `getAccountTokens`; `chatCommandVariables.ts` ya no importa `twitch/auth`) y `http` (`HttpClient` en `domain/http.ts`, adapter de axios en `services/httpClient.ts`; el executor lo recibe como opción `http` y sin él un comando con request falla). El chequeo de IPs del executor ya no usa `net.isIP` (`URL` normaliza las IPv4 a dotted quad). `no-restricted-imports` en `eslint.config.mjs` impide que el core importe adapters o librerías de I/O; `aiService/aiClient.ts` queda excluido hasta B5. En los tests, `createTestChannel` trae `TEST_ACCESS_TOKENS` y el cliente de axios (MSW), y se fueron los mocks de `twitch/auth` del core.
+
+#### B4b. Servicios de casos de uso
+
+- `src/useCases/` con `CommandService`, `EventService`, `TimerService`, `ListService`, `VariableService`, `ChannelSettingsService` y `ChannelService` (`createServices(repos)`, en el `ChannelContext` como `channel.services`), con las validaciones que hoy están repartidas entre built-ins, repos y `dataTransfer`. Los repos quedan como persistencia (el de comandos conserva su caché y su lock).
+- Los built-ins quedan en parsear el texto del chat → llamar al servicio → responder, con los mismos mensajes. `!addtimer`/`!removetimer` siguen llamando a `channel.timers.reload()` (el bus es de B9).
+- Tests unitarios de los servicios con repos falsos; los tests de validación de los repos pasan a los servicios.
+
+#### B4c. Scripts sobre los servicios
+
+- `variable:*` → `VariableService`, `overlay:url` → `ChannelService`, `export`/`import` → `ChannelService` (envuelve a `dataTransfer`). `channel:add` y `chat-text` siguen igual (login y transporte).
 
 ### B5. Config del canal a la base
 

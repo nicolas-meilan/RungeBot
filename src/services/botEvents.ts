@@ -4,7 +4,7 @@ import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
 import { BOT_EVENT_COMMAND_EXECUTED } from '../configuration/botEvents';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '../domain/channel';
-import type { ChannelRepository } from '../db/channels';
+import type { ChannelRepository } from '../domain/ports';
 
 const MAX_RETRIES = 5;
 const RETRIES_TIME = 5000;
