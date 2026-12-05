@@ -177,7 +177,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
   channelSettings: ChannelSettingsRepository;
   permissions: CommandPermissionRepository;
 }): ChatCommandRepository => {
-  const { run, all } = db;
+  const { kysely } = db;
 
   const commandByUserAndAlias = new Map<string, ChatCommand>();
 
@@ -189,42 +189,30 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
 
   const initializeChatCommandPermissions = (): Promise<void> => {
     permissionInitialization ||= (async () => {
-      await run('BEGIN IMMEDIATE');
-      try {
-        await permissions.initializeCommandPermissions(getBuiltinCommandPermissionSeeds());
-        await run('COMMIT');
-      } catch (error) {
-        await run('ROLLBACK');
-        throw error;
-      }
+      await db.transaction((trx) => permissions.initializeCommandPermissions(getBuiltinCommandPermissionSeeds(), trx));
     })();
     return permissionInitialization;
   };
 
-  const ensureUser = async (twitchId: string, username: string): Promise<number> => (
-    (await users.ensureUser(twitchId, username)).id
-  );
-
   const getUserId = async (twitchId: string): Promise<number> => {
-    const rows = await all<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [twitchId]);
-    if (!rows[0]) throw new Error(`Twitch user ${twitchId} is not registered for chat commands.`);
-    return rows[0].id;
+    const row = await kysely.selectFrom('user').select('id').where('twitch_id', '=', twitchId).executeTakeFirst();
+    if (!row) throw new Error(`Twitch user ${twitchId} is not registered for chat commands.`);
+    return row.id;
   };
 
   const refreshChatCommandCache = async (): Promise<void> => {
-    const rows = await all<AliasRow>(`
-      SELECT aliases.user_id, users.twitch_id, users.username, aliases.alias,
-        aliases.chat_command_value_id AS command_value_id,
-        values_table.value, values_table.description,
-        permission_role.role_key AS required_role, values_table.is_subcommand
-      FROM chat_command_alias AS aliases
-      JOIN chat_command_value AS values_table
-        ON values_table.id = aliases.chat_command_value_id
-      JOIN chat_permission_role AS permission_role
-        ON permission_role.id = values_table.required_role_id
-      JOIN "user" AS users ON users.id = aliases.user_id
-      ORDER BY aliases.alias
-    `);
+    const rows: AliasRow[] = await kysely.selectFrom('chat_command_alias as aliases')
+      .innerJoin('chat_command_value as values_table', 'values_table.id', 'aliases.chat_command_value_id')
+      .innerJoin('chat_permission_role as permission_role', 'permission_role.id', 'values_table.required_role_id')
+      .innerJoin('user as users', 'users.id', 'aliases.user_id')
+      .select([
+        'aliases.user_id', 'users.twitch_id', 'users.username', 'aliases.alias',
+        'aliases.chat_command_value_id as command_value_id',
+        'values_table.value', 'values_table.description',
+        'permission_role.role_key as required_role', 'values_table.is_subcommand',
+      ])
+      .orderBy('aliases.alias')
+      .execute();
     const commandsById = new Map<string, ChatCommand>();
 
     for (const row of rows) {
@@ -324,13 +312,11 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
       values = normalizeDefaultValues(rawValues);
     }
 
-    await run(`
-      INSERT INTO chat_command_default_value
-        (chat_command_value_id, lookup_value, target_field, values_json)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(chat_command_value_id, lookup_value, target_field)
-      DO UPDATE SET values_json = excluded.values_json
-    `, [command.id, lookupValue, targetField, JSON.stringify(values)]);
+    await kysely.insertInto('chat_command_default_value')
+      .values({ chat_command_value_id: command.id, lookup_value: lookupValue, target_field: targetField, values_json: JSON.stringify(values) })
+      .onConflict((conflict) => conflict.columns(['chat_command_value_id', 'lookup_value', 'target_field'])
+        .doUpdateSet((eb) => ({ values_json: eb.ref('excluded.values_json') })))
+      .execute();
   });
 
   const getChatCommandDefaultValues = async (
@@ -342,12 +328,12 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
 
     const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
     if (!lookupValue) return undefined;
-    const rows = await all<{ target_field: string; values_json: string }>(`
-      SELECT target_field, values_json
-      FROM chat_command_default_value
-      WHERE chat_command_value_id = ? AND lookup_value = ?
-      ORDER BY target_field
-    `, [commandValueId, lookupValue]);
+    const rows = await kysely.selectFrom('chat_command_default_value')
+      .select(['target_field', 'values_json'])
+      .where('chat_command_value_id', '=', commandValueId)
+      .where('lookup_value', '=', lookupValue)
+      .orderBy('target_field')
+      .execute();
     if (rows.length === 0) return undefined;
 
     const defaults: ChatCommandDefaultValues = { body: {} };
@@ -405,23 +391,17 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
 
     const command = getChatCommand(twitchId, rawAlias);
     if (!command) throw new ChatCommandError(`Command ${rawAlias} not found.`);
-    const conditions = ['chat_command_value_id = ?'];
-    const params: unknown[] = [command.id];
+    let deletion = kysely.deleteFrom('chat_command_default_value').where('chat_command_value_id', '=', command.id);
     if (rawTargetField) {
-      conditions.push('target_field = ?');
-      params.push(normalizeDefaultTargetField(rawTargetField));
+      deletion = deletion.where('target_field', '=', normalizeDefaultTargetField(rawTargetField));
     }
     if (rawLookupValue !== undefined) {
       const lookupValue = normalizeChatCommandDefaultLookup(rawLookupValue);
       if (!lookupValue) throw new ChatCommandError('The lookup key is not valid.');
-      conditions.push('lookup_value = ?');
-      params.push(lookupValue);
+      deletion = deletion.where('lookup_value', '=', lookupValue);
     }
-    const result = await run(
-      `DELETE FROM chat_command_default_value WHERE ${conditions.join(' AND ')}`,
-      params,
-    );
-    return result.changes;
+    const { numDeletedRows } = await deletion.executeTakeFirst();
+    return Number(numDeletedRows);
   });
 
   const getChatCommandAliases = (twitchId: string, viewerRole?: UserRole): string[] => (
@@ -504,25 +484,22 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     const existingAlias = aliases.find((alias) => commandByUserAndAlias.has(cacheKey(twitchId, alias)));
     if (existingAlias) throw new ChatCommandError(`${existingAlias} already belongs to a command.`);
 
-    await run('BEGIN IMMEDIATE');
-    let command: ChatCommand;
-    try {
-      const userId = await ensureUser(twitchId, normalizedUsername);
-      const { lastID } = await run(
-        `INSERT INTO chat_command_value
-          (value, description, required_role_id, is_subcommand)
-        VALUES (?, ?, ?, ?)`,
-        [JSON.stringify(normalizedDefinition), normalizedDescription, requiredRoleId, Number(isSubcommand)],
-      );
-      for (const alias of aliases) {
-        await run(
-          'INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (?, ?, ?)',
-          [userId, alias, lastID],
-        );
-      }
-      await run('COMMIT');
-      command = {
-        id: lastID,
+    const command: ChatCommand = await db.transaction(async (trx) => {
+      const { id: userId } = await users.ensureUser(twitchId, normalizedUsername, trx);
+      const inserted = await trx.insertInto('chat_command_value')
+        .values({
+          value: JSON.stringify(normalizedDefinition),
+          description: normalizedDescription,
+          required_role_id: requiredRoleId,
+          is_subcommand: Number(isSubcommand),
+        })
+        .executeTakeFirstOrThrow();
+      const id = Number(inserted.insertId);
+      await trx.insertInto('chat_command_alias')
+        .values(aliases.map((alias) => ({ user_id: userId, alias, chat_command_value_id: id })))
+        .execute();
+      return {
+        id,
         userId,
         twitchId,
         username: normalizedUsername,
@@ -532,10 +509,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
         requiredRole,
         isSubcommand,
       };
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
-    }
+    });
 
     aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(twitchId, alias), command));
     return command;
@@ -554,10 +528,7 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     const normalizedDescription = sanitizeChatMessageText(description).replace(/\s+/g, ' ').trim();
     if (!normalizedDescription) throw new ChatCommandError('The description cannot be empty.');
 
-    await run('UPDATE chat_command_value SET description = ? WHERE id = ?', [
-      normalizedDescription,
-      command.id,
-    ]);
+    await kysely.updateTable('chat_command_value').set({ description: normalizedDescription }).where('id', '=', command.id).execute();
     command.description = normalizedDescription;
     return command;
   });
@@ -575,42 +546,33 @@ export const createChatCommandRepository = (db: Database, { users, channelSettin
     }
 
     const userId = await getUserId(twitchId);
-    await run('BEGIN IMMEDIATE');
+    const valueDeleted = await db.transaction(async (trx) => {
+      const existing = await trx.selectFrom('chat_command_alias')
+        .select('chat_command_value_id')
+        .where('user_id', '=', userId)
+        .where('alias', '=', alias)
+        .executeTakeFirst();
+      if (!existing) return undefined;
 
-    try {
-      const existing = await all<{ chat_command_value_id: number }>(
-        'SELECT chat_command_value_id FROM chat_command_alias WHERE user_id = ? AND alias = ?',
-        [userId, alias],
-      );
-      if (!existing[0]) {
-        await run('COMMIT');
-        return undefined;
-      }
+      const valueId = existing.chat_command_value_id;
+      await trx.deleteFrom('chat_command_alias').where('user_id', '=', userId).where('alias', '=', alias).execute();
+      const { numDeletedRows } = await trx.deleteFrom('chat_command_value')
+        .where('id', '=', valueId)
+        .where(({ not, exists, selectFrom }) => not(exists(
+          selectFrom('chat_command_alias').select('chat_command_value_id').where('chat_command_value_id', '=', valueId),
+        )))
+        .executeTakeFirst();
+      return numDeletedRows > 0;
+    });
+    if (valueDeleted === undefined) return undefined;
 
-      const valueId = existing[0].chat_command_value_id;
-      await run(
-        'DELETE FROM chat_command_alias WHERE user_id = ? AND alias = ?',
-        [userId, alias],
-      );
-      const valueDeletion = await run(`
-        DELETE FROM chat_command_value
-        WHERE id = ? AND NOT EXISTS (
-          SELECT 1 FROM chat_command_alias WHERE chat_command_value_id = ?
-        )
-      `, [valueId, valueId]);
-      await run('COMMIT');
-
-      const cachedCommand = commandByUserAndAlias.get(cacheKey(twitchId, alias));
-      if (cachedCommand) {
-        cachedCommand.aliases = cachedCommand.aliases.filter((cachedAlias) => cachedAlias !== alias);
-        commandByUserAndAlias.delete(cacheKey(twitchId, alias));
-      }
-
-      return { alias, valueDeleted: valueDeletion.changes > 0 };
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
+    const cachedCommand = commandByUserAndAlias.get(cacheKey(twitchId, alias));
+    if (cachedCommand) {
+      cachedCommand.aliases = cachedCommand.aliases.filter((cachedAlias) => cachedAlias !== alias);
+      commandByUserAndAlias.delete(cacheKey(twitchId, alias));
     }
+
+    return { alias, valueDeleted };
   });
 
   return {

@@ -1,7 +1,9 @@
 import fs from 'fs';
 import type { UserRole } from '../actions/userRoles';
 import { getAssetPath } from '../config/paths';
+import type { Kysely } from 'kysely';
 import type { Database } from './database';
+import type { Tables } from './tables';
 
 type PermissionRoleSeed = {
   key: PermissionRoleKey;
@@ -103,7 +105,8 @@ export const getBuiltinCommandRoleGroups = (): BuiltinCommandRoleGroup[] => (
 
 /** Permission roles and built-in command roles, kept in memory after initializeCommandPermissions. */
 export interface CommandPermissionRepository {
-  initializeCommandPermissions: (builtinCommands: BuiltinCommandPermission[]) => Promise<void>;
+  /** Seeds the roles and built-in command roles and loads them. `query` runs it inside a transaction (Database.transaction). */
+  initializeCommandPermissions: (builtinCommands: BuiltinCommandPermission[], query?: Kysely<Tables>) => Promise<void>;
   getCommandPermissionRoleId: (role: UserRole) => number;
   parseCommandPermissionRole: (value: string) => UserRole | undefined;
   isCommandPermissionRole: (value: string) => value is UserRole;
@@ -115,7 +118,11 @@ export interface CommandPermissionRepository {
 }
 
 export const createCommandPermissionRepository = (db: Database): CommandPermissionRepository => {
-  const { run, all } = db;
+  const { kysely } = db;
+
+  const countRows = async (query: Kysely<Tables>, table: 'chat_permission_role_alias' | 'chat_permission_access'): Promise<number> => (
+    (await query.selectFrom(table).select((eb) => eb.fn.countAll<number>().as('count')).executeTakeFirstOrThrow()).count
+  );
 
   const roleIdByRole = new Map<UserRole, number>();
 
@@ -138,84 +145,67 @@ export const createCommandPermissionRepository = (db: Database): CommandPermissi
 
   const initializeCommandPermissions = async (
     builtinCommands: BuiltinCommandPermission[],
+    query: Kysely<Tables> = kysely,
   ): Promise<void> => {
     const { roles: permissionRoleSeeds } = loadPermissionSeedData();
     for (const [index, role] of permissionRoleSeeds.entries()) {
       const roleKey = role.key.toLowerCase();
-      await run(`
-        INSERT OR IGNORE INTO chat_permission_role (role_key, description, sort_order)
-        VALUES (?, ?, ?)
-      `, [roleKey, role.description.toLowerCase(), index]);
+      await query.insertInto('chat_permission_role')
+        .orIgnore()
+        .values({ role_key: roleKey, description: role.description.toLowerCase(), sort_order: index })
+        .execute();
     }
 
-    const roleRows = await all<{ id: number; role_key: string; description: string }>(
-      'SELECT id, role_key, description FROM chat_permission_role ORDER BY sort_order',
-    );
+    const roleRows = await query.selectFrom('chat_permission_role').select(['id', 'role_key', 'description']).orderBy('sort_order').execute();
     const roleIdByKey = new Map(roleRows.map(({ id, role_key }) => [role_key, id]));
-    const roleAliasRows = await all<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM chat_permission_role_alias',
-    );
-    const shouldSeedAliases = roleAliasRows[0].count === 0;
-    const permissionRows = await all<{ count: number }>(
-      'SELECT COUNT(*) AS count FROM chat_permission_access',
-    );
-    const shouldSeedAccess = permissionRows[0].count === 0;
+    const shouldSeedAliases = await countRows(query, 'chat_permission_role_alias') === 0;
+    const shouldSeedAccess = await countRows(query, 'chat_permission_access') === 0;
 
     for (const role of permissionRoleSeeds) {
       const roleId = roleIdByKey.get(role.key.toLowerCase());
       if (roleId === undefined) throw new Error(`Permission role "${role.key}" is not initialized.`);
       if (shouldSeedAliases) {
         for (const alias of role.aliases) {
-          await run(
-            'INSERT OR IGNORE INTO chat_permission_role_alias (alias, role_id) VALUES (?, ?)',
-            [normalizeAlias(alias), roleId],
-          );
+          await query.insertInto('chat_permission_role_alias').orIgnore().values({ alias: normalizeAlias(alias), role_id: roleId }).execute();
         }
       }
       if (shouldSeedAccess) {
         for (const viewerRole of role.access) {
           const viewerRoleId = roleIdByKey.get(viewerRole.toLowerCase());
           if (viewerRoleId === undefined) throw new Error(`Permission role "${viewerRole}" is not initialized.`);
-          await run(`
-            INSERT OR IGNORE INTO chat_permission_access (required_role_id, viewer_role_id)
-            VALUES (?, ?)
-          `, [roleId, viewerRoleId]);
+          await query.insertInto('chat_permission_access')
+            .orIgnore()
+            .values({ required_role_id: roleId, viewer_role_id: viewerRoleId })
+            .execute();
         }
       }
     }
 
     // The table mirrors the built-in commands in code, so renamed or deleted commands are removed.
     const builtinAliases = builtinCommands.map(({ alias }) => normalizeAlias(alias));
-    await run(
-      `DELETE FROM chat_builtin_command_permission WHERE alias NOT IN (${builtinAliases.map(() => '?').join(', ')})`,
-      builtinAliases,
-    );
+    await query.deleteFrom('chat_builtin_command_permission').where('alias', 'not in', builtinAliases).execute();
     for (const { alias: rawAlias, requiredRole } of builtinCommands) {
       const roleId = roleIdByKey.get(requiredRole.toLowerCase());
       if (roleId === undefined) throw new Error(`Permission role "${requiredRole}" is not initialized.`);
-      await run(`
-        INSERT INTO chat_builtin_command_permission (alias, required_role_id)
-        VALUES (?, ?)
-        ON CONFLICT(alias) DO UPDATE SET required_role_id = excluded.required_role_id
-      `, [normalizeAlias(rawAlias), roleId]);
+      await query.insertInto('chat_builtin_command_permission')
+        .values({ alias: normalizeAlias(rawAlias), required_role_id: roleId })
+        .onConflict((conflict) => conflict.column('alias').doUpdateSet((eb) => ({ required_role_id: eb.ref('excluded.required_role_id') })))
+        .execute();
     }
 
-    const aliasRows = await all<{ alias: string; role_key: string }>(`
-      SELECT aliases.alias, roles.role_key
-      FROM chat_permission_role_alias AS aliases
-      JOIN chat_permission_role AS roles ON roles.id = aliases.role_id
-    `);
-    const accessRows = await all<{ required_role: string; viewer_role: string }>(`
-      SELECT required_role.role_key AS required_role, viewer_role.role_key AS viewer_role
-      FROM chat_permission_access AS permissions
-      JOIN chat_permission_role AS required_role ON required_role.id = permissions.required_role_id
-      JOIN chat_permission_role AS viewer_role ON viewer_role.id = permissions.viewer_role_id
-    `);
-    const builtinRows = await all<{ alias: string; role_key: string }>(`
-      SELECT commands.alias, roles.role_key
-      FROM chat_builtin_command_permission AS commands
-      JOIN chat_permission_role AS roles ON roles.id = commands.required_role_id
-    `);
+    const aliasRows = await query.selectFrom('chat_permission_role_alias as aliases')
+      .innerJoin('chat_permission_role as roles', 'roles.id', 'aliases.role_id')
+      .select(['aliases.alias', 'roles.role_key'])
+      .execute();
+    const accessRows = await query.selectFrom('chat_permission_access as permissions')
+      .innerJoin('chat_permission_role as required_role', 'required_role.id', 'permissions.required_role_id')
+      .innerJoin('chat_permission_role as viewer_role', 'viewer_role.id', 'permissions.viewer_role_id')
+      .select(['required_role.role_key as required_role', 'viewer_role.role_key as viewer_role'])
+      .execute();
+    const builtinRows = await query.selectFrom('chat_builtin_command_permission as commands')
+      .innerJoin('chat_permission_role as roles', 'roles.id', 'commands.required_role_id')
+      .select(['commands.alias', 'roles.role_key'])
+      .execute();
 
     roleIdByRole.clear();
     roleByKey.clear();

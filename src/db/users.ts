@@ -1,5 +1,7 @@
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
+import type { Kysely } from 'kysely';
 import type { Database } from './database';
+import type { Tables } from './tables';
 
 export type TwitchUser = {
   id: number;
@@ -25,14 +27,15 @@ const mapUser = (row: UserRow | undefined): TwitchUser | undefined => (
 export interface UserRepository {
   getUserByTwitchId: (twitchId: string) => Promise<TwitchUser | undefined>;
   getUserByUsername: (username: string) => Promise<TwitchUser | undefined>;
-  ensureUser: (twitchId: string, username: string) => Promise<TwitchUser>;
+  /** `query` runs it inside a transaction (Database.transaction). */
+  ensureUser: (twitchId: string, username: string, query?: Kysely<Tables>) => Promise<TwitchUser>;
 }
 
 export const createUserRepository = (db: Database): UserRepository => {
   const { kysely } = db;
 
-  const getUserByTwitchId = async (twitchId: string): Promise<TwitchUser | undefined> => mapUser(
-    await kysely.selectFrom('user').select(USER_COLUMNS).where('twitch_id', '=', twitchId).executeTakeFirst(),
+  const getUserByTwitchId = async (twitchId: string, query: Kysely<Tables> = kysely): Promise<TwitchUser | undefined> => mapUser(
+    await query.selectFrom('user').select(USER_COLUMNS).where('twitch_id', '=', twitchId).executeTakeFirst(),
   );
 
   // username is COLLATE NOCASE in the schema, so the comparison ignores case.
@@ -48,13 +51,13 @@ export const createUserRepository = (db: Database): UserRepository => {
    * Creates or updates a user from their Twitch identity. Accounts only log in with Twitch for now,
    * so username and twitch_username both receive the Twitch login.
    */
-  const ensureUser = async (twitchId: string, username: string): Promise<TwitchUser> => {
+  const ensureUser = async (twitchId: string, username: string, query: Kysely<Tables> = kysely): Promise<TwitchUser> => {
     const normalizedUsername = normalizeTwitchUsername(username) || '';
     if (!twitchId.trim() || !normalizedUsername) {
       throw new Error('A Twitch user ID and username are required.');
     }
 
-    await kysely.insertInto('user')
+    await query.insertInto('user')
       .values({ twitch_id: twitchId.trim(), username: normalizedUsername, twitch_username: normalizedUsername })
       .onConflict((conflict) => conflict.column('twitch_id').doUpdateSet((eb) => ({
         username: eb.ref('excluded.username'),
@@ -62,13 +65,13 @@ export const createUserRepository = (db: Database): UserRepository => {
       })))
       .execute();
 
-    const user = await getUserByTwitchId(twitchId.trim());
+    const user = await getUserByTwitchId(twitchId.trim(), query);
     if (!user) throw new Error('Twitch user could not be loaded after saving.');
     return user;
   };
 
   return {
-    getUserByTwitchId,
+    getUserByTwitchId: (twitchId) => getUserByTwitchId(twitchId),
     getUserByUsername,
     ensureUser,
   };
