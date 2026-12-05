@@ -239,4 +239,20 @@ describe('chat lists', () => {
     await expect(lists.addUniqueChatListItem(OWNER_ID, 'q', { key: 'a', value: 'A' })).rejects.toThrow('forced failure');
     await expect(lists.saveChatList(OWNER_ID, 'other')).resolves.toBe(true);
   });
+
+  it('runs concurrent saves one transaction at a time, without mixing other queries into them', async () => {
+    await lists.saveChatList(OWNER_ID, 'q');
+    const keys = ['a', 'b', 'c', 'd', 'e'];
+    const results = await Promise.all([
+      ...keys.map((key) => lists.addUniqueChatListItem(OWNER_ID, 'q', { key, value: key })),
+      lists.saveChatList(OWNER_ID, 'other', { initialItem: { key: 'x', value: 'X' } }),
+      lists.addUniqueChatListItem(OWNER_ID, 'q', { key: 'a', value: 'repeated' }),
+      getBootedRepos().chatTimers.addChatTimer(OWNER_ID, 'redes', 5, 'Seguime'),
+    ]);
+    expect(results.slice(0, keys.length).sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(results.slice(keys.length, keys.length + 2)).toEqual([true, false]);
+    const all = await lists.getChatLists(OWNER_ID);
+    expect(all.q.map(({ key }) => key).sort()).toEqual(keys);
+    expect(all.other.map(({ key }) => key)).toEqual(['x']);
+  });
 });

@@ -1,6 +1,8 @@
 import { ChatCommandError } from './chatCommands';
 import { ADMIN_COMMANDS } from '../configuration/builtinCommands';
+import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
+import type { Tables } from './tables';
 
 export type ChatListItem = Record<string, unknown>;
 
@@ -69,13 +71,33 @@ export interface ChatListRepository {
 }
 
 export const createChatListRepository = (db: Database): ChatListRepository => {
-  const { run, all } = db;
+  const { kysely } = db;
 
   const getUserId = async (twitchId: string): Promise<number> => {
-    const rows = await all<{ id: number }>('SELECT id FROM "user" WHERE twitch_id = ?', [twitchId]);
-    if (!rows[0]) throw new ChatCommandError('The channel profile is not set up.');
-    return rows[0].id;
+    const row = await kysely.selectFrom('user').select('id').where('twitch_id', '=', twitchId).executeTakeFirst();
+    if (!row) throw new ChatCommandError('The channel profile is not set up.');
+    return row.id;
   };
+
+  const findList = (query: Kysely<Tables>, userId: number, name: string): Promise<ListRow | undefined> => (
+    query.selectFrom('chat_list').select(['id', 'name', 'is_available']).where('user_id', '=', userId).where('name', '=', name).executeTakeFirst()
+  );
+
+  const getItems = (query: Kysely<Tables>, listId: number) => (
+    query.selectFrom('chat_list_item').select(['id', 'position', 'data_json']).where('list_id', '=', listId).orderBy('position').execute()
+  );
+
+  const insertItem = async (query: Kysely<Tables>, listId: number, position: number, item: ChatListItem): Promise<void> => {
+    await query.insertInto('chat_list_item')
+      .values({ list_id: listId, position, data_json: JSON.stringify(item), created_at: Date.now() })
+      .execute();
+  };
+
+  const nextPosition = (rows: { position: number }[]): number => Math.max(-1, ...rows.map(({ position }) => position)) + 1;
+
+  const hasItemKey = (rows: { data_json: string }[], key: unknown): boolean => (
+    rows.some(({ data_json }) => String(JSON.parse(data_json).key) === String(key))
+  );
 
   const saveChatList = async (
     twitchId: string,
@@ -87,130 +109,117 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     if (['__proto__', 'prototype', 'constructor'].includes(name)) throw new ChatCommandError('That list name is reserved.');
     const initialItem = rawInitialItem === undefined ? undefined : normalizeChatListItem(rawInitialItem);
     const userId = await getUserId(twitchId);
-    await run('BEGIN IMMEDIATE');
-    try {
-      const [existing] = await all<ListRow>('SELECT id, name, is_available FROM chat_list WHERE user_id = ? AND name = ?', [userId, name]);
+    return db.transaction(async (trx) => {
+      const existing = await findList(trx, userId, name);
       let listId: number;
       if (!existing) {
-        const inserted = await run(
-          'INSERT INTO chat_list (user_id, name, created_at, expire_after_minutes, on_expire_action) VALUES (?, ?, ?, ?, ?)',
-          [userId, name, Date.now(), expiration?.minutes ?? null, expiration?.action ?? null],
-        );
-        listId = inserted.lastID;
+        const inserted = await trx.insertInto('chat_list')
+          .values({
+            user_id: userId,
+            name,
+            created_at: Date.now(),
+            expire_after_minutes: expiration?.minutes ?? null,
+            on_expire_action: expiration?.action ?? null,
+          })
+          .executeTakeFirstOrThrow();
+        listId = Number(inserted.insertId);
       } else {
         listId = existing.id;
-        if (expiration === undefined && !initialItem) {
-          await run('COMMIT');
-          return false;
-        }
+        if (expiration === undefined && !initialItem) return false;
         if (expiration === null) {
-          await run('UPDATE chat_list SET expire_after_minutes = NULL, on_expire_action = NULL WHERE id = ?', [listId]);
+          await trx.updateTable('chat_list').set({ expire_after_minutes: null, on_expire_action: null }).where('id', '=', listId).execute();
         } else if (expiration) {
-          await run(
-            'UPDATE chat_list SET expire_after_minutes = ?, on_expire_action = COALESCE(?, on_expire_action) WHERE id = ?',
-            [expiration.minutes, expiration.action ?? null, listId],
-          );
+          await trx.updateTable('chat_list')
+            .set((eb) => ({
+              expire_after_minutes: expiration.minutes,
+              on_expire_action: eb.fn.coalesce(eb.val(expiration.action ?? null), eb.ref('on_expire_action')),
+            }))
+            .where('id', '=', listId)
+            .execute();
         }
         if (initialItem && !existing.is_available) {
           throw new ChatCommandError(`The list "${name}" is off and does not accept items.`);
         }
       }
-      let added = true;
-      if (initialItem) {
-        const rows = await all<{ position: number; data_json: string }>(
-          'SELECT position, data_json FROM chat_list_item WHERE list_id = ?',
-          [listId],
-        );
-        if (rows.some(({ data_json }) => String(JSON.parse(data_json).key) === String(initialItem.key))) {
-          added = false;
-        } else {
-          const position = Math.max(-1, ...rows.map(({ position: current }) => current)) + 1;
-          await run('INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (?, ?, ?, ?)', [
-            listId, position, JSON.stringify(initialItem), Date.now(),
-          ]);
-        }
-      }
-      await run('COMMIT');
-      return added;
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
-    }
+      if (!initialItem) return true;
+      const rows = await getItems(trx, listId);
+      if (hasItemKey(rows, initialItem.key)) return false;
+      await insertItem(trx, listId, nextPosition(rows), initialItem);
+      return true;
+    });
   };
 
   const addUniqueChatListItem = async (twitchId: string, rawName: string, rawItem: unknown): Promise<number | false> => {
     const name = normalizeChatListName(rawName);
     const item = normalizeChatListItem(rawItem);
     const userId = await getUserId(twitchId);
-    await run('BEGIN IMMEDIATE');
-    try {
-      const lists = await all<ListRow>('SELECT id, name, is_available FROM chat_list WHERE user_id = ? AND name = ?', [userId, name]);
-      if (!lists[0]) throw new ChatCommandError(`The list "${name}" does not exist. Create it first with ${ADMIN_COMMANDS.ADD_LIST}.`);
-      if (!lists[0].is_available) throw new ChatCommandError(`The list "${name}" is off and does not accept items.`);
-      const rows = await all<{ position: number; data_json: string }>(
-        'SELECT position, data_json FROM chat_list_item WHERE list_id = ? ORDER BY position',
-        [lists[0].id],
-      );
-      if (rows.some(({ data_json }) => String(JSON.parse(data_json).key) === String(item.key))) {
-        await run('COMMIT');
-        return false;
-      }
-      const position = Math.max(-1, ...rows.map(({ position: current }) => current)) + 1;
-      await run('INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (?, ?, ?, ?)', [
-        lists[0].id, position, JSON.stringify(item), Date.now(),
-      ]);
-      await run('COMMIT');
+    return db.transaction(async (trx) => {
+      const list = await findList(trx, userId, name);
+      if (!list) throw new ChatCommandError(`The list "${name}" does not exist. Create it first with ${ADMIN_COMMANDS.ADD_LIST}.`);
+      if (!list.is_available) throw new ChatCommandError(`The list "${name}" is off and does not accept items.`);
+      const rows = await getItems(trx, list.id);
+      if (hasItemKey(rows, item.key)) return false;
+      const position = nextPosition(rows);
+      await insertItem(trx, list.id, position, item);
       return position + 1;
-    } catch (error) {
-      await run('ROLLBACK');
-      throw error;
-    }
+    });
   };
 
-  const removeChatListItem = async (twitchId: string, rawName: string, rawKey: string): Promise<boolean> => {
+  /** The list of a channel by name, or an error when it does not exist. */
+  const requireList = async (twitchId: string, rawName: string): Promise<ListRow> => {
     const userId = await getUserId(twitchId);
-    const lists = await all<ListRow>('SELECT id, name FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
-    if (!lists[0]) throw new ChatCommandError(`The list "${normalizeChatListName(rawName)}" does not exist.`);
-    const rows = await all<{ id: number; data_json: string }>(
-      'SELECT id, data_json FROM chat_list_item WHERE list_id = ? ORDER BY position',
-      [lists[0].id],
-    );
-    const found = rows.find((row) => String(JSON.parse(row.data_json).key) === rawKey);
+    const list = await findList(kysely, userId, normalizeChatListName(rawName));
+    if (!list) throw new ChatCommandError(`The list "${normalizeChatListName(rawName)}" does not exist.`);
+    return list;
+  };
+
+  const findItemByKey = async (listId: number, rawKey: string) => (
+    (await getItems(kysely, listId)).find((row) => String(JSON.parse(row.data_json).key) === rawKey)
+  );
+
+  const removeChatListItem = async (twitchId: string, rawName: string, rawKey: string): Promise<boolean> => {
+    const list = await requireList(twitchId, rawName);
+    const found = await findItemByKey(list.id, rawKey);
     if (!found) return false;
-    await run('DELETE FROM chat_list_item WHERE id = ?', [found.id]);
+    await kysely.deleteFrom('chat_list_item').where('id', '=', found.id).execute();
     return true;
   };
 
   const removeChatList = async (twitchId: string, rawName: string): Promise<boolean> => {
     const userId = await getUserId(twitchId);
-    const result = await run('DELETE FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
-    return result.changes > 0;
+    const { numDeletedRows } = await kysely.deleteFrom('chat_list')
+      .where('user_id', '=', userId)
+      .where('name', '=', normalizeChatListName(rawName))
+      .executeTakeFirst();
+    return numDeletedRows > 0;
   };
 
   const cleanChatList = async (twitchId: string, rawName: string): Promise<number> => {
-    const userId = await getUserId(twitchId);
-    const lists = await all<ListRow>('SELECT id, name FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
-    if (!lists[0]) throw new ChatCommandError(`The list "${normalizeChatListName(rawName)}" does not exist.`);
-    const result = await run('DELETE FROM chat_list_item WHERE list_id = ?', [lists[0].id]);
-    return result.changes;
+    const list = await requireList(twitchId, rawName);
+    const { numDeletedRows } = await kysely.deleteFrom('chat_list_item').where('list_id', '=', list.id).executeTakeFirst();
+    return Number(numDeletedRows);
   };
 
   const setChatListAvailability = async (twitchId: string, rawName: string, isAvailable: boolean): Promise<boolean> => {
     const userId = await getUserId(twitchId);
-    const result = await run('UPDATE chat_list SET is_available = ? WHERE user_id = ? AND name = ?', [Number(isAvailable), userId, normalizeChatListName(rawName)]);
-    return result.changes > 0;
+    const { numUpdatedRows } = await kysely.updateTable('chat_list')
+      .set({ is_available: Number(isAvailable) })
+      .where('user_id', '=', userId)
+      .where('name', '=', normalizeChatListName(rawName))
+      .executeTakeFirst();
+    return numUpdatedRows > 0;
   };
 
   const getChatListAvailability = async (twitchId: string, rawName: string): Promise<boolean | undefined> => {
     const userId = await getUserId(twitchId);
-    const rows = await all<{ is_available: number }>('SELECT is_available FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
-    return rows[0] ? Boolean(rows[0].is_available) : undefined;
+    const list = await findList(kysely, userId, normalizeChatListName(rawName));
+    return list ? Boolean(list.is_available) : undefined;
   };
 
   const getChatListTemplateData = async (twitchId: string): Promise<Record<string, Record<string, unknown>>> => {
     const lists = await getChatLists(twitchId);
     const userId = await getUserId(twitchId);
-    const metadata = await all<ListRow>('SELECT id, name, is_available FROM chat_list WHERE user_id = ? ORDER BY name', [userId]);
+    const metadata = await kysely.selectFrom('chat_list').select(['name', 'is_available']).where('user_id', '=', userId).orderBy('name').execute();
     const result = Object.create(null) as Record<string, Record<string, unknown>>;
     for (const list of metadata) {
       const projected = Object.create(null) as Record<string, unknown>;
@@ -236,46 +245,44 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     if (!rawChanges || typeof rawChanges !== 'object' || Array.isArray(rawChanges)) {
       throw new ChatCommandError('The item changes must be a JSON object.');
     }
-    const userId = await getUserId(twitchId);
-    const lists = await all<ListRow>('SELECT id, name FROM chat_list WHERE user_id = ? AND name = ?', [userId, normalizeChatListName(rawName)]);
-    if (!lists[0]) throw new ChatCommandError(`The list "${normalizeChatListName(rawName)}" does not exist.`);
-    const rows = await all<{ id: number; data_json: string }>(
-      'SELECT id, data_json FROM chat_list_item WHERE list_id = ? ORDER BY position',
-      [lists[0].id],
-    );
-    const found = rows.find((row) => String(JSON.parse(row.data_json).key) === rawKey);
+    const list = await requireList(twitchId, rawName);
+    const found = await findItemByKey(list.id, rawKey);
     if (!found) return false;
     const current = JSON.parse(found.data_json) as ChatListItem;
     const item = normalizeChatListItem({ ...current, ...rawChanges });
     if (String(item.key) !== String(current.key)) {
       throw new ChatCommandError('The "key" property of an item cannot be changed.');
     }
-    await run('UPDATE chat_list_item SET data_json = ? WHERE id = ?', [JSON.stringify(item), found.id]);
+    await kysely.updateTable('chat_list_item').set({ data_json: JSON.stringify(item) }).where('id', '=', found.id).execute();
     return true;
   };
 
   const getChatLists = async (twitchId: string): Promise<Record<string, ChatListItem[]>> => {
     const userId = await getUserId(twitchId);
-    const lists = await all<ListRow>('SELECT id, name FROM chat_list WHERE user_id = ? ORDER BY name', [userId]);
+    const lists = await kysely.selectFrom('chat_list').select(['id', 'name']).where('user_id', '=', userId).orderBy('name').execute();
     const result = Object.create(null) as Record<string, ChatListItem[]>;
     for (const list of lists) {
-      const items = await all<ItemRow>('SELECT data_json, created_at FROM chat_list_item WHERE list_id = ? ORDER BY position', [list.id]);
+      const items: ItemRow[] = await kysely.selectFrom('chat_list_item')
+        .select(['data_json', 'created_at'])
+        .where('list_id', '=', list.id)
+        .orderBy('position')
+        .execute();
       result[list.name] = items.map(withTimestamp);
     }
     return result;
   };
 
   const getExpiredChatListItems = async (twitchId: string, now = Date.now()): Promise<ExpiredChatListItem[]> => {
-    const rows = await all<ItemRow & { id: number; name: string; on_expire_action: string | null }>(`
-      SELECT item.id, list.name, list.on_expire_action, item.data_json, item.created_at
-      FROM chat_list_item item
-      JOIN chat_list list ON list.id = item.list_id
-      JOIN "user" owner ON owner.id = list.user_id
-      WHERE owner.twitch_id = ?
-        AND list.expire_after_minutes IS NOT NULL
-        AND item.created_at + list.expire_after_minutes * 60000 <= ?
-      ORDER BY item.created_at, item.id
-    `, [twitchId, now]);
+    const rows = await kysely.selectFrom('chat_list_item as item')
+      .innerJoin('chat_list as list', 'list.id', 'item.list_id')
+      .innerJoin('user as owner', 'owner.id', 'list.user_id')
+      .select(['item.id', 'list.name', 'list.on_expire_action', 'item.data_json', 'item.created_at'])
+      .where('owner.twitch_id', '=', twitchId)
+      .where('list.expire_after_minutes', 'is not', null)
+      .where(sql<number>`item.created_at + list.expire_after_minutes * 60000`, '<=', now)
+      .orderBy('item.created_at')
+      .orderBy('item.id')
+      .execute();
     return rows.map((row) => ({
       itemId: row.id,
       listName: row.name,
@@ -285,7 +292,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
   };
 
   const removeChatListItemById = async (itemId: number): Promise<void> => {
-    await run('DELETE FROM chat_list_item WHERE id = ?', [itemId]);
+    await kysely.deleteFrom('chat_list_item').where('id', '=', itemId).execute();
   };
 
   return {
