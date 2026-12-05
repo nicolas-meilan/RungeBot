@@ -2,7 +2,9 @@
 
 Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local** (un streamer lo instala y lo usa sin tocar un `.env`) y en un **servidor** (AWS), con una **API** y un **front** separados del bot.
 
-> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). El Plan A (core multicanal) está integrado en `main` (`cef491c`); su detalle queda en el historial de git. B1, B2 y B3 están hechos (en `chore/structure-upgrade`); el paso siguiente es **B4**.
+> Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
+>
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2 y B3 están hechos en la rama `chore/structure-upgrade` (pusheada, todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B4**, en la misma rama.
 
 ## Reglas para cada paso
 
@@ -13,9 +15,9 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 5. Lo que es por canal se indexa por `channel.id` (el `user.id` de la base), no por el Twitch ID. No hay estado de módulo por canal.
 6. Sin SQL propio de SQLite en código nuevo (ver B3).
 
-## Estructura actual (`main`, 05/12/2026)
+## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, CommonJS) que corre todos los canales listos. `yarn verify` en verde (816 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (824 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -43,7 +45,7 @@ flowchart LR
 | [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
 | [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
 | [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
-| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, schema con `CREATE TABLE IF NOT EXISTS`, export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
+| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `XRepository` + `createXRepository(db, deps)` por grupo de tablas, `createRepositories(db)`, migraciones versionadas (`migrate.ts` + `migrations/`, con backup previo), export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
 | [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
 | [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
 | [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
