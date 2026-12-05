@@ -2,7 +2,7 @@ import logger from './utils/logger';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
 import { ChatPort, ChatUser } from './domain/chat';
-import { ChannelContext } from './domain/channel';
+import { ChannelContext, CommandExecutedEvent, DelayedResponse } from './domain/channel';
 
 import {
   ACTION_NOT_ALLOWED,
@@ -21,6 +21,8 @@ import {
 import {
   ChatCommandArguments,
   ChatCommandDefinition,
+  CommandSideOutput,
+  createCommandSideOutput,
   executeChatCommandDefinition,
   getChatCommandArgumentNames,
   getChatCommandEndpointTelemetryData,
@@ -118,6 +120,7 @@ type DefinitionExecution = {
   commandId?: number;
   // Built-in commands called from templates send their later messages here.
   chat: ChatPort;
+  output: CommandSideOutput;
 };
 
 const executeDefinition = async ({
@@ -131,6 +134,7 @@ const executeDefinition = async ({
   runtimeContext,
   commandId,
   chat,
+  output,
 }: DefinitionExecution): Promise<string> => {
   const argumentsByName = typeof argumentInput === 'string'
     ? parseChatCommandArguments(definition, argumentInput)
@@ -196,6 +200,7 @@ const executeDefinition = async ({
           commandPath,
           undefined,
           runtimeContext,
+          output,
         );
       },
       defaultBodyValues: nonEmpty(defaultBodyValues),
@@ -219,8 +224,10 @@ const executeDefinition = async ({
         channel,
         definition.request ? undefined : executionMetadata,
         runtimeContext,
+        output,
       ),
       channel,
+      output,
     });
   } catch (error) {
     if (metadata && metadata.endpointError === undefined) {
@@ -239,8 +246,9 @@ const executeStoredChatCommand = async (
   user: ChatUser,
   channel: ChannelContext,
   commandPath: number[] = [],
-  executionMetadata?: CommandExecutionMetadata,
-  runtimeContext: Record<string, unknown> = {},
+  executionMetadata: CommandExecutionMetadata | undefined,
+  runtimeContext: Record<string, unknown>,
+  output: CommandSideOutput,
 ): Promise<string> => {
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'TIMESTAMP')) {
     runtimeContext = { ...runtimeContext, TIMESTAMP: Date.now() };
@@ -269,6 +277,7 @@ const executeStoredChatCommand = async (
     runtimeContext,
     commandId: chatCommand.id,
     chat,
+    output,
   });
 };
 
@@ -280,6 +289,7 @@ const createTemplateCommandResolver = (
   channel: ChannelContext,
   executionMetadata: CommandExecutionMetadata | undefined,
   runtimeContext: Record<string, unknown>,
+  output: CommandSideOutput,
 ): TemplateCommandResolver => async (alias, rawArguments, renderValue, options) => {
   const normalizedAlias = `!${alias.replace(/^!/, '').toLowerCase()}`;
   const argumentsText = rawArguments === CHAT_EVENT_DATA_ARGUMENT
@@ -290,6 +300,7 @@ const createTemplateCommandResolver = (
   const eventMetadata: CommandExecutionMetadata | undefined = options?.withEvent
     ? { argumentsDepth: commandPath.length + 1 }
     : undefined;
+  const nestedOutput = eventMetadata ? createCommandSideOutput() : output;
   const notifyNestedCommand = async (response: unknown) => {
     if (!eventMetadata) return;
     const text = String(response ?? '');
@@ -297,8 +308,10 @@ const createTemplateCommandResolver = (
       { channel, command: normalizedAlias, value: argumentsText, user },
       text ? [text] : [],
       eventMetadata,
+      nestedOutput,
       'command',
     );
+    scheduleDelayedResponses(chat, channel, nestedOutput.delayed);
     if (executionMetadata && !executionMetadata.definition && eventMetadata.definition) {
       const { definition, parameters, endpointResponse, endpointError } = eventMetadata;
       Object.assign(executionMetadata, { definition, parameters, endpointResponse, endpointError });
@@ -330,6 +343,7 @@ const createTemplateCommandResolver = (
     commandPath,
     eventMetadata ?? executionMetadata,
     runtimeContext,
+    nestedOutput,
   );
   await notifyNestedCommand(response);
   return response;
@@ -385,6 +399,7 @@ const runTemplateBuiltinCommand = async (
 const executeCommandInternal = async (
   { chat, channel, user, command, value }: ExecuteCommandParams,
   executionMetadata: CommandExecutionMetadata,
+  output: CommandSideOutput,
 ): Promise<boolean> => {
   if (isBuiltinCommand(command)) {
     // Event and timer actions run as the broadcaster, so they pass this check.
@@ -431,6 +446,7 @@ const executeCommandInternal = async (
         STREAM_IS_ONLINE: channel.stream.isOnline,
         ...(data ? { [CHAT_COMMAND_DATA_KEY]: data } : {}),
       } satisfies TemplateRuntimeContext,
+      output,
     );
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown endpoint error.';
@@ -444,6 +460,7 @@ const executeCommandInternal = async (
     return true;
   }
 
+  scheduleDelayedResponses(chat, channel, output.delayed);
   if (!formattedResponse) return true;
   const sanitizedResponse = sanitizeChatMessageText(formattedResponse);
   if (!sanitizedResponse) return true;
@@ -469,15 +486,16 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
     },
   };
   const executionMetadata: CommandExecutionMetadata = {};
+  const output = createCommandSideOutput();
   let executed = true;
 
   try {
     executed = await executeCommandInternal({
       ...params,
       chat: observedChat,
-    }, executionMetadata);
+    }, executionMetadata, output);
   } finally {
-    if (executed) await notifyCommandExecuted(params, responses, executionMetadata);
+    if (executed) await notifyCommandExecuted(params, responses, executionMetadata, output);
   }
   return responses;
 };
@@ -486,6 +504,7 @@ const notifyCommandExecuted = async (
   { channel, command, value, user }: Pick<ExecuteCommandParams, 'channel' | 'command' | 'value' | 'user'>,
   responses: string[],
   executionMetadata: CommandExecutionMetadata,
+  output: CommandSideOutput,
   source: 'chat' | 'command' = 'chat',
 ): Promise<void> => {
   let inputData: unknown;
@@ -503,6 +522,7 @@ const notifyCommandExecuted = async (
       username: user.username,
     },
     response: responses.join(' | '),
+    ...getSideOutputTelemetry(output),
     ...(await getRequestTelemetry(executionMetadata)),
   });
 };
@@ -511,6 +531,24 @@ export type ChatEventActionResult = {
   endpointResponse?: unknown;
   endpointError?: unknown;
   response?: string;
+  silentResponse?: string;
+  delayedResponses?: DelayedResponse[];
+};
+
+const getSideOutputTelemetry = (
+  output: CommandSideOutput,
+): Pick<CommandExecutedEvent, 'silentResponse' | 'delayedResponses'> => ({
+  ...(output.silent.length > 0 ? { silentResponse: output.silent.join(' | ') } : {}),
+  ...(output.delayed.length > 0 ? { delayedResponses: output.delayed } : {}),
+});
+
+const scheduleDelayedResponses = (chat: ChatPort, channel: ChannelContext, delayed: DelayedResponse[]): void => {
+  for (const { delaySeconds, text } of delayed) {
+    setTimeout(() => {
+      logger.info(`BOT: ${text}`);
+      sendEventActionResponse(chat, channel, text);
+    }, delaySeconds * 1000).unref();
+  }
 };
 
 const getRequestTelemetry = async (
@@ -576,14 +614,17 @@ export const executeChatEventAction = async (params: {
   runtimeContext: Record<string, unknown>;
   sendResponse?: boolean;
 }): Promise<ChatEventActionResult> => {
-  const respond = (response: string): void => {
-    if (params.sendResponse !== false) sendEventActionResponse(params.chat, params.channel, response);
-  };
   const action = params.action.trim();
   if (!action) return {};
   const { channel } = params;
   const user = getEventCommandUser(params.runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
+  const output = createCommandSideOutput();
+  const finish = async (response: string): Promise<ChatEventActionResult> => {
+    if (params.sendResponse !== false) sendEventActionResponse(params.chat, channel, response);
+    scheduleDelayedResponses(params.chat, channel, output.delayed);
+    return { ...getSideOutputTelemetry(output), ...(await getRequestTelemetry(executionMetadata)), response };
+  };
   const runtimeValue = typeof params.runtimeContext.VALUE === 'string'
     ? sanitizeChatMessageText(params.runtimeContext.VALUE)
     : '';
@@ -606,6 +647,7 @@ export const executeChatEventAction = async (params: {
           channel,
           undefined,
           params.runtimeContext,
+          output,
         ),
       );
     const chatCommand = channel.repos.chatCommands.getChatCommand(channel.broadcaster.twitchId, alias);
@@ -620,9 +662,9 @@ export const executeChatEventAction = async (params: {
         [],
         executionMetadata,
         params.runtimeContext,
+        output,
       );
-      respond(response);
-      return { ...(await getRequestTelemetry(executionMetadata)), response };
+      return finish(response);
     } else if (isBuiltinCommand(alias) && !isChannelSettingsCommand(alias)) {
       if (params.sendResponse === false) {
         const response = await runTemplateBuiltinCommand(params.chat, channel, alias, eventValue, user);
@@ -634,7 +676,7 @@ export const executeChatEventAction = async (params: {
         user,
         command: alias,
         value: eventValue,
-      }, executionMetadata);
+      }, executionMetadata, output);
     } else {
       throw new Error(`Event action references unknown command "${alias}".`);
     }
@@ -652,7 +694,7 @@ export const executeChatEventAction = async (params: {
     executionMetadata,
     runtimeContext: params.runtimeContext,
     chat: params.chat,
+    output,
   });
-  respond(response);
-  return { ...(await getRequestTelemetry(executionMetadata)), response };
+  return finish(response);
 };

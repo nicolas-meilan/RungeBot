@@ -28,36 +28,27 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 6. [Built-in commands](#built-in-commands)
    - [Information commands](#information-commands)
    - [Admin commands](#admin-commands)
-7. [Default commands (seed)](#default-commands-seed)
-   - [Information and social links](#information-and-social-links)
-   - [Valorant](#valorant)
-   - [Stream management](#stream-management)
-   - [Moderation](#moderation)
-   - [VIP](#vip)
-   - [Clips, OBS, and text-to-speech](#clips-obs-and-text-to-speech)
-   - [Player queue](#player-queue)
-   - [Default events and timers](#default-events-and-timers)
-8. [Creating commands](#creating-commands)
+7. [Creating commands](#creating-commands)
    - [Text commands](#text-commands)
    - [Arguments](#arguments)
    - [Options of `!addcommand`](#options-of-addcommand)
    - [Editing and removing commands](#editing-and-removing-commands)
    - [Subcommands](#subcommands)
-9. [Template language](#template-language)
+8. [Template language](#template-language)
    - [Variables](#variables)
    - [User variables](#user-variables)
    - [Expressions](#expressions)
    - [Calling other commands](#calling-other-commands)
    - [Limits](#limits)
-10. [Endpoint commands](#endpoint-commands)
-11. [Default values](#default-values)
-12. [Lists](#lists)
-13. [Twitch events](#twitch-events)
-14. [Timers](#timers)
-15. [AI assistant](#ai-assistant)
-16. [OBS integration](#obs-integration)
-17. [Export and import](#export-and-import)
-18. [Security notes](#security-notes)
+9. [Endpoint commands](#endpoint-commands)
+10. [Default values](#default-values)
+11. [Lists](#lists)
+12. [Twitch events](#twitch-events)
+13. [Timers](#timers)
+14. [AI assistant](#ai-assistant)
+15. [OBS integration](#obs-integration)
+16. [Export and import](#export-and-import)
+17. [Security notes](#security-notes)
 19. [Database](#database)
 20. [Project structure](#project-structure)
 
@@ -88,10 +79,7 @@ cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 # 3. Add your channel: log in the broadcaster and the bot accounts
 yarn channel:add <your_channel> <your_bot>
 
-# 4. Load the default commands, events, timers, and lists for your channel
-yarn import <your_channel> data/seed.json
-
-# 5. Start the bot
+# 4. Start the bot
 yarn start
 ```
 
@@ -176,7 +164,7 @@ If no channel is ready, the bot stops and asks you to add one. Stop the bot with
 
 When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
-> The bot does not load any custom command on its own. Run `yarn import <username> data/seed.json` once (or import your own file) before the first start; otherwise only the [built-in commands](#built-in-commands) exist.
+> A new channel only has the [built-in commands](#built-in-commands). Create your own from the chat, or load an export with `yarn import <username> <file.json>` (see [Export and import](#export-and-import)).
 
 ### Available scripts
 
@@ -288,123 +276,6 @@ They require the **broadcaster**. The broadcaster can let moderators use them wi
 | `!liston` / `!listoff` | `list` | Opens or closes a list for new items. |
 
 All changes apply immediately, without restarting the bot.
-
-## Default commands (seed)
-
-[`data/seed.json`](data/seed.json) contains a ready-to-use configuration: commands, events, timers, and lists. Load it with `yarn import <username> data/seed.json`. Everything in it is a normal stored command, so you can change or delete any of it from the chat or by editing the file. Texts are in Spanish, and personal values (links, accounts, specs) are examples that you should replace with your own.
-
-Use `!help !command` in the chat to see the exact usage of any of them.
-
-### Information and social links
-
-Text commands that anyone can use. Change their text with `!removecommand` + `!addcommand`, or by editing the file and importing it again.
-
-| Command | Shows |
-| --- | --- |
-| `!plataformas`, `!redes` | Links to all platforms. |
-| `!discord` (`!ds`), `!kick`, `!youtube`, `!tiktok`, `!starvios` | The link to that platform. |
-| `!steam` | Steam friend code. |
-| `!horarios` | Usual streaming schedule. |
-| `!pc` (`!computadora`) | PC specs. |
-| `!mira` | Crosshair configuration. |
-| `!nickvalo` (`!valorantid`) | Valorant account name. |
-| `!comojugar` | How to join a game with the streamer. |
-| `!chiste` (`!chistes`), `!risas`, `!perdon` | Fun messages. |
-| `!heladera usuario` | A joke about a user (`VIP`). |
-
-### Valorant
-
-They need the `VALORANT_API_KEY` [user variable](#user-variables): `yarn variable:set <username> VALORANT_API_KEY <your_key>`. Both accept a `name#tag` account; without arguments they use the default account stored in the seed.
-
-| Command | Description |
-| --- | --- |
-| `!rango` (`!elo`, `!rangovalorant`, `!valorantrango`, `!valorant`, `!id`) | Current rank of an account. |
-| `!ultimapartida` (`!ultimaranked`, `!ultimarankedvalo`, `!ultimarankedvalorant`) | Result of the account's last ranked match. |
-
-```text
-!rango
-!rango player#1234
-```
-
-To change the default account: `!addcommanddefaultvalue rango / VOID_ARGUMENTS / name / tag` (and the same for `ultimapartida`).
-
-### Stream management
-
-| Command | Role | Description |
-| --- | --- | --- |
-| `!online` | `BROADCASTER` | Announces that the stream starts in the given minutes (default 10) and, through the [OBS overlay](#obs-integration), shows a countdown and starts streaming. Answers that the stream is already live when it is. |
-| `!categoria` (`!game`) | `MOD` | Changes the stream category and, optionally, its title and tags. |
-
-The category is written in plain text and searched in Twitch. Known categories can have a stored title and tags, used when you do not provide them:
-
-```text
-!categoria valorant
-!categoria just chatting / title=Chatting with chat / tags=spanish,chatting
-```
-
-The title can have up to 140 characters and up to 10 tags of 25 characters each, without `#` or symbols.
-
-### Moderation
-
-| Command | Role | Usage |
-| --- | --- | --- |
-| `!timeout` | `MOD` | `!timeout user [/ duration]`, e.g. `!timeout @someone / 5m` |
-| `!ban` | `MOD` | `!ban user` |
-
-### VIP
-
-| Command | Role | Usage |
-| --- | --- | --- |
-| `!vip` | `BROADCASTER` | `!vip user`: gives VIP for two weeks. When the user already has a VIP from the bot, the two weeks start again from today. |
-
-VIPs are items of the `vips` list (key: Twitch user ID, value: username), which expires items after 14 days and then calls `!vipquitar` to remove the VIP on Twitch. `!vip` saves the item first and gives the VIP after, and removes the item again if Twitch refuses, so no VIP is left without its expiration. The internal steps are subcommands whose names start with `!vip`.
-
-### Clips, OBS, and text-to-speech
-
-| Command | Role | Description |
-| --- | --- | --- |
-| `!clip` | `BASIC` | Creates a clip of the live stream (answers that the stream is offline otherwise) and shows it in OBS. |
-| `!topclip` | `MOD` | Shows the channel's most popular clip in OBS. |
-| `!agenterandom` | `VIP` | Picks a random Valorant agent and shows the picker in OBS. |
-| `!tts text` | `VIP` | Reads the text aloud through the overlay. |
-
-The OBS parts require the [overlay](#obs-integration).
-
-### Player queue
-
-A queue of viewers who want to play with the streamer, stored in the `jugadores` list. The broadcaster is always shown first and is never stored in the list.
-
-| Command | Role | Description |
-| --- | --- | --- |
-| `!jugadores` (`!lista`) | `BASIC` | Shows the queue, numbered. |
-| `!unirme` (`!unirse`) | `BASIC` | Joins the queue. Only followers, and only while the queue is open. |
-| `!salir` | `BASIC` | Leaves the queue. |
-| `!agregar user [prioritario]` | `MOD` | Adds a user. `prioritario` (or `prioridad`, `priority`) puts them first as a guest. |
-| `!borrar user` | `MOD` | Removes a user. |
-| `!mover user` | `MOD` | Sends a user to the end of their group. |
-| `!limpiar` | `MOD` | Empties the queue. |
-| `!jugadoreson` / `!jugadoresoff` | `MOD` | Opens or closes the queue. |
-
-The queue is ordered in groups: first guests added with priority, then moderators, then everyone else by arrival time. Subscribers get a 10-minute advantage and VIPs a 5-minute advantage (they do not add up).
-
-```text
-!jugadoreson
-!unirme
-!agregar @friend prioritario
-!jugadores
-```
-
-The rest of the queue logic is implemented with internal subcommands (`!jugadororden`, `!jugadoretiqueta`, `!unirmefila`, and others); `!subcommands` lists them all.
-
-### Default events and timers
-
-| Kind | Name | Action |
-| --- | --- | --- |
-| Event | `onfollow`, `onsub`, `ongift`, `onraid`, `onbits` | Calls the subcommand of the same name, which thanks the user in the chat. |
-| Event | `onpowerupclaim` | Calls `!oncanje`, which announces who redeemed which reward. |
-| Event | Channel-point rewards | Rewards with specific titles call `!clip`, `!topclip`, `!agenterandom`, `!tts`, `!onsacrifice` (a random 1–5 minute timeout), and `!vip` (`🎩✨ VIP por 2 semanitas`). Change the titles to match your own rewards. |
-| Timer | `follow` (25 min) | Calls `!mensajefollow`, a random message from the `mensajesfollow` list. |
-| Timer | `prime` (20 min) | Calls `!mensajeprime`, a random message from the `mensajesprime` list. |
 
 ## Creating commands
 
@@ -571,8 +442,9 @@ User variables are never exported, because their values are secrets. Set them ag
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |
 | `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
 | `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
-| `withevent=(!alias args)` | Like `command`, but also sends that command's `COMMAND_EXECUTED` message to the overlay, as if it ran from the chat. Use it only where the overlay should react; `command` sends nothing. | `{withevent=(!tts {DATA.user_name} sent {DATA.bits} bits)}` |
-| `silent=(text)` | Runs what is inside, such as commands, and shows nothing. Useful to hide the `true`/`false` of list commands. | `{silent=({command=(!addlistitem queue / ...)})}` |
+| `withevent=(!alias args)` | Like `command`, but also sends that command's `COMMAND_EXECUTED` message to the overlay, as if it ran from the chat. Use it only where the overlay should react; `command` sends nothing. | `{withevent=(!eventtts {DATA.user_name} sent {DATA.bits} bits)}` |
+| `silent=(text)` | Runs what is inside, such as commands, and shows nothing in the chat. Its text goes to the overlay as `silentResponse`. Useful to hide the `true`/`false` of list commands. | `{silent=({command=(!addlistitem queue / ...)})}` |
+| `delay=(seconds / text)` | Sends the text to the chat as a separate message after 1 to 300 seconds, and shows nothing in place. The seconds are a plain number; the text is rendered right away and may contain `/`. Up to 3 per command, including the commands it calls. Messages still pending when the bot stops are not sent. Not available in event arguments, URLs, headers, or bodies. | `Processing...{delay=(20 / Done: {ENDPOINT_RESPONSE.data.0.id})}` |
 
 Expressions can be nested:
 
@@ -628,7 +500,7 @@ Example: a command that shows a random fact from a public API.
 !addcommand !fact / url=(https://api.example.com/facts/random GET response="Did you know? {ENDPOINT_RESPONSE.text}" error="No facts right now ({ENDPOINT_ERROR.status})") / Shows a random fact
 ```
 
-Example with headers, body, and a subcommand (the default `!categoria` command):
+Example with headers, body, and a subcommand (a `!categoria` command):
 
 ```text
 !addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
@@ -805,22 +677,9 @@ Details:
 
 Each channel has its own overlay page at `http://localhost:<OBS_VIEWS_PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-The page connects to:
+The page connects to the bot through the WebSocket at `<BOT_EVENTS_URL>/events/<overlay token>` and receives the events of its channel. Messages only go from the bot to the overlay. What the page does with them is specific to this channel and not documented here.
 
-- The bot, through the WebSocket at `<BOT_EVENTS_URL>/events/<overlay token>`, to receive the events of its channel. Messages only go from the bot to the overlay.
-- OBS, through obs-websocket at `OBS_VIEWS_WS_URL`, to control scenes and sources. Its password must be `BOT_EVENTS_PASSWORD`.
-
-What it does:
-
-| Trigger | Effect in OBS |
-| --- | --- |
-| `!clip` | Shows the new clip. |
-| `!topclip` | Shows the channel's top clip. |
-| `!agenterandom` | Shows the page at `VALORANT_RANDOM_PICKER_URL` for a few seconds. |
-| `!tts` | Reads `data.texto` aloud with the browser's speech synthesis. `!tts` is `{silent=({texto})}`: its `texto` argument only reaches the overlay. Other commands make it speak with `{withevent=(!tts ...)}`: the default `!onbits` reads the cheer from 10 bits on. |
-| `!online` | When OBS is not streaming yet: shows the countdown (`OBS_COUNTDOWN_URL`) in the `OBS_OFFLINE_SCENE_NAME` scene, mutes the global audio sources, starts the stream, and starts Aitum Stream Suite outputs, except those in `OBS_AITUM_OUTPUT_DENY_LIST`. The minutes come from the `minutos` argument, whose default value is 10; values that are not a positive number are ignored. |
-
-Every command or event execution sends a `COMMAND_EXECUTED` message with this shape, so other overlays can react to it too:
+Every command or event execution sends a `COMMAND_EXECUTED` message with this shape:
 
 ```json
 {
@@ -830,6 +689,8 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
     "source": "chat",
     "data": {},
     "response": "text sent to the chat",
+    "silentResponse": "text of {silent=(...)}",
+    "delayedResponses": [{ "delaySeconds": 20, "text": "message the chat receives later" }],
     "endpointResponse": {},
     "endpointError": {},
     "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." }
@@ -837,7 +698,7 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 }
 ```
 
-`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
 
 ## Export and import
 
@@ -855,7 +716,7 @@ yarn import:force <username> <file.json>     # replace everything
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
 
-Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup. [`data/seed.json`](data/seed.json) is the base configuration shipped with the project; to update it, export to that path explicitly: `yarn export <username> data/seed.json`.
+Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup.
 
 File format (every section and field marked optional can be left out):
 
@@ -1055,7 +916,6 @@ erDiagram
 
 ```text
 data/
-  seed.json                     Default channel configuration (commands, events, timers, lists)
   command-permissions.json      Roles, their names, and the role of the info and admin commands
 backup/                         Database backups and exported channel data (generated, ignored by git)
 obsViews/                       OBS overlay page

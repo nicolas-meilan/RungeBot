@@ -23,7 +23,7 @@
     const OFFLINE_COUNTDOWN_ITEM_NAME = 'OfflineCountdown';
     const DEFAULT_CLIP_TIME = 30000;
     const CLIP_PLUS_TIME = 2150;
-    const CLIP_PROCESSING_DELAY = 15000;
+    const CLIP_PROCESSING_DELAY = 20000;
 
     const VALORANT_RANDOM_PICKER_ITEM_NAME = 'VALORANT_RANDOM_PICKER';
     const VALORANT_RANDOM_PICKER_VISIBLE_TIME = 8000;
@@ -219,12 +219,18 @@
       }
     }
 
+    const speakSilentResponse = ({ silentResponse }) => {
+      if (typeof silentResponse === 'string' && silentResponse) speak(silentResponse);
+    };
+
     const COMMAND_HANDLERS = {
-      '!tts': ({ data }) => speak(data.texto),
-      '!clip': async ({ endpointResponse }) => {
+      '!tts': speakSilentResponse,
+      '!eventtts': speakSilentResponse,
+      '!clip': async ({ endpointResponse, delayedResponses }) => {
         const clipId = endpointResponse?.data?.[0]?.id;
         if (typeof clipId !== 'string') return;
-        await wait(CLIP_PROCESSING_DELAY);
+        const delaySeconds = Number(delayedResponses?.[0]?.delaySeconds);
+        await wait(Number.isFinite(delaySeconds) ? delaySeconds * 1000 : CLIP_PROCESSING_DELAY);
         await showClip(`https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}`, '0');
       },
       '!topclip': async ({ endpointResponse }) => {

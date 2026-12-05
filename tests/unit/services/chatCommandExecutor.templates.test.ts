@@ -8,6 +8,7 @@ vi.mock('crypto', async (importOriginal) => {
 vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 import {
+  createCommandSideOutput,
   renderChatCommandTemplate as render,
   TemplateCommandResolver,
 } from '../../../src/services/chatCommandExecutor';
@@ -280,6 +281,17 @@ describe('command references', () => {
     const resolver = vi.fn<TemplateCommandResolver>(async () => 'true');
     await expect(render('[{silent=({command=(!addlistitem q / x)})}]', {}, resolver)).resolves.toBe('[]');
     expect(resolver).toHaveBeenCalledTimes(1);
+  });
+
+  it('silent and delay fill the output they are given', async () => {
+    const output = createCommandSideOutput();
+    await expect(render('a{silent=(uno)}{silent=( )}b{delay=(10 / x/y {VALUE})}', { VALUE: 'z' }, undefined, output))
+      .resolves.toBe('ab');
+    expect(output).toEqual({ silent: ['uno'], delayed: [{ delaySeconds: 10, text: 'x/y z' }] });
+  });
+
+  it('delay needs an output', async () => {
+    await expect(render('{delay=(10 / x)}', {})).rejects.toThrow('delay is only available in command responses.');
   });
 
   it('can be used inside if conditions', async () => {

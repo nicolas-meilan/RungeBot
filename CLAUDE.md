@@ -4,10 +4,11 @@ Twitch chat bot that runs every ready channel in one process. TypeScript (Common
 
 ## Working rules
 
-- Always answer in Rioplatense Spanish. Code, comments, README, and the chat messages the bot sends are in English. Texts in `data/seed.json` are in Spanish.
+- Always answer in Rioplatense Spanish. Code, comments, README, and the chat messages the bot sends are in English. Texts of the stored commands, events, timers, and lists are in Spanish.
 - Before any change (editing files, running scripts that write, touching the database, installing dependencies), present a short action plan and wait for explicit approval ("dale", "ok", "aprobado"). The plan says: goal, files or data affected, approach, how it will be verified, and risks. Reading code to build the plan is fine. If the scope changes, present the plan again.
 - Clarifying questions and pure explanations need no plan.
-- Never commit, push, or change `.env`, `database.db`, or `exports/` without separate, explicit approval.
+- Never commit, push, or change `.env`, `database.db`, or `backup/` without separate, explicit approval.
+- Custom commands, events, timers, and lists live only in `database.db`; the repo ships no default configuration. Whenever you create or change one, apply it to `database.db` (after a backup in `backup/`), then run `yarn export <broadcaster>` so `backup/<broadcaster>.json` matches the database.
 - Fix the root cause with the smallest coherent change. No unrelated refactors, no silenced errors, no disabled validations to make a test pass.
 - Run `yarn verify` before saying a change is done. Report what changed, what was verified, and what remains.
 
@@ -21,7 +22,7 @@ yarn test:unit | yarn test:integration | yarn test:coverage
 yarn lint | yarn lint:fix | yarn build | yarn typecheck
 yarn start                       # build + start every ready channel (no arguments)
 yarn channel:add <broadcaster> <bot>                       # log in both accounts when needed and assign the bot; the bot may be the broadcaster
-yarn export | yarn import [--force]                        # channel data <-> exports/<username>.json
+yarn export <username> [file] | yarn import <username> <file> | yarn import:force <username> <file>  # channel data <-> backup/<username>.json
 yarn variable:set|remove|list <twitch-username> ...         # per-broadcaster user variables
 yarn overlay:url <broadcaster> [--regenerate]              # print the channel's overlay URL; --regenerate replaces its token
 yarn chat-text <twitch-username> "message"                  # send one chat message as the bot
@@ -49,7 +50,7 @@ Startup ([src/start.ts](src/start.ts), static imports, rejects any argument): `g
 - [src/services/chatCommandVariables.ts](src/services/chatCommandVariables.ts): resolves request variables (tokens, account fields, user variables).
 - [src/actions/](src/actions/): built-in admin/info commands, event actions, user roles.
 - [src/configuration/](src/configuration/): built-in command names and descriptions, runtime and request template variables, EventSub keys, overlay event names, constants.
-- [src/db/](src/db/): nothing opens a connection at import. [src/db/database.ts](src/db/database.ts) wraps a sqlite3 connection as a promise `Database` (`run`, `get`, `all`, `close`); `openDatabase()` in [src/db/index.ts](src/db/index.ts) opens `./database.db` with foreign keys on. Each table-group module exports an `XRepository` interface and a `createXRepository(db, deps)` factory (caches live in the instance); pure helpers, constants, and errors stay module exports. [src/db/repositories.ts](src/db/repositories.ts) wires them all with `createRepositories(db)`. `start.ts` and every script open the connection; scripts validate their arguments first and close it in `finally`. Schema: [src/db/schema.ts](src/db/schema.ts). Roles and built-in command permissions are seeded from [data/command-permissions.json](data/command-permissions.json); default commands from [data/seed.json](data/seed.json).
+- [src/db/](src/db/): nothing opens a connection at import. [src/db/database.ts](src/db/database.ts) wraps a sqlite3 connection as a promise `Database` (`run`, `get`, `all`, `close`); `openDatabase()` in [src/db/index.ts](src/db/index.ts) opens `./database.db` with foreign keys on. Each table-group module exports an `XRepository` interface and a `createXRepository(db, deps)` factory (caches live in the instance); pure helpers, constants, and errors stay module exports. [src/db/repositories.ts](src/db/repositories.ts) wires them all with `createRepositories(db)`. `start.ts` and every script open the connection; scripts validate their arguments first and close it in `finally`. Schema: [src/db/schema.ts](src/db/schema.ts). Roles and built-in command permissions are seeded from [data/command-permissions.json](data/command-permissions.json).
 - [src/services/twitch/](src/services/twitch/): OAuth (`auth.ts`), EventSub (`events.ts`, `EventSubConnection` per channel), the chat connection (`chatConnection.ts`), and the stream check (`streamStatus.ts`, which writes `channel.stream.isOnline`; `stream.online`/`stream.offline` events update it too).
 - [src/services/botEvents.ts](src/services/botEvents.ts) + [src/services/obsViewsServer.ts](src/services/obsViewsServer.ts): `BotEventsServer` (created in `startApplication`, gives each channel its `ChannelOverlay` by channel ID) accepts overlays at `/events/<overlay_token>` (`chat_channel_settings.overlay_token`), several per channel, server to client only, and closes those whose token was regenerated on the channel's next event. The HTTP server serves [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html) at `/overlay/<overlay_token>`; any other path is 404.
 - [src/services/aiService/](src/services/aiService/): mentions of `@<bot username>` go to `AI_URL`, with the queue and conversation memory of the channel's `AiSession`.
@@ -65,7 +66,7 @@ Startup ([src/start.ts](src/start.ts), static imports, rejects any argument): `g
 ## Database
 
 - `initializeDatabase(db)` runs `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` in one transaction. It only describes the current schema; the code never adapts existing data or old formats at runtime.
-- To change the schema of an existing `database.db`, write a one-off migration script outside the repo (in the scratchpad). Back up first to `exports/backup-<date>/` (gitignored). Rebuild tables with `PRAGMA foreign_keys=OFF` plus `legacy_alter_table=ON` (rename the old table, `CREATE` with the exact DDL, copy, drop), then check `foreign_key_check` and `integrity_check`. Verify by diffing `sqlite_master` against a fresh database created by `dist/db/schema.js`: it must be identical. To rehearse, copy `database.db` to the scratchpad and run from there (the db path is `./database.db`, relative to the cwd).
+- To change the schema of an existing `database.db`, write a one-off migration script outside the repo (in the scratchpad). Back up first to `backup/database-<date>.db` (gitignored). Rebuild tables with `PRAGMA foreign_keys=OFF` plus `legacy_alter_table=ON` (rename the old table, `CREATE` with the exact DDL, copy, drop), then check `foreign_key_check` and `integrity_check`. Verify by diffing `sqlite_master` against a fresh database created by `dist/db/schema.js`: it must be identical. To rehearse, copy `database.db` to the scratchpad and run from there (the db path is `./database.db`, relative to the cwd).
 - When the schema changes, update the README mermaid ER diagram and the `creates every table` test in [tests/integration/db/coreTables.test.ts](tests/integration/db/coreTables.test.ts).
 - Tokens and user variables are encrypted with `ENCRYPTION_KEY` ([src/utils/encryption.ts](src/utils/encryption.ts)): AES-256-GCM, one random IV per value, stored as `v1:<iv>:<tag>:<ciphertext>`.
 - Settings columns in `chat_channel_settings` are NULL until the broadcaster changes them, and NULL means the default. The row also holds `bot_id` and `overlay_token`, which exports do not include, so import never deletes it.
@@ -74,7 +75,7 @@ Startup ([src/start.ts](src/start.ts), static imports, rejects any argument): `g
 
 - Built-ins are defined in `BUILTIN_REQUEST_VARIABLES` in [src/configuration/chatCommandVariables.ts](src/configuration/chatCommandVariables.ts) and are always written braced (`{NAME}`): `TWITCH_USER_ACCESS_TOKEN`, `TWITCH_BOT_ACCESS_TOKEN`, `TWITCH_APP_CLIENT_ID`, `TWITCH_BROADCASTER_ID`, `TWITCH_BROADCASTER_USERNAME`, `TWITCH_BOT_USER_ID`, `TWITCH_BOT_USERNAME`.
 - Any other uppercase `{NAME}` is a per-broadcaster user variable. Sensitive values (tokens, user variables) may only go in request headers.
-- To rename a built-in: rewrite the stored templates in `database.db` (`chat_command_value.value`, `chat_event.action`, `chat_timer.action`, `chat_list.on_expire_action`) with a one-off script, then update `data/seed.json`, the files in `exports/`, and the README variable table, so only the new name exists anywhere.
+- To rename a built-in: rewrite the stored templates in `database.db` (`chat_command_value.value`, `chat_event.action`, `chat_timer.action`, `chat_list.on_expire_action`) with a one-off script, then run `yarn export <broadcaster>` and update the README variable table, so only the new name exists anywhere.
 
 ## Tests
 

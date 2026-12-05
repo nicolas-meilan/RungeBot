@@ -1,7 +1,7 @@
 import type { ChatUser } from '../../src/domain/chat';
 import type { ChannelContext } from '../../src/domain/channel';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, OWNER_ID, query, getBootedRepos } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
@@ -217,9 +217,63 @@ describe('commands calling commands', () => {
     await addCommand(['onbits'], 'Gracias!{withevent=(!tts {USER.username} mandó bits)}');
     await expect(send('!onbits')).resolves.toEqual(['Gracias!']);
     expect(notifications()).toEqual([
-      { command: '!tts', source: 'command', data: { texto: 'viewer mandó bits' }, response: '' },
+      { command: '!tts', source: 'command', data: { texto: 'viewer mandó bits' }, response: '', silentResponse: 'viewer mandó bits' },
       { command: '!onbits', source: 'chat', data: { input: '', username: 'viewer' }, response: 'Gracias!' },
     ]);
+  });
+});
+
+describe('silent and delayed responses', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('sends the silent text to the overlay only', async () => {
+    await addCommand(['tts'], '{silent=({USER.displayName} dijo: {texto})}');
+    await expect(send('!tts hola')).resolves.toEqual([]);
+    expect(notifications()).toEqual([
+      { command: '!tts', source: 'chat', data: { texto: 'hola' }, response: '', silentResponse: 'Viewer dijo: hola' },
+    ]);
+  });
+
+  it('answers now, sends the delayed message later, and announces it in the same event', async () => {
+    vi.useFakeTimers();
+    await addCommand(['listo'], '{delay=(20 / Link: https://x.tv/{VALUE})}', { sub: true });
+    await addCommand(['clip'], 'Procesando{command=(!listo abc)}');
+    await expect(send('!clip')).resolves.toEqual(['Procesando']);
+    expect(notifications()).toEqual([expect.objectContaining({
+      command: '!clip',
+      response: 'Procesando',
+      delayedResponses: [{ delaySeconds: 20, text: 'Link: https://x.tv/abc' }],
+    })]);
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(chat.messages()).toEqual(['Procesando']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(chat.messages()).toEqual(['Procesando', 'Link: https://x.tv/abc']);
+    expect(notifications()).toHaveLength(1);
+  });
+
+  it('reports the delayed messages of a withevent call in its own event', async () => {
+    vi.useFakeTimers();
+    await addCommand(['aviso'], '{delay=(5 / después)}', { sub: true });
+    await addCommand(['padre'], 'ya{withevent=(!aviso)}');
+    await expect(send('!padre')).resolves.toEqual(['ya']);
+    const [nested, parent] = notifications();
+    expect(nested).toMatchObject({ command: '!aviso', delayedResponses: [{ delaySeconds: 5, text: 'después' }] });
+    expect(parent).not.toHaveProperty('delayedResponses');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(chat.messages()).toEqual(['ya', 'después']);
+  });
+
+  it('rejects delays out of range or too many, without sending them', async () => {
+    vi.useFakeTimers();
+    await addCommand(['cero'], 'a{delay=(0 / b)}');
+    await addCommand(['largo'], 'a{delay=(301 / b)}');
+    await addCommand(['muchos'], '{delay=(1 / a)}{delay=(1 / b)}{delay=(1 / c)}{delay=(1 / d)}');
+    await addCommand(['texto'], '{delay=(pronto / b)}');
+    for (const command of ['!cero', '!largo', '!muchos', '!texto']) {
+      await expect(send(command)).resolves.toEqual(['Could not run the command.']);
+    }
+    await vi.advanceTimersByTimeAsync(400_000);
+    expect(chat.messages()).toEqual(Array(4).fill('Could not run the command.'));
   });
 });
 

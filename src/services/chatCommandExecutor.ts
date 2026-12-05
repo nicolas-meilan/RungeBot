@@ -9,7 +9,7 @@ import {
   resolveChatCommandVariables,
 } from './chatCommandVariables';
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
-import { ChannelContext } from '../domain/channel';
+import { ChannelContext, DelayedResponse } from '../domain/channel';
 
 const COMMAND_DELIMITER = '/';
 
@@ -47,6 +47,8 @@ export type TemplateCommandResolver = (
   renderValue: (template: string) => Promise<string>,
   options?: { withEvent?: boolean },
 ) => Promise<unknown>;
+export type CommandSideOutput = { silent: string[]; delayed: DelayedResponse[] };
+export const createCommandSideOutput = (): CommandSideOutput => ({ silent: [], delayed: [] });
 
 export const splitTopLevelCommandSections = (value: string): string[] => {
   const sections: string[] = [];
@@ -102,6 +104,10 @@ const MAX_CHAT_RESPONSE_LENGTH = 400;
 const MAX_TEMPLATE_LENGTH = 4_000;
 const MAX_TEMPLATE_DEPTH = 12;
 const MAX_TEMPLATE_OPERATIONS = 200;
+const MIN_DELAY_SECONDS = 1;
+const MAX_DELAY_SECONDS = 300;
+const MAX_DELAYED_RESPONSES = 3;
+const DELAY_PATTERN = /^\s*(\d+)\s*\/([\s\S]*)$/;
 const DEFAULT_REQUEST_ERROR = 'The request failed.';
 const RESERVED_TEMPLATE_VARIABLES = new Set<string>(Object.values(RUNTIME_VARIABLES));
 const DISALLOWED_HEADER_NAMES = new Set([
@@ -763,6 +769,7 @@ const normalizeEndpointArguments = (
 
 type TemplateEvaluationState = {
   operations: number;
+  output?: CommandSideOutput;
 };
 
 const consumeTemplateOperation = (state: TemplateEvaluationState, depth: number): void => {
@@ -905,7 +912,7 @@ const evaluateCommandExpression = async (
   if (!expression) return '';
 
   const functionPrefixMatch = expression.match(
-    /^(math|random|if|join|separator|split|truncate|sortlist|username|command|withevent|silent)\s*=\s*\(/i,
+    /^(math|random|if|join|separator|split|truncate|sortlist|username|command|withevent|silent|delay)\s*=\s*\(/i,
   );
   if (
     functionPrefixMatch
@@ -914,7 +921,25 @@ const evaluateCommandExpression = async (
     const normalizedFunctionName = functionPrefixMatch[1].toLowerCase();
     const body = expression.slice(functionPrefixMatch[0].length, -1);
     if (normalizedFunctionName === 'silent') {
-      await renderTemplateInternal(body, context, state, depth + 1, resolveTemplateCommand);
+      const text = sanitizeText(await renderTemplateInternal(body, context, state, depth + 1, resolveTemplateCommand));
+      if (text) state.output?.silent.push(text);
+      return '';
+    }
+    if (normalizedFunctionName === 'delay') {
+      if (!state.output) throw new Error('delay is only available in command responses.');
+      const match = DELAY_PATTERN.exec(body);
+      if (!match) throw new Error('delay requires the seconds as a number and the text, separated by /.');
+      const delaySeconds = Number(match[1]);
+      if (delaySeconds < MIN_DELAY_SECONDS || delaySeconds > MAX_DELAY_SECONDS) {
+        throw new Error(`delay seconds must be between ${MIN_DELAY_SECONDS} and ${MAX_DELAY_SECONDS}.`);
+      }
+      if (state.output.delayed.length >= MAX_DELAYED_RESPONSES) {
+        throw new Error(`A command can schedule at most ${MAX_DELAYED_RESPONSES} delayed messages.`);
+      }
+      const text = toChatResponse(
+        await renderTemplateInternal(match[2].trim(), context, state, depth + 1, resolveTemplateCommand),
+      );
+      if (text) state.output.delayed.push({ delaySeconds, text });
       return '';
     }
     if (normalizedFunctionName === 'command' || normalizedFunctionName === 'withevent') {
@@ -1404,20 +1429,22 @@ const evaluateTemplateValue = async (
   return renderTemplateInternal(template, context, state, 0, resolveTemplateCommand);
 };
 
+const toChatResponse = (rendered: string): string => {
+  const text = sanitizeText(rendered).replace(/@{2,}/g, '@');
+  const characters = [...text];
+  return characters.length > MAX_CHAT_RESPONSE_LENGTH
+    ? `${characters.slice(0, MAX_CHAT_RESPONSE_LENGTH - 3).join('')}...`
+    : text;
+};
+
 const renderTemplate = async (
   template: string,
   context: Record<string, unknown>,
   resolveTemplateCommand?: TemplateCommandResolver,
-): Promise<string> => {
-  const rendered = sanitizeText(
-    await renderTemplateInternal(template, context, { operations: 0 }, 0, resolveTemplateCommand),
-  )
-    .replace(/@{2,}/g, '@');
-  const characters = [...rendered];
-  return characters.length > MAX_CHAT_RESPONSE_LENGTH
-    ? `${characters.slice(0, MAX_CHAT_RESPONSE_LENGTH - 3).join('')}...`
-    : rendered;
-};
+  output?: CommandSideOutput,
+): Promise<string> => toChatResponse(
+  await renderTemplateInternal(template, context, { operations: 0, output }, 0, resolveTemplateCommand),
+);
 
 const replaceUrlTemplates = async (
   value: string,
@@ -1695,7 +1722,8 @@ export const renderChatCommandTemplate = (
   template: string,
   context: Record<string, unknown>,
   resolveTemplateCommand?: TemplateCommandResolver,
-): Promise<string> => renderTemplate(template, context, resolveTemplateCommand);
+  output?: CommandSideOutput,
+): Promise<string> => renderTemplate(template, context, resolveTemplateCommand, output);
 
 export type ChatCommandExecutionOptions = {
   resolveCommandReference?: ChatCommandReferenceResolver;
@@ -1707,6 +1735,7 @@ export type ChatCommandExecutionOptions = {
   resolveTemplateCommand?: TemplateCommandResolver;
   /** The channel that runs the command: its accounts and user variables fill the request variables. */
   channel?: ChannelContext;
+  output?: CommandSideOutput;
 };
 
 /**
@@ -1726,6 +1755,7 @@ export const executeChatCommandDefinition = async (
     resolveDefaultBodyValues,
     resolveTemplateCommand,
     channel,
+    output,
   }: ChatCommandExecutionOptions = {},
 ): Promise<string> => {
   validateChatCommandDefinition(definition);
@@ -1747,7 +1777,7 @@ export const executeChatCommandDefinition = async (
   };
 
   const { request } = definition;
-  if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand);
+  if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand, output);
 
   // Arguments used by the request are required unless declared optional; response-only ones may be empty.
   for (const name of new Set(findArgumentPlaceholders([request.url, request.body]))) {
@@ -1816,19 +1846,20 @@ export const executeChatCommandDefinition = async (
       ? { status: error.response?.status, data: redactSecrets(error.response?.data, credentials) }
       : { message: 'Request failed' };
     observeResult?.({ error: safeError });
-    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: safeError }, resolveTemplateCommand);
+    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: safeError }, resolveTemplateCommand, output);
   }
 
   const responseData = redactSecrets(response.data, credentials);
   if (response.status < 200 || response.status >= 300) {
     const requestError = { status: response.status, data: responseData };
     observeResult?.({ error: requestError });
-    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: requestError }, resolveTemplateCommand);
+    return renderTemplate(request.error, { ...responseContext, ENDPOINT_ERROR: requestError }, resolveTemplateCommand, output);
   }
   observeResult?.({ response: responseData });
   return renderTemplate(
     definition.response,
     { ...responseContext, ENDPOINT_RESPONSE: responseData },
     resolveTemplateCommand,
+    output,
   );
 };

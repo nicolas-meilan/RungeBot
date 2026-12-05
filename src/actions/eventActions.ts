@@ -5,7 +5,7 @@ import {
   POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
 } from '../configuration/chatEvents';
-import { executeChatEventAction } from '../commandDispatcher';
+import { ChatEventActionResult, executeChatEventAction } from '../commandDispatcher';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
@@ -113,6 +113,7 @@ const executeTwitchEvent = async (params: {
   };
   let endpointResponse: unknown;
   let endpointError: unknown;
+  let sideOutput: Pick<ChatEventActionResult, 'silentResponse' | 'delayedResponses'> = {};
   let actionExecuted = false;
 
   if (claimEvent?.action) {
@@ -139,6 +140,7 @@ const executeTwitchEvent = async (params: {
       });
       endpointResponse = result.endpointResponse;
       endpointError = result.endpointError;
+      sideOutput = { silentResponse: result.silentResponse, delayedResponses: result.delayedResponses };
       actionExecuted = true;
     }
   } catch (error) {
@@ -157,6 +159,8 @@ const executeTwitchEvent = async (params: {
     source: 'event',
     data: event,
     response: responses.join(' | '),
+    ...(sideOutput.silentResponse === undefined ? {} : { silentResponse: sideOutput.silentResponse }),
+    ...(sideOutput.delayedResponses === undefined ? {} : { delayedResponses: sideOutput.delayedResponses }),
     event: {
       key: requestedEventKey,
       sourceType: isPowerUp ? 'powerup' : 'eventsub',

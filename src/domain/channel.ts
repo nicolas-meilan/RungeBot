@@ -17,12 +17,19 @@ export interface ChannelTimers {
   reload: () => Promise<void>;
 }
 
+export interface DelayedResponse {
+  delaySeconds: number;
+  text: string;
+}
+
 /** What ran after a command or an event action: the overlay of the channel receives it. */
 export interface CommandExecutedEvent {
   command: string | null;
   source: 'chat' | 'event' | 'command';
   data: unknown;
   response: string;
+  silentResponse?: string;
+  delayedResponses?: DelayedResponse[];
   endpointResponse?: unknown;
   endpointError?: unknown;
   event?: {

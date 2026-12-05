@@ -109,6 +109,30 @@ describe('Twitch events', () => {
   });
 });
 
+describe('silent and delayed responses of event actions', () => {
+  it('reports them in the event and sends the delayed message later', async () => {
+    vi.useFakeTimers();
+    try {
+      await getBootedRepos().chatCommands.addChatCommand(OWNER_ID, 'streamer', ['eventtts'], {
+        response: '{silent=({VALUE})}{delay=(3 / leído)}',
+      }, '', undefined, true);
+      await addEvent('eventsub', 'onbits', '{command=(!eventtts {DATA})}');
+      await runEvent('channel.cheer', { user_name: 'b', message: 'hola', bits: 100 });
+      expect(lastNotification()).toMatchObject({
+        command: '!eventtts',
+        response: '',
+        silentResponse: 'hola',
+        delayedResponses: [{ delaySeconds: 3, text: 'leído' }],
+      });
+      expect(chat.messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(chat.messages()).toEqual(['leído']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('Power Ups', () => {
   const redeem = (title: string, extra: Record<string, unknown> = {}) => runEvent(
     'channel.channel_points_custom_reward_redemption.add',

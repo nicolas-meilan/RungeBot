@@ -3,7 +3,7 @@ import WebSocket, { WebSocketServer } from 'ws';
 import logger from '../utils/logger';
 import { getAppConfig } from '../config/appConfig';
 import { BOT_EVENT_COMMAND_EXECUTED } from '../configuration/botEvents';
-import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent } from '../domain/channel';
+import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '../domain/channel';
 import type { ChannelRepository } from '../db/channels';
 
 const MAX_RETRIES = 5;
@@ -52,12 +52,22 @@ const sanitizeCommandEventData = (value: unknown, depth = 0): unknown => {
   );
 };
 
+const sanitizeDelayedResponses = (delayed: DelayedResponse[], maxLength: number) => delayed.map(
+  ({ delaySeconds, text }) => ({ delaySeconds, text: sanitizeCommandEventText(text, maxLength) }),
+);
+
 const serializeCommandEvent = (event: CommandExecutedEvent): string => {
   const key = event.command ? sanitizeCommandEventText(event.command, 100) : null;
   const value: Record<string, unknown> = {
     source: event.source,
     data: sanitizeCommandEventData(event.data),
     response: sanitizeCommandEventText(event.response, MAX_COMMAND_EVENT_TEXT_LENGTH),
+    ...(event.silentResponse === undefined
+      ? {}
+      : { silentResponse: sanitizeCommandEventText(event.silentResponse, MAX_COMMAND_EVENT_TEXT_LENGTH) }),
+    ...(event.delayedResponses === undefined
+      ? {}
+      : { delayedResponses: sanitizeDelayedResponses(event.delayedResponses, MAX_COMMAND_EVENT_TEXT_LENGTH) }),
     ...(event.event ? { event: sanitizeCommandEventData(event.event) } : {}),
     ...(event.endpointResponse === undefined
       ? {}
@@ -71,6 +81,8 @@ const serializeCommandEvent = (event: CommandExecutedEvent): string => {
   if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
     value.data = { truncated: true };
     value.response = sanitizeCommandEventText(event.response, 400);
+    if (event.silentResponse !== undefined) value.silentResponse = sanitizeCommandEventText(event.silentResponse, 400);
+    if (event.delayedResponses !== undefined) value.delayedResponses = sanitizeDelayedResponses(event.delayedResponses, 400);
     if (event.event !== undefined) value.event = { truncated: true };
     if (event.endpointResponse !== undefined) value.endpointResponse = { truncated: true };
     if (event.endpointError !== undefined) value.endpointError = { truncated: true };
