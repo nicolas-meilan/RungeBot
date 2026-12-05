@@ -10,7 +10,7 @@ export type TwitchUser = {
 
 type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
 
-const USER_COLUMNS = 'id, twitch_id, username, twitch_username';
+const USER_COLUMNS = ['id', 'twitch_id', 'username', 'twitch_username'] as const;
 
 const mapUser = (row: UserRow | undefined): TwitchUser | undefined => (
   row && {
@@ -29,19 +29,19 @@ export interface UserRepository {
 }
 
 export const createUserRepository = (db: Database): UserRepository => {
-  const { run, get } = db;
+  const { kysely } = db;
 
   const getUserByTwitchId = async (twitchId: string): Promise<TwitchUser | undefined> => mapUser(
-    await get<UserRow>(`SELECT ${USER_COLUMNS} FROM "user" WHERE twitch_id = ?`, [twitchId]),
+    await kysely.selectFrom('user').select(USER_COLUMNS).where('twitch_id', '=', twitchId).executeTakeFirst(),
   );
 
+  // username is COLLATE NOCASE in the schema, so the comparison ignores case.
   const getUserByUsername = async (username: string): Promise<TwitchUser | undefined> => {
     const normalizedUsername = normalizeTwitchUsername(username);
     if (!normalizedUsername) return undefined;
-    return mapUser(await get<UserRow>(
-      `SELECT ${USER_COLUMNS} FROM "user" WHERE username = ? COLLATE NOCASE`,
-      [normalizedUsername],
-    ));
+    return mapUser(
+      await kysely.selectFrom('user').select(USER_COLUMNS).where('username', '=', normalizedUsername).executeTakeFirst(),
+    );
   };
 
   /**
@@ -54,12 +54,13 @@ export const createUserRepository = (db: Database): UserRepository => {
       throw new Error('A Twitch user ID and username are required.');
     }
 
-    await run(`
-      INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)
-      ON CONFLICT(twitch_id) DO UPDATE SET
-        username = excluded.username,
-        twitch_username = excluded.twitch_username
-    `, [twitchId.trim(), normalizedUsername, normalizedUsername]);
+    await kysely.insertInto('user')
+      .values({ twitch_id: twitchId.trim(), username: normalizedUsername, twitch_username: normalizedUsername })
+      .onConflict((conflict) => conflict.column('twitch_id').doUpdateSet((eb) => ({
+        username: eb.ref('excluded.username'),
+        twitch_username: eb.ref('excluded.twitch_username'),
+      })))
+      .execute();
 
     const user = await getUserByTwitchId(twitchId.trim());
     if (!user) throw new Error('Twitch user could not be loaded after saving.');

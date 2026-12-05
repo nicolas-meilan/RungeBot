@@ -24,17 +24,16 @@ export interface ChannelSettingsRepository {
 }
 
 export const createChannelSettingsRepository = (db: Database, { permissions }: { permissions: CommandPermissionRepository }): ChannelSettingsRepository => {
-  const { run, all } = db;
+  const { kysely } = db;
 
   const settingsByTwitchId = new Map<string, ChannelSettings>();
 
   /** Loads every broadcaster's settings into memory, so permission checks stay synchronous. */
   const refreshChannelSettings = async (): Promise<void> => {
-    const rows = await all<SettingsRow>(`
-      SELECT users.twitch_id, settings.allow_mod_admin_commands
-      FROM chat_channel_settings AS settings
-      JOIN "user" AS users ON users.id = settings.user_id
-    `);
+    const rows: SettingsRow[] = await kysely.selectFrom('chat_channel_settings as settings')
+      .innerJoin('user as users', 'users.id', 'settings.user_id')
+      .select(['users.twitch_id', 'settings.allow_mod_admin_commands'])
+      .execute();
     settingsByTwitchId.clear();
     for (const row of rows) {
       settingsByTwitchId.set(row.twitch_id, {
@@ -50,11 +49,15 @@ export const createChannelSettingsRepository = (db: Database, { permissions }: {
   );
 
   const setAllowModAdminCommands = async (twitchId: string, allow: boolean): Promise<void> => {
-    await run(`
-      INSERT INTO chat_channel_settings (user_id, allow_mod_admin_commands, overlay_token)
-      SELECT id, ?, ? FROM "user" WHERE twitch_id = ?
-      ON CONFLICT(user_id) DO UPDATE SET allow_mod_admin_commands = excluded.allow_mod_admin_commands
-    `, [Number(allow), createOverlayToken(), twitchId]);
+    await kysely.insertInto('chat_channel_settings')
+      .columns(['user_id', 'allow_mod_admin_commands', 'overlay_token'])
+      .expression(kysely.selectFrom('user')
+        .select((eb) => ['id', eb.val(Number(allow)).as('allow'), eb.val(createOverlayToken()).as('token')])
+        .where('twitch_id', '=', twitchId))
+      .onConflict((conflict) => conflict.column('user_id').doUpdateSet((eb) => ({
+        allow_mod_admin_commands: eb.ref('excluded.allow_mod_admin_commands'),
+      })))
+      .execute();
     settingsByTwitchId.set(twitchId, { ...getChannelSettings(twitchId), allowModAdminCommands: allow });
   };
 

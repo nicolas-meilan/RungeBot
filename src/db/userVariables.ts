@@ -14,41 +14,41 @@ export interface UserVariableRepository {
 }
 
 export const createUserVariableRepository = (db: Database): UserVariableRepository => {
-  const { run, all } = db;
+  const { kysely } = db;
 
   /** Creates or replaces a user variable and returns its stored name. */
   const setUserVariable = async (userId: number, rawName: string, rawValue: string): Promise<string> => {
     const name = normalizeUserVariableName(rawName);
     const value = normalizeUserVariableValue(rawValue);
-    await run(`
-      INSERT INTO user_variable (user_id, name, value) VALUES (?, ?, ?)
-      ON CONFLICT (user_id, name) DO UPDATE SET value = excluded.value
-    `, [userId, name, encrypt(value)]);
+    await kysely.insertInto('user_variable')
+      .values({ user_id: userId, name, value: encrypt(value) })
+      .onConflict((conflict) => conflict.columns(['user_id', 'name']).doUpdateSet((eb) => ({ value: eb.ref('excluded.value') })))
+      .execute();
     return name;
   };
 
   /** Removes a user variable; returns false when it did not exist. */
   const removeUserVariable = async (userId: number, rawName: string): Promise<boolean> => {
-    const { changes } = await run(
-      'DELETE FROM user_variable WHERE user_id = ? AND name = ?',
-      [userId, normalizeUserVariableName(rawName)],
-    );
-    return changes > 0;
+    const { numDeletedRows } = await kysely.deleteFrom('user_variable')
+      .where('user_id', '=', userId)
+      .where('name', '=', normalizeUserVariableName(rawName))
+      .executeTakeFirst();
+    return numDeletedRows > 0;
   };
 
   /** Names only: values are secrets and are never listed. */
   const getUserVariableNames = async (userId: number): Promise<string[]> => (
-    (await all<{ name: string }>('SELECT name FROM user_variable WHERE user_id = ? ORDER BY name', [userId]))
+    (await kysely.selectFrom('user_variable').select('name').where('user_id', '=', userId).orderBy('name').execute())
       .map(({ name }) => name)
   );
 
   const getUserVariableValue = async (twitchId: string, name: string): Promise<string | undefined> => {
-    const [row] = await all<{ value: string }>(`
-      SELECT variables.value
-      FROM user_variable AS variables
-      JOIN "user" AS users ON users.id = variables.user_id
-      WHERE users.twitch_id = ? AND variables.name = ?
-    `, [twitchId, name]);
+    const row = await kysely.selectFrom('user_variable as variables')
+      .innerJoin('user as users', 'users.id', 'variables.user_id')
+      .select('variables.value')
+      .where('users.twitch_id', '=', twitchId)
+      .where('variables.name', '=', name)
+      .executeTakeFirst();
     return row ? decrypt(row.value) : undefined;
   };
 
