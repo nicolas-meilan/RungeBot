@@ -31,7 +31,7 @@ yarn deleteUserTokens <twitch-username>                    # delete only that ac
 ```
 
 - Yarn Berry (4.x): `yarn -s` does not exist.
-- The `.husky/pre-push` hook runs lint, build, typecheck, and tests.
+- The `.husky/pre-push` hook runs lint on the files changed since the remote branch (or `origin/main`), the full build and typecheck, and only the tests related to those changes (`vitest --changed`). `yarn verify` still runs everything.
 - Windows: Python is not installed, so use `node` for scripted edits. `core.autocrlf=true` means working-tree files use CRLF; scripted string replacements must normalize `\r\n` first.
 
 ## Architecture
