@@ -4,7 +4,7 @@ import {
   normalizeChatEventKey,
   POWER_UP_CLAIM_EVENT_KEY,
   TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE,
-} from '../../../src/configuration/chatEvents';
+} from '@twitch-bot/core/configuration/chatEvents';
 import {
   ADMIN_COMMANDS,
   getAdminCommands,
@@ -16,7 +16,7 @@ import {
   isBuiltinCommand,
   isChannelSettingsCommand,
   isInfoCommand,
-} from '../../../src/configuration/builtinCommands';
+} from '@twitch-bot/core/configuration/builtinCommands';
 import {
   BUILTIN_REQUEST_VARIABLES,
   CHAT_EVENT_DATA_ARGUMENT,
@@ -28,9 +28,9 @@ import {
   MAX_USER_VARIABLE_VALUE_LENGTH,
   normalizeUserVariableName,
   normalizeUserVariableValue,
-} from '../../../src/configuration/chatCommandVariables';
-import { BASE_AUTH_URL, BASE_URL } from '../../../src/configuration/constants';
-import { BOT_EVENT_COMMAND_EXECUTED } from '../../../src/configuration/botEvents';
+} from '@twitch-bot/core/configuration/chatCommandVariables';
+import { BASE_AUTH_URL, BASE_URL } from '@twitch-bot/core/configuration/constants';
+import { BOT_EVENT_COMMAND_EXECUTED } from '@twitch-bot/core/configuration/botEvents';
 
 describe('chat events configuration', () => {
   it('normalizes event keys to trimmed lowercase', () => {

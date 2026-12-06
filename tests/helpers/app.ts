@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { CompiledQuery } from 'kysely';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
-import type { AccessTokens, ChannelContext } from '../../src/domain/channel';
-import type { Repositories } from '../../src/domain/ports';
-import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../src/services/channelContext';
-import { createAxiosHttpClient } from '../../src/services/httpClient';
-import { createServices as createServicesAtImport, type Services } from '../../src/useCases';
+import type { AccessTokens, ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../apps/bot/src/services/channelContext';
+import { createAxiosHttpClient } from '../../apps/bot/src/services/httpClient';
+import { createServices as createServicesAtImport, type Services } from '@twitch-bot/core/useCases/index';
 
 export const OWNER_ID = '1001';
 /** Database user ID of the seeded broadcaster: the first user, so the channel ID too. */
@@ -61,6 +61,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
     name: OWNER_USERNAME,
     broadcaster: { twitchId: OWNER_ID, twitchUsername: OWNER_USERNAME },
     bot: { twitchId: BOT_ID, twitchUsername: BOT_USERNAME },
+    twitchClientId: 'test-client-id',
     stream: { isOnline: false },
     repos: repos ?? missingRepos,
     services: repos ? createBootedServices(repos) : missingServices,
@@ -92,11 +93,11 @@ export const seedTwitchAccounts = async (repos: Repositories = getBootedRepos())
 export const bootSchemaOnly = async () => {
   vi.resetModules();
   const db = await openTestDatabase();
-  const { migrateDatabase } = await import('../../src/db/migrate');
+  const { migrateDatabase } = await import('@twitch-bot/db/migrate');
   await migrateDatabase(db);
-  const { createRepositories } = await import('../../src/db/repositories');
+  const { createRepositories } = await import('@twitch-bot/db/repositories');
   const repos = createRepositories(db);
-  ({ createServices: createBootedServices } = await import('../../src/useCases'));
+  ({ createServices: createBootedServices } = await import('@twitch-bot/core/useCases/index'));
   bootedRepos = repos;
   return { db, repos };
 };

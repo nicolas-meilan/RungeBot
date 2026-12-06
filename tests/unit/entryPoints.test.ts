@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '../../src/utils/logger';
-import type { Repositories } from '../../src/domain/ports';
+import logger from '@twitch-bot/core/utils/logger';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
 
 const app = vi.hoisted(() => ({
   initializeChatCommandRuntime: vi.fn(),
@@ -43,9 +43,9 @@ describe('index', () => {
   };
 
   beforeEach(() => {
-    vi.doMock('../../src/runtime/botSupervisor', () => ({ BotSupervisor: { load: app.loadSupervisor } }));
-    vi.doMock('../../src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
-    vi.doMock('../../src/services/botEvents', () => ({
+    vi.doMock('../../apps/bot/src/runtime/botSupervisor', () => ({ BotSupervisor: { load: app.loadSupervisor } }));
+    vi.doMock('../../apps/bot/src/services/obsViewsServer', () => ({ default: app.startObsViewsServer }));
+    vi.doMock('../../apps/bot/src/services/botEvents', () => ({
       BotEventsServer: class {
         public readonly start = app.startBotEventsServer;
         public readonly stop = app.stopBotEventsServer;
@@ -57,20 +57,20 @@ describe('index', () => {
   });
 
   afterEach(() => {
-    vi.doUnmock('../../src/runtime/botSupervisor');
-    vi.doUnmock('../../src/services/obsViewsServer');
-    vi.doUnmock('../../src/services/botEvents');
+    vi.doUnmock('../../apps/bot/src/runtime/botSupervisor');
+    vi.doUnmock('../../apps/bot/src/services/obsViewsServer');
+    vi.doUnmock('../../apps/bot/src/services/botEvents');
     process.exitCode = undefined;
   });
 
   it('starts nothing when it is imported', async () => {
-    await import('../../src/index');
+    await import('../../apps/bot/src/index');
     expect(app.initializeChatCommandRuntime).not.toHaveBeenCalled();
     expect(app.loadSupervisor).not.toHaveBeenCalled();
   });
 
   it('starts the command runtime, every ready channel, the overlay events server, and the OBS views', async () => {
-    const { startApplication } = await import('../../src/index');
+    const { startApplication } = await import('../../apps/bot/src/index');
     const application = await startApplication(repos);
     expect(application.channels).toEqual(['streamer', 'other']);
     expect(app.loadSupervisor).toHaveBeenCalledWith(repos, expect.objectContaining({ start: app.startBotEventsServer }));
@@ -83,7 +83,7 @@ describe('index', () => {
   });
 
   it('stops the channels and closes both overlay servers', async () => {
-    const { startApplication } = await import('../../src/index');
+    const { startApplication } = await import('../../apps/bot/src/index');
     const application = await startApplication(repos);
     await application.stop();
     expect(app.supervisorStop).toHaveBeenCalledOnce();
@@ -93,7 +93,7 @@ describe('index', () => {
 
   it('stops without an OBS views server when it could not start', async () => {
     app.startObsViewsServer.mockReturnValue(undefined);
-    const { startApplication } = await import('../../src/index');
+    const { startApplication } = await import('../../apps/bot/src/index');
     await expect((await startApplication(repos)).stop()).resolves.toBeUndefined();
     expect(app.closeObsViewsServer).not.toHaveBeenCalled();
   });
@@ -101,7 +101,7 @@ describe('index', () => {
   it('logs a failing channel startup without stopping the OBS views', async () => {
     const error = new Error('chat down');
     app.supervisorStart.mockRejectedValue(error);
-    const { startApplication } = await import('../../src/index');
+    const { startApplication } = await import('../../apps/bot/src/index');
     await startApplication(repos);
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Bot startup failed:', error));
     expect(app.startObsViewsServer).toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe('index', () => {
     ['there is no ready channel', () => app.loadSupervisor.mockRejectedValue(new Error('No channel is ready')), 'No channel is ready'],
   ])('rejects and starts nothing else when %s fails', async (_case, fail, message) => {
     fail();
-    const { startApplication } = await import('../../src/index');
+    const { startApplication } = await import('../../apps/bot/src/index');
     await expect(startApplication(repos)).rejects.toThrow(message);
     expect(app.supervisorStart).not.toHaveBeenCalled();
     expect(app.startBotEventsServer).not.toHaveBeenCalled();
@@ -126,10 +126,10 @@ describe('start', () => {
   let signalHandlers: Map<string, () => void>;
 
   beforeEach(() => {
-    vi.doMock('../../src/db/index', () => ({ openDatabase: app.openDatabase }));
-    vi.doMock('../../src/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
-    vi.doMock('../../src/db/repositories', () => ({ createRepositories: app.createRepositories }));
-    vi.doMock('../../src/index', () => ({ startApplication: app.startApplication }));
+    vi.doMock('@twitch-bot/db', () => ({ openDatabase: app.openDatabase }));
+    vi.doMock('@twitch-bot/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
+    vi.doMock('@twitch-bot/db/repositories', () => ({ createRepositories: app.createRepositories }));
+    vi.doMock('../../apps/bot/src/index', () => ({ startApplication: app.startApplication }));
     app.openDatabase.mockResolvedValue(db);
     app.createRepositories.mockReturnValue(repos);
     app.startApplication.mockResolvedValue({ channels: ['streamer'], stop: app.stopApplication });
@@ -145,15 +145,15 @@ describe('start', () => {
     process.argv = originalArgv;
     process.exitCode = undefined;
     vi.mocked(process.once).mockRestore();
-    vi.doUnmock('../../src/db/index');
-    vi.doUnmock('../../src/db/migrate');
-    vi.doUnmock('../../src/db/repositories');
-    vi.doUnmock('../../src/index');
+    vi.doUnmock('@twitch-bot/db');
+    vi.doUnmock('@twitch-bot/db/migrate');
+    vi.doUnmock('@twitch-bot/db/repositories');
+    vi.doUnmock('../../apps/bot/src/index');
   });
 
   const runStart = async (...args: string[]) => {
     process.argv = ['node', 'start.js', ...args];
-    await import('../../src/start');
+    await import('../../apps/bot/src/start');
   };
 
   const started = () => vi.waitFor(() => expect(signalHandlers.size).toBe(2));

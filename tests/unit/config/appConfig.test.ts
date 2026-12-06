@@ -1,6 +1,6 @@
 import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { AppConfigError, getAppConfig, parseAppConfig } from '../../../src/config/appConfig';
+import { AppConfigError, getAppConfig, parseAppConfig } from '@twitch-bot/config/appConfig';
 import { TEST_ENV } from '../../setup/env';
 
 const REQUIRED_ENV = {
@@ -114,7 +114,7 @@ describe('getAppConfig', () => {
     const dotenv = await import('dotenv');
     vi.mocked(dotenv.default.config).mockClear();
     vi.resetModules();
-    const fresh = await import('../../../src/config/appConfig');
+    const fresh = await import('@twitch-bot/config/appConfig');
     const first = fresh.getAppConfig();
     vi.stubEnv('CLIENT_ID', 'changed');
     expect(fresh.getAppConfig()).toBe(first);
@@ -127,7 +127,7 @@ describe('getAppConfig', () => {
   it('throws on every call while the environment is invalid', async () => {
     vi.stubEnv('ENCRYPTION_KEY', '');
     vi.resetModules();
-    const fresh = await import('../../../src/config/appConfig');
+    const fresh = await import('@twitch-bot/config/appConfig');
     expect(() => fresh.getAppConfig()).toThrow('ENCRYPTION_KEY is required');
     expect(() => fresh.getAppConfig()).toThrow(fresh.AppConfigError);
   });

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_USERS } from '../../helpers/chat';
 import { createTestChannel } from '../../helpers/app';
-import type { ChatPort } from '../../../src/domain/chat';
-import type { Repositories } from '../../../src/domain/ports';
-import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '../../../src/domain/settings';
+import type { ChatPort } from '@twitch-bot/core/domain/chat';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '@twitch-bot/core/domain/settings';
 
 const parts = vi.hoisted(() => ({
   calls: [] as string[],
@@ -24,21 +24,21 @@ const { fakePart } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../../../src/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
-vi.mock('../../../src/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
-vi.mock('../../../src/services/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
+vi.mock('@twitch-bot/core/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
+vi.mock('@twitch-bot/core/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
+vi.mock('@twitch-bot/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
 const dispatcher = vi.hoisted(() => ({ executeCommand: vi.fn(async () => []) }));
-vi.mock('../../../src/commandDispatcher', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/commandDispatcher')>()),
+vi.mock('@twitch-bot/core/commandDispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@twitch-bot/core/commandDispatcher')>()),
   executeCommand: dispatcher.executeCommand,
 }));
 const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
-vi.mock('../../../src/services/aiService/aiService', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/services/aiService/aiService')>()),
+vi.mock('@twitch-bot/core/services/aiService/aiService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@twitch-bot/core/services/aiService/aiService')>()),
   handleAiMention: ai.handleAiMention,
 }));
 
-import { ChannelRuntime } from '../../../src/runtime/channelRuntime';
+import { ChannelRuntime } from '../../../apps/bot/src/runtime/channelRuntime';
 
 const chat: ChatPort = { say: async () => undefined };
 

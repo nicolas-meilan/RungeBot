@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMockNetwork } from '../../helpers/network';
 import { createTestChannel } from '../../helpers/app';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
 type FakeSocket = import('node:events').EventEmitter & { url: string; send: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 const sockets = vi.hoisted(() => [] as unknown[]);
@@ -22,15 +22,15 @@ vi.mock('ws', async () => {
 });
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+vi.mock('@twitch-bot/twitch/auth', () => auth);
 const executeTwitchEvent = vi.hoisted(() => vi.fn(async () => undefined));
-vi.mock('../../../src/actions/eventActions', () => ({ default: executeTwitchEvent }));
+vi.mock('@twitch-bot/core/actions/eventActions', () => ({ default: executeTwitchEvent }));
 const chatClient = { say: async () => undefined };
 
 const network = useMockNetwork();
 const SUBSCRIPTIONS_URL = 'https://api.twitch.tv/helix/eventsub/subscriptions';
 
-let EventSubConnection: typeof import('../../../src/services/twitch/events').EventSubConnection;
+let EventSubConnection: typeof import('@twitch-bot/twitch/events').EventSubConnection;
 let connection: InstanceType<typeof EventSubConnection>;
 const registered: Record<string, unknown>[] = [];
 const deleted: string[] = [];
@@ -77,7 +77,7 @@ beforeEach(async () => {
         : HttpResponse.json({ data: [body] }, { status: 202 });
     }),
   );
-  ({ EventSubConnection } = await import('../../../src/services/twitch/events'));
+  ({ EventSubConnection } = await import('@twitch-bot/twitch/events'));
   connection = new EventSubConnection(channel, chatClient);
 });
 

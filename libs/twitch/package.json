@@ -1,0 +1,19 @@
+{
+  "name": "@twitch-bot/twitch",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@twitch-bot/config": "workspace:*",
+    "@twitch-bot/core": "workspace:*",
+    "axios": "^1.7.8",
+    "tmi.js": "^1.8.5",
+    "ws": "^8.18.0"
+  }
+}

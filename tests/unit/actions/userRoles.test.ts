@@ -6,9 +6,9 @@ import {
   getUserRole,
   UserRole,
   userHasAccess,
-} from '../../../src/actions/userRoles';
+} from '@twitch-bot/core/actions/userRoles';
 import { createTestChannel } from '../../helpers/app';
-import type { Repositories } from '../../../src/domain/ports';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
 
 const permissions = { roleHasCommandAccess: vi.fn() };
 const channel = createTestChannel({ repos: { permissions } as unknown as Repositories });

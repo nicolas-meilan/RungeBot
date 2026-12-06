@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ChatCommandRepository, ChatListRepository } from '../../../src/domain/ports';
-import { createListService, MAX_LIST_EXPIRATION_MINUTES } from '../../../src/useCases/lists';
+import type { ChatCommandRepository, ChatListRepository } from '@twitch-bot/core/domain/ports';
+import { createListService, MAX_LIST_EXPIRATION_MINUTES } from '@twitch-bot/core/useCases/lists';
 
 const setup = () => {
   const chatLists = { saveChatList: vi.fn(async () => true) } as unknown as ChatListRepository;

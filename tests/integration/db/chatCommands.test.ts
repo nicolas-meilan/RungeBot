@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, bootSchemaOnly, execute, OWNER_ID, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import { UserRole } from '../../../src/actions/userRoles';
+import { UserRole } from '@twitch-bot/core/actions/userRoles';
 import { getTestDatabase } from '../../setup/testDatabase';
-import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from '../../../src/useCases/commands';
+import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from '@twitch-bot/core/useCases/commands';
 
-type ChatCommands = import('../../../src/domain/ports').Repositories['chatCommands'];
+type ChatCommands = import('@twitch-bot/core/domain/ports').Repositories['chatCommands'];
 let commands: ChatCommands;
 
 beforeEach(async () => {
@@ -55,7 +55,7 @@ describe('runtime initialization', () => {
 
 // New repositories over the same database, as a restart would create.
 const bootAppKeepingDatabase = async () => {
-  const { createRepositories } = await import('../../../src/db/repositories');
+  const { createRepositories } = await import('@twitch-bot/db/repositories');
   const { chatCommands } = createRepositories(getTestDatabase());
   await chatCommands.initializeChatCommandRuntime();
   return { chatCommands };

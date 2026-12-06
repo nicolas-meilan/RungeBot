@@ -550,6 +550,71 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@twitch-bot/bot@workspace:apps/bot":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/bot@workspace:apps/bot"
+  dependencies:
+    "@twitch-bot/config": "workspace:*"
+    "@twitch-bot/core": "workspace:*"
+    "@twitch-bot/db": "workspace:*"
+    "@twitch-bot/twitch": "workspace:*"
+    axios: "npm:^1.7.8"
+    ws: "npm:^8.18.0"
+  languageName: unknown
+  linkType: soft
+
+"@twitch-bot/cli@workspace:apps/cli":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/cli@workspace:apps/cli"
+  dependencies:
+    "@twitch-bot/config": "workspace:*"
+    "@twitch-bot/core": "workspace:*"
+    "@twitch-bot/db": "workspace:*"
+    "@twitch-bot/twitch": "workspace:*"
+    tmi.js: "npm:^1.8.5"
+  languageName: unknown
+  linkType: soft
+
+"@twitch-bot/config@workspace:*, @twitch-bot/config@workspace:libs/config":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/config@workspace:libs/config"
+  dependencies:
+    dotenv: "npm:^16.4.5"
+    zod: "npm:^4.6.7"
+  languageName: unknown
+  linkType: soft
+
+"@twitch-bot/core@workspace:*, @twitch-bot/core@workspace:libs/core":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/core@workspace:libs/core"
+  dependencies:
+    winston: "npm:^3.17.0"
+  languageName: unknown
+  linkType: soft
+
+"@twitch-bot/db@workspace:*, @twitch-bot/db@workspace:libs/db":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/db@workspace:libs/db"
+  dependencies:
+    "@twitch-bot/config": "workspace:*"
+    "@twitch-bot/core": "workspace:*"
+    better-sqlite3: "npm:^13.2.0"
+    kysely: "npm:^0.29.9"
+  languageName: unknown
+  linkType: soft
+
+"@twitch-bot/twitch@workspace:*, @twitch-bot/twitch@workspace:libs/twitch":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/twitch@workspace:libs/twitch"
+  dependencies:
+    "@twitch-bot/config": "workspace:*"
+    "@twitch-bot/core": "workspace:*"
+    axios: "npm:^1.7.8"
+    tmi.js: "npm:^1.8.5"
+    ws: "npm:^8.18.0"
+  languageName: unknown
+  linkType: soft
+
 "@types/better-sqlite3@npm:^9.6.0":
   version: 9.6.0
   resolution: "@types/better-sqlite3@npm:9.6.0"
@@ -3547,24 +3612,16 @@ __metadata:
     "@typescript-eslint/eslint-plugin": "npm:^8.74.0"
     "@typescript-eslint/parser": "npm:^8.74.0"
     "@vitest/coverage-v8": "npm:^5.1.2"
-    axios: "npm:^1.7.8"
-    better-sqlite3: "npm:^13.2.0"
-    dotenv: "npm:^16.4.5"
     eslint: "npm:^9.15.0"
     globals: "npm:^15.12.0"
     husky: "npm:^9.1.7"
-    kysely: "npm:^0.29.9"
     msw: "npm:^3.0.8"
-    tmi.js: "npm:^1.8.5"
     ts-node: "npm:^10.9.2"
     ts-node-dev: "npm:^2.0.0"
     typescript: "npm:~5.9.3"
     typescript-eslint: "npm:^8.74.0"
     vite: "npm:^8.4.1"
     vitest: "npm:^5.1.2"
-    winston: "npm:^3.17.0"
-    ws: "npm:^8.18.0"
-    zod: "npm:^4.6.7"
   dependenciesMeta:
     better-sqlite3:
       built: false

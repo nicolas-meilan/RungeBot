@@ -33,7 +33,7 @@ vi.mock('tmi.js', () => {
 });
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+vi.mock('@twitch-bot/twitch/auth', () => auth);
 
 const originalArgv = process.argv;
 let closed: boolean;
@@ -61,7 +61,7 @@ afterEach(() => {
 const run = async (...args: string[]) => {
   process.argv = ['node', 'chatText.ts', ...args];
   vi.resetModules();
-  await import('../../../src/scripts/chatText');
+  await import('../../../apps/cli/src/chatText');
   await vi.waitFor(() => expect(closed || process.exitCode === 1).toBe(true));
   await new Promise((resolve) => setImmediate(resolve));
 };

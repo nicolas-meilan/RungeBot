@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { WebSocket as WsClient, WebSocketServer as WsServer } from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
 const servers = vi.hoisted(() => ({ list: [] as WsServer[], failures: 0 }));
 
@@ -22,8 +22,8 @@ vi.mock('ws', async (importOriginal) => {
 
 const { WebSocket } = await vi.importActual<typeof import('ws')>('ws');
 
-type BotEventsModule = typeof import('../../../src/services/botEvents');
-type CommandEvent = import('../../../src/domain/channel').CommandExecutedEvent;
+type BotEventsModule = typeof import('../../../apps/bot/src/services/botEvents');
+type CommandEvent = import('@twitch-bot/core/domain/channel').CommandExecutedEvent;
 let server: InstanceType<BotEventsModule['BotEventsServer']>;
 const clients: WsClient[] = [];
 
@@ -40,7 +40,7 @@ const channels = {
 
 const startServer = async () => {
   vi.resetModules();
-  const { BotEventsServer } = await import('../../../src/services/botEvents');
+  const { BotEventsServer } = await import('../../../apps/bot/src/services/botEvents');
   server = new BotEventsServer(channels);
   server.start();
 };
@@ -102,7 +102,7 @@ const commandEvent = (overrides: Partial<CommandEvent> = {}): CommandEvent => ({
 describe('bot events server', () => {
   it('starts nothing until asked', async () => {
     vi.resetModules();
-    const { BotEventsServer } = await import('../../../src/services/botEvents');
+    const { BotEventsServer } = await import('../../../apps/bot/src/services/botEvents');
     new BotEventsServer(channels);
     expect(servers.list).toEqual([]);
   });

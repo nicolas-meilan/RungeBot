@@ -1,24 +1,24 @@
-import type { ChatUser } from '../../src/domain/chat';
-import type { ChannelContext } from '../../src/domain/channel';
+import type { ChatUser } from '@twitch-bot/core/domain/chat';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
-import { UserRole } from '../../src/actions/userRoles';
+import { UserRole } from '@twitch-bot/core/actions/userRoles';
 
 const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 
 const network = useMockNetwork();
 
-type Dispatcher = typeof import('../../src/commandDispatcher');
+type Dispatcher = typeof import('@twitch-bot/core/commandDispatcher');
 let dispatcher: Dispatcher;
 let chat: FakeChat;
 let channel: ChannelContext;
 
 beforeEach(async () => {
   await bootApp();
-  dispatcher = await import('../../src/commandDispatcher');
+  dispatcher = await import('@twitch-bot/core/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel({ overlay });
 });
@@ -110,7 +110,7 @@ describe('stored commands', () => {
   });
 
   it('answers a generic error when the command fails and logs the reason', async () => {
-    const { default: logger } = await import('../../src/utils/logger');
+    const { default: logger } = await import('@twitch-bot/core/utils/logger');
     await addCommand(['roto'], '{math=(1 / 0)}');
     await expect(send('!roto')).resolves.toEqual(['Could not run the command.']);
     expect(logger.error).toHaveBeenCalledWith('Failed to execute chat command "!roto": Math expression cannot divide by zero.');
@@ -375,7 +375,7 @@ describe('executeChatEventAction', () => {
 
   it('runs stored endpoint actions and returns their telemetry', async () => {
     network.use(http.post('https://api.example.com/alert', async ({ request }) => HttpResponse.json({ received: await request.json() })));
-    const { parseChatCommandRequestDirective } = await import('../../src/services/chatCommandExecutor');
+    const { parseChatCommandRequestDirective } = await import('@twitch-bot/core/services/chatCommandExecutor');
     const action = JSON.stringify(parseChatCommandRequestDirective(
       'url=(https://api.example.com/alert POST body={who={USER.username}} response="Alerta para {ENDPOINT_RESPONSE.received.who}")',
     ));

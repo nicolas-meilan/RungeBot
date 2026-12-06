@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, execute, OWNER_ID, query, getBootedRepos, getBootedServices } from '../../helpers/app';
-import { UserRole } from '../../../src/actions/userRoles';
+import { UserRole } from '@twitch-bot/core/actions/userRoles';
 
-type Transfer = import('../../../src/domain/ports').Repositories['dataTransfer'];
+type Transfer = import('@twitch-bot/core/domain/ports').Repositories['dataTransfer'];
 let transfer: Transfer;
 let userId: number;
 

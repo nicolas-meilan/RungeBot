@@ -12,7 +12,7 @@ import {
   parseChatCommandRequestDirective,
   splitTopLevelCommandSections,
   validateChatCommandDefinition,
-} from '../../../src/services/chatCommandExecutor';
+} from '@twitch-bot/core/services/chatCommandExecutor';
 
 const request = (overrides: Partial<ChatCommandRequest> = {}): ChatCommandRequest => ({
   method: 'GET',

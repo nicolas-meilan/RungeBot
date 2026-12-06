@@ -1,19 +1,19 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, execute, query, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import type { ChannelContext } from '../../../src/domain/channel';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
-vi.mock('../../../src/utils/system', () => system);
+vi.mock('@twitch-bot/core/utils/system', () => system);
 
 const network = useMockNetwork();
 
-let ChatListExpiration: typeof import('../../../src/services/chatListExpiration').ChatListExpiration;
+let ChatListExpiration: typeof import('@twitch-bot/core/services/chatListExpiration').ChatListExpiration;
 let expiration: InstanceType<typeof ChatListExpiration>;
-let dispatcher: typeof import('../../../src/commandDispatcher');
+let dispatcher: typeof import('@twitch-bot/core/commandDispatcher');
 let chat: FakeChat;
 let channel: ChannelContext;
 
@@ -22,8 +22,8 @@ const DAY = 24 * 60 * 60 * 1000;
 beforeEach(async () => {
   await bootApp();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-  ({ ChatListExpiration } = await import('../../../src/services/chatListExpiration'));
-  dispatcher = await import('../../../src/commandDispatcher');
+  ({ ChatListExpiration } = await import('@twitch-bot/core/services/chatListExpiration'));
+  dispatcher = await import('@twitch-bot/core/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel();
   expiration = new ChatListExpiration(chat.client, channel);

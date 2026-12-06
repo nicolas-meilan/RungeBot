@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestChannel } from '../../helpers/app';
-import type { ChannelContext } from '../../../src/domain/channel';
-import type { Repositories } from '../../../src/domain/ports';
-import logger from '../../../src/utils/logger';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import logger from '@twitch-bot/core/utils/logger';
 
 const fakes = vi.hoisted(() => ({
   calls: [] as string[],
@@ -13,7 +13,7 @@ const fakes = vi.hoisted(() => ({
   onConnect: async () => undefined as void,
 }));
 
-vi.mock('../../../src/services/twitch/chatConnection', () => ({
+vi.mock('@twitch-bot/twitch/chatConnection', () => ({
   ChatConnection: class {
     chat = { say: async () => undefined };
 
@@ -33,7 +33,7 @@ vi.mock('../../../src/services/twitch/chatConnection', () => ({
     async stop() { fakes.calls.push(`disconnect ${this.bot.twitchUsername}`); }
   },
 }));
-vi.mock('../../../src/runtime/channelRuntime', () => ({
+vi.mock('../../../apps/bot/src/runtime/channelRuntime', () => ({
   ChannelRuntime: class {
     handleMessage = () => undefined;
 
@@ -49,17 +49,17 @@ vi.mock('../../../src/runtime/channelRuntime', () => ({
     stop() { fakes.calls.push(`stop ${this.channel.name}`); }
   },
 }));
-vi.mock('../../../src/services/twitch/streamStatus', () => ({
+vi.mock('@twitch-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
 }));
-vi.mock('../../../src/services/channelContext', () => ({
+vi.mock('../../../apps/bot/src/services/channelContext', () => ({
   IDLE_CHANNEL_TIMERS: { reload: async () => undefined },
   IDLE_CHANNEL_OVERLAY: { commandExecuted: async () => undefined },
   loadReadyChannelContexts: vi.fn(async () => fakes.contexts),
 }));
 
-import { BotSupervisor } from '../../../src/runtime/botSupervisor';
-import { loadReadyChannelContexts } from '../../../src/services/channelContext';
+import { BotSupervisor } from '../../../apps/bot/src/runtime/botSupervisor';
+import { loadReadyChannelContexts } from '../../../apps/bot/src/services/channelContext';
 
 const repos = {} as Repositories;
 const channelWithBot = (name: string, botId: string, botUsername: string): ChannelContext => createTestChannel({

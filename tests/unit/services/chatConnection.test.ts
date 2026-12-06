@@ -1,6 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
 const tmi = vi.hoisted(() => ({ clients: [] as unknown[], failConnect: { value: false } }));
 
@@ -33,11 +33,11 @@ vi.mock('tmi.js', async () => {
 });
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+vi.mock('@twitch-bot/twitch/auth', () => auth);
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
-vi.mock('../../../src/utils/system', () => system);
+vi.mock('@twitch-bot/core/utils/system', () => system);
 
-type ChatConnectionClass = typeof import('../../../src/services/twitch/chatConnection').ChatConnection;
+type ChatConnectionClass = typeof import('@twitch-bot/twitch/chatConnection').ChatConnection;
 let ChatConnection: ChatConnectionClass;
 let connection: InstanceType<ChatConnectionClass>;
 const onNewMessage = vi.fn();
@@ -67,11 +67,11 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  ({ ChatConnection } = await import('../../../src/services/twitch/chatConnection'));
+  ({ ChatConnection } = await import('@twitch-bot/twitch/chatConnection'));
   connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, repos);
 });
 
-const repos = {} as import('../../../src/domain/ports').Repositories;
+const repos = {} as import('@twitch-bot/core/domain/ports').Repositories;
 const initialize = () => {
   connection.join('streamer', onNewMessage);
   return connection.connect();

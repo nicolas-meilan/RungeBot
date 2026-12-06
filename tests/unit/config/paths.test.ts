@@ -7,7 +7,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 
 const loadPaths = async () => {
   vi.resetModules();
-  return import('../../../src/config/paths');
+  return import('@twitch-bot/config/paths');
 };
 
 afterEach(() => {

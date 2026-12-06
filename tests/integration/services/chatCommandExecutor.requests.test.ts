@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos, getBootedServices } from '../../helpers/app';
 
 import { useMockNetwork } from '../../helpers/network';
-import { createAxiosHttpClient } from '../../../src/services/httpClient';
+import { createAxiosHttpClient } from '../../../apps/bot/src/services/httpClient';
 
 
 const network = useMockNetwork();
 
-type Executor = typeof import('../../../src/services/chatCommandExecutor');
+type Executor = typeof import('@twitch-bot/core/services/chatCommandExecutor');
 let executor: Executor;
 // The channel whose accounts and user variables fill the request variables.
 let channel: ReturnType<typeof createTestChannel>;
@@ -24,7 +24,7 @@ beforeEach(async () => {
   const { getUserByTwitchId } = getBootedRepos().users;
   const owner = (await getUserByTwitchId(OWNER_ID))!;
   await getBootedServices().variables.setVariable(owner.id, 'api key', 'secret-api-key');
-  executor = await import('../../../src/services/chatCommandExecutor');
+  executor = await import('@twitch-bot/core/services/chatCommandExecutor');
   channel = createTestChannel();
 });
 

@@ -101,7 +101,7 @@ Then type `!commands` in the channel's chat to check that the bot answers.
 
 All variables live in `.env` (template: [`.env.example`](.env.example)). Never commit `.env`.
 
-The bot reads and validates them once, when it starts ([src/config/appConfig.ts](src/config/appConfig.ts)). An empty value counts as not set. If a required variable is missing or a value is invalid (for example a port or a number that is not one), the bot does not start and lists every variable to fix, without printing their values.
+The bot reads and validates them once, when it starts ([libs/config/src/appConfig.ts](libs/config/src/appConfig.ts)). An empty value counts as not set. If a required variable is missing or a value is invalid (for example a port or a number that is not one), the bot does not start and lists every variable to fix, without printing their values.
 
 The broadcaster is **not** configured here: a channel is added from the command line (`yarn channel:add <broadcaster> <bot>`). The Twitch IDs and usernames of the broadcaster and the bot are resolved from their login tokens and stored in the database (`user` and `bot` tables, with the bot assigned to the channel in `chat_channel_settings`).
 
@@ -174,7 +174,7 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
-| `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js`. |
+| `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the bot with `node apps/bot/dist/start.js`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -390,7 +390,7 @@ Responses, event actions, and timer actions are templates: plain text with expre
 
 There are two kinds of variables:
 
-- **Built-in variables**, provided by the bot and defined in [`src/configuration/chatCommandVariables.ts`](src/configuration/chatCommandVariables.ts): runtime values (the tables below) and request credentials.
+- **Built-in variables**, provided by the bot and defined in [`libs/core/src/configuration/chatCommandVariables.ts`](libs/core/src/configuration/chatCommandVariables.ts): runtime values (the tables below) and request credentials.
 - **User variables**, key-value pairs each channel stores in the database, such as API keys. See [User variables](#user-variables).
 
 Runtime values:
@@ -698,7 +698,7 @@ Details:
 - The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
 - The bot asks `/api/v1/models` for the model whose name matches `aiModel` (or the first one) and its `context_length`, again every 15 minutes or when `aiUrl` or `aiModel` change. If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
-- Fixed AI messages are defined in [`src/services/aiService/aiConfig.ts`](src/services/aiService/aiConfig.ts).
+- Fixed AI messages are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
 
 ## OBS integration
 
@@ -810,7 +810,7 @@ File format (every section and field marked optional can be left out):
 
 ## Database
 
-All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). The schema is built by versioned migrations in [`src/db/migrations/`](src/db/migrations/), applied at startup and by every script that opens the database (except `yarn backup`). Before applying new migrations to a database that has data, the bot writes a copy to `backup/database-<date>-<time>-pre-migration.db`. If a migration fails, its changes are rolled back and the error names that copy. A database from before migrations is recognized when its schema matches the first migration; otherwise the bot stops without changing it. Stop the bot before running a new version of a script on the same database: the running bot does not reload the schema.
+All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). The schema is built by versioned migrations in [`libs/db/src/migrations/`](libs/db/src/migrations/), applied at startup and by every script that opens the database (except `yarn backup`). Before applying new migrations to a database that has data, the bot writes a copy to `backup/database-<date>-<time>-pre-migration.db`. If a migration fails, its changes are rolled back and the error names that copy. A database from before migrations is recognized when its schema matches the first migration; otherwise the bot stops without changing it. Stop the bot before running a new version of a script on the same database: the running bot does not reload the schema.
 
 Run `yarn backup` to keep a full copy of the database in `backup/`. A backup holds the encrypted tokens and user variables of every channel, so it can only be read with the same `ENCRYPTION_KEY`: keep that key with it.
 
@@ -953,33 +953,22 @@ backup/                         Database backups and exported channel data (gene
 obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
-src/
-  start.ts                      Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
-  index.ts                      startApplication(): command runtime and stream status, then the bot and the overlay servers
-  config/                       Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
-  domain/                       Core types without transport: chat, Twitch events, and the channel context
-  runtime/                      Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
-  commandDispatcher.ts          Runs built-in and stored commands
-  actions/                      Event handlers and the built-in command handlers (infoCommands.ts, adminCommands.ts)
-  configuration/                Built-in command names and descriptions, event names, template variables
-    builtinCommands.ts          Names of the built-in commands: INFO_COMMANDS and ADMIN_COMMANDS
-    chatCommandVariables.ts     Built-in template variables and user-variable rules
-  db/                           SQLite connection (database.ts), schema, and the repositories (repositories.ts) for data access, export/import, and user variables
-  services/
-    channelContext.ts           Loads the broadcaster and the bot of a channel from the database
-    chatCommandExecutor.ts      Template language and endpoint requests
-    chatTimers.ts               Timers
-    chatListExpiration.ts       Daily check of list items that expired
-    aiService/                  AI assistant
-    twitch/                     Twitch auth, chat connection, EventSub, stream status
-    obsViewsServer.ts           Serves the overlay page of each channel
-    botEvents.ts                WebSocket that sends each channel's events to its overlays
-  scripts/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, variables, chat-text, deleteUserTokens)
-  utils/                        Logger, encryption, chat text, usernames, system helpers
+libs/                           Libraries (Yarn workspaces, imported as @twitch-bot/<name>)
+  core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
+  config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
+  db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
+  twitch/src/                   Twitch auth, chat connection, EventSub, stream status
+apps/                           Programs that wire the libraries together
+  bot/src/
+    start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
+    index.ts                    startApplication(): command runtime, then the bot and the overlay servers
+    runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
+    services/                   Channel contexts from the database, the HTTP client for command requests, the overlay page server, and the WebSocket that sends each channel's events to its overlays
+  cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)
   setup/, helpers/              Test environment, test database, and shared helpers
 database.db                     Local SQLite database (generated; inside DATA_DIR when set)
-dist/                           Compiled JavaScript (generated)
+libs/*/dist/, apps/*/dist/      Compiled JavaScript (generated)
 ```

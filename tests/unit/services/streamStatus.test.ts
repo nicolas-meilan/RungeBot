@@ -2,14 +2,14 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMockNetwork } from '../../helpers/network';
 import { createTestChannel } from '../../helpers/app';
-import logger from '../../../src/utils/logger';
-import type { ChannelContext } from '../../../src/domain/channel';
+import logger from '@twitch-bot/core/utils/logger';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+vi.mock('@twitch-bot/twitch/auth', () => auth);
 
 const network = useMockNetwork();
-let streamStatus: typeof import('../../../src/services/twitch/streamStatus');
+let streamStatus: typeof import('@twitch-bot/twitch/streamStatus');
 let channel: ChannelContext;
 const requests: { url: string; headers: Record<string, string | null> }[] = [];
 
@@ -26,7 +26,7 @@ beforeEach(async () => {
   requests.splice(0);
   auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
   vi.mocked(logger.error).mockClear();
-  streamStatus = await import('../../../src/services/twitch/streamStatus');
+  streamStatus = await import('@twitch-bot/twitch/streamStatus');
   channel = createTestChannel();
 });
 

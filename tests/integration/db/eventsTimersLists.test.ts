@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, execute, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import { normalizeChatListItem } from '../../../src/useCases/lists';
+import { normalizeChatListItem } from '@twitch-bot/core/useCases/lists';
 
 beforeEach(async () => {
   await bootApp();
@@ -85,7 +85,7 @@ describe('chat timers', () => {
 });
 
 describe('chat lists', () => {
-  type Lists = import('../../../src/domain/ports').Repositories['chatLists'];
+  type Lists = import('@twitch-bot/core/domain/ports').Repositories['chatLists'];
   let lists: Lists;
 
   beforeEach(async () => {

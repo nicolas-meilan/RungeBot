@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1 a B5 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `003_channel_ai_settings`, con los settings de IA del canal copiados del `.env` (backup previo en `backup/database-20261205-211857.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B6** (monorepo), en la misma rama.
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1 a B6 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `003_channel_ai_settings`, con los settings de IA del canal copiados del `.env` (backup previo en `backup/database-20261205-211857.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B7** (server Nest en modo `all`), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -17,7 +17,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (870 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Monorepo con yarn workspaces (`@twitch-bot/*`) y project references (`yarn build` = `tsc -b`). Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (870 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -37,21 +37,16 @@ flowchart LR
 
 ### Carpetas
 
-| Carpeta | Qué tiene |
-|---|---|
-| [src/start.ts](../src/start.ts), [src/index.ts](../src/index.ts) | Arranque: `getAppConfig()` → `openDatabase()` → `migrateDatabase(db)` → `createRepositories(db)` → permisos → `startApplication(repos)` (runtime de comandos, `BotEventsServer`, `BotSupervisor`, servidor HTTP del overlay). `SIGTERM`/`SIGINT` llaman a `stop()` una vez y cierran la base. |
-| [src/domain/](../src/domain/) | Tipos sin transporte: `ChatUser`, `ChatMessage`, `ChatPort`, `TwitchEvent`, `ChannelContext` (`id`, `name`, `broadcaster`, `bot`, `stream`, `repos`, `accessTokens`, `http`, `timers`, `overlay`), las entidades por canal (comandos, eventos, timers, listas, settings, export) con sus errores, los ports de storage (`ports.ts`, todo por `channelId`) y `HttpClient`. |
-| [src/runtime/](../src/runtime/) | `BotSupervisor` (carga los canales listos, una `ChatConnection` por bot, un `ChannelRuntime` por canal; uno que falla no frena a los demás) y `ChannelRuntime` (mensajes, timers, expiración de listas, EventSub y sesión de IA del canal). |
-| [src/commandDispatcher.ts](../src/commandDispatcher.ts), [src/actions/](../src/actions/) | Core: parseo de mensajes, permisos, comandos built-in y guardados, acciones de eventos y timers, roles. |
-| [src/services/](../src/services/) | Motor de templates y requests (`chatCommandExecutor.ts`, `chatCommandVariables.ts`), timers, expiración de listas, IA (`aiService/`), overlay (`botEvents.ts`, `obsViewsServer.ts`), armado del `ChannelContext` (`channelContext.ts`). |
-| [src/services/twitch/](../src/services/twitch/) | Bordes con Twitch: OAuth (`auth.ts`, con un server HTTP temporal en `LOGIN_PORT` durante el login), EventSub (`events.ts`), chat (`chatConnection.ts`), estado del stream, y los mappers de tmi.js y EventSub a tipos de dominio. |
-| [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `createXRepository(db, deps)` por grupo de tablas que implementa su port de `domain/ports.ts`, `createRepositories(db)`, migraciones versionadas (`migrate.ts` + `migrations/`, con backup previo), export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
-| [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
-| [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
-| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
-| [obsViews/](../obsViews/) | `botEventsHandler.html`: el overlay para OBS (se le inyecta la URL del WS y el password de OBS). |
-| [data/](../data/) | `command-permissions.json`: roles y permisos de los built-ins (seed). |
-| [tests/](../tests/) | Vitest con proyectos `unit` e `integration`, base en memoria, MSW para HTTP. |
+| Workspace | Qué tiene | Depende de |
+|---|---|---|
+| [libs/core](../libs/core/src/) | `domain/` (tipos sin transporte, `ChannelContext`, entidades, ports de storage, `HttpClient`), `useCases/` (servicios), `commandDispatcher.ts`, `actions/` (built-ins, acciones de eventos, roles), `configuration/` (constantes del dominio), `services/` (templates y requests, timers, expiración de listas, IA) y `utils/` (logger, texto, `delay`). | nada propio (`winston`) |
+| [libs/config](../libs/config/src/) | `appConfig.ts` (el `.env` de la raíz validado con Zod; único lector de `process.env`), `paths.ts` (único lugar que arma rutas: `DATA_DIR`, y assets desde la raíz del repo) y `overlayUrls.ts` (`getOverlayPageUrl`). | nada propio (`dotenv`, `zod`) |
+| [libs/db](../libs/db/src/) | `Database` (Kysely sobre `better-sqlite3`), un `createXRepository` por grupo de tablas que implementa su port, `createRepositories`, migraciones (`migrate.ts` + `migrations/`), export/import, cifrado (`encryption.ts`). | core, config |
+| [libs/twitch](../libs/twitch/src/) | OAuth (`auth.ts`, con el server temporal de `LOGIN_PORT`; `browser.ts` abre el navegador), EventSub, chat (`chatConnection.ts`), estado del stream, mappers de tmi.js y EventSub. | core, config |
+| [apps/bot](../apps/bot/src/) | `start.ts` + `index.ts` (arranque y apagado), `runtime/` (`BotSupervisor`, `ChannelRuntime`), `services/` (`channelContext.ts`, `httpClient.ts` con axios, `botEvents.ts`, `obsViewsServer.ts`). | todo |
+| [apps/cli](../apps/cli/src/) | Los scripts: `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Corren desde `apps/cli/dist/`. | core, config, db, twitch |
+
+Fuera de los workspaces: [obsViews/](../obsViews/) (el overlay para OBS), [data/](../data/) (`command-permissions.json`, seed de roles y permisos), [tests/](../tests/) (Vitest con proyectos `unit` e `integration`, base en memoria, MSW; importan las libs como `@twitch-bot/...` resueltas a `src/`), `.env`, `database.db` y `backup/`.
 
 ### Base de datos
 
@@ -68,8 +63,8 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `auth.ts`, `index.ts` | B7, B8 |
-| `yarn start` falla si no hay canales listos (no hay onboarding). | `botSupervisor.ts` | B8 |
+| Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `libs/twitch/src/auth.ts`, `apps/bot/src/index.ts` | B7, B8 |
+| `yarn start` falla si no hay canales listos (no hay onboarding). | `apps/bot/src/runtime/botSupervisor.ts` | B8 |
 | El HTML del overlay recibe el password de OBS desde el servidor. | `obsViews/botEventsHandler.html` | D1 |
 
 ## A dónde vamos
@@ -205,14 +200,16 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
   - Valores sensibles: cifrar con `utils/encryption.ts`, como `db/userVariables.ts`.
 - **Cómo quedó**: los valores que solo usaba el handler del overlay (`OBS_VIEWS_WS_URL`, `OBS_CLIPS_FONT_NAME`, `OBS_OFFLINE_SCENE_NAME`, `OBS_COUNTDOWN_URL`, `OBS_AITUM_OUTPUT_DENY_LIST`, `VALORANT_RANDOM_PICKER_URL`) no pasaron a la base: quedaron escritos en el HTML, y `obsViewsServer.ts` solo inyecta la URL de eventos y `BOT_EVENTS_PASSWORD`. La migración `003_channel_ai_settings` suma `ai_url`, `ai_model`, `ai_memory_messages` (`CHECK` 1 a 50) y `ai_trigger` a `chat_channel_settings`. `ChannelSettings` (`domain/settings.ts`) tiene `CHANNEL_SETTING_KEYS`; el repo pasó a `saveChannelSettings(channelId, cambios)` (`null` = default) y `getStoredChannelSettings` (solo lo seteado), con `CHANNEL_SETTING_COLUMNS` como mapa a columnas. `ChannelSettingsService` suma `setSetting`/`resetSetting` y `normalizeChannelSetting`, que también valida el export. El export lleva solo los settings seteados (antes mandaba `allowModAdminCommands: false` aunque fuera default) y el import sin `--force` completa columna por columna las que están en `NULL`. La IA: `aiClient.ts` usa `channel.http` (salió su excepción de ESLint); `HttpRequestError` suma `timedOut`; el modelo elegido y el límite de contexto viven en `AiSession.models` y se invalidan si cambian `aiUrl` o `aiModel`; sin `aiUrl` la IA está apagada; el trigger se escapa en el regex. `AI_TIMEOUT_MS` y `AI_LOG_TOKEN_USAGE` quedaron en el env como config global. `aiApiKey` quedó para más adelante. El script único (fuera del repo) copió `AI_URL` y `AI_MEMORY_MESSAGES` a `database.db` (`AI_MODEL` estaba vacío); las variables viejas del `.env` se ignoran y se pueden borrar.
 
-### B6. Monorepo
+### B6. Monorepo ✅
 
 - Yarn workspaces: `libs/core`, `libs/db`, `libs/twitch`, `libs/contracts`, `apps/bot` (lo que hoy es `start.ts` + `index.ts` + `runtime/`) y `apps/cli` (los scripts). Solo se mueven archivos y se ajustan imports, tsconfig (project references) y Vitest.
 - Los comandos de la raíz (`yarn start`, `yarn verify`, `yarn channel:add`, ...) siguen existiendo.
 - **Bot en local**: igual. **Hecho cuando**: cada lib compila sola y sus dependencias respetan el diagrama (core no depende de nadie).
+- **Cómo quedó**: workspaces `libs/core`, `libs/config` (nuevo: el core no puede depender de la config del deploy, y db, twitch y las apps la comparten), `libs/db`, `libs/twitch`, `apps/bot` y `apps/cli`, con `git mv` (se conserva el historial). `libs/contracts` no se creó: llega con su contenido en B9. Cada lib exporta `"./*"` → `dist/*.js` (más `"."` en db), así que se importa `@twitch-bot/core/domain/channel`; dentro de un workspace los imports siguen relativos. `tsconfig.base.json` común, un `tsconfig.json` `composite` por workspace con sus `references`, y el de la raíz es la solución (`yarn build` = `tsc -b`); cada uno compila solo con `tsc -b <workspace>`. Para que el core no dependa de nadie hubo tres cambios de código: `ChannelContext.twitchClientId` (antes `chatCommandVariables` leía `CLIENT_ID` de la config; sin canal, `TWITCH_APP_CLIENT_ID` ahora es "unavailable" como las demás), `createAiSession(options)` con `AI_TIMEOUT_MS`/`AI_LOG_TOKEN_USAGE` que pasa `ChannelRuntime` (se fue `getAiConfig`), y `openBrowser` salió de `utils/system.ts` a `libs/twitch/src/browser.ts`. `getOverlayPageUrl` pasó de `obsViewsServer` a `libs/config` (la CLI lo usa). `.env`, `data/`, `obsViews/`, `database.db` y `backup/` siguen en la raíz: `PACKAGE_ROOT` es la raíz del repo, resuelta desde `libs/config`. Los tests quedaron en `tests/`: importan las libs por nombre de paquete (alias de Vitest y `paths` de `tsconfig.test.json` al `src`) y las apps por ruta relativa. ESLint: `libs/core` sin I/O ni otros workspaces, `libs/config` sin otros workspaces, y ninguna lib importa apps (también por ruta relativa). `yarn dev` compila todo y corre `apps/bot/src/start.ts` con ts-node-dev (solo vigila el bot, no las libs).
 
 ### B7. Server Nest en modo `all`
 
+- **Punto de partida** (lo que dejó B6): `apps/bot` tiene el arranque (`start.ts`, `index.ts` con `startApplication`), el supervisor, y los dos servidores HTTP/WS que hay que montar en Nest (`services/botEvents.ts` en `BOT_EVENTS_PORT`, `services/obsViewsServer.ts` en `OBS_VIEWS_PORT`). `getOverlayPageUrl` (`libs/config/src/overlayUrls.ts`) arma la URL con `OBS_VIEWS_PORT` y cambia con `PORT`. Nest pide `unplugin-swc` en Vitest (`vitest.config.mts`, que ya tiene los alias de los workspaces).
 - `apps/server` reemplaza a `apps/bot`: `BotModule` (supervisor y runtimes), `ApiModule` (por ahora `/health` y el overlay), `EventBus` / `BotControl` en memoria. Modos `all`, `api` y `bot` por flag; solo `all` se usa.
 - Un solo puerto HTTP: el WS de eventos y el overlay se montan en el server de Nest (`BOT_EVENTS_PORT` y `OBS_VIEWS_PORT` se reemplazan por `PORT`).
 - **Bot en local**: `yarn start` levanta el server. **Hecho cuando**: el apagado con `SIGTERM` sigue cerrando todo y los tests de arranque cubren el modo `all`.

@@ -2,7 +2,7 @@ import fs from 'fs';
 import http from 'http';
 import type { AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
 let servers: http.Server[];
 
@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 const start = async () => {
-  const { default: startObsViewsServer } = await import('../../../src/services/obsViewsServer');
+  const { default: startObsViewsServer } = await import('../../../apps/bot/src/services/obsViewsServer');
   startObsViewsServer(channels);
   await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Obs views server running'));
   const { port } = servers[0].address() as AddressInfo;
@@ -70,7 +70,7 @@ describe('OBS views server', () => {
   });
 
   it('builds the overlay page URL of a token', async () => {
-    const { getOverlayPageUrl } = await import('../../../src/services/obsViewsServer');
+    const { getOverlayPageUrl } = await import('@twitch-bot/config/overlayUrls');
     expect(getOverlayPageUrl(TOKEN)).toBe(`http://localhost:<OBS_VIEWS_PORT>/overlay/${TOKEN}`);
   });
 
@@ -86,13 +86,13 @@ describe('OBS views server', () => {
 
   it('logs when the server cannot be created', async () => {
     vi.mocked(http.createServer).mockImplementationOnce(() => { throw new Error('no sockets'); });
-    const { default: startObsViewsServer } = await import('../../../src/services/obsViewsServer');
+    const { default: startObsViewsServer } = await import('../../../apps/bot/src/services/obsViewsServer');
     startObsViewsServer(channels);
     expect(logger.error).toHaveBeenCalledWith('Error starting obs views server');
   });
 
   it('returns the server so it can be closed, or nothing when it could not start', async () => {
-    const { default: startObsViewsServer } = await import('../../../src/services/obsViewsServer');
+    const { default: startObsViewsServer } = await import('../../../apps/bot/src/services/obsViewsServer');
     expect(startObsViewsServer(channels)).toBe(servers[0]);
     vi.mocked(http.createServer).mockImplementationOnce(() => { throw new Error('no sockets'); });
     expect(startObsViewsServer(channels)).toBeUndefined();

@@ -2,15 +2,15 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { getFreePort, useMockNetwork } from '../../helpers/network';
-import logger from '../../../src/utils/logger';
-import type { TwitchUser } from '../../../src/domain/accounts';
+import logger from '@twitch-bot/core/utils/logger';
+import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
 
 const system = vi.hoisted(() => ({ openBrowser: vi.fn(), delay: vi.fn() }));
-vi.mock('../../../src/utils/system', () => system);
+vi.mock('@twitch-bot/twitch/browser', () => system);
 
 const network = useMockNetwork();
 
-type Auth = typeof import('../../../src/services/twitch/auth');
+type Auth = typeof import('@twitch-bot/twitch/auth');
 let auth: Auth;
 let loginPort: number;
 
@@ -72,7 +72,7 @@ beforeEach(async () => {
   vi.stubEnv('LOGIN_PORT', String(loginPort));
   vi.stubEnv('ENVIRONMENT', 'local');
   await bootSchemaOnly();
-  auth = await import('../../../src/services/twitch/auth');
+  auth = await import('@twitch-bot/twitch/auth');
 });
 
 describe('getScopesForRoles', () => {
@@ -174,7 +174,7 @@ describe('ensureBroadcasterLogin', () => {
   it('prints the login URL instead of opening the browser outside local environments', async () => {
     vi.stubEnv('ENVIRONMENT', 'production');
     vi.resetModules();
-    auth = await import('../../../src/services/twitch/auth');
+    auth = await import('@twitch-bot/twitch/auth');
     tokenEndpoint({ error: 'bad', status: 400 });
     const login = expect(auth.ensureBroadcasterLogin(getBootedRepos(), 'streamer')).rejects.toThrow('Error fetching tokens');
     await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Please open the following URL in your browser and log in as streamer:'));

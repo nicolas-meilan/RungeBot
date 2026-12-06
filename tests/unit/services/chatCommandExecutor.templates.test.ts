@@ -10,7 +10,7 @@ import {
   createCommandSideOutput,
   renderChatCommandTemplate as render,
   TemplateCommandResolver,
-} from '../../../src/services/chatCommandExecutor';
+} from '@twitch-bot/core/services/chatCommandExecutor';
 
 const queueList = {
   queue: {

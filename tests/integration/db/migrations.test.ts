@@ -4,9 +4,9 @@ import path from 'path';
 import { sql, type Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openSqliteDatabase, type Database } from '../../../src/db/database';
-import { DatabaseMigrationError, migrateDatabase } from '../../../src/db/migrate';
-import { INITIAL_MIGRATION, MIGRATIONS } from '../../../src/db/migrations';
+import { openSqliteDatabase, type Database } from '@twitch-bot/db/database';
+import { DatabaseMigrationError, migrateDatabase } from '@twitch-bot/db/migrate';
+import { INITIAL_MIGRATION, MIGRATIONS } from '@twitch-bot/db/migrations/index';
 
 let backupDir: string;
 const opened: Database[] = [];

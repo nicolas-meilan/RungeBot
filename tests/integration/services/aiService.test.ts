@@ -1,11 +1,11 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import type { ChannelContext } from '../../../src/domain/channel';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
-import { UserRole } from '../../../src/actions/userRoles';
-import logger from '../../../src/utils/logger';
+import { UserRole } from '@twitch-bot/core/actions/userRoles';
+import logger from '@twitch-bot/core/utils/logger';
 
 
 const network = useMockNetwork();
@@ -15,7 +15,7 @@ const COMPLETIONS_URL = 'https://ai.test/v1/chat/completions';
 type Completion = { model: string; response_format: { type: string }; messages: { role: string; content: string }[] };
 type Reply = string | { status: number; body?: unknown } | 'network-error' | 'slow';
 
-let aiService: typeof import('../../../src/services/aiService/aiService');
+let aiService: typeof import('@twitch-bot/core/services/aiService/aiService');
 let chat: FakeChat;
 let channel: ChannelContext;
 let completions: Completion[];
@@ -43,7 +43,7 @@ const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  mo
 
 const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
 
-let session: import('../../../src/services/aiService/aiService').AiSession;
+let session: import('@twitch-bot/core/services/aiService/aiService').AiSession;
 
 /** The channel's AI settings, as yarn channel:config would save them. */
 const configureAi = async (settings: Record<string, string> = {}) => {
@@ -52,15 +52,18 @@ const configureAi = async (settings: Record<string, string> = {}) => {
   }
 };
 
+// The deploy options the app passes to each session (AI_TIMEOUT_MS and AI_LOG_TOKEN_USAGE of tests/setup/env.ts).
+const AI_OPTIONS = { timeoutMs: 1000, logTokenUsage: false };
+
 const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(session, chat.client, channel, user, message);
 
 beforeEach(async () => {
   await bootApp();
   await configureAi();
-  aiService = await import('../../../src/services/aiService/aiService');
+  aiService = await import('@twitch-bot/core/services/aiService/aiService');
   chat = createFakeChat();
   channel = createTestChannel();
-  session = aiService.createAiSession();
+  session = aiService.createAiSession(AI_OPTIONS);
   completions = [];
   modelRequests = 0;
   vi.mocked(logger.info).mockClear();
@@ -131,7 +134,7 @@ describe('mentions', () => {
     ]);
 
     // Another channel has its own session, so it starts without history.
-    await aiService.handleAiMention(aiService.createAiSession(), chat.client, createTestChannel({ name: 'otrocanal' }), CHAT_USERS.viewer, '@botty hola');
+    await aiService.handleAiMention(aiService.createAiSession(AI_OPTIONS), chat.client, createTestChannel({ name: 'otrocanal' }), CHAT_USERS.viewer, '@botty hola');
     expect(completions[3].messages).toHaveLength(2);
   });
 
@@ -241,17 +244,13 @@ describe('provider responses', () => {
   });
 
   it('logs unknown errors', async () => {
-    const { logAiRequestError } = await import('../../../src/services/aiService/aiClient');
-    logAiRequestError(new Error('x'));
+    const { logAiRequestError } = await import('@twitch-bot/core/services/aiService/aiClient');
+    logAiRequestError(new Error('x'), AI_OPTIONS);
     expect(logger.error).toHaveBeenCalledWith('AI error: unknown failure');
   });
 
   it('logs the token usage when enabled', async () => {
-    vi.stubEnv('AI_LOG_TOKEN_USAGE', 'true');
-    await bootApp();
-    await configureAi();
-    channel = createTestChannel();
-    aiService = await import('../../../src/services/aiService/aiService');
+    session = aiService.createAiSession({ ...AI_OPTIONS, logTokenUsage: true });
     aiServer([answer('ok')]);
     await mention('@botty hola');
     expect(logger.info).toHaveBeenCalledWith('AI token usage: prompt=10 (provider), completion=2 (provider), total=12, messages=2');

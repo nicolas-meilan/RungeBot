@@ -4,7 +4,7 @@ import {
   formatKnownCommandsForChat,
   sanitizeChatMessageText,
   splitChatMessage,
-} from '../../../src/utils/chatMessage';
+} from '@twitch-bot/core/utils/chatMessage';
 
 const length = (value: string): number => [...value].length;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ChannelSettingsRepository } from '../../../src/domain/ports';
-import { createChannelSettingsService, parseChannelSettingKey } from '../../../src/useCases/channelSettings';
+import type { ChannelSettingsRepository } from '@twitch-bot/core/domain/ports';
+import { createChannelSettingsService, parseChannelSettingKey } from '@twitch-bot/core/useCases/channelSettings';
 
 const setup = () => {
   const channelSettings = { saveChannelSettings: vi.fn(async () => undefined) } as unknown as ChannelSettingsRepository;

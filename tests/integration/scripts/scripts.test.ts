@@ -25,14 +25,14 @@ afterEach(() => {
 });
 
 const SCRIPTS = {
-  variables: () => import('../../../src/scripts/variables'),
-  exportData: () => import('../../../src/scripts/exportData'),
-  importData: () => import('../../../src/scripts/importData'),
-  deleteUserTokens: () => import('../../../src/scripts/deleteUserTokens'),
-  backupDatabase: () => import('../../../src/scripts/backupDatabase'),
-  addChannel: () => import('../../../src/scripts/addChannel'),
-  overlayUrl: () => import('../../../src/scripts/overlayUrl'),
-  channelConfig: () => import('../../../src/scripts/channelConfig'),
+  variables: () => import('../../../apps/cli/src/variables'),
+  exportData: () => import('../../../apps/cli/src/exportData'),
+  importData: () => import('../../../apps/cli/src/importData'),
+  deleteUserTokens: () => import('../../../apps/cli/src/deleteUserTokens'),
+  backupDatabase: () => import('../../../apps/cli/src/backupDatabase'),
+  addChannel: () => import('../../../apps/cli/src/addChannel'),
+  overlayUrl: () => import('../../../apps/cli/src/overlayUrl'),
+  channelConfig: () => import('../../../apps/cli/src/channelConfig'),
 };
 
 const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
@@ -187,7 +187,7 @@ describe('export and import scripts', () => {
     const ensureBroadcasterLogin = vi.fn(async (_repos: unknown, username: string) => (
       getBootedRepos().users.ensureUser('7777', username)
     ));
-    vi.doMock('../../../src/services/twitch/auth', () => ({ ensureBroadcasterLogin }));
+    vi.doMock('@twitch-bot/twitch/auth', () => ({ ensureBroadcasterLogin }));
     try {
       const result = await runScript('importData', ['NuevoCanal', 'data.json']);
       expect(result.exitCode).toBeUndefined();
@@ -196,7 +196,7 @@ describe('export and import scripts', () => {
         { twitch_id: '7777', username: 'nuevocanal' },
       ]);
     } finally {
-      vi.doUnmock('../../../src/services/twitch/auth');
+      vi.doUnmock('@twitch-bot/twitch/auth');
     }
   });
 
@@ -274,11 +274,11 @@ describe('channel:add script', () => {
   beforeEach(() => {
     auth.ensureBroadcasterLogin.mockClear();
     auth.ensureBotLogin.mockClear();
-    vi.doMock('../../../src/services/twitch/auth', () => auth);
+    vi.doMock('@twitch-bot/twitch/auth', () => auth);
   });
 
   afterEach(() => {
-    vi.doUnmock('../../../src/services/twitch/auth');
+    vi.doUnmock('@twitch-bot/twitch/auth');
   });
 
   it('logs in the broadcaster, then the bot of their channel', async () => {
@@ -444,13 +444,13 @@ describe('backup script', () => {
 
 describe('dataTransferScript helpers', () => {
   it('names backups with the local date and time, and an optional label', async () => {
-    const { backupFileName } = await import('../../../src/db/backup');
+    const { backupFileName } = await import('@twitch-bot/db/backup');
     expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
     expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5), 'pre-migration')).toBe('database-20260102-030405-pre-migration.db');
   });
 
   it('resolves paths against INIT_CWD, or the current directory without it', async () => {
-    const { resolveUserPath } = await import('../../../src/scripts/dataTransferScript');
+    const { resolveUserPath } = await import('../../../apps/cli/src/dataTransferScript');
     expect(resolveUserPath('a.json')).toBe(path.join(temporaryDirectory, 'a.json'));
     vi.stubEnv('INIT_CWD', '');
     expect(resolveUserPath('a.json')).toBe(path.resolve(process.cwd(), 'a.json'));

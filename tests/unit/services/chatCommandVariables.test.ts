@@ -8,9 +8,9 @@ import {
   findChatCommandVariableReferences,
   getChatCommandVariableDefinition,
   resolveChatCommandVariables,
-} from '../../../src/services/chatCommandVariables';
+} from '@twitch-bot/core/services/chatCommandVariables';
 import { createTestChannel } from '../../helpers/app';
-import type { Repositories } from '../../../src/domain/ports';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
 
 const repos = { userVariables } as unknown as Repositories;
 const channel = createTestChannel({ repos, accessTokens });
@@ -121,6 +121,6 @@ describe('resolveChatCommandVariables', () => {
 
   it('leaves account variables unavailable without a channel', async () => {
     await expect(resolveChatCommandVariables(['TWITCH_BROADCASTER_ID'], undefined)).rejects.toThrow(/unavailable/);
-    await expect(resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'], undefined)).resolves.toEqual({ TWITCH_APP_CLIENT_ID: 'test-client-id' });
+    await expect(resolveChatCommandVariables(['TWITCH_APP_CLIENT_ID'], undefined)).rejects.toThrow(/unavailable/);
   });
 });
