@@ -33,9 +33,10 @@ export const getScopesForRoles = (roles: Iterable<AccountRole>): string[] => (
 /**
  * Twitch's authorization page for these scopes. `state` comes back in the redirect and ties it to
  * the login that opened it. force_verify shows the page even when the browser's account already
- * authorized the app, so the person can see which account is logged in and switch it.
+ * authorized the app, so the person can see which account is logged in and switch it (the panel
+ * login skips it: any account may log in to the panel).
  */
-export const buildLoginUrl = (scopes: string[], state: string): string => {
+export const buildLoginUrl = (scopes: string[], state: string, { forceVerify = true } = {}): string => {
   const { clientId, loginRedirectUri } = getAppConfig().twitch;
   const params = new URLSearchParams({
     client_id: clientId,
@@ -43,7 +44,7 @@ export const buildLoginUrl = (scopes: string[], state: string): string => {
     response_type: 'code',
     scope: scopes.join(' '),
     state,
-    force_verify: 'true',
+    ...(forceVerify ? { force_verify: 'true' } : {}),
   });
   return `${BASE_AUTH_URL}/oauth2/authorize?${params.toString()}`;
 };

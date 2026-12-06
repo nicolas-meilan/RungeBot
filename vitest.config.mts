@@ -6,7 +6,7 @@ const fromRoot = (folder: string) => fileURLToPath(new URL(folder, import.meta.u
 // Tests run the libraries from their sources, not from dist (tsconfig.test.json maps the same paths).
 const workspaceAliases = [
   { find: /^@twitch-bot\/db$/, replacement: fromRoot('./libs/db/src/index.ts') },
-  { find: /^@twitch-bot\/(core|config|db|twitch)\/(.*)$/, replacement: `${fromRoot('./libs/')}$1/src/$2` },
+  { find: /^@twitch-bot\/(core|config|contracts|db|twitch)\/(.*)$/, replacement: `${fromRoot('./libs/')}$1/src/$2` },
 ];
 
 export default defineConfig({

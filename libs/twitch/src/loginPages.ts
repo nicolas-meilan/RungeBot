@@ -28,6 +28,9 @@ export const loginSuccessPage = ({ account, channel, channelReady }: LoginResult
     + ' You can close this window.',
 );
 
+/** What the person sees after logging in to the panel without a page to go back to. */
+export const panelLoginPage = (login: string): LoginPage => page(200, 'Login complete', `${login} is logged in to the panel. You can close this window.`);
+
 export const loginErrorPage = (error: unknown): LoginPage => {
   if (error instanceof LoginError) return page(400, 'Login failed', error.message);
   logger.error('Login failed:', error);

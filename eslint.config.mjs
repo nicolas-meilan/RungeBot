@@ -49,9 +49,18 @@ export default [
     },
   },
   {
+    // The contracts of the API are shared with the front and the overlay: only Zod, no other workspace.
+    files: ["libs/contracts/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/contracts depends on no other workspace." }],
+      }],
+    },
+  },
+  {
     // Libraries never import the apps that wire them up.
     files: ["libs/**/*.ts"],
-    ignores: ["libs/core/**", "libs/config/**"],
+    ignores: ["libs/core/**", "libs/config/**", "libs/contracts/**"],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: ["@twitch-bot/server", "@twitch-bot/server/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],

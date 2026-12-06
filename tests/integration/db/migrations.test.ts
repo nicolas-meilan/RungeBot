@@ -142,6 +142,7 @@ describe('migrateDatabase', () => {
 });
 
 const UP_TO_002 = { ...ONLY_INITIAL, '002_portable_schema': MIGRATIONS['002_portable_schema'] };
+const UP_TO_003 = { ...UP_TO_002, '003_channel_ai_settings': MIGRATIONS['003_channel_ai_settings'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -229,12 +230,35 @@ describe('003_channel_ai_settings', () => {
       `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, allow_mod_admin_commands) VALUES (5, 3, 'token', 1)`,
     ]) await sql.raw(statement).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['003_channel_ai_settings'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_003 })).resolves.toMatchObject({ applied: ['003_channel_ai_settings'] });
     expect(await rows(db, 'SELECT * FROM chat_channel_settings')).toEqual([{
       user_id: 5, bot_id: 3, overlay_token: 'token', allow_mod_admin_commands: 1,
       ai_url: null, ai_model: null, ai_memory_messages: null, ai_trigger: null,
     }]);
     await expect(sql`UPDATE chat_channel_settings SET ai_memory_messages = 0`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_003 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+});
+
+describe('004_channel_mod_panel', () => {
+  it('adds the panel access of moderators as a default, keeping the rows, and leaves the schema of a new database', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_003 });
+    for (const statement of [
+      `INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`,
+      'INSERT INTO bot (id, user_id) VALUES (3, 9)',
+      `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, ai_trigger) VALUES (5, 3, 'token', '@ia')`,
+    ]) await sql.raw(statement).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['004_channel_mod_panel'] });
+    expect(await rows(db, 'SELECT user_id, ai_trigger, allow_mod_panel FROM chat_channel_settings')).toEqual([
+      { user_id: 5, ai_trigger: '@ia', allow_mod_panel: null },
+    ]);
+    await expect(sql`UPDATE chat_channel_settings SET allow_mod_panel = 2`.execute(db.kysely)).rejects.toThrow(/CHECK/);
 
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });

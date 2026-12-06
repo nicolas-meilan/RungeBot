@@ -678,6 +678,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@twitch-bot/contracts@workspace:*, @twitch-bot/contracts@workspace:libs/contracts":
+  version: 0.0.0-use.local
+  resolution: "@twitch-bot/contracts@workspace:libs/contracts"
+  dependencies:
+    zod: "npm:^4.6.7"
+  languageName: unknown
+  linkType: soft
+
 "@twitch-bot/core@workspace:*, @twitch-bot/core@workspace:libs/core":
   version: 0.0.0-use.local
   resolution: "@twitch-bot/core@workspace:libs/core"
@@ -705,6 +713,7 @@ __metadata:
     "@nestjs/core": "npm:^12.6.3"
     "@nestjs/platform-express": "npm:^12.6.3"
     "@twitch-bot/config": "workspace:*"
+    "@twitch-bot/contracts": "workspace:*"
     "@twitch-bot/core": "workspace:*"
     "@twitch-bot/db": "workspace:*"
     "@twitch-bot/twitch": "workspace:*"

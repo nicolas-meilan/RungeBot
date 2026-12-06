@@ -63,6 +63,16 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     return row && toTwitchUser(row);
   };
 
+  /** The broadcaster of every channel (ready or not), by login. */
+  const getChannels = async (): Promise<TwitchUser[]> => {
+    const rows = await kysely.selectFrom('chat_channel_settings as settings')
+      .innerJoin('user', 'user.id', 'settings.user_id')
+      .select(['user.id', 'user.twitch_id', 'user.username', 'user.twitch_username'])
+      .orderBy('user.twitch_username')
+      .execute();
+    return rows.map(toTwitchUser);
+  };
+
   /**
    * Every channel with a bot assigned whose broadcaster and bot both have stored tokens, by
    * broadcaster login. These are the channels the supervisor starts.
@@ -127,6 +137,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     ensureBot,
     assignBotToChannel,
     getChannelBot,
+    getChannels,
     getReadyChannels,
     getAccountRoles,
     getChannelIdByOverlayToken,

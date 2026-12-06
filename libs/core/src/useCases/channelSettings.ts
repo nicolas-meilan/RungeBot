@@ -69,6 +69,7 @@ const NORMALIZERS: { [Key in ChannelSettingKey]: (value: unknown) => ChannelSett
   aiModel: (value) => requireText('aiModel', value, MAX_AI_MODEL_LENGTH),
   aiMemoryMessages: normalizeAiMemoryMessages,
   aiTrigger: normalizeAiTrigger,
+  allowModPanel: (value) => normalizeBoolean('allowModPanel', value),
 };
 
 /** Validates and normalizes a setting value of the right type (from the chat or an export file). */

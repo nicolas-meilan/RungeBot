@@ -22,6 +22,7 @@ export const CHANNEL_SETTING_COLUMNS = {
   aiModel: 'ai_model',
   aiMemoryMessages: 'ai_memory_messages',
   aiTrigger: 'ai_trigger',
+  allowModPanel: 'allow_mod_panel',
 } as const satisfies Record<ChannelSettingKey, keyof ChatChannelSettingsTable>;
 
 const SETTING_COLUMN_NAMES = CHANNEL_SETTING_KEYS.map((key) => CHANNEL_SETTING_COLUMNS[key]);

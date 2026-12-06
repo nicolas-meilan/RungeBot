@@ -1,0 +1,58 @@
+import type { IncomingMessage } from 'http';
+import type { PanelSession } from './panelSessions';
+
+/** A request as the API guards see it: Node's request, plus what Express parsed and the guards found. */
+export type ApiRequest = IncomingMessage & {
+  params?: Record<string, string>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+  panelSession?: PanelSession;
+};
+
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+const hostnameOf = (host: string | undefined): string | undefined => {
+  if (!host) return undefined;
+  try {
+    return new URL(`http://${host}`).hostname;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * A request from this machine, addressed to this machine: the loopback address, and a local Host
+ * (so a site that rebinds its DNS to 127.0.0.1 is not taken for a local script).
+ */
+export const isLocalRequest = (request: IncomingMessage): boolean => (
+  LOOPBACK_ADDRESSES.has(request.socket.remoteAddress ?? '')
+  && LOCAL_HOSTNAMES.has(hostnameOf(request.headers.host) ?? '')
+);
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Whether a request that changes something comes from a page of this same server: browsers send
+ * Origin with every cross-site POST, PUT, PATCH, and DELETE. Requests without Origin (scripts) pass.
+ */
+export const isSameOriginWrite = (request: IncomingMessage): boolean => {
+  if (SAFE_METHODS.has(request.method ?? 'GET')) return true;
+  const { origin, host } = request.headers;
+  if (origin === undefined) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+};
+
+/** A cookie of the request, by name. */
+export const readCookie = (request: IncomingMessage, name: string): string | undefined => {
+  for (const part of (request.headers.cookie ?? '').split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() === name) return part.slice(separator + 1).trim();
+  }
+  return undefined;
+};

@@ -29,6 +29,8 @@ export interface ChannelRepository {
   ensureBot: (userId: number) => Promise<number>;
   assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
   getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
+  /** The broadcaster of every channel, ready or not. */
+  getChannels: () => Promise<TwitchUser[]>;
   getReadyChannels: () => Promise<ReadyChannel[]>;
   /** Whether a user owns a channel and whether it is the bot of any channel. */
   getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;

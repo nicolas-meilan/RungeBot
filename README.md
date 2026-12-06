@@ -207,6 +207,7 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
 | `aiMemoryMessages` | `10` | Messages of the conversation the AI remembers (1 to 50). |
 | `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with `!`. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
+| `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
 
 A running bot applies the changes after a restart.
 
@@ -895,6 +896,7 @@ erDiagram
         string ai_model "nullable"
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"
+        boolean allow_mod_panel "nullable"
     }
     user_variable {
         int user_id PK, FK

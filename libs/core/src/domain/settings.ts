@@ -1,4 +1,4 @@
-/** Per-channel options, changed from the chat (allowModAdminCommands) or with yarn channel:config. */
+/** Per-channel options, changed from the chat (allowModAdminCommands), with yarn channel:config, or through the API. */
 export type ChannelSettings = {
   allowModAdminCommands: boolean;
   /** Base URL of the channel's OpenAI-compatible AI server. Empty: the AI is off in the channel. */
@@ -9,6 +9,8 @@ export type ChannelSettings = {
   aiMemoryMessages: number;
   /** Text that sends a chat message to the AI. Empty: @ plus the username of the channel's bot. */
   aiTrigger: string;
+  /** Lets the channel's Twitch moderators use the panel (commands, events, timers, lists, chat messages). */
+  allowModPanel: boolean;
 };
 
 export type ChannelSettingKey = keyof ChannelSettings;
@@ -19,6 +21,7 @@ export const DEFAULT_CHANNEL_SETTINGS: Readonly<ChannelSettings> = Object.freeze
   aiModel: '',
   aiMemoryMessages: 10,
   aiTrigger: '',
+  allowModPanel: false,
 });
 
 export const CHANNEL_SETTING_KEYS = Object.keys(DEFAULT_CHANNEL_SETTINGS) as ChannelSettingKey[];

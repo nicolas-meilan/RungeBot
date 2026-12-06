@@ -20,6 +20,9 @@
       "@twitch-bot/config/*": [
         "./libs/config/src/*"
       ],
+      "@twitch-bot/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
       "@twitch-bot/db/*": [
         "./libs/db/src/*"
       ],

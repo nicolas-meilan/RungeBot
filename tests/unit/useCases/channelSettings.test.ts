@@ -34,7 +34,7 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiTrigger', 'hey bot', 'aiTrigger cannot contain spaces.'],
     ['aiTrigger', 'x'.repeat(51), 'aiTrigger must have between 1 and 50 characters.'],
     ['allowModAdminCommands', 'yes', 'allowModAdminCommands must be true or false.'],
-    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiModel, aiMemoryMessages, aiTrigger.'],
+    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiModel, aiMemoryMessages, aiTrigger, allowModPanel.'],
   ])('rejects %s = %j', async (key, value, message) => {
     const { channelSettings, service } = setup();
     await expect(service.setSetting(7, key, value)).rejects.toThrow(message);

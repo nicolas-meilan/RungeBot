@@ -8,6 +8,9 @@
       "path": "libs/config"
     },
     {
+      "path": "libs/contracts"
+    },
+    {
       "path": "libs/db"
     },
     {

@@ -2,6 +2,7 @@ import type { Migration } from 'kysely/migration';
 import { initialMigration } from './001_initial';
 import { portableSchemaMigration } from './002_portable_schema';
 import { channelAiSettingsMigration } from './003_channel_ai_settings';
+import { channelModPanelMigration } from './004_channel_mod_panel';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -14,4 +15,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   [INITIAL_MIGRATION]: initialMigration,
   '002_portable_schema': portableSchemaMigration,
   '003_channel_ai_settings': channelAiSettingsMigration,
+  '004_channel_mod_panel': channelModPanelMigration,
 };

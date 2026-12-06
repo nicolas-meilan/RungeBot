@@ -348,6 +348,7 @@ describe('channel:config script', () => {
         'aiModel = (empty) (default)',
         'aiMemoryMessages = 10 (default)',
         'aiTrigger = (empty) (default)',
+        'allowModPanel = false (default)',
       ],
     });
 
