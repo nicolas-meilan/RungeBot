@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, execute, query, OWNER_USER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, execute, query, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
@@ -20,7 +20,7 @@ let channel: ChannelContext;
 const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(async () => {
-  const { chatCommands } = await bootApp();
+  await bootApp();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   ({ ChatListExpiration } = await import('../../../src/services/chatListExpiration'));
   dispatcher = await import('../../../src/commandDispatcher');
@@ -31,8 +31,8 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  await chatCommands.addChatCommand(OWNER_USER_ID, ['si'], { response: 'TRUE' }, '');
-  await chatCommands.addChatCommand(OWNER_USER_ID, ['no'], { response: ' false ' }, '');
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['si'], { response: 'TRUE' }, '');
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['no'], { response: ' false ' }, '');
 });
 
 afterEach(() => {

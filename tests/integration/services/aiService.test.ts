@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_USER_ID } from '../../helpers/app';
+import { bootApp, createTestChannel, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import type { ChannelContext } from '../../../src/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
@@ -48,7 +48,7 @@ let session: import('../../../src/services/aiService/aiService').AiSession;
 const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(session, chat.client, channel, user, message);
 
 beforeEach(async () => {
-  const { chatCommands } = await bootApp();
+  await bootApp();
   aiService = await import('../../../src/services/aiService/aiService');
   chat = createFakeChat();
   channel = createTestChannel();
@@ -58,9 +58,9 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  await chatCommands.addChatCommand(OWNER_USER_ID, ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
-  await chatCommands.addChatCommand(OWNER_USER_ID, ['silencio'], { response: '{VALUE}' }, '');
-  await chatCommands.addChatCommand(OWNER_USER_ID, ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['silencio'], { response: '{VALUE}' }, '');
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
 });
 
 describe('mentions', () => {

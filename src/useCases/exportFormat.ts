@@ -1,0 +1,266 @@
+import { UserRole } from '../actions/userRoles';
+import { normalizeChatEventKey } from '../configuration/chatEvents';
+import {
+  CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
+  CHAT_COMMAND_DEFAULT_RESULT_FIELD,
+  CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
+} from '../domain/commands';
+import type {
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedTimer,
+} from '../domain/dataTransfer';
+import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
+import type { CommandPermissionRepository } from '../domain/ports';
+import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '../domain/settings';
+import {
+  ChatCommandDefinition,
+  getChatCommandPositionalArgumentNames,
+  validateChatCommandDefinition,
+} from '../services/chatCommandExecutor';
+import { sanitizeChatMessageText } from '../utils/chatMessage';
+import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
+import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
+import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
+
+type DefaultValues = Record<string, string | string[]>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  !!value && typeof value === 'object' && !Array.isArray(value)
+);
+
+const asArray = (value: unknown, section: string): unknown[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`"${section}" must be an array.`);
+  return value;
+};
+
+const normalizeAlias = (rawAlias: unknown): string => {
+  const alias = typeof rawAlias === 'string' ? rawAlias.trim().toLowerCase().replace(/^!/, '') : '';
+  if (!/^[a-z0-9]+$/.test(alias)) throw new Error(`Invalid command alias "${String(rawAlias)}".`);
+  if (isBuiltinChatCommandAlias(alias)) throw new Error(`!${alias} is a built-in command.`);
+  return alias;
+};
+
+const normalizeDefaultValue = (value: unknown): string => {
+  if (typeof value !== 'string') throw new Error('Default values must be strings.');
+  const normalized = sanitizeChatCommandDefaultText(value);
+  if (!normalized || normalized.length > 500) {
+    throw new Error('Default values must contain between 1 and 500 characters.');
+  }
+  return normalized;
+};
+
+const parseCommandDefault = (
+  entry: unknown,
+  definition: ChatCommandDefinition,
+): ExportedCommandDefault => {
+  if (!isRecord(entry)) throw new Error('Invalid default value.');
+  const rawLookupValues = entry.lookupValues;
+  if (
+    typeof entry.targetField !== 'string'
+    || !Array.isArray(rawLookupValues)
+    || rawLookupValues.length === 0
+    || rawLookupValues.some((lookup) => typeof lookup !== 'string' || !lookup.trim())
+    || !isRecord(entry.values)
+  ) {
+    throw new Error('Default values require targetField, lookupValues, and values.');
+  }
+
+  const targetField = entry.targetField.trim().toLowerCase();
+  if (
+    targetField !== CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD
+    && targetField !== CHAT_COMMAND_DEFAULT_RESULT_FIELD
+    && !/^[a-z][a-z0-9_]*$/.test(targetField)
+  ) {
+    throw new Error(`Invalid default target field "${entry.targetField}".`);
+  }
+  const lookupValues = [...new Set((rawLookupValues as string[]).map(normalizeChatCommandDefaultLookup))];
+  if (lookupValues.some((lookup) => !lookup)) throw new Error('Invalid default lookup value.');
+
+  const values: DefaultValues = {};
+  for (const [rawName, rawValue] of Object.entries(entry.values)) {
+    const name = rawName.trim().toLowerCase();
+    if ((name !== CHAT_COMMAND_DEFAULT_RESULT_FIELD && !/^[a-z][a-z0-9_]*$/.test(name)) || name in values) {
+      throw new Error(`Invalid default field "${rawName}".`);
+    }
+    values[name] = Array.isArray(rawValue) ? rawValue.map(normalizeDefaultValue) : normalizeDefaultValue(rawValue);
+  }
+
+  if (targetField === CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD) {
+    const requiredArguments = getChatCommandPositionalArgumentNames(definition);
+    if (
+      lookupValues.length !== 1
+      || lookupValues[0] !== CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP
+      || Object.keys(values).length !== requiredArguments.length
+      || requiredArguments.some((name) => !(name in values) || Array.isArray(values[name]))
+    ) {
+      throw new Error('Argument defaults must use VOID_ARGUMENTS and provide each required argument.');
+    }
+  } else if (targetField === CHAT_COMMAND_DEFAULT_RESULT_FIELD) {
+    if (Object.keys(values).length !== 1 || typeof values[CHAT_COMMAND_DEFAULT_RESULT_FIELD] !== 'string') {
+      throw new Error('Result defaults require one string result value.');
+    }
+  }
+
+  return { targetField, lookupValues, values };
+};
+
+const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: CommandPermissionRepository): ExportedCommand => {
+  if (!isRecord(entry) || !Array.isArray(entry.aliases) || entry.aliases.length === 0) {
+    throw new Error('Commands require an aliases array.');
+  }
+  const aliases = entry.aliases.map(normalizeAlias);
+  const label = `!${aliases[0]}`;
+  try {
+    for (const alias of aliases) {
+      if (seenAliases.has(alias)) throw new Error(`!${alias} is repeated.`);
+      seenAliases.add(alias);
+    }
+    if (entry.description !== undefined && typeof entry.description !== 'string') {
+      throw new Error('description must be text.');
+    }
+    const requiredRole = permissions.parseCommandPermissionRole(String(entry.requiredRole ?? UserRole.BASIC));
+    if (!requiredRole) throw new Error(`Unknown permission "${String(entry.requiredRole)}".`);
+    if (entry.isSubcommand !== undefined && typeof entry.isSubcommand !== 'boolean') {
+      throw new Error('isSubcommand must be a boolean.');
+    }
+    const rawDefinition = entry.definition as ChatCommandDefinition;
+    validateChatCommandDefinition(rawDefinition);
+    const definition = { ...rawDefinition, response: sanitizeChatMessageText(rawDefinition.response).trim() };
+    const defaults = asArray(entry.defaults, 'defaults').map((value) => parseCommandDefault(value, definition));
+
+    return {
+      aliases,
+      description: sanitizeChatMessageText(entry.description || '').replace(/\s+/g, ' ').trim(),
+      requiredRole,
+      isSubcommand: entry.isSubcommand === true,
+      definition,
+      defaults,
+    };
+  } catch (error) {
+    throw new Error(`Command ${label}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
+
+const parseEvent = (entry: unknown, seen: Set<string>): ExportedEvent => {
+  if (
+    !isRecord(entry)
+    || (entry.sourceType !== 'eventsub' && entry.sourceType !== 'powerup')
+    || typeof entry.eventKey !== 'string'
+    || typeof entry.action !== 'string'
+    || (entry.description !== undefined && typeof entry.description !== 'string')
+  ) {
+    throw new Error('Events require sourceType (eventsub or powerup), eventKey, and action.');
+  }
+  const eventKey = normalizeChatEventKey(sanitizeChatMessageText(entry.eventKey));
+  const action = sanitizeChatMessageText(entry.action).trim();
+  const description = sanitizeChatMessageText(entry.description || '').trim();
+  if (!eventKey || eventKey.length > 120 || !action || action.length > 4_000 || description.length > 500) {
+    throw new Error(`Event "${entry.eventKey}" exceeds the allowed lengths.`);
+  }
+  const key = `${entry.sourceType}:${eventKey}`;
+  if (seen.has(key)) throw new Error(`Event "${eventKey}" is repeated.`);
+  seen.add(key);
+  return { sourceType: entry.sourceType, eventKey, action, description };
+};
+
+const parseTimer = (entry: unknown, seen: Set<string>): ExportedTimer => {
+  if (
+    !isRecord(entry)
+    || typeof entry.name !== 'string'
+    || typeof entry.intervalMinutes !== 'number'
+    || typeof entry.action !== 'string'
+    || (entry.description !== undefined && typeof entry.description !== 'string')
+  ) {
+    throw new Error('Timers require name, intervalMinutes, and action.');
+  }
+  const name = normalizeChatTimerName(entry.name);
+  const intervalMinutes = parseChatTimerMinutes(entry.intervalMinutes);
+  const action = sanitizeChatMessageText(entry.action).trim();
+  const description = sanitizeChatMessageText(entry.description || '').trim();
+  validateChatTimerTexts(action, description);
+  if (seen.has(name)) throw new Error(`Timer "${name}" is repeated.`);
+  seen.add(name);
+  return { name, intervalMinutes, action, description };
+};
+
+const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
+  if (!isRecord(entry) || typeof entry.name !== 'string' || !Array.isArray(entry.items)) {
+    throw new Error('Lists require a name and an items array.');
+  }
+  const name = normalizeChatListName(entry.name);
+  if (!name || name.length > 100 || ['__proto__', 'prototype', 'constructor'].includes(name)) {
+    throw new Error(`Invalid list name "${entry.name}".`);
+  }
+  if (seen.has(name)) throw new Error(`List "${name}" is repeated.`);
+  seen.add(name);
+  if (entry.isAvailable !== undefined && typeof entry.isAvailable !== 'boolean') {
+    throw new Error(`isAvailable of list "${name}" must be a boolean.`);
+  }
+  const { expireAfterMinutes, onExpire } = entry;
+  if (expireAfterMinutes !== undefined && (
+    typeof expireAfterMinutes !== 'number'
+    || !Number.isInteger(expireAfterMinutes)
+    || expireAfterMinutes < 1
+    || expireAfterMinutes > MAX_LIST_EXPIRATION_MINUTES
+  )) {
+    throw new Error(`expireAfterMinutes of list "${name}" must be a whole number between 1 and ${MAX_LIST_EXPIRATION_MINUTES}.`);
+  }
+  if (onExpire !== undefined) {
+    if (typeof onExpire !== 'string' || !onExpire.trim() || onExpire.length > 4_000) {
+      throw new Error(`onExpire of list "${name}" must be text of up to 4000 characters.`);
+    }
+    if (expireAfterMinutes === undefined) throw new Error(`onExpire of list "${name}" requires expireAfterMinutes.`);
+  }
+  const keys = new Set<string>();
+  const items = entry.items.map((item) => {
+    const { [CHAT_LIST_TIMESTAMP_FIELD]: timestamp, ...fields }: Record<string, unknown> = isRecord(item) ? item : {};
+    if (timestamp !== undefined && (typeof timestamp !== 'number' || !Number.isSafeInteger(timestamp) || timestamp < 0)) {
+      throw new Error(`The ${CHAT_LIST_TIMESTAMP_FIELD} of the items of list "${name}" must be milliseconds since 1970.`);
+    }
+    const normalized = normalizeChatListItem(isRecord(item) ? fields : item);
+    const key = String(normalized.key);
+    if (keys.has(key)) throw new Error(`Key "${key}" is repeated in list "${name}".`);
+    keys.add(key);
+    return timestamp === undefined ? normalized : { ...normalized, [CHAT_LIST_TIMESTAMP_FIELD]: timestamp };
+  });
+  return {
+    name,
+    isAvailable: entry.isAvailable !== false,
+    ...(expireAfterMinutes === undefined ? {} : { expireAfterMinutes }),
+    ...(onExpire === undefined ? {} : { onExpire: onExpire.trim() }),
+    items,
+  };
+};
+
+const parseSettings = (value: unknown): ChannelSettings | undefined => {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new Error('"settings" must be an object.');
+  const unknownSetting = Object.keys(value).find((key) => !(key in DEFAULT_CHANNEL_SETTINGS));
+  if (unknownSetting) throw new Error(`Unknown setting "${unknownSetting}".`);
+  if (value.allowModAdminCommands !== undefined && typeof value.allowModAdminCommands !== 'boolean') {
+    throw new Error('allowModAdminCommands must be a boolean.');
+  }
+  return { ...DEFAULT_CHANNEL_SETTINGS, ...value } as ChannelSettings;
+};
+
+/**
+ * Validates a whole export file before anything is written, and normalizes it like the use cases
+ * normalize what the chat sends.
+ */
+export const parseExportedData = (raw: unknown, permissions: CommandPermissionRepository): ExportedData => {
+  if (!isRecord(raw)) throw new Error('The file must contain a JSON object.');
+  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'events', 'timers', 'lists'].includes(key));
+  if (unknownSection) throw new Error(`Unknown section "${unknownSection}".`);
+
+  const seenAliases = new Set<string>();
+  const seenEvents = new Set<string>();
+  const seenTimers = new Set<string>();
+  const seenLists = new Set<string>();
+  return {
+    settings: parseSettings(raw.settings),
+    commands: asArray(raw.commands, 'commands').map((entry) => parseCommand(entry, seenAliases, permissions)),
+    events: asArray(raw.events, 'events').map((entry) => parseEvent(entry, seenEvents)),
+    timers: asArray(raw.timers, 'timers').map((entry) => parseTimer(entry, seenTimers)),
+    lists: asArray(raw.lists, 'lists').map((entry) => parseList(entry, seenLists)),
+  };
+};

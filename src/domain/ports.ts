@@ -1,8 +1,7 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
-import type { ChatCommandDefinition } from '../services/chatCommandExecutor';
 import type { ReadyChannel, Tokens, TwitchIdentity, TwitchUser } from './accounts';
-import type { ChatCommand, ChatCommandDefaultValues, RemoveChatCommandResult } from './commands';
+import type { ChatCommand, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult } from './commands';
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
 import type { ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
@@ -13,6 +12,8 @@ import type { ChatTimer } from './timers';
 /*
  * Ports: what the core needs from storage. src/db implements them. Everything that belongs to a
  * channel takes its `channelId` (the broadcaster's database user ID), never a Twitch ID.
+ * Writes receive values the use cases (src/useCases) already normalized and validated; the
+ * repositories only check what depends on stored data (duplicates, missing rows, closed lists).
  */
 
 /** User accounts, created from their Twitch identity. */
@@ -66,44 +67,57 @@ export interface ChatCommandRepository {
   initializeChatCommandPermissions: () => Promise<void>;
   refreshChatCommandCache: () => Promise<void>;
   initializeChatCommandRuntime: () => Promise<void>;
+  /** By alias, with or without !, in any case. */
   getChatCommand: (channelId: number, alias: string) => ChatCommand | undefined;
-  addChatCommandDefaultValue: (channelId: number, rawAlias: string, rawTargetField: string, rawLookupValue: string, rawValues: Record<string, string | string[]>) => Promise<void>;
   getChatCommandDefaultValues: (commandValueId: number, rawLookupValue: string) => Promise<ChatCommandDefaultValues | undefined>;
-  removeChatCommandDefaultValue: (channelId: number, rawAlias: string, rawTargetField?: string, rawLookupValue?: string) => Promise<number>;
   getChatCommandAliases: (channelId: number, viewerRole?: UserRole) => string[];
   getChatSubcommandAliases: (channelId: number) => string[];
   getChatCommands: (channelId: number) => ChatCommand[];
-  addChatCommand: (channelId: number, rawAliases: string[], definition: ChatCommandDefinition, description?: string, requiredRole?: UserRole, isSubcommand?: boolean) => Promise<ChatCommand>;
-  updateChatCommandDescription: (channelId: number, rawAlias: string, description: string) => Promise<ChatCommand>;
-  removeChatCommand: (channelId: number, rawAlias: string) => Promise<RemoveChatCommandResult | undefined>;
+  /** Rejects aliases that already belong to a command of the channel. */
+  addChatCommand: (channelId: number, command: NewChatCommand) => Promise<ChatCommand>;
+  updateChatCommandDescription: (commandId: number, description: string) => Promise<ChatCommand>;
+  /** `alias` is normalized. Undefined when the channel has no such alias. */
+  removeChatCommand: (channelId: number, alias: string) => Promise<RemoveChatCommandResult | undefined>;
+  /** Replaces the values of one field and lookup key. */
+  saveChatCommandDefaultValue: (commandId: number, targetField: string, lookupValue: string, values: Record<string, string | string[]>) => Promise<void>;
+  removeChatCommandDefaultValues: (commandId: number, filter: { targetField?: string; lookupValue?: string }) => Promise<number>;
 }
 
 /** Actions that run on Twitch events and channel point rewards. */
 export interface ChatEventRepository {
-  addChatEvent: (channelId: number, sourceType: ChatEventSourceType, rawEventKey: string, rawAction: string, rawDescription?: string) => Promise<ChatEvent>;
-  getChatEvent: (channelId: number, sourceType: ChatEventSourceType, rawEventKey: string) => Promise<ChatEvent | undefined>;
-  removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, rawEventKey: string) => Promise<boolean>;
+  /** Creates or replaces the event of its source and key. */
+  addChatEvent: (channelId: number, event: ChatEvent) => Promise<void>;
+  /** The key is compared in lowercase. */
+  getChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<ChatEvent | undefined>;
+  /** Whether the event existed. */
+  removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<boolean>;
 }
 
 /** Actions that run every N minutes while the stream is live. */
 export interface ChatTimerRepository {
-  addChatTimer: (channelId: number, rawName: string, rawMinutes: string | number, rawAction: string, rawDescription?: string) => Promise<ChatTimer>;
-  getChatTimer: (channelId: number, rawName: string) => Promise<ChatTimer | undefined>;
+  /** Creates or replaces the timer with that name. */
+  addChatTimer: (channelId: number, timer: ChatTimer) => Promise<void>;
+  getChatTimer: (channelId: number, name: string) => Promise<ChatTimer | undefined>;
   getChatTimers: (channelId: number) => Promise<ChatTimer[]>;
-  removeChatTimer: (channelId: number, rawName: string) => Promise<string>;
+  /** Whether the timer existed. */
+  removeChatTimer: (channelId: number, name: string) => Promise<boolean>;
 }
 
-/** Lists of items that commands read and write. */
+/**
+ * Lists of items that commands read and write, by normalized name. Items are compared by their
+ * "key" as text. Adding items to a missing or closed list fails.
+ */
 export interface ChatListRepository {
-  saveChatList: (channelId: number, rawName: string, options?: { initialItem?: unknown; expiration?: ChatListExpirationChange }) => Promise<boolean>;
-  addUniqueChatListItem: (channelId: number, rawName: string, rawItem: unknown) => Promise<number | false>;
-  removeChatListItem: (channelId: number, rawName: string, rawKey: string) => Promise<boolean>;
-  removeChatList: (channelId: number, rawName: string) => Promise<boolean>;
-  cleanChatList: (channelId: number, rawName: string) => Promise<number>;
-  setChatListAvailability: (channelId: number, rawName: string, isAvailable: boolean) => Promise<boolean>;
-  getChatListAvailability: (channelId: number, rawName: string) => Promise<boolean | undefined>;
+  saveChatList: (channelId: number, name: string, options?: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange }) => Promise<boolean>;
+  addUniqueChatListItem: (channelId: number, name: string, item: ChatListItem) => Promise<number | false>;
+  removeChatListItem: (channelId: number, name: string, key: string) => Promise<boolean>;
+  removeChatList: (channelId: number, name: string) => Promise<boolean>;
+  cleanChatList: (channelId: number, name: string) => Promise<number>;
+  setChatListAvailability: (channelId: number, name: string, isAvailable: boolean) => Promise<boolean>;
+  getChatListAvailability: (channelId: number, name: string) => Promise<boolean | undefined>;
   getChatListTemplateData: (channelId: number) => Promise<Record<string, Record<string, unknown>>>;
-  updateChatListItem: (channelId: number, rawName: string, rawKey: string, rawChanges: unknown) => Promise<boolean>;
+  /** Merges the changes into the item with that key and validates the result; the key cannot change. */
+  updateChatListItem: (channelId: number, name: string, key: string, changes: ChatListItem) => Promise<boolean>;
   getChatLists: (channelId: number) => Promise<Record<string, ChatListItem[]>>;
   getExpiredChatListItems: (channelId: number, now?: number) => Promise<ExpiredChatListItem[]>;
   removeChatListItemById: (itemId: number) => Promise<void>;
@@ -111,8 +125,10 @@ export interface ChatListRepository {
 
 /** Encrypted per-channel variables for command requests. */
 export interface UserVariableRepository {
-  setUserVariable: (channelId: number, rawName: string, rawValue: string) => Promise<string>;
-  removeUserVariable: (channelId: number, rawName: string) => Promise<boolean>;
+  /** Creates or replaces a variable. */
+  setUserVariable: (channelId: number, name: string, value: string) => Promise<void>;
+  /** Whether the variable existed. */
+  removeUserVariable: (channelId: number, name: string) => Promise<boolean>;
   getUserVariableNames: (channelId: number) => Promise<string[]>;
   getUserVariableValue: (channelId: number, name: string) => Promise<string | undefined>;
 }
@@ -127,9 +143,8 @@ export interface TokenRepository {
   deleteAccountTokens: (twitchId: string) => Promise<boolean>;
 }
 
-/** Export and import of a channel's data. */
+/** Export and import of a channel's data. The data to import is already validated (src/useCases/exportFormat.ts). */
 export interface DataTransfer {
-  parseExportedData: (raw: unknown) => ExportedData;
   exportUserData: (channelId: number) => Promise<ExportedData>;
   importUserData: (channelId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
 }

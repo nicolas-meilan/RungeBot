@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
+import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos, getBootedServices } from '../../helpers/app';
 
 import { useMockNetwork } from '../../helpers/network';
 import { createAxiosHttpClient } from '../../../src/services/httpClient';
@@ -22,9 +22,8 @@ beforeEach(async () => {
   await bootSchemaOnly();
   await seedTwitchAccounts();
   const { getUserByTwitchId } = getBootedRepos().users;
-  const { setUserVariable } = getBootedRepos().userVariables;
   const owner = (await getUserByTwitchId(OWNER_ID))!;
-  await setUserVariable(owner.id, 'api key', 'secret-api-key');
+  await getBootedServices().variables.setVariable(owner.id, 'api key', 'secret-api-key');
   executor = await import('../../../src/services/chatCommandExecutor');
   channel = createTestChannel();
 });

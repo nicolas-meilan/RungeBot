@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4a están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B4b** (servicios de casos de uso), en la misma rama.
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B5** (config del canal a la base), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -17,7 +17,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (826 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (832 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,6 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| Las validaciones de comandos, eventos, timers y listas están repartidas entre built-ins, repos y `dataTransfer`; los scripts llaman a los repos. | `actions/adminCommands.ts`, `db/*.ts`, `scripts/` | B4b, B4c |
 | El cliente de IA usa `axios` directo (queda fuera de la regla del core). | `aiService/aiClient.ts` | B5 |
 | Settings del canal en el `.env`. | `appConfig.ts` | B5 |
 | Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |
@@ -182,15 +181,17 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 - Los tipos de dominio que vivían en `src/db` pasan a `src/domain`, junto con las interfaces de los repos (ports). `src/db` implementa esos ports: la dependencia se invierte. Los ports reciben `channelId` (no el Twitch ID).
 - **Cómo quedó**: entidades y errores en `domain/{commands,events,timers,lists,settings,dataTransfer,accounts,permissions}.ts`; los ports y `Repositories` en `domain/ports.ts`. `users` y `permissions` devuelven `DbUserRepository` / `DbCommandPermissionRepository`, que suman el executor opcional (`trx`) que solo usa `src/db`, así Kysely no aparece en los ports. Los repos de contenido filtran por `user_id = channelId` (sin join a `user`); las cachés de comandos y settings se indexan por `channelId`. `ChatCommand` tiene `channelId` (ya no `twitchId`/`username`), y `addChatCommand` ya no recibe el username ni crea el usuario. Dos ports nuevos en el `ChannelContext`: `accessTokens.get(account)` (lo arma `channelContext.ts` sobre `getAccountTokens`; `chatCommandVariables.ts` ya no importa `twitch/auth`) y `http` (`HttpClient` en `domain/http.ts`, adapter de axios en `services/httpClient.ts`; el executor lo recibe como opción `http` y sin él un comando con request falla). El chequeo de IPs del executor ya no usa `net.isIP` (`URL` normaliza las IPv4 a dotted quad). `no-restricted-imports` en `eslint.config.mjs` impide que el core importe adapters o librerías de I/O; `aiService/aiClient.ts` queda excluido hasta B5. En los tests, `createTestChannel` trae `TEST_ACCESS_TOKENS` y el cliente de axios (MSW), y se fueron los mocks de `twitch/auth` del core.
 
-#### B4b. Servicios de casos de uso
+#### B4b. Servicios de casos de uso ✅
 
 - `src/useCases/` con `CommandService`, `EventService`, `TimerService`, `ListService`, `VariableService`, `ChannelSettingsService` y `ChannelService` (`createServices(repos)`, en el `ChannelContext` como `channel.services`), con las validaciones que hoy están repartidas entre built-ins, repos y `dataTransfer`. Los repos quedan como persistencia (el de comandos conserva su caché y su lock).
 - Los built-ins quedan en parsear el texto del chat → llamar al servicio → responder, con los mismos mensajes. `!addtimer`/`!removetimer` siguen llamando a `channel.timers.reload()` (el bus es de B9).
 - Tests unitarios de los servicios con repos falsos; los tests de validación de los repos pasan a los servicios.
+- **Cómo quedó**: los servicios en `src/useCases/` (más `chatActions.ts` con `normalizeChatAction` y `exportFormat.ts` con `parseExportedData`, que salieron de `adminCommands` y `db/dataTransfer`). Los ports de escritura reciben valores ya normalizados (`addChatCommand(channelId, NewChatCommand)`, `addChatEvent(channelId, ChatEvent)`, `saveChatCommandDefaultValue`/`removeChatCommandDefaultValues` por `commandId`, etc.) y devuelven `boolean` donde antes tiraban "not found"; ese error lo arma el servicio. `src/db` importa las reglas puras de `useCases` (normalizar ítems y nombres), que es la dirección permitida. Los mensajes de error son los mismos; lo único nuevo es que el vencimiento de una lista se valida también fuera del chat (entero entre 1 y 527040). Los tests de integración escriben por `getBootedServices()` (helper nuevo), salvo los que simulan una acción guardada que apunta a un comando borrado, que escriben por el repo. Unitario nuevo: `tests/unit/useCases/lists.test.ts`.
 
-#### B4c. Scripts sobre los servicios
+#### B4c. Scripts sobre los servicios ✅
 
 - `variable:*` → `VariableService`, `overlay:url` → `ChannelService`, `export`/`import` → `ChannelService` (envuelve a `dataTransfer`). `channel:add` y `chat-text` siguen igual (login y transporte).
+- **Cómo quedó**: `variables.ts`, `overlayUrl.ts`, `exportData.ts` e `importData.ts` arman `createServices(repos)` y buscan la cuenta con `channels.findAccount`; ninguno llama a métodos de escritura de los repos.
 
 ### B5. Config del canal a la base
 

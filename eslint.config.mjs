@@ -30,6 +30,7 @@ export default [
       "src/actions/**/*.ts",
       "src/configuration/**/*.ts",
       "src/commandDispatcher.ts",
+      "src/useCases/**/*.ts",
       "src/services/**/*.ts",
     ],
     ignores: [

@@ -34,8 +34,8 @@ describe('loadReadyChannelContexts', () => {
     const contexts = await loadReadyChannelContexts(getBootedRepos());
     // Timers are idle until a runtime starts, and without overlay server events go nowhere.
     expect(contexts).toEqual([
-      { ...createTestChannel({ id: otherId, name: 'other', broadcaster: { twitchId: '3003', twitchUsername: 'other' }, bot: { twitchId: '4004', twitchUsername: 'otherbot' } }), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
-      { ...createTestChannel(), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
+      { ...createTestChannel({ id: otherId, name: 'other', broadcaster: { twitchId: '3003', twitchUsername: 'other' }, bot: { twitchId: '4004', twitchUsername: 'otherbot' } }), services: expect.any(Object), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
+      { ...createTestChannel(), services: expect.any(Object), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
     ]);
     await expect(contexts[0].timers.reload()).resolves.toBeUndefined();
   });

@@ -2,7 +2,7 @@ import type { ChatUser } from '../../src/domain/chat';
 import type { ChannelContext } from '../../src/domain/channel';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, query, getBootedRepos, OWNER_USER_ID } from '../helpers/app';
+import { bootApp, createTestChannel, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../helpers/app';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../helpers/chat';
 import { useMockNetwork } from '../helpers/network';
 import { UserRole } from '../../src/actions/userRoles';
@@ -12,14 +12,12 @@ const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => P
 const network = useMockNetwork();
 
 type Dispatcher = typeof import('../../src/commandDispatcher');
-type ChatCommands = import('../../src/domain/ports').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
-let commands: ChatCommands;
 let chat: FakeChat;
 let channel: ChannelContext;
 
 beforeEach(async () => {
-  ({ chatCommands: commands } = await bootApp());
+  await bootApp();
   dispatcher = await import('../../src/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel({ overlay });
@@ -34,7 +32,7 @@ const addCommand = (
   aliases: string[],
   response: string,
   options: { role?: UserRole; sub?: boolean } = {},
-) => commands.addChatCommand(OWNER_USER_ID, aliases, { response }, '', options.role, options.sub);
+) => getBootedServices().commands.addCommand(OWNER_USER_ID, aliases, { response }, '', options.role, options.sub);
 
 const notifications = () => overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
 
@@ -126,9 +124,9 @@ describe('stored commands', () => {
 
   it('uses default values for a lookup key and for missing arguments', async () => {
     const rank = await addCommand(['rango'], 'Rango de {player}: desconocido');
-    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'rango', '$result', 'runge', { $result: 'Inmortal 3' });
+    await getBootedServices().commands.setDefaultValues(OWNER_USER_ID, 'rango', '$result', 'runge', { $result: 'Inmortal 3' });
     await addCommand(['dos'], '{a} y {b}');
-    await commands.addChatCommandDefaultValue(OWNER_USER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'uno', b: 'dos' });
+    await getBootedServices().commands.setDefaultValues(OWNER_USER_ID, 'dos', '$arguments', 'VOID_ARGUMENTS', { a: 'uno', b: 'dos' });
 
     await expect(send('!rango RUNGE')).resolves.toEqual(['Inmortal 3']);
     await expect(send('!rango otro')).resolves.toEqual(['Rango de otro: desconocido']);
@@ -177,12 +175,11 @@ describe('commands calling commands', () => {
   });
 
   it('lets a viewer command write to a list through a built-in command (README !join example)', async () => {
-    await commands.addChatCommand(OWNER_USER_ID, ['join'], {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['join'], {
       response: '{if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}',
     });
     await addCommand(['players'], '{join=({LIST.players.value}, ", ")}');
-    const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_USER_ID, 'players');
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'players');
 
     await expect(send('!join')).resolves.toEqual(['You joined!']);
     await expect(send('!join')).resolves.toEqual(['You are already in or the list is closed.']);
@@ -191,9 +188,8 @@ describe('commands calling commands', () => {
   });
 
   it('refreshes {LIST} after a list command runs inside the same template', async () => {
-    const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_USER_ID, 'q');
-    await commands.addChatCommand(OWNER_USER_ID, ['add'], {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['add'], {
       response: '{silent=({command=(!addlistitem q / {"key":"{VALUE}","value":"{VALUE}"})})}En cola: {join=({LIST.q.value}, ", ")}',
     });
     await expect(send('!add ana')).resolves.toEqual(['En cola: ana']);
@@ -365,8 +361,7 @@ describe('executeChatEventAction', () => {
   });
 
   it('runs built-in commands, returning their answer when the response is not sent', async () => {
-    const lists = getBootedRepos().chatLists;
-    await lists.saveChatList(OWNER_USER_ID, 'q');
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q');
     await expect(runAction('{command=(!addlistitem q / {"key":"a","value":"A"})}', {}, false)).resolves.toEqual({ response: 'true' });
     expect(chat.say).not.toHaveBeenCalled();
     await runAction('{command=(!addlistitem q / {"key":"b","value":"B"})}');

@@ -6,6 +6,7 @@ import { resolveUserPath } from './dataTransferScript';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
+import { createServices } from '../useCases';
 
 const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
 
@@ -21,11 +22,12 @@ const exportData = async () => {
   try {
     await migrateDatabase(db);
     const repos = createRepositories(db);
+    const { channels } = createServices(repos);
     await repos.chatCommands.initializeChatCommandPermissions();
-    const user = await repos.users.getUserByUsername(username);
+    const user = await channels.findAccount(username);
     if (!user) throw new Error(`User "${username}" is not in the database.`);
 
-    const data = await repos.dataTransfer.exportUserData(user.id);
+    const data = await channels.exportData(user.id);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`);
     console.log(`Exported ${data.commands.length} commands, ${data.events.length} events, ${data.timers.length} timers, and ${data.lists.length} lists to ${filePath}.`);

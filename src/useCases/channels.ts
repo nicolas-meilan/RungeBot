@@ -1,0 +1,32 @@
+import type { TwitchUser } from '../domain/accounts';
+import type { ExportedData, ImportSummary } from '../domain/dataTransfer';
+import type { ChannelRepository, CommandPermissionRepository, DataTransfer, UserRepository } from '../domain/ports';
+import { parseExportedData } from './exportFormat';
+
+/** A channel as a whole: its account, its overlay token, and its data as an export file. */
+export interface ChannelService {
+  /** The stored account with that username (with or without @, any case). */
+  findAccount: (username: string) => Promise<TwitchUser | undefined>;
+  getOverlayToken: (channelId: number) => Promise<string | undefined>;
+  /** Replaces the overlay token: overlays with the old one stop receiving events. */
+  regenerateOverlayToken: (channelId: number) => Promise<string>;
+  exportData: (channelId: number) => Promise<ExportedData>;
+  /** Validates a whole export file without writing anything. */
+  parseExportedData: (raw: unknown) => ExportedData;
+  /** Without force, adds only what is missing; with force, replaces the channel data with the file. */
+  importData: (channelId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
+}
+
+export const createChannelService = ({ users, channels, permissions, dataTransfer }: {
+  users: UserRepository;
+  channels: ChannelRepository;
+  permissions: CommandPermissionRepository;
+  dataTransfer: DataTransfer;
+}): ChannelService => ({
+  findAccount: (username) => users.getUserByUsername(username),
+  getOverlayToken: (channelId) => channels.getOverlayToken(channelId),
+  regenerateOverlayToken: (channelId) => channels.regenerateOverlayToken(channelId),
+  exportData: (channelId) => dataTransfer.exportUserData(channelId),
+  parseExportedData: (raw) => parseExportedData(raw, permissions),
+  importData: (channelId, data, force) => dataTransfer.importUserData(channelId, data, force),
+});

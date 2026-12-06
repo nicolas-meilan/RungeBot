@@ -2,6 +2,7 @@ import { openDatabase } from '../db';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
+import { createServices } from '../useCases';
 
 const USAGE = [
   'Usage:',
@@ -20,18 +21,18 @@ const manageVariables = async () => {
   const db = await openDatabase();
   try {
     await migrateDatabase(db);
-    const { users, userVariables } = createRepositories(db);
-    const user = await users.getUserByUsername(username);
+    const { channels, variables } = createServices(createRepositories(db));
+    const user = await channels.findAccount(username);
     if (!user) throw new Error(`User "${username}" is not in the database. Start the bot or import data for it first.`);
 
     if (action === 'set') {
-      const name = await userVariables.setUserVariable(user.id, nameArgument, valueParts.join(' '));
+      const name = await variables.setVariable(user.id, nameArgument, valueParts.join(' '));
       console.log(`Variable ${name} saved for ${username}. Use it in command requests as {${name}}.`);
     } else if (action === 'remove') {
-      const removed = await userVariables.removeUserVariable(user.id, nameArgument);
+      const removed = await variables.removeVariable(user.id, nameArgument);
       console.log(removed ? `Variable removed for ${username}.` : `${username} has no such variable.`);
     } else {
-      const names = await userVariables.getUserVariableNames(user.id);
+      const names = await variables.listVariableNames(user.id);
       console.log(names.length ? names.join('\n') : `${username} has no variables.`);
     }
   } finally {

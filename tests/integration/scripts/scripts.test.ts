@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, OWNER_ID, query, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
+import { bootApp, OWNER_ID, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
 
 const originalArgv = process.argv;
@@ -108,14 +108,10 @@ describe('variables script', () => {
 
 describe('export and import scripts', () => {
   const seed = async () => {
-    const commands = getBootedRepos().chatCommands;
-    const events = getBootedRepos().chatEvents;
-    const timers = getBootedRepos().chatTimers;
-    const lists = getBootedRepos().chatLists;
-    await commands.addChatCommand(OWNER_USER_ID, ['hola', 'hi'], { response: 'Hola!' }, 'saluda');
-    await events.addChatEvent(OWNER_USER_ID, 'eventsub', 'onsub', 'Gracias!');
-    await timers.addChatTimer(OWNER_USER_ID, 'redes', 15, 'Seguime');
-    await lists.saveChatList(OWNER_USER_ID, 'cola', { initialItem: { key: 'a', value: 'A' } });
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola', 'hi'], { response: 'Hola!' }, 'saluda');
+    await getBootedServices().events.addEvent(OWNER_USER_ID, 'eventsub', 'onsub', 'Gracias!');
+    await getBootedServices().timers.addTimer(OWNER_USER_ID, 'redes', 15, 'Seguime');
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'cola', { initialItem: { key: 'a', value: 'A' } });
   };
 
   it('exports a user to the given file, relative to where yarn was run', async () => {
@@ -160,9 +156,8 @@ describe('export and import scripts', () => {
     await seed();
     await runScript('exportData', ['streamer', 'backup.json']);
     await reboot();
-    const commands = getBootedRepos().chatCommands;
-    await commands.addChatCommand(OWNER_USER_ID, ['hola'], { response: 'Otro saludo' }, '');
-    await commands.addChatCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola'], { response: 'Otro saludo' }, '');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
     log.mockClear();
 
     const result = await runScript('importData', ['streamer', 'backup.json']);
@@ -177,7 +172,7 @@ describe('export and import scripts', () => {
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'extra' }, { alias: 'hola' }]);
 
     await reboot();
-    await getBootedRepos().chatCommands.addChatCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
     log.mockClear();
     const forced = await runScript('importData', ['--force', 'streamer', path.join(temporaryDirectory, 'backup.json')]);
     expect(forced.output[0]).toBe('Forced import for streamer finished:');
@@ -360,8 +355,7 @@ describe('overlay:url script', () => {
 
 describe('backup script', () => {
   it('writes a full copy of the database to the given file, relative to where yarn was run', async () => {
-    const commands = getBootedRepos().chatCommands;
-    await commands.addChatCommand(OWNER_USER_ID, ['hola'], { response: 'Hola!' }, 'saluda');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola'], { response: 'Hola!' }, 'saluda');
     const result = await runScript('backupDatabase', ['copy.db']);
     const file = path.join(temporaryDirectory, 'copy.db');
     expect(result).toMatchObject({ exitCode: undefined, closed: true, output: [`Database backed up to ${file}.`] });

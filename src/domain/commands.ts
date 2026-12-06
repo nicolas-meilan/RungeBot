@@ -22,6 +22,9 @@ export type ChatCommand = {
   isSubcommand: boolean;
 };
 
+/** A command ready to store: aliases normalized and the definition validated (CommandService does it). */
+export type NewChatCommand = Omit<ChatCommand, 'id' | 'channelId'>;
+
 export type ChatCommandDefaultValues = {
   result?: string;
   arguments?: Record<string, string | string[]>;

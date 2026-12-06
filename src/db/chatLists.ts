@@ -3,6 +3,7 @@ import {
   CHAT_LIST_TIMESTAMP_FIELD, ChatListExpirationChange, ChatListItem, ExpiredChatListItem,
 } from '../domain/lists';
 import type { ChatListRepository } from '../domain/ports';
+import { normalizeChatListItem } from '../useCases/lists';
 import { ADMIN_COMMANDS } from '../configuration/builtinCommands';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
@@ -16,34 +17,6 @@ const withTimestamp = ({ data_json, created_at }: ItemRow): ChatListItem => ({
   ...(JSON.parse(data_json) as ChatListItem),
   [CHAT_LIST_TIMESTAMP_FIELD]: created_at,
 });
-
-export const normalizeChatListName = (value: string): string => value.trim().replace(/\s+/g, '_');
-
-export const normalizeChatListItem = (value: unknown): ChatListItem => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new ChatCommandError('Each list item must be a JSON object.');
-  }
-  const entries = Object.entries(value).map(([key, child]) => [key.trim().replace(/\s+/g, '_'), child] as const);
-  if (entries.some(([key]) => !key) || new Set(entries.map(([key]) => key)).size !== entries.length) {
-    throw new ChatCommandError('Item properties cannot be empty or repeat each other once spaces are normalized.');
-  }
-  if (entries.some(([key]) => ['__proto__', 'prototype', 'constructor'].includes(key))) {
-    throw new ChatCommandError('The item has a reserved property.');
-  }
-  if (entries.some(([key]) => key === CHAT_LIST_TIMESTAMP_FIELD)) {
-    throw new ChatCommandError(`"${CHAT_LIST_TIMESTAMP_FIELD}" is a reserved property: the bot sets it to the time the item was added.`);
-  }
-  const normalized = Object.fromEntries(entries);
-  if (!Object.prototype.hasOwnProperty.call(normalized, 'key') || !Object.prototype.hasOwnProperty.call(normalized, 'value')) {
-    throw new ChatCommandError('Each item needs the "key" and "value" properties.');
-  }
-  if ([normalized.key, normalized.value].some((field) => (
-    field === null || (typeof field !== 'string' && typeof field !== 'number' && typeof field !== 'boolean')
-  ))) {
-    throw new ChatCommandError('The "key" and "value" properties must be single values.');
-  }
-  return normalized;
-};
 
 export const createChatListRepository = (db: Database): ChatListRepository => {
   const { kysely } = db;
@@ -76,13 +49,9 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
 
   const saveChatList = async (
     channelId: number,
-    rawName: string,
-    { initialItem: rawInitialItem, expiration }: { initialItem?: unknown; expiration?: ChatListExpirationChange } = {},
+    name: string,
+    { initialItem, expiration }: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange } = {},
   ): Promise<boolean> => {
-    const name = normalizeChatListName(rawName);
-    if (!name || name.length > 100) throw new ChatCommandError('The list name must have between 1 and 100 characters.');
-    if (['__proto__', 'prototype', 'constructor'].includes(name)) throw new ChatCommandError('That list name is reserved.');
-    const initialItem = rawInitialItem === undefined ? undefined : normalizeChatListItem(rawInitialItem);
     const userId = await getUserId(channelId);
     return db.transaction(async (trx) => {
       const existing = await findList(trx, userId, name);
@@ -124,9 +93,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     });
   };
 
-  const addUniqueChatListItem = async (channelId: number, rawName: string, rawItem: unknown): Promise<number | false> => {
-    const name = normalizeChatListName(rawName);
-    const item = normalizeChatListItem(rawItem);
+  const addUniqueChatListItem = async (channelId: number, name: string, item: ChatListItem): Promise<number | false> => {
     const userId = await getUserId(channelId);
     return db.transaction(async (trx) => {
       const list = await findList(trx, userId, name);
@@ -141,10 +108,10 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
   };
 
   /** The list of a channel by name, or an error when it does not exist. */
-  const requireList = async (channelId: number, rawName: string): Promise<ListRow> => {
+  const requireList = async (channelId: number, name: string): Promise<ListRow> => {
     const userId = await getUserId(channelId);
-    const list = await findList(kysely, userId, normalizeChatListName(rawName));
-    if (!list) throw new ChatCommandError(`The list "${normalizeChatListName(rawName)}" does not exist.`);
+    const list = await findList(kysely, userId, name);
+    if (!list) throw new ChatCommandError(`The list "${name}" does not exist.`);
     return list;
   };
 
@@ -152,42 +119,42 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     (await getItems(kysely, listId)).find((row) => String(JSON.parse(row.data_json).key) === rawKey)
   );
 
-  const removeChatListItem = async (channelId: number, rawName: string, rawKey: string): Promise<boolean> => {
-    const list = await requireList(channelId, rawName);
+  const removeChatListItem = async (channelId: number, name: string, rawKey: string): Promise<boolean> => {
+    const list = await requireList(channelId, name);
     const found = await findItemByKey(list.id, rawKey);
     if (!found) return false;
     await kysely.deleteFrom('chat_list_item').where('id', '=', found.id).execute();
     return true;
   };
 
-  const removeChatList = async (channelId: number, rawName: string): Promise<boolean> => {
+  const removeChatList = async (channelId: number, name: string): Promise<boolean> => {
     const userId = await getUserId(channelId);
     const { numDeletedRows } = await kysely.deleteFrom('chat_list')
       .where('user_id', '=', userId)
-      .where('name', '=', normalizeChatListName(rawName))
+      .where('name', '=', name)
       .executeTakeFirst();
     return numDeletedRows > 0;
   };
 
-  const cleanChatList = async (channelId: number, rawName: string): Promise<number> => {
-    const list = await requireList(channelId, rawName);
+  const cleanChatList = async (channelId: number, name: string): Promise<number> => {
+    const list = await requireList(channelId, name);
     const { numDeletedRows } = await kysely.deleteFrom('chat_list_item').where('list_id', '=', list.id).executeTakeFirst();
     return Number(numDeletedRows);
   };
 
-  const setChatListAvailability = async (channelId: number, rawName: string, isAvailable: boolean): Promise<boolean> => {
+  const setChatListAvailability = async (channelId: number, name: string, isAvailable: boolean): Promise<boolean> => {
     const userId = await getUserId(channelId);
     const { numUpdatedRows } = await kysely.updateTable('chat_list')
       .set({ is_available: Number(isAvailable) })
       .where('user_id', '=', userId)
-      .where('name', '=', normalizeChatListName(rawName))
+      .where('name', '=', name)
       .executeTakeFirst();
     return numUpdatedRows > 0;
   };
 
-  const getChatListAvailability = async (channelId: number, rawName: string): Promise<boolean | undefined> => {
+  const getChatListAvailability = async (channelId: number, name: string): Promise<boolean | undefined> => {
     const userId = await getUserId(channelId);
-    const list = await findList(kysely, userId, normalizeChatListName(rawName));
+    const list = await findList(kysely, userId, name);
     return list ? Boolean(list.is_available) : undefined;
   };
 
@@ -213,18 +180,15 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
    */
   const updateChatListItem = async (
     channelId: number,
-    rawName: string,
+    name: string,
     rawKey: string,
-    rawChanges: unknown,
+    changes: ChatListItem,
   ): Promise<boolean> => {
-    if (!rawChanges || typeof rawChanges !== 'object' || Array.isArray(rawChanges)) {
-      throw new ChatCommandError('The item changes must be a JSON object.');
-    }
-    const list = await requireList(channelId, rawName);
+    const list = await requireList(channelId, name);
     const found = await findItemByKey(list.id, rawKey);
     if (!found) return false;
     const current = JSON.parse(found.data_json) as ChatListItem;
-    const item = normalizeChatListItem({ ...current, ...rawChanges });
+    const item = normalizeChatListItem({ ...current, ...changes });
     if (String(item.key) !== String(current.key)) {
       throw new ChatCommandError('The "key" property of an item cannot be changed.');
     }

@@ -1,30 +1,22 @@
 import { decrypt, encrypt } from '../utils/encryption';
-import {
-  normalizeUserVariableName,
-  normalizeUserVariableValue,
-} from '../configuration/chatCommandVariables';
 import type { Database } from './database';
 import type { UserVariableRepository } from '../domain/ports';
 
 export const createUserVariableRepository = (db: Database): UserVariableRepository => {
   const { kysely } = db;
 
-  /** Creates or replaces a user variable and returns its stored name. */
-  const setUserVariable = async (channelId: number, rawName: string, rawValue: string): Promise<string> => {
-    const name = normalizeUserVariableName(rawName);
-    const value = normalizeUserVariableValue(rawValue);
+  const setUserVariable = async (channelId: number, name: string, value: string): Promise<void> => {
     await kysely.insertInto('user_variable')
       .values({ user_id: channelId, name, value: encrypt(value) })
       .onConflict((conflict) => conflict.columns(['user_id', 'name']).doUpdateSet((eb) => ({ value: eb.ref('excluded.value') })))
       .execute();
-    return name;
   };
 
   /** Removes a user variable; returns false when it did not exist. */
-  const removeUserVariable = async (channelId: number, rawName: string): Promise<boolean> => {
+  const removeUserVariable = async (channelId: number, name: string): Promise<boolean> => {
     const { numDeletedRows } = await kysely.deleteFrom('user_variable')
       .where('user_id', '=', channelId)
-      .where('name', '=', normalizeUserVariableName(rawName))
+      .where('name', '=', name)
       .executeTakeFirst();
     return numDeletedRows > 0;
   };

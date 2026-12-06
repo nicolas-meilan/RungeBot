@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootSchemaOnly, execute, query, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
+import { bootSchemaOnly, execute, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -190,11 +190,11 @@ describe('user variables', () => {
     const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
 
-    await expect(variables.setUserVariable(user.id, 'weather key', '  abc123  ')).resolves.toBe('WEATHER_KEY');
-    await variables.setUserVariable(user.id, 'ANOTHER', 'zzz');
-    await variables.setUserVariable(user.id, 'weather_key', 'replaced');
+    await expect(getBootedServices().variables.setVariable(user.id, 'weather key', '  abc123  ')).resolves.toBe('WEATHER_KEY');
+    await getBootedServices().variables.setVariable(user.id, 'ANOTHER', 'zzz');
+    await getBootedServices().variables.setVariable(user.id, 'weather_key', 'replaced');
 
-    await expect(variables.getUserVariableNames(user.id)).resolves.toEqual(['ANOTHER', 'WEATHER_KEY']);
+    await expect(getBootedServices().variables.listVariableNames(user.id)).resolves.toEqual(['ANOTHER', 'WEATHER_KEY']);
     await expect(variables.getUserVariableValue(OWNER_USER_ID, 'WEATHER_KEY')).resolves.toBe('replaced');
     await expect(variables.getUserVariableValue(OWNER_USER_ID, 'MISSING')).resolves.toBeUndefined();
     await expect(variables.getUserVariableValue(9999, 'WEATHER_KEY')).resolves.toBeUndefined();
@@ -203,20 +203,18 @@ describe('user variables', () => {
 
   it('removes variables and reports whether they existed', async () => {
     const users = getBootedRepos().users;
-    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
-    await variables.setUserVariable(user.id, 'KEY', 'v');
+    await getBootedServices().variables.setVariable(user.id, 'KEY', 'v');
 
-    await expect(variables.removeUserVariable(user.id, 'key')).resolves.toBe(true);
-    await expect(variables.removeUserVariable(user.id, 'key')).resolves.toBe(false);
+    await expect(getBootedServices().variables.removeVariable(user.id, 'key')).resolves.toBe(true);
+    await expect(getBootedServices().variables.removeVariable(user.id, 'key')).resolves.toBe(false);
   });
 
   it('validates names and values', async () => {
     const users = getBootedRepos().users;
-    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
-    await expect(variables.setUserVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
-    await expect(variables.setUserVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
-    await expect(variables.setUserVariable(user.id, 'OK', '   ')).rejects.toThrow('Variable values must contain');
+    await expect(getBootedServices().variables.setVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
+    await expect(getBootedServices().variables.setVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
+    await expect(getBootedServices().variables.setVariable(user.id, 'OK', '   ')).rejects.toThrow('Variable values must contain');
   });
 });

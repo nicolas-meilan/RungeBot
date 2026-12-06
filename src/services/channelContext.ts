@@ -4,6 +4,7 @@ import {
 import type { Repositories } from '../domain/ports';
 import { getAccountTokens } from './twitch/auth';
 import { createAxiosHttpClient } from './httpClient';
+import { createServices } from '../useCases';
 
 /** Timers of a channel without a running runtime: nothing to reschedule, the runtime loads them when it starts. */
 export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefined };
@@ -31,6 +32,7 @@ export const loadReadyChannelContexts = async (
 ): Promise<ChannelContext[]> => {
   const accessTokens = createAccessTokens(repos);
   const http = createAxiosHttpClient();
+  const services = createServices(repos);
   return (await repos.channels.getReadyChannels()).map(({ broadcaster, bot }) => ({
     id: broadcaster.id,
     name: broadcaster.twitchUsername,
@@ -38,6 +40,7 @@ export const loadReadyChannelContexts = async (
     bot: toAccount(bot),
     stream: { isOnline: false },
     repos,
+    services,
     accessTokens,
     http,
     timers: IDLE_CHANNEL_TIMERS,

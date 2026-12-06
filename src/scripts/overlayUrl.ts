@@ -1,6 +1,7 @@
 import { openDatabase } from '../db';
 import { migrateDatabase } from '../db/migrate';
 import { createRepositories } from '../db/repositories';
+import { createServices } from '../useCases';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
 import { getAppConfig } from '../config/appConfig';
 import { getOverlayPageUrl } from '../services/obsViewsServer';
@@ -23,8 +24,8 @@ const overlayUrl = async () => {
   const db = await openDatabase();
   try {
     await migrateDatabase(db);
-    const { users, channels } = createRepositories(db);
-    const user = await users.getUserByUsername(username);
+    const { channels } = createServices(createRepositories(db));
+    const user = await channels.findAccount(username);
     const currentToken = user && await channels.getOverlayToken(user.id);
     if (!user || !currentToken) throw new Error(`${username} has no channel: add it with yarn channel:add.`);
     const token = regenerate ? await channels.regenerateOverlayToken(user.id) : currentToken;

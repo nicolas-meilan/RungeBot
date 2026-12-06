@@ -1,5 +1,6 @@
 import type { HttpClient } from './http';
 import type { Repositories } from './ports';
+import type { Services } from '../useCases';
 
 /** A Twitch account as the core sees it: the broadcaster of a channel or the bot that chats in it. */
 export interface TwitchAccount {
@@ -79,8 +80,10 @@ export interface ChannelContext {
   broadcaster: TwitchAccount;
   bot: TwitchAccount;
   stream: StreamState;
-  /** The storage ports (src/domain/ports.ts), shared by every channel of the process. */
+  /** The storage ports (src/domain/ports.ts), shared by every channel of the process. Reads only: changes go through `services`. */
   repos: Repositories;
+  /** The use cases (src/useCases) over `repos`: every change to the channel data goes through them. */
+  services: Services;
   /** Access tokens of `broadcaster` and `bot`, for request variables. */
   accessTokens: AccessTokens;
   /** Sends the requests of commands (url=(...)). */
