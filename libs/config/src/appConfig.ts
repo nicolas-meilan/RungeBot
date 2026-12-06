@@ -7,6 +7,9 @@ const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_PORT = 6789;
 
+/** Path of the server route that receives the Twitch login redirect. */
+export const LOGIN_CALLBACK_PATH = '/auth/twitch/callback';
+
 /** What one process runs: everything, only the HTTP API (with the overlay), or only the bot. */
 export const SERVER_MODES = ['all', 'api', 'bot'] as const;
 export type ServerMode = typeof SERVER_MODES[number];
@@ -19,7 +22,6 @@ const blankToUndefined = (value: unknown) => (
 const requiredText = z.preprocess(blankToUndefined, z.string({ error: 'is required' }).trim());
 const optionalText = z.preprocess(blankToUndefined, z.string().trim().default(''));
 const port = z.coerce.number({ error: 'must be a port number' }).int().min(0).max(65_535);
-const requiredPort = z.preprocess(blankToUndefined, z.any().refine((value) => value !== undefined, 'is required').pipe(port));
 const positiveInteger = (defaultValue: number) => z.preprocess(
   blankToUndefined,
   z.coerce.number({ error: 'must be a number' }).int().positive().default(defaultValue),
@@ -35,8 +37,7 @@ const envSchema = z.object({
   ),
   CLIENT_ID: requiredText,
   CLIENT_SECRET: requiredText,
-  LOGIN_REDIRECT_URI: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
-  LOGIN_PORT: requiredPort,
+  LOGIN_REDIRECT_URI: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   PORT: z.preprocess(blankToUndefined, port.default(DEFAULT_PORT)),
   SERVER_MODE: z.preprocess(
     blankToUndefined,
@@ -61,9 +62,11 @@ export type AppConfig = {
   twitch: {
     clientId: string;
     clientSecret: string;
+    /**
+     * Where Twitch sends the browser after a login: LOGIN_REDIRECT_URI, or the server's own callback
+     * (http://localhost:<PORT>/auth/twitch/callback). It must be registered in the Twitch app.
+     */
     loginRedirectUri: string;
-    /** Port of the local server that receives the OAuth redirect (the one in LOGIN_REDIRECT_URI). */
-    loginPort: number;
   };
   /** The single HTTP port serves the API, the overlay pages, and the overlay events WebSocket. */
   server: {
@@ -105,8 +108,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
     twitch: {
       clientId: values.CLIENT_ID,
       clientSecret: values.CLIENT_SECRET,
-      loginRedirectUri: values.LOGIN_REDIRECT_URI,
-      loginPort: values.LOGIN_PORT,
+      loginRedirectUri: values.LOGIN_REDIRECT_URI ?? `http://localhost:${values.PORT}${LOGIN_CALLBACK_PATH}`,
     },
     server: {
       port: values.PORT,

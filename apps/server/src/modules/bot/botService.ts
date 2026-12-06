@@ -1,18 +1,24 @@
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
 import logger from '@twitch-bot/core/utils/logger';
+import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
-import { REPOSITORIES } from '../tokens';
+import { ACCOUNT_TOKENS, REPOSITORIES } from '../tokens';
+import type { BotControl } from './botControl';
 
-/** Owns the BotSupervisor: loads the ready channels when the app starts and stops them on shutdown. */
+/**
+ * Owns the BotSupervisor: loads the ready channels when the app starts (there may be none), starts
+ * the ones that become ready later, and stops them on shutdown.
+ */
 @Injectable()
-export class BotService implements OnApplicationBootstrap, BeforeApplicationShutdown {
+export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
   private supervisor: BotSupervisor | undefined;
 
   constructor(
     @Inject(REPOSITORIES) private readonly repos: Repositories,
     @Inject(BotEventsServer) private readonly botEvents: BotEventsServer,
+    @Inject(ACCOUNT_TOKENS) private readonly tokens: AccountTokenStore,
   ) {}
 
   /** Logins of the channels the bot runs. */
@@ -20,14 +26,18 @@ export class BotService implements OnApplicationBootstrap, BeforeApplicationShut
     return this.supervisor?.channelNames ?? [];
   }
 
-  /** Rejects when no channel is ready. The channels connect in the background. */
+  /** The channels connect in the background. */
   async onApplicationBootstrap(): Promise<void> {
-    const supervisor = await BotSupervisor.load(this.repos, this.botEvents);
+    const supervisor = await BotSupervisor.load(this.repos, { overlays: this.botEvents, tokens: this.tokens });
     this.supervisor = supervisor;
     supervisor.start().catch((error: unknown) => {
       logger.error('Bot startup failed:', error);
       process.exitCode = 1;
     });
+  }
+
+  async startChannel(channelId: number): Promise<void> {
+    await this.supervisor?.startChannel(channelId);
   }
 
   async beforeApplicationShutdown(): Promise<void> {

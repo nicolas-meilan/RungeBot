@@ -5,7 +5,7 @@ import { createRepositories } from '@twitch-bot/db/repositories';
 import { RunningApplication, startApplication } from './index';
 import logger from '@twitch-bot/core/utils/logger';
 
-const USAGE = 'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>.';
+const USAGE = 'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>, also while it runs.';
 
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
@@ -13,7 +13,7 @@ const start = async (): Promise<void> => {
   if (process.argv.length > 2) throw new Error(USAGE);
 
   // Fails before anything starts when .env is missing a required value or has an invalid one.
-  getAppConfig();
+  const { mode } = getAppConfig().server;
 
   // The connection stays open while the bot runs; it is closed on shutdown or when startup fails.
   const db = await openDatabase();
@@ -28,6 +28,7 @@ const start = async (): Promise<void> => {
     throw error;
   }
   if (application.channels.length) logger.info(`Running channels: ${application.channels.join(', ')}`);
+  else if (mode !== 'api') logger.info('No channel is ready yet. Add one with yarn channel:add <broadcaster> <bot>: it starts without a restart.');
 
   let stopping: Promise<void> | undefined;
   const shutdown = (signal: string): Promise<void> => {

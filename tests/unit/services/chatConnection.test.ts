@@ -22,6 +22,10 @@ vi.mock('tmi.js', async () => {
 
     say = vi.fn(async (channel: string) => [channel]);
 
+    join = vi.fn(async (channel: string) => [channel]);
+
+    part = vi.fn(async (channel: string) => [channel]);
+
     constructor(public options: unknown) {
       super();
       tmi.clients.push(this);
@@ -32,8 +36,7 @@ vi.mock('tmi.js', async () => {
   return { default: { Client }, Client };
 });
 
-const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('@twitch-bot/twitch/auth', () => auth);
+const accessTokens = { get: vi.fn() };
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
 vi.mock('@twitch-bot/core/utils/system', () => system);
 
@@ -48,6 +51,8 @@ type Client = EventEmitter & {
   connect: ReturnType<typeof vi.fn>;
   disconnect: ReturnType<typeof vi.fn>;
   say: ReturnType<typeof vi.fn>;
+  join: ReturnType<typeof vi.fn>;
+  part: ReturnType<typeof vi.fn>;
 };
 const clients = () => tmi.clients as Client[];
 const lastClient = () => clients().at(-1)!;
@@ -61,17 +66,16 @@ beforeEach(async () => {
   vi.resetModules();
   tmi.clients.splice(0);
   tmi.failConnect.value = false;
-  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'bot-token', refresh_token: 'r' });
+  accessTokens.get.mockReset().mockResolvedValue('bot-token');
   system.delay.mockClear();
   onNewMessage.mockReset();
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
   ({ ChatConnection } = await import('@twitch-bot/twitch/chatConnection'));
-  connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, repos);
+  connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, accessTokens);
 });
 
-const repos = {} as import('@twitch-bot/core/domain/ports').Repositories;
 const initialize = () => {
   connection.join('streamer', onNewMessage);
   return connection.connect();
@@ -80,7 +84,7 @@ const initialize = () => {
 describe('ChatConnection', () => {
   it('connects the bot to the broadcaster channel with its token', async () => {
     await initialize();
-    expect(auth.getAccountTokens).toHaveBeenCalledWith(repos, { twitchId: '2002', twitchUsername: 'botty' });
+    expect(accessTokens.get).toHaveBeenCalledWith({ twitchId: '2002', twitchUsername: 'botty' });
     expect(clients()).toHaveLength(1);
     expect(clients()[0].options).toEqual({
       identity: { username: 'botty', password: 'oauth:bot-token' },
@@ -92,7 +96,7 @@ describe('ChatConnection', () => {
   });
 
   it('does not connect without bot tokens', async () => {
-    auth.getAccountTokens.mockResolvedValue(undefined);
+    accessTokens.get.mockResolvedValue(undefined);
     await initialize();
     expect(clients()).toHaveLength(0);
     await expect(connection.chat.say('streamer', 'hola')).resolves.toBeUndefined();
@@ -220,7 +224,7 @@ describe('ChatConnection', () => {
   });
 
   it('retries when the bot tokens cannot be loaded', async () => {
-    auth.getAccountTokens.mockRejectedValueOnce(new Error('db down'));
+    accessTokens.get.mockRejectedValueOnce(new Error('db down'));
     await initialize();
     expect(logger.error).toHaveBeenCalledWith('Chat error');
     expect(clients()).toHaveLength(1);
@@ -241,6 +245,36 @@ describe('ChatConnection', () => {
     expect(other).toHaveBeenCalledOnce();
     expect(other.mock.calls[0][0]).toMatchObject({ channel: 'otro', text: 'chau' });
     expect(logger.warn).toHaveBeenCalledWith('Ignoring a chat message from a channel without a runtime: nadie');
+  });
+
+  it('joins and leaves channels while connected', async () => {
+    await initialize();
+    const [client] = clients();
+    expect(client.join).not.toHaveBeenCalled();
+    const other = vi.fn();
+    connection.join('Otro', other);
+    expect(client.join).toHaveBeenCalledWith('otro');
+    expect(connection.channelCount).toBe(2);
+    client.emit('message', '#otro', {}, 'hola', false);
+    expect(other).toHaveBeenCalledOnce();
+
+    connection.part('streamer');
+    connection.part('nadie');
+    expect(client.part).toHaveBeenCalledExactlyOnceWith('streamer');
+    expect(connection.channelCount).toBe(1);
+    client.emit('message', '#streamer', {}, 'chau', false);
+    expect(onNewMessage).not.toHaveBeenCalled();
+  });
+
+  it('logs a channel it cannot join or leave', async () => {
+    await initialize();
+    const [client] = clients();
+    client.join.mockRejectedValueOnce(new Error('No response from Twitch.'));
+    connection.join('otro', vi.fn());
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Could not join the chat of otro:', new Error('No response from Twitch.')));
+    client.part.mockRejectedValueOnce(new Error('No response from Twitch.'));
+    connection.part('otro');
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Could not leave the chat of otro:', new Error('No response from Twitch.')));
   });
 
   it('disconnects for good when stopped', async () => {

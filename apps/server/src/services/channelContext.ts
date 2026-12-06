@@ -2,7 +2,7 @@ import {
   AccessTokens, ChannelContext, ChannelOverlay, ChannelOverlays, ChannelTimers, TwitchAccount,
 } from '@twitch-bot/core/domain/channel';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { getAccountTokens } from '@twitch-bot/twitch/auth';
+import { AccountTokenStore, createAccountTokenStore } from '@twitch-bot/twitch/auth';
 import { createAxiosHttpClient } from './httpClient';
 import { createServices } from '@twitch-bot/core/useCases/index';
 import { getAppConfig } from '@twitch-bot/config/appConfig';
@@ -15,9 +15,9 @@ export const IDLE_CHANNEL_OVERLAY: ChannelOverlay = { commandExecuted: async () 
 
 const NO_OVERLAYS: ChannelOverlays = { forChannel: () => IDLE_CHANNEL_OVERLAY };
 
-/** Access tokens read from the database and refreshed with Twitch when needed. */
-export const createAccessTokens = (repos: Repositories): AccessTokens => ({
-  get: async (account) => (await getAccountTokens(repos, account))?.access_token,
+/** Access tokens from the process' token store, refreshed with Twitch when needed. */
+export const createAccessTokens = (tokens: AccountTokenStore): AccessTokens => ({
+  get: async (account) => (await tokens.get(account))?.access_token,
 });
 
 const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount => ({ twitchId, twitchUsername });
@@ -25,13 +25,14 @@ const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount =
 /**
  * Builds the context of every channel the bot can run (a bot assigned, and tokens stored for the
  * broadcaster and the bot), from the database. Each context has its own stream state, offline until
- * it is checked, and the overlay that overlays gives it.
+ * it is checked, and the overlay that overlays gives it. Every context reads tokens through `tokens`.
  */
 export const loadReadyChannelContexts = async (
   repos: Repositories,
   overlays: ChannelOverlays = NO_OVERLAYS,
+  tokens: AccountTokenStore = createAccountTokenStore(repos),
 ): Promise<ChannelContext[]> => {
-  const accessTokens = createAccessTokens(repos);
+  const accessTokens = createAccessTokens(tokens);
   const http = createAxiosHttpClient();
   const services = createServices(repos);
   const twitchClientId = getAppConfig().twitch.clientId;

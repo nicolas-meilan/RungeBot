@@ -84,7 +84,7 @@ yarn channel:add <your_channel> <your_bot>
 yarn start
 ```
 
-`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, and `<your_bot>` the account the bot chats with (it may be `<your_channel>` itself). Both may include an optional `@`. `yarn channel:add` opens a browser to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` starts every channel that was added.
+`<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, and `<your_bot>` the account the bot chats with (it may be `<your_channel>` itself). Both may include an optional `@`. `yarn channel:add` opens a browser to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` starts every channel that was added. With the bot already running, `yarn channel:add` logs in through it and the channel starts without a restart.
 
 Then type `!commands` in the channel's chat to check that the bot answers.
 
@@ -93,7 +93,7 @@ Then type `!commands` in the channel's chat to check that the bot answers.
 ### Twitch application
 
 1. Create an application in the [Twitch developer console](https://dev.twitch.tv/console/apps).
-2. Add an **OAuth Redirect URL**, for example `http://localhost:3339/callback`. It must be exactly the value you put in `LOGIN_REDIRECT_URI`, and its port must match `LOGIN_PORT`.
+2. Add the **OAuth Redirect URL** `http://localhost:6789/auth/twitch/callback` (with your `PORT` instead of `6789` if you change it). If you set `LOGIN_REDIRECT_URI`, register that value instead.
 3. Copy the **Client ID** and generate a **Client Secret**.
 4. Create (or choose) the Twitch account the bot will chat with. You do not configure its username or ID: the bot reads them from its login token and stores them in the database.
 
@@ -111,12 +111,11 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | --- | --- | --- |
 | `CLIENT_ID` | Yes | Client ID of your Twitch application. |
 | `CLIENT_SECRET` | Yes | Client secret of your Twitch application. |
-| `LOGIN_REDIRECT_URI` | Yes | OAuth redirect URL registered in the Twitch application, e.g. `http://localhost:3339/callback`. |
-| `LOGIN_PORT` | Yes | Port of the local server that receives the OAuth redirect, e.g. `3339`. |
+| `LOGIN_REDIRECT_URI` | No | OAuth redirect URL registered in the Twitch application. Default: the server's own callback, `http://localhost:<PORT>/auth/twitch/callback`. A different URL must send the browser on to that callback with the same `code` and `state`. |
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
-| `PORT` | No | The only HTTP port of the server: the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
+| `PORT` | No | The only HTTP port of the server: the Twitch logins, the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 
 `.env` is always read from the project folder, so the bot and the scripts work from any directory.
@@ -150,16 +149,18 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 - The **broadcaster account**, which updates the channel, reads followers, subs, bits, and channel-point redemptions, and manages VIPs.
 - The **bot account**, which reads and writes in the chat, creates clips, and moderates. It is assigned to the broadcaster's channel. It may be the broadcaster's own account, and one bot account may serve several channels.
 
-For each account it opens (or prints) a Twitch login URL. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
+For each account it opens (or prints) a Twitch login URL. Twitch sends the browser back to `http://localhost:<PORT>/auth/twitch/callback`: if the bot is running, it receives the login itself (and starts the channel as soon as both accounts are logged in); otherwise `yarn channel:add` listens on `PORT` only while it waits. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
+
+A browser on the same machine can also add a channel while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes only answer requests from this machine.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
 `yarn start` takes no arguments. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the overlay pages, the overlay events, and `/health`.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the Twitch logins, the overlay pages, the overlay events, and `/health`.
 
-If no channel is ready, or `PORT` is taken, the bot stops (if no channel is ready, it asks you to add one). Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
+Without ready channels it starts anyway and says how to add one: a channel added while it runs starts without a restart. If `PORT` is taken, the bot stops. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
 When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
@@ -170,7 +171,7 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | Script | Purpose |
 | --- | --- |
 | `yarn start` | Build and start every ready channel. |
-| `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. |
+| `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. With the bot running, the channel starts right away. |
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
@@ -957,12 +958,12 @@ libs/                           Libraries (Yarn workspaces, imported as @twitch-
   core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
   config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
-  twitch/src/                   Twitch auth, chat connection, EventSub, stream status
+  twitch/src/                   Twitch tokens (auth.ts), logins (loginFlow.ts, loginPages.ts), chat connection, EventSub, stream status
 apps/                           Programs that wire the libraries together
   server/src/
     start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
     index.ts                    startApplication(): command runtime, then the Nest app of SERVER_MODE, listening on PORT
-    modules/                    Nest modules: BotModule (the bot supervisor), ApiModule (/health, the overlay pages, the overlay events WebSocket), and the shared providers
+    modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store)
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
     services/                   Channel contexts from the database, the HTTP client for command requests, and the WebSocket that sends each channel's events to its overlays
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)

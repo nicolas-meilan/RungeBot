@@ -2,7 +2,6 @@ import WebSocket from 'ws';
 import axios from 'axios';
 
 import logger from '@twitch-bot/core/utils/logger';
-import { getAccountTokens } from './auth';
 import { BASE_URL } from '@twitch-bot/core/configuration/constants';
 import executeTwitchEvent from '@twitch-bot/core/actions/eventActions';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@twitch-bot/core/configuration/chatEvents';
@@ -185,10 +184,10 @@ export class EventSubConnection {
   private async connect(): Promise<void> {
     const { channel } = this;
     try {
-      const token = await getAccountTokens(channel.repos, channel.broadcaster);
-      if (!token || this.stopped) return;
+      const accessToken = await channel.accessTokens.get(channel.broadcaster);
+      if (!accessToken || this.stopped) return;
 
-      await deleteExistingSubscriptions(token.access_token, channel.broadcaster.twitchId);
+      await deleteExistingSubscriptions(accessToken, channel.broadcaster.twitchId);
       if (this.stopped) return;
       const ws = new WebSocket(WEB_SOCKET_URL);
       this.socket = ws;
@@ -208,7 +207,7 @@ export class EventSubConnection {
             const sessionId = data.payload.session.id;
             logger.info('Session ID received:', sessionId);
 
-            await registerEventSubSubscriptions(token.access_token, sessionId, channel.broadcaster.twitchId);
+            await registerEventSubSubscriptions(accessToken, sessionId, channel.broadcaster.twitchId);
           }
 
           if (data.metadata?.message_type !== 'notification') return;

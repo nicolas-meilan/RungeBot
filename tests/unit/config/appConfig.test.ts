@@ -6,8 +6,6 @@ import { TEST_ENV } from '../../setup/env';
 const REQUIRED_ENV = {
   CLIENT_ID: 'client',
   CLIENT_SECRET: 'secret',
-  LOGIN_REDIRECT_URI: 'http://localhost:3000/callback',
-  LOGIN_PORT: '3000',
   ENCRYPTION_KEY: 'k'.repeat(32),
 };
 
@@ -30,8 +28,7 @@ describe('parseAppConfig', () => {
       twitch: {
         clientId: 'test-client-id',
         clientSecret: 'test-client-secret',
-        loginRedirectUri: 'http://localhost/callback',
-        loginPort: 3339,
+        loginRedirectUri: 'http://localhost:7788/auth/twitch/callback',
       },
       server: {
         port: 7788,
@@ -48,8 +45,9 @@ describe('parseAppConfig', () => {
     });
   });
 
-  it('only needs the Twitch app, its login port, and the encryption key, and uses defaults for the rest', () => {
+  it('only needs the Twitch app and the encryption key, and uses defaults for the rest', () => {
     const config = parseAppConfig(REQUIRED_ENV);
+    expect(config.twitch.loginRedirectUri).toBe('http://localhost:6789/auth/twitch/callback');
     expect(config.environment).toBe('');
     expect(config.dataDir).toBe('');
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
@@ -60,16 +58,20 @@ describe('parseAppConfig', () => {
   it('converts ports, numbers, and booleans', () => {
     const config = parseAppConfig({
       ...REQUIRED_ENV,
-      LOGIN_PORT: '3001',
       PORT: ' 8080 ',
       SERVER_MODE: 'api',
       AI_TIMEOUT_MS: '120000',
       AI_LOG_TOKEN_USAGE: 'true',
     });
-    expect(config.twitch.loginPort).toBe(3001);
+    expect(config.twitch.loginRedirectUri).toBe('http://localhost:8080/auth/twitch/callback');
     expect(config.server).toEqual({ port: 8080, mode: 'api' });
     expect(config.ai.timeoutMs).toBe(120_000);
     expect(config.ai.logTokenUsage).toBe(true);
+  });
+
+  it('keeps a LOGIN_REDIRECT_URI that is set', () => {
+    const config = parseAppConfig({ ...REQUIRED_ENV, LOGIN_REDIRECT_URI: 'https://example.com/redirect', PORT: '8080' });
+    expect(config.twitch.loginRedirectUri).toBe('https://example.com/redirect');
   });
 
   it('treats blank values as missing', () => {
@@ -82,9 +84,6 @@ describe('parseAppConfig', () => {
     [{ ENCRYPTION_KEY: 'k'.repeat(31) }, 'ENCRYPTION_KEY must have at least 32 characters'],
     [{ CLIENT_SECRET: undefined }, 'CLIENT_SECRET is required'],
     [{ LOGIN_REDIRECT_URI: 'not a url' }, 'LOGIN_REDIRECT_URI must be a URL'],
-    [{ LOGIN_PORT: undefined }, 'LOGIN_PORT is required'],
-    [{ LOGIN_PORT: '' }, 'LOGIN_PORT is required'],
-    [{ LOGIN_PORT: 'abc' }, 'LOGIN_PORT must be a port number'],
     [{ PORT: '70000' }, 'PORT must be a port number'],
     [{ SERVER_MODE: 'both' }, 'SERVER_MODE must be one of all, api, bot'],
     [{ AI_TIMEOUT_MS: 'soon' }, 'AI_TIMEOUT_MS must be a number'],
@@ -97,7 +96,7 @@ describe('parseAppConfig', () => {
 
   it('lists every invalid variable at once', () => {
     const { message } = parseError({});
-    for (const name of ['ENCRYPTION_KEY', 'CLIENT_ID', 'CLIENT_SECRET', 'LOGIN_REDIRECT_URI', 'LOGIN_PORT']) {
+    for (const name of ['ENCRYPTION_KEY', 'CLIENT_ID', 'CLIENT_SECRET']) {
       expect(message).toContain(`  - ${name} `);
     }
   });
@@ -106,7 +105,7 @@ describe('parseAppConfig', () => {
     const { message } = parseError({
       ...REQUIRED_ENV,
       ENCRYPTION_KEY: 'weak-secret-value',
-      LOGIN_PORT: 'port-secret-value',
+      PORT: 'port-secret-value',
       AI_LOG_TOKEN_USAGE: 'bool-secret-value',
     });
     expect(message).not.toContain('secret-value');

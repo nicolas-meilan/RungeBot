@@ -1,15 +1,14 @@
 import axios from 'axios';
 import logger from '@twitch-bot/core/utils/logger';
 import { BASE_URL } from '@twitch-bot/core/configuration/constants';
-import { getAccountTokens } from './auth';
 import { getAppConfig } from '@twitch-bot/config/appConfig';
 import { ChannelContext } from '@twitch-bot/core/domain/channel';
 
 /** Asks Twitch whether the channel is live and stores the answer in channel.stream. Returns undefined without broadcaster tokens. */
 export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolean | undefined> => {
-  const tokens = await getAccountTokens(channel.repos, channel.broadcaster);
+  const accessToken = await channel.accessTokens.get(channel.broadcaster);
 
-  if (!tokens) return undefined;
+  if (!accessToken) return undefined;
 
   logger.info('Validating stream status...');
 
@@ -19,7 +18,7 @@ export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolea
     }>(`${BASE_URL}/helix/streams?user_id=${encodeURIComponent(channel.broadcaster.twitchId)}`, {
       headers: {
         'Client-ID': getAppConfig().twitch.clientId,
-        'Authorization': `Bearer ${tokens.access_token}`,
+        'Authorization': `Bearer ${accessToken}`,
       },
     });
 

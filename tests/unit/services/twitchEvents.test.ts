@@ -21,8 +21,7 @@ vi.mock('ws', async () => {
   return { default: WebSocket, WebSocket };
 });
 
-const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('@twitch-bot/twitch/auth', () => auth);
+const accessTokens = { get: vi.fn() };
 const executeTwitchEvent = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@twitch-bot/core/actions/eventActions', () => ({ default: executeTwitchEvent }));
 const chatClient = { say: async () => undefined };
@@ -35,7 +34,7 @@ let connection: InstanceType<typeof EventSubConnection>;
 const registered: Record<string, unknown>[] = [];
 const deleted: string[] = [];
 let existingSubscriptions: Record<string, unknown>[] = [];
-const channel = createTestChannel();
+const channel = createTestChannel({ accessTokens });
 
 const socket = (index = -1) => sockets.at(index) as FakeSocket;
 
@@ -56,7 +55,7 @@ beforeEach(async () => {
   deleted.splice(0);
   existingSubscriptions = [];
   executeTwitchEvent.mockClear();
-  auth.getAccountTokens.mockReset().mockResolvedValue({ access_token: 'user-token', refresh_token: 'r' });
+  accessTokens.get.mockReset().mockResolvedValue('user-token');
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
   network.use(
@@ -87,9 +86,9 @@ afterEach(() => {
 
 describe('Twitch EventSub connection', () => {
   it('does nothing without broadcaster tokens', async () => {
-    auth.getAccountTokens.mockResolvedValue(undefined);
+    accessTokens.get.mockResolvedValue(undefined);
     await connection.start();
-    expect(auth.getAccountTokens).toHaveBeenCalledWith(channel.repos, channel.broadcaster);
+    expect(accessTokens.get).toHaveBeenCalledWith(channel.broadcaster);
     expect(sockets).toHaveLength(0);
   });
 
@@ -255,7 +254,7 @@ describe('reconnection', () => {
   });
 
   it('reconnects when the tokens cannot be loaded', async () => {
-    auth.getAccountTokens.mockRejectedValueOnce(new Error('db'));
+    accessTokens.get.mockRejectedValueOnce(new Error('db'));
     await connection.start();
     expect(sockets).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(10_000);

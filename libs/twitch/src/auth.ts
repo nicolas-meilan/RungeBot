@@ -1,23 +1,24 @@
 import axios, { AxiosError } from 'axios';
-import http from 'http';
 import { BASE_AUTH_URL } from '@twitch-bot/core/configuration/constants';
-import { openBrowser } from './browser';
-import type { Tokens, TwitchIdentity, TwitchUser } from '@twitch-bot/core/domain/accounts';
+import type { Tokens, TwitchIdentity } from '@twitch-bot/core/domain/accounts';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
 import type { TwitchAccount } from '@twitch-bot/core/domain/channel';
 import logger from '@twitch-bot/core/utils/logger';
 import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
 
 /** What an account does in some channel. Its token needs the scopes of every role it has. */
 export type AccountRole = 'broadcaster' | 'bot';
 
 type ValidatedToken = TwitchIdentity & { expires_in: number; scopes?: string[] };
-type ValidIdentity = TwitchIdentity & { scopes: string[] };
+
+/** The account an access token belongs to and the scopes it grants. */
+export type ValidIdentity = TwitchIdentity & { scopes: string[] };
+
+/** Stored tokens that Twitch accepts, with the identity they belong to. */
+export type ValidTokens = { tokens: Tokens; identity: ValidIdentity };
 
 const TOKENS_GENERATION_ENDPOINT = '/oauth2/token';
 const TOKEN_VALIDATION_ENDPOINT = '/oauth2/validate';
-const LOCAL_ENVIRONMENT = 'local';
 
 const SCOPES_BY_ROLE: Record<AccountRole, string[]> = {
   bot: ['chat:read', 'chat:edit', 'clips:edit', 'moderator:read:followers', 'moderator:manage:banned_users'],
@@ -29,39 +30,26 @@ export const getScopesForRoles = (roles: Iterable<AccountRole>): string[] => (
   [...new Set([...roles].flatMap((role) => SCOPES_BY_ROLE[role]))].sort()
 );
 
-// force_verify shows Twitch's authorization page even when the browser's account already authorized
-// the app, so the person can see which account is logged in and switch it before authorizing.
-const buildLoginUrl = (scopes: string[]) => {
+/**
+ * Twitch's authorization page for these scopes. `state` comes back in the redirect and ties it to
+ * the login that opened it. force_verify shows the page even when the browser's account already
+ * authorized the app, so the person can see which account is logged in and switch it.
+ */
+export const buildLoginUrl = (scopes: string[], state: string): string => {
   const { clientId, loginRedirectUri } = getAppConfig().twitch;
-  return `${BASE_AUTH_URL}/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(loginRedirectUri)}&response_type=code&scope=${encodeURIComponent(scopes.join(' '))}&force_verify=true`;
-};
-
-const dispatchLogin = (username: string, scopes: string[]) => {
-  logger.info(`Awaiting login for ${username}...`);
-  const { environment } = getAppConfig();
-  if (!environment || environment === LOCAL_ENVIRONMENT) {
-    openBrowser(buildLoginUrl(scopes));
-    return;
-  }
-
-  logger.info(`Please open the following URL in your browser and log in as ${username}:`);
-  logger.info(buildLoginUrl(scopes));
-};
-
-const obtainLoginCodeFromRedirect = () => new Promise<string>((resolve) => {
-  const server = http.createServer(async (req, res) => {
-    const code = new URLSearchParams((req.url || '').split('?')[1]).get('code');
-    if (code) {
-      res.end('<h1>Success, you can close this window.</h1>');
-      logger.info('Login success');
-      server.close();
-      resolve(code);
-    }
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: loginRedirectUri,
+    response_type: 'code',
+    scope: scopes.join(' '),
+    state,
+    force_verify: 'true',
   });
-  server.listen(getAppConfig().twitch.loginPort);
-});
+  return `${BASE_AUTH_URL}/oauth2/authorize?${params.toString()}`;
+};
 
-const fetchTokens = async (code: string, username: string, scopes: string[]): Promise<Tokens> => {
+/** Exchanges the code of a login redirect for the account's tokens. */
+export const fetchTokens = async (code: string, username: string, scopes: string[]): Promise<Tokens> => {
   try {
     logger.info(`Requesting new tokens for ${username}...`);
     const { clientId, clientSecret, loginRedirectUri } = getAppConfig().twitch;
@@ -79,12 +67,12 @@ const fetchTokens = async (code: string, username: string, scopes: string[]): Pr
     return { access_token: response.data.access_token, refresh_token: response.data.refresh_token };
   } catch {
     logger.error(`Error fetching tokens for ${username}.`);
-    throw new Error('Error fetching tokens');
+    throw new Error('Twitch did not return the tokens of the login. Try again.');
   }
 };
 
 /** The account and the scopes of an access token, or undefined when Twitch does not accept it. */
-const validateAccessToken = async (accessToken: string): Promise<ValidIdentity | undefined> => {
+export const validateAccessToken = async (accessToken: string): Promise<ValidIdentity | undefined> => {
   try {
     logger.info('Validating access token...');
     const response = await axios.get<ValidatedToken>(`${BASE_AUTH_URL}${TOKEN_VALIDATION_ENDPOINT}`, {
@@ -113,7 +101,7 @@ const assertTokenAccount = (account: TwitchAccount, identity: TwitchIdentity): v
   }
 };
 
-const missingScopes = (identity: ValidIdentity, scopes: string[]): string[] => (
+export const missingScopes = (identity: ValidIdentity, scopes: string[]): string[] => (
   scopes.filter((scope) => !identity.scopes.includes(scope))
 );
 
@@ -121,10 +109,7 @@ const missingScopes = (identity: ValidIdentity, scopes: string[]): string[] => (
  * Valid stored tokens of an account and their scopes, refreshed when they expired. Undefined when
  * the account has no tokens or its refresh token expired. Never opens a login.
  */
-const loadValidTokens = async (
-  repos: Repositories,
-  account: TwitchAccount,
-): Promise<{ tokens: Tokens; identity: ValidIdentity } | undefined> => {
+const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Promise<ValidTokens | undefined> => {
   const tokens = await repos.tokens.loadAccountTokens(account.twitchId);
   if (!tokens) return undefined;
 
@@ -164,76 +149,34 @@ const loadValidTokens = async (
 
 /**
  * Valid tokens of a stored account (a channel's broadcaster or bot), refreshed when they expired.
- * Used while the bot runs, so it never opens a login: it returns undefined when the account has no
- * tokens or has to log in again.
+ * Never opens a login: it returns undefined when the account has no tokens or has to log in again.
+ * One-off: scripts use it. A running server reads tokens through its AccountTokenStore.
  */
 export const getAccountTokens = async (repos: Repositories, account: TwitchAccount): Promise<Tokens | undefined> => (
   (await loadValidTokens(repos, account))?.tokens
 );
 
-/** The roles an account already has in any channel, plus the one it is being logged in for. */
-const getRequiredRoles = async (repos: Repositories, user: TwitchUser | undefined, role: AccountRole): Promise<AccountRole[]> => {
-  const roles = new Set<AccountRole>([role]);
-  if (user) {
-    const { broadcaster, bot } = await repos.channels.getAccountRoles(user.id);
-    if (broadcaster) roles.add('broadcaster');
-    if (bot) roles.add('bot');
-  }
-  return [...roles];
-};
-
 /**
- * Makes sure a Twitch account has stored tokens with the scopes of every role it has, logging it in
- * when they are missing, expired, or lack a scope. The login must be authorized by that same
- * account; otherwise nothing is stored. Returns the stored account.
+ * The single owner of an account's tokens in a process: concurrent reads of the same account share
+ * one validation and at most one refresh, so the refresh token is never used twice.
  */
-const ensureAccountLogin = async (repos: Repositories, usernameArgument: string, role: AccountRole): Promise<TwitchUser> => {
-  const username = normalizeTwitchUsername(usernameArgument);
-  if (!username) throw new Error(`"${usernameArgument}" is not a valid Twitch username.`);
+export interface AccountTokenStore {
+  /** Valid tokens and their identity, refreshed when they expired; undefined without usable tokens. */
+  load: (account: TwitchAccount) => Promise<ValidTokens | undefined>;
+  get: (account: TwitchAccount) => Promise<Tokens | undefined>;
+}
 
-  const stored = await repos.users.getUserByUsername(username);
-  const scopes = getScopesForRoles(await getRequiredRoles(repos, stored, role));
-  const current = stored && await loadValidTokens(repos, stored);
-  if (stored && current) {
-    const missing = missingScopes(current.identity, scopes);
-    if (!missing.length) {
-      logger.info(`${username} is already logged in.`);
-      return stored;
-    }
-    logger.info(`${username} has to log in again to grant: ${missing.join(', ')}.`);
-  }
-
-  dispatchLogin(username, scopes);
-  const code = await obtainLoginCodeFromRedirect();
-  const tokens = await fetchTokens(code, username, scopes);
-  const identity = await validateAccessToken(tokens.access_token);
-  if (!identity) throw new Error(`The access token for ${username} could not be validated.`);
-  if (identity.login !== username) {
-    throw new Error(`Twitch authorized "${identity.login}", not "${username}". Log in to Twitch as ${username} and try again.`);
-  }
-  if (stored && identity.user_id !== stored.twitchId) {
-    throw new Error(`"${username}" now belongs to another Twitch account than the stored one.`);
-  }
-  const missing = missingScopes(identity, scopes);
-  if (missing.length) throw new Error(`The login of ${username} did not grant: ${missing.join(', ')}.`);
-
-  return repos.tokens.saveAccountTokens(identity, tokens);
-};
-
-/** Logs in a broadcaster when needed and creates their channel. Returns the broadcaster's account. */
-export const ensureBroadcasterLogin = async (repos: Repositories, username: string): Promise<TwitchUser> => {
-  const broadcaster = await ensureAccountLogin(repos, username, 'broadcaster');
-  await repos.channels.ensureChannelSettings(broadcaster.id);
-  return broadcaster;
-};
-
-/**
- * Logs in the bot of a broadcaster's channel when needed and assigns it to the channel. A bot that
- * already has tokens with every scope it needs is only assigned. The bot may be the broadcaster's
- * own account: its token then carries the scopes of both roles.
- */
-export const ensureBotLogin = async (repos: Repositories, broadcaster: TwitchUser, botUsername: string): Promise<TwitchUser> => {
-  const bot = await ensureAccountLogin(repos, botUsername, 'bot');
-  await repos.channels.assignBotToChannel(broadcaster.id, await repos.channels.ensureBot(bot.id));
-  return bot;
+export const createAccountTokenStore = (repos: Repositories): AccountTokenStore => {
+  const inFlight = new Map<string, Promise<ValidTokens | undefined>>();
+  const load = (account: TwitchAccount): Promise<ValidTokens | undefined> => {
+    const running = inFlight.get(account.twitchId);
+    if (running) return running;
+    const loading = loadValidTokens(repos, account).finally(() => inFlight.delete(account.twitchId));
+    inFlight.set(account.twitchId, loading);
+    return loading;
+  };
+  return {
+    load,
+    get: async (account) => (await load(account))?.tokens,
+  };
 };

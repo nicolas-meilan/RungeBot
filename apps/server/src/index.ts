@@ -31,7 +31,8 @@ const listen = async (app: INestApplication, port: number): Promise<string> => {
 /**
  * Starts the server in SERVER_MODE (`all` by default): the command runtime, then the Nest app with
  * the bot (every ready channel) and the HTTP server on PORT. start.ts calls it after migrating the
- * database. Rejects, with everything already stopped, when no channel is ready or the port is taken.
+ * database. It starts without ready channels too. Rejects, with everything already stopped, when the
+ * port is taken.
  */
 export const startApplication = async (repos: Repositories): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;

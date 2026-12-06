@@ -1,10 +1,8 @@
 import tmi from 'tmi.js';
 import logger from '@twitch-bot/core/utils/logger';
-import { getAccountTokens } from './auth';
 import { delay } from '@twitch-bot/core/utils/system';
 import { ChatMessage, ChatPort } from '@twitch-bot/core/domain/chat';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { TwitchAccount } from '@twitch-bot/core/domain/channel';
+import type { AccessTokens, TwitchAccount } from '@twitch-bot/core/domain/channel';
 import { toChatMessage } from './chatMapper';
 
 export type OnNewMessage = (message: ChatMessage) => void | Promise<void>;
@@ -31,12 +29,33 @@ export class ChatConnection {
 
   public constructor(
     private readonly bot: TwitchAccount,
-    private readonly repos: Repositories,
+    private readonly accessTokens: AccessTokens,
   ) {}
 
-  /** Routes the messages of a channel (login without '#') to its handler. Call it before connect(). */
+  /**
+   * Routes the messages of a channel (login without '#') to its handler. Before connect() the
+   * channel is joined when the connection opens; once connected, it is joined right away.
+   */
   public join(channel: string, onNewMessage: OnNewMessage): void {
-    this.handlers.set(channel.toLowerCase(), onNewMessage);
+    const name = channel.toLowerCase();
+    this.handlers.set(name, onNewMessage);
+    void this.client?.join(name).catch((error: unknown) => {
+      logger.error(`Could not join the chat of ${name}:`, error);
+    });
+  }
+
+  /** Leaves a channel: its messages are no longer routed. */
+  public part(channel: string): void {
+    const name = channel.toLowerCase();
+    if (!this.handlers.delete(name)) return;
+    void this.client?.part(name).catch((error: unknown) => {
+      logger.error(`Could not leave the chat of ${name}:`, error);
+    });
+  }
+
+  /** How many channels the connection is joined to. */
+  public get channelCount(): number {
+    return this.handlers.size;
   }
 
   /** Connects to every joined channel, retrying up to three times. */
@@ -111,8 +130,8 @@ export class ChatConnection {
 
   private async tryConnect(): Promise<boolean> {
     try {
-      const token = await getAccountTokens(this.repos, this.bot);
-      if (!token) return true;
+      const accessToken = await this.accessTokens.get(this.bot);
+      if (!accessToken) return true;
 
       await this.closeClient(this.client);
       if (this.stopped) return true;
@@ -123,7 +142,7 @@ export class ChatConnection {
       const client = new tmi.Client({
         identity: {
           username: this.bot.twitchUsername,
-          password: `oauth:${token.access_token}`,
+          password: `oauth:${accessToken}`,
         },
         channels,
       });

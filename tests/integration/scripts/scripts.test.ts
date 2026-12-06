@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
+import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
 
 const originalArgv = process.argv;
 let temporaryDirectory: string;
@@ -184,19 +185,25 @@ describe('export and import scripts', () => {
   it('logs a new user in to resolve its account id before importing', async () => {
     fs.writeFileSync(path.join(temporaryDirectory, 'data.json'), JSON.stringify({ commands: [], events: [], timers: [], lists: [] }));
     // The real login stores the user from the identity Twitch returns for the token.
-    const ensureBroadcasterLogin = vi.fn(async (_repos: unknown, username: string) => (
-      getBootedRepos().users.ensureUser('7777', username)
-    ));
-    vi.doMock('@twitch-bot/twitch/auth', () => ({ ensureBroadcasterLogin }));
+    const session = {
+      throughServer: false,
+      ensureBroadcaster: vi.fn(async (username: string) => {
+        const account = await getBootedRepos().users.ensureUser('7777', username);
+        return { account, channel: account, channelReady: false };
+      }),
+      close: vi.fn(async () => undefined),
+    };
+    vi.doMock('../../../apps/cli/src/accountLogin', () => ({ openLoginSession: async () => session }));
     try {
       const result = await runScript('importData', ['NuevoCanal', 'data.json']);
       expect(result.exitCode).toBeUndefined();
-      expect(ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
+      expect(session.ensureBroadcaster).toHaveBeenCalledWith('nuevocanal');
+      expect(session.close).toHaveBeenCalledOnce();
       expect(await query('SELECT twitch_id, username FROM "user" WHERE username = ?', ['nuevocanal'])).toEqual([
         { twitch_id: '7777', username: 'nuevocanal' },
       ]);
     } finally {
-      vi.doUnmock('@twitch-bot/twitch/auth');
+      vi.doUnmock('../../../apps/cli/src/accountLogin');
     }
   });
 
@@ -262,23 +269,29 @@ describe('deleteUserTokens script', () => {
 });
 
 describe('channel:add script', () => {
-  const auth = {
-    ensureBroadcasterLogin: vi.fn(async (_repos: unknown, username: string) => {
-      const user = await getBootedRepos().users.ensureUser('7777', username);
-      await getBootedRepos().channels.ensureChannelSettings(user.id);
-      return user;
+  const session = {
+    throughServer: false,
+    ensureBroadcaster: vi.fn(async (username: string) => {
+      const account = await getBootedRepos().users.ensureUser('7777', username);
+      await getBootedRepos().channels.ensureChannelSettings(account.id);
+      return { account, channel: account, channelReady: false };
     }),
-    ensureBotLogin: vi.fn(async (_repos: unknown, _broadcaster: unknown, username: string) => getBootedRepos().users.ensureUser('8888', username)),
+    ensureBot: vi.fn(async (broadcaster: TwitchUser, username: string) => ({
+      account: await getBootedRepos().users.ensureUser('8888', username), channel: broadcaster, channelReady: true,
+    })),
+    close: vi.fn(async () => undefined),
   };
 
   beforeEach(() => {
-    auth.ensureBroadcasterLogin.mockClear();
-    auth.ensureBotLogin.mockClear();
-    vi.doMock('@twitch-bot/twitch/auth', () => auth);
+    session.throughServer = false;
+    session.ensureBroadcaster.mockClear();
+    session.ensureBot.mockClear();
+    session.close.mockClear();
+    vi.doMock('../../../apps/cli/src/accountLogin', () => ({ openLoginSession: async () => session }));
   });
 
   afterEach(() => {
-    vi.doUnmock('@twitch-bot/twitch/auth');
+    vi.doUnmock('../../../apps/cli/src/accountLogin');
   });
 
   it('logs in the broadcaster, then the bot of their channel', async () => {
@@ -287,22 +300,30 @@ describe('channel:add script', () => {
       exitCode: undefined,
       closed: true,
       output: [
-        'Channel nuevocanal is ready with the bot nuevobot. Start (or restart) the bot with yarn start.',
+        'Channel nuevocanal is ready with the bot nuevobot. Start the bot with yarn start.',
         expect.stringMatching(/^Overlay \(OBS browser source, keep it secret\): http:\/\/localhost:7788\/overlay\/[\w-]{43}$/),
       ],
     });
-    expect(auth.ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
-    expect(auth.ensureBotLogin).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ twitchId: '7777' }), 'nuevobot');
-    expect(auth.ensureBroadcasterLogin.mock.invocationCallOrder[0]).toBeLessThan(auth.ensureBotLogin.mock.invocationCallOrder[0]);
+    expect(session.ensureBroadcaster).toHaveBeenCalledWith('nuevocanal');
+    expect(session.ensureBot).toHaveBeenCalledWith(expect.objectContaining({ twitchId: '7777' }), 'nuevobot');
+    expect(session.ensureBroadcaster.mock.invocationCallOrder[0]).toBeLessThan(session.ensureBot.mock.invocationCallOrder[0]);
+    expect(session.close).toHaveBeenCalledOnce();
   });
 
-  it('reports a failed login and still closes the database', async () => {
-    auth.ensureBotLogin.mockRejectedValueOnce(new Error('Twitch authorized "otro", not "nuevobot".'));
+  it('says that the running server started the channel when the logins went through it', async () => {
+    session.throughServer = true;
+    const result = await runScript('addChannel', ['nuevocanal', 'nuevobot']);
+    expect(result.output[0]).toBe('Channel nuevocanal is ready with the bot nuevobot. The running server started it.');
+  });
+
+  it('reports a failed login and still closes the login session and the database', async () => {
+    session.ensureBot.mockRejectedValueOnce(new Error('Twitch authorized "otro", not "nuevobot".'));
     await expect(runScript('addChannel', ['nuevocanal', 'nuevobot'])).resolves.toMatchObject({
       exitCode: 1,
       closed: true,
       errors: ['Adding the channel failed: Twitch authorized "otro", not "nuevobot".'],
     });
+    expect(session.close).toHaveBeenCalledOnce();
   });
 
   it.each([[[]], [['nuevocanal']], [['nuevocanal', '!!!']], [['a', 'b', 'c']]])('requires a broadcaster and a bot: %j', async (args) => {
@@ -312,7 +333,7 @@ describe('channel:add script', () => {
       closed: false,
       errors: ["Adding the channel failed: Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster's own account. Usernames may include an optional leading @."],
     });
-    expect(auth.ensureBroadcasterLogin).not.toHaveBeenCalled();
+    expect(session.ensureBroadcaster).not.toHaveBeenCalled();
   });
 });
 

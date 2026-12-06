@@ -99,7 +99,10 @@ describe('index', () => {
     expect(application.channels).toEqual(['streamer', 'other']);
     expect(application.url).toMatch(/^http:\/\/localhost:\d+$/);
     expect(await health(application.url!)).toEqual({ status: 'ok' });
-    expect(app.loadSupervisor).toHaveBeenCalledWith(repos, expect.objectContaining({ forChannel: expect.any(Function) }));
+    expect(app.loadSupervisor).toHaveBeenCalledWith(repos, {
+      overlays: expect.objectContaining({ forChannel: expect.any(Function) }),
+      tokens: expect.objectContaining({ get: expect.any(Function), load: expect.any(Function) }),
+    });
     expect(app.supervisorStart).toHaveBeenCalledOnce();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])
       .toBeLessThan(app.loadSupervisor.mock.invocationCallOrder[0]);
@@ -110,7 +113,7 @@ describe('index', () => {
   it('sends the channel events to the overlays connected on the same port', async () => {
     const application = await startApp();
     const overlay = await connectOverlay(application.url!);
-    const botEvents = app.loadSupervisor.mock.calls[0][1] as ChannelOverlays;
+    const botEvents = (app.loadSupervisor.mock.calls[0][1] as { overlays: ChannelOverlays }).overlays;
     await botEvents.forChannel(1).commandExecuted({ command: '!hola', source: 'chat', data: {}, response: 'Hola' });
     await vi.waitFor(() => expect(overlay.received).toEqual([expect.objectContaining({ key: '!hola' })]));
   });
@@ -159,10 +162,17 @@ describe('index', () => {
     expect(app.loadSupervisor).not.toHaveBeenCalled();
   });
 
-  it('rejects when no channel is ready, without starting the HTTP server', async () => {
-    app.loadSupervisor.mockRejectedValue(new Error('No channel is ready'));
+  it('starts without ready channels', async () => {
+    app.loadSupervisor.mockResolvedValue({ ...supervisor, channelNames: [] });
+    const application = await startApp();
+    expect(application.channels).toEqual([]);
+    expect(await health(application.url!)).toEqual({ status: 'ok' });
+  });
+
+  it('rejects when the bot cannot load its channels, without starting the HTTP server', async () => {
+    app.loadSupervisor.mockRejectedValue(new Error('db down'));
     const { startApplication } = await import('../../apps/server/src/index');
-    await expect(startApplication(repos)).rejects.toThrow('No channel is ready');
+    await expect(startApplication(repos)).rejects.toThrow('db down');
     expect(app.supervisorStart).not.toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalledWith(expect.stringMatching(/listening/));
   });
@@ -231,11 +241,26 @@ describe('start', () => {
     expect(order).toEqual([...order].sort((first, second) => first - second));
   });
 
+  it('says how to add a channel when none is ready', async () => {
+    app.startApplication.mockResolvedValue({ channels: [], stop: app.stopApplication });
+    await runStart();
+    await started();
+    expect(logger.info).toHaveBeenCalledWith('No channel is ready yet. Add one with yarn channel:add <broadcaster> <bot>: it starts without a restart.');
+  });
+
+  it('does not ask for a channel in mode api, which runs no bot', async () => {
+    vi.stubEnv('SERVER_MODE', 'api');
+    app.startApplication.mockResolvedValue({ channels: [], stop: app.stopApplication });
+    await runStart();
+    await started();
+    expect(logger.info).not.toHaveBeenCalledWith(expect.stringMatching(/^No channel is ready yet/));
+  });
+
   it('rejects arguments before opening the database, pointing to channel:add', async () => {
     await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
     expect(console.error).toHaveBeenCalledWith('Application startup failed:', new Error(
-      'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>.',
+      'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>, also while it runs.',
     ));
     expect(app.openDatabase).not.toHaveBeenCalled();
   });
@@ -253,7 +278,7 @@ describe('start', () => {
 
   it.each([
     ['the permissions', () => app.initializeChatCommandPermissions.mockRejectedValue(new Error('db down'))],
-    ['the application', () => app.startApplication.mockRejectedValue(new Error('No channel is ready'))],
+    ['the application', () => app.startApplication.mockRejectedValue(new Error('listen EADDRINUSE'))],
   ])('closes the database and stops when %s cannot start', async (_case, fail) => {
     fail();
     await runStart();
