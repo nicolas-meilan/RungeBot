@@ -1,0 +1,13 @@
+{
+  "name": "@twitch-bot/cli",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@twitch-bot/config": "workspace:*",
+    "@twitch-bot/core": "workspace:*",
+    "@twitch-bot/db": "workspace:*",
+    "@twitch-bot/twitch": "workspace:*",
+    "tmi.js": "^1.8.5"
+  }
+}

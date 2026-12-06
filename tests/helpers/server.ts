@@ -1,0 +1,136 @@
+import http from 'http';
+import { http as mock, HttpResponse } from 'msw';
+import type { SetupServer } from 'msw/node';
+import { expect, vi } from 'vitest';
+import type { RunningApplication } from '../../apps/server/src/index';
+import type { BotSupervisorOptions } from '../../apps/server/src/runtime/botSupervisor';
+import { getBootedRepos } from './app';
+
+/** A Twitch account as the mocked Twitch sees it: who a login code belongs to and what it moderates. */
+export interface MockTwitchAccount {
+  user_id: string;
+  login: string;
+  scopes?: string[];
+  /** Twitch IDs of the channels it moderates (GET /helix/moderation/channels). */
+  moderates?: string[];
+}
+
+/** The bot as the server sees it, without Twitch: every method is a mock. */
+export const createSupervisorMock = () => ({
+  channelNames: [] as string[],
+  /** What the server passed to BotSupervisor.load: the overlays and the status listener. */
+  options: {} as BotSupervisorOptions,
+  start: vi.fn(async () => undefined),
+  stop: vi.fn(async () => undefined),
+  startChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
+  reloadTimers: vi.fn<(channelId: number) => Promise<boolean>>(async () => true),
+  say: vi.fn<(channelId: number, message: string) => Promise<boolean>>(async () => true),
+  getChannelStatus: vi.fn<(channelId: number) => { running: boolean; online: boolean }>(() => ({ running: true, online: false })),
+});
+
+export type SupervisorMock = ReturnType<typeof createSupervisorMock>;
+
+/**
+ * Sets the env of a test server (PORT=0 and the mode). Call it before bootApp/bootSchemaOnly: their
+ * module reset makes the server and the booted repositories share one copy of every module (so the
+ * server recognizes the errors the repositories throw).
+ */
+export const stubServerEnv = (mode: 'all' | 'api' = 'all'): void => {
+  vi.stubEnv('PORT', '0');
+  vi.stubEnv('SERVER_MODE', mode);
+};
+
+/**
+ * Starts the real server over the repositories of the last boot, with the BotSupervisor replaced by
+ * `supervisor` (stubServerEnv first). Returns the running app and its 127.0.0.1 URL.
+ */
+export const startTestServer = async (supervisor: SupervisorMock) => {
+  vi.doMock('../../apps/server/src/runtime/botSupervisor', () => ({
+    BotSupervisor: {
+      load: async (_repos: unknown, options: BotSupervisorOptions) => {
+        supervisor.options = options;
+        return supervisor;
+      },
+    },
+  }));
+  const { startApplication } = await import('../../apps/server/src/index');
+  const application: RunningApplication = await startApplication(getBootedRepos());
+  return { application, url: application.url!.replace('localhost', '127.0.0.1') };
+};
+
+/** Twitch's token, validate, and moderated channels endpoints: each login code belongs to one account. */
+export const mockTwitchAccounts = (network: SetupServer, accounts: Record<string, MockTwitchAccount>) => network.use(
+  mock.post('https://id.twitch.tv/oauth2/token', ({ request }) => {
+    const code = new URL(request.url).searchParams.get('code') ?? '';
+    return HttpResponse.json({ access_token: `${code}-a`, refresh_token: `${code}-r` });
+  }),
+  mock.get('https://id.twitch.tv/oauth2/validate', ({ request }) => {
+    const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
+    const account = accounts[code];
+    if (!account) return HttpResponse.json({ status: 401 }, { status: 401 });
+    return HttpResponse.json({
+      user_id: account.user_id, login: account.login, scopes: account.scopes ?? ['user:read:moderated_channels'], expires_in: 3600,
+    });
+  }),
+  mock.get('https://api.twitch.tv/helix/moderation/channels', ({ request }) => {
+    const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
+    const userId = new URL(request.url).searchParams.get('user_id');
+    const account = accounts[code];
+    if (!account || account.user_id !== userId) return HttpResponse.json({ status: 401 }, { status: 401 });
+    return HttpResponse.json({ data: (account.moderates ?? []).map((id) => ({ broadcaster_id: id })), pagination: {} });
+  }),
+);
+
+export interface TestResponse {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  text: string;
+  body: any;
+}
+
+export interface TestRequest {
+  method?: string;
+  body?: unknown;
+  /** The session cookie (name=value). */
+  cookie?: string;
+  headers?: Record<string, string>;
+}
+
+/** An HTTP request with full control of its headers (fetch would not send another Host). */
+export const request = (baseUrl: string, path: string, { method = 'GET', body, cookie, headers = {} }: TestRequest = {}): Promise<TestResponse> => (
+  new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    const req = http.request(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...headers,
+      },
+    }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => { text += chunk; });
+      res.on('end', () => {
+        let parsed: unknown;
+        try { parsed = text ? JSON.parse(text) : undefined; } catch { parsed = undefined; }
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, text, body: parsed });
+      });
+    });
+    req.on('error', reject);
+    if (payload !== undefined) req.write(payload);
+    req.end();
+  })
+);
+
+/** Logs in to the panel with a login code (see mockTwitchAccounts) and returns the session cookie. */
+export const panelLogin = async (baseUrl: string, code: string): Promise<string> => {
+  const start = await request(baseUrl, '/auth/twitch/panel');
+  expect(start.status).toBe(302);
+  const state = new URL(start.headers.location!).searchParams.get('state')!;
+  const done = await request(baseUrl, `/auth/twitch/callback?code=${code}&state=${state}`);
+  expect(done.status).toBe(200);
+  const cookie = String(done.headers['set-cookie']?.[0] ?? '').split(';')[0];
+  expect(cookie).toMatch(/^twitch_bot_session=[\w-]{43}$/);
+  return cookie;
+};

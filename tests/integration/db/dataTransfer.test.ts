@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootApp, execute, OWNER_ID, query, getBootedRepos } from '../../helpers/app';
-import { UserRole } from '../../../src/actions/userRoles';
+import { bootApp, execute, OWNER_ID, query, getBootedRepos, getBootedServices } from '../../helpers/app';
+import { UserRole } from '@twitch-bot/core/actions/userRoles';
 
-type Transfer = import('../../../src/db/repositories').Repositories['dataTransfer'];
+type Transfer = import('@twitch-bot/core/domain/ports').Repositories['dataTransfer'];
 let transfer: Transfer;
 let userId: number;
 
@@ -44,7 +44,7 @@ const sampleData = () => ({
 
 describe('parseExportedData', () => {
   it('normalizes a valid file', () => {
-    const parsed = transfer.parseExportedData(sampleData());
+    const parsed = getBootedServices().channels.parseExportedData(sampleData());
     expect(parsed.settings).toEqual({ allowModAdminCommands: true });
     expect(parsed.commands[0]).toEqual({
       aliases: ['rango', 'rank'],
@@ -66,7 +66,7 @@ describe('parseExportedData', () => {
   });
 
   it('accepts missing sections', () => {
-    expect(transfer.parseExportedData({})).toEqual({ settings: undefined, commands: [], events: [], timers: [], lists: [] });
+    expect(getBootedServices().channels.parseExportedData({})).toEqual({ settings: undefined, commands: [], events: [], timers: [], lists: [] });
   });
 
   it.each([
@@ -75,7 +75,13 @@ describe('parseExportedData', () => {
     [{ commands: {} }, '"commands" must be an array.'],
     [{ settings: [] }, '"settings" must be an object.'],
     [{ settings: { other: true } }, 'Unknown setting "other".'],
-    [{ settings: { allowModAdminCommands: 'yes' } }, 'allowModAdminCommands must be a boolean.'],
+    [{ settings: { allowModAdminCommands: 'yes' } }, 'allowModAdminCommands must be true or false.'],
+    [{ settings: { aiUrl: 'ftp://ai.test' } }, 'aiUrl must be an http or https URL.'],
+    [{ settings: { aiUrl: '' } }, 'aiUrl must have between 1 and 500 characters.'],
+    [{ settings: { aiMemoryMessages: 0 } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
+    [{ settings: { aiMemoryMessages: '4' } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
+    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which starts commands.'],
+    [{ settings: { aiTrigger: 'hey bot' } }, 'aiTrigger cannot contain spaces.'],
     [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
     [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],
     [{ commands: [{ aliases: ['!help'], definition: { response: 'x' } }] }, '!help is a built-in command.'],
@@ -107,13 +113,13 @@ describe('parseExportedData', () => {
     [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }] }, 'Key "a" is repeated in list "q".'],
     [{ lists: [{ name: 'q', items: ['not an object'] }] }, 'Each list item must be a JSON object.'],
   ])('rejects %j', (data, message) => {
-    expect(() => transfer.parseExportedData(data)).toThrow(message);
+    expect(() => getBootedServices().channels.parseExportedData(data)).toThrow(message);
   });
 });
 
 describe('import and export', () => {
   it('imports a file into an empty account and exports the same data back', async () => {
-    const summary = await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
     expect(summary).toEqual({
       settings: { added: 1, skipped: 0 },
       commands: { added: 2, skipped: 0 },
@@ -155,11 +161,11 @@ describe('import and export', () => {
       }],
     });
 
-    expect(() => transfer.parseExportedData(JSON.parse(JSON.stringify(exported)))).not.toThrow();
+    expect(() => getBootedServices().channels.parseExportedData(JSON.parse(JSON.stringify(exported)))).not.toThrow();
   });
 
   it('groups lookup keys that share the same values when exporting defaults', async () => {
-    await transfer.importUserData(userId, transfer.parseExportedData({
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({
       commands: [{
         aliases: ['x'],
         definition: { response: '{p}' },
@@ -171,14 +177,14 @@ describe('import and export', () => {
   });
 
   it('without force, keeps existing data and only adds what is missing', async () => {
-    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
     await execute("UPDATE chat_timer SET action = 'edited locally'");
 
     const second = sampleData();
     second.settings.allowModAdminCommands = false;
     second.commands[0].defaults.push({ targetField: '$result', lookupValues: ['nuevo'], values: { $result: 'Hierro' } });
     second.lists[0].items.push({ key: 'c', value: 'Caro' });
-    const summary = await transfer.importUserData(userId, transfer.parseExportedData(second), false);
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(second), false);
 
     expect(summary).toEqual({
       settings: { added: 0, skipped: 1 },
@@ -195,15 +201,14 @@ describe('import and export', () => {
   });
 
   it('with force, replaces the account data with the file', async () => {
-    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
-    const summary = await transfer.importUserData(userId, transfer.parseExportedData({
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({
       commands: [{ aliases: ['solo'], definition: { response: 'único' } }],
     }), true);
 
     expect(summary.commands).toEqual({ added: 1, skipped: 0 });
     const exported = await transfer.exportUserData(userId);
     expect(exported).toEqual({
-      settings: { allowModAdminCommands: false },
       commands: [{ aliases: ['!solo'], description: '', definition: { response: 'único' } }],
       events: [],
       timers: [],
@@ -212,33 +217,49 @@ describe('import and export', () => {
     expect(await query('SELECT * FROM chat_command_default_value')).toEqual([]);
   });
 
+  it('exports only the settings the channel changed, and imports each one only where the channel uses the default', async () => {
+    await getBootedServices().channelSettings.setSetting(userId, 'aiUrl', ' http://localhost:1234/ ');
+    await getBootedServices().channelSettings.setSetting(userId, 'aiMemoryMessages', '6');
+    expect((await transfer.exportUserData(userId)).settings).toEqual({ aiUrl: 'http://localhost:1234/', aiMemoryMessages: 6 });
+
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({
+      settings: { aiUrl: 'https://other.test', aiModel: 'Modelo', aiTrigger: '@ia' },
+    }), false);
+    expect(summary.settings).toEqual({ added: 1, skipped: 0 });
+    expect((await transfer.exportUserData(userId)).settings).toEqual({
+      aiUrl: 'http://localhost:1234/', aiModel: 'Modelo', aiMemoryMessages: 6, aiTrigger: '@ia',
+    });
+
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({ settings: { aiUrl: 'https://other.test' } }), true);
+    expect((await transfer.exportUserData(userId)).settings).toEqual({ aiUrl: 'https://other.test' });
+  });
+
   it('keeps the channel bot and overlay token, with and without force', async () => {
     const channel = () => query('SELECT bot_id, overlay_token FROM chat_channel_settings WHERE user_id = ?', [userId]);
     const before = await channel();
     expect(before).toEqual([{ bot_id: expect.any(Number), overlay_token: expect.any(String) }]);
 
-    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
-    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), true);
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), true);
     expect(await channel()).toEqual(before);
   });
 
   it('creates the channel row with an overlay token when the account has none', async () => {
     await execute('DELETE FROM chat_channel_settings');
-    await transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false);
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
     expect(await query('SELECT bot_id, overlay_token, allow_mod_admin_commands FROM chat_channel_settings'))
       .toEqual([{ bot_id: null, overlay_token: expect.stringMatching(/^[\w-]{43}$/), allow_mod_admin_commands: 1 }]);
   });
 
   it('rolls everything back when a write fails', async () => {
     await execute(`CREATE TRIGGER fail_timer BEFORE INSERT ON chat_timer BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
-    await expect(transfer.importUserData(userId, transfer.parseExportedData(sampleData()), false)).rejects.toThrow('forced failure');
+    await expect(transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false)).rejects.toThrow('forced failure');
     expect(await query('SELECT * FROM chat_command_value')).toEqual([]);
     expect(await query('SELECT * FROM chat_event')).toEqual([]);
   });
 
   it('exports an account without data', async () => {
     await expect(transfer.exportUserData(userId)).resolves.toEqual({
-      settings: { allowModAdminCommands: false },
       commands: [],
       events: [],
       timers: [],

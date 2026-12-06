@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_USERS } from '../../helpers/chat';
 import { createTestChannel } from '../../helpers/app';
-import type { ChatPort } from '../../../src/domain/chat';
+import type { ChatPort } from '@twitch-bot/core/domain/chat';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '@twitch-bot/core/domain/settings';
 
 const parts = vi.hoisted(() => ({
   calls: [] as string[],
@@ -22,21 +24,21 @@ const { fakePart } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../../../src/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
-vi.mock('../../../src/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
-vi.mock('../../../src/services/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
+vi.mock('@twitch-bot/core/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
+vi.mock('@twitch-bot/core/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
+vi.mock('@twitch-bot/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
 const dispatcher = vi.hoisted(() => ({ executeCommand: vi.fn(async () => []) }));
-vi.mock('../../../src/commandDispatcher', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/commandDispatcher')>()),
+vi.mock('@twitch-bot/core/commandDispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@twitch-bot/core/commandDispatcher')>()),
   executeCommand: dispatcher.executeCommand,
 }));
 const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
-vi.mock('../../../src/services/aiService/aiService', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../src/services/aiService/aiService')>()),
+vi.mock('@twitch-bot/core/services/aiService/aiService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@twitch-bot/core/services/aiService/aiService')>()),
   handleAiMention: ai.handleAiMention,
 }));
 
-import { ChannelRuntime } from '../../../src/runtime/channelRuntime';
+import { ChannelRuntime } from '../../../apps/server/src/runtime/channelRuntime';
 
 const chat: ChatPort = { say: async () => undefined };
 
@@ -46,6 +48,13 @@ beforeEach(() => {
   dispatcher.executeCommand.mockClear();
   ai.handleAiMention.mockClear();
 });
+
+/** Repositories with only the channel settings, with an AI server unless overridden. */
+const settingsRepos = (settings: Partial<ChannelSettings> = {}) => ({
+  channelSettings: {
+    getChannelSettings: () => ({ ...DEFAULT_CHANNEL_SETTINGS, aiUrl: 'https://ai.test', ...settings }),
+  },
+}) as unknown as Repositories;
 
 const message = (text: string, user = CHAT_USERS.viewer, self = false) => ({ channel: 'streamer', user, text, self });
 
@@ -90,7 +99,7 @@ describe('ChannelRuntime', () => {
   });
 
   it('sends mentions of the bot to the AI, unless they are commands', async () => {
-    const channel = createTestChannel();
+    const channel = createTestChannel({ repos: settingsRepos() });
     const runtime = new ChannelRuntime(channel, chat);
     await runtime.handleMessage(message(' hola @Botty '));
     expect(ai.handleAiMention).toHaveBeenCalledWith(expect.anything(), chat, channel, CHAT_USERS.viewer, 'hola @Botty');
@@ -102,7 +111,7 @@ describe('ChannelRuntime', () => {
   });
 
   it('never sends the bot own messages to the AI', async () => {
-    const runtime = new ChannelRuntime(createTestChannel(), chat);
+    const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
     await runtime.handleMessage(message('hola @botty', CHAT_USERS.viewer, true));
     await runtime.handleMessage(message('hola @botty', { ...CHAT_USERS.bot, username: 'BOTTY' }));
     expect(ai.handleAiMention).not.toHaveBeenCalled();
@@ -110,7 +119,7 @@ describe('ChannelRuntime', () => {
   });
 
   it('treats the broadcaster as a viewer when they are their own bot, except for what the bot sent', async () => {
-    const channel = createTestChannel({ bot: { twitchId: '1001', twitchUsername: 'streamer' } });
+    const channel = createTestChannel({ bot: { twitchId: '1001', twitchUsername: 'streamer' }, repos: settingsRepos() });
     const runtime = new ChannelRuntime(channel, chat);
     await runtime.handleMessage(message('hola @streamer', CHAT_USERS.broadcaster));
     expect(ai.handleAiMention).toHaveBeenCalledWith(expect.anything(), chat, channel, CHAT_USERS.broadcaster, 'hola @streamer');
@@ -121,13 +130,25 @@ describe('ChannelRuntime', () => {
   });
 
   it('keeps one AI session per channel', async () => {
-    const first = new ChannelRuntime(createTestChannel(), chat);
-    const second = new ChannelRuntime(createTestChannel({ name: 'other' }), chat);
+    const first = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
+    const second = new ChannelRuntime(createTestChannel({ name: 'other', repos: settingsRepos() }), chat);
     await first.handleMessage(message('hola @botty'));
     await first.handleMessage(message('otra @botty'));
     await second.handleMessage(message('hola @botty'));
     const [[firstSession], [sameSession], [secondSession]] = ai.handleAiMention.mock.calls as unknown as unknown[][];
     expect(sameSession).toBe(firstSession);
     expect(secondSession).not.toBe(firstSession);
+  });
+
+  it('sends nothing to the AI in a channel without an AI server, and uses the trigger of the channel', async () => {
+    await new ChannelRuntime(createTestChannel({ repos: settingsRepos({ aiUrl: '' }) }), chat).handleMessage(message('hola @botty'));
+    expect(ai.handleAiMention).not.toHaveBeenCalled();
+    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+
+    const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos({ aiTrigger: 'hey' }) }), chat);
+    await runtime.handleMessage(message('hola @botty'));
+    expect(ai.handleAiMention).not.toHaveBeenCalled();
+    await runtime.handleMessage(message('HEY qué onda'));
+    expect(ai.handleAiMention).toHaveBeenCalledOnce();
   });
 });

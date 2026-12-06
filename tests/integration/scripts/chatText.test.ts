@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp } from '../../helpers/app';
+import { bootApp, execute } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
 
 const tmi = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock('tmi.js', () => {
 });
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('../../../src/services/twitch/auth', () => auth);
+vi.mock('@twitch-bot/twitch/auth', () => auth);
 
 const originalArgv = process.argv;
 let closed: boolean;
@@ -61,7 +61,7 @@ afterEach(() => {
 const run = async (...args: string[]) => {
   process.argv = ['node', 'chatText.ts', ...args];
   vi.resetModules();
-  await import('../../../src/scripts/chatText');
+  await import('../../../apps/cli/src/chatText');
   await vi.waitFor(() => expect(closed || process.exitCode === 1).toBe(true));
   await new Promise((resolve) => setImmediate(resolve));
 };
@@ -94,7 +94,7 @@ describe('chat-text script', () => {
   });
 
   it('requires a bot assigned to the channel', async () => {
-    getTestDatabase().run('UPDATE chat_channel_settings SET bot_id = NULL');
+    await execute('UPDATE chat_channel_settings SET bot_id = NULL');
     await run('streamer', 'hola');
     expect(failure()).toBe('Bot credentials are unavailable. Authorize the bot before using chat-text.');
   });

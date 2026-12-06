@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import logger from '@twitch-bot/core/utils/logger';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { RunningApplication } from '../../../apps/server/src/index';
+
+const TOKEN = 't'.repeat(43);
+const getChannelIdByOverlayToken = vi.fn();
+const repos = {
+  chatCommands: { initializeChatCommandRuntime: vi.fn() },
+  channels: { getChannelIdByOverlayToken, getOverlayToken: async () => TOKEN },
+} as unknown as Repositories;
+
+let application: RunningApplication | undefined;
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubEnv('PORT', '0');
+  vi.stubEnv('SERVER_MODE', 'api');
+  getChannelIdByOverlayToken.mockReset();
+  getChannelIdByOverlayToken.mockImplementation(async (token: string) => (token === TOKEN ? 1 : undefined));
+  vi.mocked(logger.error).mockClear();
+});
+
+afterEach(async () => {
+  await application?.stop();
+  application = undefined;
+  vi.doUnmock('@twitch-bot/config/paths');
+});
+
+const start = async (): Promise<string> => {
+  const { startApplication } = await import('../../../apps/server/src/index');
+  application = await startApplication(repos);
+  return application.url!;
+};
+
+describe('overlay page', () => {
+  it('serves the overlay of a known token with its events URL and password', async () => {
+    const url = await start();
+    const response = await fetch(`${url}/overlay/${TOKEN}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    const html = await response.text();
+    expect(html).not.toMatch(/__(WEBSOCKET_URL|PASSWORD)__/);
+    expect(html).toContain(`'ws://localhost:1234/events/${TOKEN}'`);
+    expect(html).toContain(`'overlay-secret'`);
+    expect(html).not.toContain('ws.send(');
+  });
+
+  it('points the overlay to the events WebSocket of the host it was requested from without BOT_EVENTS_URL', async () => {
+    vi.stubEnv('BOT_EVENTS_URL', '');
+    const url = await start();
+    const html = await (await fetch(`${url.replace('localhost', '127.0.0.1')}/overlay/${TOKEN}`)).text();
+    expect(html).toContain(`'${url.replace('http://localhost', 'ws://127.0.0.1')}/events/${TOKEN}'`);
+  });
+
+  it.each([
+    ['an unknown token', `/overlay/${'u'.repeat(43)}`],
+    ['the root', '/'],
+    ['no token', '/overlay/'],
+    ['any other path', '/other'],
+  ])('answers 404 for %s', async (_case, path) => {
+    const url = await start();
+    const response = await fetch(`${url}${path}`);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toMatch(/^application\/json/);
+  });
+
+  it('answers 500 when the token cannot be looked up', async () => {
+    const url = await start();
+    getChannelIdByOverlayToken.mockRejectedValueOnce(new Error('db down'));
+    const response = await fetch(`${url}/overlay/${TOKEN}`);
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith('Could not look up the overlay token:', 'db down');
+  });
+
+  it('answers 500 when the overlay file cannot be read', async () => {
+    vi.doMock('@twitch-bot/config/paths', async (importOriginal) => ({
+      ...await importOriginal<typeof import('@twitch-bot/config/paths')>(),
+      getAssetPath: () => 'missing-overlay.html',
+    }));
+    const url = await start();
+    const response = await fetch(`${url}/overlay/${TOKEN}`);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ message: 'Error reading the HTML file' });
+  });
+});
+
+describe('overlay URLs', () => {
+  it('builds the overlay page URL of a token on PORT', async () => {
+    vi.stubEnv('PORT', '6789');
+    const { getOverlayPageUrl } = await import('@twitch-bot/config/overlayUrls');
+    expect(getOverlayPageUrl(TOKEN)).toBe(`http://localhost:6789/overlay/${TOKEN}`);
+  });
+
+  it.each([
+    ['BOT_EVENTS_URL when it is set', 'ws://example.com:1234/', 'other:1', `ws://example.com:1234/events/${TOKEN}`],
+    ['the request host', '', '127.0.0.1:5000', `ws://127.0.0.1:5000/events/${TOKEN}`],
+    ['an IPv6 request host', '', '[::1]:5000', `ws://[::1]:5000/events/${TOKEN}`],
+    ['localhost and PORT without a host', '', undefined, `ws://localhost:6789/events/${TOKEN}`],
+    ['localhost and PORT for a host that is not one', '', `x'</script>`, `ws://localhost:6789/events/${TOKEN}`],
+  ])('builds the events URL from %s', async (_case, botEventsUrl, host, expected) => {
+    vi.stubEnv('PORT', '6789');
+    vi.stubEnv('BOT_EVENTS_URL', botEventsUrl);
+    const { getOverlayEventsUrl } = await import('../../../apps/server/src/modules/api/overlayPage');
+    expect(getOverlayEventsUrl(TOKEN, host)).toBe(expected);
+  });
+});

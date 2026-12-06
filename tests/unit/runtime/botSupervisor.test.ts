@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestChannel } from '../../helpers/app';
-import type { ChannelContext } from '../../../src/domain/channel';
-import type { Repositories } from '../../../src/db/repositories';
-import logger from '../../../src/utils/logger';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import logger from '@twitch-bot/core/utils/logger';
 
 const fakes = vi.hoisted(() => ({
   calls: [] as string[],
@@ -13,7 +13,7 @@ const fakes = vi.hoisted(() => ({
   onConnect: async () => undefined as void,
 }));
 
-vi.mock('../../../src/services/twitch/chatConnection', () => ({
+vi.mock('@twitch-bot/twitch/chatConnection', () => ({
   ChatConnection: class {
     chat = { say: async () => undefined };
 
@@ -25,6 +25,13 @@ vi.mock('../../../src/services/twitch/chatConnection', () => ({
 
     join(name: string) { this.joined.push(name); }
 
+    part(name: string) {
+      this.joined.splice(this.joined.indexOf(name), 1);
+      fakes.calls.push(`part ${name}`);
+    }
+
+    get channelCount() { return this.joined.length; }
+
     async connect() {
       fakes.calls.push(`connect ${this.bot.twitchUsername}`);
       await fakes.onConnect();
@@ -33,7 +40,7 @@ vi.mock('../../../src/services/twitch/chatConnection', () => ({
     async stop() { fakes.calls.push(`disconnect ${this.bot.twitchUsername}`); }
   },
 }));
-vi.mock('../../../src/runtime/channelRuntime', () => ({
+vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
   ChannelRuntime: class {
     handleMessage = () => undefined;
 
@@ -47,22 +54,28 @@ vi.mock('../../../src/runtime/channelRuntime', () => ({
     }
 
     stop() { fakes.calls.push(`stop ${this.channel.name}`); }
+
+    async say(message: string) { fakes.calls.push(`say ${this.channel.name}: ${message}`); }
+
+    async reloadTimers() { fakes.calls.push(`reload timers ${this.channel.name}`); }
   },
 }));
-vi.mock('../../../src/services/twitch/streamStatus', () => ({
+vi.mock('@twitch-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
 }));
-vi.mock('../../../src/services/channelContext', () => ({
+vi.mock('../../../apps/server/src/services/channelContext', () => ({
   IDLE_CHANNEL_TIMERS: { reload: async () => undefined },
   IDLE_CHANNEL_OVERLAY: { commandExecuted: async () => undefined },
   loadReadyChannelContexts: vi.fn(async () => fakes.contexts),
 }));
 
-import { BotSupervisor } from '../../../src/runtime/botSupervisor';
-import { loadReadyChannelContexts } from '../../../src/services/channelContext';
+import { BotSupervisor } from '../../../apps/server/src/runtime/botSupervisor';
+import { loadReadyChannelContexts } from '../../../apps/server/src/services/channelContext';
 
 const repos = {} as Repositories;
+let nextId = 1;
 const channelWithBot = (name: string, botId: string, botUsername: string): ChannelContext => createTestChannel({
+  id: nextId++,
   name,
   broadcaster: { twitchId: `${name}-id`, twitchUsername: name },
   bot: { twitchId: botId, twitchUsername: botUsername },
@@ -80,15 +93,19 @@ beforeEach(() => {
 });
 
 describe('BotSupervisor', () => {
-  it('refuses to load without a ready channel', async () => {
-    await expect(BotSupervisor.load(repos)).rejects.toThrow('No channel is ready: add one with yarn channel:add <broadcaster> <bot>.');
+  it('loads and starts without a ready channel', async () => {
+    const supervisor = await BotSupervisor.load(repos);
+    expect(supervisor.channelNames).toEqual([]);
+    await supervisor.start();
+    expect(fakes.calls).toEqual([]);
   });
 
-  it('loads the channels with the overlays it is given', async () => {
+  it('loads the channels with the overlays and the token store it is given', async () => {
     fakes.contexts = [channelWithBot('uno', '10', 'botty')];
     const overlays = { forChannel: () => ({ commandExecuted: async () => undefined }) };
-    await BotSupervisor.load(repos, overlays);
-    expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays);
+    const tokens = { load: vi.fn(), get: vi.fn() };
+    await BotSupervisor.load(repos, { overlays, tokens });
+    expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays, tokens);
   });
 
   it('shares one chat connection per bot and gives every channel its own runtime', async () => {
@@ -134,5 +151,109 @@ describe('BotSupervisor', () => {
     fakes.onConnect = async () => { await supervisor.stop(); };
     await supervisor.start();
     expect(fakes.calls).not.toContain('start uno');
+  });
+});
+
+describe('BotSupervisor.startChannel', () => {
+  const running = async (...channels: ChannelContext[]) => {
+    fakes.contexts = channels;
+    const supervisor = await BotSupervisor.load(repos);
+    await supervisor.start();
+    fakes.calls.splice(0);
+    return supervisor;
+  };
+
+  it('starts a channel that became ready with a bot that was not connected', async () => {
+    const supervisor = await running(channelWithBot('uno', '10', 'botty'));
+    const nuevo = channelWithBot('nuevo', '20', 'otherbot');
+    fakes.contexts = [...fakes.contexts, nuevo];
+    await supervisor.startChannel(nuevo.id);
+    expect(fakes.calls).toEqual(['stream nuevo', 'connect otherbot', 'start nuevo']);
+    expect(supervisor.channelNames).toEqual(['uno', 'nuevo']);
+    expect(fakes.connections[1].joined).toEqual(['nuevo']);
+  });
+
+  it('joins a channel to the connection its bot already has', async () => {
+    const supervisor = await running(channelWithBot('uno', '10', 'botty'));
+    const nuevo = channelWithBot('nuevo', '10', 'botty');
+    fakes.contexts = [...fakes.contexts, nuevo];
+    await supervisor.startChannel(nuevo.id);
+    expect(fakes.calls).toEqual(['stream nuevo', 'start nuevo']);
+    expect(fakes.connections).toHaveLength(1);
+    expect(fakes.connections[0].joined).toEqual(['uno', 'nuevo']);
+    expect(fakes.runtimes.at(-1)!.chat).toBe(fakes.connections[0].chat);
+  });
+
+  it('restarts a running channel, disconnecting a bot left without channels', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const supervisor = await running(uno);
+    fakes.contexts = [{ ...uno, bot: { twitchId: '20', twitchUsername: 'otherbot' } }];
+    await supervisor.startChannel(uno.id);
+    expect(fakes.calls).toEqual(['stop uno', 'part uno', 'disconnect botty', 'stream uno', 'connect otherbot', 'start uno']);
+    expect(supervisor.channelNames).toEqual(['uno']);
+
+    fakes.calls.splice(0);
+    await supervisor.stop();
+    expect(fakes.calls).toEqual(['stop uno', 'disconnect otherbot']);
+  });
+
+  it('keeps a bot connected while it still has channels', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const supervisor = await running(uno, channelWithBot('dos', '10', 'botty'));
+    await supervisor.startChannel(uno.id);
+    expect(fakes.calls).toEqual(['stop uno', 'part uno', 'stream uno', 'start uno']);
+  });
+
+  it('warns about a channel that is not ready', async () => {
+    const supervisor = await running(channelWithBot('uno', '10', 'botty'));
+    await supervisor.startChannel(999);
+    expect(fakes.calls).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('Channel 999 is not ready: it needs a bot and tokens for both accounts.');
+  });
+
+  it('waits for the startup in progress, and does nothing once stopped', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    fakes.contexts = [uno];
+    const supervisor = await BotSupervisor.load(repos);
+    const nuevo = channelWithBot('nuevo', '20', 'otherbot');
+    const starting = supervisor.start();
+    fakes.contexts = [uno, nuevo];
+    await Promise.all([starting, supervisor.startChannel(nuevo.id)]);
+    expect(fakes.calls).toEqual(['stream uno', 'connect botty', 'start uno', 'stream nuevo', 'connect otherbot', 'start nuevo']);
+
+    await supervisor.stop();
+    fakes.calls.splice(0);
+    await supervisor.startChannel(nuevo.id);
+    expect(fakes.calls).toEqual([]);
+  });
+});
+
+describe('BotSupervisor control of running channels', () => {
+  it('reloads timers and says messages only in the channels it runs', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    fakes.contexts = [uno];
+    const supervisor = await BotSupervisor.load(repos);
+    await expect(supervisor.say(uno.id, 'Hola')).resolves.toBe(false);
+    await supervisor.start();
+    fakes.calls.splice(0);
+    await expect(supervisor.say(uno.id, 'Hola')).resolves.toBe(true);
+    await expect(supervisor.reloadTimers(uno.id)).resolves.toBe(true);
+    await expect(supervisor.reloadTimers(999)).resolves.toBe(false);
+    expect(fakes.calls).toEqual(['say uno: Hola', 'reload timers uno']);
+  });
+
+  it('reports the status of each channel when it starts or stops', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    uno.stream.isOnline = true;
+    fakes.contexts = [uno];
+    const onStatusChange = vi.fn();
+    const supervisor = await BotSupervisor.load(repos, { onStatusChange });
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: false, online: false });
+    await supervisor.start();
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: true, online: true });
+    expect(onStatusChange).toHaveBeenCalledWith(uno.id, { running: true, online: true });
+
+    await supervisor.startChannel(uno.id);
+    expect(onStatusChange.mock.calls.map(([, status]) => status.running)).toEqual([true, false, true]);
   });
 });

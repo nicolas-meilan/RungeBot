@@ -1,4 +1,4 @@
-import type { Database } from '../../src/db/database';
+import type { Database } from '@twitch-bot/db/database';
 
 // Kept on globalThis: vi.resetModules() does not re-run the db mock, so the mock forwards to this.
 type TestDatabaseGlobal = typeof globalThis & { __twitchBotTestDatabase?: Database };
@@ -10,7 +10,7 @@ export const openTestDatabase = async (): Promise<Database> => {
   const previous = store.__twitchBotTestDatabase;
   store.__twitchBotTestDatabase = undefined;
   if (previous) await previous.close().catch(() => undefined);
-  const { openSqliteDatabase } = await import('../../src/db/database');
+  const { openSqliteDatabase } = await import('@twitch-bot/db/database');
   const db = await openSqliteDatabase(':memory:');
   store.__twitchBotTestDatabase = db;
   return db;

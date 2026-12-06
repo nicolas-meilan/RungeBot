@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 import {
   ChatCommandDefinition,
@@ -13,7 +12,7 @@ import {
   parseChatCommandRequestDirective,
   splitTopLevelCommandSections,
   validateChatCommandDefinition,
-} from '../../../src/services/chatCommandExecutor';
+} from '@twitch-bot/core/services/chatCommandExecutor';
 
 const request = (overrides: Partial<ChatCommandRequest> = {}): ChatCommandRequest => ({
   method: 'GET',

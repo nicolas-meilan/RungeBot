@@ -1,0 +1,15 @@
+{
+  "name": "@twitch-bot/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

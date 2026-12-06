@@ -1,17 +1,39 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "experimentalDecorators": true,
     "rootDir": ".",
     "target": "ES2022",
     "lib": [
       "ES2024"
     ],
     "module": "ESNext",
-    "moduleResolution": "Bundler"
+    "moduleResolution": "Bundler",
+    "paths": {
+      "@twitch-bot/db": [
+        "./libs/db/src/index"
+      ],
+      "@twitch-bot/core/*": [
+        "./libs/core/src/*"
+      ],
+      "@twitch-bot/config/*": [
+        "./libs/config/src/*"
+      ],
+      "@twitch-bot/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@twitch-bot/db/*": [
+        "./libs/db/src/*"
+      ],
+      "@twitch-bot/twitch/*": [
+        "./libs/twitch/src/*"
+      ]
+    }
   },
   "include": [
-    "src/**/*",
+    "./libs/*/src/**/*",
+    "apps/*/src/**/*",
     "tests/**/*",
     "vitest.config.mts"
   ]

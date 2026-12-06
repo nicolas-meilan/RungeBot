@@ -1,18 +1,15 @@
+import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { WebSocket as WsClient, WebSocketServer as WsServer } from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '../../../src/utils/logger';
+import logger from '@twitch-bot/core/utils/logger';
 
-const servers = vi.hoisted(() => ({ list: [] as WsServer[], failures: 0 }));
+const servers = vi.hoisted(() => ({ list: [] as WsServer[] }));
 
 vi.mock('ws', async (importOriginal) => {
   const original = await importOriginal<typeof import('ws')>();
   class TrackedWebSocketServer extends original.WebSocketServer {
     constructor(...args: ConstructorParameters<typeof original.WebSocketServer>) {
-      if (servers.failures > 0) {
-        servers.failures -= 1;
-        throw new Error('port in use');
-      }
       super(...args);
       servers.list.push(this);
     }
@@ -22,9 +19,10 @@ vi.mock('ws', async (importOriginal) => {
 
 const { WebSocket } = await vi.importActual<typeof import('ws')>('ws');
 
-type BotEventsModule = typeof import('../../../src/services/botEvents');
-type CommandEvent = import('../../../src/domain/channel').CommandExecutedEvent;
+type BotEventsModule = typeof import('../../../apps/server/src/services/botEvents');
+type CommandEvent = import('@twitch-bot/core/domain/channel').CommandExecutedEvent;
 let server: InstanceType<BotEventsModule['BotEventsServer']>;
+let httpServer: http.Server | undefined;
 const clients: WsClient[] = [];
 
 const TOKEN_A = 'a'.repeat(43);
@@ -38,11 +36,14 @@ const channels = {
   getOverlayToken: vi.fn(async (channelId: number) => channelTokens.get(channelId)),
 };
 
+/** Attaches a new overlay events server to an HTTP server on a free port. */
 const startServer = async () => {
   vi.resetModules();
-  const { BotEventsServer } = await import('../../../src/services/botEvents');
+  const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
   server = new BotEventsServer(channels);
-  server.start();
+  httpServer = http.createServer((_req, res) => { res.statusCode = 404; res.end(); });
+  await new Promise<void>((resolve) => { httpServer!.listen(0, '127.0.0.1', resolve); });
+  server.attach(httpServer);
 };
 
 beforeEach(() => {
@@ -55,23 +56,17 @@ beforeEach(() => {
 
 afterEach(async () => {
   clients.splice(0).forEach((client) => client.terminate());
-  await Promise.all(servers.list.splice(0).map((wss) => new Promise((resolve) => {
-    wss.clients.forEach((client) => client.terminate());
-    wss.close(resolve);
-  })));
-  servers.failures = 0;
-  vi.useRealTimers();
+  await server?.stop();
+  servers.list.splice(0);
+  await new Promise((resolve) => { if (httpServer?.listening) httpServer.close(resolve); else resolve(undefined); });
+  httpServer = undefined;
 });
 
-const portOf = async (wss: WsServer) => {
-  if (!wss.address()) await new Promise((resolve) => wss.once('listening', resolve));
-  return (wss.address() as AddressInfo).port;
-};
 
 type Connection = { client: WsClient; messages: () => Record<string, unknown>[]; closed: Promise<number> };
 
 const open = async (path: string): Promise<Connection> => {
-  const port = await portOf(servers.list.at(-1)!);
+  const { port } = httpServer!.address() as AddressInfo;
   const received: Record<string, unknown>[] = [];
   const client = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   clients.push(client);
@@ -102,15 +97,15 @@ const commandEvent = (overrides: Partial<CommandEvent> = {}): CommandEvent => ({
 describe('bot events server', () => {
   it('starts nothing until asked', async () => {
     vi.resetModules();
-    const { BotEventsServer } = await import('../../../src/services/botEvents');
+    const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
     new BotEventsServer(channels);
     expect(servers.list).toEqual([]);
   });
 
-  it('accepts overlays at the path of a known overlay token', async () => {
+  it('accepts overlays at the path of a known overlay token, on the port of the HTTP server', async () => {
     await startServer();
     expect(servers.list).toHaveLength(1);
-    expect(logger.info).toHaveBeenCalledWith('WebSocket server started on port ');
+    expect(logger.info).toHaveBeenCalledWith('Overlay events WebSocket ready at /events/<overlay token>.');
     await connect(TOKEN_A);
     expect(channels.getChannelIdByOverlayToken).toHaveBeenCalledWith(TOKEN_A);
   });
@@ -257,26 +252,9 @@ describe('bot events server', () => {
     expect(servers.list).toHaveLength(1);
   });
 
-  it('retries to start the server five times, five seconds apart', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    servers.failures = 6;
+  it('cannot be attached twice', async () => {
     await startServer();
-    expect(servers.list).toHaveLength(0);
-    for (let attempt = 1; attempt <= 5; attempt += 1) {
-      expect(logger.info).toHaveBeenCalledWith(`Retrying to start WebSocket server... Attempt ${attempt}/5`);
-      await vi.advanceTimersByTimeAsync(5000);
-    }
-    expect(logger.error).toHaveBeenCalledWith('Max retries reached. WebSocket server failed to start.');
-    expect(servers.list).toHaveLength(0);
-  });
-
-  it('starts after a failed attempt', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    servers.failures = 1;
-    await startServer();
-    expect(logger.error).toHaveBeenCalledWith('WebSocket server error:');
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(servers.list).toHaveLength(1);
+    expect(() => server.attach(httpServer!)).toThrow('The overlay events server is already attached.');
   });
 
   it('closes the server and its overlays when stopped, and forgets them', async () => {
@@ -289,12 +267,9 @@ describe('bot events server', () => {
     await expect(server.stop()).resolves.toBeUndefined();
   });
 
-  it('cancels a pending restart when stopped', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    servers.failures = 1;
+  it('stops taking upgrades from the HTTP server when stopped', async () => {
     await startServer();
     await server.stop();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(servers.list).toHaveLength(0);
+    expect(httpServer!.listenerCount('upgrade')).toBe(0);
   });
 });

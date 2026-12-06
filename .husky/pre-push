@@ -1,9 +1,21 @@
 # Runs before every git push; the push is aborted if any step fails.
-echo "pre-push: lint"
-yarn lint
+# Lint and tests cover only what changed since the remote branch (or origin/main for a new
+# branch); `yarn verify` still runs everything.
+set -e
+
+base=$(git merge-base HEAD @{upstream} 2>/dev/null || git merge-base HEAD origin/main)
+
+echo "pre-push: lint (changed files)"
+changed=$(git diff --name-only --diff-filter=d "$base" -- '*.ts' '*.mts' '*.mjs')
+if [ -n "$changed" ]; then
+  echo "$changed" | xargs yarn eslint --no-warn-ignored
+else
+  echo "no changed files to lint"
+fi
+
 echo "pre-push: build"
 yarn build
 echo "pre-push: typecheck (sources and tests)"
 yarn typecheck
-echo "pre-push: tests"
-yarn test
+echo "pre-push: tests (related to the changes)"
+yarn test --changed "$base" --passWithNoTests

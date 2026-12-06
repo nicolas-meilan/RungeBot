@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { toChannelLogin, toChatMessage, toChatUser } from '../../../src/services/twitch/chatMapper';
-import { toTwitchEvent } from '../../../src/services/twitch/eventSubMapper';
+import { toChannelLogin, toChatMessage, toChatUser } from '@twitch-bot/twitch/chatMapper';
+import { toTwitchEvent } from '@twitch-bot/twitch/eventSubMapper';
 
 describe('toChatUser', () => {
   it('maps the identity of the tmi tags', () => {

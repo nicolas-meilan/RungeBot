@@ -1,0 +1,176 @@
+import type { UserRole } from '../actions/userRoles';
+import type { ChatEventSourceType } from '../configuration/chatEvents';
+import type { ReadyChannel, Tokens, TwitchIdentity, TwitchUser } from './accounts';
+import type { ChatCommand, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult } from './commands';
+import type { ExportedData, ImportSummary } from './dataTransfer';
+import type { ChatEvent } from './events';
+import type { ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
+import type { BuiltinCommandPermission } from './permissions';
+import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
+import type { ChatTimer } from './timers';
+
+/*
+ * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
+ * channel takes its `channelId` (the broadcaster's database user ID), never a Twitch ID.
+ * Writes receive values the use cases (useCases/) already normalized and validated; the
+ * repositories only check what depends on stored data (duplicates, missing rows, closed lists).
+ */
+
+/** User accounts, created from their Twitch identity. */
+export interface UserRepository {
+  getUserByTwitchId: (twitchId: string) => Promise<TwitchUser | undefined>;
+  getUserByUsername: (username: string) => Promise<TwitchUser | undefined>;
+  ensureUser: (twitchId: string, username: string) => Promise<TwitchUser>;
+}
+
+/** Channel rows and the bot assigned to each channel. */
+export interface ChannelRepository {
+  ensureChannelSettings: (broadcasterUserId: number) => Promise<void>;
+  ensureBot: (userId: number) => Promise<number>;
+  assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
+  getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
+  /** The broadcaster of every channel, ready or not. */
+  getChannels: () => Promise<TwitchUser[]>;
+  getReadyChannels: () => Promise<ReadyChannel[]>;
+  /** Whether a user owns a channel and whether it is the bot of any channel. */
+  getAccountRoles: (userId: number) => Promise<{ broadcaster: boolean; bot: boolean }>;
+  /** The channel (its broadcaster's user ID) whose overlay uses this token. */
+  getChannelIdByOverlayToken: (token: string) => Promise<number | undefined>;
+  /** The overlay token of a channel, by its broadcaster's user ID. */
+  getOverlayToken: (broadcasterUserId: number) => Promise<string | undefined>;
+  /** Replaces the overlay token of a broadcaster's channel and returns the new one. */
+  regenerateOverlayToken: (broadcasterUserId: number) => Promise<string>;
+}
+
+/** Permission roles and built-in command roles, kept in memory after initializeCommandPermissions. */
+export interface CommandPermissionRepository {
+  /** Seeds the roles and built-in command roles and loads them. */
+  initializeCommandPermissions: (builtinCommands: BuiltinCommandPermission[]) => Promise<void>;
+  getCommandPermissionRoleId: (role: UserRole) => number;
+  parseCommandPermissionRole: (value: string) => UserRole | undefined;
+  isCommandPermissionRole: (value: string) => value is UserRole;
+  getBuiltinCommandRole: (alias: string) => UserRole | undefined;
+  getCommandPermissionDescription: (role: UserRole) => string;
+  getAllowedViewerRoles: (requiredRole: UserRole) => ReadonlySet<UserRole>;
+  roleHasCommandAccess: (viewerRole: UserRole, requiredRole: UserRole) => boolean;
+  areCommandRolesCompatible: (parentRole: UserRole, referencedRole: UserRole) => boolean;
+}
+
+/** Per-channel options, kept in memory so permission checks and the AI stay synchronous. */
+export interface ChannelSettingsRepository {
+  refreshChannelSettings: () => Promise<void>;
+  /** Every setting: the stored ones, and the defaults for the rest. */
+  getChannelSettings: (channelId: number) => ChannelSettings;
+  /** Only the settings the channel changed. */
+  getStoredChannelSettings: (channelId: number) => StoredChannelSettings;
+  /** Saves the given settings (null: back to the default) and leaves the rest as they are. */
+  saveChannelSettings: (channelId: number, changes: ChannelSettingsChanges) => Promise<void>;
+  getBuiltinCommandRequiredRole: (channelId: number, command: string) => UserRole | undefined;
+}
+
+/** Stored chat commands and their default values, cached in memory after initializeChatCommandRuntime. */
+export interface ChatCommandRepository {
+  initializeChatCommandPermissions: () => Promise<void>;
+  refreshChatCommandCache: () => Promise<void>;
+  initializeChatCommandRuntime: () => Promise<void>;
+  /** By alias, with or without !, in any case. */
+  getChatCommand: (channelId: number, alias: string) => ChatCommand | undefined;
+  getChatCommandDefaultValues: (commandValueId: number, rawLookupValue: string) => Promise<ChatCommandDefaultValues | undefined>;
+  getChatCommandAliases: (channelId: number, viewerRole?: UserRole) => string[];
+  getChatSubcommandAliases: (channelId: number) => string[];
+  getChatCommands: (channelId: number) => ChatCommand[];
+  /** Rejects aliases that already belong to a command of the channel. */
+  addChatCommand: (channelId: number, command: NewChatCommand) => Promise<ChatCommand>;
+  updateChatCommandDescription: (commandId: number, description: string) => Promise<ChatCommand>;
+  /** `alias` is normalized. Undefined when the channel has no such alias. */
+  removeChatCommand: (channelId: number, alias: string) => Promise<RemoveChatCommandResult | undefined>;
+  /** Replaces the values of one field and lookup key. */
+  saveChatCommandDefaultValue: (commandId: number, targetField: string, lookupValue: string, values: Record<string, string | string[]>) => Promise<void>;
+  removeChatCommandDefaultValues: (commandId: number, filter: { targetField?: string; lookupValue?: string }) => Promise<number>;
+}
+
+/** Actions that run on Twitch events and channel point rewards. */
+export interface ChatEventRepository {
+  /** Creates or replaces the event of its source and key. */
+  addChatEvent: (channelId: number, event: ChatEvent) => Promise<void>;
+  /** The key is compared in lowercase. */
+  getChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<ChatEvent | undefined>;
+  /** Every event of the channel, by source and key. */
+  getChatEvents: (channelId: number) => Promise<ChatEvent[]>;
+  /** Whether the event existed. */
+  removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<boolean>;
+}
+
+/** Actions that run every N minutes while the stream is live. */
+export interface ChatTimerRepository {
+  /** Creates or replaces the timer with that name. */
+  addChatTimer: (channelId: number, timer: ChatTimer) => Promise<void>;
+  getChatTimer: (channelId: number, name: string) => Promise<ChatTimer | undefined>;
+  getChatTimers: (channelId: number) => Promise<ChatTimer[]>;
+  /** Whether the timer existed. */
+  removeChatTimer: (channelId: number, name: string) => Promise<boolean>;
+}
+
+/**
+ * Lists of items that commands read and write, by normalized name. Items are compared by their
+ * "key" as text. Adding items to a missing or closed list fails.
+ */
+export interface ChatListRepository {
+  saveChatList: (channelId: number, name: string, options?: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange }) => Promise<boolean>;
+  addUniqueChatListItem: (channelId: number, name: string, item: ChatListItem) => Promise<number | false>;
+  removeChatListItem: (channelId: number, name: string, key: string) => Promise<boolean>;
+  removeChatList: (channelId: number, name: string) => Promise<boolean>;
+  cleanChatList: (channelId: number, name: string) => Promise<number>;
+  setChatListAvailability: (channelId: number, name: string, isAvailable: boolean) => Promise<boolean>;
+  getChatListAvailability: (channelId: number, name: string) => Promise<boolean | undefined>;
+  getChatListTemplateData: (channelId: number) => Promise<Record<string, Record<string, unknown>>>;
+  /** Merges the changes into the item with that key and validates the result; the key cannot change. */
+  updateChatListItem: (channelId: number, name: string, key: string, changes: ChatListItem) => Promise<boolean>;
+  getChatLists: (channelId: number) => Promise<Record<string, ChatListItem[]>>;
+  getExpiredChatListItems: (channelId: number, now?: number) => Promise<ExpiredChatListItem[]>;
+  removeChatListItemById: (itemId: number) => Promise<void>;
+}
+
+/** Encrypted per-channel variables for command requests. */
+export interface UserVariableRepository {
+  /** Creates or replaces a variable. */
+  setUserVariable: (channelId: number, name: string, value: string) => Promise<void>;
+  /** Whether the variable existed. */
+  removeUserVariable: (channelId: number, name: string) => Promise<boolean>;
+  getUserVariableNames: (channelId: number) => Promise<string[]>;
+  getUserVariableValue: (channelId: number, name: string) => Promise<string | undefined>;
+}
+
+/** Encrypted OAuth tokens, one pair per Twitch account, whatever roles the account has. */
+export interface TokenRepository {
+  /** Tokens of a stored account, by Twitch ID. */
+  loadAccountTokens: (twitchId: string) => Promise<Tokens | undefined>;
+  /** Stores the account the identity belongs to (updating its login if it changed) and replaces its tokens. */
+  saveAccountTokens: (identity: TwitchIdentity, tokens: Tokens) => Promise<TwitchUser>;
+  /** Deletes the tokens of an account. Returns whether it had any. */
+  deleteAccountTokens: (twitchId: string) => Promise<boolean>;
+}
+
+/** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
+export interface DataTransfer {
+  exportUserData: (channelId: number) => Promise<ExportedData>;
+  importUserData: (channelId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
+}
+
+/**
+ * Data access of the bot. Entry points build it once over an open connection and pass it down:
+ * the core reaches it through ChannelContext.repos.
+ */
+export interface Repositories {
+  users: UserRepository;
+  channels: ChannelRepository;
+  permissions: CommandPermissionRepository;
+  channelSettings: ChannelSettingsRepository;
+  chatCommands: ChatCommandRepository;
+  chatEvents: ChatEventRepository;
+  chatTimers: ChatTimerRepository;
+  chatLists: ChatListRepository;
+  userVariables: UserVariableRepository;
+  tokens: TokenRepository;
+  dataTransfer: DataTransfer;
+}

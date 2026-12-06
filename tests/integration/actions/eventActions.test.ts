@@ -1,34 +1,33 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootApp, createTestChannel, OWNER_ID, getBootedRepos } from '../../helpers/app';
-import type { ChannelContext } from '../../../src/domain/channel';
+import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
+import type { ChannelContext } from '@twitch-bot/core/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
-import { toTwitchEvent } from '../../../src/services/twitch/eventSubMapper';
+import { toTwitchEvent } from '@twitch-bot/twitch/eventSubMapper';
 
 const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 const network = useMockNetwork();
 
-type EventActions = typeof import('../../../src/actions/eventActions');
-type ChatEvents = import('../../../src/db/repositories').Repositories['chatEvents'];
+type EventActions = typeof import('@twitch-bot/core/actions/eventActions');
+type ChatEvents = import('@twitch-bot/core/domain/ports').Repositories['chatEvents'];
 let executeTwitchEvent: EventActions['default'];
 let events: ChatEvents;
 let chat: FakeChat;
 let channel: ChannelContext;
 
 beforeEach(async () => {
-  const { chatCommands } = await bootApp();
-  ({ default: executeTwitchEvent } = await import('../../../src/actions/eventActions'));
+  await bootApp();
+  ({ default: executeTwitchEvent } = await import('@twitch-bot/core/actions/eventActions'));
   events = getBootedRepos().chatEvents;
   chat = createFakeChat();
   channel = createTestChannel({ overlay });
-  await chatCommands.addChatCommand(OWNER_ID, 'streamer', ['gracias'], { response: 'Gracias {DATA.user_name}!' }, '');
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['gracias'], { response: 'Gracias {DATA.user_name}!' }, '');
 });
 
 const addEvent = (sourceType: 'eventsub' | 'powerup', key: string, action: string) => (
-  events.addChatEvent(OWNER_ID, sourceType, key, action, '')
+  getBootedServices().events.addEvent(OWNER_USER_ID, sourceType, key, action, '')
 );
 
 const runEvent = (subscriptionType: string, event?: unknown, messageId?: string) => (
@@ -91,7 +90,8 @@ describe('Twitch events', () => {
   });
 
   it('says a public error and reports it when the action fails', async () => {
-    await addEvent('eventsub', 'ongift', '{command=(!noexiste)}');
+    // Stored as if !noexiste had been removed after the event was added.
+    await events.addChatEvent(OWNER_USER_ID, { sourceType: 'eventsub', eventKey: 'ongift', action: '{command=(!noexiste)}', description: '' });
     await runEvent('channel.subscription.gift', { user_name: 'c' });
     expect(chat.messages()).toEqual(['Could not run the event action.']);
     expect(lastNotification()).toMatchObject({ command: null, endpointError: { message: 'Could not run the event action.' } });
@@ -99,7 +99,7 @@ describe('Twitch events', () => {
 
   it('includes the endpoint response in the notification', async () => {
     network.use(http.post('https://api.example.com/sub', async ({ request }) => HttpResponse.json({ received: await request.json() })));
-    await events.addChatEvent(OWNER_ID, 'eventsub', 'onsub', JSON.stringify({
+    await getBootedServices().events.addEvent(OWNER_USER_ID, 'eventsub', 'onsub', JSON.stringify({
       response: 'ok {ENDPOINT_RESPONSE.received.name}',
       request: { method: 'POST', url: 'https://api.example.com/sub', headers: {}, body: { name: '{DATA.user_name}' }, error: 'fail' },
     }), '');
@@ -113,7 +113,7 @@ describe('silent and delayed responses of event actions', () => {
   it('reports them in the event and sends the delayed message later', async () => {
     vi.useFakeTimers();
     try {
-      await getBootedRepos().chatCommands.addChatCommand(OWNER_ID, 'streamer', ['eventtts'], {
+      await getBootedServices().commands.addCommand(OWNER_USER_ID, ['eventtts'], {
         response: '{silent=({VALUE})}{delay=(3 / leído)}',
       }, '', undefined, true);
       await addEvent('eventsub', 'onbits', '{command=(!eventtts {DATA})}');
@@ -162,7 +162,7 @@ describe('Power Ups', () => {
     expect(lastNotification()).toMatchObject({ response: 'Canjeado por Eva | Premio!' });
 
     chat.clear();
-    await events.addChatEvent(OWNER_ID, 'eventsub', 'onpowerupclaim', '{command=(!noexiste)}', '');
+    await events.addChatEvent(OWNER_USER_ID, { sourceType: 'eventsub', eventKey: 'onpowerupclaim', action: '{command=(!noexiste)}', description: '' });
     await redeem('Premio');
     expect(chat.messages()).toEqual(['Premio!']);
   });

@@ -1,0 +1,16 @@
+{
+  "name": "@twitch-bot/config",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "zod": "^4.6.7"
+  }
+}

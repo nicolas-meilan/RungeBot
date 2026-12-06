@@ -1,6 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const fromRoot = (folder: string) => fileURLToPath(new URL(folder, import.meta.url));
+
+// Tests run the libraries from their sources, not from dist (tsconfig.test.json maps the same paths).
+const workspaceAliases = [
+  { find: /^@twitch-bot\/db$/, replacement: fromRoot('./libs/db/src/index.ts') },
+  { find: /^@twitch-bot\/(core|config|contracts|db|twitch)\/(.*)$/, replacement: `${fromRoot('./libs/')}$1/src/$2` },
+];
+
 export default defineConfig({
+  resolve: { alias: workspaceAliases },
   test: {
     environment: 'node',
     pool: 'forks',
@@ -10,7 +20,7 @@ export default defineConfig({
     testTimeout: 15_000,
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
+      include: ['libs/*/src/**/*.ts', 'apps/*/src/**/*.ts'],
       reporter: ['text-summary', 'html'],
     },
     projects: [

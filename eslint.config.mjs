@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
-    ignores: ["dist/**", "coverage/**"],
+    ignores: ["**/dist/**", "coverage/**"],
   },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
@@ -21,5 +21,50 @@ export default [
       'no-exports-assign': 'off',
       "indent": ["error", 2],
       "semi": ["error", "always"],
-    }}
+    }},
+  {
+    // The core reaches storage, Twitch, and the network only through the ports in its domain/ folder:
+    // it imports neither the other workspaces (they implement the ports or wire them up) nor I/O libraries.
+    files: ["libs/core/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: [
+          "axios", "ws", "http", "https", "net", "fs", "child_process", "better-sqlite3", "kysely", "tmi.js",
+          "dotenv", "zod",
+        ].map((name) => ({ name, message: "The core does no I/O: use a port from libs/core/src/domain." })),
+        patterns: [{
+          group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"],
+          message: "The core depends on no other workspace: the adapters depend on it.",
+        }],
+      }],
+    },
+  },
+  {
+    // The deploy configuration knows nothing about the bot.
+    files: ["libs/config/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/config depends on no other workspace." }],
+      }],
+    },
+  },
+  {
+    // The contracts of the API are shared with the front and the overlay: only Zod, no other workspace.
+    files: ["libs/contracts/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/contracts depends on no other workspace." }],
+      }],
+    },
+  },
+  {
+    // Libraries never import the apps that wire them up.
+    files: ["libs/**/*.ts"],
+    ignores: ["libs/core/**", "libs/config/**", "libs/contracts/**"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@twitch-bot/server", "@twitch-bot/server/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
+      }],
+    },
+  },
 ];

@@ -5,13 +5,12 @@ vi.mock('crypto', async (importOriginal) => {
   const actual = await importOriginal<typeof import('crypto')>();
   return { ...actual, default: actual, randomInt };
 });
-vi.mock('../../../src/services/twitch/auth', () => ({ getAccountTokens: vi.fn() }));
 
 import {
   createCommandSideOutput,
   renderChatCommandTemplate as render,
   TemplateCommandResolver,
-} from '../../../src/services/chatCommandExecutor';
+} from '@twitch-bot/core/services/chatCommandExecutor';
 
 const queueList = {
   queue: {

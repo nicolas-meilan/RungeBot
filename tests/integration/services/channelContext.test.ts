@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT_ID, BOT_USERNAME, bootSchemaOnly, createTestChannel, OWNER_ID, OWNER_USERNAME, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
 
-let loadReadyChannelContexts: typeof import('../../../src/services/channelContext').loadReadyChannelContexts;
+let loadReadyChannelContexts: typeof import('../../../apps/server/src/services/channelContext').loadReadyChannelContexts;
 
 const TOKENS = { access_token: 'a', refresh_token: 'r' };
 
@@ -20,7 +20,7 @@ const seedOtherChannel = async () => {
 
 beforeEach(async () => {
   await bootSchemaOnly();
-  ({ loadReadyChannelContexts } = await import('../../../src/services/channelContext'));
+  ({ loadReadyChannelContexts } = await import('../../../apps/server/src/services/channelContext'));
 });
 
 describe('loadReadyChannelContexts', () => {
@@ -34,10 +34,16 @@ describe('loadReadyChannelContexts', () => {
     const contexts = await loadReadyChannelContexts(getBootedRepos());
     // Timers are idle until a runtime starts, and without overlay server events go nowhere.
     expect(contexts).toEqual([
-      { ...createTestChannel({ id: otherId, name: 'other', broadcaster: { twitchId: '3003', twitchUsername: 'other' }, bot: { twitchId: '4004', twitchUsername: 'otherbot' } }), timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
-      { ...createTestChannel(), timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
+      { ...createTestChannel({ id: otherId, name: 'other', broadcaster: { twitchId: '3003', twitchUsername: 'other' }, bot: { twitchId: '4004', twitchUsername: 'otherbot' } }), services: expect.any(Object), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
+      { ...createTestChannel(), services: expect.any(Object), accessTokens: { get: expect.any(Function) }, http: { request: expect.any(Function) }, timers: { reload: expect.any(Function) }, overlay: { commandExecuted: expect.any(Function) } },
     ]);
     await expect(contexts[0].timers.reload()).resolves.toBeUndefined();
+  });
+
+  it('gives no access token for an account without stored tokens, without starting a login', async () => {
+    await seedOtherChannel();
+    const [channel] = await loadReadyChannelContexts(getBootedRepos());
+    await expect(channel.accessTokens.get({ twitchId: '9999', twitchUsername: 'nadie' })).resolves.toBeUndefined();
   });
 
   it('gives every channel the overlay of its channel ID', async () => {

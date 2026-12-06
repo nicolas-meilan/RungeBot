@@ -1,0 +1,15 @@
+{
+  "name": "@twitch-bot/core",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "winston": "^3.17.0"
+  }
+}

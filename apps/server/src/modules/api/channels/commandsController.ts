@@ -1,0 +1,92 @@
+import {
+  Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Put, Query, UseGuards,
+} from '@nestjs/common';
+import {
+  Command, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
+} from '@twitch-bot/contracts/channels';
+import type { PanelChannel } from '@twitch-bot/contracts/session';
+import type { UserRole } from '@twitch-bot/core/actions/userRoles';
+import type { ChatCommand } from '@twitch-bot/core/domain/commands';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { ChatCommandDefinition } from '@twitch-bot/core/services/chatCommandExecutor';
+import type { Services } from '@twitch-bot/core/useCases/index';
+import { REPOSITORIES, SERVICES } from '../../tokens';
+import { CurrentChannel, PanelGuard } from '../panelGuard';
+import { runUseCase, ZodBody } from './validation';
+
+const toCommand = ({ id, aliases, definition, description, requiredRole, isSubcommand }: ChatCommand): Command => ({
+  id, aliases, definition: definition as Command['definition'], description, requiredRole, isSubcommand,
+});
+
+/** The stored commands of a channel. */
+@Controller('api/channels/:channelId/commands')
+@UseGuards(PanelGuard)
+export class CommandsController {
+  constructor(
+    @Inject(REPOSITORIES) private readonly repos: Repositories,
+    @Inject(SERVICES) private readonly services: Services,
+  ) {}
+
+  @Get()
+  list(@CurrentChannel() channel: PanelChannel): Command[] {
+    return this.repos.chatCommands.getChatCommands(channel.id).map(toCommand);
+  }
+
+  @Get(':alias')
+  get(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Command {
+    const command = this.services.commands.getCommand(channel.id, alias);
+    if (!command) throw new NotFoundException(`Command ${alias} not found.`);
+    return toCommand(command);
+  }
+
+  @Post()
+  async create(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(createCommandSchema)) body: CreateCommand): Promise<Command> {
+    return toCommand(await runUseCase(() => this.services.commands.addCommand(
+      channel.id,
+      body.aliases,
+      body.definition as ChatCommandDefinition,
+      body.description,
+      body.requiredRole as UserRole | undefined,
+      body.isSubcommand,
+    )));
+  }
+
+  @Patch(':alias')
+  async update(
+    @CurrentChannel() channel: PanelChannel,
+    @Param('alias') alias: string,
+    @Body(new ZodBody(updateCommandSchema)) body: UpdateCommand,
+  ): Promise<Command> {
+    return toCommand(await runUseCase(() => this.services.commands.updateDescription(channel.id, alias, body.description)));
+  }
+
+  /** Removes one alias; the command goes too when it was its last one. */
+  @Delete(':alias')
+  async remove(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Promise<{ alias: string; valueDeleted: boolean }> {
+    const removed = await runUseCase(() => this.services.commands.removeCommand(channel.id, alias));
+    if (!removed) throw new NotFoundException(`Command ${alias} not found.`);
+    return removed;
+  }
+
+  @Put(':alias/defaults')
+  @HttpCode(204)
+  async setDefaults(
+    @CurrentChannel() channel: PanelChannel,
+    @Param('alias') alias: string,
+    @Body(new ZodBody(setCommandDefaultsSchema)) body: SetCommandDefaults,
+  ): Promise<void> {
+    await runUseCase(() => this.services.commands.setDefaultValues(channel.id, alias, body.targetField, body.lookupValue, body.values));
+  }
+
+  /** Removes the default values of a command, optionally only of one field or lookup key. */
+  @Delete(':alias/defaults')
+  async removeDefaults(
+    @CurrentChannel() channel: PanelChannel,
+    @Param('alias') alias: string,
+    @Query('targetField') targetField: unknown,
+    @Query('lookupValue') lookupValue: unknown,
+  ): Promise<{ removed: number }> {
+    const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+    return { removed: await runUseCase(() => this.services.commands.removeDefaultValues(channel.id, alias, text(targetField), text(lookupValue))) };
+  }
+}

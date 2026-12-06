@@ -1,25 +1,32 @@
 {
   "name": "twitch-bot",
   "version": "1.0.0",
-  "main": "index.js",
   "repository": "https://github.com/nicolas-meilan/twitchBot.git",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
   "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "libs/*",
+    "apps/*"
+  ],
   "scripts": {
-    "build": "tsc",
-    "start": "yarn build && node dist/start.js",
-    "deleteUserTokens": "yarn build && node dist/scripts/deleteUserTokens.js",
-    "channel:add": "yarn build && node dist/scripts/addChannel.js",
-    "overlay:url": "yarn build && node dist/scripts/overlayUrl.js",
-    "backup": "node -r ts-node/register/transpile-only src/scripts/backupDatabase.ts",
-    "export": "yarn build && node dist/scripts/exportData.js",
-    "import": "yarn build && node dist/scripts/importData.js",
-    "import:force": "yarn build && node dist/scripts/importData.js --force",
-    "chat-text": "node -r ts-node/register/transpile-only src/scripts/chatText.ts",
-    "variable:set": "node -r ts-node/register/transpile-only src/scripts/variables.ts set",
-    "variable:remove": "node -r ts-node/register/transpile-only src/scripts/variables.ts remove",
-    "variable:list": "node -r ts-node/register/transpile-only src/scripts/variables.ts list",
-    "dev": "ts-node-dev src/start.ts",
+    "build": "tsc -b",
+    "start": "yarn build && node apps/server/dist/start.js",
+    "deleteUserTokens": "yarn build && node apps/cli/dist/deleteUserTokens.js",
+    "channel:add": "yarn build && node apps/cli/dist/addChannel.js",
+    "channel:config": "yarn build && node apps/cli/dist/channelConfig.js",
+    "overlay:url": "yarn build && node apps/cli/dist/overlayUrl.js",
+    "backup": "yarn build && node apps/cli/dist/backupDatabase.js",
+    "export": "yarn build && node apps/cli/dist/exportData.js",
+    "import": "yarn build && node apps/cli/dist/importData.js",
+    "import:force": "yarn build && node apps/cli/dist/importData.js --force",
+    "chat-text": "yarn build && node apps/cli/dist/chatText.js",
+    "variable:set": "yarn build && node apps/cli/dist/variables.js set",
+    "variable:remove": "yarn build && node apps/cli/dist/variables.js remove",
+    "variable:list": "yarn build && node apps/cli/dist/variables.js list",
+    "dev": "tsc -b && ts-node-dev --project apps/server/tsconfig.json apps/server/src/start.ts",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc -p tsconfig.test.json",
@@ -33,7 +40,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",
-    "@types/node": "^22.19.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
     "@types/tmi.js": "^1.8.6",
     "@types/ws": "^8",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
@@ -50,14 +58,11 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
-  "dependencies": {
-    "axios": "^1.7.8",
-    "dotenv": "^16.4.5",
-    "sqlite3": "^5.1.7",
-    "tmi.js": "^1.8.5",
-    "winston": "^3.17.0",
-    "ws": "^8.18.0",
-    "zod": "^4.6.7"
+  "packageManager": "yarn@4.5.3",
+  "dependenciesMeta": {
+    "better-sqlite3": {
+      "built": false
+    }
   },
-  "packageManager": "yarn@4.5.3"
+  "private": true
 }

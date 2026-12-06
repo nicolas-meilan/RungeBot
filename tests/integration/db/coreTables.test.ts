@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootSchemaOnly, execute, query, getBootedRepos } from '../../helpers/app';
-import { getTestDatabase } from '../../setup/testDatabase';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { bootSchemaOnly, execute, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 
 beforeEach(async () => {
   await bootSchemaOnly();
@@ -9,7 +8,7 @@ beforeEach(async () => {
 describe('schema', () => {
   it('creates every table', async () => {
     const tables = (await query<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'kysely_%' ORDER BY name",
     )).map(({ name }) => name);
     expect(tables).toEqual([
       'bot',
@@ -31,33 +30,17 @@ describe('schema', () => {
     ]);
   });
 
-  it('can run again on an existing database without changing it', async () => {
-    await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
-    const { initializeDatabase } = await import('../../../src/db/schema');
-    await initializeDatabase(getTestDatabase());
-    expect(await query('SELECT twitch_id, username, twitch_username FROM "user"'))
-      .toEqual([{ twitch_id: '1', username: 'someone', twitch_username: 'someone' }]);
-  });
-
-  it('rolls back and reports the error when a statement fails', async () => {
-    const db = getTestDatabase();
-    const originalRun = db.run;
-    const run = vi.spyOn(db, 'run').mockImplementation(async (sql, params) => {
-      if (sql.includes('CREATE TABLE IF NOT EXISTS chat_timer')) throw new Error('disk full');
-      return originalRun(sql, params);
-    });
-    const { initializeDatabase } = await import('../../../src/db/schema');
-
-    await expect(initializeDatabase(db)).rejects.toThrow('disk full');
-    expect(run.mock.calls.map(([sql]) => sql)).toContain('ROLLBACK');
-  });
-
   it('enforces the data rules with constraints', async () => {
     await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'someone', 'other']))
+      .rejects.toThrow(/UNIQUE/);
+    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'other', 'someone']))
+      .rejects.toThrow(/UNIQUE/);
+    // Usernames are stored in lowercase, so uniqueness ignores case.
     await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'SOMEONE', 'other']))
-      .rejects.toThrow(/UNIQUE/);
+      .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['2', 'other', 'SOMEONE']))
-      .rejects.toThrow(/UNIQUE/);
+      .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO "user" (twitch_id, username) VALUES (?, ?)', ['3', 'third']))
       .rejects.toThrow(/NOT NULL/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['Bad Name', 'x']))
@@ -73,8 +56,8 @@ describe('schema', () => {
   it('deletes everything a user owns when the user is deleted', async () => {
     await execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['1', 'someone', 'someone']);
     await execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['t', 'x']);
-    await execute('INSERT INTO chat_list (user_id, name) VALUES (1, ?)', ['queue']);
-    await execute('INSERT INTO chat_list_item (list_id, position, data_json) VALUES (1, 0, ?)', ['{}']);
+    await execute('INSERT INTO chat_list (user_id, name, created_at) VALUES (1, ?, 0)', ['queue']);
+    await execute('INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (1, 0, ?, 0)', ['{}']);
     await execute('DELETE FROM "user" WHERE id = 1');
     expect(await query('SELECT * FROM chat_timer')).toEqual([]);
     expect(await query('SELECT * FROM chat_list_item')).toEqual([]);
@@ -207,33 +190,31 @@ describe('user variables', () => {
     const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
 
-    await expect(variables.setUserVariable(user.id, 'weather key', '  abc123  ')).resolves.toBe('WEATHER_KEY');
-    await variables.setUserVariable(user.id, 'ANOTHER', 'zzz');
-    await variables.setUserVariable(user.id, 'weather_key', 'replaced');
+    await expect(getBootedServices().variables.setVariable(user.id, 'weather key', '  abc123  ')).resolves.toBe('WEATHER_KEY');
+    await getBootedServices().variables.setVariable(user.id, 'ANOTHER', 'zzz');
+    await getBootedServices().variables.setVariable(user.id, 'weather_key', 'replaced');
 
-    await expect(variables.getUserVariableNames(user.id)).resolves.toEqual(['ANOTHER', 'WEATHER_KEY']);
-    await expect(variables.getUserVariableValue('1001', 'WEATHER_KEY')).resolves.toBe('replaced');
-    await expect(variables.getUserVariableValue('1001', 'MISSING')).resolves.toBeUndefined();
-    await expect(variables.getUserVariableValue('9999', 'WEATHER_KEY')).resolves.toBeUndefined();
+    await expect(getBootedServices().variables.listVariableNames(user.id)).resolves.toEqual(['ANOTHER', 'WEATHER_KEY']);
+    await expect(variables.getUserVariableValue(OWNER_USER_ID, 'WEATHER_KEY')).resolves.toBe('replaced');
+    await expect(variables.getUserVariableValue(OWNER_USER_ID, 'MISSING')).resolves.toBeUndefined();
+    await expect(variables.getUserVariableValue(9999, 'WEATHER_KEY')).resolves.toBeUndefined();
     expect(JSON.stringify(await query('SELECT value FROM user_variable'))).not.toContain('replaced');
   });
 
   it('removes variables and reports whether they existed', async () => {
     const users = getBootedRepos().users;
-    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
-    await variables.setUserVariable(user.id, 'KEY', 'v');
+    await getBootedServices().variables.setVariable(user.id, 'KEY', 'v');
 
-    await expect(variables.removeUserVariable(user.id, 'key')).resolves.toBe(true);
-    await expect(variables.removeUserVariable(user.id, 'key')).resolves.toBe(false);
+    await expect(getBootedServices().variables.removeVariable(user.id, 'key')).resolves.toBe(true);
+    await expect(getBootedServices().variables.removeVariable(user.id, 'key')).resolves.toBe(false);
   });
 
   it('validates names and values', async () => {
     const users = getBootedRepos().users;
-    const variables = getBootedRepos().userVariables;
     const user = await users.ensureUser('1001', 'streamer');
-    await expect(variables.setUserVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
-    await expect(variables.setUserVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
-    await expect(variables.setUserVariable(user.id, 'OK', '   ')).rejects.toThrow('Variable values must contain');
+    await expect(getBootedServices().variables.setVariable(user.id, '1bad', 'v')).rejects.toThrow('Invalid variable name');
+    await expect(getBootedServices().variables.setVariable(user.id, 'TWITCH_APP_CLIENT_ID', 'v')).rejects.toThrow('is a built-in variable');
+    await expect(getBootedServices().variables.setVariable(user.id, 'OK', '   ')).rejects.toThrow('Variable values must contain');
   });
 });
