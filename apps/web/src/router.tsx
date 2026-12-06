@@ -7,6 +7,7 @@ import { Shell } from './layout/Shell';
 import { LoginPage } from './session/LoginPage';
 import { useSession } from './session/session';
 import { UsernamePage } from './session/UsernamePage';
+import { SetupPage } from './setup/SetupPage';
 import { ErrorMessage, Loading } from './ui/messages';
 import ui from './ui/ui.module.css';
 
@@ -23,23 +24,15 @@ const SessionGate = () => {
 /** Below the gate there is always a session. */
 const useLoggedInSession = (): Session => useSession().data!;
 
-/** The first channel of the session, or how to add one. */
+/** The first channel of the session, or adding one. */
 const Home = () => {
   const session = useLoggedInSession();
   const [first] = session.channels;
   if (first) return <Navigate to="/channels/$channelId" params={{ channelId: String(first.id) }} replace />;
-  return (
-    <Shell session={session}>
-      <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="no-channels-title">
-        <h1 id="no-channels-title" className={ui.cardTitle}>No channels yet</h1>
-        <p className={ui.muted}>
-          Your account does not manage any channel. To add yours, run <code>yarn channel:add &lt;your Twitch login&gt; &lt;bot login&gt;</code> on
-          the computer where the bot runs. If you moderate a channel, its broadcaster can let moderators in.
-        </p>
-      </section>
-    </Shell>
-  );
+  return <Navigate to="/setup" replace />;
 };
+
+const Setup = () => <SetupPage session={useLoggedInSession()} />;
 
 const ChannelLayout = () => {
   const session = useLoggedInSession();
@@ -72,9 +65,10 @@ const NotFound = () => (
 
 const rootRoute = createRootRoute({ component: SessionGate });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
+const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: Setup });
 const channelRoute = createRoute({ getParentRoute: () => rootRoute, path: '/channels/$channelId', component: ChannelLayout });
 const channelHomeRoute = createRoute({ getParentRoute: () => channelRoute, path: '/', component: ChannelHome });
-const routeTree = rootRoute.addChildren([homeRoute, channelRoute.addChildren([channelHomeRoute])]);
+const routeTree = rootRoute.addChildren([homeRoute, setupRoute, channelRoute.addChildren([channelHomeRoute])]);
 
 export const createAppRouter = (history?: RouterHistory) => createRouter({ routeTree, history, defaultNotFoundComponent: NotFound });
 

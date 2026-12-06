@@ -285,6 +285,16 @@ describe('login redirects', () => {
     expect(tokenRequests).toHaveLength(1);
   });
 
+  it('remembers where a pending login goes back to, until it is used', async () => {
+    const back = await beginPending({ role: 'broadcaster', username: 'streamer' }, { returnTo: '/setup' });
+    const plain = await beginPending({ role: 'broadcaster', username: 'streamer' });
+    expect(flow.returnToOf(back.id)).toBe('/setup');
+    expect(flow.returnToOf(plain.id)).toBeUndefined();
+    expect(flow.returnToOf(undefined)).toBeUndefined();
+    flow.fail(back.id, 'access_denied');
+    expect(flow.returnToOf(back.id)).toBeUndefined();
+  });
+
   it('fails a redirect without a code, and one with an error from Twitch', async () => {
     const first = await beginPending({ role: 'broadcaster', username: 'streamer' });
     await expect(flow.complete(first.id, undefined)).rejects.toThrow('Twitch did not send a login code.');

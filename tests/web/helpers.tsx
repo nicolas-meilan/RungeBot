@@ -35,8 +35,8 @@ export const mockStatus = (status = { running: true, online: false }) => network
 export const SESSION: Session = {
   user: { twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
   channels: [
-    { id: 1, name: 'streamer', access: 'broadcaster' },
-    { id: 7, name: 'friend', access: 'moderator' },
+    { id: 1, name: 'streamer', access: 'broadcaster', bot: 'botty', ready: true },
+    { id: 7, name: 'friend', access: 'moderator', bot: 'friend', ready: true },
   ],
 };
 

@@ -59,6 +59,13 @@ const callback = async (query: string) => {
   return { status: response.status, type: response.headers.get('content-type'), html: await response.text() };
 };
 
+/** Where the callback sends the browser back to. */
+const redirectOf = async (query: string): Promise<string | undefined> => {
+  const response = await fetch(`${url}/auth/twitch/callback?${query}`, { redirect: 'manual' });
+  expect(response.status).toBe(302);
+  return response.headers.get('location') ?? undefined;
+};
+
 const postLogin = async (body: unknown) => {
   const response = await fetch(`${url}/auth/twitch/logins`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -104,6 +111,47 @@ describe('Twitch login routes', () => {
     const broadcaster = await getBootedRepos().users.getUserByTwitchUsername('streamer');
     await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(broadcaster!.id));
     await expect(getBootedRepos().channels.getChannelBot('streamer')).resolves.toMatchObject({ twitchId: '2002' });
+  });
+
+  it('brings the panel back to returnTo after each login, and starts the channel once its bot logs in', async () => {
+    twitch({ 'streamer-code': STREAMER, 'bot-code': BOT });
+    await start();
+
+    const broadcasterState = await browserLogin('role=broadcaster&username=streamer&returnTo=%2Fsetup');
+    await expect(redirectOf(`code=streamer-code&state=${broadcasterState}`)).resolves.toBe('/setup');
+    expect(supervisor.startChannel).not.toHaveBeenCalled();
+
+    const botState = await browserLogin(`role=bot&username=botty&channel=streamer&returnTo=${encodeURIComponent('/channels/1?loginError=old#x')}`);
+    await expect(redirectOf(`code=bot-code&state=${botState}`)).resolves.toBe('/channels/1#x');
+    const broadcaster = await getBootedRepos().users.getUserByTwitchUsername('streamer');
+    await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(broadcaster!.id));
+  });
+
+  it('brings the panel back with the reason when a login fails', async () => {
+    twitch({ code: { ...BOT, login: 'otro' } });
+    await start();
+    const failedWith = (location: string | undefined) => new URL(location!, 'http://x').searchParams.get('loginError');
+
+    const wrong = await browserLogin('role=broadcaster&username=streamer&returnTo=%2Fsetup');
+    expect(failedWith(await redirectOf(`code=code&state=${wrong}`))).toBe('Twitch authorized "otro", not "streamer". Log in to Twitch as streamer and try again.');
+
+    const denied = await browserLogin('role=broadcaster&username=streamer&returnTo=%2Fsetup');
+    expect(failedWith(await redirectOf(`error=access_denied&state=${denied}`)))
+      .toBe('Twitch did not authorize the login of streamer: access_denied.');
+
+    const notStarted = await fetch(`${url}/auth/twitch/login?role=bot&username=botty&returnTo=%2Fsetup`, { redirect: 'manual' });
+    expect(notStarted.status).toBe(302);
+    expect(failedWith(notStarted.headers.get('location')!)).toBe("A bot login needs the channel (the broadcaster's username) it is for.");
+    await expect(getBootedRepos().users.getUserByTwitchUsername('streamer')).resolves.toBeUndefined();
+  });
+
+  it('never sends the browser to another site after a login', async () => {
+    twitch({ 'streamer-code': STREAMER });
+    await start();
+    const state = await browserLogin(`role=broadcaster&username=streamer&returnTo=${encodeURIComponent('//evil.test')}`);
+    const page = await fetch(`${url}/auth/twitch/callback?code=streamer-code&state=${state}`, { redirect: 'manual' });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('streamer is logged in for the channel streamer.');
   });
 
   it('always sends the browser to Twitch, even for an account that is already logged in', async () => {

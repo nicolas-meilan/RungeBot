@@ -90,6 +90,8 @@ yarn start
 
 Then type `!commands` in the channel's chat to check that the bot answers.
 
+Instead of `yarn channel:add`, you can also run `yarn start` first and add the channel from the [panel](#panel) at `http://localhost:<PORT>/`.
+
 ## Configuration
 
 ### Twitch application
@@ -153,7 +155,7 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 For each account it opens (or prints) a Twitch login URL. Twitch sends the browser back to `http://localhost:<PORT>/auth/twitch/callback`: if the bot is running, it receives the login itself (and starts the channel as soon as both accounts are logged in); otherwise `yarn channel:add` listens on `PORT` only while it waits. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
 
-A browser on the same machine can also add a channel while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
+The [panel](#panel) adds a channel the same way, step by step (**Add your channel**). A browser on the same machine can also do it by hand while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
@@ -812,7 +814,8 @@ File format (every section and field marked optional can be left out):
 
 The panel is a web page to manage the bot, served by the server at `http://localhost:<PORT>/` (`yarn start` builds it; without the build the server starts anyway and says to run `yarn build:web`). Log in with Twitch: a new account first chooses its [username in the bot](#panel-api). Then it shows, for each channel the account can manage (see [who](#panel-api)):
 
-- **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50).
+- **Add your channel**: an account without a channel of its own (the panel opens it when the account has no channel at all) connects its channel in two steps, each through Twitch's authorization page and back to the panel: first its own account as the broadcaster, then the bot, its own account or another one (Twitch asks to log in as that account). Once both are logged in, the running bot starts the channel without a restart. If a login fails, the panel shows why.
+- **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50). While the channel has no bot that can run it (no bot yet, or one whose login stopped working), the broadcaster sees **Finish setup** here, to log in the bot.
 - Commands, events, timers, lists, variables, settings, the overlay, and export/import arrive in the next versions. Moderators do not see variables, settings, the overlay, or export/import.
 
 The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab or the bot changes shows up without reloading.
@@ -823,7 +826,7 @@ The page keeps one WebSocket open to [`/api/events`](#panel-api): what another t
 
 The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
 
-**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage; `POST /api/session/logout` ends it.
+**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage (each with its `access`, its `bot` login or `null`, and `ready`: whether the bot can run it); `POST /api/session/logout` ends it.
 
 **Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
 
@@ -852,7 +855,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what the API changed), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 
-**Adding channels from outside this machine.** The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
+**Adding channels.** `GET /auth/twitch/login?role=broadcaster&username=<login>` and `?role=bot&username=<bot>&channel=<broadcaster>` log in the accounts of a channel. With `returnTo` (a path of this server) the browser comes back there after Twitch; when the login failed, with `loginError=<reason>` added. The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
 
 With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it does not run, `POST /messages` answers `503`, and timer changes apply when the bot restarts.
 

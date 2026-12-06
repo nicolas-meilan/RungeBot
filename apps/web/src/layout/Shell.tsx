@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { PanelChannel, Session } from '@twitch-bot/contracts/session';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { useLogout } from '../session/session';
+import { ownChannel } from '../setup/setup';
 import ui from '../ui/ui.module.css';
 import { sectionsFor } from './sections';
 import styles from './Shell.module.css';
@@ -43,6 +44,15 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               ))}
             </select>
           </div>
+        )}
+        {!ownChannel(session) && (
+          <Link
+            to="/setup"
+            className={styles.section}
+            activeProps={{ className: `${styles.section} ${styles.active}`, 'aria-current': 'page' }}
+          >
+            Add your channel
+          </Link>
         )}
         {channel && (
           <ul className={styles.sections}>

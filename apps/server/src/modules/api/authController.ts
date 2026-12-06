@@ -6,16 +6,31 @@ import {
   BeginLoginResult, LoginError, LoginFlow, LoginRequest, LoginStatus,
 } from '@twitch-bot/twitch/loginFlow';
 import {
-  handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorPage, panelLoginPage,
+  handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorMessage, loginErrorPage, panelLoginPage,
 } from '@twitch-bot/twitch/loginPages';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { PanelLoginFlow } from '@twitch-bot/twitch/panelLogin';
+import { isLocalPath, PanelLoginFlow } from '@twitch-bot/twitch/panelLogin';
 import { REPOSITORIES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { PanelSessions } from './panelSessions';
 
 const sendPage = (res: ServerResponse, { status, html }: LoginPage): void => {
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+};
+
+/** The query parameter that tells the panel why an account login failed. */
+export const LOGIN_ERROR_PARAM = 'loginError';
+
+/** `returnTo` (a path of this server) with the reason of a failed login, or without an old one. */
+const returnPath = (returnTo: string, error?: string): string => {
+  const url = new URL(returnTo, 'http://panel.local');
+  if (error) url.searchParams.set(LOGIN_ERROR_PARAM, error);
+  else url.searchParams.delete(LOGIN_ERROR_PARAM);
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+
+const redirect = (res: ServerResponse, location: string): void => {
+  res.writeHead(302, { Location: location }).end();
 };
 
 const readLoginRequest = (input: unknown): LoginRequest => {
@@ -27,8 +42,9 @@ const readLoginRequest = (input: unknown): LoginRequest => {
 /**
  * Twitch logins through the server, all redirected to /auth/twitch/callback:
  * - The panel: GET /auth/twitch/panel, for anyone; the session cookie says who it is.
- * - The accounts that run a channel (AccountLoginGuard): a browser opens /auth/twitch/login; scripts
- *   start a login with POST /auth/twitch/logins and follow it with GET /auth/twitch/logins/:id.
+ * - The accounts that run a channel (AccountLoginGuard): a browser opens /auth/twitch/login (the
+ *   panel passes `returnTo` to come back to it, with `loginError` when it failed); scripts start a
+ *   login with POST /auth/twitch/logins and follow it with GET /auth/twitch/logins/:id.
  */
 @Controller('auth/twitch')
 export class AuthController {
@@ -43,22 +59,24 @@ export class AuthController {
   @Get('panel')
   panel(@Query('returnTo') returnTo: unknown, @Res() res: ServerResponse): void {
     const { url } = this.panelLogins.begin(typeof returnTo === 'string' ? returnTo : undefined);
-    res.writeHead(302, { Location: url }).end();
+    redirect(res, url);
   }
 
-  /** Sends the browser to Twitch. It always asks Twitch, so only that account can change anything. */
+  /**
+   * Sends the browser to Twitch. It always asks Twitch, so only that account can change anything.
+   * With `returnTo` (a path of this server) the browser comes back there, also when it fails.
+   */
   @Get('login')
   @UseGuards(AccountLoginGuard)
   async login(@Query() query: Record<string, unknown>, @Res() res: ServerResponse): Promise<void> {
+    const returnTo = isLocalPath(query.returnTo) ? query.returnTo : undefined;
     try {
-      const result = await this.logins.begin(readLoginRequest(query), { reuseStoredTokens: false });
-      if (result.status === 'pending') {
-        res.writeHead(302, { Location: result.url }).end();
-        return;
-      }
-      sendPage(res, loginErrorPage(new LoginError('The login did not start.')));
+      const result = await this.logins.begin(readLoginRequest(query), { reuseStoredTokens: false, returnTo });
+      if (result.status !== 'pending') throw new LoginError('The login did not start.');
+      redirect(res, result.url);
     } catch (error) {
-      sendPage(res, loginErrorPage(error));
+      if (returnTo) redirect(res, returnPath(returnTo, loginErrorMessage(error)));
+      else sendPage(res, loginErrorPage(error));
     }
   }
 
@@ -69,7 +87,18 @@ export class AuthController {
       await this.panelCallback(query, res);
       return;
     }
-    sendPage(res, await handleLoginCallback(this.logins, query));
+    const returnTo = this.logins.returnToOf(query.state);
+    if (!returnTo) {
+      sendPage(res, await handleLoginCallback(this.logins, query));
+      return;
+    }
+    try {
+      if (query.error) throw this.logins.fail(query.state, query.error_description || query.error);
+      await this.logins.complete(query.state, query.code);
+      redirect(res, returnPath(returnTo));
+    } catch (error) {
+      redirect(res, returnPath(returnTo, loginErrorMessage(error)));
+    }
   }
 
   /** Starts a login for a script: "ready" when the stored tokens already have every scope. */
@@ -104,7 +133,7 @@ export class AuthController {
       const account = await this.repos.users.ensureUser(identity.twitchId, identity.login);
       res.setHeader('Set-Cookie', this.sessions.cookie(this.sessions.create(identity, account.id)));
       if (returnTo) {
-        res.writeHead(302, { Location: returnTo }).end();
+        redirect(res, returnTo);
         return;
       }
       sendPage(res, panelLoginPage(identity.login));

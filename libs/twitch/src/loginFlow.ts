@@ -54,6 +54,7 @@ interface PendingLogin {
   channel?: TwitchUser;
   scopes: string[];
   storedTwitchId?: string;
+  returnTo?: string;
   url: string;
   expiresAt: number;
   settle: { resolve: (result: LoginResult) => void; reject: (error: Error) => void };
@@ -63,6 +64,13 @@ interface PendingLogin {
 interface FinishedLogin {
   status: LoginStatus;
   expiresAt: number;
+}
+
+export interface BeginLoginOptions {
+  /** Skips Twitch when the stored tokens of the account already have every scope it needs. */
+  reuseStoredTokens?: boolean;
+  /** Where the browser goes after the login (a path the caller already checked). */
+  returnTo?: string;
 }
 
 export interface LoginFlowOptions {
@@ -97,7 +105,7 @@ export class LoginFlow {
    * Starts a login. With `reuseStoredTokens`, an account whose stored tokens already have every
    * scope it needs is not sent to Twitch: it is assigned right away ("ready").
    */
-  async begin(request: LoginRequest, { reuseStoredTokens = true } = {}): Promise<BeginLoginResult> {
+  async begin(request: LoginRequest, { reuseStoredTokens = true, returnTo }: BeginLoginOptions = {}): Promise<BeginLoginResult> {
     this.purgeExpired();
     if (!ACCOUNT_ROLES.includes(request.role)) throw new LoginError('The role must be broadcaster or bot.');
     const username = normalizeTwitchUsername(request.username ?? '');
@@ -125,7 +133,7 @@ export class LoginFlow {
     // wait() may never be called: a failed login must not be an unhandled rejection.
     result.catch(() => undefined);
     this.pending.set(id, {
-      username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId, url, expiresAt: this.now() + LOGIN_TTL_MS, settle, result,
+      username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId, returnTo, url, expiresAt: this.now() + LOGIN_TTL_MS, settle, result,
     });
     logger.info(`Awaiting login for ${username}...`);
     return { status: 'pending', id, url };
@@ -160,6 +168,12 @@ export class LoginFlow {
     const login = this.pending.get(id);
     if (login) return { status: 'pending', url: login.url };
     return this.finished.get(id)?.status;
+  }
+
+  /** Where the browser of a pending login goes back to, if it said so when it started. */
+  returnToOf(state: string | undefined): string | undefined {
+    this.purgeExpired();
+    return state ? this.pending.get(state)?.returnTo : undefined;
   }
 
   /** Resolves when the login finishes; rejects when it fails or expires. */

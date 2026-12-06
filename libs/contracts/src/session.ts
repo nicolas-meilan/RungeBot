@@ -10,6 +10,10 @@ export const panelChannelSchema = z.object({
   /** The broadcaster's Twitch login. */
   name: z.string(),
   access: channelAccessSchema,
+  /** The Twitch login of the channel's bot, or null before one is chosen. */
+  bot: z.string().nullable(),
+  /** Whether the bot can run the channel: it has a bot, and both accounts have their tokens. */
+  ready: z.boolean(),
 });
 export type PanelChannel = z.infer<typeof panelChannelSchema>;
 

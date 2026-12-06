@@ -1,10 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { channelStatusSchema } from '@twitch-bot/contracts/channels';
+import type { PanelChannel } from '@twitch-bot/contracts/session';
 import { apiRequest, isApiError } from '../api/apiClient';
 import { channelResourceKey } from '../api/keys';
 import { usePanelEvents, type Activity } from '../events/panelEvents';
 import { ErrorMessage, errorMessage, Loading } from '../ui/messages';
+import { BotLoginForm } from '../setup/BotLoginForm';
+import { LoginErrorNotice } from '../setup/SetupPage';
 import ui from '../ui/ui.module.css';
 import styles from './ChannelHome.module.css';
 import { useCurrentChannel } from './currentChannel';
@@ -100,6 +103,17 @@ const ActivityCard = ({ channelId }: { channelId: number }) => {
   );
 };
 
+/** A channel without a bot that can run it: its broadcaster logs one in. */
+const FinishSetupCard = ({ channel }: { channel: PanelChannel }) => (
+  <section className={`${ui.card} ${styles.wide}`} aria-labelledby="finish-setup-title">
+    <h2 id="finish-setup-title" className={ui.cardTitle}>Finish setup</h2>
+    <div className={styles.form}>
+      <LoginErrorNotice />
+      <BotLoginForm channel={channel} returnTo={`/channels/${channel.id}`} />
+    </div>
+  </section>
+);
+
 /** The channel's page: the bot and the stream, a message as the bot, and what the bot runs live. */
 export const ChannelHome = () => {
   const channel = useCurrentChannel();
@@ -107,6 +121,7 @@ export const ChannelHome = () => {
     <>
       <h1 className={styles.title}>{channel.name}</h1>
       <div className={styles.grid}>
+        {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}
         <StatusCard channelId={channel.id} />
         <SendMessageCard channelId={channel.id} channelName={channel.name} />
         <ActivityCard channelId={channel.id} />

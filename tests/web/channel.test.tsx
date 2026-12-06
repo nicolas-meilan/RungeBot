@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ACTIVITY } from '../../apps/web/src/events/panelEvents';
-import { mockPanelEvents, mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
+import { mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Panel' })).getAllByRole('listitem')
   .map((item) => item.textContent);
@@ -44,14 +44,6 @@ describe('channel layout', () => {
     renderApp('/channels/99');
     expect(await screen.findByRole('heading', { name: 'Channel not found' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
-  });
-
-  it('says how to add a channel when the session has none', async () => {
-    mockSession({ ...SESSION, channels: [] });
-    renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'No channels yet' })).toBeTruthy();
-    expect(screen.getByText(/yarn channel:add/)).toBeTruthy();
-    expect(screen.queryByLabelText('Channel')).toBeNull();
   });
 
   it('shows a page for unknown paths', async () => {
