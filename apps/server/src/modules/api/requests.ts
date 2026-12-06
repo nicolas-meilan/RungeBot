@@ -32,20 +32,24 @@ export const isLocalRequest = (request: IncomingMessage): boolean => (
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/**
- * Whether a request that changes something comes from a page of this same server: browsers send
- * Origin with every cross-site POST, PUT, PATCH, and DELETE. Requests without Origin (scripts) pass.
- */
-export const isSameOriginWrite = (request: IncomingMessage): boolean => {
-  if (SAFE_METHODS.has(request.method ?? 'GET')) return true;
+/** Whether a request was sent by a page of another site (its Origin is not this host). Without Origin (scripts), it was not. */
+export const hasForeignOrigin = (request: IncomingMessage): boolean => {
   const { origin, host } = request.headers;
-  if (origin === undefined) return true;
+  if (origin === undefined) return false;
   try {
-    return new URL(origin).host === host;
+    return new URL(origin).host !== host;
   } catch {
-    return false;
+    return true;
   }
 };
+
+/**
+ * Whether a request that changes something comes from a page of this same server: browsers send
+ * Origin with every cross-site POST, PUT, PATCH, and DELETE.
+ */
+export const isSameOriginWrite = (request: IncomingMessage): boolean => (
+  SAFE_METHODS.has(request.method ?? 'GET') || !hasForeignOrigin(request)
+);
 
 /** A cookie of the request, by name. */
 export const readCookie = (request: IncomingMessage, name: string): string | undefined => {

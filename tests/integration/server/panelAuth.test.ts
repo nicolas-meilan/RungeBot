@@ -3,7 +3,7 @@ import type { RunningApplication } from '../../../apps/server/src/index';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import {
-  createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer,
+  createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv,
 } from '../../helpers/server';
 
 const network = useMockNetwork();
@@ -19,6 +19,7 @@ let url: string;
 let otherChannelId: number;
 
 beforeEach(async () => {
+  stubServerEnv();
   await bootApp();
   const other = await getBootedRepos().users.ensureUser(OTHER.user_id, OTHER.login);
   await getBootedRepos().channels.ensureChannelSettings(other.id);

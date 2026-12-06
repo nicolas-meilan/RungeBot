@@ -40,6 +40,21 @@ export const createChatEventRepository = (db: Database): ChatEventRepository => 
     };
   };
 
+  const getChatEvents = async (channelId: number): Promise<ChatEvent[]> => {
+    const rows = await kysely.selectFrom('chat_event')
+      .select(['source_type', 'event_key', 'action', 'description'])
+      .where('user_id', '=', channelId)
+      .orderBy('source_type')
+      .orderBy('event_key')
+      .execute();
+    return rows.map((row) => ({
+      sourceType: row.source_type as ChatEventSourceType,
+      eventKey: row.event_key,
+      action: row.action,
+      description: row.description,
+    }));
+  };
+
   const removeChatEvent = async (channelId: number, sourceType: ChatEventSourceType, eventKey: string): Promise<boolean> => {
     const { numDeletedRows } = await kysely.deleteFrom('chat_event')
       .where('user_id', '=', channelId)
@@ -52,6 +67,7 @@ export const createChatEventRepository = (db: Database): ChatEventRepository => 
   return {
     addChatEvent,
     getChatEvent,
+    getChatEvents,
     removeChatEvent,
   };
 };

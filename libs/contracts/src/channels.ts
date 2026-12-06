@@ -1,0 +1,154 @@
+import { z } from 'zod';
+
+/*
+ * The panel API of one channel: /api/channels/:channelId/... Request schemas check the shape; the
+ * use cases of the core check the rules (names, lengths, templates) and answer 400 with their message.
+ */
+
+const text = z.string().max(10_000);
+const name = z.string().min(1).max(200);
+const defaultValues = z.record(z.string(), z.union([z.string(), z.array(z.string())]));
+const listItem = z.record(z.string(), z.unknown());
+
+// Commands
+
+export const commandDefinitionSchema = z.object({
+  response: text,
+  argumentSeparator: z.string().max(10).optional(),
+  optionalArguments: z.array(z.string().max(100)).max(50).optional(),
+  /** An endpoint request (url, method, headers, body, ...), validated by the template engine. */
+  request: z.record(z.string(), z.unknown()).optional(),
+});
+export type CommandDefinition = z.infer<typeof commandDefinitionSchema>;
+
+export const commandSchema = z.object({
+  id: z.number().int(),
+  aliases: z.array(z.string()),
+  definition: commandDefinitionSchema,
+  description: z.string(),
+  /** BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER. */
+  requiredRole: z.string(),
+  isSubcommand: z.boolean(),
+});
+export type Command = z.infer<typeof commandSchema>;
+
+/** POST /commands */
+export const createCommandSchema = z.object({
+  aliases: z.array(name).min(1).max(20),
+  definition: commandDefinitionSchema,
+  description: z.string().max(500).optional(),
+  requiredRole: z.string().max(20).optional(),
+  isSubcommand: z.boolean().optional(),
+});
+export type CreateCommand = z.infer<typeof createCommandSchema>;
+
+/** PATCH /commands/:alias */
+export const updateCommandSchema = z.object({ description: z.string().max(500) });
+export type UpdateCommand = z.infer<typeof updateCommandSchema>;
+
+/** PUT /commands/:alias/defaults: the values of one target field ($result, $arguments, or a body field) and lookup key. */
+export const setCommandDefaultsSchema = z.object({
+  targetField: name,
+  lookupValue: z.string().min(1).max(500),
+  values: defaultValues,
+});
+export type SetCommandDefaults = z.infer<typeof setCommandDefaultsSchema>;
+
+// Events
+
+export const eventSourceTypeSchema = z.enum(['eventsub', 'powerup']);
+
+export const eventSchema = z.object({
+  sourceType: eventSourceTypeSchema,
+  eventKey: z.string(),
+  action: z.string(),
+  description: z.string(),
+});
+export type Event = z.infer<typeof eventSchema>;
+
+/** PUT /events/:sourceType/:eventKey */
+export const saveEventSchema = z.object({ action: text, description: z.string().max(500).optional() });
+export type SaveEvent = z.infer<typeof saveEventSchema>;
+
+// Timers
+
+export const timerSchema = z.object({
+  name: z.string(),
+  intervalMinutes: z.number().int(),
+  action: z.string(),
+  description: z.string(),
+});
+export type Timer = z.infer<typeof timerSchema>;
+
+/** PUT /timers/:name */
+export const saveTimerSchema = z.object({
+  intervalMinutes: z.number().int(),
+  action: text,
+  description: z.string().max(500).optional(),
+});
+export type SaveTimer = z.infer<typeof saveTimerSchema>;
+
+// Lists
+
+export const listSchema = z.object({ name: z.string(), items: z.array(listItem) });
+export type List = z.infer<typeof listSchema>;
+
+/** PUT /lists/:name: creates the list, or changes its expiration (null: off) and adds `initialItem`. */
+export const saveListSchema = z.object({
+  initialItem: listItem.optional(),
+  expiration: z.object({ minutes: z.number().int(), action: z.string().max(10_000).optional() }).nullable().optional(),
+});
+export type SaveList = z.infer<typeof saveListSchema>;
+
+/** POST /lists/:name/items */
+export const addListItemSchema = z.object({ item: listItem });
+export type AddListItem = z.infer<typeof addListItemSchema>;
+
+/** PATCH /lists/:name/items/:key */
+export const updateListItemSchema = z.object({ changes: listItem });
+export type UpdateListItem = z.infer<typeof updateListItemSchema>;
+
+/** PUT /lists/:name/availability */
+export const listAvailabilitySchema = z.object({ available: z.boolean() });
+export type ListAvailability = z.infer<typeof listAvailabilitySchema>;
+
+// Variables (names only: values are secrets)
+
+/** PUT /variables/:name */
+export const setVariableSchema = z.object({ value: z.string().max(10_000) });
+export type SetVariable = z.infer<typeof setVariableSchema>;
+
+// Settings
+
+/** GET /settings: every setting (`settings`) and the ones the channel changed (`stored`). */
+export const settingsSchema = z.object({
+  settings: z.record(z.string(), z.unknown()),
+  stored: z.record(z.string(), z.unknown()),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+/** PUT /settings/:key, with the value of its type (true/false, a number, or text). */
+export const setSettingSchema = z.object({ value: z.union([z.string(), z.number(), z.boolean()]) });
+export type SetSetting = z.infer<typeof setSettingSchema>;
+
+// Chat, overlay, status, and export
+
+/** POST /messages: the bot says it in the channel's chat. */
+export const sendMessageSchema = z.object({ text: z.string().min(1).max(500) });
+export type SendMessage = z.infer<typeof sendMessageSchema>;
+
+/** GET /overlay and POST /overlay/token (a new token: overlays with the old one disconnect). */
+export const overlaySchema = z.object({ url: z.string() });
+export type Overlay = z.infer<typeof overlaySchema>;
+
+/** GET /status */
+export const channelStatusSchema = z.object({
+  /** Whether the bot runs the channel (false while it is not ready, or in `api` mode). */
+  running: z.boolean(),
+  online: z.boolean(),
+});
+export type ChannelStatus = z.infer<typeof channelStatusSchema>;
+
+/** POST /import: an export file (GET /export) and whether it replaces everything. */
+export const importSchema = z.object({ data: z.unknown(), force: z.boolean().optional() });
+export type Import = z.infer<typeof importSchema>;

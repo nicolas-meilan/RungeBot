@@ -107,6 +107,8 @@ export interface ChannelSettingsService {
   setAllowModAdminCommands: (channelId: number, allow: boolean) => Promise<void>;
   /** Saves a setting typed as text and returns it as stored. */
   setSetting: (channelId: number, rawKey: string, rawValue: string) => Promise<{ key: ChannelSettingKey; value: ChannelSettings[ChannelSettingKey] }>;
+  /** Saves a setting already of its type (normalizeChannelSetting). */
+  updateSetting: <Key extends ChannelSettingKey>(channelId: number, key: Key, value: ChannelSettings[Key]) => Promise<void>;
   /** Puts a setting back to its default and returns its name. */
   resetSetting: (channelId: number, rawKey: string) => Promise<ChannelSettingKey>;
 }
@@ -122,6 +124,9 @@ export const createChannelSettingsService = ({ channelSettings }: {
     const value = parseChannelSettingText(key, rawValue);
     await channelSettings.saveChannelSettings(channelId, { [key]: value });
     return { key, value };
+  },
+  updateSetting: async (channelId, key, value) => {
+    await channelSettings.saveChannelSettings(channelId, { [key]: normalizeChannelSetting(key, value) });
   },
   resetSetting: async (channelId, rawKey) => {
     const key = parseChannelSettingKey(rawKey);

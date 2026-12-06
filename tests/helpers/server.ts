@@ -3,6 +3,7 @@ import { http as mock, HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
 import { expect, vi } from 'vitest';
 import type { RunningApplication } from '../../apps/server/src/index';
+import type { BotSupervisorOptions } from '../../apps/server/src/runtime/botSupervisor';
 import { getBootedRepos } from './app';
 
 /** A Twitch account as the mocked Twitch sees it: who a login code belongs to and what it moderates. */
@@ -17,26 +18,41 @@ export interface MockTwitchAccount {
 /** The bot as the server sees it, without Twitch: every method is a mock. */
 export const createSupervisorMock = () => ({
   channelNames: [] as string[],
+  /** What the server passed to BotSupervisor.load: the overlays and the status listener. */
+  options: {} as BotSupervisorOptions,
   start: vi.fn(async () => undefined),
   stop: vi.fn(async () => undefined),
   startChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
   reloadTimers: vi.fn<(channelId: number) => Promise<boolean>>(async () => true),
   say: vi.fn<(channelId: number, message: string) => Promise<boolean>>(async () => true),
-  getChannelStatus: vi.fn((channelId: number) => ({ channelId, running: true, online: false })),
-  onStatusChange: vi.fn(),
+  getChannelStatus: vi.fn<(channelId: number) => { running: boolean; online: boolean }>(() => ({ running: true, online: false })),
 });
 
 export type SupervisorMock = ReturnType<typeof createSupervisorMock>;
 
 /**
- * Starts the real server over the repositories of the last boot, in SERVER_MODE `mode`, with the
- * BotSupervisor replaced by `supervisor`. Returns the running app and its 127.0.0.1 URL.
+ * Sets the env of a test server (PORT=0 and the mode). Call it before bootApp/bootSchemaOnly: their
+ * module reset makes the server and the booted repositories share one copy of every module (so the
+ * server recognizes the errors the repositories throw).
  */
-export const startTestServer = async (supervisor: SupervisorMock, mode: 'all' | 'api' = 'all') => {
+export const stubServerEnv = (mode: 'all' | 'api' = 'all'): void => {
   vi.stubEnv('PORT', '0');
   vi.stubEnv('SERVER_MODE', mode);
-  vi.resetModules();
-  vi.doMock('../../apps/server/src/runtime/botSupervisor', () => ({ BotSupervisor: { load: async () => supervisor } }));
+};
+
+/**
+ * Starts the real server over the repositories of the last boot, with the BotSupervisor replaced by
+ * `supervisor` (stubServerEnv first). Returns the running app and its 127.0.0.1 URL.
+ */
+export const startTestServer = async (supervisor: SupervisorMock) => {
+  vi.doMock('../../apps/server/src/runtime/botSupervisor', () => ({
+    BotSupervisor: {
+      load: async (_repos: unknown, options: BotSupervisorOptions) => {
+        supervisor.options = options;
+        return supervisor;
+      },
+    },
+  }));
   const { startApplication } = await import('../../apps/server/src/index');
   const application: RunningApplication = await startApplication(getBootedRepos());
   return { application, url: application.url!.replace('localhost', '127.0.0.1') };

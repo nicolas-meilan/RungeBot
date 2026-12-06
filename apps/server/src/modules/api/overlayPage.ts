@@ -16,6 +16,12 @@ export const getOverlayEventsUrl = (overlayToken: string, requestHost: string | 
   return `${base.replace(/\/+$/, '')}/events/${overlayToken}`;
 };
 
+/** URL of the overlay page of a token, on the host the panel was requested from (or localhost). */
+export const getOverlayPageUrlFor = (overlayToken: string, requestHost: string | undefined): string => {
+  const host = requestHost && VALID_HOST.test(requestHost) ? requestHost : `localhost:${getAppConfig().server.port}`;
+  return `http://${host}/overlay/${overlayToken}`;
+};
+
 /** The overlay page of one token, with its events URL and the obs-websocket password (until D1). */
 export const renderOverlayPage = async (overlayToken: string, requestHost: string | undefined): Promise<string> => {
   const html = await readFile(getAssetPath('obsViews', 'botEventsHandler.html'), 'utf8');

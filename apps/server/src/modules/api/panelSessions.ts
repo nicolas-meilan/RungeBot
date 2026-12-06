@@ -33,7 +33,11 @@ export class PanelSessions {
   /** The session of the request's cookie, unless it expired. */
   fromRequest(request: IncomingMessage): PanelSession | undefined {
     const id = readCookie(request, PANEL_SESSION_COOKIE);
-    if (!id) return undefined;
+    return id ? this.get(id) : undefined;
+  }
+
+  /** A session by its ID, unless it ended or expired. */
+  get(id: string): PanelSession | undefined {
     const session = this.sessions.get(id);
     if (!session) return undefined;
     if (session.expiresAt <= this.now()) {

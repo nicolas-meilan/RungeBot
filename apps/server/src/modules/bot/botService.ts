@@ -1,15 +1,17 @@
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import type { ChannelStatus } from '@twitch-bot/contracts/channels';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
 import logger from '@twitch-bot/core/utils/logger';
 import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
+import { EventBus } from '../../services/eventBus';
 import { ACCOUNT_TOKENS, REPOSITORIES } from '../tokens';
 import type { BotControl } from './botControl';
 
 /**
  * Owns the BotSupervisor: loads the ready channels when the app starts (there may be none), starts
- * the ones that become ready later, and stops them on shutdown.
+ * the ones that become ready later, and stops them on shutdown. Publishes each channel's status.
  */
 @Injectable()
 export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
@@ -19,6 +21,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     @Inject(REPOSITORIES) private readonly repos: Repositories,
     @Inject(BotEventsServer) private readonly botEvents: BotEventsServer,
     @Inject(ACCOUNT_TOKENS) private readonly tokens: AccountTokenStore,
+    @Inject(EventBus) private readonly events: EventBus,
   ) {}
 
   /** Logins of the channels the bot runs. */
@@ -28,7 +31,11 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
 
   /** The channels connect in the background. */
   async onApplicationBootstrap(): Promise<void> {
-    const supervisor = await BotSupervisor.load(this.repos, { overlays: this.botEvents, tokens: this.tokens });
+    const supervisor = await BotSupervisor.load(this.repos, {
+      overlays: this.botEvents,
+      tokens: this.tokens,
+      onStatusChange: (channelId, status) => this.events.publish({ type: 'channel.status', channelId, status }),
+    });
     this.supervisor = supervisor;
     supervisor.start().catch((error: unknown) => {
       logger.error('Bot startup failed:', error);
@@ -38,6 +45,18 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
 
   async startChannel(channelId: number): Promise<void> {
     await this.supervisor?.startChannel(channelId);
+  }
+
+  async reloadTimers(channelId: number): Promise<boolean> {
+    return (await this.supervisor?.reloadTimers(channelId)) ?? false;
+  }
+
+  async say(channelId: number, message: string): Promise<boolean> {
+    return (await this.supervisor?.say(channelId, message)) ?? false;
+  }
+
+  getChannelStatus(channelId: number): ChannelStatus {
+    return this.supervisor?.getChannelStatus(channelId) ?? { running: false, online: false };
   }
 
   async beforeApplicationShutdown(): Promise<void> {

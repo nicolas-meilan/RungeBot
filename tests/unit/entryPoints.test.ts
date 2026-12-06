@@ -102,6 +102,7 @@ describe('index', () => {
     expect(app.loadSupervisor).toHaveBeenCalledWith(repos, {
       overlays: expect.objectContaining({ forChannel: expect.any(Function) }),
       tokens: expect.objectContaining({ get: expect.any(Function), load: expect.any(Function) }),
+      onStatusChange: expect.any(Function),
     });
     expect(app.supervisorStart).toHaveBeenCalledOnce();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])

@@ -54,6 +54,10 @@ vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
     }
 
     stop() { fakes.calls.push(`stop ${this.channel.name}`); }
+
+    async say(message: string) { fakes.calls.push(`say ${this.channel.name}: ${message}`); }
+
+    async reloadTimers() { fakes.calls.push(`reload timers ${this.channel.name}`); }
   },
 }));
 vi.mock('@twitch-bot/twitch/streamStatus', () => ({
@@ -221,5 +225,35 @@ describe('BotSupervisor.startChannel', () => {
     fakes.calls.splice(0);
     await supervisor.startChannel(nuevo.id);
     expect(fakes.calls).toEqual([]);
+  });
+});
+
+describe('BotSupervisor control of running channels', () => {
+  it('reloads timers and says messages only in the channels it runs', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    fakes.contexts = [uno];
+    const supervisor = await BotSupervisor.load(repos);
+    await expect(supervisor.say(uno.id, 'Hola')).resolves.toBe(false);
+    await supervisor.start();
+    fakes.calls.splice(0);
+    await expect(supervisor.say(uno.id, 'Hola')).resolves.toBe(true);
+    await expect(supervisor.reloadTimers(uno.id)).resolves.toBe(true);
+    await expect(supervisor.reloadTimers(999)).resolves.toBe(false);
+    expect(fakes.calls).toEqual(['say uno: Hola', 'reload timers uno']);
+  });
+
+  it('reports the status of each channel when it starts or stops', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    uno.stream.isOnline = true;
+    fakes.contexts = [uno];
+    const onStatusChange = vi.fn();
+    const supervisor = await BotSupervisor.load(repos, { onStatusChange });
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: false, online: false });
+    await supervisor.start();
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: true, online: true });
+    expect(onStatusChange).toHaveBeenCalledWith(uno.id, { running: true, online: true });
+
+    await supervisor.startChannel(uno.id);
+    expect(onStatusChange.mock.calls.map(([, status]) => status.running)).toEqual([true, false, true]);
   });
 });

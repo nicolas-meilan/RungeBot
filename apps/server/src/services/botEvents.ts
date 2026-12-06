@@ -10,6 +10,8 @@ const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
 /** Close code for a connection whose overlay token is unknown or was regenerated. */
 const POLICY_VIOLATION = 1008;
+/** Upgrade requests under this path belong to the API, not to the overlays. */
+const API_PATH_PREFIX = '/api/';
 const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
 
 const sanitizeCommandEventText = (value: string, limit: number): string => value
@@ -92,6 +94,11 @@ const serializeCommandEvent = (event: CommandExecutedEvent): string => {
   return serializedPayload;
 };
 
+export interface BotEventsServerOptions {
+  /** Also told of every command that ran (redacted like the overlay events), with or without overlays. */
+  onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
+}
+
 /**
  * WebSocket server that pushes events to the overlays, mounted on the HTTP server's upgrade requests
  * (it has no port of its own). Each overlay connects to /events/<overlay_token> and only receives
@@ -104,7 +111,10 @@ export class BotEventsServer implements ChannelOverlays {
   private server: WebSocketServer | undefined;
   private detach: (() => void) | undefined;
 
-  constructor(private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>) {}
+  constructor(
+    private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>,
+    private readonly options: BotEventsServerOptions = {},
+  ) {}
 
   /** Accepts overlays through the upgrade requests of an HTTP server. Call stop() before closing it. */
   public attach(httpServer: Server): void {
@@ -121,6 +131,8 @@ export class BotEventsServer implements ChannelOverlays {
       });
     });
     const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+      // The panel's WebSocket (/api/events) has its own server.
+      if (request.url?.startsWith(API_PATH_PREFIX)) return;
       wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
     };
     httpServer.on('upgrade', onUpgrade);
@@ -151,6 +163,11 @@ export class BotEventsServer implements ChannelOverlays {
   public async sendCommandExecuted(channelId: number, event: CommandExecutedEvent): Promise<void> {
     const name = event.command ?? event.event?.key ?? 'unknown';
     try {
+      this.options.onCommandExecuted?.(channelId, {
+        command: event.command ? sanitizeCommandEventText(event.command, 100) : null,
+        source: event.source,
+        response: sanitizeCommandEventText(event.response, MAX_COMMAND_EVENT_TEXT_LENGTH),
+      });
       const overlays = this.overlays.get(channelId);
       if (!overlays?.size) {
         logger.info('No overlay connected to the channel. Command event not sent.');
@@ -197,6 +214,15 @@ export class BotEventsServer implements ChannelOverlays {
       this.forget(channelId, ws);
       logger.info('Overlay disconnected.');
     });
+  }
+
+  /** Closes every overlay of a channel right away (its token was regenerated). */
+  public disconnectChannel(channelId: number): void {
+    const overlays = this.overlays.get(channelId);
+    if (!overlays) return;
+    this.overlays.delete(channelId);
+    for (const ws of overlays.keys()) ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
+    logger.info(`Closed ${overlays.size} overlay(s) whose token was regenerated.`);
   }
 
   private forget(channelId: number, ws: WebSocket): void {

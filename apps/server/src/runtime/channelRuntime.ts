@@ -47,6 +47,16 @@ export class ChannelRuntime {
     await executeCommand({ chat, channel, user, command, value });
   };
 
+  /** The bot says a message in this channel's chat. */
+  public say(message: string): Promise<void> {
+    return this.chat.say(this.channel.name, message);
+  }
+
+  /** Reschedules the stored timers after they changed. */
+  public reloadTimers(): Promise<void> {
+    return this.timers.reload();
+  }
+
   /** Starts the timers, the list expiration, and the EventSub connection, in that order. */
   public async start(): Promise<void> {
     await this.timers.start();

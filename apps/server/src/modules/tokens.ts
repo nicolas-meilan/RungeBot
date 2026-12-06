@@ -4,5 +4,8 @@ export const REPOSITORIES = Symbol('REPOSITORIES');
 /** Injection token of the process' `AccountTokenStore`: the single owner of token refreshes. */
 export const ACCOUNT_TOKENS = Symbol('ACCOUNT_TOKENS');
 
+/** Injection token of the use cases (`Services`) over the shared repositories. */
+export const SERVICES = Symbol('SERVICES');
+
 /** Injection token of the `BotControl` (only where the bot runs). */
 export const BOT_CONTROL = Symbol('BOT_CONTROL');

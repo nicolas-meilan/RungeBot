@@ -95,6 +95,8 @@ export interface ChatEventRepository {
   addChatEvent: (channelId: number, event: ChatEvent) => Promise<void>;
   /** The key is compared in lowercase. */
   getChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<ChatEvent | undefined>;
+  /** Every event of the channel, by source and key. */
+  getChatEvents: (channelId: number) => Promise<ChatEvent[]>;
   /** Whether the event existed. */
   removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<boolean>;
 }

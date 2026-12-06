@@ -1,3 +1,4 @@
+import type { ChannelStatus } from '@twitch-bot/contracts/channels';
 import { ChannelContext, ChannelOverlays } from '@twitch-bot/core/domain/channel';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
 import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
@@ -12,6 +13,8 @@ export interface BotSupervisorOptions {
   overlays?: ChannelOverlays;
   /** The single owner of the accounts' tokens in this process. */
   tokens?: AccountTokenStore;
+  /** Called when a channel starts or stops running. */
+  onStatusChange?: (channelId: number, status: ChannelStatus) => void;
 }
 
 /**
@@ -95,6 +98,28 @@ export class BotSupervisor {
     });
   }
 
+  /** Whether the bot runs the channel, and whether its stream is live. */
+  public getChannelStatus(channelId: number): ChannelStatus {
+    const runtime = this.runtimes.get(channelId);
+    return { running: !!runtime, online: runtime?.channel.stream.isOnline ?? false };
+  }
+
+  /** Reschedules the stored timers of a running channel. False when it does not run. */
+  public async reloadTimers(channelId: number): Promise<boolean> {
+    const runtime = this.runtimes.get(channelId);
+    if (!runtime) return false;
+    await runtime.reloadTimers();
+    return true;
+  }
+
+  /** The bot says a message in a running channel. False when it does not run. */
+  public async say(channelId: number, message: string): Promise<boolean> {
+    const runtime = this.runtimes.get(channelId);
+    if (!runtime) return false;
+    await runtime.say(message);
+    return true;
+  }
+
   /** Stops every runtime and disconnects every bot. */
   public async stop(): Promise<void> {
     this.stopped = true;
@@ -112,6 +137,7 @@ export class BotSupervisor {
     try {
       await runtime.start();
       logger.info(`Channel ${runtime.channel.name} started.`);
+      this.notifyStatus(runtime.channel.id);
     } catch (error) {
       logger.error(`Channel ${runtime.channel.name} failed to start:`, error);
     }
@@ -123,6 +149,7 @@ export class BotSupervisor {
     if (!runtime) return;
     this.runtimes.delete(channelId);
     runtime.stop();
+    this.notifyStatus(channelId);
     const { bot, name } = runtime.channel;
     const connection = this.connections.get(bot.twitchId);
     if (!connection) return;
@@ -131,6 +158,10 @@ export class BotSupervisor {
       this.connections.delete(bot.twitchId);
       await connection.stop();
     }
+  }
+
+  private notifyStatus(channelId: number): void {
+    this.options.onStatusChange?.(channelId, this.getChannelStatus(channelId));
   }
 
   private connectionFor(channel: ChannelContext): ChatConnection {
