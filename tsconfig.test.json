@@ -36,5 +36,9 @@
     "apps/*/src/**/*",
     "tests/**/*",
     "vitest.config.mts"
+  ],
+  "exclude": [
+    "apps/web",
+    "tests/web"
   ]
 }

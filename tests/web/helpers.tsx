@@ -1,0 +1,56 @@
+import { QueryClient } from '@tanstack/react-query';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { render } from '@testing-library/react';
+import { http, HttpResponse, ws } from 'msw';
+import { setupServer } from 'msw/node';
+import type { PanelEvent } from '@twitch-bot/contracts/events';
+import type { Session } from '@twitch-bot/contracts/session';
+import { createQueryClient } from '../../apps/web/src/api/queryClient';
+import { App } from '../../apps/web/src/app';
+
+/** The panel's events WebSocket, at the host the tests run on (happy-dom's location). */
+export const panelEvents = ws.link('ws://localhost:3000/api/events');
+
+/** The panel API, mocked per test with network.use(...). Unhandled requests fail the test. */
+export const network = setupServer(panelEvents.addEventListener('connection', () => undefined));
+
+/** Lets a test push events to the panels connected to /api/events (and close them). */
+export const mockPanelEvents = () => {
+  const clients: { send: (data: string) => void; close: (code?: number, reason?: string) => void }[] = [];
+  network.use(panelEvents.addEventListener('connection', ({ client }) => {
+    clients.push(client);
+  }));
+  return {
+    clients,
+    send: (event: PanelEvent) => clients.forEach((client) => client.send(JSON.stringify(event))),
+    sendRaw: (data: string) => clients.forEach((client) => client.send(data)),
+  };
+};
+
+/** GET /api/channels/:id/status of every channel. */
+export const mockStatus = (status = { running: true, online: false }) => network.use(
+  http.get('/api/channels/:channelId/status', () => HttpResponse.json(status)),
+);
+
+export const SESSION: Session = {
+  user: { twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
+  channels: [
+    { id: 1, name: 'streamer', access: 'broadcaster' },
+    { id: 7, name: 'friend', access: 'moderator' },
+  ],
+};
+
+/** GET /api/session answers this session, or 401 with null. */
+export const mockSession = (session: Session | null = SESSION) => network.use(
+  http.get('/api/session', () => (session
+    ? HttpResponse.json(session)
+    : HttpResponse.json({ statusCode: 401, message: 'Log in to the panel.' }, { status: 401 }))),
+);
+
+/** The panel at `path`, with a query client that does not retry (the 401 handling stays). */
+export const renderApp = (path = '/') => {
+  const queryClient: QueryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false, refetchOnWindowFocus: false } });
+  const history = createMemoryHistory({ initialEntries: [path] });
+  return { ...render(<App queryClient={queryClient} history={history} />), queryClient, history };
+};

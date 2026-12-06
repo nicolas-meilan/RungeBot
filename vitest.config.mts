@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const fromRoot = (folder: string) => fileURLToPath(new URL(folder, import.meta.url));
@@ -20,7 +21,7 @@ export default defineConfig({
     testTimeout: 15_000,
     coverage: {
       provider: 'v8',
-      include: ['libs/*/src/**/*.ts', 'apps/*/src/**/*.ts'],
+      include: ['libs/*/src/**/*.ts', 'apps/*/src/**/*.ts', 'apps/web/src/**/*.tsx'],
       reporter: ['text-summary', 'html'],
     },
     projects: [
@@ -36,6 +37,19 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['tests/integration/**/*.test.ts'],
+        },
+      },
+      {
+        // The panel (apps/web): a browser-like DOM, without the server's setup (database, logger).
+        plugins: [react()],
+        resolve: { alias: workspaceAliases },
+        test: {
+          name: 'web',
+          include: ['tests/web/**/*.test.{ts,tsx}'],
+          environment: 'happy-dom',
+          setupFiles: ['tests/web/setup.ts'],
+          restoreMocks: true,
+          unstubGlobals: true,
         },
       },
     ],

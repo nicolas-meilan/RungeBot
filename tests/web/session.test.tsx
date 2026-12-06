@@ -1,0 +1,79 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
+
+describe('session', () => {
+  it('shows only the Twitch login without a session, coming back to the same page', async () => {
+    mockSession(null);
+    window.history.replaceState(null, '', '/channels/1?tab=x');
+    renderApp('/channels/1?tab=x');
+    const login = await screen.findByRole('link', { name: 'Log in with Twitch' });
+    expect(login.getAttribute('href')).toBe(`/auth/twitch/panel?returnTo=${encodeURIComponent('/channels/1?tab=x')}`);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('asks a new account for its username before anything else', async () => {
+    const user = { ...SESSION.user, username: 'user_1a2b3c4d', usernameChosen: false };
+    mockSession({ ...SESSION, user });
+    mockStatus();
+    let sent: unknown;
+    network.use(http.put('/api/session/username', async ({ request }) => {
+      sent = await request.json();
+      mockSession({ ...SESSION, user: { ...user, username: 'new_name', usernameChosen: true } });
+      return HttpResponse.json({ username: 'new_name', usernameChosen: true });
+    }));
+    renderApp();
+    await userEvent.type(await screen.findByLabelText('Username'), ' new_name ');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const nav = await screen.findByRole('navigation', { name: 'Panel' });
+    expect(nav.textContent).toContain('new_name');
+    expect(screen.queryByLabelText('Username')).toBeNull();
+    expect(sent).toEqual({ username: 'new_name' });
+  });
+
+  it('shows why a username was refused', async () => {
+    mockSession({ ...SESSION, user: { ...SESSION.user, usernameChosen: false } });
+    network.use(http.put('/api/session/username', () => HttpResponse.json(
+      { statusCode: 400, message: 'That username is taken.' }, { status: 400 },
+    )));
+    renderApp();
+    await userEvent.type(await screen.findByLabelText('Username'), 'taken');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('That username is taken.');
+    expect(screen.getByLabelText('Username').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('logs out back to the login', async () => {
+    mockSession();
+    mockStatus();
+    let loggedOut = false;
+    network.use(http.post('/api/session/logout', () => {
+      loggedOut = true;
+      return new HttpResponse(null, { status: 204 });
+    }));
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('link', { name: 'Log in with Twitch' })).toBeTruthy();
+    expect(loggedOut).toBe(true);
+  });
+
+  it('goes back to the login when a request finds the session ended', async () => {
+    mockSession();
+    mockStatus();
+    const { queryClient } = renderApp();
+    await screen.findByRole('button', { name: 'Log out' });
+    mockSession(null);
+    network.use(http.get('/api/anything', () => HttpResponse.json({ message: 'Log in to the panel.' }, { status: 401 })));
+    const { apiRequest } = await import('../../apps/web/src/api/apiClient');
+    await queryClient.fetchQuery({ queryKey: ['anything'], queryFn: () => apiRequest('/api/anything') }).catch(() => undefined);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Log in with Twitch' })).toBeTruthy());
+  });
+
+  it('says when the server cannot be reached', async () => {
+    network.use(http.get('/api/session', () => HttpResponse.error()));
+    renderApp();
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not reach the server');
+  });
+});

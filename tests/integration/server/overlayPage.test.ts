@@ -55,9 +55,7 @@ describe('overlay page', () => {
 
   it.each([
     ['an unknown token', `/overlay/${'u'.repeat(43)}`],
-    ['the root', '/'],
     ['no token', '/overlay/'],
-    ['any other path', '/other'],
   ])('answers 404 for %s', async (_case, path) => {
     const url = await start();
     const response = await fetch(`${url}${path}`);

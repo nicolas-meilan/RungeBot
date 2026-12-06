@@ -49,10 +49,11 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 14. [AI assistant](#ai-assistant)
 15. [OBS integration](#obs-integration)
 16. [Export and import](#export-and-import)
-17. [Panel API](#panel-api)
-18. [Security notes](#security-notes)
-19. [Database](#database)
-20. [Project structure](#project-structure)
+17. [Panel](#panel)
+18. [Panel API](#panel-api)
+19. [Security notes](#security-notes)
+20. [Database](#database)
+21. [Project structure](#project-structure)
 
 ---
 
@@ -159,7 +160,7 @@ Tokens are stored encrypted and refreshed automatically, so restarting the bot n
 `yarn start` takes no arguments. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the [panel](#panel), the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
 
 Without ready channels it starts anyway and says how to add one: a channel added while it runs starts without a restart. If `PORT` is taken, the bot stops. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
@@ -173,12 +174,14 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 
 | Script | Purpose |
 | --- | --- |
-| `yarn start` | Build and start every ready channel. |
+| `yarn start` | Build (the panel too) and start every ready channel. |
 | `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. With the bot running, the channel starts right away. |
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
+| `yarn dev:web` | Serve the [panel](#panel) with hot reload (Vite), talking to the server on `PORT`. |
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
+| `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -190,8 +193,8 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn deleteUserTokens <username>` | Delete the stored tokens of that one account, so it logs in again with `yarn channel:add`. |
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 | `yarn typecheck` | Type-check the source and the tests. |
-| `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:watch`, and `yarn test:coverage`. |
-| `yarn verify` | Run lint, build, typecheck, and tests. |
+| `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:web`, `yarn test:watch`, and `yarn test:coverage`. |
+| `yarn verify` | Run lint, build (the panel too), typecheck, and tests. |
 
 ### Channel settings
 
@@ -805,9 +808,20 @@ File format (every section and field marked optional can be left out):
 | `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
 | `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
 
+## Panel
+
+The panel is a web page to manage the bot, served by the server at `http://localhost:<PORT>/` (`yarn start` builds it; without the build the server starts anyway and says to run `yarn build:web`). Log in with Twitch: a new account first chooses its [username in the bot](#panel-api). Then it shows, for each channel the account can manage (see [who](#panel-api)):
+
+- **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50).
+- Commands, events, timers, lists, variables, settings, the overlay, and export/import arrive in the next versions. Moderators do not see variables, settings, the overlay, or export/import.
+
+The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab or the bot changes shows up without reloading.
+
+**Developing the panel.** With the server running (`yarn start` or `yarn dev`), `yarn dev:web` serves it with hot reload (Vite, port 5173) and forwards `/api` (its WebSocket too), `/auth`, and `/overlay` to the server on `PORT`. The Twitch login comes back to the server's own page (the redirect points there): the session cookie also works in Vite's tab, so open it again after logging in.
+
 ## Panel API
 
-The server also serves a JSON API for the panel (the web front arrives later), on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
+The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
 
 **Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage; `POST /api/session/logout` ends it.
 
@@ -1012,9 +1026,11 @@ apps/                           Programs that wire the libraries together
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
+  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), layout/, channel/ (channel pages), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)
+  web/                          Panel tests (happy-dom, Testing Library, MSW)
   setup/, helpers/              Test environment, test database, and shared helpers
 database.db                     Local SQLite database (generated; inside DATA_DIR when set)
 libs/*/dist/, apps/*/dist/      Compiled JavaScript (generated)

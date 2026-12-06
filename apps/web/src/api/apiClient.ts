@@ -1,0 +1,59 @@
+import type { z } from 'zod';
+
+/** A failed API call: its HTTP status and the message to show (the server's, which is the chat's). */
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const isApiError = (error: unknown, status?: number): error is ApiError => (
+  error instanceof ApiError && (status === undefined || error.status === status)
+);
+
+const FALLBACK_MESSAGES: Record<number, string> = {
+  401: 'Your session ended. Log in again.',
+  403: 'You cannot do that in this channel.',
+  404: 'Not found.',
+  503: 'The bot is not running here.',
+};
+
+/** Nest answers errors with `{ message }`, a string or (for validation) a list. */
+const readErrorMessage = async (response: Response): Promise<string> => {
+  try {
+    const body: unknown = await response.json();
+    const message = (body as { message?: unknown } | null)?.message;
+    if (typeof message === 'string' && message) return message;
+    if (Array.isArray(message) && message.length) return message.join(' ');
+  } catch {
+    // Not JSON: fall back to a message for the status.
+  }
+  return FALLBACK_MESSAGES[response.status] ?? `The server answered ${response.status}.`;
+};
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+}
+
+/**
+ * Calls the panel API with the session cookie. Answers that are not 2xx throw an ApiError; with a
+ * schema, the body is validated, so a change in the API fails here and not deep in a screen.
+ */
+export async function apiRequest<T>(path: string, schema: z.ZodType<T>, options?: RequestOptions): Promise<T>;
+export async function apiRequest(path: string, schema?: undefined, options?: RequestOptions): Promise<void>;
+export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options: RequestOptions = {}): Promise<T | void> {
+  const hasBody = options.body !== undefined;
+  const response = await fetch(path, {
+    method: options.method ?? 'GET',
+    credentials: 'same-origin',
+    headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+    body: hasBody ? JSON.stringify(options.body) : undefined,
+  });
+  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  if (!schema) return;
+  const parsed = schema.safeParse(await response.json().catch(() => undefined));
+  if (!parsed.success) throw new ApiError(response.status, 'The server answered something this panel does not understand.');
+  return parsed.data;
+}

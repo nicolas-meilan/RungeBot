@@ -1,6 +1,10 @@
 import globals from "globals";
 import pluginJs from "@eslint/js";
 import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import jsxA11y from "eslint-plugin-jsx-a11y";
+
+const webFiles = ["apps/web/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 
 
 /** @type {import('eslint').Linter.Config[]} */
@@ -64,6 +68,33 @@ export default [
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: ["@twitch-bot/server", "@twitch-bot/server/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
+      }],
+    },
+  },
+  {
+    // The panel (apps/web) and its tests run in the browser, with React.
+    ...jsxA11y.flatConfigs.recommended,
+    ...reactHooks.configs.flat.recommended,
+    plugins: { ...jsxA11y.flatConfigs.recommended.plugins, ...reactHooks.configs.flat.recommended.plugins },
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      ...reactHooks.configs.flat.recommended.rules,
+      // JSX keeps its own layout: the base rule does not understand it.
+      "indent": ["error", 2, { ignoredNodes: ["JSXElement", "JSXElement *", "JSXFragment", "JSXFragment *"] }],
+      "semi": ["error", "always"],
+    },
+    files: webFiles,
+    languageOptions: { ...jsxA11y.flatConfigs.recommended.languageOptions, globals: globals.browser },
+  },
+  {
+    // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.
+    files: ["apps/web/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@twitch-bot/*", "!@twitch-bot/contracts", "**/libs/**", "**/apps/**", "**/tests/**"],
+          message: "The panel imports only @twitch-bot/contracts of our workspaces.",
+        }],
       }],
     },
   },
