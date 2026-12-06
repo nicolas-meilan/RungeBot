@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT_ID, BOT_USERNAME, bootSchemaOnly, createTestChannel, OWNER_ID, OWNER_USERNAME, seedTwitchAccounts, getBootedRepos } from '../../helpers/app';
 
-let loadReadyChannelContexts: typeof import('../../../apps/bot/src/services/channelContext').loadReadyChannelContexts;
+let loadReadyChannelContexts: typeof import('../../../apps/server/src/services/channelContext').loadReadyChannelContexts;
 
 const TOKENS = { access_token: 'a', refresh_token: 'r' };
 
@@ -20,7 +20,7 @@ const seedOtherChannel = async () => {
 
 beforeEach(async () => {
   await bootSchemaOnly();
-  ({ loadReadyChannelContexts } = await import('../../../apps/bot/src/services/channelContext'));
+  ({ loadReadyChannelContexts } = await import('../../../apps/server/src/services/channelContext'));
 });
 
 describe('loadReadyChannelContexts', () => {

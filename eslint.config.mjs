@@ -54,7 +54,7 @@ export default [
     ignores: ["libs/core/**", "libs/config/**"],
     rules: {
       "no-restricted-imports": ["error", {
-        patterns: [{ group: ["@twitch-bot/bot", "@twitch-bot/bot/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
+        patterns: [{ group: ["@twitch-bot/server", "@twitch-bot/server/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
       }],
     },
   },

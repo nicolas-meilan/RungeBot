@@ -33,11 +33,13 @@ describe('parseAppConfig', () => {
         loginRedirectUri: 'http://localhost/callback',
         loginPort: 3339,
       },
+      server: {
+        port: 7788,
+        mode: 'all',
+      },
       overlay: {
         botEventsPassword: 'overlay-secret',
-        botEventsPort: undefined,
         botEventsUrl: 'ws://localhost:1234',
-        viewsPort: undefined,
       },
       ai: {
         timeoutMs: 1000,
@@ -50,8 +52,8 @@ describe('parseAppConfig', () => {
     const config = parseAppConfig(REQUIRED_ENV);
     expect(config.environment).toBe('');
     expect(config.dataDir).toBe('');
-    expect(config.overlay.botEventsPort).toBeUndefined();
-    expect(config.overlay.botEventsPassword).toBe('');
+    expect(config.server).toEqual({ port: 6789, mode: 'all' });
+    expect(config.overlay).toEqual({ botEventsPassword: '', botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
   });
 
@@ -59,18 +61,19 @@ describe('parseAppConfig', () => {
     const config = parseAppConfig({
       ...REQUIRED_ENV,
       LOGIN_PORT: '3001',
-      OBS_VIEWS_PORT: ' 8080 ',
+      PORT: ' 8080 ',
+      SERVER_MODE: 'api',
       AI_TIMEOUT_MS: '120000',
       AI_LOG_TOKEN_USAGE: 'true',
     });
     expect(config.twitch.loginPort).toBe(3001);
-    expect(config.overlay.viewsPort).toBe(8080);
+    expect(config.server).toEqual({ port: 8080, mode: 'api' });
     expect(config.ai.timeoutMs).toBe(120_000);
     expect(config.ai.logTokenUsage).toBe(true);
   });
 
   it('treats blank values as missing', () => {
-    expect(parseAppConfig({ ...REQUIRED_ENV, BOT_EVENTS_PORT: '', AI_TIMEOUT_MS: '  ' }).ai.timeoutMs).toBe(30_000);
+    expect(parseAppConfig({ ...REQUIRED_ENV, PORT: '', AI_TIMEOUT_MS: '  ' }).ai.timeoutMs).toBe(30_000);
     expect(parseError({ ...REQUIRED_ENV, CLIENT_ID: '   ' }).message).toContain('CLIENT_ID is required');
   });
 
@@ -82,7 +85,8 @@ describe('parseAppConfig', () => {
     [{ LOGIN_PORT: undefined }, 'LOGIN_PORT is required'],
     [{ LOGIN_PORT: '' }, 'LOGIN_PORT is required'],
     [{ LOGIN_PORT: 'abc' }, 'LOGIN_PORT must be a port number'],
-    [{ BOT_EVENTS_PORT: '70000' }, 'BOT_EVENTS_PORT'],
+    [{ PORT: '70000' }, 'PORT must be a port number'],
+    [{ SERVER_MODE: 'both' }, 'SERVER_MODE must be one of all, api, bot'],
     [{ AI_TIMEOUT_MS: 'soon' }, 'AI_TIMEOUT_MS must be a number'],
     [{ AI_LOG_TOKEN_USAGE: 'maybe' }, 'AI_LOG_TOKEN_USAGE must be true or false'],
   ])('rejects %j', (override, problem) => {

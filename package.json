@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "tsc -b",
-    "start": "yarn build && node apps/bot/dist/start.js",
+    "start": "yarn build && node apps/server/dist/start.js",
     "deleteUserTokens": "yarn build && node apps/cli/dist/deleteUserTokens.js",
     "channel:add": "yarn build && node apps/cli/dist/addChannel.js",
     "channel:config": "yarn build && node apps/cli/dist/channelConfig.js",
@@ -26,7 +26,7 @@
     "variable:set": "yarn build && node apps/cli/dist/variables.js set",
     "variable:remove": "yarn build && node apps/cli/dist/variables.js remove",
     "variable:list": "yarn build && node apps/cli/dist/variables.js list",
-    "dev": "tsc -b && ts-node-dev --project apps/bot/tsconfig.json apps/bot/src/start.ts",
+    "dev": "tsc -b && ts-node-dev --project apps/server/tsconfig.json apps/server/src/start.ts",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc -p tsconfig.test.json",

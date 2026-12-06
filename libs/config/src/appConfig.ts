@@ -5,6 +5,11 @@ import { PACKAGE_ROOT } from './packageRoot';
 
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
+const DEFAULT_PORT = 6789;
+
+/** What one process runs: everything, only the HTTP API (with the overlay), or only the bot. */
+export const SERVER_MODES = ['all', 'api', 'bot'] as const;
+export type ServerMode = typeof SERVER_MODES[number];
 
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
 const blankToUndefined = (value: unknown) => (
@@ -15,7 +20,6 @@ const requiredText = z.preprocess(blankToUndefined, z.string({ error: 'is requir
 const optionalText = z.preprocess(blankToUndefined, z.string().trim().default(''));
 const port = z.coerce.number({ error: 'must be a port number' }).int().min(0).max(65_535);
 const requiredPort = z.preprocess(blankToUndefined, z.any().refine((value) => value !== undefined, 'is required').pipe(port));
-const optionalPort = z.preprocess(blankToUndefined, port.optional());
 const positiveInteger = (defaultValue: number) => z.preprocess(
   blankToUndefined,
   z.coerce.number({ error: 'must be a number' }).int().positive().default(defaultValue),
@@ -33,10 +37,13 @@ const envSchema = z.object({
   CLIENT_SECRET: requiredText,
   LOGIN_REDIRECT_URI: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' })),
   LOGIN_PORT: requiredPort,
+  PORT: z.preprocess(blankToUndefined, port.default(DEFAULT_PORT)),
+  SERVER_MODE: z.preprocess(
+    blankToUndefined,
+    z.enum(SERVER_MODES, { error: `must be one of ${SERVER_MODES.join(', ')}` }).default('all'),
+  ),
   BOT_EVENTS_PASSWORD: optionalText,
-  BOT_EVENTS_PORT: optionalPort,
   BOT_EVENTS_URL: optionalText,
-  OBS_VIEWS_PORT: optionalPort,
   AI_TIMEOUT_MS: positiveInteger(DEFAULT_AI_TIMEOUT_MS),
   AI_LOG_TOKEN_USAGE: z.preprocess(
     blankToUndefined,
@@ -58,11 +65,15 @@ export type AppConfig = {
     /** Port of the local server that receives the OAuth redirect (the one in LOGIN_REDIRECT_URI). */
     loginPort: number;
   };
+  /** The single HTTP port serves the API, the overlay pages, and the overlay events WebSocket. */
+  server: {
+    port: number;
+    mode: ServerMode;
+  };
   overlay: {
     botEventsPassword: string;
-    botEventsPort?: number;
+    /** Base URL of the events WebSocket written into the overlay page. Empty means the host the page was requested from. */
     botEventsUrl: string;
-    viewsPort?: number;
   };
   /** Applies to every channel; each channel sets its own AI endpoint, model, memory, and trigger. */
   ai: {
@@ -97,11 +108,13 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
       loginRedirectUri: values.LOGIN_REDIRECT_URI,
       loginPort: values.LOGIN_PORT,
     },
+    server: {
+      port: values.PORT,
+      mode: values.SERVER_MODE,
+    },
     overlay: {
       botEventsPassword: values.BOT_EVENTS_PASSWORD,
-      botEventsPort: values.BOT_EVENTS_PORT,
       botEventsUrl: values.BOT_EVENTS_URL,
-      viewsPort: values.OBS_VIEWS_PORT,
     },
     ai: {
       timeoutMs: values.AI_TIMEOUT_MS,

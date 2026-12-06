@@ -116,6 +116,8 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
+| `PORT` | No | The only HTTP port of the server: the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
+| `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 
 `.env` is always read from the project folder, so the bot and the scripts work from any directory.
 
@@ -132,10 +134,8 @@ These apply to every channel. The AI server, model, memory, and trigger of each 
 
 | Variable | Description |
 | --- | --- |
-| `BOT_EVENTS_PORT` | Port of the WebSocket server the bot opens to send events to the overlay. |
-| `BOT_EVENTS_URL` | Base URL the overlay uses to reach that WebSocket server, e.g. `ws://localhost:<BOT_EVENTS_PORT>`. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. |
+| `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
 | `BOT_EVENTS_PASSWORD` | Password of obs-websocket: the overlay uses it to connect to OBS, so set the same password in OBS. |
-| `OBS_VIEWS_PORT` | Port of the HTTP server that serves each channel's overlay page (see [OBS integration](#obs-integration)). |
 
 The obs-websocket URL, scene and font names, and the pages the overlay opens are constants at the top of [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html).
 
@@ -157,9 +157,9 @@ Tokens are stored encrypted and refreshed automatically, so restarting the bot n
 `yarn start` takes no arguments. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Then it starts the overlay server.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the overlay pages, the overlay events, and `/health`.
 
-If no channel is ready, the bot stops and asks you to add one. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
+If no channel is ready, or `PORT` is taken, the bot stops (if no channel is ready, it asks you to add one). Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
 When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
@@ -174,7 +174,7 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
-| `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the bot with `node apps/bot/dist/start.js`. |
+| `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -702,9 +702,9 @@ Details:
 
 ## OBS integration
 
-Each channel has its own overlay page at `http://localhost:<OBS_VIEWS_PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
+Each channel has its own overlay page at `http://localhost:<PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-The page connects to the bot through the WebSocket at `<BOT_EVENTS_URL>/events/<overlay token>` and receives the events of its channel. Messages only go from the bot to the overlay. What the page does with them is specific to this channel and not documented here.
+The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the events of its channel. Messages only go from the bot to the overlay. What the page does with them is specific to this channel and not documented here.
 
 Every command or event execution sends a `COMMAND_EXECUTED` message with this shape:
 
@@ -959,11 +959,12 @@ libs/                           Libraries (Yarn workspaces, imported as @twitch-
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
   twitch/src/                   Twitch auth, chat connection, EventSub, stream status
 apps/                           Programs that wire the libraries together
-  bot/src/
+  server/src/
     start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
-    index.ts                    startApplication(): command runtime, then the bot and the overlay servers
+    index.ts                    startApplication(): command runtime, then the Nest app of SERVER_MODE, listening on PORT
+    modules/                    Nest modules: BotModule (the bot supervisor), ApiModule (/health, the overlay pages, the overlay events WebSocket), and the shared providers
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
-    services/                   Channel contexts from the database, the HTTP client for command requests, the overlay page server, and the WebSocket that sends each channel's events to its overlays
+    services/                   Channel contexts from the database, the HTTP client for command requests, and the WebSocket that sends each channel's events to its overlays
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
 tests/
   unit/                         Unit tests

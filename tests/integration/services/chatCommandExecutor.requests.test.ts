@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, createTestChannel, OWNER_ID, seedTwitchAccounts, getBootedRepos, getBootedServices } from '../../helpers/app';
 
 import { useMockNetwork } from '../../helpers/network';
-import { createAxiosHttpClient } from '../../../apps/bot/src/services/httpClient';
+import { createAxiosHttpClient } from '../../../apps/server/src/services/httpClient';
 
 
 const network = useMockNetwork();

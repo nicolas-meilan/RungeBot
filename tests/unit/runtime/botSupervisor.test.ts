@@ -33,7 +33,7 @@ vi.mock('@twitch-bot/twitch/chatConnection', () => ({
     async stop() { fakes.calls.push(`disconnect ${this.bot.twitchUsername}`); }
   },
 }));
-vi.mock('../../../apps/bot/src/runtime/channelRuntime', () => ({
+vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
   ChannelRuntime: class {
     handleMessage = () => undefined;
 
@@ -52,14 +52,14 @@ vi.mock('../../../apps/bot/src/runtime/channelRuntime', () => ({
 vi.mock('@twitch-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
 }));
-vi.mock('../../../apps/bot/src/services/channelContext', () => ({
+vi.mock('../../../apps/server/src/services/channelContext', () => ({
   IDLE_CHANNEL_TIMERS: { reload: async () => undefined },
   IDLE_CHANNEL_OVERLAY: { commandExecuted: async () => undefined },
   loadReadyChannelContexts: vi.fn(async () => fakes.contexts),
 }));
 
-import { BotSupervisor } from '../../../apps/bot/src/runtime/botSupervisor';
-import { loadReadyChannelContexts } from '../../../apps/bot/src/services/channelContext';
+import { BotSupervisor } from '../../../apps/server/src/runtime/botSupervisor';
+import { loadReadyChannelContexts } from '../../../apps/server/src/services/channelContext';
 
 const repos = {} as Repositories;
 const channelWithBot = (name: string, botId: string, botUsername: string): ChannelContext => createTestChannel({

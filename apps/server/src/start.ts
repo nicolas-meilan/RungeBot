@@ -27,7 +27,7 @@ const start = async (): Promise<void> => {
     await db.close();
     throw error;
   }
-  logger.info(`Running channels: ${application.channels.join(', ')}`);
+  if (application.channels.length) logger.info(`Running channels: ${application.channels.join(', ')}`);
 
   let stopping: Promise<void> | undefined;
   const shutdown = (signal: string): Promise<void> => {

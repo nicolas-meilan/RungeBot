@@ -3,8 +3,8 @@ import { CompiledQuery } from 'kysely';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
 import type { AccessTokens, ChannelContext } from '@twitch-bot/core/domain/channel';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../apps/bot/src/services/channelContext';
-import { createAxiosHttpClient } from '../../apps/bot/src/services/httpClient';
+import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../apps/server/src/services/channelContext';
+import { createAxiosHttpClient } from '../../apps/server/src/services/httpClient';
 import { createServices as createServicesAtImport, type Services } from '@twitch-bot/core/useCases/index';
 
 export const OWNER_ID = '1001';

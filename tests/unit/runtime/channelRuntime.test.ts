@@ -38,7 +38,7 @@ vi.mock('@twitch-bot/core/services/aiService/aiService', async (importOriginal) 
   handleAiMention: ai.handleAiMention,
 }));
 
-import { ChannelRuntime } from '../../../apps/bot/src/runtime/channelRuntime';
+import { ChannelRuntime } from '../../../apps/server/src/runtime/channelRuntime';
 
 const chat: ChatPort = { say: async () => undefined };
 

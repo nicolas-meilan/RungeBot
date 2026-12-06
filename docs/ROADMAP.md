@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1 a B6 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `003_channel_ai_settings`, con los settings de IA del canal copiados del `.env` (backup previo en `backup/database-20261205-211857.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B7** (server Nest en modo `all`), en la misma rama.
+> **Estado (06/12/2026)**: el Plan A está en `main` (`cef491c`). B1 a B7 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` está en `003_channel_ai_settings` (B7 no tocó la base). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B7**: en el `.env`, sacar `BOT_EVENTS_URL` (o apuntarla a `ws://127.0.0.1:<PORT>`) y borrar `BOT_EVENTS_PORT` y `OBS_VIEWS_PORT`; `PORT` es 6789 por defecto, así que la URL del overlay en OBS no cambia. **Paso siguiente: B8** (login por la web y onboarding), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -15,14 +15,15 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 5. Lo que es por canal se indexa por `channel.id` (el `user.id` de la base), no por el Twitch ID. No hay estado de módulo por canal.
 6. Sin SQL propio de SQLite en código nuevo (ver B3).
 
-## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
+## Estructura actual (`chore/structure-upgrade`, 06/12/2026)
 
-Monorepo con yarn workspaces (`@twitch-bot/*`) y project references (`yarn build` = `tsc -b`). Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (870 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Monorepo con yarn workspaces (`@twitch-bot/*`) y project references (`yarn build` = `tsc -b`). Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`): un server Nest que, en modo `all`, corre todos los canales listos y sirve overlay y eventos en un solo puerto (`PORT`). `yarn verify` en verde (877 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
   start[start.ts] --> db[(database.db<br/>SQLite)]
-  start --> sup[BotSupervisor]
+  start --> nest[Nest app<br/>SERVER_MODE]
+  nest --> sup[BotModule<br/>BotSupervisor]
   sup --> cc[ChatConnection<br/>una por bot]
   cc --> irc[Twitch IRC<br/>tmi.js]
   sup --> rt[ChannelRuntime<br/>uno por canal]
@@ -30,7 +31,8 @@ flowchart LR
   rt --> core[core: dispatcher,<br/>acciones, timers,<br/>listas, IA]
   core -->|ChatPort| cc
   core -->|ChannelOverlay| bev[BotEventsServer<br/>WS /events/token]
-  start --> obs[HTTP<br/>/overlay/token]
+  nest --> api[ApiModule, PORT<br/>/health, /overlay/token]
+  api -->|upgrade| bev
   cli[scripts CLI] --> db
   cli --> login[server de login<br/>LOGIN_PORT]
 ```
@@ -43,7 +45,7 @@ flowchart LR
 | [libs/config](../libs/config/src/) | `appConfig.ts` (el `.env` de la raíz validado con Zod; único lector de `process.env`), `paths.ts` (único lugar que arma rutas: `DATA_DIR`, y assets desde la raíz del repo) y `overlayUrls.ts` (`getOverlayPageUrl`). | nada propio (`dotenv`, `zod`) |
 | [libs/db](../libs/db/src/) | `Database` (Kysely sobre `better-sqlite3`), un `createXRepository` por grupo de tablas que implementa su port, `createRepositories`, migraciones (`migrate.ts` + `migrations/`), export/import, cifrado (`encryption.ts`). | core, config |
 | [libs/twitch](../libs/twitch/src/) | OAuth (`auth.ts`, con el server temporal de `LOGIN_PORT`; `browser.ts` abre el navegador), EventSub, chat (`chatConnection.ts`), estado del stream, mappers de tmi.js y EventSub. | core, config |
-| [apps/bot](../apps/bot/src/) | `start.ts` + `index.ts` (arranque y apagado), `runtime/` (`BotSupervisor`, `ChannelRuntime`), `services/` (`channelContext.ts`, `httpClient.ts` con axios, `botEvents.ts`, `obsViewsServer.ts`). | todo |
+| [apps/server](../apps/server/src/) | `start.ts` + `index.ts` (arranque de la app Nest según `SERVER_MODE` y apagado), `modules/` (`AppModule`, `SharedModule`, `BotModule`, `ApiModule`), `runtime/` (`BotSupervisor`, `ChannelRuntime`), `services/` (`channelContext.ts`, `httpClient.ts` con axios, `botEvents.ts`). | todo |
 | [apps/cli](../apps/cli/src/) | Los scripts: `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Corren desde `apps/cli/dist/`. | core, config, db, twitch |
 
 Fuera de los workspaces: [obsViews/](../obsViews/) (el overlay para OBS), [data/](../data/) (`command-permissions.json`, seed de roles y permisos), [tests/](../tests/) (Vitest con proyectos `unit` e `integration`, base en memoria, MSW; importan las libs como `@twitch-bot/...` resueltas a `src/`), `.env`, `database.db` y `backup/`.
@@ -54,8 +56,8 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 ### Config (`.env`)
 
-- **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`, `AI_TIMEOUT_MS`, `AI_LOG_TOKEN_USAGE`.
-- **Del canal, pero todavía en el env** (se van en D1): `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL`.
+- **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `PORT` (default 6789), `SERVER_MODE` (`all` | `api` | `bot`, default `all`), `ENVIRONMENT`, `AI_TIMEOUT_MS`, `AI_LOG_TOKEN_USAGE`.
+- **Del canal, pero todavía en el env** (se van en D1): `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL` (opcional desde B7: vacía, el overlay se conecta al mismo host y puerto del que cargó).
 - **Settings del canal** (en la base, con `yarn channel:config`): `allowModAdminCommands`, `aiUrl`, `aiModel`, `aiMemoryMessages`, `aiTrigger`.
 - **Valores fijos del overlay**: la URL de obs-websocket, los nombres de escenas y fuente, la deny list de Aitum y las páginas del countdown y del picker de Valorant están escritos en `obsViews/botEventsHandler.html` (el handler se reestructura en D2/D3).
 
@@ -63,8 +65,8 @@ Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por can
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `libs/twitch/src/auth.ts`, `apps/bot/src/index.ts` | B7, B8 |
-| `yarn start` falla si no hay canales listos (no hay onboarding). | `apps/bot/src/runtime/botSupervisor.ts` | B8 |
+| Un segundo puerto (`LOGIN_PORT`, el server temporal del login) y un login que solo se abre desde la CLI. | `libs/twitch/src/auth.ts` | B8 |
+| `yarn start` falla si no hay canales listos (no hay onboarding). | `apps/server/src/runtime/botSupervisor.ts`, `apps/server/src/modules/bot/botService.ts` | B8 |
 | El HTML del overlay recibe el password de OBS desde el servidor. | `obsViews/botEventsHandler.html` | D1 |
 
 ## A dónde vamos
@@ -121,7 +123,7 @@ flowchart TB
 | Orden | **Local primero.** El backend queda listo para empaquetar (B); después UI (C), overlay (D), ejecutable (E) y servidor (F). | El caso principal es el streamer que instala la app; el servidor reusa lo mismo. |
 | Arquitectura | **Core** en TypeScript puro + **adapters** (Twitch, DB, HTTP, IA) mediante *ports*. | El core se testea sin I/O, y la CLI, la API y el bot lo comparten. |
 | Casos de uso | El chat, la CLI y la API llaman a los **mismos servicios** (`!addcommand`, `yarn ...` y `POST /commands` terminan en `CommandService.create`). | No duplicar validaciones ni reglas. |
-| Framework | **Nest**, solo en `apps/server`. El core no usa decorators. | El autor ya conoce Nest. Hay que sumar `unplugin-swc` en Vitest por `emitDecoratorMetadata`. |
+| Framework | **Nest** 12, solo en `apps/server`. El core no usa decorators. Inyección con `@Inject(token)` explícito en cada parámetro, sin `emitDecoratorMetadata`. | El autor ya conoce Nest. Sin metadata, Vitest (oxc de Vite 8) compila los decorators solo: no hace falta `unplugin-swc` ni `@swc/core` (nativo). Nest 12 es solo ESM y el server es CommonJS: lo carga `require(esm)` (Node ≥22.12, también en Electron). |
 | Procesos | Modos **`all`**, **`api`** y **`bot`** del mismo server. El core es una librería, no un servicio. | Deployar la API sin cortar el chat. El bot no se replica: cada canal tiene una sola conexión. |
 | Comunicación | Port `EventBus` / `BotControl`: en memoria en modo `all`; Postgres `LISTEN/NOTIFY` o Redis en modo separado. | Recargar timers, mandar mensajes desde el panel y emitir eventos en vivo al front. |
 | Un puerto | En modo `all`, API, WS de eventos, overlay, callback de OAuth y front van por **un solo puerto HTTP**. | Un ejecutable no puede pedirle al usuario que abra o configure tres puertos. |
@@ -207,14 +209,16 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 - **Bot en local**: igual. **Hecho cuando**: cada lib compila sola y sus dependencias respetan el diagrama (core no depende de nadie).
 - **Cómo quedó**: workspaces `libs/core`, `libs/config` (nuevo: el core no puede depender de la config del deploy, y db, twitch y las apps la comparten), `libs/db`, `libs/twitch`, `apps/bot` y `apps/cli`, con `git mv` (se conserva el historial). `libs/contracts` no se creó: llega con su contenido en B9. Cada lib exporta `"./*"` → `dist/*.js` (más `"."` en db), así que se importa `@twitch-bot/core/domain/channel`; dentro de un workspace los imports siguen relativos. `tsconfig.base.json` común, un `tsconfig.json` `composite` por workspace con sus `references`, y el de la raíz es la solución (`yarn build` = `tsc -b`); cada uno compila solo con `tsc -b <workspace>`. Para que el core no dependa de nadie hubo tres cambios de código: `ChannelContext.twitchClientId` (antes `chatCommandVariables` leía `CLIENT_ID` de la config; sin canal, `TWITCH_APP_CLIENT_ID` ahora es "unavailable" como las demás), `createAiSession(options)` con `AI_TIMEOUT_MS`/`AI_LOG_TOKEN_USAGE` que pasa `ChannelRuntime` (se fue `getAiConfig`), y `openBrowser` salió de `utils/system.ts` a `libs/twitch/src/browser.ts`. `getOverlayPageUrl` pasó de `obsViewsServer` a `libs/config` (la CLI lo usa). `.env`, `data/`, `obsViews/`, `database.db` y `backup/` siguen en la raíz: `PACKAGE_ROOT` es la raíz del repo, resuelta desde `libs/config`. Los tests quedaron en `tests/`: importan las libs por nombre de paquete (alias de Vitest y `paths` de `tsconfig.test.json` al `src`) y las apps por ruta relativa. ESLint: `libs/core` sin I/O ni otros workspaces, `libs/config` sin otros workspaces, y ninguna lib importa apps (también por ruta relativa). `yarn dev` compila todo y corre `apps/bot/src/start.ts` con ts-node-dev (solo vigila el bot, no las libs).
 
-### B7. Server Nest en modo `all`
+### B7. Server Nest en modo `all` ✅
 
-- **Punto de partida** (lo que dejó B6): `apps/bot` tiene el arranque (`start.ts`, `index.ts` con `startApplication`), el supervisor, y los dos servidores HTTP/WS que hay que montar en Nest (`services/botEvents.ts` en `BOT_EVENTS_PORT`, `services/obsViewsServer.ts` en `OBS_VIEWS_PORT`). `getOverlayPageUrl` (`libs/config/src/overlayUrls.ts`) arma la URL con `OBS_VIEWS_PORT` y cambia con `PORT`. Nest pide `unplugin-swc` en Vitest (`vitest.config.mts`, que ya tiene los alias de los workspaces).
-- `apps/server` reemplaza a `apps/bot`: `BotModule` (supervisor y runtimes), `ApiModule` (por ahora `/health` y el overlay), `EventBus` / `BotControl` en memoria. Modos `all`, `api` y `bot` por flag; solo `all` se usa.
+- `apps/server` reemplaza a `apps/bot`: `BotModule` (supervisor y runtimes), `ApiModule` (por ahora `/health` y el overlay). Modos `all`, `api` y `bot`; solo `all` se usa.
 - Un solo puerto HTTP: el WS de eventos y el overlay se montan en el server de Nest (`BOT_EVENTS_PORT` y `OBS_VIEWS_PORT` se reemplazan por `PORT`).
 - **Bot en local**: `yarn start` levanta el server. **Hecho cuando**: el apagado con `SIGTERM` sigue cerrando todo y los tests de arranque cubren el modo `all`.
+- **Cómo quedó**: `git mv apps/bot apps/server` (paquete `@twitch-bot/server`). `startApplication(repos)` arma `AppModule.forMode(mode, repos)`: `SharedModule` (global: `REPOSITORIES` y `BotEventsServer`) + `ApiModule` (salvo en `bot`) + `BotModule` (salvo en `api`). En `all`/`api`, `NestFactory.create` con `ExpressAdapter` explícito, `forceCloseConnections` y `app.listen(PORT, '0.0.0.0')`; en `bot`, `createApplicationContext` (no escucha, así que los overlays no reciben eventos hasta que haya bus). `BotService` carga el supervisor en `onApplicationBootstrap` (sigue rechazando sin canales listos) y lo para en `beforeApplicationShutdown`; `OverlayEventsGateway` monta el `BotEventsServer` sobre el `upgrade` del server HTTP (`WebSocketServer({ noServer: true })`, `attach`/`stop`; se fue el reintento de arranque) y cierra los overlays antes que el HTTP. Si el init o el `listen` fallan (sin canales, puerto ocupado), se cierra la app y `startApplication` rechaza: antes, con el puerto ocupado el bot seguía sin overlay; ahora no arranca. `OverlayController` reemplaza a `obsViewsServer.ts`: `GET /overlay/:token` (404 y 500 con el JSON de Nest) y la URL del WS sale de `BOT_EVENTS_URL` o, si está vacía, del `Host` del pedido (validado; si no, `localhost:<PORT>`). `PORT` (default 6789, el puerto que ya usaba el overlay) y `SERVER_MODE` en `AppConfig.server`; `getOverlayPageUrl` usa `PORT`. `NestLogger` pasa warnings y errores de Nest al logger (descarta el log de rutas) y `abortOnError: false` evita el `process.abort()` de Nest ante un error de DI. Nest 12 es ESM: `require(esm)` lo carga desde el CommonJS, también con `yarn dev`. `experimentalDecorators` en `apps/server/tsconfig.json` y `tsconfig.test.json`. **`EventBus` / `BotControl` no se crearon**: nadie los usaba todavía; entran con su primer uso (B8: arranque en caliente de un canal; B9: recarga de timers y mensajes desde el panel). Tests: `entryPoints.test.ts` levanta Nest de verdad en `PORT=0` con el `BotSupervisor` mockeado (modos, WS en el mismo puerto, apagado, puerto ocupado) y `tests/integration/server/overlayPage.test.ts` cubre la página y las URLs; el env de tests usa `PORT=7788`. Se probó a mano el build en modo `api` sobre una copia de `database.db` (`/health`, overlay, WS con token válido y 1008 con token malo) y `yarn dev`.
 
 ### B8. Login por la web y onboarding
+
+- **Punto de partida** (lo que dejó B7): las rutas nuevas van en `ApiModule` (`apps/server/src/modules/api/`), con `@Inject(REPOSITORIES)`. El login hoy vive en `libs/twitch/src/auth.ts` (`ensureBroadcasterLogin`, `ensureBotLogin`, server temporal en `LOGIN_PORT`). `BotService` (`modules/bot/botService.ts`) es dueño del `BotSupervisor` y hoy rechaza el arranque sin canales listos (`BotSupervisor.load`): para arrancar vacío y sumar canales en caliente hace falta que el supervisor sepa agregar uno (y ahí nace `BotControl`, en memoria). `SERVER_MODE=api` sirve para probar a mano sin conectar el bot a Twitch.
 
 - `/auth/twitch/login?role=broadcaster|bot` y `/auth/twitch/callback` en el server; desaparece el server temporal de `LOGIN_PORT` (el redirect pasa a ser `http://localhost:<PORT>/auth/twitch/callback`). Se mantienen las reglas de A9: cuenta explícita, `force_verify`, scopes por roles.
 - El server arranca aunque no haya canales listos; cuando un canal queda listo, el supervisor lo arranca sin reiniciar (vía `BotControl`).

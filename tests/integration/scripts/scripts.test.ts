@@ -288,7 +288,7 @@ describe('channel:add script', () => {
       closed: true,
       output: [
         'Channel nuevocanal is ready with the bot nuevobot. Start (or restart) the bot with yarn start.',
-        expect.stringMatching(/^Overlay \(OBS browser source, keep it secret\): http:\/\/localhost:<OBS_VIEWS_PORT>\/overlay\/[\w-]{43}$/),
+        expect.stringMatching(/^Overlay \(OBS browser source, keep it secret\): http:\/\/localhost:7788\/overlay\/[\w-]{43}$/),
       ],
     });
     expect(auth.ensureBroadcasterLogin).toHaveBeenCalledWith(expect.anything(), 'nuevocanal');
@@ -366,7 +366,7 @@ describe('channel:config script', () => {
 
 describe('overlay:url script', () => {
   const tokenOf = async () => (await query<{ overlay_token: string }>('SELECT overlay_token FROM chat_channel_settings'))[0].overlay_token;
-  const urlLine = (token: string) => `Overlay of streamer (OBS browser source, keep it secret): http://localhost:<OBS_VIEWS_PORT>/overlay/${token}`;
+  const urlLine = (token: string) => `Overlay of streamer (OBS browser source, keep it secret): http://localhost:7788/overlay/${token}`;
 
   it('prints the overlay URL of a channel', async () => {
     const token = await tokenOf();

@@ -1,13 +1,11 @@
-import type { IncomingMessage } from 'http';
+import type { IncomingMessage, Server } from 'http';
+import type { Duplex } from 'stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '@twitch-bot/core/utils/logger';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@twitch-bot/core/configuration/botEvents';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@twitch-bot/core/domain/channel';
 import type { ChannelRepository } from '@twitch-bot/core/domain/ports';
 
-const MAX_RETRIES = 5;
-const RETRIES_TIME = 5000;
 const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
 /** Close code for a connection whose overlay token is unknown or was regenerated. */
@@ -95,52 +93,45 @@ const serializeCommandEvent = (event: CommandExecutedEvent): string => {
 };
 
 /**
- * WebSocket server that pushes events to the overlays. Each overlay connects to
- * /events/<overlay_token> and only receives the events of that token's channel; a channel may have
- * several overlays. Messages only go from the server to the overlays.
+ * WebSocket server that pushes events to the overlays, mounted on the HTTP server's upgrade requests
+ * (it has no port of its own). Each overlay connects to /events/<overlay_token> and only receives
+ * the events of that token's channel; a channel may have several overlays. Messages only go from
+ * the server to the overlays.
  */
 export class BotEventsServer implements ChannelOverlays {
   /** Open overlays by channel ID, each with the token it connected with. */
   private readonly overlays = new Map<number, Map<WebSocket, string>>();
   private server: WebSocketServer | undefined;
-  private retryCount = 0;
-  private retryTimeout: ReturnType<typeof setTimeout> | undefined;
+  private detach: (() => void) | undefined;
 
   constructor(private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>) {}
 
-  /** Starts listening on BOT_EVENTS_PORT. Retries when it cannot start. */
-  public start(): void {
-    try {
-      const { botEventsPort } = getAppConfig().overlay;
-      const wss = new WebSocketServer({ port: botEventsPort ?? 0 });
-      this.server = wss;
-      this.retryCount = 0;
-      logger.info(`WebSocket server started on port ${botEventsPort ?? ''}`);
-      wss.on('connection', (ws, request) => {
-        ws.on('error', (err) => {
-          logger.error('WebSocket error:', err);
-        });
-        this.accept(wss, ws, request).catch((error: unknown) => {
-          logger.error('Could not accept the overlay connection:', error);
-          ws.terminate();
-        });
+  /** Accepts overlays through the upgrade requests of an HTTP server. Call stop() before closing it. */
+  public attach(httpServer: Server): void {
+    if (this.server) throw new Error('The overlay events server is already attached.');
+    const wss = new WebSocketServer({ noServer: true });
+    this.server = wss;
+    wss.on('connection', (ws, request: IncomingMessage) => {
+      ws.on('error', (err) => {
+        logger.error('WebSocket error:', err);
       });
-    } catch {
-      logger.error('WebSocket server error:');
-      if (this.retryCount < MAX_RETRIES) {
-        this.retryCount++;
-        logger.info(`Retrying to start WebSocket server... Attempt ${this.retryCount}/${MAX_RETRIES}`);
-        this.retryTimeout = setTimeout(() => this.start(), RETRIES_TIME);
-      } else {
-        logger.error('Max retries reached. WebSocket server failed to start.');
-      }
-    }
+      this.accept(wss, ws, request).catch((error: unknown) => {
+        logger.error('Could not accept the overlay connection:', error);
+        ws.terminate();
+      });
+    });
+    const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+      wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
+    };
+    httpServer.on('upgrade', onUpgrade);
+    this.detach = () => httpServer.off('upgrade', onUpgrade);
+    logger.info('Overlay events WebSocket ready at /events/<overlay token>.');
   }
 
-  /** Closes the server and every overlay connection, and cancels a pending restart. */
+  /** Stops accepting overlays and closes every overlay connection. */
   public async stop(): Promise<void> {
-    if (this.retryTimeout) clearTimeout(this.retryTimeout);
-    this.retryTimeout = undefined;
+    this.detach?.();
+    this.detach = undefined;
     this.overlays.clear();
     const wss = this.server;
     this.server = undefined;
