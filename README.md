@@ -49,7 +49,8 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 14. [AI assistant](#ai-assistant)
 15. [OBS integration](#obs-integration)
 16. [Export and import](#export-and-import)
-17. [Security notes](#security-notes)
+17. [Panel API](#panel-api)
+18. [Security notes](#security-notes)
 19. [Database](#database)
 20. [Project structure](#project-structure)
 
@@ -115,7 +116,7 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `ENVIRONMENT` | No | Empty or `local` opens the login page in the browser automatically. Any other value (for example on a server) only prints the login URL to the log. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
-| `PORT` | No | The only HTTP port of the server: the Twitch logins, the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
+| `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 
 `.env` is always read from the project folder, so the bot and the scripts work from any directory.
@@ -151,14 +152,14 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 For each account it opens (or prints) a Twitch login URL. Twitch sends the browser back to `http://localhost:<PORT>/auth/twitch/callback`: if the bot is running, it receives the login itself (and starts the channel as soon as both accounts are logged in); otherwise `yarn channel:add` listens on `PORT` only while it waits. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
 
-A browser on the same machine can also add a channel while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes only answer requests from this machine.
+A browser on the same machine can also add a channel while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
 `yarn start` takes no arguments. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the Twitch logins, the overlay pages, the overlay events, and `/health`.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
 
 Without ready channels it starts anyway and says how to add one: a channel added while it runs starts without a restart. If `PORT` is taken, the bot stops. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
@@ -802,6 +803,41 @@ File format (every section and field marked optional can be left out):
 | `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
 | `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
 
+## Panel API
+
+The server also serves a JSON API for the panel (the web front arrives later), on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
+
+**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage; `POST /api/session/logout` ends it.
+
+**Who can manage a channel.** Its broadcaster, always. Its Twitch moderators only when the channel sets [`allowModPanel`](#channel-settings) to `true`; they can manage commands, events, timers, and lists, see the bot's status, and send chat messages, but not settings, variables, the overlay, or export/import. A route without a session answers `401`; a channel the session cannot manage (or that does not exist) answers `403`. Requests that change something from a page of another site (an `Origin` that is not this server) answer `403`.
+
+Every route below is under `/api/channels/<channelId>`, where `<channelId>` is the channel's `id` from `GET /api/session`. Validation errors answer `400` with the same messages as the chat.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands. |
+| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. |
+| `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
+| `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |
+| `PUT /commands/<alias>/defaults`, `DELETE /commands/<alias>/defaults?targetField=&lookupValue=` | broadcaster, mods | [Default values](#default-values): `{ targetField, lookupValue, values }`, where `targetField` is `$result`, `$arguments`, or a body field. |
+| `GET /events`, `PUT /events/<eventsub\|powerup>/<key>`, `DELETE /events/<source>/<key>` | broadcaster, mods | [Twitch events](#twitch-events): `{ action, description? }`. |
+| `GET /timers`, `PUT /timers/<name>`, `DELETE /timers/<name>` | broadcaster, mods | [Timers](#timers): `{ intervalMinutes, action, description? }`. A running bot reschedules them at once. |
+| `GET /lists`, `PUT /lists/<name>`, `DELETE /lists/<name>` | broadcaster, mods | [Lists](#lists): `PUT` creates the list or changes `{ initialItem?, expiration?: { minutes, action? } \| null }`. |
+| `POST /lists/<name>/items`, `PATCH /lists/<name>/items/<key>`, `DELETE /lists/<name>/items/<key>` | broadcaster, mods | Items: `{ item }` (`409` when its key is already there), `{ changes }`. |
+| `POST /lists/<name>/clean`, `PUT /lists/<name>/availability` | broadcaster, mods | Removes every item; opens or closes the list (`{ available }`). |
+| `GET /status` | broadcaster, mods | `{ running, online }`: whether the bot runs the channel and whether the stream is live. |
+| `POST /messages` | broadcaster, mods | The bot says `{ text }` in the chat (`503` when the bot does not run the channel). |
+| `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
+| `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
+| `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
+| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }`. |
+
+**Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what the API changed), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
+
+**Adding channels from outside this machine.** The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
+
+With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it does not run, `POST /messages` answers `503`, and timer changes apply when the bot restarts.
+
 ## Security notes
 
 - Keep `.env`, `database.db`, and the `backup/` folder out of public repositories.
@@ -809,6 +845,7 @@ File format (every section and field marked optional can be left out):
 - `yarn variable:set` receives the value as a command-line argument, so it may stay in your shell history.
 - **Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !delete / {command=(!removecommand !{name})}` would let any viewer remove any command. Keep such commands for moderators or the broadcaster, or call admin commands only with fixed arguments.
 - `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
+- `allowModPanel` lets every Twitch moderator of the channel change its commands, events, timers, and lists from the panel, and send chat messages as the bot.
 
 ## Database
 
@@ -960,14 +997,15 @@ libs/                           Libraries (Yarn workspaces, imported as @twitch-
   core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
   config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
-  twitch/src/                   Twitch tokens (auth.ts), logins (loginFlow.ts, loginPages.ts), chat connection, EventSub, stream status
+  contracts/src/                Zod schemas and types of the panel API and its events, shared with the front (only Zod)
+  twitch/src/                   Twitch tokens (auth.ts), logins (loginFlow.ts, loginPages.ts, panelLogin.ts), chat connection, EventSub, stream status
 apps/                           Programs that wire the libraries together
   server/src/
     start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
     index.ts                    startApplication(): command runtime, then the Nest app of SERVER_MODE, listening on PORT
-    modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store)
+    modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the panel session and API under api/channels/, the panel events WebSocket, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store, overlay events, event bus)
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
-    services/                   Channel contexts from the database, the HTTP client for command requests, and the WebSocket that sends each channel's events to its overlays
+    services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
 tests/
   unit/                         Unit tests
