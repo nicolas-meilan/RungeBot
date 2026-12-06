@@ -11,7 +11,8 @@ import type { BotControl } from './botControl';
 
 /**
  * Owns the BotSupervisor: loads the ready channels when the app starts (there may be none), starts
- * the ones that become ready later, and stops them on shutdown. Publishes each channel's status.
+ * the ones that become ready later, and stops them on shutdown. Publishes each channel's status and
+ * what the chat changes in it.
  */
 @Injectable()
 export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
@@ -35,6 +36,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       overlays: this.botEvents,
       tokens: this.tokens,
       onStatusChange: (channelId, status) => this.events.publish({ type: 'channel.status', channelId, status }),
+      onChannelChange: (channelId, resource) => this.events.publish({ type: 'channel.changed', channelId, resource }),
     });
     this.supervisor = supervisor;
     supervisor.start().catch((error: unknown) => {

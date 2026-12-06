@@ -58,17 +58,17 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           <ul className={styles.sections}>
             {sectionsFor(channel.access).map((section) => (
               <li key={section.label}>
-                {section.soon ? (
+                {section.path === undefined ? (
                   <span className={`${styles.section} ${styles.soon}`} aria-disabled="true">
                     {section.label} <span className={styles.soonTag}>Soon</span>
                   </span>
                 ) : (
                   <Link
-                    to="/channels/$channelId"
+                    to={`/channels/$channelId${section.path}`}
                     params={{ channelId: String(channel.id) }}
                     className={styles.section}
                     activeProps={{ className: `${styles.section} ${styles.active}`, 'aria-current': 'page' }}
-                    activeOptions={{ exact: true }}
+                    activeOptions={{ exact: section.path === '' }}
                   >
                     {section.label}
                   </Link>

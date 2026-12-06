@@ -26,7 +26,7 @@ export class ListsController {
 
   @Get()
   async list(@CurrentChannel() channel: PanelChannel): Promise<List[]> {
-    return Object.entries(await this.repos.chatLists.getChatLists(channel.id)).map(([name, items]) => ({ name, items }));
+    return this.repos.chatLists.getChatListDetails(channel.id);
   }
 
   /** Creates the list, or changes its expiration and adds `initialItem`. `changed` is false when nothing changed. */

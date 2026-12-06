@@ -1,10 +1,12 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { AccountProfile, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
-import type { ChatCommand, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult } from './commands';
+import type {
+  ChatCommand, ChatCommandDefaultValueEntry, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult,
+} from './commands';
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
-import type { ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
+import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
@@ -86,15 +88,19 @@ export interface ChatCommandRepository {
   getChatCommandDefaultValues: (commandValueId: number, rawLookupValue: string) => Promise<ChatCommandDefaultValues | undefined>;
   getChatCommandAliases: (channelId: number, viewerRole?: UserRole) => string[];
   getChatSubcommandAliases: (channelId: number) => string[];
-  getChatCommands: (channelId: number) => ChatCommand[];
+  /** The commands of the channel, without its subcommands unless asked. */
+  getChatCommands: (channelId: number, options?: { includeSubcommands?: boolean }) => ChatCommand[];
   /** Rejects aliases that already belong to a command of the channel. */
   addChatCommand: (channelId: number, command: NewChatCommand) => Promise<ChatCommand>;
+  /** Replaces a command, keeping its ID and defaults. Rejects aliases that belong to another command of the channel. */
+  updateChatCommand: (channelId: number, commandId: number, command: NewChatCommand) => Promise<ChatCommand>;
   updateChatCommandDescription: (commandId: number, description: string) => Promise<ChatCommand>;
   /** `alias` is normalized. Undefined when the channel has no such alias. */
   removeChatCommand: (channelId: number, alias: string) => Promise<RemoveChatCommandResult | undefined>;
   /** Replaces the values of one field and lookup key. */
   saveChatCommandDefaultValue: (commandId: number, targetField: string, lookupValue: string, values: Record<string, string | string[]>) => Promise<void>;
   removeChatCommandDefaultValues: (commandId: number, filter: { targetField?: string; lookupValue?: string }) => Promise<number>;
+  getChatCommandDefaults: (commandId: number) => Promise<ChatCommandDefaultValueEntry[]>;
 }
 
 /** Actions that run on Twitch events and channel point rewards. */
@@ -135,6 +141,8 @@ export interface ChatListRepository {
   /** Merges the changes into the item with that key and validates the result; the key cannot change. */
   updateChatListItem: (channelId: number, name: string, key: string, changes: ChatListItem) => Promise<boolean>;
   getChatLists: (channelId: number) => Promise<Record<string, ChatListItem[]>>;
+  /** Every list of the channel by name, with its availability, expiration, and items. */
+  getChatListDetails: (channelId: number) => Promise<ChatListDetails[]>;
   getExpiredChatListItems: (channelId: number, now?: number) => Promise<ExpiredChatListItem[]>;
   removeChatListItemById: (itemId: number) => Promise<void>;
 }

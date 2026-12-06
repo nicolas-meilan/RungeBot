@@ -5,6 +5,7 @@ import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
   CHAT_COMMAND_DEFAULT_RESULT_FIELD,
   ChatCommand,
+  ChatCommandDefaultValueEntry,
   ChatCommandDefaultValues,
   ChatCommandError,
   NewChatCommand,
@@ -247,10 +248,10 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
       .map((alias) => `!${alias}`)
   );
 
-  const getChatCommands = (channelId: number): ChatCommand[] => (
+  const getChatCommands = (channelId: number, { includeSubcommands = false } = {}): ChatCommand[] => (
     [...new Map(
       [...commandByUserAndAlias.values()]
-        .filter((command) => command.channelId === channelId && !command.isSubcommand)
+        .filter((command) => command.channelId === channelId && (includeSubcommands || !command.isSubcommand))
         .map((command) => [command.id, command]),
     ).values()]
   );
@@ -287,6 +288,60 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
     return command;
   });
+
+  const updateChatCommand = (channelId: number, commandId: number, changes: NewChatCommand): Promise<ChatCommand> => withMutationLock(async () => {
+    await requireInitialization();
+    const command = [...commandByUserAndAlias.values()].find(({ id }) => id === commandId);
+    if (!command || command.channelId !== channelId) throw new ChatCommandError(`Command ${commandId} not found.`);
+    const { aliases, definition, description, requiredRole, isSubcommand } = changes;
+    const takenAlias = aliases.find((alias) => {
+      const owner = commandByUserAndAlias.get(cacheKey(channelId, alias));
+      return owner !== undefined && owner.id !== commandId;
+    });
+    if (takenAlias) throw new ChatCommandError(`${takenAlias} already belongs to a command.`);
+    const requiredRoleId = permissions.getCommandPermissionRoleId(requiredRole);
+
+    await db.transaction(async (trx) => {
+      await trx.updateTable('chat_command_value')
+        .set({ value: JSON.stringify(definition), description, required_role_id: requiredRoleId, is_subcommand: Number(isSubcommand) })
+        .where('id', '=', commandId)
+        .execute();
+      // Only the aliases that go or come change: the ones that stay keep their row, and with it their order in exports.
+      const removed = command.aliases.filter((alias) => !aliases.includes(alias));
+      const added = aliases.filter((alias) => !command.aliases.includes(alias));
+      if (removed.length) {
+        await trx.deleteFrom('chat_command_alias')
+          .where('chat_command_value_id', '=', commandId)
+          .where('alias', 'in', removed)
+          .execute();
+      }
+      if (added.length) {
+        await trx.insertInto('chat_command_alias')
+          .values(added.map((alias) => ({ user_id: channelId, alias, chat_command_value_id: commandId })))
+          .execute();
+      }
+    });
+
+    command.aliases.forEach((alias) => commandByUserAndAlias.delete(cacheKey(channelId, alias)));
+    Object.assign(command, { aliases: [...aliases], definition, description, requiredRole, isSubcommand });
+    aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
+    return command;
+  });
+
+  const getChatCommandDefaults = async (commandId: number): Promise<ChatCommandDefaultValueEntry[]> => {
+    await requireInitialization();
+    const rows = await kysely.selectFrom('chat_command_default_value')
+      .select(['target_field', 'lookup_value', 'values_json'])
+      .where('chat_command_value_id', '=', commandId)
+      .orderBy('target_field')
+      .orderBy('lookup_value')
+      .execute();
+    return rows.map((row) => ({
+      targetField: row.target_field,
+      lookupValue: row.lookup_value,
+      values: JSON.parse(row.values_json) as Record<string, string | string[]>,
+    }));
+  };
 
   const updateChatCommandDescription = (commandId: number, description: string): Promise<ChatCommand> => withMutationLock(async () => {
     await requireInitialization();
@@ -341,9 +396,11 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     getChatSubcommandAliases,
     getChatCommands,
     addChatCommand,
+    updateChatCommand,
     updateChatCommandDescription,
     removeChatCommand,
     saveChatCommandDefaultValue,
     removeChatCommandDefaultValues,
+    getChatCommandDefaults,
   };
 };

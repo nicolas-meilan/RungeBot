@@ -29,13 +29,13 @@ describe('channel layout', () => {
     renderApp('/channels/1');
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
-      'Home', 'Commands Soon', 'Events Soon', 'Timers Soon', 'Lists Soon',
-      'Variables Soon', 'Settings Soon', 'Overlay Soon', 'Export & import Soon',
+      'Home', 'Commands', 'Events', 'Timers', 'Lists',
+      'Variables', 'Settings Soon', 'Overlay Soon', 'Export & import Soon',
     ]);
 
     await userEvent.selectOptions(screen.getByLabelText('Channel'), '7');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
-    expect(sections()).toEqual(['Home', 'Commands Soon', 'Events Soon', 'Timers Soon', 'Lists Soon']);
+    expect(sections()).toEqual(['Home', 'Commands', 'Events', 'Timers', 'Lists']);
     expect(screen.getByRole('option', { name: 'friend (moderator)' })).toBeTruthy();
   });
 

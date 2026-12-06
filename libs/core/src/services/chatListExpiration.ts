@@ -73,7 +73,7 @@ export class ChatListExpiration {
         const label = `"${String(expiredItem.item.key)}" of list "${expiredItem.listName}"`;
         try {
           if (await expireItem(chat, channel, expiredItem)) {
-            await channel.repos.chatLists.removeChatListItemById(expiredItem.itemId);
+            await channel.services.lists.removeExpiredItem(channel.id, expiredItem.itemId);
             logger.info(`Expired list item ${label} removed.`);
           } else {
             logger.warn(`Expired list item ${label} kept: its action failed or answered false.`);

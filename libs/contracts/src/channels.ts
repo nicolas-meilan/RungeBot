@@ -32,7 +32,10 @@ export const commandSchema = z.object({
 });
 export type Command = z.infer<typeof commandSchema>;
 
-/** POST /commands */
+/** The roles a command can require, from anyone to only the broadcaster. */
+export const COMMAND_ROLES = ['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT', 'BROADCASTER'] as const;
+
+/** POST /commands, and PUT /commands/:alias (replaces the whole command; its defaults stay). */
 export const createCommandSchema = z.object({
   aliases: z.array(name).min(1).max(20),
   definition: commandDefinitionSchema,
@@ -54,9 +57,21 @@ export const setCommandDefaultsSchema = z.object({
 });
 export type SetCommandDefaults = z.infer<typeof setCommandDefaultsSchema>;
 
+/** GET /commands/:alias/defaults: one entry per target field and lookup key. */
+export const commandDefaultsSchema = z.array(z.object({ targetField: z.string(), lookupValue: z.string(), values: defaultValues }));
+export type CommandDefaults = z.infer<typeof commandDefaultsSchema>;
+
 // Events
 
 export const eventSourceTypeSchema = z.enum(['eventsub', 'powerup']);
+
+/**
+ * The keys of the Twitch events (source eventsub), in the order the panel shows them. Channel point
+ * rewards (source powerup) use the reward's name as key.
+ */
+export const EVENTSUB_EVENT_KEYS = [
+  'onfollow', 'onsub', 'ongift', 'onbits', 'onraid', 'onpowerup', 'onpowerupclaim', 'onchannelupdate', 'onstreamonline', 'onstreamoffline',
+] as const;
 
 export const eventSchema = z.object({
   sourceType: eventSourceTypeSchema,
@@ -90,7 +105,14 @@ export type SaveTimer = z.infer<typeof saveTimerSchema>;
 
 // Lists
 
-export const listSchema = z.object({ name: z.string(), items: z.array(listItem) });
+export const listSchema = z.object({
+  name: z.string(),
+  /** Off: commands cannot add items. */
+  isAvailable: z.boolean(),
+  /** Items expire this long after they were added, running `action` (null: no expiration). */
+  expiration: z.object({ minutes: z.number().int(), action: z.string().nullable() }).nullable(),
+  items: z.array(listItem),
+});
 export type List = z.infer<typeof listSchema>;
 
 /** PUT /lists/:name: creates the list, or changes its expiration (null: off) and adds `initialItem`. */

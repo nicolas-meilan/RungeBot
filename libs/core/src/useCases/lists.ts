@@ -61,6 +61,8 @@ export interface ListService {
   cleanList: (channelId: number, rawName: string) => Promise<number>;
   removeList: (channelId: number, rawName: string) => Promise<boolean>;
   setAvailability: (channelId: number, rawName: string, isAvailable: boolean) => Promise<boolean>;
+  /** Removes an item whose time ran out (ChatListExpiration). */
+  removeExpiredItem: (channelId: number, itemId: number) => Promise<void>;
 }
 
 export const createListService = ({ chatLists, chatCommands }: {
@@ -103,5 +105,6 @@ export const createListService = ({ chatLists, chatCommands }: {
     setAvailability: async (channelId, rawName, isAvailable) => (
       chatLists.setChatListAvailability(channelId, normalizeChatListName(rawName), isAvailable)
     ),
+    removeExpiredItem: async (_channelId, itemId) => chatLists.removeChatListItemById(itemId),
   };
 };

@@ -23,13 +23,53 @@ export interface Services {
   accounts: AccountService;
 }
 
-export const createServices = (repos: Repositories): Services => ({
-  commands: createCommandService(repos),
-  events: createEventService(repos),
-  timers: createTimerService(repos),
-  lists: createListService(repos),
+/** The part of a channel a write changed, for whoever shows it live (the panel). */
+export type ChannelChange = 'commands' | 'events' | 'timers' | 'lists' | 'settings';
+
+/** Called after every successful write of the channel's content. It must not throw. */
+export type ChannelChangeListener = (channelId: number, change: ChannelChange) => void;
+
+export interface ServicesOptions {
+  onChange?: ChannelChangeListener;
+}
+
+type ChannelWrite<T> = {
+  [K in keyof T]: T[K] extends (channelId: number, ...args: any[]) => Promise<unknown> ? K : never;
+}[keyof T];
+
+/** The service with its writes calling onChange after they succeed. */
+const notifying = <T extends object>(
+  service: T,
+  change: ChannelChange,
+  writes: Array<ChannelWrite<T>>,
+  onChange: ChannelChangeListener | undefined,
+): T => {
+  if (!onChange) return service;
+  const wrapped = { ...service } as Record<PropertyKey, unknown>;
+  for (const name of writes) {
+    const write = service[name] as (channelId: number, ...args: unknown[]) => Promise<unknown>;
+    wrapped[name] = async (channelId: number, ...args: unknown[]) => {
+      const result = await write(channelId, ...args);
+      onChange(channelId, change);
+      return result;
+    };
+  }
+  return wrapped as T;
+};
+
+export const createServices = (repos: Repositories, { onChange }: ServicesOptions = {}): Services => ({
+  commands: notifying(createCommandService(repos), 'commands', [
+    'addCommand', 'updateCommand', 'updateDescription', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
+  ], onChange),
+  events: notifying(createEventService(repos), 'events', ['addEvent', 'removeEvent'], onChange),
+  timers: notifying(createTimerService(repos), 'timers', ['addTimer', 'removeTimer'], onChange),
+  lists: notifying(createListService(repos), 'lists', [
+    'saveList', 'addItem', 'updateItem', 'removeItem', 'cleanList', 'removeList', 'setAvailability', 'removeExpiredItem',
+  ], onChange),
   variables: createVariableService(repos),
-  channelSettings: createChannelSettingsService(repos),
+  channelSettings: notifying(createChannelSettingsService(repos), 'settings', [
+    'setAllowModAdminCommands', 'setSetting', 'updateSetting', 'resetSetting',
+  ], onChange),
   channels: createChannelService(repos),
   accounts: createAccountService(repos),
 });

@@ -1,6 +1,7 @@
 import type { ChannelStatus } from '@twitch-bot/contracts/channels';
 import { ChannelContext, ChannelOverlays } from '@twitch-bot/core/domain/channel';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { ChannelChangeListener } from '@twitch-bot/core/useCases/index';
 import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
 import { ChatConnection } from '@twitch-bot/twitch/chatConnection';
 import { initializeStreamStatus } from '@twitch-bot/twitch/streamStatus';
@@ -15,6 +16,8 @@ export interface BotSupervisorOptions {
   tokens?: AccountTokenStore;
   /** Called when a channel starts or stops running. */
   onStatusChange?: (channelId: number, status: ChannelStatus) => void;
+  /** Called after the chat (built-ins) or the runtime (expired list items) changes a channel's content. */
+  onChannelChange?: ChannelChangeListener;
 }
 
 /**
@@ -40,7 +43,7 @@ export class BotSupervisor {
 
   /** Loads the ready channels, each with its overlay. There may be none yet. */
   public static async load(repos: Repositories, options: BotSupervisorOptions = {}): Promise<BotSupervisor> {
-    const channels = await loadReadyChannelContexts(repos, options.overlays, options.tokens);
+    const channels = await loadReadyChannelContexts(repos, options.overlays, options.tokens, options.onChannelChange);
     return new BotSupervisor(repos, options, channels);
   }
 
@@ -77,7 +80,7 @@ export class BotSupervisor {
   public startChannel(channelId: number): Promise<void> {
     return this.enqueue(async () => {
       if (this.stopped) return;
-      const channel = (await loadReadyChannelContexts(this.repos, this.options.overlays, this.options.tokens))
+      const channel = (await loadReadyChannelContexts(this.repos, this.options.overlays, this.options.tokens, this.options.onChannelChange))
         .find(({ id }) => id === channelId);
       if (!channel) {
         logger.warn(`Channel ${channelId} is not ready: it needs a bot and tokens for both accounts.`);

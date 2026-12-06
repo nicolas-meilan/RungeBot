@@ -1,7 +1,17 @@
 import { createRootRoute, createRoute, createRouter, Link, Navigate, Outlet, type RouterHistory } from '@tanstack/react-router';
 import type { Session } from '@twitch-bot/contracts/session';
 import { ChannelHome } from './channel/ChannelHome';
-import { CurrentChannelContext } from './channel/currentChannel';
+import type { ReactNode } from 'react';
+import { CurrentChannelContext, useCurrentChannel } from './channel/currentChannel';
+import { EditCommandPage, NewCommandPage } from './content/commands/CommandEditor';
+import { CommandsPage } from './content/commands/CommandsPage';
+import { EditEventPage, NewRewardEventPage } from './content/events/EventEditor';
+import { EventsPage } from './content/events/EventsPage';
+import { EditTimerPage, NewTimerPage } from './content/timers/TimerEditor';
+import { TimersPage } from './content/timers/TimersPage';
+import { ListPage } from './content/lists/ListPage';
+import { ListsPage } from './content/lists/ListsPage';
+import { VariablesPage } from './content/variables/VariablesPage';
 import { PanelEventsProvider } from './events/panelEvents';
 import { Shell } from './layout/Shell';
 import { LoginPage } from './session/LoginPage';
@@ -54,6 +64,20 @@ const ChannelLayout = () => {
   );
 };
 
+/** A page only the broadcaster can use (the API refuses moderators with 403 anyway). */
+const BroadcasterOnly = ({ children }: { children: ReactNode }) => {
+  const channel = useCurrentChannel();
+  if (channel.access === 'broadcaster') return children;
+  return (
+    <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="broadcaster-only-title">
+      <h1 id="broadcaster-only-title" className={ui.cardTitle}>Only the broadcaster</h1>
+      <p className={ui.muted}>Only the broadcaster of this channel can use this page.</p>
+    </section>
+  );
+};
+
+const Variables = () => <BroadcasterOnly><VariablesPage /></BroadcasterOnly>;
+
 const NotFound = () => (
   <main className={ui.centered}>
     <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="page-not-found-title">
@@ -68,7 +92,30 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', comp
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: Setup });
 const channelRoute = createRoute({ getParentRoute: () => rootRoute, path: '/channels/$channelId', component: ChannelLayout });
 const channelHomeRoute = createRoute({ getParentRoute: () => channelRoute, path: '/', component: ChannelHome });
-const routeTree = rootRoute.addChildren([homeRoute, setupRoute, channelRoute.addChildren([channelHomeRoute])]);
+const commandsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands', component: CommandsPage });
+const newCommandRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands/new', component: NewCommandPage });
+const editCommandRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands/$alias', component: EditCommandPage });
+const eventsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events', component: EventsPage });
+const newEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/new', component: NewRewardEventPage });
+const editEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/$sourceType/$eventKey', component: EditEventPage });
+const timersRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers', component: TimersPage });
+const newTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/new', component: NewTimerPage });
+const editTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/$name', component: EditTimerPage });
+const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists', component: ListsPage });
+const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists/$name', component: ListPage });
+const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  setupRoute,
+  channelRoute.addChildren([
+    channelHomeRoute,
+    commandsRoute, newCommandRoute, editCommandRoute,
+    eventsRoute, newEventRoute, editEventRoute,
+    timersRoute, newTimerRoute, editTimerRoute,
+    listsRoute, listRoute,
+    variablesRoute,
+  ]),
+]);
 
 export const createAppRouter = (history?: RouterHistory) => createRouter({ routeTree, history, defaultNotFoundComponent: NotFound });
 

@@ -164,6 +164,16 @@ describe('import and export', () => {
     expect(() => getBootedServices().channels.parseExportedData(JSON.parse(JSON.stringify(exported)))).not.toThrow();
   });
 
+  it('keeps the order of the aliases that stay when a command is replaced', async () => {
+    const commands = getBootedServices().commands;
+    await commands.addCommand(userId, ['zeta', 'alfa', 'medio'], { response: 'Hola' });
+    await commands.updateCommand(userId, 'zeta', { aliases: ['alfa', 'medio', 'nuevo', 'zeta'], definition: { response: 'Chau' } });
+    await commands.updateCommand(userId, 'alfa', { aliases: ['nuevo', 'alfa', 'zeta'], definition: { response: 'Chau' } });
+    expect((await transfer.exportUserData(userId)).commands).toEqual([
+      expect.objectContaining({ aliases: ['!zeta', '!alfa', '!nuevo'], definition: { response: 'Chau' } }),
+    ]);
+  });
+
   it('groups lookup keys that share the same values when exporting defaults', async () => {
     await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({
       commands: [{
