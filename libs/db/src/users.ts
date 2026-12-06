@@ -1,13 +1,20 @@
+import { randomBytes } from 'crypto';
 import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
 import type { Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
+import type { AccountProfile, SetUsernameResult, TwitchUser } from '@twitch-bot/core/domain/accounts';
 import type { UserRepository } from '@twitch-bot/core/domain/ports';
 
 type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
 
 const USER_COLUMNS = ['id', 'twitch_id', 'username', 'twitch_username'] as const;
+
+/** Tries this many random generic usernames before giving up (each is 32 random bits). */
+const GENERIC_USERNAME_ATTEMPTS = 5;
+
+/** The username a new account gets until the person chooses one. */
+export const createGenericUsername = (): string => `user_${randomBytes(4).toString('hex')}`;
 
 const mapUser = (row: UserRow | undefined): TwitchUser | undefined => (
   row && {
@@ -20,7 +27,7 @@ const mapUser = (row: UserRow | undefined): TwitchUser | undefined => (
 
 /** The user repository as libs/db uses it: `query` runs ensureUser inside a transaction (Database.transaction). */
 export interface DbUserRepository extends UserRepository {
-  ensureUser: (twitchId: string, username: string, query?: Kysely<Tables>) => Promise<TwitchUser>;
+  ensureUser: (twitchId: string, twitchUsername: string, query?: Kysely<Tables>) => Promise<TwitchUser>;
 }
 
 export const createUserRepository = (db: Database): DbUserRepository => {
@@ -30,41 +37,78 @@ export const createUserRepository = (db: Database): DbUserRepository => {
     await query.selectFrom('user').select(USER_COLUMNS).where('twitch_id', '=', twitchId).executeTakeFirst(),
   );
 
-  // Usernames are stored in lowercase (the schema checks it), and the input is normalized the same way.
-  const getUserByUsername = async (username: string): Promise<TwitchUser | undefined> => {
-    const normalizedUsername = normalizeTwitchUsername(username);
-    if (!normalizedUsername) return undefined;
+  // Twitch logins are stored in lowercase (the schema checks it), and the input is normalized the same way.
+  const getUserByTwitchUsername = async (twitchUsername: string): Promise<TwitchUser | undefined> => {
+    const normalized = normalizeTwitchUsername(twitchUsername);
+    if (!normalized) return undefined;
     return mapUser(
-      await kysely.selectFrom('user').select(USER_COLUMNS).where('username', '=', normalizedUsername).executeTakeFirst(),
+      await kysely.selectFrom('user').select(USER_COLUMNS).where('twitch_username', '=', normalized).executeTakeFirst(),
     );
   };
 
+  const isUsernameTaken = async (username: string, query: Kysely<Tables>): Promise<boolean> => (
+    !!(await query.selectFrom('user').select('id').where('username', '=', username).executeTakeFirst())
+  );
+
+  const pickGenericUsername = async (query: Kysely<Tables>): Promise<string> => {
+    for (let attempt = 0; attempt < GENERIC_USERNAME_ATTEMPTS; attempt++) {
+      const candidate = createGenericUsername();
+      if (!(await isUsernameTaken(candidate, query))) return candidate;
+    }
+    throw new Error('Could not pick a free username for a new account.');
+  };
+
   /**
-   * Creates or updates a user from their Twitch identity. Accounts only log in with Twitch for now,
-   * so username and twitch_username both receive the Twitch login.
+   * Creates or updates a user from their Twitch identity. A new account gets a generic username that
+   * the person changes later; an existing one only gets its Twitch login updated, so the username
+   * they chose stays.
    */
-  const ensureUser = async (twitchId: string, username: string, query: Kysely<Tables> = kysely): Promise<TwitchUser> => {
-    const normalizedUsername = normalizeTwitchUsername(username) || '';
-    if (!twitchId.trim() || !normalizedUsername) {
+  const ensureUser = async (twitchId: string, twitchUsername: string, query: Kysely<Tables> = kysely): Promise<TwitchUser> => {
+    const id = twitchId.trim();
+    const login = normalizeTwitchUsername(twitchUsername) || '';
+    if (!id || !login) {
       throw new Error('A Twitch user ID and username are required.');
     }
 
-    await query.insertInto('user')
-      .values({ twitch_id: twitchId.trim(), username: normalizedUsername, twitch_username: normalizedUsername })
-      .onConflict((conflict) => conflict.column('twitch_id').doUpdateSet((eb) => ({
-        username: eb.ref('excluded.username'),
-        twitch_username: eb.ref('excluded.twitch_username'),
-      })))
-      .execute();
+    const existing = await getUserByTwitchId(id, query);
+    if (existing) {
+      if (existing.twitchUsername === login) return existing;
+      await query.updateTable('user').set({ twitch_username: login }).where('id', '=', existing.id).execute();
+    } else {
+      await query.insertInto('user')
+        .values({ twitch_id: id, username: await pickGenericUsername(query), twitch_username: login, username_chosen: 0 })
+        // Another caller may have created it in between: then only its Twitch login is refreshed.
+        .onConflict((conflict) => conflict.column('twitch_id').doUpdateSet((eb) => ({
+          twitch_username: eb.ref('excluded.twitch_username'),
+        })))
+        .execute();
+    }
 
-    const user = await getUserByTwitchId(twitchId.trim(), query);
+    const user = await getUserByTwitchId(id, query);
     if (!user) throw new Error('Twitch user could not be loaded after saving.');
     return user;
   };
 
+  const getProfile = async (userId: number): Promise<AccountProfile | undefined> => {
+    const row = await kysely.selectFrom('user').select(['username', 'username_chosen']).where('id', '=', userId).executeTakeFirst();
+    return row && { username: row.username, usernameChosen: row.username_chosen === 1 };
+  };
+
+  const setUsername = async (userId: number, username: string): Promise<SetUsernameResult> => {
+    const owner = await kysely.selectFrom('user').select('id').where('username', '=', username).executeTakeFirst();
+    if (owner && owner.id !== userId) return 'taken';
+    const result = await kysely.updateTable('user')
+      .set({ username, username_chosen: 1 })
+      .where('id', '=', userId)
+      .executeTakeFirst();
+    return result.numUpdatedRows ? 'updated' : 'missing';
+  };
+
   return {
     getUserByTwitchId: (twitchId) => getUserByTwitchId(twitchId),
-    getUserByUsername,
+    getUserByTwitchUsername,
     ensureUser,
+    getProfile,
+    setUsername,
   };
 };

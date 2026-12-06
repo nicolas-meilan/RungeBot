@@ -1,6 +1,6 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
-import type { ReadyChannel, Tokens, TwitchIdentity, TwitchUser } from './accounts';
+import type { AccountProfile, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
 import type { ChatCommand, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult } from './commands';
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
@@ -16,11 +16,18 @@ import type { ChatTimer } from './timers';
  * repositories only check what depends on stored data (duplicates, missing rows, closed lists).
  */
 
-/** User accounts, created from their Twitch identity. */
+/**
+ * User accounts, created from their Twitch identity. A new account gets a generic username; logging in
+ * again only updates its Twitch login.
+ */
 export interface UserRepository {
   getUserByTwitchId: (twitchId: string) => Promise<TwitchUser | undefined>;
-  getUserByUsername: (username: string) => Promise<TwitchUser | undefined>;
-  ensureUser: (twitchId: string, username: string) => Promise<TwitchUser>;
+  /** By Twitch login (with or without @, any case). */
+  getUserByTwitchUsername: (twitchUsername: string) => Promise<TwitchUser | undefined>;
+  ensureUser: (twitchId: string, twitchUsername: string) => Promise<TwitchUser>;
+  getProfile: (userId: number) => Promise<AccountProfile | undefined>;
+  /** Stores a normalized username and marks it as chosen. */
+  setUsername: (userId: number, username: string) => Promise<SetUsernameResult>;
 }
 
 /** Channel rows and the bot assigned to each channel. */
@@ -28,7 +35,8 @@ export interface ChannelRepository {
   ensureChannelSettings: (broadcasterUserId: number) => Promise<void>;
   ensureBot: (userId: number) => Promise<number>;
   assignBotToChannel: (broadcasterUserId: number, botId: number) => Promise<void>;
-  getChannelBot: (broadcasterUsername: string) => Promise<TwitchUser | undefined>;
+  /** The bot of a channel, by its broadcaster's Twitch login. */
+  getChannelBot: (broadcasterTwitchUsername: string) => Promise<TwitchUser | undefined>;
   /** The broadcaster of every channel, ready or not. */
   getChannels: () => Promise<TwitchUser[]>;
   getReadyChannels: () => Promise<ReadyChannel[]>;

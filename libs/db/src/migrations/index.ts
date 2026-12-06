@@ -3,6 +3,7 @@ import { initialMigration } from './001_initial';
 import { portableSchemaMigration } from './002_portable_schema';
 import { channelAiSettingsMigration } from './003_channel_ai_settings';
 import { channelModPanelMigration } from './004_channel_mod_panel';
+import { userChosenUsernameMigration } from './005_user_chosen_username';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -16,4 +17,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '002_portable_schema': portableSchemaMigration,
   '003_channel_ai_settings': channelAiSettingsMigration,
   '004_channel_mod_panel': channelModPanelMigration,
+  '005_user_chosen_username': userChosenUsernameMigration,
 };

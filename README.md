@@ -169,6 +169,8 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 
 ### Available scripts
 
+In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (with or without `@`), not the [username in the bot](#panel-api).
+
 | Script | Purpose |
 | --- | --- |
 | `yarn start` | Build and start every ready channel. |
@@ -809,6 +811,8 @@ The server also serves a JSON API for the panel (the web front arrives later), o
 
 **Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage; `POST /api/session/logout` ends it.
 
+**Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
+
 **Who can manage a channel.** Its broadcaster, always. Its Twitch moderators only when the channel sets [`allowModPanel`](#channel-settings) to `true`; they can manage commands, events, timers, and lists, see the bot's status, and send chat messages, but not settings, variables, the overlay, or export/import. A route without a session answers `401`; a channel the session cannot manage (or that does not exist) answers `403`. Requests that change something from a page of another site (an `Origin` that is not this server) answer `403`.
 
 Every route below is under `/api/channels/<channelId>`, where `<channelId>` is the channel's `id` from `GET /api/session`. Validation errors answer `400` with the same messages as the chat.
@@ -876,8 +880,9 @@ erDiagram
     user {
         int id PK
         string twitch_id UK
-        string username UK "lowercase"
-        string twitch_username UK "lowercase"
+        string username UK "lowercase, name in the bot"
+        string twitch_username UK "lowercase, Twitch login"
+        int username_chosen "0 while generic"
     }
     bot {
         int id PK

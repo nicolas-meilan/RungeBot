@@ -101,7 +101,7 @@ describe('Twitch login routes', () => {
     const botState = await browserLogin('role=bot&username=botty&channel=streamer');
     const second = await callback(`code=bot-code&state=${botState}`);
     expect(second.html).toContain('botty is logged in for the channel streamer. The channel is ready.');
-    const broadcaster = await getBootedRepos().users.getUserByUsername('streamer');
+    const broadcaster = await getBootedRepos().users.getUserByTwitchUsername('streamer');
     await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(broadcaster!.id));
     await expect(getBootedRepos().channels.getChannelBot('streamer')).resolves.toMatchObject({ twitchId: '2002' });
   });
@@ -123,7 +123,7 @@ describe('Twitch login routes', () => {
     const page = await callback(`code=code&state=${state}`);
     expect(page.status).toBe(400);
     expect(page.html).toContain(message);
-    await expect(getBootedRepos().users.getUserByUsername('streamer')).resolves.toBeUndefined();
+    await expect(getBootedRepos().users.getUserByTwitchUsername('streamer')).resolves.toBeUndefined();
     expect(supervisor.startChannel).not.toHaveBeenCalled();
   });
 
@@ -174,7 +174,7 @@ describe('Twitch login routes', () => {
 
   it('in mode api, stores the login and says the bot has to restart', async () => {
     await getBootedRepos().tokens.saveAccountTokens(STREAMER, { access_token: 'streamer-a', refresh_token: 'r' });
-    await getBootedRepos().channels.ensureChannelSettings((await getBootedRepos().users.getUserByUsername('streamer'))!.id);
+    await getBootedRepos().channels.ensureChannelSettings((await getBootedRepos().users.getUserByTwitchUsername('streamer'))!.id);
     twitch({ streamer: STREAMER, 'bot-code': BOT });
     await start('api');
     const state = await browserLogin('role=bot&username=botty&channel=streamer');

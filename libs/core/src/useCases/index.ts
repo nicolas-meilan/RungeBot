@@ -1,4 +1,5 @@
 import type { Repositories } from '../domain/ports';
+import { createAccountService, type AccountService } from './accounts';
 import { createChannelService, type ChannelService } from './channels';
 import { createChannelSettingsService, type ChannelSettingsService } from './channelSettings';
 import { createCommandService, type CommandService } from './commands';
@@ -8,7 +9,7 @@ import { createTimerService, type TimerService } from './timers';
 import { createVariableService, type VariableService } from './variables';
 
 /**
- * The use cases of the bot: the chat built-ins, the CLI scripts, and (later) the API call these
+ * The use cases of the bot: the chat built-ins, the CLI scripts, and the API call these
  * instead of the repositories, so every entry point applies the same rules.
  */
 export interface Services {
@@ -19,6 +20,7 @@ export interface Services {
   variables: VariableService;
   channelSettings: ChannelSettingsService;
   channels: ChannelService;
+  accounts: AccountService;
 }
 
 export const createServices = (repos: Repositories): Services => ({
@@ -29,4 +31,5 @@ export const createServices = (repos: Repositories): Services => ({
   variables: createVariableService(repos),
   channelSettings: createChannelSettingsService(repos),
   channels: createChannelService(repos),
+  accounts: createAccountService(repos),
 });

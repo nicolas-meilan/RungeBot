@@ -199,8 +199,8 @@ describe('export and import scripts', () => {
       expect(result.exitCode).toBeUndefined();
       expect(session.ensureBroadcaster).toHaveBeenCalledWith('nuevocanal');
       expect(session.close).toHaveBeenCalledOnce();
-      expect(await query('SELECT twitch_id, username FROM "user" WHERE username = ?', ['nuevocanal'])).toEqual([
-        { twitch_id: '7777', username: 'nuevocanal' },
+      expect(await query('SELECT twitch_id, twitch_username FROM "user" WHERE twitch_username = ?', ['nuevocanal'])).toEqual([
+        { twitch_id: '7777', twitch_username: 'nuevocanal' },
       ]);
     } finally {
       vi.doUnmock('../../../apps/cli/src/accountLogin');
@@ -244,7 +244,7 @@ describe('deleteUserTokens script', () => {
     await saveTokens();
     const result = await runScript('deleteUserTokens', ['@Streamer']);
     expect(result).toMatchObject({ exitCode: undefined, closed: true, output: ['Tokens of streamer deleted.'] });
-    expect(await query('SELECT "user".username FROM oauth_tokens JOIN "user" ON "user".id = oauth_tokens.user_id')).toEqual([{ username: 'botty' }]);
+    expect(await query('SELECT "user".twitch_username FROM oauth_tokens JOIN "user" ON "user".id = oauth_tokens.user_id')).toEqual([{ twitch_username: 'botty' }]);
 
     log.mockClear();
     await expect(runScript('deleteUserTokens', ['streamer'])).resolves.toMatchObject({ output: ['streamer had no tokens.'] });

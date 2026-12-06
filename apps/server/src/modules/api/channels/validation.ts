@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, PipeTransform } from '@nestjs/common';
+import { AccountError } from '@twitch-bot/core/domain/accounts';
 import { ChatCommandError } from '@twitch-bot/core/domain/commands';
 import { ChatEventError } from '@twitch-bot/core/domain/events';
 import { ChatTimerError } from '@twitch-bot/core/domain/timers';
@@ -19,6 +20,7 @@ export class ZodBody<T> implements PipeTransform<unknown, T> {
 
 const isUserFacing = (error: unknown): error is Error => (
   error instanceof ChatCommandError || error instanceof ChatEventError || error instanceof ChatTimerError
+  || error instanceof AccountError
 );
 
 /**

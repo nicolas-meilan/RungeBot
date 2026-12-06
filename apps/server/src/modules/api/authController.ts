@@ -8,7 +8,9 @@ import {
 import {
   handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorPage, panelLoginPage,
 } from '@twitch-bot/twitch/loginPages';
+import type { Repositories } from '@twitch-bot/core/domain/ports';
 import { PanelLoginFlow } from '@twitch-bot/twitch/panelLogin';
+import { REPOSITORIES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { PanelSessions } from './panelSessions';
 
@@ -34,6 +36,7 @@ export class AuthController {
     @Inject(LoginFlow) private readonly logins: LoginFlow,
     @Inject(PanelLoginFlow) private readonly panelLogins: PanelLoginFlow,
     @Inject(PanelSessions) private readonly sessions: PanelSessions,
+    @Inject(REPOSITORIES) private readonly repos: Repositories,
   ) {}
 
   /** Sends the browser to Twitch to log in to the panel; afterwards it goes back to `returnTo` (a path of this server). */
@@ -90,12 +93,16 @@ export class AuthController {
     return status;
   }
 
-  /** Opens the panel session and sends the browser back to the panel (or shows who logged in). */
+  /**
+   * Opens the panel session and sends the browser back to the panel (or shows who logged in). Anyone
+   * who logs in gets an account (a generic username the panel asks them to change).
+   */
   private async panelCallback(query: LoginCallbackQuery, res: ServerResponse): Promise<void> {
     try {
       if (query.error) throw this.panelLogins.fail(query.state, query.error_description || query.error);
       const { identity, returnTo } = await this.panelLogins.complete(query.state, query.code);
-      res.setHeader('Set-Cookie', this.sessions.cookie(this.sessions.create(identity)));
+      const account = await this.repos.users.ensureUser(identity.twitchId, identity.login);
+      res.setHeader('Set-Cookie', this.sessions.cookie(this.sessions.create(identity, account.id)));
       if (returnTo) {
         res.writeHead(302, { Location: returnTo }).end();
         return;

@@ -104,7 +104,7 @@ export class LoginFlow {
     if (!username) throw new LoginError(`"${request.username ?? ''}" is not a valid Twitch username.`);
     const channel = request.role === 'bot' ? await this.findChannel(request.channel) : undefined;
 
-    const stored = await this.repos.users.getUserByUsername(username);
+    const stored = await this.repos.users.getUserByTwitchUsername(username);
     const scopes = getScopesForRoles(await this.getRequiredRoles(stored, request.role));
     if (stored && reuseStoredTokens) {
       const current = await this.tokens.load(stored);
@@ -231,7 +231,7 @@ export class LoginFlow {
   private async findChannel(channelArgument: string | undefined): Promise<TwitchUser> {
     const name = normalizeTwitchUsername(channelArgument ?? '');
     if (!name) throw new LoginError('A bot login needs the channel (the broadcaster\'s username) it is for.');
-    const broadcaster = await this.repos.users.getUserByUsername(name);
+    const broadcaster = await this.repos.users.getUserByTwitchUsername(name);
     if (!broadcaster || !(await this.repos.channels.getAccountRoles(broadcaster.id)).broadcaster) {
       throw new LoginError(`${name} has no channel yet: log in the broadcaster first.`);
     }

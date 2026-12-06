@@ -52,9 +52,9 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     await kysely.updateTable('chat_channel_settings').set({ bot_id: botId }).where('user_id', '=', broadcasterUserId).execute();
   };
 
-  /** The user account of the bot assigned to a broadcaster's channel. */
-  const getChannelBot = async (broadcasterUsername: string): Promise<TwitchUser | undefined> => {
-    const broadcaster = await users.getUserByUsername(broadcasterUsername);
+  /** The user account of the bot assigned to a broadcaster's channel, by the broadcaster's Twitch login. */
+  const getChannelBot = async (broadcasterTwitchUsername: string): Promise<TwitchUser | undefined> => {
+    const broadcaster = await users.getUserByTwitchUsername(broadcasterTwitchUsername);
     if (!broadcaster) return undefined;
     const row = await channelsWithBots(kysely)
       .select(['bot_users.id', 'bot_users.twitch_id', 'bot_users.username', 'bot_users.twitch_username'])

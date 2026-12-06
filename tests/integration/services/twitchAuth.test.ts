@@ -172,8 +172,8 @@ describe('broadcaster login', () => {
     await expect(flow.complete(id, 'code')).rejects.toThrow(new flows.LoginError(message));
     await expect(failure).rejects.toThrow(message);
     expect(flow.status(id)).toEqual({ status: 'failed', error: message });
-    await expect(getBootedRepos().users.getUserByUsername('streamer')).resolves.toBeUndefined();
-    await expect(getBootedRepos().users.getUserByUsername('otro')).resolves.toBeUndefined();
+    await expect(getBootedRepos().users.getUserByTwitchUsername('streamer')).resolves.toBeUndefined();
+    await expect(getBootedRepos().users.getUserByTwitchUsername('otro')).resolves.toBeUndefined();
   });
 
   it('stores nothing when the username now belongs to another Twitch account', async () => {

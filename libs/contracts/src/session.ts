@@ -13,9 +13,28 @@ export const panelChannelSchema = z.object({
 });
 export type PanelChannel = z.infer<typeof panelChannelSchema>;
 
+/** The account of the person logged in to the panel. */
+export const sessionUserSchema = z.object({
+  twitchId: z.string(),
+  /** The Twitch login. */
+  login: z.string(),
+  /** The name in the bot. New accounts get a generic one: the panel asks to change it while usernameChosen is false. */
+  username: z.string(),
+  usernameChosen: z.boolean(),
+});
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+
 /** GET /api/session: who is logged in to the panel and the channels they can manage. */
 export const sessionSchema = z.object({
-  user: z.object({ twitchId: z.string(), login: z.string() }),
+  user: sessionUserSchema,
   channels: z.array(panelChannelSchema),
 });
 export type Session = z.infer<typeof sessionSchema>;
+
+/** PUT /api/session/username: 3 to 25 letters, numbers, or underscores (the core checks it), not taken. */
+export const setUsernameSchema = z.object({ username: z.string().max(100) });
+export type SetUsername = z.infer<typeof setUsernameSchema>;
+
+/** The answer of PUT /api/session/username. */
+export const accountProfileSchema = sessionUserSchema.pick({ username: true, usernameChosen: true });
+export type AccountProfile = z.infer<typeof accountProfileSchema>;

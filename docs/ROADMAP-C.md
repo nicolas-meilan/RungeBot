@@ -4,7 +4,7 @@ Detalle del Plan C del [roadmap general](ROADMAP.md): el panel web (`apps/web`) 
 
 > Para retomar en un chat nuevo: leer este archivo, el [roadmap general](ROADMAP.md) y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva, en la rama `feat/panel-ui` (sale de `main` después del merge del Plan B, PR #4), con commit y push al terminar cada parte, y al terminarlo se actualiza este archivo (✅ y "Cómo quedó") y la línea de estado del roadmap general.
 >
-> **Estado (06/12/2026)**: C0 ✅ (estilo A, Midnight). **Paso siguiente: C1** (base del front + username propio). Propuestas de estilo en el canvas [Panel del bot: propuestas de estilo](https://claude.ai/artifact/Weth5KiwA46KsYYW4Zu99M) (privado del autor).
+> **Estado (06/12/2026)**: C0 ✅ (estilo A, Midnight) y C1a ✅ (username propio). **Paso siguiente: C1b** (`apps/web`). `database.db` está en `004`: el próximo `yarn start` le aplica la `005_user_chosen_username` (con backup `pre-migration`; se ensayó sobre una copia). Propuestas de estilo en el canvas [Panel del bot: propuestas de estilo](https://claude.ai/artifact/Weth5KiwA46KsYYW4Zu99M) (privado del autor).
 
 ## Qué es el panel
 
@@ -74,12 +74,14 @@ Cada paso cumple las reglas del roadmap general: el bot sigue andando en local, 
 
 ### C1. Base
 
-- **Username propio** (antes del front, en su propio commit):
+- **C1a. Username propio** ✅ (antes del front, en su propio commit):
   - Migración `005`: columna `username_chosen` en `user` (booleana, `0`/`1` con `CHECK`); las cuentas que ya existen quedan como elegidas (su username es su login de Twitch).
   - `users.ensureUser` crea con un username genérico (`user_<8 hex>`) y en un conflicto solo actualiza `twitch_username`. Port nuevo `getUserByTwitchUsername`; `LoginFlow`, el `channel` del login del bot y los scripts de la CLI buscan por `twitch_username` (los argumentos de la CLI siguen siendo el login de Twitch).
   - Caso de uso `AccountService.setUsername` (validación: 3 a 25 caracteres `[a-z0-9_]`, en minúsculas, único).
   - El login del panel crea la cuenta (`ensureUser`) si no existe. `GET /api/session` suma `user.username` y `user.usernameChosen`; `PUT /api/session/username` lo cambia.
-- `apps/web` (workspace `@twitch-bot/web`): Vite, React, TanStack Query y Router, `apiClient`, el hook del WS de eventos, tokens de C0.
+  - **Cómo quedó**: migración `005_user_chosen_username` (`username_chosen INTEGER NOT NULL DEFAULT 1 CHECK IN (0, 1)`: el default marca como elegidas las cuentas existentes; las nuevas se insertan con `0`). El port `UserRepository` cambió `getUserByUsername` por `getUserByTwitchUsername` y sumó `getProfile` y `setUsername` (`'updated' | 'taken' | 'missing'`); `ensureUser` busca por `twitch_id` y, si existe, solo actualiza `twitch_username` (el username genérico se elige al azar entre los libres, 5 intentos). `AccountService` en `useCases/accounts.ts` con `normalizeUsername` y `AccountError` (en `domain/accounts.ts`), que `runUseCase` pasa a 400. `PanelSession` guarda `userId` (lo crea `AuthController.panelCallback`). Contratos: `sessionUserSchema`, `setUsernameSchema`, `accountProfileSchema`. No hubo que tocar la CLI más allá de `deleteUserTokens`: los demás scripts ya iban por `ChannelService.findAccount`. Tests: usuarios en `coreTables.test.ts`, la `005` en `migrations.test.ts`, `tests/unit/useCases/accounts.test.ts` y "panel accounts" en `panelAuth.test.ts`. Ensayo sobre una copia de `database.db`: backup, migración, schema igual al de una base nueva, `integrity_check` ok, las dos cuentas quedaron con su username y `username_chosen = 1`.
+- **C1b. Front**:
+  - `apps/web` (workspace `@twitch-bot/web`): Vite, React, TanStack Query y Router, `apiClient`, el hook del WS de eventos, tokens de C0.
 - Login: pantalla con un único botón "Log in with Twitch" → `/auth/twitch/panel?returnTo=<ruta actual>`; `GET /api/session` decide si hay sesión; logout. Con `usernameChosen: false`, la pantalla "Choose your username" va antes que todo lo demás.
 - Layout: navegación por secciones, selector de canal (los de la sesión, con su `access`), secciones ocultas para mods (las `@BroadcasterOnly`).
 - Inicio del canal: estado del bot y del stream, mandar un mensaje como el bot (503 en modo `api`: explicarlo), feed de actividad en vivo.

@@ -143,6 +143,7 @@ describe('migrateDatabase', () => {
 
 const UP_TO_002 = { ...ONLY_INITIAL, '002_portable_schema': MIGRATIONS['002_portable_schema'] };
 const UP_TO_003 = { ...UP_TO_002, '003_channel_ai_settings': MIGRATIONS['003_channel_ai_settings'] };
+const UP_TO_004 = { ...UP_TO_003, '004_channel_mod_panel': MIGRATIONS['004_channel_mod_panel'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -254,11 +255,32 @@ describe('004_channel_mod_panel', () => {
       `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, ai_trigger) VALUES (5, 3, 'token', '@ia')`,
     ]) await sql.raw(statement).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['004_channel_mod_panel'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_004 })).resolves.toMatchObject({ applied: ['004_channel_mod_panel'] });
     expect(await rows(db, 'SELECT user_id, ai_trigger, allow_mod_panel FROM chat_channel_settings')).toEqual([
       { user_id: 5, ai_trigger: '@ia', allow_mod_panel: null },
     ]);
     await expect(sql`UPDATE chat_channel_settings SET allow_mod_panel = 2`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_004 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+});
+
+describe('005_user_chosen_username', () => {
+  it('keeps the usernames of existing accounts as chosen, and leaves the schema of a new database', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_004 });
+    await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`)
+      .execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['005_user_chosen_username'] });
+    expect(await rows(db, 'SELECT id, username, twitch_username, username_chosen FROM "user" ORDER BY id')).toEqual([
+      { id: 5, username: 'streamer', twitch_username: 'streamer', username_chosen: 1 },
+      { id: 9, username: 'botty', twitch_username: 'botty', username_chosen: 1 },
+    ]);
+    await expect(sql`UPDATE "user" SET username_chosen = 2`.execute(db.kysely)).rejects.toThrow(/CHECK/);
 
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });
