@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B5** (config del canal a la base), en la misma rama.
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4 están hechos en la rama (último commit `8d7ad0e`) `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B5** (config del canal a la base), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -199,6 +199,11 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 - Se cargan con `yarn channel:config <broadcaster> <clave> <valor>` y viajan en export/import. Los valores sensibles (claves de IA) se cifran como las variables.
 - El estado de `aiClient.ts` (modelo y límite de contexto) pasa a una caché por endpoint dentro de la `AiSession` o de un servicio inyectado.
 - **Bot en local**: un script único copia los valores del `.env` actual a la base. **Hecho cuando**: `AppConfig` solo tiene config del deploy.
+- **Punto de partida** (lo que dejó B4):
+  - Settings del canal: el tipo y los defaults en `domain/settings.ts` (hoy solo `allowModAdminCommands`), el repo con caché en `db/channelSettings.ts`, el servicio en `useCases/channelSettings.ts` y el formato de export en `useCases/exportFormat.ts` (`parseSettings`). Las columnas nuevas van en la migración `003` (más `db/tables.ts`, el ER del README y el test `creates every table`).
+  - Overlay: `obsViewsServer.ts` reemplaza los `__OBS_*__`, `__VALORANT_RANDOM_PICKER_URL__` y `__AITUM_DENY_LIST__` del HTML con `getAppConfig().overlay`, igual para todos los canales; ya resuelve el canal por el token (`getChannelIdByOverlayToken`), así que puede leer los settings de ese canal. `OBS_VIEWS_PORT` y `BOT_EVENTS_PORT` son del deploy y se quedan en el env.
+  - IA: `aiClient.ts` lee `getAiConfig()` y usa `axios` directo, con el modelo elegido y el límite de contexto en variables de módulo. Al pasarlo a un port (`channel.http` o uno propio), sacar su excepción de `eslint.config.mjs`. `AI_TIMEOUT_MS` y `AI_LOG_TOKEN_USAGE` pueden quedar como config del deploy; decidirlo al planear.
+  - Valores sensibles: cifrar con `utils/encryption.ts`, como `db/userVariables.ts`.
 
 ### B6. Monorepo
 
