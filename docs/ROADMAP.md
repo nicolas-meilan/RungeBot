@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (06/12/2026)**: el Plan A está en `main` (`cef491c`). **El Plan B está completo** (B1 a B9) en la rama `chore/structure-upgrade`, todavía sin PR a `main` (abrirlo es decisión del autor). **Todos los pasos se hacen en esa rama, en el repo principal**: nada de ramas ni worktrees por paso. `database.db` está en `003_channel_ai_settings`: el próximo `yarn start` (o cualquier script) le aplica la `004_channel_mod_panel` de B9, con su backup `pre-migration` (se ensayó sobre una copia). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B8/B9**: en el `.env`, borrar `LOGIN_PORT` (y `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT` si siguen), vaciar `BOT_EVENTS_URL` y, o bien vaciar `LOGIN_REDIRECT_URI` y registrar `http://localhost:6789/auth/twitch/callback` en la app de Twitch, o bien hacer que la página de `LOGIN_REDIRECT_URI` reenvíe `code` **y `state`** a ese callback (lo usan también los logins del panel). **Paso siguiente: C1** (base del front), en la misma rama.
+> **Estado (06/12/2026)**: los Planes A y B están en `main` (el B entró con el PR #4). **El Plan C se hace en la rama `feat/panel-ui`**, en el repo principal (nada de worktrees), con su propio roadmap: [ROADMAP-C.md](ROADMAP-C.md). `database.db` está en `003_channel_ai_settings`: el próximo `yarn start` (o cualquier script) le aplica la `004_channel_mod_panel` de B9, con su backup `pre-migration` (se ensayó sobre una copia). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B8/B9**: en el `.env`, borrar `LOGIN_PORT` (y `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT` si siguen), vaciar `BOT_EVENTS_URL` y, o bien vaciar `LOGIN_REDIRECT_URI` y registrar `http://localhost:6789/auth/twitch/callback` en la app de Twitch, o bien hacer que la página de `LOGIN_REDIRECT_URI` reenvíe `code` **y `state`** a ese callback (lo usan también los logins del panel). **Paso siguiente: C1** (base del front y username propio); C0 ✅ (estilo A, Midnight).
 
 ## Reglas para cada paso
 
@@ -250,9 +250,10 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 
 ## Plan C: UI
 
-`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto.
+`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto. **El detalle (decisiones, pasos y riesgos) está en [ROADMAP-C.md](ROADMAP-C.md)**; acá queda el resumen.
 
-1. **C1. Base**: proyecto, login del panel, layout, estado del bot por canal.
+0. **C0. Estilo visual** ✅: estilo A (Midnight), tokens en ROADMAP-C.
+1. **C1. Base**: username propio (genérico al crear la cuenta, se elige en el panel), proyecto, login del panel, layout, estado del bot por canal.
 2. **C2. Onboarding**: alta del canal y del bot desde la UI (reemplaza a `yarn channel:add` para el usuario final; la CLI queda).
 3. **C3. Contenido**: comandos, eventos, timers, listas y variables, con la validación de templates del core.
 4. **C4. Settings y overlay**: settings del canal (B5), URL del overlay y su regeneración, export/import desde la UI.
