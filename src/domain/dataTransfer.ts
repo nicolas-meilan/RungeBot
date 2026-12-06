@@ -1,7 +1,7 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { ChatCommandDefinition } from '../services/chatCommandExecutor';
-import type { ChannelSettings } from './settings';
+import type { StoredChannelSettings } from './settings';
 
 type DefaultValues = Record<string, string | string[]>;
 
@@ -44,10 +44,10 @@ export type ExportedList = {
 
 /**
  * Everything a broadcaster configured: users, permission roles, tokens, and VIPs are not included.
- * Settings are optional in a file; a forced import without them restores the defaults.
+ * Settings hold only what the channel changed; a forced import restores the defaults of the rest.
  */
 export type ExportedData = {
-  settings?: ChannelSettings;
+  settings?: StoredChannelSettings;
   commands: ExportedCommand[];
   events: ExportedEvent[];
   timers: ExportedTimer[];

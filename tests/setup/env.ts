@@ -9,16 +9,7 @@ export const TEST_ENV = {
   BOT_EVENTS_PORT: '',
   BOT_EVENTS_URL: 'ws://localhost:1234',
   OBS_VIEWS_PORT: '',
-  OBS_VIEWS_WS_URL: 'ws://obs.test',
-  OBS_CLIPS_FONT_NAME: 'Test Font',
-  OBS_OFFLINE_SCENE_NAME: 'Offline',
-  OBS_COUNTDOWN_URL: 'https://countdown.test',
-  OBS_AITUM_OUTPUT_DENY_LIST: 'deny-a,deny-b',
-  VALORANT_RANDOM_PICKER_URL: 'https://valorant.test',
-  AI_URL: 'https://ai.test/',
-  AI_MODEL: 'Test Model',
   AI_TIMEOUT_MS: '1000',
-  AI_MEMORY_MESSAGES: '4',
   AI_LOG_TOKEN_USAGE: 'false',
 } as const;
 

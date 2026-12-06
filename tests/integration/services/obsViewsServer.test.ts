@@ -37,18 +37,16 @@ const start = async () => {
 };
 
 describe('OBS views server', () => {
-  it('serves the overlay of a known token with every placeholder replaced', async () => {
+  it('serves the overlay of a known token with its events URL and password', async () => {
     const url = await start();
     const response = await fetch(`${url}/overlay/${TOKEN}`);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/html');
     const html = await response.text();
-    expect(html).not.toMatch(/__(WEBSOCKET_URL|OBS_VIEWS_WS_URL|OBS_CLIPS_FONT_NAME|OBS_OFFLINE_SCENE_NAME|OBS_COUNTDOWN_URL|VALORANT_RANDOM_PICKER_URL|PASSWORD|AITUM_DENY_LIST)__/);
+    expect(html).not.toMatch(/__(WEBSOCKET_URL|PASSWORD)__/);
     expect(html).toContain(`'ws://localhost:1234/events/${TOKEN}'`);
+    expect(html).toContain(`'overlay-secret'`);
     expect(html).not.toContain('ws.send(');
-    for (const value of ['ws://obs.test', 'Test Font', 'https://countdown.test', 'https://valorant.test', 'overlay-secret', 'deny-a,deny-b']) {
-      expect(html).toContain(value);
-    }
   });
 
   it.each([

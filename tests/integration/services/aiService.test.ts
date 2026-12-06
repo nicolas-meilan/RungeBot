@@ -45,10 +45,18 @@ const answer = (text: string, command: { name: string; value: string } | null = 
 
 let session: import('../../../src/services/aiService/aiService').AiSession;
 
+/** The channel's AI settings, as yarn channel:config would save them. */
+const configureAi = async (settings: Record<string, string> = {}) => {
+  for (const [key, value] of Object.entries({ aiUrl: 'https://ai.test/', aiModel: 'Test Model', aiMemoryMessages: '4', ...settings })) {
+    await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, key, value);
+  }
+};
+
 const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleAiMention(session, chat.client, channel, user, message);
 
 beforeEach(async () => {
   await bootApp();
+  await configureAi();
   aiService = await import('../../../src/services/aiService/aiService');
   chat = createFakeChat();
   channel = createTestChannel();
@@ -69,6 +77,20 @@ describe('mentions', () => {
     expect(aiService.isAiMention('hola botty', channel)).toBe(false);
   });
 
+  it('ignores mentions in a channel without an AI server', async () => {
+    await getBootedServices().channelSettings.resetSetting(OWNER_USER_ID, 'aiUrl');
+    expect(aiService.isAiMention('hola @botty', channel)).toBe(false);
+  });
+
+  it('uses the trigger of the channel instead of the bot mention, as plain text', async () => {
+    await configureAi({ aiTrigger: 'b.t' });
+    expect(aiService.isAiMention('hola @botty', channel)).toBe(false);
+    expect(aiService.isAiMention('B.T hola', channel)).toBe(true);
+    aiServer([answer('ok')]);
+    await mention('b.t hola bxt B.T');
+    expect(completions[0].messages[1].content).toBe('[user: viewer] hola bxt');
+  });
+
   it('answers the user, asking the configured model with the system prompt and the question', async () => {
     aiServer([answer('Hola! Probá !saludo o !help')]);
     await mention('@botty   hola @Botty, qué hacés?');
@@ -83,7 +105,7 @@ describe('mentions', () => {
     expect(messages[0].content).toContain("You are botty, the bot assistant of streamer's Twitch channel.");
     expect(messages[0].content).toContain('- (!saludo): saluda; usage: !saludo [text]; permission: todos');
     expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderador o superior');
-    expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (AI_MODEL display_name match)');
+    expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (aiModel display_name match)');
     expect(logger.info).toHaveBeenCalledWith('AI model context limit discovered: 100000');
   });
 
@@ -137,6 +159,27 @@ describe('model discovery', () => {
     expect(modelRequests).toBe(1);
     expect(completions.map(({ model }) => model)).toEqual(['Other', 'Other']);
     expect(logger.info).toHaveBeenCalledWith('AI model selected: Other (first model fallback)');
+  });
+
+  it('asks for the models again when the channel changes its AI server or model', async () => {
+    aiServer([answer('a'), answer('b'), answer('c')], [{ display_name: 'Other', key: 'other' }, { display_name: 'Test Model', key: 'test-model' }]);
+    await mention('@botty a');
+    await configureAi({ aiModel: 'Other' });
+    await mention('@botty b');
+    expect(modelRequests).toBe(2);
+    expect(completions.map(({ model }) => model)).toEqual(['test-model', 'other']);
+
+    network.use(http.get('https://ai2.test/api/v1/models', () => {
+      modelRequests += 1;
+      return HttpResponse.json({ models: [] });
+    }), http.post('https://ai2.test/v1/chat/completions', async ({ request }) => {
+      completions.push(await request.json() as Completion);
+      return HttpResponse.json({ choices: [{ message: { content: answer('c') } }] });
+    }));
+    await configureAi({ aiUrl: 'https://ai2.test', aiModel: 'Other' });
+    await mention('@botty c');
+    expect(modelRequests).toBe(3);
+    expect(completions[2].model).toBe('Other');
   });
 
   it('falls back to the configured model when the models cannot be listed', async () => {
@@ -206,6 +249,8 @@ describe('provider responses', () => {
   it('logs the token usage when enabled', async () => {
     vi.stubEnv('AI_LOG_TOKEN_USAGE', 'true');
     await bootApp();
+    await configureAi();
+    channel = createTestChannel();
     aiService = await import('../../../src/services/aiService/aiService');
     aiServer([answer('ok')]);
     await mention('@botty hola');

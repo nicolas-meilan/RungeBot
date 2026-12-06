@@ -1,11 +1,12 @@
-import axios from 'axios';
-
+import { ChannelContext } from '../../domain/channel';
+import { isHttpRequestError } from '../../domain/http';
 import logger from '../../utils/logger';
 
 import {
   AI_CONTEXT_LIMIT_MESSAGE,
   STRICT_RESPONSE_FORMAT,
   getAiConfig,
+  getAiSettings,
 } from './aiConfig';
 import { ChatMessage } from './types';
 
@@ -33,6 +34,11 @@ type AiModelsResponse = {
   models?: AiModel[];
 };
 
+/** Largest AI request or response body, in bytes. */
+const AI_MAX_BYTES = 1024 * 1024;
+const AI_RESPONSE_TOKEN_RESERVE = 256;
+const MODEL_METADATA_REFRESH_MS = 15 * 60 * 1000;
+
 export class AiContextLimitError extends Error {
   constructor(
     public readonly estimatedTokens: number,
@@ -43,6 +49,31 @@ export class AiContextLimitError extends Error {
   }
 }
 
+/** The AI server answered with an error status. */
+export class AiHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly data: unknown,
+  ) {
+    super(`AI server answered HTTP ${status}`);
+    this.name = 'AiHttpError';
+  }
+}
+
+/**
+ * What the AI server said about its models: the model to ask and its context limit. It belongs to
+ * one endpoint (URL and configured model); when the channel changes either, it starts over.
+ */
+export interface AiModelCache {
+  endpoint?: string;
+  selectedModelKey?: string;
+  maxContextTokens?: number;
+  fetchedAt: number;
+  pending?: Promise<void>;
+}
+
+export const createAiModelCache = (): AiModelCache => ({ fetchedAt: 0 });
+
 export const estimatePromptTokens = (
   messages: ChatMessage[],
   responseFormat: object = STRICT_RESPONSE_FORMAT,
@@ -51,13 +82,9 @@ export const estimatePromptTokens = (
   return Math.ceil(requestCharacters / 3);
 };
 
-let selectedModelKey: string | undefined;
+const getBaseUrl = (url: string): string => url.replace(/\/$/, '');
 
-const createRequestBody = (messages: ChatMessage[], responseFormat: object) => ({
-  model: selectedModelKey || getAiConfig().model,
-  response_format: responseFormat,
-  messages,
-});
+const isSuccess = (status: number): boolean => status >= 200 && status < 300;
 
 const getValidContextLength = (model?: AiModel): number | undefined => {
   const contextLength = model?.loaded_instances?.[0]?.config?.context_length;
@@ -71,53 +98,61 @@ const normalizeModelName = (value: string): string => value
   .toLowerCase()
   .replace(/\s+/g, '');
 
-const modelMatchesConfiguredName = (model: AiModel): boolean => (
-  !!model.display_name
-  && normalizeModelName(model.display_name) === normalizeModelName(getAiConfig().model)
-);
-
-const AI_RESPONSE_TOKEN_RESERVE = 256;
-const MODEL_METADATA_REFRESH_MS = 15 * 60 * 1000;
-let maxContextTokens: number | undefined;
-let maxContextTokensFetchedAt = 0;
-let maxContextTokensPromise: Promise<number | undefined> | undefined;
-
-const getMaxContextTokens = async (): Promise<number | undefined> => {
-  if (Date.now() - maxContextTokensFetchedAt < MODEL_METADATA_REFRESH_MS) {
-    return maxContextTokens;
-  }
-
-  if (!maxContextTokensPromise) {
-    maxContextTokensPromise = axios.get<AiModelsResponse>(
-      `${getAiConfig().url.replace(/\/$/, '')}/api/v1/models`,
-      { timeout: getAiConfig().timeoutMs },
-    ).then(({ data }) => {
-      const models = data.models || [];
-      const matchedModel = models.find(modelMatchesConfiguredName);
-      const model = matchedModel || models[0];
-      selectedModelKey = model?.key || model?.display_name;
-      const discoveredContextLength = getValidContextLength(model);
-
-      logger.info(
-        `AI model selected: ${selectedModelKey || 'none'} (${matchedModel ? 'AI_MODEL display_name match' : 'first model fallback'})`,
-      );
-
-      if (discoveredContextLength) {
-        logger.info(`AI model context limit discovered: ${discoveredContextLength}`);
-      }
-
-      return discoveredContextLength;
-    }).catch(() => {
-      logger.warn('AI model context limit could not be discovered from /api/v1/models');
-      return undefined;
-    }).finally(() => {
-      maxContextTokensFetchedAt = Date.now();
-      maxContextTokensPromise = undefined;
+const fetchModels = async (channel: ChannelContext, cache: AiModelCache): Promise<void> => {
+  const { aiUrl, aiModel } = getAiSettings(channel);
+  try {
+    const response = await channel.http.request({
+      method: 'GET',
+      url: `${getBaseUrl(aiUrl)}/api/v1/models`,
+      headers: {},
+      timeoutMs: getAiConfig().timeoutMs,
+      maxBytes: AI_MAX_BYTES,
     });
-  }
+    if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);
 
-  maxContextTokens = await maxContextTokensPromise;
-  return maxContextTokens;
+    const models = (response.data as AiModelsResponse | undefined)?.models || [];
+    const matchedModel = models.find((model) => (
+      !!model.display_name && normalizeModelName(model.display_name) === normalizeModelName(aiModel)
+    ));
+    const model = matchedModel || models[0];
+    cache.selectedModelKey = model?.key || model?.display_name;
+    cache.maxContextTokens = getValidContextLength(model);
+
+    logger.info(
+      `AI model selected: ${cache.selectedModelKey || 'none'} (${matchedModel ? 'aiModel display_name match' : 'first model fallback'})`,
+    );
+
+    if (cache.maxContextTokens) {
+      logger.info(`AI model context limit discovered: ${cache.maxContextTokens}`);
+    }
+  } catch {
+    logger.warn('AI model context limit could not be discovered from /api/v1/models');
+    cache.maxContextTokens = undefined;
+  }
+};
+
+/** Asks the server for its models at most every 15 minutes per endpoint; one request at a time. */
+const refreshModels = async (channel: ChannelContext, cache: AiModelCache): Promise<void> => {
+  const { aiUrl, aiModel } = getAiSettings(channel);
+  const endpoint = `${aiUrl}\n${aiModel}`;
+  if (cache.endpoint !== endpoint) {
+    cache.endpoint = endpoint;
+    cache.selectedModelKey = undefined;
+    cache.maxContextTokens = undefined;
+    cache.fetchedAt = 0;
+    cache.pending = undefined;
+  }
+  if (Date.now() - cache.fetchedAt < MODEL_METADATA_REFRESH_MS) return;
+
+  if (!cache.pending) {
+    const pending: Promise<void> = fetchModels(channel, cache).finally(() => {
+      if (cache.pending !== pending) return;
+      cache.fetchedAt = Date.now();
+      cache.pending = undefined;
+    });
+    cache.pending = pending;
+  }
+  await cache.pending;
 };
 
 const logTokenUsage = (messages: ChatMessage[], response: ChatCompletionResponse): void => {
@@ -139,11 +174,18 @@ const getCompletionContent = (messages: ChatMessage[], response: ChatCompletionR
   return response.choices?.[0]?.message?.content?.trim();
 };
 
+/**
+ * Asks the channel's AI server (its aiUrl, through channel.http). Rejects with AiContextLimitError
+ * before the request when it would not fit, AiHttpError on an error status, or HttpRequestError.
+ */
 export const requestAiCompletion = async (
+  channel: ChannelContext,
+  cache: AiModelCache,
   messages: ChatMessage[],
 ): Promise<string | undefined> => {
   const estimatedPromptTokens = estimatePromptTokens(messages, STRICT_RESPONSE_FORMAT);
-  const maxContextTokens = await getMaxContextTokens();
+  await refreshModels(channel, cache);
+  const { maxContextTokens } = cache;
   const estimatedRequestTokens = estimatedPromptTokens + AI_RESPONSE_TOKEN_RESERVE;
 
   if (maxContextTokens && estimatedRequestTokens > maxContextTokens) {
@@ -153,48 +195,53 @@ export const requestAiCompletion = async (
     throw new AiContextLimitError(estimatedRequestTokens, maxContextTokens);
   }
 
-  const url = `${getAiConfig().url.replace(/\/$/, '')}/v1/chat/completions`;
+  const { aiUrl, aiModel } = getAiSettings(channel);
+  const post = (responseFormat: object) => channel.http.request({
+    method: 'POST',
+    url: `${getBaseUrl(aiUrl)}/v1/chat/completions`,
+    headers: {},
+    body: {
+      model: cache.selectedModelKey || aiModel,
+      response_format: responseFormat,
+      messages,
+    },
+    timeoutMs: getAiConfig().timeoutMs,
+    maxBytes: AI_MAX_BYTES,
+  });
 
-  try {
-    const response = await axios.post<ChatCompletionResponse>(
-      url,
-      createRequestBody(messages, STRICT_RESPONSE_FORMAT),
-      { timeout: getAiConfig().timeoutMs },
-    );
-
-    return getCompletionContent(messages, response.data);
-  } catch (error) {
-    if (!axios.isAxiosError(error) || ![400, 422].includes(error.response?.status || 0)) {
-      throw error;
-    }
-
+  let response = await post(STRICT_RESPONSE_FORMAT);
+  if (response.status === 400 || response.status === 422) {
     logger.warn('AI JSON Schema unavailable; retrying with text format');
-    const response = await axios.post<ChatCompletionResponse>(
-      url,
-      createRequestBody(messages, { type: 'text' }),
-      { timeout: getAiConfig().timeoutMs },
-    );
-
-    return getCompletionContent(messages, response.data);
+    response = await post({ type: 'text' });
   }
+  if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);
+
+  return getCompletionContent(messages, (response.data || {}) as ChatCompletionResponse);
+};
+
+const logHttpError = (status: number, data: unknown): void => {
+  const responseData = typeof data === 'string' ? data : JSON.stringify(data);
+  logger.error(`AI error: HTTP ${status}${responseData ? ` - ${responseData}` : ''}`);
 };
 
 export const logAiRequestError = (error: unknown): void => {
-  if (!axios.isAxiosError(error)) {
+  if (error instanceof AiHttpError) {
+    logHttpError(error.status, error.data);
+    return;
+  }
+
+  if (!isHttpRequestError(error)) {
     logger.error('AI error: unknown failure');
     return;
   }
 
-  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+  if (error.timedOut) {
     logger.error(`AI error: timeout after ${getAiConfig().timeoutMs}ms`);
     return;
   }
 
-  if (error.response?.status) {
-    const responseData = typeof error.response.data === 'string'
-      ? error.response.data
-      : JSON.stringify(error.response.data);
-    logger.error(`AI error: HTTP ${error.response.status}${responseData ? ` - ${responseData}` : ''}`);
+  if (error.response) {
+    logHttpError(error.response.status, error.response.data);
     return;
   }
 

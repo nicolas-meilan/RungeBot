@@ -67,6 +67,10 @@ export interface ChatChannelSettingsTable {
   bot_id: number | null;
   overlay_token: string;
   allow_mod_admin_commands: number | null;
+  ai_url: string | null;
+  ai_model: string | null;
+  ai_memory_messages: number | null;
+  ai_trigger: string | null;
 }
 
 export interface UserVariableTable {

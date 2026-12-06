@@ -110,13 +110,13 @@ describe('channel settings', () => {
 
   it('defaults to admin commands for the broadcaster only', async () => {
     const settings = getBootedRepos().channelSettings;
-    expect(settings.getChannelSettings(OWNER_USER_ID)).toEqual({ allowModAdminCommands: false });
+    expect(settings.getChannelSettings(OWNER_USER_ID)).toEqual(DEFAULT_CHANNEL_SETTINGS);
     expect(settings.getBuiltinCommandRequiredRole(OWNER_USER_ID, '!addcommand')).toBe(UserRole.BROADCASTER);
   });
 
   it('lets moderators use admin commands when allowed, except the setting command itself', async () => {
     const settings = getBootedRepos().channelSettings;
-    await settings.setAllowModAdminCommands(OWNER_USER_ID, true);
+    await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: true });
 
     expect(settings.getChannelSettings(OWNER_USER_ID).allowModAdminCommands).toBe(true);
     expect(settings.getBuiltinCommandRequiredRole(OWNER_USER_ID, '!addcommand')).toBe(UserRole.MOD);
@@ -128,9 +128,9 @@ describe('channel settings', () => {
 
   it('persists the setting and reloads it into memory', async () => {
     const settings = getBootedRepos().channelSettings;
-    await settings.setAllowModAdminCommands(OWNER_USER_ID, true);
-    await settings.setAllowModAdminCommands(OWNER_USER_ID, false);
-    await settings.setAllowModAdminCommands(OWNER_USER_ID, true);
+    await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: true });
+    await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: false });
+    await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: true });
     expect(await query('SELECT user_id, allow_mod_admin_commands FROM chat_channel_settings')).toEqual([
       { user_id: 1, allow_mod_admin_commands: 1 },
     ]);
@@ -147,10 +147,26 @@ describe('channel settings', () => {
     expect(settings.getChannelSettings(OWNER_USER_ID)).toEqual(DEFAULT_CHANNEL_SETTINGS);
   });
 
+  it('saves only the given settings, goes back to the default with null, and reloads them', async () => {
+    const settings = getBootedRepos().channelSettings;
+    await settings.saveChannelSettings(OWNER_USER_ID, { aiUrl: 'https://ai.test', aiMemoryMessages: 5 });
+    await settings.saveChannelSettings(OWNER_USER_ID, { aiModel: 'Modelo', aiMemoryMessages: null });
+    expect(settings.getStoredChannelSettings(OWNER_USER_ID)).toEqual({ aiUrl: 'https://ai.test', aiModel: 'Modelo' });
+    expect(settings.getChannelSettings(OWNER_USER_ID)).toEqual({ ...DEFAULT_CHANNEL_SETTINGS, aiUrl: 'https://ai.test', aiModel: 'Modelo' });
+    expect(await query('SELECT ai_url, ai_model, ai_memory_messages, ai_trigger FROM chat_channel_settings')).toEqual([
+      { ai_url: 'https://ai.test', ai_model: 'Modelo', ai_memory_messages: null, ai_trigger: null },
+    ]);
+
+    await execute("UPDATE chat_channel_settings SET ai_trigger = '@ia'");
+    await settings.refreshChannelSettings();
+    expect(settings.getStoredChannelSettings(OWNER_USER_ID)).toEqual({ aiUrl: 'https://ai.test', aiModel: 'Modelo', aiTrigger: '@ia' });
+    await expect(execute('UPDATE chat_channel_settings SET ai_memory_messages = 51')).rejects.toThrow(/CHECK/);
+  });
+
   it('keeps the channel bot and overlay token when the setting changes', async () => {
     const settings = getBootedRepos().channelSettings;
     const before = await query('SELECT bot_id, overlay_token FROM chat_channel_settings');
-    await settings.setAllowModAdminCommands(OWNER_USER_ID, true);
+    await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: true });
     expect(await query('SELECT bot_id, overlay_token FROM chat_channel_settings')).toEqual(before);
   });
 });

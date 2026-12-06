@@ -22,6 +22,8 @@ export class HttpRequestError extends Error {
     message: string,
     /** The response, when the failure came after one arrived. */
     public readonly response?: HttpResponse,
+    /** No response arrived within the request's timeoutMs. */
+    public readonly timedOut = false,
   ) {
     super(message);
     this.name = 'HttpRequestError';

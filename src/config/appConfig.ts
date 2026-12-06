@@ -5,7 +5,6 @@ import { PACKAGE_ROOT } from './packageRoot';
 
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
-const DEFAULT_AI_MEMORY_MESSAGES = 10;
 
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
 const blankToUndefined = (value: unknown) => (
@@ -38,23 +37,14 @@ const envSchema = z.object({
   BOT_EVENTS_PORT: optionalPort,
   BOT_EVENTS_URL: optionalText,
   OBS_VIEWS_PORT: optionalPort,
-  OBS_VIEWS_WS_URL: optionalText,
-  OBS_CLIPS_FONT_NAME: optionalText,
-  OBS_OFFLINE_SCENE_NAME: optionalText,
-  OBS_COUNTDOWN_URL: optionalText,
-  OBS_AITUM_OUTPUT_DENY_LIST: optionalText,
-  VALORANT_RANDOM_PICKER_URL: optionalText,
-  AI_URL: optionalText,
-  AI_MODEL: optionalText,
   AI_TIMEOUT_MS: positiveInteger(DEFAULT_AI_TIMEOUT_MS),
-  AI_MEMORY_MESSAGES: positiveInteger(DEFAULT_AI_MEMORY_MESSAGES),
   AI_LOG_TOKEN_USAGE: z.preprocess(
     blankToUndefined,
     z.stringbool({ error: 'must be true or false' }).default(false),
   ),
 });
 
-/** Deploy configuration, read from the environment (and .env) once. Channel settings will move to the database. */
+/** Deploy configuration, read from the environment (and .env) once. Channel settings live in the database. */
 export type AppConfig = {
   /** "local" (or empty) opens the browser for Twitch logins; any other value prints the URL. */
   environment: string;
@@ -73,18 +63,10 @@ export type AppConfig = {
     botEventsPort?: number;
     botEventsUrl: string;
     viewsPort?: number;
-    viewsWsUrl: string;
-    clipsFontName: string;
-    offlineSceneName: string;
-    countdownUrl: string;
-    aitumOutputDenyList: string;
-    valorantRandomPickerUrl: string;
   };
+  /** Applies to every channel; each channel sets its own AI endpoint, model, memory, and trigger. */
   ai: {
-    url: string;
-    model: string;
     timeoutMs: number;
-    memoryMessages: number;
     logTokenUsage: boolean;
   };
 };
@@ -120,18 +102,9 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
       botEventsPort: values.BOT_EVENTS_PORT,
       botEventsUrl: values.BOT_EVENTS_URL,
       viewsPort: values.OBS_VIEWS_PORT,
-      viewsWsUrl: values.OBS_VIEWS_WS_URL,
-      clipsFontName: values.OBS_CLIPS_FONT_NAME,
-      offlineSceneName: values.OBS_OFFLINE_SCENE_NAME,
-      countdownUrl: values.OBS_COUNTDOWN_URL,
-      aitumOutputDenyList: values.OBS_AITUM_OUTPUT_DENY_LIST,
-      valorantRandomPickerUrl: values.VALORANT_RANDOM_PICKER_URL,
     },
     ai: {
-      url: values.AI_URL,
-      model: values.AI_MODEL,
       timeoutMs: values.AI_TIMEOUT_MS,
-      memoryMessages: values.AI_MEMORY_MESSAGES,
       logTokenUsage: values.AI_LOG_TOKEN_USAGE,
     },
   };

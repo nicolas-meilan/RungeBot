@@ -9,9 +9,12 @@ import {
   AI_MAX_QUEUE_SIZE,
   getAiMention,
   AI_NO_RESPONSE_MESSAGE,
+  isAiEnabled,
 } from './aiConfig';
 import {
   AiContextLimitError,
+  AiModelCache,
+  createAiModelCache,
   logAiRequestError,
   requestAiCompletion,
 } from './aiClient';
@@ -40,15 +43,20 @@ export {
   sayAi,
 } from './chatResponder';
 
-/** The AI state of one channel: its request queue and its conversation memory. Each channel runtime owns one. */
+/**
+ * The AI state of one channel: its request queue, its conversation memory, and what its AI server
+ * said about its models. Each channel runtime owns one.
+ */
 export interface AiSession {
   queue: ChannelQueue;
   memory: ConversationMemory;
+  models: AiModelCache;
 }
 
 export const createAiSession = (): AiSession => ({
   queue: new ChannelQueue(AI_MAX_QUEUE_SIZE),
   memory: { messages: [] },
+  models: createAiModelCache(),
 });
 
 const askAiInternal = async (
@@ -61,7 +69,7 @@ const askAiInternal = async (
   if (!question) return;
 
   try {
-    const content = await requestAiCompletion(buildConversation(session.memory, channel, username, question));
+    const content = await requestAiCompletion(channel, session.models, buildConversation(session.memory, channel, username, question));
     if (!content) return;
 
     const parsed = parseAiRawResult(content);
@@ -104,8 +112,9 @@ export const askAiQueued = async (
   return queued.value;
 };
 
+/** Whether a chat message goes to the AI: the channel set an AI server and the message has its trigger. */
 export const isAiMention = (message: string, channel: ChannelContext): boolean => (
-  message.toLowerCase().includes(getAiMention(channel).toLowerCase())
+  isAiEnabled(channel) && message.toLowerCase().includes(getAiMention(channel).toLowerCase())
 );
 
 export const handleAiMention = async (

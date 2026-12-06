@@ -21,6 +21,7 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 4. [Running the bot](#running-the-bot)
    - [First start and Twitch login](#first-start-and-twitch-login)
    - [Available scripts](#available-scripts)
+   - [Channel settings](#channel-settings)
 5. [Core concepts](#core-concepts)
    - [Permissions and roles](#permissions-and-roles)
    - [Kinds of commands](#kinds-of-commands)
@@ -120,12 +121,11 @@ The broadcaster is **not** configured here: a channel is added from the command 
 
 #### AI assistant
 
+These apply to every channel. The AI server, model, memory, and trigger of each channel are [channel settings](#channel-settings).
+
 | Variable | Description |
 | --- | --- |
-| `AI_URL` | Base URL of the OpenAI-compatible server, e.g. `http://localhost:1234`. The bot calls `/v1/chat/completions` and `/v1/models`. |
-| `AI_MODEL` | Model name sent in each request, e.g. `qwen3-8b`. When empty, the first model the server lists is used. |
 | `AI_TIMEOUT_MS` | Maximum time to wait for an answer, in milliseconds, e.g. `90000`. Default: `30000`. |
-| `AI_MEMORY_MESSAGES` | Number of previous messages kept as conversation history per channel, e.g. `20`. Default: `10`. |
 | `AI_LOG_TOKEN_USAGE` | `true` to log the tokens used by each request. Default: `false`. |
 
 #### Bot events and OBS overlay
@@ -136,12 +136,8 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `BOT_EVENTS_URL` | Base URL the overlay uses to reach that WebSocket server, e.g. `ws://localhost:<BOT_EVENTS_PORT>`. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. |
 | `BOT_EVENTS_PASSWORD` | Password of obs-websocket: the overlay uses it to connect to OBS, so set the same password in OBS. |
 | `OBS_VIEWS_PORT` | Port of the HTTP server that serves each channel's overlay page (see [OBS integration](#obs-integration)). |
-| `OBS_VIEWS_WS_URL` | obs-websocket URL, e.g. `ws://localhost:4455`. |
-| `OBS_CLIPS_FONT_NAME` | Font used to show clip information on screen. |
-| `OBS_OFFLINE_SCENE_NAME` | Scene where the start-of-stream countdown is shown (created if it does not exist). |
-| `OBS_COUNTDOWN_URL` | URL of the countdown page shown by `!online`. |
-| `OBS_AITUM_OUTPUT_DENY_LIST` | Comma-separated names of Aitum Stream Suite outputs that must **not** be started automatically. |
-| `VALORANT_RANDOM_PICKER_URL` | Page shown in OBS by `!agenterandom`. |
+
+The obs-websocket URL, scene and font names, and the pages the overlay opens are constants at the top of [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html).
 
 API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
@@ -176,6 +172,7 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | `yarn start` | Build and start every ready channel. |
 | `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. |
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
+| `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
 | `yarn build` | Compile `src/` into `dist/`. Run the output with `node dist/start.js`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
@@ -191,6 +188,26 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | `yarn typecheck` | Type-check the source and the tests. |
 | `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:watch`, and `yarn test:coverage`. |
 | `yarn verify` | Run lint, build, typecheck, and tests. |
+
+### Channel settings
+
+Each channel has its own settings, stored in the database. They start at their default and travel in [exports](#export-and-import).
+
+```sh
+yarn channel:config <broadcaster>                     # list every setting and its value
+yarn channel:config <broadcaster> <setting> <value>   # change one
+yarn channel:config <broadcaster> <setting> --reset   # put it back to its default
+```
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `allowModAdminCommands` | `false` | `true` lets moderators use the admin commands. Also changed from the chat with `!allowmodsadmincommands`. |
+| `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), e.g. `http://localhost:1234`. |
+| `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
+| `aiMemoryMessages` | `10` | Messages of the conversation the AI remembers (1 to 50). |
+| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with `!`. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
+
+A running bot applies the changes after a restart.
 
 ## Core concepts
 
@@ -656,10 +673,17 @@ A common pattern is a timer that picks a random message from a list:
 
 ## AI assistant
 
-When a chat message mentions the bot (`@<bot username>`), it is sent to the AI server configured with `AI_URL` and `AI_MODEL`:
+When a chat message mentions the bot (`@<bot username>`, or the channel's `aiTrigger`), it is sent to the channel's AI server (`aiUrl`, an OpenAI-compatible server such as LM Studio). Without `aiUrl` the AI is off in that channel and mentions are ordinary messages.
 
 ```text
 @your_bot what rank is the streamer?
+```
+
+Configure it per channel with [`yarn channel:config`](#channel-settings):
+
+```sh
+yarn channel:config my_channel aiUrl http://localhost:1234
+yarn channel:config my_channel aiModel qwen3-8b
 ```
 
 The model receives the visible commands and their descriptions, and decides whether to:
@@ -671,9 +695,9 @@ Good command descriptions make the AI choose better. Subcommands are never offer
 
 Details:
 
-- The conversation history is kept in memory, per channel, up to `AI_MEMORY_MESSAGES` messages.
+- The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
-- The bot reads the model's `context_length` from `/v1/models` (refreshed every 15 minutes). If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
+- The bot asks `/api/v1/models` for the model whose name matches `aiModel` (or the first one) and its `context_length`, again every 15 minutes or when `aiUrl` or `aiModel` change. If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
 - Fixed AI messages are defined in [`src/services/aiService/aiConfig.ts`](src/services/aiService/aiConfig.ts).
 
 ## OBS integration
@@ -713,7 +737,7 @@ yarn import <username> <file.json>           # add what is missing
 yarn import:force <username> <file.json>     # replace everything
 ```
 
-- **`import`** keeps existing data: settings, commands whose aliases already exist, events, timers, and lists stay as they are. It only adds what is missing, including missing defaults of existing commands and list items with new keys.
+- **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, events, timers, and lists stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, and list items with new keys.
 - **`import:force`** deletes the channel's settings, commands, defaults, events, timers, and lists (including their items) and loads the file, so the database ends equal to the file. User variables are kept.
 - The file is validated before anything is written, and the import runs in one transaction: an invalid file changes nothing.
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
@@ -725,7 +749,7 @@ File format (every section and field marked optional can be left out):
 
 ```json
 {
-  "settings": { "allowModAdminCommands": false },
+  "settings": { "allowModAdminCommands": false, "aiUrl": "http://localhost:1234" },
   "commands": [
     {
       "aliases": ["!hello", "!hi"],
@@ -766,6 +790,7 @@ File format (every section and field marked optional can be left out):
 
 | Field | Notes |
 | --- | --- |
+| `settings` | Optional. The [channel settings](#channel-settings) the channel changed; the ones left out use their default. |
 | `definition.response` | The only required part of a definition. |
 | `definition.request` | Makes it an endpoint command; it runs before `response` is rendered. |
 | `requiredRole` | Optional, default `basic`. |
@@ -865,6 +890,10 @@ erDiagram
         int bot_id FK "nullable"
         string overlay_token UK
         boolean allow_mod_admin_commands "nullable"
+        string ai_url "nullable"
+        string ai_model "nullable"
+        int ai_memory_messages "nullable"
+        string ai_trigger "nullable"
     }
     user_variable {
         int user_id PK, FK
@@ -906,7 +935,7 @@ erDiagram
 - `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
 - Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
-- `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in), and `overlay_token` is a random secret for the channel's overlay. The other columns are the settings changed from the chat, such as `!allowmodsadmincommands`; they are empty until changed, and empty means the default.
+- `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in), and `overlay_token` is a random secret for the channel's overlay. The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
@@ -945,7 +974,7 @@ src/
     twitch/                     Twitch auth, chat connection, EventSub, stream status
     obsViewsServer.ts           Serves the overlay page of each channel
     botEvents.ts                WebSocket that sends each channel's events to its overlays
-  scripts/                      CLI scripts (channel:add, overlay:url, export, import, variables, chat-text, deleteUserTokens)
+  scripts/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, variables, chat-text, deleteUserTokens)
   utils/                        Logger, encryption, chat text, usernames, system helpers
 tests/
   unit/                         Unit tests

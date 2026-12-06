@@ -141,6 +141,8 @@ describe('migrateDatabase', () => {
   });
 });
 
+const UP_TO_002 = { ...ONLY_INITIAL, '002_portable_schema': MIGRATIONS['002_portable_schema'] };
+
 describe('002_portable_schema', () => {
   const TABLES = [
     'user', 'bot', 'oauth_tokens', 'chat_channel_settings', 'chat_permission_role', 'chat_permission_role_alias',
@@ -181,12 +183,12 @@ describe('002_portable_schema', () => {
   it('keeps every row and ID, and leaves the schema of a new database', async () => {
     const db = await openLegacyDatabaseWithData();
     const before = await contents(db);
-    const result = await migrateDatabase(db, { backupDir });
+    const result = await migrateDatabase(db, { backupDir, migrations: UP_TO_002 });
     expect(result.applied).toEqual(['002_portable_schema']);
     expect(await contents(db)).toEqual(before);
 
     const fresh = await open();
-    await migrateDatabase(fresh, { backupDir });
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_002 });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
     expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
@@ -214,5 +216,29 @@ describe('002_portable_schema', () => {
     const backups = [(await migrateDatabase(first, { backupDir })).backup, (await migrateDatabase(second, { backupDir })).backup];
     expect(new Set(backups).size).toBe(2);
     expect(fs.readdirSync(backupDir)).toHaveLength(2);
+  });
+});
+
+describe('003_channel_ai_settings', () => {
+  it('adds the AI settings of each channel as defaults, keeping the rows, and leaves the schema of a new database', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_002 });
+    for (const statement of [
+      `INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`,
+      'INSERT INTO bot (id, user_id) VALUES (3, 9)',
+      `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, allow_mod_admin_commands) VALUES (5, 3, 'token', 1)`,
+    ]) await sql.raw(statement).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['003_channel_ai_settings'] });
+    expect(await rows(db, 'SELECT * FROM chat_channel_settings')).toEqual([{
+      user_id: 5, bot_id: 3, overlay_token: 'token', allow_mod_admin_commands: 1,
+      ai_url: null, ai_model: null, ai_memory_messages: null, ai_trigger: null,
+    }]);
+    await expect(sql`UPDATE chat_channel_settings SET ai_memory_messages = 0`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
   });
 });

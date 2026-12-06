@@ -32,6 +32,7 @@ const SCRIPTS = {
   backupDatabase: () => import('../../../src/scripts/backupDatabase'),
   addChannel: () => import('../../../src/scripts/addChannel'),
   overlayUrl: () => import('../../../src/scripts/overlayUrl'),
+  channelConfig: () => import('../../../src/scripts/channelConfig'),
 };
 
 const runScript = async (name: keyof typeof SCRIPTS, args: string[]) => {
@@ -112,6 +113,7 @@ describe('export and import scripts', () => {
     await getBootedServices().events.addEvent(OWNER_USER_ID, 'eventsub', 'onsub', 'Gracias!');
     await getBootedServices().timers.addTimer(OWNER_USER_ID, 'redes', 15, 'Seguime');
     await getBootedServices().lists.saveList(OWNER_USER_ID, 'cola', { initialItem: { key: 'a', value: 'A' } });
+    await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'aiModel', 'Modelo');
   };
 
   it('exports a user to the given file, relative to where yarn was run', async () => {
@@ -311,6 +313,54 @@ describe('channel:add script', () => {
       errors: ["Adding the channel failed: Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster's own account. Usernames may include an optional leading @."],
     });
     expect(auth.ensureBroadcasterLogin).not.toHaveBeenCalled();
+  });
+});
+
+describe('channel:config script', () => {
+  it('lists, changes, and resets the settings of a channel', async () => {
+    await expect(runScript('channelConfig', ['@Streamer'])).resolves.toMatchObject({
+      exitCode: undefined,
+      closed: true,
+      output: [
+        'allowModAdminCommands = false (default)',
+        'aiUrl = (empty) (default)',
+        'aiModel = (empty) (default)',
+        'aiMemoryMessages = 10 (default)',
+        'aiTrigger = (empty) (default)',
+      ],
+    });
+
+    log.mockClear();
+    await expect(runScript('channelConfig', ['streamer', 'aiModel', 'Qwen', '3'])).resolves.toMatchObject({
+      output: ['aiModel of streamer set to Qwen 3. Restart the bot to apply it.'],
+    });
+    await runScript('channelConfig', ['streamer', 'aiUrl', 'http://localhost:1234']);
+    expect(await query('SELECT ai_url, ai_model FROM chat_channel_settings')).toEqual([{ ai_url: 'http://localhost:1234', ai_model: 'Qwen 3' }]);
+
+    log.mockClear();
+    await expect(runScript('channelConfig', ['streamer', 'aiurl', '--reset'])).resolves.toMatchObject({
+      output: ['aiUrl of streamer is back to its default. Restart the bot to apply it.'],
+    });
+    log.mockClear();
+    const { output } = await runScript('channelConfig', ['streamer']);
+    expect(output).toContain('aiModel = Qwen 3');
+    expect(output).toContain('aiUrl = (empty) (default)');
+  });
+
+  it('reports invalid values and accounts without a channel, and still closes the database', async () => {
+    await expect(runScript('channelConfig', ['streamer', 'aiMemoryMessages', '100'])).resolves.toMatchObject({
+      exitCode: 1, closed: true, errors: ['aiMemoryMessages must be a whole number between 1 and 50.'],
+    });
+    errorLog.mockClear();
+    await expect(runScript('channelConfig', ['nadie'])).resolves.toMatchObject({
+      exitCode: 1, closed: true, errors: ['nadie has no channel: add it with yarn channel:add.'],
+    });
+  });
+
+  it.each([[[]], [['streamer', 'aiUrl']]])('requires a broadcaster, and a value after the setting: %j', async (args) => {
+    const result = await runScript('channelConfig', args);
+    expect(result).toMatchObject({ exitCode: 1, closed: false });
+    expect(result.errors[0]).toMatch(/^Usage:/);
   });
 });
 

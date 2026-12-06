@@ -6,7 +6,7 @@ import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
 import type { ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
 import type { BuiltinCommandPermission } from './permissions';
-import type { ChannelSettings } from './settings';
+import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
 
 /*
@@ -54,11 +54,15 @@ export interface CommandPermissionRepository {
   areCommandRolesCompatible: (parentRole: UserRole, referencedRole: UserRole) => boolean;
 }
 
-/** Per-channel options changed from the chat, kept in memory so permission checks stay synchronous. */
+/** Per-channel options, kept in memory so permission checks and the AI stay synchronous. */
 export interface ChannelSettingsRepository {
   refreshChannelSettings: () => Promise<void>;
+  /** Every setting: the stored ones, and the defaults for the rest. */
   getChannelSettings: (channelId: number) => ChannelSettings;
-  setAllowModAdminCommands: (channelId: number, allow: boolean) => Promise<void>;
+  /** Only the settings the channel changed. */
+  getStoredChannelSettings: (channelId: number) => StoredChannelSettings;
+  /** Saves the given settings (null: back to the default) and leaves the rest as they are. */
+  saveChannelSettings: (channelId: number, changes: ChannelSettingsChanges) => Promise<void>;
   getBuiltinCommandRequiredRole: (channelId: number, command: string) => UserRole | undefined;
 }
 

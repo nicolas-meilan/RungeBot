@@ -38,18 +38,9 @@ describe('parseAppConfig', () => {
         botEventsPort: undefined,
         botEventsUrl: 'ws://localhost:1234',
         viewsPort: undefined,
-        viewsWsUrl: 'ws://obs.test',
-        clipsFontName: 'Test Font',
-        offlineSceneName: 'Offline',
-        countdownUrl: 'https://countdown.test',
-        aitumOutputDenyList: 'deny-a,deny-b',
-        valorantRandomPickerUrl: 'https://valorant.test',
       },
       ai: {
-        url: 'https://ai.test/',
-        model: 'Test Model',
         timeoutMs: 1000,
-        memoryMessages: 4,
         logTokenUsage: false,
       },
     });
@@ -61,7 +52,7 @@ describe('parseAppConfig', () => {
     expect(config.dataDir).toBe('');
     expect(config.overlay.botEventsPort).toBeUndefined();
     expect(config.overlay.botEventsPassword).toBe('');
-    expect(config.ai).toEqual({ url: '', model: '', timeoutMs: 30_000, memoryMessages: 10, logTokenUsage: false });
+    expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
   });
 
   it('converts ports, numbers, and booleans', () => {
@@ -92,7 +83,6 @@ describe('parseAppConfig', () => {
     [{ LOGIN_PORT: '' }, 'LOGIN_PORT is required'],
     [{ LOGIN_PORT: 'abc' }, 'LOGIN_PORT must be a port number'],
     [{ BOT_EVENTS_PORT: '70000' }, 'BOT_EVENTS_PORT'],
-    [{ AI_MEMORY_MESSAGES: '0' }, 'AI_MEMORY_MESSAGES'],
     [{ AI_TIMEOUT_MS: 'soon' }, 'AI_TIMEOUT_MS must be a number'],
     [{ AI_LOG_TOKEN_USAGE: 'maybe' }, 'AI_LOG_TOKEN_USAGE must be true or false'],
   ])('rejects %j', (override, problem) => {

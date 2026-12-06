@@ -6,11 +6,11 @@ import type {
 } from '../domain/dataTransfer';
 import type { CommandPermissionRepository, DataTransfer } from '../domain/ports';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
-import { DEFAULT_CHANNEL_SETTINGS } from '../domain/settings';
 import { createOverlayToken } from './channels';
+import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
-import type { Tables } from './tables';
+import type { ChatChannelSettingsTable, Tables } from './tables';
 
 type DefaultValues = Record<string, string | string[]>;
 
@@ -76,7 +76,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
 
   const exportUserData = async (userId: number): Promise<ExportedData> => {
     const settingsRow = await kysely.selectFrom('chat_channel_settings')
-      .select('allow_mod_admin_commands')
+      .select(Object.values(CHANNEL_SETTING_COLUMNS))
       .where('user_id', '=', userId)
       .executeTakeFirst();
     const eventRows = await kysely.selectFrom('chat_event')
@@ -118,10 +118,9 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         })),
       });
     }
+    const settings = settingsRow ? storedSettingsFromRow(settingsRow) : {};
     return {
-      settings: settingsRow && settingsRow.allow_mod_admin_commands !== null
-        ? { allowModAdminCommands: settingsRow.allow_mod_admin_commands === 1 }
-        : DEFAULT_CHANNEL_SETTINGS,
+      ...(Object.keys(settings).length > 0 ? { settings } : {}),
       commands: await exportCommands(userId),
       events,
       timers,
@@ -132,7 +131,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   // The channel row stays because it holds the bot and the overlay token, which exports do not include.
   // Only its settings go back to unset (NULL).
   const deleteUserData = async (trx: Kysely<Tables>, userId: number): Promise<void> => {
-    await trx.updateTable('chat_channel_settings').set({ allow_mod_admin_commands: null }).where('user_id', '=', userId).execute();
+    await trx.updateTable('chat_channel_settings').set(DEFAULT_SETTING_COLUMNS).where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_command_value')
       .where('id', 'in', trx.selectFrom('chat_command_alias').select('chat_command_value_id').where('user_id', '=', userId))
       .execute();
@@ -240,14 +239,23 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     };
     await db.transaction(async (trx) => {
       if (force) await deleteUserData(trx, userId);
-      if (data.settings) {
-        const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_channel_settings')
-          .values({ user_id: userId, allow_mod_admin_commands: Number(data.settings.allowModAdminCommands), overlay_token: createOverlayToken() })
-          .onConflict((conflict) => conflict.column('user_id')
-            .doUpdateSet((eb) => ({ allow_mod_admin_commands: eb.ref('excluded.allow_mod_admin_commands') }))
-            .where('chat_channel_settings.allow_mod_admin_commands', 'is', null))
-          .executeTakeFirstOrThrow();
-        summary.settings[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
+      if (data.settings && Object.keys(data.settings).length > 0) {
+        // Each setting is written only where the channel still uses the default.
+        await trx.insertInto('chat_channel_settings')
+          .values({ user_id: userId, overlay_token: createOverlayToken() })
+          .onConflict((conflict) => conflict.column('user_id').doNothing())
+          .execute();
+        let changed = false;
+        for (const [column, value] of Object.entries(settingsToColumns(data.settings))) {
+          const settingColumn = column as keyof ChatChannelSettingsTable;
+          const { numUpdatedRows } = await trx.updateTable('chat_channel_settings')
+            .set({ [settingColumn]: value })
+            .where('user_id', '=', userId)
+            .where(settingColumn, 'is', null)
+            .executeTakeFirst();
+          if (numUpdatedRows > 0n) changed = true;
+        }
+        summary.settings[changed ? 'added' : 'skipped'] += 1;
       }
       await importCommands(trx, userId, data.commands, summary);
       for (const event of data.events) {

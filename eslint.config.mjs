@@ -39,8 +39,6 @@ export default [
       "src/services/obsViewsServer.ts",
       "src/services/channelContext.ts",
       "src/services/httpClient.ts",
-      // Rewritten in B5, when the AI client becomes a port.
-      "src/services/aiService/aiClient.ts",
     ],
     rules: {
       "no-restricted-imports": ["error", {

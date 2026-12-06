@@ -10,13 +10,14 @@ import type {
 } from '../domain/dataTransfer';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
 import type { CommandPermissionRepository } from '../domain/ports';
-import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '../domain/settings';
+import { isChannelSettingKey, StoredChannelSettings } from '../domain/settings';
 import {
   ChatCommandDefinition,
   getChatCommandPositionalArgumentNames,
   validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
+import { normalizeChannelSetting } from './channelSettings';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -232,15 +233,16 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   };
 };
 
-const parseSettings = (value: unknown): ChannelSettings | undefined => {
+/** Only the settings in the file: the ones it leaves out keep their default. */
+const parseSettings = (value: unknown): StoredChannelSettings | undefined => {
   if (value === undefined) return undefined;
   if (!isRecord(value)) throw new Error('"settings" must be an object.');
-  const unknownSetting = Object.keys(value).find((key) => !(key in DEFAULT_CHANNEL_SETTINGS));
-  if (unknownSetting) throw new Error(`Unknown setting "${unknownSetting}".`);
-  if (value.allowModAdminCommands !== undefined && typeof value.allowModAdminCommands !== 'boolean') {
-    throw new Error('allowModAdminCommands must be a boolean.');
+  const settings: Record<string, unknown> = {};
+  for (const [key, setting] of Object.entries(value)) {
+    if (!isChannelSettingKey(key)) throw new Error(`Unknown setting "${key}".`);
+    settings[key] = normalizeChannelSetting(key, setting);
   }
-  return { ...DEFAULT_CHANNEL_SETTINGS, ...value } as ChannelSettings;
+  return settings as StoredChannelSettings;
 };
 
 /**

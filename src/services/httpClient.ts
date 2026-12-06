@@ -21,7 +21,8 @@ export const createAxiosHttpClient = (): HttpClient => ({
       const response = axios.isAxiosError(error) && error.response
         ? { status: error.response.status, data: error.response.data }
         : undefined;
-      throw new HttpRequestError('Request failed', response);
+      const timedOut = axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT');
+      throw new HttpRequestError(timedOut ? 'Request timed out' : 'Request failed', response, timedOut);
     }
   },
 });

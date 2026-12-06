@@ -43,14 +43,8 @@ const startObsViewsServer = (
           return;
         }
         const finalData = data
-          .replace('__WEBSOCKET_URL__', getOverlayEventsUrl(token))
-          .replace('__OBS_VIEWS_WS_URL__', overlay.viewsWsUrl)
-          .replace('__OBS_CLIPS_FONT_NAME__', overlay.clipsFontName)
-          .replace('__OBS_OFFLINE_SCENE_NAME__', overlay.offlineSceneName)
-          .replace('__OBS_COUNTDOWN_URL__', overlay.countdownUrl)
-          .replace('__VALORANT_RANDOM_PICKER_URL__', overlay.valorantRandomPickerUrl)
-          .replace('__PASSWORD__', overlay.botEventsPassword)
-          .replace('__AITUM_DENY_LIST__', overlay.aitumOutputDenyList);
+          .replace('__WEBSOCKET_URL__', () => getOverlayEventsUrl(token))
+          .replace('__PASSWORD__', () => overlay.botEventsPassword);
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/html');
         res.end(finalData);

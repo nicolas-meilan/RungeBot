@@ -1,6 +1,6 @@
 import {
-  getAiConfig,
   getAiMention,
+  getAiSettings,
   getSystemPrompt,
 } from './aiConfig';
 import { ChannelContext } from '../../domain/channel';
@@ -11,13 +11,15 @@ export interface ConversationMemory {
   messages: MemoryMessage[];
 }
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const createUserMessage = (username: string, question: string): ChatMessage => ({
   role: 'user',
   content: `[user: ${username}] ${question}`,
 });
 
 export const cleanAiMention = (message: string, channel: ChannelContext): string => (
-  message.replace(new RegExp(getAiMention(channel), 'ig'), '').trim()
+  message.replace(new RegExp(escapeRegExp(getAiMention(channel)), 'ig'), '').trim()
 );
 
 export const buildConversation = (
@@ -54,5 +56,5 @@ export const saveConversationResult = (
     { username: channel.bot.twitchUsername, role: 'assistant', content: assistantContent },
   ];
 
-  memory.messages = updatedHistory.slice(-getAiConfig().memoryMessages);
+  memory.messages = updatedHistory.slice(-getAiSettings(channel).aiMemoryMessages);
 };

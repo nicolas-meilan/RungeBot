@@ -75,7 +75,13 @@ describe('parseExportedData', () => {
     [{ commands: {} }, '"commands" must be an array.'],
     [{ settings: [] }, '"settings" must be an object.'],
     [{ settings: { other: true } }, 'Unknown setting "other".'],
-    [{ settings: { allowModAdminCommands: 'yes' } }, 'allowModAdminCommands must be a boolean.'],
+    [{ settings: { allowModAdminCommands: 'yes' } }, 'allowModAdminCommands must be true or false.'],
+    [{ settings: { aiUrl: 'ftp://ai.test' } }, 'aiUrl must be an http or https URL.'],
+    [{ settings: { aiUrl: '' } }, 'aiUrl must have between 1 and 500 characters.'],
+    [{ settings: { aiMemoryMessages: 0 } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
+    [{ settings: { aiMemoryMessages: '4' } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
+    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which starts commands.'],
+    [{ settings: { aiTrigger: 'hey bot' } }, 'aiTrigger cannot contain spaces.'],
     [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
     [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],
     [{ commands: [{ aliases: ['!help'], definition: { response: 'x' } }] }, '!help is a built-in command.'],
@@ -203,13 +209,29 @@ describe('import and export', () => {
     expect(summary.commands).toEqual({ added: 1, skipped: 0 });
     const exported = await transfer.exportUserData(userId);
     expect(exported).toEqual({
-      settings: { allowModAdminCommands: false },
       commands: [{ aliases: ['!solo'], description: '', definition: { response: 'único' } }],
       events: [],
       timers: [],
       lists: [],
     });
     expect(await query('SELECT * FROM chat_command_default_value')).toEqual([]);
+  });
+
+  it('exports only the settings the channel changed, and imports each one only where the channel uses the default', async () => {
+    await getBootedServices().channelSettings.setSetting(userId, 'aiUrl', ' http://localhost:1234/ ');
+    await getBootedServices().channelSettings.setSetting(userId, 'aiMemoryMessages', '6');
+    expect((await transfer.exportUserData(userId)).settings).toEqual({ aiUrl: 'http://localhost:1234/', aiMemoryMessages: 6 });
+
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({
+      settings: { aiUrl: 'https://other.test', aiModel: 'Modelo', aiTrigger: '@ia' },
+    }), false);
+    expect(summary.settings).toEqual({ added: 1, skipped: 0 });
+    expect((await transfer.exportUserData(userId)).settings).toEqual({
+      aiUrl: 'http://localhost:1234/', aiModel: 'Modelo', aiMemoryMessages: 6, aiTrigger: '@ia',
+    });
+
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData({ settings: { aiUrl: 'https://other.test' } }), true);
+    expect((await transfer.exportUserData(userId)).settings).toEqual({ aiUrl: 'https://other.test' });
   });
 
   it('keeps the channel bot and overlay token, with and without force', async () => {
@@ -238,7 +260,6 @@ describe('import and export', () => {
 
   it('exports an account without data', async () => {
     await expect(transfer.exportUserData(userId)).resolves.toEqual({
-      settings: { allowModAdminCommands: false },
       commands: [],
       events: [],
       timers: [],

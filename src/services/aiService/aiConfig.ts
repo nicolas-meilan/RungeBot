@@ -7,11 +7,22 @@ import {
 } from '../../configuration/commandDescriptions';
 import { getAppConfig } from '../../config/appConfig';
 
-/** AI settings from the deploy configuration (AI_URL, AI_MODEL, AI_TIMEOUT_MS, AI_MEMORY_MESSAGES, AI_LOG_TOKEN_USAGE). */
+/** AI options of the deploy, the same for every channel (AI_TIMEOUT_MS, AI_LOG_TOKEN_USAGE). */
 export const getAiConfig = () => getAppConfig().ai;
 
-/** The mention that sends a chat message to the AI: @ plus the username of the channel's bot. */
-export const getAiMention = (channel: ChannelContext): string => `@${channel.bot.twitchUsername}`;
+/** The AI settings of a channel: its endpoint, model, memory, and trigger. */
+export const getAiSettings = (channel: ChannelContext) => {
+  const { aiUrl, aiModel, aiMemoryMessages, aiTrigger } = channel.repos.channelSettings.getChannelSettings(channel.id);
+  return { aiUrl, aiModel, aiMemoryMessages, aiTrigger };
+};
+
+/** Whether the channel set an AI server. Without one, mentions are ordinary chat messages. */
+export const isAiEnabled = (channel: ChannelContext): boolean => getAiSettings(channel).aiUrl !== '';
+
+/** The text that sends a chat message to the AI: the channel's aiTrigger, or @ plus the username of its bot. */
+export const getAiMention = (channel: ChannelContext): string => (
+  getAiSettings(channel).aiTrigger || `@${channel.bot.twitchUsername}`
+);
 
 export const AI_MAX_QUEUE_SIZE = 6;
 

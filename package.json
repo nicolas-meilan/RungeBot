@@ -13,6 +13,7 @@
     "start": "yarn build && node dist/start.js",
     "deleteUserTokens": "yarn build && node dist/scripts/deleteUserTokens.js",
     "channel:add": "yarn build && node dist/scripts/addChannel.js",
+    "channel:config": "yarn build && node dist/scripts/channelConfig.js",
     "overlay:url": "yarn build && node dist/scripts/overlayUrl.js",
     "backup": "yarn build && node dist/scripts/backupDatabase.js",
     "export": "yarn build && node dist/scripts/exportData.js",

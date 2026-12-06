@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1, B2, B3 y B4 están hechos en la rama (último commit `8d7ad0e`) `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `002_portable_schema` (backup previo en `backup/database-20261205-202940.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B5** (config del canal a la base), en la misma rama.
+> **Estado (05/12/2026)**: el Plan A está en `main` (`cef491c`). B1 a B5 están hechos en la rama `chore/structure-upgrade` (todavía sin PR a `main`; se mergea cuando haya más pasos). `database.db` ya está migrada a `003_channel_ai_settings`, con los settings de IA del canal copiados del `.env` (backup previo en `backup/database-20261205-211857.db`). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Paso siguiente: B6** (monorepo), en la misma rama.
 
 ## Reglas para cada paso
 
@@ -17,7 +17,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`chore/structure-upgrade`, 05/12/2026)
 
-Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (832 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`) que corre todos los canales listos. `yarn verify` en verde (870 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -48,27 +48,26 @@ flowchart LR
 | [src/db/](../src/db/) | `Database` (Kysely sobre `better-sqlite3`: `kysely`, `transaction(work)` que retiene la conexión, `close`; tipos de tablas en `tables.ts`), un `createXRepository(db, deps)` por grupo de tablas que implementa su port de `domain/ports.ts`, `createRepositories(db)`, migraciones versionadas (`migrate.ts` + `migrations/`, con backup previo), export/import (`dataTransfer.ts`), tokens y variables cifrados con `ENCRYPTION_KEY`. |
 | [src/config/](../src/config/) | `appConfig.ts`: el `.env` (leído desde la raíz del paquete) validado con Zod (`getAppConfig()`, único lector de `process.env`). `paths.ts`: único lugar que arma rutas (`DATA_DIR` para la base y los backups; assets desde `PACKAGE_ROOT`). |
 | [src/configuration/](../src/configuration/) | Constantes del dominio: built-ins, variables de templates, claves de EventSub, eventos del overlay. |
-| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
+| [src/scripts/](../src/scripts/) | CLI: `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Todos corren desde `dist/`. |
 | [obsViews/](../obsViews/) | `botEventsHandler.html`: el overlay para OBS (se le inyecta la URL del WS y el password de OBS). |
 | [data/](../data/) | `command-permissions.json`: roles y permisos de los built-ins (seed). |
 | [tests/](../tests/) | Vitest con proyectos `unit` e `integration`, base en memoria, MSW para HTTP. |
 
 ### Base de datos
 
-Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por canal: `bot_id`, `overlay_token`, settings `NULL` = default), `chat_permission_role`, `chat_permission_role_alias`, `chat_permission_access`, `chat_builtin_command_permission`, `chat_command_value`, `chat_command_alias`, `chat_command_default_value`, `chat_event`, `chat_timer`, `chat_list`, `chat_list_item` y `user_variable`. Diagrama ER en el [README](../README.md).
+Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por canal: `bot_id`, `overlay_token`, settings `NULL` = default: `allow_mod_admin_commands` y los `ai_*`), `chat_permission_role`, `chat_permission_role_alias`, `chat_permission_access`, `chat_builtin_command_permission`, `chat_command_value`, `chat_command_alias`, `chat_command_default_value`, `chat_event`, `chat_timer`, `chat_list`, `chat_list_item` y `user_variable`. Diagrama ER en el [README](../README.md).
 
 ### Config (`.env`)
 
-- **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`.
-- **Del canal, pero todavía en el env** (pasa a la base en B5): `OBS_*`, `VALORANT_RANDOM_PICKER_URL`, `AI_*`, `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL`.
+- **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `CLIENT_ID`, `CLIENT_SECRET`, `LOGIN_REDIRECT_URI`, `LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`, `ENVIRONMENT`, `AI_TIMEOUT_MS`, `AI_LOG_TOKEN_USAGE`.
+- **Del canal, pero todavía en el env** (se van en D1): `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL`.
+- **Settings del canal** (en la base, con `yarn channel:config`): `allowModAdminCommands`, `aiUrl`, `aiModel`, `aiMemoryMessages`, `aiTrigger`.
+- **Valores fijos del overlay**: la URL de obs-websocket, los nombres de escenas y fuente, la deny list de Aitum y las páginas del countdown y del picker de Valorant están escritos en `obsViews/botEventsHandler.html` (el handler se reestructura en D2/D3).
 
 ### Lo que hoy impide empaquetar o deployar
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| El cliente de IA usa `axios` directo (queda fuera de la regla del core). | `aiService/aiClient.ts` | B5 |
-| Settings del canal en el `.env`. | `appConfig.ts` | B5 |
-| Estado global de la IA (modelo elegido y límite de contexto por `AI_URL`). | `aiService/aiClient.ts` | B5 |
 | Tres puertos (`LOGIN_PORT`, `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT`) y un login que solo se abre desde la CLI. | `auth.ts`, `index.ts` | B7, B8 |
 | `yarn start` falla si no hay canales listos (no hay onboarding). | `botSupervisor.ts` | B8 |
 | El HTML del overlay recibe el password de OBS desde el servidor. | `obsViews/botEventsHandler.html` | D1 |
@@ -193,7 +192,7 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 - `variable:*` → `VariableService`, `overlay:url` → `ChannelService`, `export`/`import` → `ChannelService` (envuelve a `dataTransfer`). `channel:add` y `chat-text` siguen igual (login y transporte).
 - **Cómo quedó**: `variables.ts`, `overlayUrl.ts`, `exportData.ts` e `importData.ts` arman `createServices(repos)` y buscan la cuenta con `channels.findAccount`; ninguno llama a métodos de escritura de los repos.
 
-### B5. Config del canal a la base
+### B5. Config del canal a la base ✅
 
 - `OBS_*`, `VALORANT_RANDOM_PICKER_URL`, `AI_*` y el trigger de la IA pasan a columnas (o una tabla) de settings del canal, con migración. `BOT_EVENTS_PASSWORD` y `BOT_EVENTS_URL` se van en D1 (hasta entonces quedan en el env).
 - Se cargan con `yarn channel:config <broadcaster> <clave> <valor>` y viajan en export/import. Los valores sensibles (claves de IA) se cifran como las variables.
@@ -204,6 +203,7 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
   - Overlay: `obsViewsServer.ts` reemplaza los `__OBS_*__`, `__VALORANT_RANDOM_PICKER_URL__` y `__AITUM_DENY_LIST__` del HTML con `getAppConfig().overlay`, igual para todos los canales; ya resuelve el canal por el token (`getChannelIdByOverlayToken`), así que puede leer los settings de ese canal. `OBS_VIEWS_PORT` y `BOT_EVENTS_PORT` son del deploy y se quedan en el env.
   - IA: `aiClient.ts` lee `getAiConfig()` y usa `axios` directo, con el modelo elegido y el límite de contexto en variables de módulo. Al pasarlo a un port (`channel.http` o uno propio), sacar su excepción de `eslint.config.mjs`. `AI_TIMEOUT_MS` y `AI_LOG_TOKEN_USAGE` pueden quedar como config del deploy; decidirlo al planear.
   - Valores sensibles: cifrar con `utils/encryption.ts`, como `db/userVariables.ts`.
+- **Cómo quedó**: los valores que solo usaba el handler del overlay (`OBS_VIEWS_WS_URL`, `OBS_CLIPS_FONT_NAME`, `OBS_OFFLINE_SCENE_NAME`, `OBS_COUNTDOWN_URL`, `OBS_AITUM_OUTPUT_DENY_LIST`, `VALORANT_RANDOM_PICKER_URL`) no pasaron a la base: quedaron escritos en el HTML, y `obsViewsServer.ts` solo inyecta la URL de eventos y `BOT_EVENTS_PASSWORD`. La migración `003_channel_ai_settings` suma `ai_url`, `ai_model`, `ai_memory_messages` (`CHECK` 1 a 50) y `ai_trigger` a `chat_channel_settings`. `ChannelSettings` (`domain/settings.ts`) tiene `CHANNEL_SETTING_KEYS`; el repo pasó a `saveChannelSettings(channelId, cambios)` (`null` = default) y `getStoredChannelSettings` (solo lo seteado), con `CHANNEL_SETTING_COLUMNS` como mapa a columnas. `ChannelSettingsService` suma `setSetting`/`resetSetting` y `normalizeChannelSetting`, que también valida el export. El export lleva solo los settings seteados (antes mandaba `allowModAdminCommands: false` aunque fuera default) y el import sin `--force` completa columna por columna las que están en `NULL`. La IA: `aiClient.ts` usa `channel.http` (salió su excepción de ESLint); `HttpRequestError` suma `timedOut`; el modelo elegido y el límite de contexto viven en `AiSession.models` y se invalidan si cambian `aiUrl` o `aiModel`; sin `aiUrl` la IA está apagada; el trigger se escapa en el regex. `AI_TIMEOUT_MS` y `AI_LOG_TOKEN_USAGE` quedaron en el env como config global. `aiApiKey` quedó para más adelante. El script único (fuera del repo) copió `AI_URL` y `AI_MEMORY_MESSAGES` a `database.db` (`AI_MODEL` estaba vacío); las variables viejas del `.env` se ignoran y se pueden borrar.
 
 ### B6. Monorepo
 
@@ -264,7 +264,9 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 ## Hallazgos para tener en cuenta
 
 - **Endpoint commands**: en un servidor multi-tenant son un riesgo de SSRF y de abuso (F4). En el ejecutable el riesgo es del propio streamer.
-- **Bot = broadcaster**: el trigger de la IA es `@<bot username>`, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Se resuelve con el trigger configurable de B5.
+- **Bot = broadcaster**: el trigger de la IA es `@<bot username>` por defecto, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Desde B5 se cambia con `yarn channel:config <canal> aiTrigger <texto>`.
+- **Clave de IA**: el cliente de IA no manda auth. Cuando haga falta (`aiApiKey`), va cifrada con `utils/encryption.ts` y fuera del export, como las variables. Pendiente de decidir.
+- **Settings cambiados desde la CLI**: el bot los lee en una caché al arrancar, así que se aplican al reiniciar (lo resuelve el bus de B9).
 - **Transacciones en una conexión compartida** (resuelto en B2): con `sqlite3`, una query de otro canal podía correr dentro de un `BEGIN IMMEDIATE` ajeno, y dos transacciones a la vez fallaban con "cannot start a transaction within a transaction". `Database.transaction` retiene la conexión. Dentro de una transacción, todo pasa por `trx`.
 - **Doble refresh**: dos refresh simultáneos de la misma cuenta pueden pedir tokens dos veces. Se resuelve en B8.
 - **Overlay**: hoy `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML, que se sirve sin autenticación. En un servidor nunca debe servirse (D1).
