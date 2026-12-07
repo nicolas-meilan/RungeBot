@@ -10,7 +10,7 @@ const loginParams = (link: HTMLElement) => {
   return Object.fromEntries(url.searchParams);
 };
 
-const NEW_CHANNEL = { id: 1, name: 'streamer', access: 'broadcaster', bot: null, ready: false } as const;
+const NEW_CHANNEL = { id: 1, name: 'streamer', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false } as const;
 const MOD_CHANNEL = SESSION.channels[1]!;
 const withChannels = (...channels: Session['channels']): Session => ({ ...SESSION, channels });
 
@@ -53,6 +53,15 @@ describe('onboarding', () => {
       .toEqual({ role: 'bot', username: 'streamer', channel: 'streamer', returnTo: '/setup' });
   });
 
+  it('goes back to the broadcaster login when the channel lost its tokens, even with a bot that logged in', async () => {
+    mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty', broadcasterConnected: false }));
+    renderApp('/setup');
+    expect(await screen.findByText('Step 1 of 2')).toBeTruthy();
+    expect(loginParams(screen.getByRole('link', { name: 'Connect with Twitch' })))
+      .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/setup' });
+    expect(screen.queryByLabelText('Bot\'s Twitch login')).toBeNull();
+  });
+
   it('opens the channel once it is ready', async () => {
     mockSession();
     mockStatus();
@@ -72,6 +81,17 @@ describe('onboarding', () => {
     expect((within(card).getByLabelText('Bot\'s Twitch login') as HTMLInputElement).value).toBe('botty');
     expect(loginParams(within(card).getByRole('link', { name: 'Log in the bot with Twitch' })))
       .toEqual({ role: 'bot', username: 'botty', channel: 'streamer', returnTo: '/channels/1' });
+  });
+
+  it('asks the broadcaster to connect the channel before the bot when its tokens are missing', async () => {
+    mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty', broadcasterConnected: false }));
+    mockStatus({ running: false, online: false });
+    renderApp('/channels/1');
+    const card = await screen.findByRole('region', { name: 'Finish setup' });
+    expect(within(card).getByText(/Your channel is not connected: log in to Twitch as streamer/)).toBeTruthy();
+    expect(loginParams(within(card).getByRole('link', { name: 'Connect with Twitch' })))
+      .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/channels/1' });
+    expect(within(card).queryByLabelText('Bot\'s Twitch login')).toBeNull();
   });
 
   it('does not ask moderators to finish the setup', async () => {

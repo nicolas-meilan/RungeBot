@@ -33,6 +33,7 @@ export class PanelAccess {
       name: broadcaster.twitchUsername,
       access,
       bot: (await this.repos.channels.getChannelBot(broadcaster.twitchUsername))?.twitchUsername ?? null,
+      broadcasterConnected: ready.has(broadcaster.id) || !!(await this.repos.tokens.loadAccountTokens(broadcaster.twitchId)),
       ready: ready.has(broadcaster.id),
     })));
   }

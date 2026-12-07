@@ -43,6 +43,15 @@ describe('bot page', () => {
     expect(within(change).getByText(/Your own account will be the bot/)).toBeTruthy();
   });
 
+  it('says the bot waits for the channel when the broadcaster is not connected', async () => {
+    mockSession(withOwnChannel({ broadcasterConnected: false, ready: false }));
+    mockStatus({ running: false, online: false });
+    renderApp('/channels/1/bot');
+    const account = await screen.findByRole('region', { name: 'Bot account' });
+    expect(within(account).getByText('Waiting for your channel to connect')).toBeTruthy();
+    expect(screen.queryByText(/has to log in again before it can run the channel/)).toBeNull();
+  });
+
   it('asks a channel without a bot to choose one', async () => {
     mockSession(withOwnChannel({ bot: null, ready: false }));
     mockStatus({ running: false, online: false });

@@ -103,6 +103,7 @@ export const es: Translation = {
       state: 'Sesión',
       ready: 'Sesión iniciada',
       needsLogin: 'Tiene que volver a iniciar sesión',
+      waitingChannel: 'Esperando que conectes tu canal',
       running: 'En el chat',
       none: 'Este canal todavía no tiene bot.',
     },
@@ -145,6 +146,7 @@ export const es: Translation = {
     finish: {
       title: 'Terminá la configuración',
       description: 'El canal necesita un bot con la sesión iniciada para poder correr.',
+      connectDescription: 'Tu canal no está conectado: iniciá sesión en Twitch como {{channel}} para que el bot lea sus eventos y lo administre.',
     },
   },
   notFound: {

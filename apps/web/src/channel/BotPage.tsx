@@ -56,7 +56,9 @@ export const BotPage = () => {
                 <Badge>{bot === channel.name ? t('bot.account.own') : t('bot.account.separate')}</Badge>
               </Detail>
               <Detail label={t('bot.account.state')}>
-                <StatusPill on={channel.ready}>{channel.ready ? t('bot.account.ready') : t('bot.account.needsLogin')}</StatusPill>
+                <StatusPill on={channel.ready}>
+                  {channel.ready ? t('bot.account.ready') : channel.broadcasterConnected ? t('bot.account.needsLogin') : t('bot.account.waitingChannel')}
+                </StatusPill>
               </Detail>
               <Detail label={t('bot.account.running')}>
                 <RunningState channelId={channel.id} />

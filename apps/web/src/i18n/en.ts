@@ -101,6 +101,7 @@ export const en = {
       state: 'Login',
       ready: 'Logged in',
       needsLogin: 'Has to log in again',
+      waitingChannel: 'Waiting for your channel to connect',
       running: 'In the chat',
       none: 'This channel has no bot yet.',
     },
@@ -143,6 +144,7 @@ export const en = {
     finish: {
       title: 'Finish setup',
       description: 'The channel needs a bot that is logged in before it can run.',
+      connectDescription: 'Your channel is not connected: log in to Twitch as {{channel}} so the bot can read its events and manage it.',
     },
   },
   notFound: {

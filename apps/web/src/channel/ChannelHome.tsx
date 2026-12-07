@@ -9,6 +9,7 @@ import { channelResourceKey } from '../api/keys';
 import { usePanelEvents } from '../events/panelEvents';
 import i18n from '../i18n';
 import { BotLoginForm } from '../setup/BotLoginForm';
+import { getAccountLoginUrl } from '../setup/setup';
 import { LoginErrorNotice } from '../setup/SetupPage';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -18,6 +19,7 @@ import { Field, Input } from '../ui/form';
 import { EmptyState, PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, errorMessage, Success } from '../ui/messages';
 import { Skeleton } from '../ui/Skeleton';
+import { TwitchLoginLink } from '../ui/TwitchButton';
 import { useCurrentChannel } from './currentChannel';
 
 const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: string; children: ReactNode; on: boolean }) => (
@@ -140,20 +142,32 @@ const ActivityCard = ({ channelId }: { channelId: number }) => {
   );
 };
 
-/** A channel without a bot that can run it: its broadcaster logs one in. */
+/**
+ * A channel the bot cannot run: its broadcaster logs in their own account first when its tokens are
+ * missing, then the bot.
+ */
 const FinishSetupCard = ({ channel }: { channel: PanelChannel }) => {
   const { t } = useTranslation();
+  const returnTo = `/channels/${channel.id}`;
   return (
   <Card aria-labelledby="finish-setup-title" className="border-warn/30 lg:col-span-2">
     <CardHeader
       id="finish-setup-title"
       title={t('home.finish.title')}
       icon={<Wrench aria-hidden />}
-      description={t('home.finish.description')}
+      description={channel.broadcasterConnected ? t('home.finish.description') : t('home.finish.connectDescription', { channel: channel.name })}
     />
     <div className="flex flex-col gap-4">
       <LoginErrorNotice />
-      <BotLoginForm channel={channel} returnTo={`/channels/${channel.id}`} />
+      {channel.broadcasterConnected ? (
+        <BotLoginForm channel={channel} returnTo={returnTo} />
+      ) : (
+        <div>
+          <TwitchLoginLink href={getAccountLoginUrl({ role: 'broadcaster', username: channel.name, returnTo })}>
+            {t('setup.connectButton')}
+          </TwitchLoginLink>
+        </div>
+      )}
     </div>
   </Card>
   );

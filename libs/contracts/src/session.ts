@@ -12,6 +12,8 @@ export const panelChannelSchema = z.object({
   access: channelAccessSchema,
   /** The Twitch login of the channel's bot, or null before one is chosen. */
   bot: z.string().nullable(),
+  /** Whether the broadcaster's account has its tokens: false until it logs in to connect the channel (or after they are lost). */
+  broadcasterConnected: z.boolean(),
   /** Whether the bot can run the channel: it has a bot, and both accounts have their tokens. */
   ready: z.boolean(),
 });

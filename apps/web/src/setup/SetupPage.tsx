@@ -52,11 +52,13 @@ const Steps = ({ current }: { current: 1 | 2 }) => {
 /**
  * Adds the person's channel: first their own account logs in as the broadcaster, then the bot (their
  * account or another). Each login goes to Twitch and comes back here; once the channel is ready, the
- * bot starts it and this page opens the channel.
+ * bot starts it and this page opens the channel. A channel whose broadcaster lost their tokens goes
+ * back to the first step.
  */
 export const SetupPage = ({ session }: { session: Session }) => {
   const { t } = useTranslation();
   const channel = ownChannel(session);
+  const connected = channel?.broadcasterConnected ? channel : undefined;
   if (channel?.ready) return <Navigate to="/channels/$channelId" params={{ channelId: String(channel.id) }} replace />;
 
   return (
@@ -64,14 +66,14 @@ export const SetupPage = ({ session }: { session: Session }) => {
       <div className="max-w-2xl">
         <PageHeader titleId="setup-title" title={t('setup.title')} description={t('setup.description')} />
         <Card aria-labelledby="setup-title">
-          <Steps current={channel ? 2 : 1} />
+          <Steps current={connected ? 2 : 1} />
           <LoginErrorNotice />
-          {channel ? (
+          {connected ? (
             <div className="flex flex-col gap-3">
               <span className="text-xs font-semibold tracking-wider text-fg-muted uppercase">{t('setup.stepOf', { step: 2 })}</span>
               <h2 className="m-0 text-lg font-semibold">{t('setup.botTitle')}</h2>
-              <p className="m-0 text-sm text-fg-muted">{t('setup.botText', { channel: channel.name })}</p>
-              <BotLoginForm channel={channel} returnTo={SETUP_PATH} />
+              <p className="m-0 text-sm text-fg-muted">{t('setup.botText', { channel: connected.name })}</p>
+              <BotLoginForm channel={connected} returnTo={SETUP_PATH} />
             </div>
           ) : (
             <div className="flex flex-col gap-3">

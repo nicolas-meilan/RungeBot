@@ -22,7 +22,7 @@ export const BotLoginForm = ({ channel, returnTo }: { channel: PanelChannel; ret
 
   return (
     <div className="flex flex-col gap-4">
-      {channel.bot && !channel.ready && (
+      {channel.bot && channel.broadcasterConnected && !channel.ready && (
         <p className="m-0 text-sm text-fg-muted">{t('botLogin.relogin', { bot: channel.bot })}</p>
       )}
       <Field
