@@ -175,6 +175,21 @@ describe('channel API', () => {
     await expect(as('streamer', channel('/commands/nivel'))).resolves.toMatchObject({ status: 404 });
   });
 
+  it('reads / as the separator of a command that stores none, and does not store it', async () => {
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['uno'], definition: { response: 'Uno: {a}' } } });
+    const read = await as('streamer', channel('/commands/uno'));
+    expect(read.body.definition).toEqual({ response: 'Uno: {a}', argumentSeparator: '/' });
+
+    await expect(as('streamer', channel('/commands/uno'), { method: 'PUT', body: { aliases: ['uno'], definition: read.body.definition } }))
+      .resolves.toMatchObject({ status: 200, body: { definition: { argumentSeparator: '/' } } });
+    expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'uno')?.definition).toEqual({ response: 'Uno: {a}' });
+
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['par'], definition: { response: '{a} {b}', argumentSeparator: '|' } } });
+    await expect(as('streamer', channel('/commands'))).resolves.toMatchObject({
+      body: expect.arrayContaining([expect.objectContaining({ aliases: ['par'], definition: { response: '{a} {b}', argumentSeparator: '|' } })]),
+    });
+  });
+
   it('stores and removes the default values of a command', async () => {
     await as('streamer', channel('/commands'), {
       method: 'POST', body: { aliases: ['rango'], definition: { response: 'Rango de {player}: {result}' } },

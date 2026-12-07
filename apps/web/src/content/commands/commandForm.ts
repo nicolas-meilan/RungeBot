@@ -45,7 +45,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   description: '',
   requiredRole: 'BASIC',
   isSubcommand: false,
-  argumentSeparator: '',
+  argumentSeparator: '/',
   optionalArguments: '',
   hasRequest: false,
   method: 'GET',

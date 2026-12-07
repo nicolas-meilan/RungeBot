@@ -860,8 +860,8 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands, subcommands included. |
-| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. |
+| `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands, subcommands included. Each `definition` carries its `argumentSeparator`: `/` when none is stored. |
+| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. An `argumentSeparator` of `/` is the default and is not stored. |
 | `PUT /commands/<alias>` | broadcaster, mods | Replaces the whole command, with the body of `POST` (aliases included); its default values stay. |
 | `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
 | `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |

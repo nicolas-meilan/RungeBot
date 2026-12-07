@@ -137,7 +137,7 @@ describe('commands', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Details of !hola' }));
     const plain = screen.getByRole('row', { name: 'Details of !hola, !hi' });
     expect(within(plain).queryByText('Endpoint')).toBeNull();
-    expect(within(plain).getByText('Spaces')).toBeTruthy();
+    expect(within(plain).getByText('/')).toBeTruthy();
   });
 
   it('says when there are none', async () => {
@@ -183,6 +183,7 @@ describe('commands', () => {
         isSubcommand: false,
         definition: {
           response: 'Hace {result.temp}',
+          argumentSeparator: '/',
           request: { method: 'POST', url: 'https://api.test/clima', headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, body: { city: '{args}' }, error: 'Sin clima' },
         },
       },

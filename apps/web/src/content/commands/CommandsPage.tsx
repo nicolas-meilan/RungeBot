@@ -161,7 +161,7 @@ const CommandDetails = ({ command, request }: { command: Command; request?: Comm
         ) : <span className="text-fg-muted">{t('commands.details.none')}</span>}
       </Detail>
       <Detail label={t('commands.details.separator')}>
-        {argumentSeparator ? <Code>{argumentSeparator}</Code> : <span className="text-fg-muted">{t('commands.details.spaces')}</span>}
+        {argumentSeparator === ' ' ? <span className="text-fg-muted">{t('commands.details.spaces')}</span> : <Code>{argumentSeparator ?? '/'}</Code>}
       </Detail>
     </dl>
   );

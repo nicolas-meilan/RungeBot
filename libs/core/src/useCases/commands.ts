@@ -14,6 +14,7 @@ import {
 import type { ChatCommandRepository, CommandPermissionRepository } from '../domain/ports';
 import {
   ChatCommandDefinition,
+  COMMAND_DELIMITER,
   getChatCommandArgumentNames,
   getChatCommandBodyDefaultValues,
   getChatCommandPositionalArgumentNames,
@@ -155,8 +156,11 @@ export const createCommandService = ({ chatCommands, permissions }: {
     if (typeof isSubcommand !== 'boolean') {
       throw new ChatCommandError('The subcommand flag is not valid.');
     }
+    // The default separator is not stored, so a definition read back with it saves as it was.
+    const { argumentSeparator, ...rest } = definition;
     const normalizedDefinition: ChatCommandDefinition = {
-      ...definition,
+      ...rest,
+      ...(argumentSeparator !== undefined && argumentSeparator !== COMMAND_DELIMITER ? { argumentSeparator } : {}),
       response: sanitizeChatMessageText(definition.response).trim(),
     };
     try {

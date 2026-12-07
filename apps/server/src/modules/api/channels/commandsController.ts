@@ -8,14 +8,20 @@ import type { PanelChannel } from '@runge-bot/contracts/session';
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import type { ChatCommand } from '@runge-bot/core/domain/commands';
 import type { Repositories } from '@runge-bot/core/domain/ports';
-import type { ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
+import { COMMAND_DELIMITER, type ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { REPOSITORIES, SERVICES } from '../../tokens';
 import { CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';
 
+/** A command as the panel reads it: the definition always carries its separator, / when none is stored. */
 const toCommand = ({ id, aliases, definition, description, requiredRole, isSubcommand }: ChatCommand): Command => ({
-  id, aliases, definition: definition as Command['definition'], description, requiredRole, isSubcommand,
+  id,
+  aliases,
+  definition: { ...definition, argumentSeparator: definition.argumentSeparator ?? COMMAND_DELIMITER } as Command['definition'],
+  description,
+  requiredRole,
+  isSubcommand,
 });
 
 /** The stored commands of a channel, subcommands included. */

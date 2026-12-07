@@ -225,7 +225,7 @@ export const en = {
     optional: 'Optional arguments',
     optionalHint: 'Names separated by spaces.',
     separator: 'Argument separator',
-    separatorHint: 'One character. Empty: spaces.',
+    separatorHint: 'One character; a space splits on spaces. Default: /.',
     subcommand: 'Subcommand (only other commands call it)',
     hasRequest: 'Call an API before answering',
     requestLegend: 'Request',

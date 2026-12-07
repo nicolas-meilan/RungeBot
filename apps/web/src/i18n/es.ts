@@ -227,7 +227,7 @@ export const es: Translation = {
     optional: 'Argumentos opcionales',
     optionalHint: 'Nombres separados por espacios.',
     separator: 'Separador de argumentos',
-    separatorHint: 'Un carácter. Vacío: espacios.',
+    separatorHint: 'Un carácter; un espacio separa por espacios. Por defecto: /.',
     subcommand: 'Subcomando (solo lo llaman otros comandos)',
     hasRequest: 'Llamar a una API antes de responder',
     requestLegend: 'Request',
