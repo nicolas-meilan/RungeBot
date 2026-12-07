@@ -80,7 +80,7 @@ describe('parseExportedData', () => {
     [{ settings: { aiUrl: '' } }, 'aiUrl must have between 1 and 500 characters.'],
     [{ settings: { aiMemoryMessages: 0 } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
     [{ settings: { aiMemoryMessages: '4' } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
-    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which starts commands.'],
+    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which can start commands.'],
     [{ settings: { aiTrigger: 'hey bot' } }, 'aiTrigger cannot contain spaces.'],
     [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
     [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],

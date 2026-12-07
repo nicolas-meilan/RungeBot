@@ -14,6 +14,7 @@ const DEFAULTS: ChannelSettings = {
   aiMemoryMessages: 10,
   aiTrigger: '',
   allowModPanel: false,
+  commandPrefix: '!',
 };
 
 /** The settings API of channel 1, over in-memory settings that check aiMemoryMessages like the core. */
@@ -136,6 +137,20 @@ describe('settings', () => {
       { method: 'PUT', path: '/settings/aiMemoryMessages', body: { value: 25 } },
       { method: 'DELETE', path: '/settings/aiUrl' },
     ]);
+  });
+
+  it('changes the command prefix', async () => {
+    mockSession();
+    const { received } = mockSettings();
+    renderApp('/channels/1/settings');
+    const prefix = within(await screen.findByRole('form', { name: 'Command prefix setting' }));
+    expect((prefix.getByLabelText('Command prefix') as HTMLInputElement).value).toBe('!');
+
+    await userEvent.clear(prefix.getByLabelText('Command prefix'));
+    await userEvent.type(prefix.getByLabelText('Command prefix'), '?');
+    await userEvent.click(prefix.getByRole('button', { name: 'Save' }));
+    expect((await prefix.findByRole('status')).textContent).toBe('Command prefix saved.');
+    expect(received).toEqual([{ method: 'PUT', path: '/settings/commandPrefix', body: { value: '?' } }]);
   });
 
   it('shows a change made somewhere else', async () => {

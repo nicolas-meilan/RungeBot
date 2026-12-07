@@ -103,7 +103,7 @@ const ValueSettingForm = ({ settingKey, label, hint, placeholder, numeric = fals
   );
 };
 
-/** The channel's options: who can use what, and the AI. Only the broadcaster opens it. */
+/** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
   const channel = useCurrentChannel();
   const settings = useChannelQuery(channel.id, 'settings', channelPath(channel.id, 'settings'), settingsSchema);
@@ -115,6 +115,16 @@ export const SettingsPage = () => {
       <ErrorMessage error={settings.error} />
       {data && (
         <div className={styles.stack}>
+          <section className={`${ui.card} ${styles.stack}`} aria-labelledby="commands-title">
+            <h2 id="commands-title" className={ui.cardTitle}>Commands</h2>
+            <ValueSettingForm
+              settingKey="commandPrefix"
+              label="Command prefix"
+              hint="The symbol that starts the chat commands, such as ! in !commands. One of: ! # $ % & * + - : ; = ? ^ ~ |"
+              placeholder="!"
+              settings={data}
+            />
+          </section>
           <section className={`${ui.card} ${styles.stack}`} aria-labelledby="moderators-title">
             <h2 id="moderators-title" className={ui.cardTitle}>Moderators</h2>
             <SwitchSetting

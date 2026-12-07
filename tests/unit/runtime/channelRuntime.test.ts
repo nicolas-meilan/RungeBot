@@ -89,13 +89,36 @@ describe('ChannelRuntime', () => {
   });
 
   it('sends trimmed chat messages to the command dispatcher', async () => {
-    const channel = createTestChannel();
+    const channel = createTestChannel({ repos: settingsRepos() });
     const runtime = new ChannelRuntime(channel, chat);
     await runtime.handleMessage(message('  !Saludo  hola  '));
     expect(dispatcher.executeCommand).toHaveBeenCalledWith({
       chat, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola',
     });
     expect(ai.handleAiMention).not.toHaveBeenCalled();
+  });
+
+  it('runs only the messages that start with the command prefix', async () => {
+    const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
+    await runtime.handleMessage(message('saludo hola'));
+    await runtime.handleMessage(message('hola !saludo'));
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('uses the prefix of the channel, and passes the command with ! to the dispatcher', async () => {
+    const channel = createTestChannel({ repos: settingsRepos({ commandPrefix: '?' }) });
+    const runtime = new ChannelRuntime(channel, chat);
+    await runtime.handleMessage(message('!saludo hola'));
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
+
+    await runtime.handleMessage(message('?Saludo hola @botty'));
+    expect(dispatcher.executeCommand).toHaveBeenCalledWith({
+      chat, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola @botty',
+    });
+    expect(ai.handleAiMention).not.toHaveBeenCalled();
+
+    await runtime.handleMessage(message('!hola @botty'));
+    expect(ai.handleAiMention).toHaveBeenCalledOnce();
   });
 
   it('sends mentions of the bot to the AI, unless they are commands', async () => {
@@ -115,7 +138,7 @@ describe('ChannelRuntime', () => {
     await runtime.handleMessage(message('hola @botty', CHAT_USERS.viewer, true));
     await runtime.handleMessage(message('hola @botty', { ...CHAT_USERS.bot, username: 'BOTTY' }));
     expect(ai.handleAiMention).not.toHaveBeenCalled();
-    expect(dispatcher.executeCommand).toHaveBeenCalledTimes(2);
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
   });
 
   it('treats the broadcaster as a viewer when they are their own bot, except for what the bot sent', async () => {
@@ -126,7 +149,7 @@ describe('ChannelRuntime', () => {
 
     await runtime.handleMessage(message('hola @streamer', CHAT_USERS.broadcaster, true));
     expect(ai.handleAiMention).toHaveBeenCalledOnce();
-    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
   });
 
   it('keeps one AI session per channel', async () => {
@@ -143,7 +166,7 @@ describe('ChannelRuntime', () => {
   it('sends nothing to the AI in a channel without an AI server, and uses the trigger of the channel', async () => {
     await new ChannelRuntime(createTestChannel({ repos: settingsRepos({ aiUrl: '' }) }), chat).handleMessage(message('hola @botty'));
     expect(ai.handleAiMention).not.toHaveBeenCalled();
-    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
 
     const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos({ aiTrigger: 'hey' }) }), chat);
     await runtime.handleMessage(message('hola @botty'));

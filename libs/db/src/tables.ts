@@ -74,6 +74,7 @@ export interface ChatChannelSettingsTable {
   ai_memory_messages: number | null;
   ai_trigger: string | null;
   allow_mod_panel: number | null;
+  command_prefix: string | null;
 }
 
 export interface UserVariableTable {

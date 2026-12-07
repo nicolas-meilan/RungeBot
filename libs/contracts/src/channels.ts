@@ -150,6 +150,7 @@ export const channelSettingsSchema = z.object({
   aiMemoryMessages: z.number().int(),
   aiTrigger: z.string(),
   allowModPanel: z.boolean(),
+  commandPrefix: z.string(),
 });
 export type ChannelSettings = z.infer<typeof channelSettingsSchema>;
 export type ChannelSettingKey = keyof ChannelSettings;

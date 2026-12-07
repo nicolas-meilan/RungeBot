@@ -15,6 +15,8 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiTrigger', '@ia', 'aiTrigger', '@ia'],
     ['allowModAdminCommands', 'ON', 'allowModAdminCommands', true],
     ['allowModAdminCommands', 'false', 'allowModAdminCommands', false],
+    ['commandPrefix', ' ? ', 'commandPrefix', '?'],
+    ['commandPrefix', '!', 'commandPrefix', '!'],
   ])('saves %s = %j as %s = %j', async (rawKey, rawValue, key, value) => {
     const { channelSettings, service } = setup();
     await expect(service.setSetting(7, rawKey, rawValue)).resolves.toEqual({ key, value });
@@ -30,11 +32,17 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiMemoryMessages', '0', 'aiMemoryMessages must be a whole number between 1 and 50.'],
     ['aiMemoryMessages', '51', 'aiMemoryMessages must be a whole number between 1 and 50.'],
     ['aiMemoryMessages', '2.5', 'aiMemoryMessages must be a whole number between 1 and 50.'],
-    ['aiTrigger', '!ia', 'aiTrigger cannot start with !, which starts commands.'],
+    ['aiTrigger', '!ia', 'aiTrigger cannot start with !, which can start commands.'],
+    ['aiTrigger', '?ia', 'aiTrigger cannot start with ?, which can start commands.'],
+    ['commandPrefix', '/', 'commandPrefix must be one of these symbols: ! # $ % & * + - : ; = ? ^ ~ |'],
+    ['commandPrefix', '.', 'commandPrefix must be one of these symbols:'],
+    ['commandPrefix', '@', 'commandPrefix must be one of these symbols:'],
+    ['commandPrefix', '!!', 'commandPrefix must be one of these symbols:'],
+    ['commandPrefix', 'a', 'commandPrefix must be one of these symbols:'],
     ['aiTrigger', 'hey bot', 'aiTrigger cannot contain spaces.'],
     ['aiTrigger', 'x'.repeat(51), 'aiTrigger must have between 1 and 50 characters.'],
     ['allowModAdminCommands', 'yes', 'allowModAdminCommands must be true or false.'],
-    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiModel, aiMemoryMessages, aiTrigger, allowModPanel.'],
+    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiModel, aiMemoryMessages, aiTrigger, allowModPanel, commandPrefix.'],
   ])('rejects %s = %j', async (key, value, message) => {
     const { channelSettings, service } = setup();
     await expect(service.setSetting(7, key, value)).rejects.toThrow(message);

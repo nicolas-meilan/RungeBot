@@ -1,4 +1,5 @@
 import { ADMIN_COMMANDS, AdminCommand } from '../configuration/builtinCommands';
+import { stripCommandPrefix } from '../configuration/commandPrefix';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
 import { BuiltinCommandHandler } from './type';
@@ -298,7 +299,7 @@ const parseDefaultValueParts = (value: string): {
   if (sections.length < 3) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_COMMAND_DEFAULT_VALUE));
   }
-  const targetMatch = sections[0].trim().match(/^!?([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
 
   const parsePart = (rawPart: string, splitArray: boolean): string | string[] => {
@@ -344,7 +345,7 @@ const parseDefaultValueRemoval = (value: string): {
   if (sections.length > 2 || !sections[0]) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_DEFAULT_VALUE));
   }
-  const targetMatch = sections[0].trim().match(/^!?([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
   const lookupValue = sections[1]
     ? sanitizeChatMessageText(sections[1]).replace(/\s+/g, ' ').trim()

@@ -1,5 +1,6 @@
 import { UserRole } from '../actions/userRoles';
 import { getBuiltinCommands } from '../configuration/builtinCommands';
+import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
   CHAT_COMMAND_DEFAULT_RESULT_FIELD,
@@ -27,9 +28,9 @@ const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim()
 /** Whether an alias (lowercase, without !) belongs to a built-in command. */
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
-/** Lowercase, without the leading !: only letters and numbers. */
+/** Lowercase, without the leading ! (or another prefix symbol): only letters and numbers. */
 export const normalizeChatCommandAlias = (alias: string): string => {
-  const normalized = alias.trim().toLowerCase().replace(/^!/, '');
+  const normalized = stripCommandPrefix(alias.trim().toLowerCase());
   if (!/^[a-z0-9]+$/.test(normalized)) {
     throw new ChatCommandError(`The alias "${alias}" is not valid.`);
   }

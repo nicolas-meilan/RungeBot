@@ -11,6 +11,8 @@ export type ChannelSettings = {
   aiTrigger: string;
   /** Lets the channel's Twitch moderators use the panel (commands, events, timers, lists, chat messages). */
   allowModPanel: boolean;
+  /** The symbol that starts the chat commands, such as ! in !commands. */
+  commandPrefix: string;
 };
 
 export type ChannelSettingKey = keyof ChannelSettings;
@@ -22,6 +24,7 @@ export const DEFAULT_CHANNEL_SETTINGS: Readonly<ChannelSettings> = Object.freeze
   aiMemoryMessages: 10,
   aiTrigger: '',
   allowModPanel: false,
+  commandPrefix: '!',
 });
 
 export const CHANNEL_SETTING_KEYS = Object.keys(DEFAULT_CHANNEL_SETTINGS) as ChannelSettingKey[];

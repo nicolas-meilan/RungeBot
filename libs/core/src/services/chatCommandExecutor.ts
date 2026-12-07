@@ -46,6 +46,8 @@ export type TemplateCommandResolver = (
   renderValue: (template: string) => Promise<string>,
   options?: { withEvent?: boolean },
 ) => Promise<unknown>;
+/** Arguments that a person typed wrong, or did not type: its message is for the chat. */
+export class ChatCommandArgumentError extends Error {}
 export type CommandSideOutput = { silent: string[]; delayed: DelayedResponse[] };
 export const createCommandSideOutput = (): CommandSideOutput => ({ silent: [], delayed: [] });
 
@@ -651,7 +653,64 @@ const parseArgumentInput = (
   return argumentsByName;
 };
 
-/** Parses chat input into the command's arguments; commands without arguments ignore the input. */
+/**
+ * Every argument in the order the chat input fills them: the required ones as they appear in the
+ * command, then the optional ones in the order the command lists them.
+ */
+export const getChatCommandInputArgumentNames = (definition: ChatCommandDefinition): string[] => {
+  const usedArguments = new Set(getChatCommandArgumentNames(definition));
+  return [
+    ...getChatCommandPositionalArgumentNames(definition),
+    ...(definition.optionalArguments || []).filter((name) => usedArguments.has(name)),
+  ];
+};
+
+/**
+ * Parses what a person typed after a command in the chat. The input is split by the command's
+ * separator (/ by default) and each section fills the next argument, in the order of
+ * getChatCommandInputArgumentNames: `!game valorant / title / tag1,tag2`. An empty section skips
+ * its argument, so it takes its default value. With the default separator, a value with commas is a
+ * list unless it is quoted. Nothing is read as name=value: every section is a value.
+ */
+export const parseChatCommandInput = (
+  definition: ChatCommandDefinition,
+  input: string,
+): ChatCommandArguments => {
+  const names = getChatCommandInputArgumentNames(definition);
+  const argumentsByName: ChatCommandArguments = {};
+  if (names.length === 0 || !input.trim()) return argumentsByName;
+
+  const separator = definition.argumentSeparator;
+  const sections = separator === ' ' ? input.trim().split(/\s+/) : input.split(separator ?? COMMAND_DELIMITER);
+  if (sections.length > names.length) {
+    const shownSeparator = separator === ' ' ? 'spaces' : separator ?? COMMAND_DELIMITER;
+    throw new ChatCommandArgumentError(
+      `This command takes up to ${names.length} argument(s), separated by ${shownSeparator}: ${names.join(', ')}.`,
+    );
+  }
+  for (const [index, rawSection] of sections.entries()) {
+    const name = names[index];
+    const quotedValue = separator === undefined ? rawSection.trim().match(/^(['"])([\s\S]*)\1$/) : null;
+    const value = sanitizeText(quotedValue ? quotedValue[2] : rawSection);
+    if (!value) continue;
+    if (value.length > MAX_ARGUMENT_LENGTH) throw new ChatCommandArgumentError(`Command argument "${name}" is too long.`);
+    if (separator !== undefined || quotedValue || !value.includes(',')) {
+      argumentsByName[name] = value;
+      continue;
+    }
+    const items = value.split(',').map((item) => sanitizeText(item));
+    if (items.some((item) => !item)) {
+      throw new ChatCommandArgumentError(`Command argument "${name}" contains an empty list item.`);
+    }
+    argumentsByName[name] = items;
+  }
+  return argumentsByName;
+};
+
+/**
+ * Parses the arguments a template passes to a command ({command=(!alias ...)}): the first section
+ * is positional and the others name=value.
+ */
 export const parseChatCommandArguments = (
   definition: ChatCommandDefinition,
   input: string,
@@ -1793,7 +1852,7 @@ export const executeChatCommandDefinition = async (
   // Arguments used by the request are required unless declared optional; response-only ones may be empty.
   for (const name of new Set(findArgumentPlaceholders([request.url, request.body]))) {
     if (!optionalArguments.has(name) && !(name in argumentsByName)) {
-      throw new Error(`Missing command argument "${name}".`);
+      throw new ChatCommandArgumentError(`Missing command argument "${name}".`);
     }
   }
   for (const name of optionalArguments) {

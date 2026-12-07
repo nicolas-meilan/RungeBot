@@ -25,6 +25,7 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 5. [Core concepts](#core-concepts)
    - [Permissions and roles](#permissions-and-roles)
    - [Kinds of commands](#kinds-of-commands)
+   - [Command prefix](#command-prefix)
    - [Chat syntax conventions](#chat-syntax-conventions)
 6. [Built-in commands](#built-in-commands)
    - [Information commands](#information-commands)
@@ -214,8 +215,9 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), e.g. `http://localhost:1234`. |
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
 | `aiMemoryMessages` | `10` | Messages of the conversation the AI remembers (1 to 50). |
-| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with `!`. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
+| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with a symbol that `commandPrefix` accepts. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
 | `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
+| `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
 
@@ -244,7 +246,13 @@ The roles, their names, and which role can access what are defined in [`data/com
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
 | **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
 
-Command names (aliases) are case-insensitive, accept an optional `!`, and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+
+### Command prefix
+
+A chat message runs a command only when it starts with the channel's `commandPrefix` (`!` by default): `!commands` runs, `commands` does not. With `commandPrefix` set to `?`, the commands are typed `?commands`, `?addcommand ?hello / Hello`, and so on, and the built-in commands write them that way in their messages (`!commands`, `!help`, usage messages).
+
+This README writes every command with `!`. Inside the bot commands are always named with `!`, whatever the prefix: template references (`{command=(!alias)}`), event and timer actions, exports, the AI, and the overlay events keep `!`, so changing the prefix never breaks what is stored.
 
 ### Chat syntax conventions
 
@@ -275,7 +283,7 @@ Anyone can use them.
 | `!subcommands` | Lists the internal subcommands. |
 | `!admincommands` | Lists the built-in admin commands. |
 
-`!help` explains how to use any command, including stored ones: positional arguments appear as `<name>`, optional ones as `[/ name=...]`, and `no arguments` means the command takes no arguments.
+`!help` explains how to use any command, including stored ones: arguments appear as `<name>` in the order they are typed, optional ones as `[/ <name>]`, and `no arguments` means the command takes no arguments.
 
 ```text
 !help !addcommand
@@ -333,16 +341,17 @@ The response is a [template](#template-language), so it can include variables an
 
 Any lowercase name in braces that is not a known variable, such as `{user}` or `{place}`, is an **argument** of the command.
 
-- The **first** argument is **positional**: the text after the command.
-- The **others** are passed as `name=value` sections separated by `/`.
-- An argument that is not sent renders as empty text.
+- Arguments are typed after the command, separated by `/`, **in order**: first the required ones, in the order they appear in the command, then the [optional](#options-of-addcommand) ones, in the order of `optional=`.
+- An empty section skips its argument: `!cmd a / / c`. An argument that is not sent renders as empty text, or takes its [default value](#default-values).
+- A value with commas becomes an array (`spanish,fps`); wrap it in quotes to keep the commas as text (`"Hello, chat"`).
+- Every section is a value: `place=x` is the text `place=x`. Sending more sections than the command has arguments is an error.
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}!
-!welcome someone / place=the stream
+!welcome someone / the stream
 ```
 
-With `separator="X"`, the positional input is split by that character and assigned to the arguments in the order they appear in the response:
+With `separator="X"`, the input is split by that character instead of `/`, in the same order (commas stay text):
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}! / separator=" "
@@ -365,7 +374,7 @@ Options go after the response and before the optional final description:
 | Permission | `/ MOD`, `/ permission=VIP` | Required role (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
 | Subcommand | `/ subcommand`, `/ subcommand=true` | Marks the command as internal. See [Subcommands](#subcommands). |
 | Separator | `/ separator=" "` | Splits the positional input into several arguments. |
-| Optional arguments | `/ optional=title,tags` | Arguments that can only be passed as `name=value`. |
+| Optional arguments | `/ optional=title,tags` | Arguments that may be left out. They are typed after the required ones, in this order. |
 | Description | `/ Text`, `/ description: Text` | Shown by `!help` and used by the AI. Use `description:` when the response contains `/` (for example a URL). |
 
 ```text
@@ -518,7 +527,7 @@ An endpoint command calls an HTTPS API before answering. It is created with `url
 | `headers={Key=value,...}` | Request headers. An `Authorization` with a Twitch token gets the `Bearer` prefix automatically. |
 | `body={field=value,...}` | JSON body. A bare `field` is shorthand for `field={field}` (an argument of the same name). `Content-Type: application/json` is added automatically. Use `[a,b]` for literal arrays. |
 | `optional=a,b` | Body fields omitted when not provided. |
-| `separator=X` | Splits the positional input into the required arguments. |
+| `separator=X` | Splits the input by `X` instead of `/`. |
 | `response="..."` | Template for the answer. The API result is available as `{ENDPOINT_RESPONSE...}`. |
 | `error="..."` | Template used when the request fails, with `{ENDPOINT_ERROR.status}` and others. A generic message is used if omitted. |
 
@@ -536,11 +545,16 @@ Example with headers, body, and a subcommand (a `!categoria` command):
 !addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
 ```
 
-Invoking an endpoint command works like any other command: the first argument can be positional and the rest go as `name=value`. Comma-separated values become arrays:
+Invoking an endpoint command works like any other command: the arguments go in order, separated by `/`, and comma-separated values become arrays. Here `game` is required and `title` and `tags` optional:
 
 ```text
-!categoria valorant / title=Ranked grind / tags=spanish,fps
+!categoria valorant
+!categoria valorant / Ranked grind
+!categoria valorant / Ranked grind / spanish,fps
+!categoria valorant / / spanish,fps
 ```
+
+Templates that call commands (`{command=(!gameid game={game})}`) also accept `name=value` sections after the first one; the chat does not.
 
 For safety, requests must use HTTPS, cannot target IP addresses or local hostnames, do not follow redirects, and have time and size limits.
 
@@ -966,6 +980,7 @@ erDiagram
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"
         boolean allow_mod_panel "nullable"
+        string command_prefix "nullable"
     }
     user_variable {
         int user_id PK, FK
