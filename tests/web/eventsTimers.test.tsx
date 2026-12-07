@@ -75,10 +75,10 @@ describe('events', () => {
 
     await userEvent.type(screen.getByLabelText('Action'), ' ');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The action cannot be empty.');
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(errorToast).getByText('Could not add event')).toBeTruthy();
-    expect(within(errorToast).getByText('The action cannot be empty.')).toBeTruthy();
+    expect(within(errorToast).getByText('Could not save event: The action cannot be empty.')).toBeTruthy();
+    expect(within(errorToast).queryByText('The action cannot be empty.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
     await userEvent.type(screen.getByLabelText('Action'), '{{command=(!onraid {{DATA})}');
@@ -171,10 +171,10 @@ describe('timers', () => {
     await userEvent.type(minutes, '5000');
     await userEvent.type(screen.getByLabelText('Action'), 'Tomen agua');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The interval must be at most 1440 minutes.');
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(errorToast).getByText('Could not add timer')).toBeTruthy();
-    expect(within(errorToast).getByText('The interval must be at most 1440 minutes.')).toBeTruthy();
+    expect(within(errorToast).getByText('Could not save timer: The interval cannot exceed 1440 minutes.')).toBeTruthy();
+    expect(within(errorToast).queryByText('The interval must be at most 1440 minutes.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
     await userEvent.clear(minutes);

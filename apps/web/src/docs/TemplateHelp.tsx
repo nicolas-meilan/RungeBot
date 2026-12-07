@@ -95,7 +95,7 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
  * The "Variables and functions" button of a template field: a side panel with what that field can
  * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one.
  */
-export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, className }: {
+export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, className, linkStyle = false }: {
   contexts: TemplateContext[];
   target?: TemplateTarget;
   /** The field is a request header: secrets can go in it. */
@@ -103,6 +103,8 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
   /** The button's text: Variables and functions by default. */
   label?: string;
   className?: string;
+  /** Show the dialog trigger as an inline documentation link. */
+  linkStyle?: boolean;
 }) => {
   const { t } = useTranslation();
   const language = useDocsLanguage();
@@ -122,10 +124,17 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) inserted.current = false; }}>
       <Dialog.Trigger asChild>
-        <Button size="sm" className={cn('h-7 border-accent/40 bg-accent-soft px-2.5 text-accent hover:border-accent/70 hover:bg-accent-soft hover:text-accent', className)}>
-          <Braces aria-hidden />
-          {label ?? t('templateHelp.open')}
-        </Button>
+        {linkStyle ? (
+          <button type="button" className={cn('inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline', className)}>
+            <Braces className="size-3.5" aria-hidden />
+            {label ?? t('templateHelp.open')}
+          </button>
+        ) : (
+          <Button size="sm" className={cn('h-7 border-accent/40 bg-accent-soft px-2.5 text-accent hover:border-accent/70 hover:bg-accent-soft hover:text-accent', className)}>
+            <Braces aria-hidden />
+            {label ?? t('templateHelp.open')}
+          </Button>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />

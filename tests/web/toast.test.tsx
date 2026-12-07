@@ -40,7 +40,7 @@ const renderWithToast = () => {
 };
 
 describe('toast', () => {
-  it('stays open for 5 seconds and then dismisses automatically', async () => {
+  it('stays open for 3 seconds and then dismisses automatically', async () => {
     vi.useFakeTimers();
     try {
       renderWithToast();
@@ -49,7 +49,7 @@ describe('toast', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Notify' }));
 
-      expect(TOAST_DURATION_MS).toBe(5_000);
+      expect(TOAST_DURATION_MS).toBe(3_000);
       const region = screen.getByRole('region', { name: 'Notifications' });
       expect(within(region).getByText('Timer agua added')).toBeTruthy();
 
@@ -65,6 +65,16 @@ describe('toast', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not show the same notification twice while it is visible', async () => {
+    renderWithToast();
+    const trigger = await screen.findByRole('button', { name: 'Notify' });
+    fireEvent.click(trigger);
+    fireEvent.click(trigger);
+
+    const region = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('closes when clicking X without navigating', async () => {

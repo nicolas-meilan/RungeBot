@@ -10,6 +10,21 @@ export const errorMessage = (error: unknown): string => (
   isApiError(error) ? error.message : i18n.t('errors.unreachable')
 );
 
+/** Turns known API failures into a short explanation in the person's language. */
+export const explainError = (error: unknown): string => {
+  const message = typeof error === 'string' ? error : error instanceof Error ? error.message : errorMessage(error);
+  type KnownErrorKey = 'errors.commandAliasTaken' | 'errors.actionEmpty' | 'errors.timerIntervalTooLong' | 'errors.invalidRequestJson' | 'errors.listItemExists';
+  const known: Array<[RegExp, KnownErrorKey]> = [
+    [/already belongs to a command/i, 'errors.commandAliasTaken'],
+    [/action cannot be empty/i, 'errors.actionEmpty'],
+    [/interval must be at most 1440 minutes/i, 'errors.timerIntervalTooLong'],
+    [/request body is not valid json/i, 'errors.invalidRequestJson'],
+    [/item is already in the list/i, 'errors.listItemExists'],
+  ];
+  const match = known.find(([pattern]) => pattern.test(message));
+  return match ? i18n.t(match[1]) : message;
+};
+
 /** An error for the person (role alert). */
 export const Alert = ({ children, className }: { children: ReactNode; className?: string }) => (
   <p role="alert" className={cn('m-0 flex items-start gap-2.5 rounded-lg border border-error/25 bg-error-soft px-3.5 py-2.5 text-sm text-error', className)}>

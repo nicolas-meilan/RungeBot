@@ -1,6 +1,5 @@
-import { BookOpen, ExternalLink, Lightbulb } from 'lucide-react';
+import { BookOpen, ChefHat, ExternalLink, Lightbulb } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { buttonVariants } from '../ui/Button';
 import { cn } from '../ui/cn';
 import type { DocsPageId, TemplateContext } from './model';
 import { TemplateHelp, type TemplateTarget } from './TemplateHelp';
@@ -25,7 +24,7 @@ const GuideLinks = ({ kind }: { kind: EditorGuideKind }) => {
         <BookOpen className="size-3.5" aria-hidden />{t('editorGuide.guide')}<ExternalLink className="size-3" aria-hidden />
       </a>
       <a className={linkClass} href="/docs/recipes" target="_blank" rel="noreferrer">
-        {t('editorGuide.recipes')}<ExternalLink className="size-3" aria-hidden />
+        <ChefHat className="size-3.5" aria-hidden />{t('editorGuide.recipes')}<ExternalLink className="size-3" aria-hidden />
       </a>
     </>
   );
@@ -47,7 +46,7 @@ export const EditorGuide = ({ kind, contexts, target, compact = false, className
     return (
       <aside aria-label={t('editorGuide.label')} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-dashed border-line-strong bg-nav/50 px-4 py-2.5', className)}>
         <span className="inline-flex items-center gap-2 text-xs font-medium text-fg-muted"><Lightbulb className="size-3.5 text-accent" aria-hidden />{t('editorGuide.needHelp')}</span>
-        <TemplateHelp contexts={contexts} target={target} label={t('editorGuide.helpButton')} />
+        <TemplateHelp contexts={contexts} target={target} label={t('editorGuide.helpButton')} linkStyle />
         <GuideLinks kind={kind} />
       </aside>
     );
@@ -67,16 +66,15 @@ export const EditorGuide = ({ kind, contexts, target, compact = false, className
           {t(`editorGuide.${kind}.example`)}
         </code>
       </div>
-      <div className="flex flex-col items-start gap-2.5 border-t border-line pt-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line pt-3">
         <TemplateHelp
           contexts={contexts}
           target={target}
           label={t('editorGuide.helpButton')}
-          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'w-full justify-center')}
+          linkStyle
+          className={linkClass}
         />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <GuideLinks kind={kind} />
-        </div>
+        <GuideLinks kind={kind} />
       </div>
     </aside>
   );

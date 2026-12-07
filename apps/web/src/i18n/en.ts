@@ -23,6 +23,11 @@ export const en = {
     status503: 'The bot is not running here.',
     status: 'The server answered {{status}}.',
     badAnswer: 'The server answered something this panel does not understand.',
+    commandAliasTaken: 'That alias already belongs to another command.',
+    actionEmpty: 'The action cannot be empty.',
+    timerIntervalTooLong: 'The interval cannot exceed 1440 minutes.',
+    invalidRequestJson: 'The request body must be a valid JSON object.',
+    listItemExists: 'That item is already in the list.',
     invalidJson: '{{field}} is not valid JSON.',
     notJsonObject: '{{field}} must be a JSON object.',
   },
@@ -38,28 +43,28 @@ export const en = {
       defaultsAction: 'Set default values',
     },
     commandError: {
-      title: 'Could not add command',
+      title: 'Could not create command: {{reason}}',
     },
     eventAdded: {
       title: 'Event {{name}} added',
       description: 'Click to open event details.',
     },
     eventError: {
-      title: 'Could not add event',
+      title: 'Could not save event: {{reason}}',
     },
     listAdded: {
       title: 'List {{name}} added',
       description: 'Click to open list details.',
     },
     listError: {
-      title: 'Could not add list',
+      title: 'Could not create list: {{reason}}',
     },
     timerAdded: {
       title: 'Timer {{name}} added',
       description: 'Click to open timer details.',
     },
     timerError: {
-      title: 'Could not add timer',
+      title: 'Could not save timer: {{reason}}',
     },
   },
   shell: {

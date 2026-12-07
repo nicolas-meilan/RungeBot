@@ -8,7 +8,7 @@ import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
 import { Field, FormActions, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage, errorMessage } from '../../ui/messages';
+import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
@@ -72,8 +72,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           if (!isAdding) return;
           showToast({
             tone: 'error',
-            title: t('toast.eventError.title'),
-            description: errorMessage(error),
+            title: t('toast.eventError.title', { reason: explainError(error) }),
           });
         },
       },
@@ -98,7 +97,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
           </Field>
-          <ErrorMessage error={save.error} />
+          <ErrorMessage error={isAdding ? undefined : save.error} />
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending}>{t('common.save')}</Button>
           </FormActions>

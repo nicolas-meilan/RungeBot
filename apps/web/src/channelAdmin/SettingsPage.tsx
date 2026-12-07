@@ -116,7 +116,7 @@ export const SettingsPage = () => {
       {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (
-        <div className="grid items-start gap-5 xl:grid-cols-2">
+        <div className="grid items-stretch gap-5 xl:grid-cols-2">
           <Card aria-labelledby="commands-title">
             <CardHeader id="commands-title" title={t('settings.commandsTitle')} icon={<SquareTerminal aria-hidden />} />
             <ValueSettingForm

@@ -127,10 +127,10 @@ describe('lists', () => {
     expect(await screen.findByText('No lists yet.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('New list'), 'mala');
     await userEvent.click(screen.getByRole('button', { name: 'Create list' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Invalid list name.');
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(toastRegion).getByText('Could not add list')).toBeTruthy();
-    expect(within(toastRegion).getByText('Invalid list name.')).toBeTruthy();
+    expect(within(toastRegion).getByText('Could not create list: Invalid list name.')).toBeTruthy();
+    expect(within(toastRegion).queryByText('Invalid list name.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('adds, edits, and removes items', async () => {

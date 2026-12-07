@@ -9,10 +9,9 @@ import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
-import { cn } from '../../ui/cn';
 import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
-import { Alert, ErrorMessage, errorMessage, Success } from '../../ui/messages';
+import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
@@ -114,7 +113,8 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       onSave(body);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setLocalError(message);
+      if (onValidationError) setLocalError(undefined);
+      else setLocalError(message);
       onValidationError?.(message);
     }
   };
@@ -124,7 +124,8 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   );
 
   return (
-    <div className={cn(firstTime && 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]')}>
+    <div className="flex flex-col gap-5">
+      {firstTime && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
         {!firstTime && guide}
       <Card>
@@ -211,14 +212,13 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 
       <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-pop backdrop-blur">
         {localError && <Alert>{localError}</Alert>}
-        <ErrorMessage error={saveError} />
+        <ErrorMessage error={firstTime ? undefined : saveError} />
         <FormActions className="pt-0">
           <Button type="submit" variant="primary" disabled={saving}>{submitLabel}</Button>
           {saved && <Success>{t('common.saved')}</Success>}
         </FormActions>
       </div>
       </form>
-      {firstTime && <div className="lg:sticky lg:top-6">{guide}</div>}
     </div>
   );
 };
@@ -239,10 +239,9 @@ export const NewCommandPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
-  const showCommandError = (description: string) => showToast({
+  const showCommandError = (error: unknown) => showToast({
     tone: 'error',
-    title: t('toast.commandError.title'),
-    description,
+    title: t('toast.commandError.title', { reason: explainError(error) }),
   });
   return (
     <>
@@ -275,7 +274,7 @@ export const NewCommandPage = () => {
               search: { search: displayName },
             });
           },
-          onError: (error) => showCommandError(errorMessage(error)),
+          onError: showCommandError,
         })}
       />
     </>

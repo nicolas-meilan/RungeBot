@@ -8,7 +8,7 @@ import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage, errorMessage } from '../../ui/messages';
+import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
@@ -70,8 +70,7 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
           if (!isAdding) return;
           showToast({
             tone: 'error',
-            title: t('toast.timerError.title'),
-            description: errorMessage(error),
+            title: t('toast.timerError.title', { reason: explainError(error) }),
           });
         },
       },
@@ -109,7 +108,7 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
-          <ErrorMessage error={save.error} />
+          <ErrorMessage error={isAdding ? undefined : save.error} />
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
           </FormActions>

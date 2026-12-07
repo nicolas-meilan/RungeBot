@@ -176,10 +176,10 @@ describe('commands', () => {
     await userEvent.type(screen.getByLabelText('Body (JSON)'), 'nope');
     await userEvent.type(screen.getByLabelText('Message when the request fails'), 'Sin clima');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The request body is not valid JSON.');
     const notifications = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(notifications).getByText('Could not add command')).toBeTruthy();
-    expect(within(notifications).getByText('The request body is not valid JSON.')).toBeTruthy();
+    expect(within(notifications).getByText('Could not create command: The request body must be a valid JSON object.')).toBeTruthy();
+    expect(within(notifications).queryByText('The request body is not valid JSON.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(notifications).getByRole('button', { name: 'Close notification' }));
     expect(within(notifications).queryByRole('listitem')).toBeNull();
     expect(api.received).toEqual([]);

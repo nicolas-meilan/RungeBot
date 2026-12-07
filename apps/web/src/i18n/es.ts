@@ -25,6 +25,11 @@ export const es: Translation = {
     status503: 'El bot no está corriendo acá.',
     status: 'El servidor respondió {{status}}.',
     badAnswer: 'El servidor respondió algo que este panel no entiende.',
+    commandAliasTaken: 'Ese alias ya pertenece a otro comando.',
+    actionEmpty: 'La acción no puede estar vacía.',
+    timerIntervalTooLong: 'El intervalo no puede superar los 1440 minutos.',
+    invalidRequestJson: 'El cuerpo del request tiene que ser un objeto JSON válido.',
+    listItemExists: 'Ese elemento ya está en la lista.',
     invalidJson: '{{field}} no es un JSON válido.',
     notJsonObject: '{{field}} tiene que ser un objeto JSON.',
   },
@@ -40,28 +45,28 @@ export const es: Translation = {
       defaultsAction: 'Declarar valores por defecto',
     },
     commandError: {
-      title: 'No se pudo agregar el comando',
+      title: 'No se pudo crear el comando: {{reason}}',
     },
     eventAdded: {
       title: 'Evento {{name}} agregado',
       description: 'Hacé clic para ver el detalle.',
     },
     eventError: {
-      title: 'No se pudo agregar el evento',
+      title: 'No se pudo guardar el evento: {{reason}}',
     },
     listAdded: {
       title: 'Lista {{name}} agregada',
       description: 'Hacé clic para ver el detalle.',
     },
     listError: {
-      title: 'No se pudo agregar la lista',
+      title: 'No se pudo crear la lista: {{reason}}',
     },
     timerAdded: {
       title: 'Timer {{name}} agregado',
       description: 'Hacé clic para ver el detalle.',
     },
     timerError: {
-      title: 'No se pudo agregar el timer',
+      title: 'No se pudo guardar el timer: {{reason}}',
     },
   },
   shell: {

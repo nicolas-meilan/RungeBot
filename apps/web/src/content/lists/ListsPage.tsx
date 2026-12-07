@@ -10,7 +10,7 @@ import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage, errorMessage } from '../../ui/messages';
+import { ErrorMessage, explainError } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { GuideLink } from '../../docs/GuideLink';
@@ -98,8 +98,7 @@ const NewList = ({ channelId, onCreated }: { channelId: number; onCreated: (name
         },
         onError: (error) => showToast({
           tone: 'error',
-          title: t('toast.listError.title'),
-          description: errorMessage(error),
+          title: t('toast.listError.title', { reason: explainError(error) }),
         }),
       },
     );
@@ -115,7 +114,6 @@ const NewList = ({ channelId, onCreated }: { channelId: number; onCreated: (name
           {t('lists.create')}
         </Button>
       </div>
-      <ErrorMessage error={create.error} />
     </form>
   );
 };
