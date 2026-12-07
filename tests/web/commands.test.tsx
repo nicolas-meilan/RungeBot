@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
@@ -72,7 +72,9 @@ describe('commands', () => {
 
     await userEvent.type(screen.getByLabelText('Search'), '!hi');
     expect(rows()).toEqual(['!hola, !hi']);
-    await userEvent.clear(screen.getByLabelText('Search'));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
+    expect(rows()).toEqual(['!hola, !hi', '!rango Subcommand']);
     await userEvent.type(screen.getByLabelText('Search'), 'nada');
     expect(screen.getByText('No command matches the search and filters.')).toBeTruthy();
   });
@@ -108,8 +110,16 @@ describe('commands', () => {
 
     await userEvent.type(screen.getByLabelText('Search'), '!hi');
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(rows()).toEqual(['!hola, !hi', '!mod', '!rango Subcommand']);
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+    await userEvent.type(screen.getByLabelText('Search'), '!hi');
     expect(rows()).toEqual(['!hola, !hi']);
-    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('!hi');
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(rows()).toEqual(['!hola, !hi', '!mod', '!rango Subcommand']);
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
@@ -147,7 +157,7 @@ describe('commands', () => {
     expect(await screen.findByText(/No commands yet/)).toBeTruthy();
   });
 
-  it('creates a command with a request and opens it', async () => {
+  it('creates a command with a request, filters the list, and opens its detail from the toast', async () => {
     mockSession();
     const api = mockCommands();
     const { history } = renderApp('/channels/1/commands');
@@ -167,12 +177,17 @@ describe('commands', () => {
     await userEvent.type(screen.getByLabelText('Message when the request fails'), 'Sin clima');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The request body is not valid JSON.');
+    const notifications = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(notifications).getByText('Could not add command')).toBeTruthy();
+    expect(within(notifications).getByText('The request body is not valid JSON.')).toBeTruthy();
+    await userEvent.click(within(notifications).getByRole('button', { name: 'Close notification' }));
+    expect(within(notifications).queryByRole('listitem')).toBeNull();
     expect(api.received).toEqual([]);
 
     await userEvent.clear(screen.getByLabelText('Body (JSON)'));
     await userEvent.type(screen.getByLabelText('Body (JSON)'), '{{"city": "{{args}"}');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/clima'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands'));
     expect(api.received).toEqual([{
       method: 'POST',
       path: '/commands',
@@ -188,7 +203,38 @@ describe('commands', () => {
         },
       },
     }]);
+    expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('!clima');
+    await waitFor(() => expect(rows()).toEqual(['!clima, !tiempo']));
+
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    const toastLink = within(toastRegion).getByRole('link', { name: /Command !clima added/ });
+    await userEvent.click(toastLink);
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/clima'));
     expect(await screen.findByRole('heading', { level: 1, name: '!clima, !tiempo' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Notifications' })).queryByRole('listitem')).toBeNull();
+  });
+
+  it('navigates to #defaultvalues and scrolls to default values from the command toast action', async () => {
+    mockSession();
+    mockCommands();
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const { history } = renderApp('/channels/1/commands/new');
+    await screen.findByRole('heading', { level: 1, name: 'New command' });
+
+    await userEvent.type(screen.getByLabelText('Aliases'), '!clima');
+    await userEvent.type(screen.getByLabelText('Response'), 'Soleado');
+    await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands'));
+
+    const toastRegion = await screen.findByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(toastRegion).getByRole('link', { name: 'Set default values' }));
+    await waitFor(() => {
+      expect(history.location.pathname).toBe('/channels/1/commands/clima');
+      expect(history.location.hash.replace(/^#/, '')).toBe('defaultvalues');
+    });
+    const defaultsCard = await screen.findByRole('region', { name: 'Default values' });
+    expect(defaultsCard.id).toBe('defaultvalues');
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 
   it('edits a command, shows the server message, and follows a new first alias', async () => {

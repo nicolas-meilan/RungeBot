@@ -40,7 +40,7 @@ const mockLists = (initial: List[] = [COLA, SORTEO]) => {
       const { expiration } = received.at(-1)!.body as { expiration?: List['expiration'] };
       const existing = lists.find((list) => list.name === params.name);
       if (existing) existing.expiration = expiration ? { minutes: expiration.minutes, action: expiration.action || null } : null;
-      else lists = [...lists, { name: String(params.name), isAvailable: true, expiration: null, items: [] }];
+      else lists = [...lists, { name: String(params.name).trim().replace(/\s+/g, '_'), isAvailable: true, expiration: null, items: [] }];
       return HttpResponse.json({ changed: true });
     }),
     http.delete('/api/channels/1/lists/:name', async ({ params, request }) => {
@@ -96,15 +96,41 @@ describe('lists', () => {
     expect(received).toEqual([{ method: 'PUT', path: '/lists/sorteo/availability', body: { available: true } }]);
   });
 
-  it('creates a list and opens it', async () => {
+  it('creates a list, filters to it, and opens it from the toast', async () => {
     mockSession();
-    const received = mockLists([]);
+    const received = mockLists([COLA]);
     const { history } = renderApp('/channels/1/lists');
-    expect(await screen.findByText('No lists yet.')).toBeTruthy();
+    await screen.findByRole('link', { name: 'cola' });
     await userEvent.type(screen.getByLabelText('New list'), 'mi cola');
     await userEvent.click(screen.getByRole('button', { name: 'Create list' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists/mi_cola'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists'));
     expect(received).toEqual([{ method: 'PUT', path: '/lists/mi cola', body: {} }]);
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('mi_cola');
+    await waitFor(() => expect(tableRows().slice(1).map((row) => row[0])).toEqual(['mi_cola']));
+
+    await userEvent.clear(screen.getByLabelText('Search'));
+    await waitFor(() => expect(tableRows().slice(1).map((row) => row[0])).toEqual(['cola', 'mi_cola']));
+
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(toastRegion).getByRole('link', { name: /List mi_cola added/ }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists/mi_cola'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'mi_cola' })).toBeTruthy();
+  });
+
+  it('shows an error toast when creating a list fails', async () => {
+    mockSession();
+    mockLists([]);
+    network.use(
+      http.put('/api/channels/1/lists/:name', () => HttpResponse.json({ message: 'Invalid list name.' }, { status: 400 })),
+    );
+    renderApp('/channels/1/lists');
+    expect(await screen.findByText('No lists yet.')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('New list'), 'mala');
+    await userEvent.click(screen.getByRole('button', { name: 'Create list' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Invalid list name.');
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(toastRegion).getByText('Could not add list')).toBeTruthy();
+    expect(within(toastRegion).getByText('Invalid list name.')).toBeTruthy();
   });
 
   it('adds, edits, and removes items', async () => {

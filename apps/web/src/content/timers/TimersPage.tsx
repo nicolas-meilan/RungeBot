@@ -14,6 +14,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { SearchBar, useSearchFilter } from '../searchFilter';
 
 export const timerListSchema = z.array(timerSchema);
 
@@ -57,7 +58,12 @@ const TimerRow = ({ channelId, timer }: { channelId: number; timer: Timer }) => 
 export const TimersPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const [search, setSearch] = useSearchFilter();
   const timers = useChannelQuery(channel.id, 'timers', channelPath(channel.id, 'timers'), timerListSchema);
+  const text = search.trim().toLowerCase();
+  const shown = (timers.data ?? []).filter((timer) => (
+    !text || [timer.name, timer.action, timer.description].some((value) => value.toLowerCase().includes(text))
+  ));
   const newTimer = (
     <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }}>
       <Plus aria-hidden />
@@ -68,6 +74,13 @@ export const TimersPage = () => {
     <>
       <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" />{newTimer}</>} />
       <Card aria-label={t('timers.title')}>
+        <SearchBar
+          id="timer-search"
+          label={t('timers.search')}
+          placeholder={t('timers.searchPlaceholder')}
+          value={search}
+          onChange={setSearch}
+        />
         <p className="m-0 flex items-center gap-2 text-sm text-fg-muted">
           <Info className="size-4 shrink-0" aria-hidden />
           {t('timers.liveOnly')}
@@ -75,12 +88,13 @@ export const TimersPage = () => {
         {timers.isPending && <TableSkeleton />}
         <ErrorMessage error={timers.error} />
         {timers.data?.length === 0 && <EmptyState icon={<Clock />} title={t('timers.emptyTitle')}>{t('timers.emptyText')}</EmptyState>}
-        {timers.data && timers.data.length > 0 && (
+        {timers.data && timers.data.length > 0 && shown.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('timers.noMatch')}</p>}
+        {shown.length > 0 && (
           <div className="data-table-wrap">
             <table className="data-table">
               <colgroup><col className="w-[16%]" /><col className="w-[16%]" /><col /><col className="w-[20%]" /><col className="w-[92px]" /></colgroup>
               <thead><tr><th>{t('timers.columns.timer')}</th><th>{t('timers.columns.every')}</th><th>{t('common.action')}</th><th>{t('common.description')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
-              <tbody>{timers.data.map((timer) => <TimerRow key={timer.name} channelId={channel.id} timer={timer} />)}</tbody>
+              <tbody>{shown.map((timer) => <TimerRow key={timer.name} channelId={channel.id} timer={timer} />)}</tbody>
             </table>
           </div>
         )}

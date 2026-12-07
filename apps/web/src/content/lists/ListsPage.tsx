@@ -10,10 +10,12 @@ import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage } from '../../ui/messages';
+import { ErrorMessage, errorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { useToast } from '../../ui/Toast';
 import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
@@ -65,17 +67,41 @@ const ListRow = ({ channelId, list }: { channelId: number; list: List }) => {
   );
 };
 
-const NewList = ({ channelId }: { channelId: number }) => {
+const NewList = ({ channelId, onCreated }: { channelId: number; onCreated: (name: string) => void }) => {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const create = useChannelWrite(channelId, 'lists');
   const [name, setName] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    const listName = name.trim().replace(/\s+/g, '_');
     create.mutate(
       { path: channelPath(channelId, 'lists', name.trim()), method: 'PUT', body: {} },
-      { onSuccess: () => void navigate({ to: '/channels/$channelId/lists/$name', params: { channelId: String(channelId), name: name.trim().replace(/\s+/g, '_') } }) },
+      {
+        onSuccess: () => {
+          setName('');
+          onCreated(listName);
+          showToast({
+            tone: 'success',
+            title: t('toast.listAdded.title', { name: listName }),
+            description: t('toast.listAdded.description'),
+            target: { to: '/channels/$channelId/lists/$name', params: { channelId: String(channelId), name: listName } },
+          });
+          void navigate({
+            to: '/channels/$channelId/lists',
+            params: { channelId: String(channelId) },
+            search: { search: listName },
+            replace: true,
+          });
+        },
+        onError: (error) => showToast({
+          tone: 'error',
+          title: t('toast.listError.title'),
+          description: errorMessage(error),
+        }),
+      },
     );
   };
   return (
@@ -98,23 +124,39 @@ const NewList = ({ channelId }: { channelId: number }) => {
 export const ListsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const [search, setSearch] = useSearchFilter();
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
+  const text = search.trim().toLowerCase();
+  const normalizedText = text.replace(/\s+/g, '_');
+  const shown = (lists.data ?? []).filter((list) => {
+    if (!text) return true;
+    const listName = list.name.toLowerCase();
+    return listName.includes(text) || listName.replace(/\s+/g, '_').includes(normalizedText);
+  });
   return (
     <>
       <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<GuideLink page="lists" />} />
       <Card aria-label={t('lists.title')}>
-        <NewList channelId={channel.id} />
+        <NewList channelId={channel.id} onCreated={setSearch} />
+        <SearchBar
+          id="list-search"
+          label={t('lists.search')}
+          placeholder={t('lists.searchPlaceholder')}
+          value={search}
+          onChange={setSearch}
+        />
         {lists.isPending && <TableSkeleton />}
         <ErrorMessage error={lists.error} />
         {lists.data?.length === 0 && (
           <EmptyState icon={<ListChecks />} title={t('lists.emptyTitle')}>{t('lists.emptyText')}</EmptyState>
         )}
-        {lists.data && lists.data.length > 0 && (
+        {lists.data && lists.data.length > 0 && shown.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('lists.noMatch')}</p>}
+        {shown.length > 0 && (
           <div className="data-table-wrap">
             <table className="data-table">
               <colgroup><col /><col className="w-[12%]" /><col className="w-[16%]" /><col className="w-[22%]" /><col className="w-[64px]" /></colgroup>
               <thead><tr><th>{t('lists.columns.list')}</th><th>{t('lists.columns.items')}</th><th>{t('lists.columns.status')}</th><th>{t('lists.columns.expire')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
-              <tbody>{lists.data.map((list) => <ListRow key={list.name} channelId={channel.id} list={list} />)}</tbody>
+              <tbody>{shown.map((list) => <ListRow key={list.name} channelId={channel.id} list={list} />)}</tbody>
             </table>
           </div>
         )}

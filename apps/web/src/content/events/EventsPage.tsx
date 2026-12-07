@@ -12,6 +12,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { SearchBar, useSearchFilter } from '../searchFilter';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
 const EventActions = ({ channelId, sourceType, eventKey, event }: {
@@ -60,11 +61,26 @@ const ActionCell = ({ event }: { event?: Event }) => {
 export const EventsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const [search, setSearch] = useSearchFilter();
   const events = useChannelQuery(channel.id, 'events', channelPath(channel.id, 'events'), eventListSchema);
   const find = (sourceType: EventSource, eventKey: string) => events.data?.find((event) => (
     event.sourceType === sourceType && event.eventKey === eventKey
   ));
+  const text = search.trim().toLowerCase();
+  const matchingEventKeys = EVENTSUB_EVENT_KEYS.filter((eventKey) => {
+    if (!text) return true;
+    const current = find('eventsub', eventKey);
+    return [eventKey, eventSubLabel(eventKey), eventSubWhen(eventKey) ?? '', current?.action ?? '', current?.description ?? '']
+      .some((value) => value.toLowerCase().includes(text));
+  });
+  const orderedEventKeys = [
+    ...matchingEventKeys.filter((eventKey) => find('eventsub', eventKey) !== undefined),
+    ...matchingEventKeys.filter((eventKey) => find('eventsub', eventKey) === undefined),
+  ];
   const rewards = (events.data ?? []).filter((event) => event.sourceType === 'powerup');
+  const matchingRewards = rewards.filter((event) => (
+    !text || [event.eventKey, event.action, event.description].some((value) => value.toLowerCase().includes(text))
+  ));
 
   return (
     <>
@@ -85,36 +101,51 @@ export const EventsPage = () => {
       <ErrorMessage error={events.error} />
       {events.data && (
         <Stack>
+          <Card>
+            <SearchBar
+              id="event-search"
+              label={t('events.search')}
+              placeholder={t('events.searchPlaceholder')}
+              value={search}
+              onChange={setSearch}
+            />
+          </Card>
           <Card aria-labelledby="twitch-events-title">
             <CardHeader id="twitch-events-title" title={t('events.twitchTitle')} icon={<Zap aria-hidden />} />
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <colgroup><col className="w-[18%]" /><col className="w-[24%]" /><col /><col className="w-[112px]" /></colgroup>
-                <thead><tr><th>{t('events.columns.event')}</th><th>{t('events.columns.when')}</th><th>{t('common.action')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
-                <tbody>
-                  {EVENTSUB_EVENT_KEYS.map((eventKey) => (
-                    <tr key={eventKey}>
-                      <td data-label={t('events.columns.event')} className="font-semibold text-fg">{eventSubLabel(eventKey)}</td>
-                      <td data-label={t('events.columns.when')} className="text-fg-muted">{eventSubWhen(eventKey)}</td>
-                      <ActionCell event={find('eventsub', eventKey)} />
-                      <td data-actions=""><EventActions channelId={channel.id} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {orderedEventKeys.length === 0 ? (
+              <p className="m-0 text-sm text-fg-muted">{t('events.noMatch')}</p>
+            ) : (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <colgroup><col className="w-[18%]" /><col className="w-[24%]" /><col /><col className="w-[112px]" /></colgroup>
+                  <thead><tr><th>{t('events.columns.event')}</th><th>{t('events.columns.when')}</th><th>{t('common.action')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
+                  <tbody>
+                    {orderedEventKeys.map((eventKey) => (
+                      <tr key={eventKey}>
+                        <td data-label={t('events.columns.event')} className="font-semibold text-fg">{eventSubLabel(eventKey)}</td>
+                        <td data-label={t('events.columns.when')} className="text-fg-muted">{eventSubWhen(eventKey)}</td>
+                        <ActionCell event={find('eventsub', eventKey)} />
+                        <td data-actions=""><EventActions channelId={channel.id} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
           <Card aria-labelledby="rewards-title">
             <CardHeader id="rewards-title" title={t('events.rewardsTitle')} icon={<Gift aria-hidden />} />
             {rewards.length === 0 ? (
               <EmptyState icon={<Gift />} title={t('events.rewardsEmptyTitle')}>{t('events.rewardsEmpty')}</EmptyState>
+            ) : matchingRewards.length === 0 ? (
+              <p className="m-0 text-sm text-fg-muted">{t('events.noMatch')}</p>
             ) : (
               <div className="data-table-wrap">
                 <table className="data-table">
                   <colgroup><col className="w-[22%]" /><col /><col className="w-[22%]" /><col className="w-[112px]" /></colgroup>
                   <thead><tr><th>{t('events.columns.reward')}</th><th>{t('common.action')}</th><th>{t('common.description')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
                   <tbody>
-                    {rewards.map((event) => (
+                    {matchingRewards.map((event) => (
                       <tr key={event.eventKey}>
                         <td data-label={t('events.columns.reward')} className="font-semibold [overflow-wrap:anywhere] text-fg">{event.eventKey}</td>
                         <ActionCell event={event} />

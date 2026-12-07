@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, Pencil, Plus, Search, SquareTerminal, X } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, SquareTerminal, X } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -10,13 +10,13 @@ import { Button, buttonVariants } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { SearchField, useSearchFilter } from '../searchFilter';
 import { aliasLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
 
 const commandListSchema = z.array(commandSchema);
@@ -29,7 +29,7 @@ interface CommandFilters {
   kind: 'all' | 'command' | 'subcommand';
 }
 
-const NO_FILTERS: CommandFilters = { search: '', endpoint: 'all', role: 'all', kind: 'all' };
+const NO_FILTERS: Omit<CommandFilters, 'search'> = { endpoint: 'all', role: 'all', kind: 'all' };
 
 const matches = (command: Command, { search, endpoint, role, kind }: CommandFilters): boolean => {
   const text = search.trim().toLowerCase().replace(/^!/, '');
@@ -51,17 +51,18 @@ const subcommandsLast = (commands: Command[]): Command[] => [
 const CommandFilterBar = ({ filters, onChange }: { filters: CommandFilters; onChange: (filters: CommandFilters) => void }) => {
   const { t } = useTranslation();
   const set = <K extends keyof CommandFilters>(key: K, value: CommandFilters[K]) => onChange({ ...filters, [key]: value });
-  const filtered = filters.endpoint !== 'all' || filters.role !== 'all' || filters.kind !== 'all';
+  const filtered = Boolean(filters.search) || filters.endpoint !== 'all' || filters.role !== 'all' || filters.kind !== 'all';
   const labelClass = 'text-[13px] font-medium text-fg-soft';
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <div className="flex min-w-56 flex-[2_1_16rem] flex-col gap-1.5">
-        <label className={labelClass} htmlFor="command-search">{t('commands.search')}</label>
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-          <Input id="command-search" className="pl-9" type="search" placeholder={t('commands.searchPlaceholder')} value={filters.search} onChange={(event) => set('search', event.target.value)} />
-        </div>
-      </div>
+      <SearchField
+        id="command-search"
+        className="min-w-56 flex-[2_1_16rem]"
+        label={t('commands.search')}
+        placeholder={t('commands.searchPlaceholder')}
+        value={filters.search}
+        onChange={(value) => set('search', value)}
+      />
       <div className="flex min-w-40 flex-[1_1_10rem] flex-col gap-1.5">
         <label className={labelClass} htmlFor="command-filter-endpoint">{t('commands.filters.endpoint')}</label>
         <Select
@@ -98,7 +99,7 @@ const CommandFilterBar = ({ filters, onChange }: { filters: CommandFilters; onCh
         />
       </div>
       {filtered && (
-        <Button variant="ghost" onClick={() => onChange({ ...NO_FILTERS, search: filters.search })}>
+        <Button variant="ghost" onClick={() => onChange({ ...NO_FILTERS, search: '' })}>
           <X aria-hidden />
           {t('commands.filters.clear')}
         </Button>
@@ -255,7 +256,13 @@ const CommandRow = ({ channelId, command }: { channelId: number; command: Comman
 export const CommandsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [search, setSearch] = useSearchFilter();
+  const [facetFilters, setFacetFilters] = useState(NO_FILTERS);
+  const filters: CommandFilters = { ...facetFilters, search };
+  const setFilters = ({ search: nextSearch, ...rest }: CommandFilters) => {
+    setSearch(nextSearch);
+    setFacetFilters(rest);
+  };
   const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
   const shown = subcommandsLast((commands.data ?? []).filter((command) => matches(command, filters)));
   const newCommand = (

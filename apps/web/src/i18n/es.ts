@@ -9,6 +9,8 @@ export const es: Translation = {
     save: 'Guardar',
     edit: 'Editar',
     saved: 'Guardado.',
+    clearSearch: 'Limpiar búsqueda',
+    clearFilters: 'Limpiar filtros',
     loading: 'Cargando…',
     actions: 'Acciones',
     description: 'Descripción',
@@ -28,6 +30,39 @@ export const es: Translation = {
   },
   language: {
     label: 'Idioma',
+  },
+  toast: {
+    notifications: 'Notificaciones',
+    close: 'Cerrar notificación',
+    commandAdded: {
+      title: 'Comando {{name}} agregado',
+      description: 'Hacé clic para ver el detalle.',
+      defaultsAction: 'Declarar valores por defecto',
+    },
+    commandError: {
+      title: 'No se pudo agregar el comando',
+    },
+    eventAdded: {
+      title: 'Evento {{name}} agregado',
+      description: 'Hacé clic para ver el detalle.',
+    },
+    eventError: {
+      title: 'No se pudo agregar el evento',
+    },
+    listAdded: {
+      title: 'Lista {{name}} agregada',
+      description: 'Hacé clic para ver el detalle.',
+    },
+    listError: {
+      title: 'No se pudo agregar la lista',
+    },
+    timerAdded: {
+      title: 'Timer {{name}} agregado',
+      description: 'Hacé clic para ver el detalle.',
+    },
+    timerError: {
+      title: 'No se pudo agregar el timer',
+    },
   },
   shell: {
     menu: 'Panel',
@@ -269,6 +304,9 @@ export const es: Translation = {
     title: 'Eventos',
     description: 'Lo que hace el bot cuando pasa algo en el canal.',
     newReward: 'Nueva acción de recompensa',
+    search: 'Buscar',
+    searchPlaceholder: 'Evento, recompensa o acción',
+    noMatch: 'Ningún evento coincide con la búsqueda.',
     twitchTitle: 'Eventos de Twitch',
     rewardsTitle: 'Recompensas de puntos del canal',
     rewardsEmptyTitle: 'Sin acciones de recompensas',
@@ -309,6 +347,9 @@ export const es: Translation = {
     title: 'Timers',
     description: 'Mensajes y acciones que el bot repite cada tanto.',
     new: 'Nuevo timer',
+    search: 'Buscar',
+    searchPlaceholder: 'Timer, acción o descripción',
+    noMatch: 'Ningún timer coincide con la búsqueda.',
     liveOnly: 'Los timers solo corren mientras el stream está en vivo.',
     emptyTitle: 'Todavía no hay timers.',
     emptyText: 'Creá uno y el bot lo repite mientras estás en vivo.',
@@ -333,6 +374,9 @@ export const es: Translation = {
   lists: {
     title: 'Listas',
     description: 'Colas, sorteos, cualquier cosa en la que los comandos guarden elementos.',
+    search: 'Buscar',
+    searchPlaceholder: 'Nombre de la lista',
+    noMatch: 'Ninguna lista coincide con la búsqueda.',
     createLabel: 'Crear una lista',
     newLabel: 'Nueva lista',
     newPlaceholder: 'cola, sorteo…',

@@ -50,6 +50,21 @@ describe('events', () => {
     expect(screen.queryByRole('button', { name: 'Delete Raid' })).toBeNull();
   });
 
+  it('lists configured Twitch events first and unconfigured ones at the end', async () => {
+    mockSession();
+    mockEvents([
+      { sourceType: 'eventsub', eventKey: 'onraid', action: 'Raid!', description: '' },
+      FOLLOW,
+    ]);
+    renderApp('/channels/1/events');
+    const region = await screen.findByRole('region', { name: 'Twitch events' });
+    const names = within(region).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
+    expect(names.slice(0, 2)).toEqual(['Follow', 'Raid']);
+    expect(names.slice(2)).toEqual([
+      'Subscription', 'Gifted subs', 'Bits', 'Any reward', 'Every redemption', 'Channel update', 'Stream starts', 'Stream ends',
+    ]);
+  });
+
   it('sets up a Twitch event and shows what the server refuses', async () => {
     mockSession();
     const received = mockEvents([FOLLOW]);
@@ -61,6 +76,10 @@ describe('events', () => {
     await userEvent.type(screen.getByLabelText('Action'), ' ');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The action cannot be empty.');
+    const errorToast = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(errorToast).getByText('Could not add event')).toBeTruthy();
+    expect(within(errorToast).getByText('The action cannot be empty.')).toBeTruthy();
+    await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
     await userEvent.type(screen.getByLabelText('Action'), '{{command=(!onraid {{DATA})}');
     await userEvent.type(screen.getByLabelText('Description'), 'Raids');
@@ -69,7 +88,11 @@ describe('events', () => {
     expect(received.at(-1)).toEqual({
       method: 'PUT', path: '/events/eventsub/onraid', body: { action: ' {command=(!onraid {DATA})}', description: 'Raids' },
     });
+    expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('Raid');
     expect(await screen.findByText(' {command=(!onraid {DATA})}', { normalizer: (text) => text })).toBeTruthy();
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(toastRegion).getByRole('link', { name: /Event Raid added/ }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/events/eventsub/onraid'));
   });
 
   it('edits an event with its current action', async () => {
@@ -90,7 +113,11 @@ describe('events', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/1/events'));
     expect(received).toEqual([{ method: 'PUT', path: '/events/powerup/Hydrate!', body: { action: 'Agua', description: '' } }]);
+    expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('hydrate!');
     expect(await within(screen.getByRole('region', { name: 'Channel point rewards' })).findByText('hydrate!')).toBeTruthy();
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(toastRegion).getByRole('link', { name: /Event hydrate! added/ }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/events/powerup/hydrate!'));
   });
 
   it('deletes an action after confirming', async () => {
@@ -145,13 +172,25 @@ describe('timers', () => {
     await userEvent.type(screen.getByLabelText('Action'), 'Tomen agua');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The interval must be at most 1440 minutes.');
+    const errorToast = screen.getByRole('region', { name: 'Notifications' });
+    expect(within(errorToast).getByText('Could not add timer')).toBeTruthy();
+    expect(within(errorToast).getByText('The interval must be at most 1440 minutes.')).toBeTruthy();
+    await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
     await userEvent.clear(minutes);
     await userEvent.type(minutes, '60');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/1/timers'));
     expect(api.received.at(-1)).toEqual({ method: 'PUT', path: '/timers/agua', body: { intervalMinutes: 60, action: 'Tomen agua', description: '' } });
+    expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('agua');
+    await waitFor(() => expect(timerNames()).toEqual(['agua']));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(timerNames()).toEqual(['redes', 'agua']));
+
+    const toastRegion = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(within(toastRegion).getByRole('link', { name: /Timer agua added/ }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/timers/agua'));
   });
 
   it('edits a timer without changing its name', async () => {

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMMAND_ROLES, commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../../api/apiClient';
@@ -9,11 +9,13 @@ import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
+import { cn } from '../../ui/cn';
 import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
-import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { Alert, ErrorMessage, errorMessage, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
+import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
@@ -83,12 +85,13 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, saved, firstTime = false }: {
+const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false }: {
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
   submitLabel: string;
   onSave: (body: CreateCommand) => void;
+  onValidationError?: (message: string) => void;
   saving: boolean;
   saveError: unknown;
   saved: boolean;
@@ -110,13 +113,20 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
       setLocalError(undefined);
       onSave(body);
     } catch (error) {
-      setLocalError(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      setLocalError(message);
+      onValidationError?.(message);
     }
   };
 
+  const guide = (
+    <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
+  );
+
   return (
-    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
-      <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
+    <div className={cn(firstTime && 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]')}>
+      <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
+        {!firstTime && guide}
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <FormRow>
@@ -207,7 +217,9 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
           {saved && <Success>{t('common.saved')}</Success>}
         </FormActions>
       </div>
-    </form>
+      </form>
+      {firstTime && <div className="lg:sticky lg:top-6">{guide}</div>}
+    </div>
   );
 };
 
@@ -225,7 +237,13 @@ export const NewCommandPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
+  const showCommandError = (description: string) => showToast({
+    tone: 'error',
+    title: t('toast.commandError.title'),
+    description,
+  });
   return (
     <>
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
@@ -236,11 +254,28 @@ export const NewCommandPage = () => {
         saving={save.isPending}
         saveError={save.error}
         saved={false}
+        onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
-          // Its page, where defaults can be added.
-          onSuccess: (command) => void navigate({
-            to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias: command.aliases[0] },
-          }),
+          onSuccess: (command) => {
+            const alias = command.aliases[0];
+            const displayName = aliasLabel(alias);
+            showToast({
+              tone: 'success',
+              title: t('toast.commandAdded.title', { name: displayName }),
+              description: t('toast.commandAdded.description'),
+              target: { to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias } },
+              action: {
+                label: t('toast.commandAdded.defaultsAction'),
+                target: { to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias }, hash: 'defaultvalues' },
+              },
+            });
+            void navigate({
+              to: '/channels/$channelId/commands',
+              params: { channelId: String(channel.id) },
+              search: { search: displayName },
+            });
+          },
+          onError: (error) => showCommandError(errorMessage(error)),
         })}
       />
     </>
@@ -250,8 +285,14 @@ export const NewCommandPage = () => {
 const EditCommand = ({ channelId, command }: { channelId: number; command: Command }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const hash = useRouterState({ select: (state) => state.location.hash });
   const [alias] = command.aliases;
   const save = useSaveCommand(channelId, alias);
+
+  useEffect(() => {
+    const id = decodeURIComponent(hash.replace(/^#/, ''));
+    if (id) document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [hash]);
   return (
     <Stack>
       <CommandFormView

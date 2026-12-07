@@ -17,6 +17,7 @@ import { AuthCard, AuthLayout } from './ui/AuthLayout';
 import { Card } from './ui/Card';
 import { ErrorMessage, Loading } from './ui/messages';
 import { PageSkeleton } from './ui/Skeleton';
+import { ToastProvider } from './ui/Toast';
 
 // The pages of a channel load when they are first opened; the login, the menu, and the channel's home come with the panel.
 const CommandsPage = lazyRouteComponent(() => import('./content/commands/CommandsPage'), 'CommandsPage');
@@ -58,7 +59,13 @@ const SessionGate = () => {
   if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
   if (!session.data) return <LoginPage />;
   if (!session.data.user.usernameChosen) return <UsernamePage />;
-  return <PanelEventsProvider><Outlet /></PanelEventsProvider>;
+  return (
+    <PanelEventsProvider>
+      <ToastProvider>
+        <Outlet />
+      </ToastProvider>
+    </PanelEventsProvider>
+  );
 };
 
 /** Below the gate there is always a session. */
@@ -126,21 +133,25 @@ const NotFound = () => {
   );
 };
 
+const searchFilter = (raw: Record<string, unknown>): { search?: string } => (
+  typeof raw.search === 'string' && raw.search ? { search: raw.search } : {}
+);
+
 const rootRoute = createRootRoute({ component: SessionGate });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: Setup });
 const channelRoute = createRoute({ getParentRoute: () => rootRoute, path: '/channels/$channelId', component: ChannelLayout });
 const channelHomeRoute = createRoute({ getParentRoute: () => channelRoute, path: '/', component: ChannelHome });
-const commandsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands', component: CommandsPage });
+const commandsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands', validateSearch: searchFilter, component: CommandsPage });
 const newCommandRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands/new', component: NewCommandPage });
 const editCommandRoute = createRoute({ getParentRoute: () => channelRoute, path: '/commands/$alias', component: EditCommandPage });
-const eventsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events', component: EventsPage });
+const eventsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events', validateSearch: searchFilter, component: EventsPage });
 const newEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/new', component: NewRewardEventPage });
 const editEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/$sourceType/$eventKey', component: EditEventPage });
-const timersRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers', component: TimersPage });
+const timersRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers', validateSearch: searchFilter, component: TimersPage });
 const newTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/new', component: NewTimerPage });
 const editTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/$name', component: EditTimerPage });
-const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists', component: ListsPage });
+const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists', validateSearch: searchFilter, component: ListsPage });
 const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists/$name', component: ListPage });
 const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });

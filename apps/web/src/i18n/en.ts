@@ -7,6 +7,8 @@ export const en = {
     save: 'Save',
     edit: 'Edit',
     saved: 'Saved.',
+    clearSearch: 'Clear search',
+    clearFilters: 'Clear filters',
     loading: 'Loading…',
     actions: 'Actions',
     description: 'Description',
@@ -26,6 +28,39 @@ export const en = {
   },
   language: {
     label: 'Language',
+  },
+  toast: {
+    notifications: 'Notifications',
+    close: 'Close notification',
+    commandAdded: {
+      title: 'Command {{name}} added',
+      description: 'Click to open command details.',
+      defaultsAction: 'Set default values',
+    },
+    commandError: {
+      title: 'Could not add command',
+    },
+    eventAdded: {
+      title: 'Event {{name}} added',
+      description: 'Click to open event details.',
+    },
+    eventError: {
+      title: 'Could not add event',
+    },
+    listAdded: {
+      title: 'List {{name}} added',
+      description: 'Click to open list details.',
+    },
+    listError: {
+      title: 'Could not add list',
+    },
+    timerAdded: {
+      title: 'Timer {{name}} added',
+      description: 'Click to open timer details.',
+    },
+    timerError: {
+      title: 'Could not add timer',
+    },
   },
   shell: {
     menu: 'Panel',
@@ -267,6 +302,9 @@ export const en = {
     title: 'Events',
     description: 'What the bot does when something happens on the channel.',
     newReward: 'New reward action',
+    search: 'Search',
+    searchPlaceholder: 'Event, reward, or action',
+    noMatch: 'No event matches the search.',
     twitchTitle: 'Twitch events',
     rewardsTitle: 'Channel point rewards',
     rewardsEmptyTitle: 'No reward actions',
@@ -307,6 +345,9 @@ export const en = {
     title: 'Timers',
     description: 'Messages and actions the bot repeats on a schedule.',
     new: 'New timer',
+    search: 'Search',
+    searchPlaceholder: 'Timer, action, or description',
+    noMatch: 'No timer matches the search.',
     liveOnly: 'Timers only run while the stream is live.',
     emptyTitle: 'No timers yet.',
     emptyText: 'Create one and the bot repeats it while you are live.',
@@ -331,6 +372,9 @@ export const en = {
   lists: {
     title: 'Lists',
     description: 'Queues, giveaways, anything commands keep items in.',
+    search: 'Search',
+    searchPlaceholder: 'List name',
+    noMatch: 'No list matches the search.',
     createLabel: 'Create a list',
     newLabel: 'New list',
     newPlaceholder: 'queue, giveaway…',

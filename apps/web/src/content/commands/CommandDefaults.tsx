@@ -79,7 +79,7 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: number; alias
   const defaults = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands', alias, 'defaults'), commandDefaultsSchema);
   const remove = useChannelWrite(channelId, 'commands');
   return (
-    <Card aria-labelledby="defaults-title">
+    <Card id="defaultvalues" aria-labelledby="defaults-title">
       <CardHeader
         id="defaults-title"
         title={t('defaults.title')}

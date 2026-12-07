@@ -1,14 +1,16 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Event } from '@runge-bot/contracts/channels';
+import { eventSchema, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { cn } from '../../ui/cn';
 import { Field, FormActions, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage } from '../../ui/messages';
+import { Alert, ErrorMessage, errorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
+import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
@@ -32,7 +34,9 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
-  const save = useChannelWrite(channelId, 'events');
+  const { showToast } = useToast();
+  const save = useChannelWrite(channelId, 'events', eventSchema);
+  const isAdding = !event;
   const [reward, setReward] = useState('');
   const [action, setAction] = useState(event?.action ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
@@ -42,31 +46,66 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
     formEvent.preventDefault();
     save.mutate(
       { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description } },
-      { onSuccess: () => void navigate({ to: '/channels/$channelId/events', params: { channelId: String(channelId) } }) },
+      {
+        onSuccess: (saved) => {
+          if (!isAdding) {
+            void navigate({ to: '/channels/$channelId/events', params: { channelId: String(channelId) } });
+            return;
+          }
+          const displayName = eventLabel(saved.sourceType, saved.eventKey);
+          showToast({
+            tone: 'success',
+            title: t('toast.eventAdded.title', { name: displayName }),
+            description: t('toast.eventAdded.description'),
+            target: {
+              to: '/channels/$channelId/events/$sourceType/$eventKey',
+              params: { channelId: String(channelId), sourceType: saved.sourceType, eventKey: saved.eventKey },
+            },
+          });
+          void navigate({
+            to: '/channels/$channelId/events',
+            params: { channelId: String(channelId) },
+            search: { search: displayName },
+          });
+        },
+        onError: (error) => {
+          if (!isAdding) return;
+          showToast({
+            tone: 'error',
+            title: t('toast.eventError.title'),
+            description: errorMessage(error),
+          });
+        },
+      },
     );
   };
 
+  const guide = <EditorGuide kind="event" contexts={['event']} target={actionTarget} compact={!isAdding} />;
+
   return (
-    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
-      <EditorGuide kind="event" contexts={['event']} target={actionTarget} compact={Boolean(event)} />
-      <Card>
-        {eventKey === undefined && (
-          <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>
-            <Input id={`${id}-reward`} value={reward} onChange={(change) => setReward(change.target.value)} required />
+    <div className={cn(isAdding && 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]')}>
+      <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
+        {!isAdding && guide}
+        <Card>
+          {eventKey === undefined && (
+            <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>
+              <Input id={`${id}-reward`} value={reward} onChange={(change) => setReward(change.target.value)} required />
+            </Field>
+          )}
+          <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['event']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+            <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
           </Field>
-        )}
-        <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['event']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
-          <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
-        </Field>
-        <Field label={t('common.description')} htmlFor={`${id}-description`}>
-          <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
-        </Field>
-        <ErrorMessage error={save.error} />
-        <FormActions>
-          <Button type="submit" variant="primary" disabled={save.isPending}>{t('common.save')}</Button>
-        </FormActions>
-      </Card>
-    </form>
+          <Field label={t('common.description')} htmlFor={`${id}-description`}>
+            <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
+          </Field>
+          <ErrorMessage error={save.error} />
+          <FormActions>
+            <Button type="submit" variant="primary" disabled={save.isPending}>{t('common.save')}</Button>
+          </FormActions>
+        </Card>
+      </form>
+      {isAdding && <div className="lg:sticky lg:top-6">{guide}</div>}
+    </div>
   );
 };
 

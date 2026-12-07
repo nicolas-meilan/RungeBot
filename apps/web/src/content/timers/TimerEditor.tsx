@@ -1,14 +1,16 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Timer } from '@runge-bot/contracts/channels';
+import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
+import { cn } from '../../ui/cn';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage } from '../../ui/messages';
+import { Alert, ErrorMessage, errorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
+import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
@@ -30,7 +32,9 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
-  const save = useChannelWrite(channelId, 'timers');
+  const { showToast } = useToast();
+  const save = useChannelWrite(channelId, 'timers', timerSchema);
+  const isAdding = !timer;
   const [name, setName] = useState(timer?.name ?? '');
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? '');
@@ -41,44 +45,78 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
     event.preventDefault();
     save.mutate(
       { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), action, description } },
-      { onSuccess: () => void navigate({ to: '/channels/$channelId/timers', params: { channelId: String(channelId) } }) },
+      {
+        onSuccess: (saved) => {
+          if (!isAdding) {
+            void navigate({ to: '/channels/$channelId/timers', params: { channelId: String(channelId) } });
+            return;
+          }
+          showToast({
+            tone: 'success',
+            title: t('toast.timerAdded.title', { name: saved.name }),
+            description: t('toast.timerAdded.description'),
+            target: {
+              to: '/channels/$channelId/timers/$name',
+              params: { channelId: String(channelId), name: saved.name },
+            },
+          });
+          void navigate({
+            to: '/channels/$channelId/timers',
+            params: { channelId: String(channelId) },
+            search: { search: saved.name },
+          });
+        },
+        onError: (error) => {
+          if (!isAdding) return;
+          showToast({
+            tone: 'error',
+            title: t('toast.timerError.title'),
+            description: errorMessage(error),
+          });
+        },
+      },
     );
   };
 
+  const guide = <EditorGuide kind="timer" contexts={['timer']} target={actionTarget} compact={!isAdding} />;
+
   return (
-    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
-      <EditorGuide kind="timer" contexts={['timer']} target={actionTarget} compact={Boolean(timer)} />
-      <Card>
-        <FormRow>
-          {!timer && (
-            <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
-              <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} required />
+    <div className={cn(isAdding && 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]')}>
+      <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+        {!isAdding && guide}
+        <Card>
+          <FormRow>
+            {!timer && (
+              <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
+                <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} required />
+              </Field>
+            )}
+            <Field label={t('timerEditor.minutes')} htmlFor={`${id}-minutes`}>
+              <Input
+                id={`${id}-minutes`}
+                type="number"
+                min={1}
+                step={1}
+                value={minutes}
+                onChange={(event) => setMinutes(event.target.value)}
+                required
+              />
             </Field>
-          )}
-          <Field label={t('timerEditor.minutes')} htmlFor={`${id}-minutes`}>
-            <Input
-              id={`${id}-minutes`}
-              type="number"
-              min={1}
-              step={1}
-              value={minutes}
-              onChange={(event) => setMinutes(event.target.value)}
-              required
-            />
+          </FormRow>
+          <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['timer']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
+            <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
           </Field>
-        </FormRow>
-        <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['timer']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
-          <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
-        </Field>
-        <Field label={t('common.description')} htmlFor={`${id}-description`}>
-          <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
-        </Field>
-        <ErrorMessage error={save.error} />
-        <FormActions>
-          <Button type="submit" variant="primary" disabled={save.isPending}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
-        </FormActions>
-      </Card>
-    </form>
+          <Field label={t('common.description')} htmlFor={`${id}-description`}>
+            <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
+          </Field>
+          <ErrorMessage error={save.error} />
+          <FormActions>
+            <Button type="submit" variant="primary" disabled={save.isPending}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
+          </FormActions>
+        </Card>
+      </form>
+      {isAdding && <div className="lg:sticky lg:top-6">{guide}</div>}
+    </div>
   );
 };
 
