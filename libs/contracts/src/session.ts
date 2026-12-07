@@ -19,6 +19,8 @@ export type PanelChannel = z.infer<typeof panelChannelSchema>;
 
 /** The account of the person logged in to the panel. */
 export const sessionUserSchema = z.object({
+  /** The account's database user ID: what the panel keys per-person data by (its language, in the browser). */
+  id: z.number().int(),
   twitchId: z.string(),
   /** The Twitch login. */
   login: z.string(),

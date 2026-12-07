@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useState } from 'react';
 import { createQueryClient } from './api/queryClient';
+import './i18n';
 import { createAppRouter } from './router';
 
 export interface AppProps {

@@ -43,7 +43,7 @@ describe('panel accounts', () => {
     expect(account).toMatchObject({ twitchId: STRANGER.user_id, username: GENERIC_USERNAME });
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       status: 200,
-      body: { user: { twitchId: STRANGER.user_id, login: 'stranger', username: account!.username, usernameChosen: false } },
+      body: { user: { id: account!.id, twitchId: STRANGER.user_id, login: 'stranger', username: account!.username, usernameChosen: false } },
     });
   });
 

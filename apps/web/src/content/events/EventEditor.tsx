@@ -1,21 +1,31 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { Field, FormActions, Input, Textarea } from '../../ui/form';
+import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
+import { Alert, ErrorMessage, Loading } from '../../ui/messages';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
-import { EVENT_LABELS, eventLabel, eventListSchema, isEventSource, type EventSource } from './events';
+import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 
-const BackToEvents = ({ channelId }: { channelId: number }) => (
-  <Link className={styles.back} to="/channels/$channelId/events" params={{ channelId: String(channelId) }}>← Events</Link>
-);
+const BackToEvents = ({ channelId }: { channelId: number }) => {
+  const { t } = useTranslation();
+  return (
+    <Link className={backLinkClass} to="/channels/$channelId/events" params={{ channelId: String(channelId) }}>
+      <BackIcon aria-hidden />
+      {t('eventEditor.back')}
+    </Link>
+  );
+};
 
 /** The action of one event; without `eventKey`, a new channel point reward (its title is the key). */
 const EventForm = ({ channelId, sourceType, eventKey, event }: {
   channelId: number; sourceType: EventSource; eventKey?: string; event?: Event;
 }) => {
+  const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
   const save = useChannelWrite(channelId, 'events');
@@ -32,65 +42,57 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   };
 
   return (
-    <form className={`${ui.card} ${styles.form}`} onSubmit={submit} aria-label="Event">
-      {eventKey === undefined && (
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-reward`}>Reward title</label>
-          <input id={`${id}-reward`} className={ui.input} value={reward} onChange={(change) => setReward(change.target.value)} required />
-          <span className={ui.hint}>The exact title of the channel point reward (case does not matter).</span>
-        </div>
-      )}
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-action`}>Action</label>
-        <textarea id={`${id}-action`} className={ui.textarea} value={action} onChange={(change) => setAction(change.target.value)} required />
-        <span className={ui.hint}>A template, an endpoint, or a command call. The event payload is in {'{DATA...}'}.</span>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-description`}>Description</label>
-        <input id={`${id}-description`} className={ui.input} value={description} onChange={(change) => setDescription(change.target.value)} />
-      </div>
-      <ErrorMessage error={save.error} />
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={save.isPending}>Save</button>
-      </div>
+    <form onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
+      <Card>
+        {eventKey === undefined && (
+          <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>
+            <Input id={`${id}-reward`} value={reward} onChange={(change) => setReward(change.target.value)} required />
+          </Field>
+        )}
+        <Field label={t('common.action')} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+          <Textarea id={`${id}-action`} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
+        </Field>
+        <Field label={t('common.description')} htmlFor={`${id}-description`}>
+          <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
+        </Field>
+        <ErrorMessage error={save.error} />
+        <FormActions>
+          <Button type="submit" variant="primary" disabled={save.isPending}>{t('common.save')}</Button>
+        </FormActions>
+      </Card>
     </form>
   );
 };
 
 export const NewRewardEventPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   return (
     <>
-      <BackToEvents channelId={channel.id} />
-      <header className={styles.header}><h1 className={styles.title}>New reward action</h1></header>
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.newTitle')} description={t('eventEditor.newDescription')} />
       <EventForm channelId={channel.id} sourceType="powerup" />
     </>
   );
 };
 
 export const EditEventPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const { sourceType, eventKey } = useParams({ from: '/channels/$channelId/events/$sourceType/$eventKey' });
   const events = useChannelQuery(channel.id, 'events', channelPath(channel.id, 'events'), eventListSchema);
   if (!isEventSource(sourceType)) {
     return (
       <>
-        <BackToEvents channelId={channel.id} />
-        <p role="alert" className={ui.error}>There is no event source {sourceType}.</p>
+        <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.unknownTitle')} />
+        <Alert>{t('eventEditor.unknownSource', { source: sourceType })}</Alert>
       </>
     );
   }
   const event = events.data?.find((each) => each.sourceType === sourceType && each.eventKey === eventKey.toLowerCase());
-  const when = sourceType === 'eventsub' ? EVENT_LABELS[eventKey as keyof typeof EVENT_LABELS]?.when : 'When someone redeems this reward.';
+  const when = sourceType === 'eventsub' ? eventSubWhen(eventKey) : t('eventEditor.rewardWhen');
   return (
     <>
-      <BackToEvents channelId={channel.id} />
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>{eventLabel(sourceType, eventKey)}</h1>
-          {when && <p className={ui.muted}>{when}</p>}
-        </div>
-      </header>
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} />
       {events.isPending && <Loading />}
       <ErrorMessage error={events.error} />
       {events.data && <EventForm channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}

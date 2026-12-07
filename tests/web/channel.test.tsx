@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ACTIVITY } from '../../apps/web/src/events/panelEvents';
-import { mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Panel' })).getAllByRole('listitem')
   .map((item) => item.textContent);
@@ -33,10 +33,10 @@ describe('channel layout', () => {
       'Variables', 'Settings', 'Overlay', 'Export & import',
     ]);
 
-    await userEvent.selectOptions(screen.getByLabelText('Channel'), '7');
+    await chooseOption('Channel', 'friend (moderator)');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
     expect(sections()).toEqual(['Home', 'Commands', 'Events', 'Timers', 'Lists']);
-    expect(screen.getByRole('option', { name: 'friend (moderator)' })).toBeTruthy();
+    expect(screen.getByLabelText('Channel').textContent).toBe('friend (moderator)');
   });
 
   it('does not show a channel outside the session', async () => {

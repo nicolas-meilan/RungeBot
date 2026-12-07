@@ -1,28 +1,35 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { ListChecks, Plus } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { List } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { StatusPill } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
+import { Field, Input } from '../../ui/form';
+import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { expirationLabel, listListSchema } from './lists';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
 export const AvailabilityButton = ({ channelId, list }: { channelId: number; list: List }) => {
+  const { t } = useTranslation();
   const write = useChannelWrite(channelId, 'lists');
   return (
     <>
       <button
         type="button"
-        className={ui.button}
+        className="cursor-pointer rounded-full border-0 bg-transparent p-0 transition-opacity hover:opacity-80 disabled:opacity-50"
         aria-pressed={list.isAvailable}
-        aria-label={`${list.name} open`}
+        aria-label={t('lists.openLabel', { name: list.name })}
+        title={list.isAvailable ? t('lists.closeTitle') : t('lists.openTitle')}
         disabled={write.isPending}
         onClick={() => write.mutate({ path: channelPath(channelId, 'lists', list.name, 'availability'), method: 'PUT', body: { available: !list.isAvailable } })}
       >
-        <span className={list.isAvailable ? ui.pillOk : ui.pill}>{list.isAvailable ? 'Open' : 'Closed'}</span>
+        <StatusPill on={list.isAvailable}>{list.isAvailable ? t('lists.open') : t('lists.closed')}</StatusPill>
       </button>
       <ErrorMessage error={write.error} />
     </>
@@ -30,20 +37,22 @@ export const AvailabilityButton = ({ channelId, list }: { channelId: number; lis
 };
 
 const ListRow = ({ channelId, list }: { channelId: number; list: List }) => {
+  const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   return (
     <tr>
-      <td className={styles.name}>
+      <td data-label={t('lists.columns.list')} className="font-semibold [overflow-wrap:anywhere]">
         <Link to="/channels/$channelId/lists/$name" params={{ channelId: String(channelId), name: list.name }}>{list.name}</Link>
       </td>
-      <td>{list.items.length}</td>
-      <td><AvailabilityButton channelId={channelId} list={list} /></td>
-      <td>{expirationLabel(list.expiration)}</td>
-      <td>
-        <div className={styles.cellActions}>
+      <td data-label={t('lists.columns.items')} className="tabular-nums">{list.items.length}</td>
+      <td data-label={t('lists.columns.status')}><AvailabilityButton channelId={channelId} list={list} /></td>
+      <td data-label={t('lists.columns.expire')} className="text-fg-soft">{expirationLabel(list.expiration)}</td>
+      <td data-actions="">
+        <div className="flex justify-end">
           <ConfirmButton
-            label={`Delete ${list.name}`}
-            question={`Delete ${list.name} and its items?`}
+            iconOnly
+            label={t('lists.deleteLabel', { name: list.name })}
+            question={t('lists.deleteQuestion', { name: list.name })}
             pending={remove.isPending}
             onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'DELETE' })}
           />
@@ -55,6 +64,7 @@ const ListRow = ({ channelId, list }: { channelId: number; list: List }) => {
 };
 
 const NewList = ({ channelId }: { channelId: number }) => {
+  const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
   const create = useChannelWrite(channelId, 'lists');
@@ -67,13 +77,15 @@ const NewList = ({ channelId }: { channelId: number }) => {
     );
   };
   return (
-    <form className={styles.form} onSubmit={submit} aria-label="Create a list">
-      <div className={styles.actions}>
-        <div className={`${ui.field} ${styles.search}`}>
-          <label className={ui.label} htmlFor={`${id}-name`}>New list</label>
-          <input id={`${id}-name`} className={ui.input} value={name} onChange={(event) => setName(event.target.value)} required />
-        </div>
-        <button type="submit" className={ui.primary} disabled={create.isPending}>Create list</button>
+    <form className="flex flex-col gap-3" onSubmit={submit} aria-label={t('lists.createLabel')}>
+      <div className="flex flex-wrap items-end gap-2.5">
+        <Field label={t('lists.newLabel')} htmlFor={`${id}-name`} className="w-full sm:w-80">
+          <Input id={`${id}-name`} placeholder={t('lists.newPlaceholder')} value={name} onChange={(event) => setName(event.target.value)} required />
+        </Field>
+        <Button type="submit" variant="primary" disabled={create.isPending}>
+          <Plus aria-hidden />
+          {t('lists.create')}
+        </Button>
       </div>
       <ErrorMessage error={create.error} />
     </form>
@@ -82,25 +94,29 @@ const NewList = ({ channelId }: { channelId: number }) => {
 
 /** The channel's lists: queues, giveaways, anything commands keep items in. */
 export const ListsPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
   return (
     <>
-      <header className={styles.header}><h1 className={styles.title}>Lists</h1></header>
-      <section className={`${ui.card} ${styles.stack}`} aria-label="Lists">
+      <PageHeader title={t('lists.title')} description={t('lists.description')} />
+      <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} />
         {lists.isPending && <Loading />}
         <ErrorMessage error={lists.error} />
-        {lists.data?.length === 0 && <p className={ui.muted}>No lists yet.</p>}
+        {lists.data?.length === 0 && (
+          <EmptyState icon={<ListChecks />} title={t('lists.emptyTitle')}>{t('lists.emptyText')}</EmptyState>
+        )}
         {lists.data && lists.data.length > 0 && (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead><tr><th>List</th><th>Items</th><th>Status</th><th>Items expire</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <colgroup><col /><col className="w-[12%]" /><col className="w-[16%]" /><col className="w-[22%]" /><col className="w-[64px]" /></colgroup>
+              <thead><tr><th>{t('lists.columns.list')}</th><th>{t('lists.columns.items')}</th><th>{t('lists.columns.status')}</th><th>{t('lists.columns.expire')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
               <tbody>{lists.data.map((list) => <ListRow key={list.name} channelId={channel.id} list={list} />)}</tbody>
             </table>
           </div>
         )}
-      </section>
+      </Card>
     </>
   );
 };

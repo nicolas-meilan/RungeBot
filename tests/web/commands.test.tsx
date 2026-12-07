@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
-import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 const HOLA: Command = {
   id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', requiredRole: 'BASIC', isSubcommand: false,
@@ -77,6 +77,33 @@ describe('commands', () => {
     expect(screen.getByText('No command matches the search.')).toBeTruthy();
   });
 
+  it('shows the endpoint, headers, body, and arguments of a command in its details', async () => {
+    mockSession();
+    const request = { ...RANGO.definition.request, method: 'POST', body: { city: '{args}' } };
+    mockCommands([HOLA, { ...RANGO, definition: { ...RANGO.definition, request, optionalArguments: ['region'], argumentSeparator: ',' } }]);
+    renderApp('/channels/1/commands');
+    const toggle = await screen.findByRole('button', { name: 'Details of !rango' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('row', { name: 'Details of !rango' })).toBeNull();
+
+    await userEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const details = screen.getByRole('row', { name: 'Details of !rango' });
+    expect(within(details).getByText('https://api.test/rank')).toBeTruthy();
+    expect(within(details).getByText('POST')).toBeTruthy();
+    expect(within(details).getByText('Authorization:')).toBeTruthy();
+    expect(within(details).getByText('Bearer {API_KEY}')).toBeTruthy();
+    expect(within(details).getByText('No anda')).toBeTruthy();
+    expect(within(details).getByText(/"city": "\{args\}"/).textContent).toBe('{\n  "city": "{args}"\n}');
+    expect(within(details).getByText('region')).toBeTruthy();
+    expect(within(details).getByText(',')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Details of !hola' }));
+    const plain = screen.getByRole('row', { name: 'Details of !hola, !hi' });
+    expect(within(plain).queryByText('Endpoint')).toBeNull();
+    expect(within(plain).getByText('Spaces')).toBeTruthy();
+  });
+
   it('says when there are none', async () => {
     mockSession();
     mockCommands([]);
@@ -93,9 +120,9 @@ describe('commands', () => {
 
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
-    await userEvent.selectOptions(screen.getByLabelText('Who can use it'), 'MOD');
+    await chooseOption('Who can use it', 'Moderators');
     await userEvent.click(screen.getByLabelText('Call an API before answering'));
-    await userEvent.selectOptions(screen.getByLabelText('Method'), 'POST');
+    await chooseOption('Method', 'POST');
     await userEvent.type(screen.getByLabelText('URL'), 'https://api.test/clima');
     await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
     await userEvent.type(screen.getByLabelText('Header 1 name'), 'Client-Id');
@@ -134,7 +161,7 @@ describe('commands', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '!rango' })).toBeTruthy();
     expect((await screen.findByLabelText('URL') as HTMLInputElement).value).toBe('https://api.test/rank');
     expect((screen.getByLabelText('Header 1 value') as HTMLInputElement).value).toBe('Bearer {API_KEY}');
-    expect((screen.getByLabelText('Who can use it') as HTMLSelectElement).value).toBe('VIP');
+    expect(screen.getByLabelText('Who can use it').textContent).toBe('VIPs');
     expect((screen.getByLabelText(/Subcommand/) as HTMLInputElement).checked).toBe(true);
 
     const response = screen.getByLabelText('Response');

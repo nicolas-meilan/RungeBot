@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+
+/*
+ * Midnight: dark only. Surfaces get lighter as they rise (bg < nav < surface < raised < active), and
+ * every text color passes 4.5:1 on --color-surface.
+ */
+@theme {
+  --color-bg: #0b0b12;
+  --color-nav: #0f0f18;
+  --color-surface: #14141e;
+  --color-raised: #1b1b28;
+  --color-active: #252237;
+  --color-line: #232332;
+  --color-line-strong: #31313f;
+  --color-fg: #ecebf3;
+  --color-fg-soft: #c8c6d7;
+  --color-fg-muted: #9c9aae;
+  --color-accent: #a98bff;
+  --color-accent-strong: #8f6bff;
+  --color-accent-soft: #a98bff1f;
+  --color-on-accent: #0e0e14;
+  --color-ok: #7ee2a8;
+  --color-ok-dot: #4ade80;
+  --color-ok-soft: #4ade801a;
+  --color-warn: #fbbf77;
+  --color-warn-soft: #fbbf771a;
+  --color-error: #ff8f8f;
+  --color-error-soft: #ff6b6b1a;
+  --color-twitch: #9146ff;
+  --color-twitch-hover: #7a2ff0;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+
+  --shadow-card: 0 1px 0 0 #ffffff08 inset, 0 8px 24px -12px #00000080;
+  --shadow-pop: 0 16px 40px -12px #000000b3, 0 0 0 1px #ffffff0d;
+}
+
+@keyframes select-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans text-sm leading-relaxed;
+  }
+
+  a {
+    @apply text-accent transition-colors hover:text-fg;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+
+  ::selection {
+    @apply bg-accent/35 text-fg;
+  }
+
+  /* Native popups (date, number, file) follow the dark scheme; options never fall back to white. */
+  option,
+  optgroup {
+    @apply bg-raised text-fg;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+@layer components {
+  /* Read by screen readers, not shown. */
+  .visually-hidden {
+    @apply sr-only;
+  }
+
+  /*
+   * Tables that turn into a card per row when their card is narrow (a container query, so it follows
+   * the space the table has, not the window). Each cell names its column with data-label.
+   */
+  .data-table-wrap {
+    container-type: inline-size;
+    @apply w-full;
+  }
+
+  .data-table {
+    @apply w-full table-fixed border-separate border-spacing-0 text-sm;
+  }
+
+  .data-table th {
+    @apply border-b border-line-strong px-3 pb-2.5 text-left text-xs font-medium tracking-wide text-fg-muted uppercase;
+  }
+
+  .data-table td {
+    @apply border-b border-line px-3 py-3.5 align-top;
+  }
+
+  .data-table tbody tr {
+    @apply transition-colors;
+  }
+
+  .data-table tbody tr:hover > td {
+    @apply bg-raised/50;
+  }
+
+  .data-table tbody tr:last-child > td {
+    @apply border-b-0;
+  }
+
+  @container (max-width: 720px) {
+    .data-table,
+    .data-table tbody,
+    .data-table tr,
+    .data-table td {
+      display: block;
+      width: 100% !important;
+    }
+
+    .data-table thead {
+      @apply sr-only;
+    }
+
+    .data-table tbody {
+      @apply flex flex-col gap-3;
+    }
+
+    .data-table tbody tr {
+      @apply rounded-xl border border-line bg-raised/40 p-3;
+    }
+
+    .data-table tbody tr:hover > td {
+      background: transparent;
+    }
+
+    .data-table td {
+      @apply border-0 px-1 py-1.5;
+    }
+
+    .data-table td[data-label]::before {
+      content: attr(data-label);
+      @apply mb-0.5 block text-[11px] font-medium tracking-wide text-fg-muted uppercase;
+    }
+  }
+}

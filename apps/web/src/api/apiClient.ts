@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import i18n from '../i18n';
 
 /** A failed API call: its HTTP status and the message to show (the server's, which is the chat's). */
 export class ApiError extends Error {
@@ -12,12 +13,19 @@ export const isApiError = (error: unknown, status?: number): error is ApiError =
   error instanceof ApiError && (status === undefined || error.status === status)
 );
 
-const FALLBACK_MESSAGES: Record<number, string> = {
-  401: 'Your session ended. Log in again.',
-  403: 'You cannot do that in this channel.',
-  404: 'Not found.',
-  503: 'The bot is not running here.',
-};
+const FALLBACK_MESSAGES = {
+  401: 'errors.status401',
+  403: 'errors.status403',
+  404: 'errors.status404',
+  503: 'errors.status503',
+} as const;
+
+/** A message for a status the server sent no message with. */
+const statusMessage = (status: number): string => (
+  status in FALLBACK_MESSAGES
+    ? i18n.t(FALLBACK_MESSAGES[status as keyof typeof FALLBACK_MESSAGES])
+    : i18n.t('errors.status', { status })
+);
 
 /** Nest answers errors with `{ message }`, a string or (for validation) a list. */
 const readErrorMessage = async (response: Response): Promise<string> => {
@@ -29,7 +37,7 @@ const readErrorMessage = async (response: Response): Promise<string> => {
   } catch {
     // Not JSON: fall back to a message for the status.
   }
-  return FALLBACK_MESSAGES[response.status] ?? `The server answered ${response.status}.`;
+  return statusMessage(response.status);
 };
 
 export interface RequestOptions {
@@ -54,6 +62,6 @@ export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
   if (!schema) return;
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
-  if (!parsed.success) throw new ApiError(response.status, 'The server answered something this panel does not understand.');
+  if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
   return parsed.data;
 }

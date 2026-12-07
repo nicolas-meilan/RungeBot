@@ -1,91 +1,221 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import {
+  ArrowDownUp, Clock, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
+import { LanguageSelect } from '../i18n/LanguageSelect';
 import { useLogout } from '../session/session';
 import { ownChannel } from '../setup/setup';
+import { Backdrop } from '../ui/AuthLayout';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { Avatar } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
-import ui from '../ui/ui.module.css';
-import { sectionsFor } from './sections';
-import styles from './Shell.module.css';
+import { Select } from '../ui/Select';
+import { sectionsFor, type SectionPath } from './sections';
 
-const CONNECTION_LABELS: Record<Connection, string> = {
-  connecting: 'Connecting to live updates…',
-  open: 'Live updates on',
-  closed: 'Live updates off: reconnecting',
+const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
+  '': House,
+  '/commands': SquareTerminal,
+  '/events': Zap,
+  '/timers': Clock,
+  '/lists': ListChecks,
+  '/variables': KeyRound,
+  '/settings': Settings,
+  '/overlay': MonitorPlay,
+  '/data': ArrowDownUp,
 };
 
-/** The menu of the panel: channel picker, the sections the person can use there, and the account. */
+const CONNECTION_KEYS = {
+  connecting: 'shell.connection.connecting',
+  open: 'shell.connection.open',
+  closed: 'shell.connection.closed',
+} as const satisfies Record<Connection, string>;
+
+const navItemClass = cn(
+  'group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-fg-muted no-underline transition-colors',
+  'hover:bg-raised hover:text-fg [&_svg]:size-[18px] [&_svg]:shrink-0',
+);
+const activeNavItemClass = cn(
+  navItemClass,
+  'bg-active text-fg hover:bg-active',
+  "before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-accent before:content-['']",
+);
+
+const Brand = ({ className }: { className?: string }) => (
+  <div className={cn('flex items-center gap-2', className)}>
+    <img className="-my-1 size-16 shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]" src={LOGO_URL} alt="" />
+    <span className="text-[22px] font-bold tracking-tight text-fg">RungeBot</span>
+  </div>
+);
+
+const ConnectionStatus = ({ connection }: { connection: Connection }) => {
+  const { t } = useTranslation();
+  return (
+    <span role="status" className="flex items-center gap-2 px-1 text-xs text-fg-muted">
+      <span
+        className={cn(
+          'size-2 shrink-0 rounded-full',
+          connection === 'open' ? 'bg-ok-dot shadow-[0_0_0_3px] shadow-ok-dot/20' : 'animate-pulse bg-warn',
+        )}
+        aria-hidden
+      />
+      {t(CONNECTION_KEYS[connection])}
+    </span>
+  );
+};
+
+/**
+ * The frame of the panel: the menu (channel picker, the sections the person can use there, the
+ * language, and the account) and the page. It fills the window at any size; only the page scrolls.
+ * Below 1024px of width the menu becomes a drawer.
+ */
 export const Shell = ({ session, channel, children }: { session: Session; channel?: PanelChannel; children: ReactNode }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const logout = useLogout();
   const { connection } = usePanelEvents();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
+
+  // Escape closes the open drawer.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   return (
-    <div className={styles.shell}>
-      <nav className={styles.nav} aria-label="Panel">
-        <div className={styles.brand}>
-          <img className={ui.logo} src={LOGO_URL} alt="" />
-          RungeBot
+    <div className="flex h-dvh w-full overflow-hidden bg-bg">
+      {menuOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+          aria-label={t('shell.closeMenu')}
+          onClick={closeMenu}
+        />
+      )}
+      <nav
+        id="panel-menu"
+        aria-label={t('shell.menu')}
+        className={cn(
+          'z-40 flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
+          'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
+          menuOpen ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:-translate-x-full',
+          'lg:w-64',
+        )}
+      >
+        <div className="flex items-center justify-between">
+          <Brand className="px-1" />
+          <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('shell.closeMenu')} onClick={closeMenu}>
+            <X aria-hidden />
+          </Button>
         </div>
         {session.channels.length > 0 && (
-          <div className={styles.picker}>
-            <label className={ui.label} htmlFor="channel-picker">Channel</label>
-            <select
+          <div className="flex flex-col gap-1.5">
+            <label className="px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase" htmlFor="channel-picker">
+              {t('shell.channel')}
+            </label>
+            <Select
               id="channel-picker"
-              className={styles.select}
-              value={channel?.id ?? ''}
-              onChange={(event) => void navigate({ to: '/channels/$channelId', params: { channelId: event.target.value } })}
+              className="bg-surface"
+              value={channel ? String(channel.id) : undefined}
+              placeholder={t('shell.pickChannel')}
+              onValueChange={(channelId) => {
+                closeMenu();
+                void navigate({ to: '/channels/$channelId', params: { channelId } });
+              }}
+              options={session.channels.map((option) => ({
+                value: String(option.id),
+                label: <>{option.name}{option.access === 'moderator' && <span className="text-fg-muted"> ({t('shell.moderator')})</span>}</>,
+              }))}
+            />
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          {!ownChannel(session) && (
+            <Link
+              to="/setup"
+              className={navItemClass}
+              activeProps={{ className: activeNavItemClass, 'aria-current': 'page' }}
+              onClick={closeMenu}
             >
-              {!channel && <option value="" disabled>Pick a channel</option>}
-              {session.channels.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}{option.access === 'moderator' ? ' (moderator)' : ''}
-                </option>
-              ))}
-            </select>
+              <Plus aria-hidden />
+              {t('shell.addChannel')}
+            </Link>
+          )}
+          {channel && (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {sectionsFor(channel.access).map((section) => {
+                const Icon = SECTION_ICONS[section.path];
+                return (
+                  <li key={section.path}>
+                    <Link
+                      to={`/channels/$channelId${section.path}`}
+                      params={{ channelId: String(channel.id) }}
+                      className={navItemClass}
+                      activeProps={{ className: activeNavItemClass, 'aria-current': 'page' }}
+                      activeOptions={{ exact: section.path === '' }}
+                      onClick={closeMenu}
+                    >
+                      <Icon aria-hidden />
+                      {t(section.labelKey)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          <ConnectionStatus connection={connection} />
+          <LanguageSelect />
+          <div className="flex items-center gap-3 rounded-xl bg-surface p-2.5">
+            <Avatar name={session.user.username} />
+            <div className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
+              <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('shell.logOut')}
+              title={t('shell.logOut')}
+              onClick={() => logout.mutate()}
+              disabled={logout.isPending}
+            >
+              <LogOut aria-hidden />
+            </Button>
           </div>
-        )}
-        {!ownChannel(session) && (
-          <Link
-            to="/setup"
-            className={styles.section}
-            activeProps={{ className: `${styles.section} ${styles.active}`, 'aria-current': 'page' }}
-          >
-            Add your channel
-          </Link>
-        )}
-        {channel && (
-          <ul className={styles.sections}>
-            {sectionsFor(channel.access).map((section) => (
-              <li key={section.label}>
-                <Link
-                  to={`/channels/$channelId${section.path}`}
-                  params={{ channelId: String(channel.id) }}
-                  className={styles.section}
-                  activeProps={{ className: `${styles.section} ${styles.active}`, 'aria-current': 'page' }}
-                  activeOptions={{ exact: section.path === '' }}
-                >
-                  {section.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className={styles.footer}>
-          <span className={connection === 'open' ? ui.pillOk : ui.pill} role="status">{CONNECTION_LABELS[connection]}</span>
-          <div className={styles.user}>
-            <span>{session.user.username}</span>
-            <span className={ui.muted}>Twitch: {session.user.login}</span>
-          </div>
-          <button type="button" className={ui.button} onClick={() => logout.mutate()} disabled={logout.isPending}>
-            Log out
-          </button>
         </div>
       </nav>
-      <main className={styles.content}>
-        {children}
-      </main>
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <Backdrop />
+        <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-nav/90 px-4 backdrop-blur lg:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('shell.openMenu')}
+            aria-controls="panel-menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu aria-hidden />
+          </Button>
+          <img className="size-11 object-contain" src={LOGO_URL} alt="" />
+          <span className="text-xl font-bold tracking-tight">RungeBot</span>
+        </header>
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+            {children}
+          </div>
+        </main>
+      </div>
     </div>
   );
 };

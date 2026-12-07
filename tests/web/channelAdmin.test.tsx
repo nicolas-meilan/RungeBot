@@ -92,12 +92,12 @@ describe('settings', () => {
     mockSession();
     const { received } = mockSettings();
     renderApp('/channels/1/settings');
-    const panel = await screen.findByRole('checkbox', { name: 'Moderators can use this panel' });
-    expect((panel as HTMLInputElement).checked).toBe(false);
+    const panel = await screen.findByRole('switch', { name: 'Moderators can use this panel' });
+    expect(panel.getAttribute('aria-checked')).toBe('false');
 
     await userEvent.click(panel);
-    await waitFor(() => expect((panel as HTMLInputElement).checked).toBe(true));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Moderators can use the admin chat commands' }));
+    await waitFor(() => expect(panel.getAttribute('aria-checked')).toBe('true'));
+    await userEvent.click(screen.getByRole('switch', { name: 'Moderators can use the admin chat commands' }));
     await waitFor(() => expect(received).toHaveLength(2));
     expect(received).toEqual([
       { method: 'PUT', path: '/settings/allowModPanel', body: { value: true } },

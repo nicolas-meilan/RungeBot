@@ -1,34 +1,49 @@
-import { createRootRoute, createRoute, createRouter, Link, Navigate, Outlet, type RouterHistory } from '@tanstack/react-router';
+import {
+  createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet, type RouterHistory,
+} from '@tanstack/react-router';
 import type { Session } from '@runge-bot/contracts/session';
 import { ChannelHome } from './channel/ChannelHome';
-import { ExportImportPage } from './channelAdmin/ExportImportPage';
-import { OverlayPage } from './channelAdmin/OverlayPage';
-import { SettingsPage } from './channelAdmin/SettingsPage';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CurrentChannelContext, useCurrentChannel } from './channel/currentChannel';
-import { EditCommandPage, NewCommandPage } from './content/commands/CommandEditor';
-import { CommandsPage } from './content/commands/CommandsPage';
-import { EditEventPage, NewRewardEventPage } from './content/events/EventEditor';
-import { EventsPage } from './content/events/EventsPage';
-import { EditTimerPage, NewTimerPage } from './content/timers/TimerEditor';
-import { TimersPage } from './content/timers/TimersPage';
-import { ListPage } from './content/lists/ListPage';
-import { ListsPage } from './content/lists/ListsPage';
-import { VariablesPage } from './content/variables/VariablesPage';
 import { PanelEventsProvider } from './events/panelEvents';
+import { applyAccountLanguage } from './i18n';
 import { Shell } from './layout/Shell';
 import { LoginPage } from './session/LoginPage';
 import { useSession } from './session/session';
 import { UsernamePage } from './session/UsernamePage';
 import { SetupPage } from './setup/SetupPage';
+import { AuthCard, AuthLayout } from './ui/AuthLayout';
+import { Card } from './ui/Card';
 import { ErrorMessage, Loading } from './ui/messages';
-import ui from './ui/ui.module.css';
+
+// The pages of a channel load when they are first opened; the login, the menu, and the channel's home come with the panel.
+const CommandsPage = lazyRouteComponent(() => import('./content/commands/CommandsPage'), 'CommandsPage');
+const NewCommandPage = lazyRouteComponent(() => import('./content/commands/CommandEditor'), 'NewCommandPage');
+const EditCommandPage = lazyRouteComponent(() => import('./content/commands/CommandEditor'), 'EditCommandPage');
+const EventsPage = lazyRouteComponent(() => import('./content/events/EventsPage'), 'EventsPage');
+const NewRewardEventPage = lazyRouteComponent(() => import('./content/events/EventEditor'), 'NewRewardEventPage');
+const EditEventPage = lazyRouteComponent(() => import('./content/events/EventEditor'), 'EditEventPage');
+const TimersPage = lazyRouteComponent(() => import('./content/timers/TimersPage'), 'TimersPage');
+const NewTimerPage = lazyRouteComponent(() => import('./content/timers/TimerEditor'), 'NewTimerPage');
+const EditTimerPage = lazyRouteComponent(() => import('./content/timers/TimerEditor'), 'EditTimerPage');
+const ListsPage = lazyRouteComponent(() => import('./content/lists/ListsPage'), 'ListsPage');
+const ListPage = lazyRouteComponent(() => import('./content/lists/ListPage'), 'ListPage');
+const VariablesPage = lazyRouteComponent(() => import('./content/variables/VariablesPage'), 'VariablesPage');
+const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
+const OverlayPage = lazyRouteComponent(() => import('./channelAdmin/OverlayPage'), 'OverlayPage');
+const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
 
 /** Nothing of the panel shows without a session, and a new account chooses its username first. */
 const SessionGate = () => {
   const session = useSession();
-  if (session.isPending) return <main className={ui.centered}><Loading /></main>;
-  if (session.isError) return <main className={ui.centered}><ErrorMessage error={session.error} /></main>;
+  const userId = session.data?.user.id;
+  // Each person keeps their own language in this browser.
+  useEffect(() => {
+    if (userId !== undefined) applyAccountLanguage(userId);
+  }, [userId]);
+  if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
+  if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
   if (!session.data) return <LoginPage />;
   if (!session.data.user.usernameChosen) return <UsernamePage />;
   return <PanelEventsProvider><Outlet /></PanelEventsProvider>;
@@ -48,6 +63,7 @@ const Home = () => {
 const Setup = () => <SetupPage session={useLoggedInSession()} />;
 
 const ChannelLayout = () => {
+  const { t } = useTranslation();
   const session = useLoggedInSession();
   const { channelId } = channelRoute.useParams();
   const channel = session.channels.find((option) => String(option.id) === channelId);
@@ -58,10 +74,10 @@ const ChannelLayout = () => {
           <Outlet />
         </CurrentChannelContext.Provider>
       ) : (
-        <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="not-found-title">
-          <h1 id="not-found-title" className={ui.cardTitle}>Channel not found</h1>
-          <p className={ui.muted}>This channel does not exist or you cannot manage it. Pick one of yours.</p>
-        </section>
+        <Card aria-labelledby="not-found-title" className="max-w-lg">
+          <h1 id="not-found-title" className="m-0 text-xl font-bold">{t('notFound.channelTitle')}</h1>
+          <p className="mt-2 mb-0 text-sm text-fg-muted">{t('notFound.channelText')}</p>
+        </Card>
       )}
     </Shell>
   );
@@ -69,13 +85,14 @@ const ChannelLayout = () => {
 
 /** A page only the broadcaster can use (the API refuses moderators with 403 anyway). */
 const BroadcasterOnly = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   if (channel.access === 'broadcaster') return children;
   return (
-    <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="broadcaster-only-title">
-      <h1 id="broadcaster-only-title" className={ui.cardTitle}>Only the broadcaster</h1>
-      <p className={ui.muted}>Only the broadcaster of this channel can use this page.</p>
-    </section>
+    <Card aria-labelledby="broadcaster-only-title" className="max-w-lg">
+      <h1 id="broadcaster-only-title" className="m-0 text-xl font-bold">{t('notFound.broadcasterOnlyTitle')}</h1>
+      <p className="mt-2 mb-0 text-sm text-fg-muted">{t('notFound.broadcasterOnlyText')}</p>
+    </Card>
   );
 };
 
@@ -84,14 +101,17 @@ const Settings = () => <BroadcasterOnly><SettingsPage /></BroadcasterOnly>;
 const Overlay = () => <BroadcasterOnly><OverlayPage /></BroadcasterOnly>;
 const ExportImport = () => <BroadcasterOnly><ExportImportPage /></BroadcasterOnly>;
 
-const NotFound = () => (
-  <main className={ui.centered}>
-    <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="page-not-found-title">
-      <h1 id="page-not-found-title" className={ui.cardTitle}>Page not found</h1>
-      <Link to="/">Go to your channels</Link>
-    </section>
-  </main>
-);
+const NotFound = () => {
+  const { t } = useTranslation();
+  return (
+    <AuthLayout>
+      <AuthCard aria-labelledby="page-not-found-title" className="items-center text-center">
+        <h1 id="page-not-found-title" className="m-0 text-2xl font-bold">{t('notFound.pageTitle')}</h1>
+        <Link to="/">{t('notFound.pageLink')}</Link>
+      </AuthCard>
+    </AuthLayout>
+  );
+};
 
 const rootRoute = createRootRoute({ component: SessionGate });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });

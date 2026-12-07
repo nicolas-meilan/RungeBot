@@ -1,16 +1,22 @@
+import { Download, Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { importSummarySchema, type ImportSummary } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
-import styles from '../content/content.module.css';
 import { channelPath, useChannelWrite } from '../content/resources';
+import { Button } from '../ui/Button';
+import { Card, CardHeader } from '../ui/Card';
+import { cn } from '../ui/cn';
 import { ConfirmButton } from '../ui/ConfirmButton';
-import { ErrorMessage } from '../ui/messages';
-import ui from '../ui/ui.module.css';
+import { Checkbox, controlClass, Field, FormActions, Hint } from '../ui/form';
+import { PageHeader } from '../ui/layout';
+import { Alert, ErrorMessage, Success } from '../ui/messages';
 
 /** Saves the channel's export file, the same one `yarn export` writes. */
 const ExportCard = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -32,34 +38,47 @@ const ExportCard = () => {
     }
   };
   return (
-    <section className={`${ui.card} ${styles.stack}`} aria-labelledby="export-title">
-      <h2 id="export-title" className={ui.cardTitle}>Export</h2>
-      <p className={ui.muted}>
-        A JSON file with the settings, commands, events, timers, and lists of the channel. Variables stay out: their values are secret.
-      </p>
+    <Card aria-labelledby="export-title">
+      <CardHeader
+        id="export-title"
+        title={t('data.export.title')}
+        icon={<Download aria-hidden />}
+        description={t('data.export.description')}
+      />
       <ErrorMessage error={error} />
-      <div className={styles.actions}>
-        <button type="button" className={ui.primary} disabled={pending} onClick={() => void download()}>Download export</button>
-      </div>
-    </section>
+      <FormActions>
+        <Button variant="primary" disabled={pending} onClick={() => void download()}>
+          <Download aria-hidden />
+          {t('data.export.download')}
+        </Button>
+      </FormActions>
+    </Card>
   );
 };
 
-const SummaryTable = ({ summary }: { summary: ImportSummary }) => (
-  <div className={styles.tableWrap}>
-    <table className={styles.table} aria-label="Import summary">
-      <thead><tr><th>Part</th><th>Added</th><th>Skipped</th></tr></thead>
+const SummaryTable = ({ summary }: { summary: ImportSummary }) => {
+  const { t } = useTranslation();
+  return (
+  <div className="data-table-wrap">
+    <table className="data-table" aria-label={t('data.summary.label')}>
+      <thead><tr><th>{t('data.summary.part')}</th><th>{t('data.summary.added')}</th><th>{t('data.summary.skipped')}</th></tr></thead>
       <tbody>
         {Object.entries(summary).map(([part, { added, skipped }]) => (
-          <tr key={part}><td>{part[0]!.toUpperCase() + part.slice(1)}</td><td>{added}</td><td>{skipped}</td></tr>
+          <tr key={part}>
+            <td data-label={t('data.summary.part')} className="font-medium">{part[0]!.toUpperCase() + part.slice(1)}</td>
+            <td data-label={t('data.summary.added')} className="text-ok tabular-nums">{added}</td>
+            <td data-label={t('data.summary.skipped')} className="text-fg-muted tabular-nums">{skipped}</td>
+          </tr>
         ))}
       </tbody>
     </table>
   </div>
-);
+  );
+};
 
 /** Loads an export file into the channel: it adds what is missing, or with force replaces everything. */
 const ImportCard = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const id = useId();
   const importFile = useChannelWrite(channel.id, 'import', importSummarySchema);
@@ -70,14 +89,14 @@ const ImportCard = () => {
   const run = async () => {
     importFile.reset();
     if (!file) {
-      setFileError('Choose an export file first.');
+      setFileError(t('data.import.chooseFile'));
       return;
     }
     let data: unknown;
     try {
       data = JSON.parse(await file.text());
     } catch {
-      setFileError('The file is not valid JSON.');
+      setFileError(t('data.import.invalidJson'));
       return;
     }
     setFileError(undefined);
@@ -90,64 +109,74 @@ const ImportCard = () => {
   };
 
   return (
-    <section className={`${ui.card} ${styles.stack}`} aria-labelledby="import-title">
-      <h2 id="import-title" className={ui.cardTitle}>Import</h2>
-      <form className={styles.form} onSubmit={submit} aria-label="Import a file">
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-file`}>Export file</label>
+    <Card aria-labelledby="import-title">
+      <CardHeader id="import-title" title={t('data.import.title')} icon={<Upload aria-hidden />} description={t('data.import.description')} />
+      <form className="flex flex-col gap-4" onSubmit={submit} aria-label={t('data.import.formLabel')}>
+        <Field label={t('data.import.file')} htmlFor={`${id}-file`}>
           <input
             id={`${id}-file`}
-            className={ui.input}
+            className={cn(
+              controlClass,
+              'h-auto cursor-pointer py-2 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-active file:px-3 file:py-1.5',
+              'file:text-sm file:font-semibold file:text-fg hover:file:bg-line-strong',
+            )}
             type="file"
             accept=".json,application/json"
             onChange={(event) => { setFile(event.target.files?.[0]); setFileError(undefined); importFile.reset(); }}
           />
-        </div>
-        <div className={ui.field}>
-          <label className={ui.checkbox}>
-            <input type="checkbox" checked={force} onChange={(event) => setForce(event.target.checked)} aria-describedby={`${id}-force`} />
-            Replace everything
-          </label>
-          <span id={`${id}-force`} className={ui.hint}>
+        </Field>
+        <div className="flex flex-col gap-1">
+          <Checkbox checked={force} onChange={(event) => setForce(event.target.checked)} aria-describedby={`${id}-force`}>
+            {t('data.import.replace')}
+          </Checkbox>
+          <Hint id={`${id}-force`} className={force ? 'text-warn' : undefined}>
             {force
-              ? 'Deletes the settings, commands, events, timers, and lists of the channel and loads the file. Variables are kept.'
-              : 'Adds only what the channel does not have yet: what exists is kept as it is.'}
-          </span>
+              ? t('data.import.replaceHint')
+              : t('data.import.addHint')}
+          </Hint>
         </div>
-        {fileError && <p role="alert" className={ui.error}>{fileError}</p>}
+        {fileError && <Alert>{fileError}</Alert>}
         <ErrorMessage error={importFile.error} />
         {importFile.data && (
           <>
-            <p role="status" className={ui.success}>Imported.</p>
+            <Success>{t('data.import.done')}</Success>
             <SummaryTable summary={importFile.data} />
           </>
         )}
-        <div className={styles.actions}>
+        <FormActions>
           {force ? (
             <ConfirmButton
-              label="Import and replace everything"
-              question="Replace the channel's data with the file? What is not in it is deleted."
+              size="md"
+              icon={false}
+              label={t('data.import.replaceLabel')}
+              question={t('data.import.replaceQuestion')}
               pending={importFile.isPending}
               onConfirm={() => void run()}
             >
-              Import and replace
+              {t('data.import.replaceButton')}
             </ConfirmButton>
           ) : (
-            <button type="submit" className={ui.primary} disabled={importFile.isPending}>Import</button>
+            <Button type="submit" variant="primary" disabled={importFile.isPending}>
+              <Upload aria-hidden />
+              {t('data.import.button')}
+            </Button>
           )}
-        </div>
+        </FormActions>
       </form>
-    </section>
+    </Card>
   );
 };
 
 /** The channel's data as a file, both ways. Only the broadcaster opens it. */
-export const ExportImportPage = () => (
+export const ExportImportPage = () => {
+  const { t } = useTranslation();
+  return (
   <>
-    <header className={styles.header}><h1 className={styles.title}>Export &amp; import</h1></header>
-    <div className={styles.stack}>
+    <PageHeader title={t('data.title')} description={t('data.description')} />
+    <div className="grid items-start gap-5 xl:grid-cols-2">
       <ExportCard />
       <ImportCard />
     </div>
   </>
-);
+  );
+};
