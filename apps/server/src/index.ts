@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import type { AddressInfo } from 'net';
 import { NestFactory } from '@nestjs/core';
-import { ExpressAdapter } from '@nestjs/platform-express';
-import type { INestApplication, INestApplicationContext } from '@nestjs/common';
+import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express';
+import type { INestApplicationContext } from '@nestjs/common';
 import { getAppConfig } from '@twitch-bot/config/appConfig';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
 import logger from '@twitch-bot/core/utils/logger';
@@ -11,6 +11,8 @@ import { BotService } from './modules/bot/botService';
 import { NestLogger } from './modules/nestLogger';
 
 const HOSTNAME = '0.0.0.0';
+/** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
+const JSON_BODY_LIMIT = '5mb';
 
 export interface RunningApplication {
   /** Logins of the channels the bot runs (none in `api` mode). */
@@ -22,7 +24,8 @@ export interface RunningApplication {
 }
 
 /** Starts the HTTP server (API, overlay pages, overlay events) on PORT, after its bootstrap hooks. */
-const listen = async (app: INestApplication, port: number): Promise<string> => {
+const listen = async (app: NestExpressApplication, port: number): Promise<string> => {
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   await app.listen(port, HOSTNAME);
   const address = app.getHttpServer().address() as AddressInfo;
   return `http://localhost:${address.port}`;
@@ -50,7 +53,7 @@ export const startApplication = async (repos: Repositories): Promise<RunningAppl
   }
   try {
     if (mode === 'bot') await app.init();
-    else url = await listen(app as INestApplication, port);
+    else url = await listen(app as NestExpressApplication, port);
   } catch (error) {
     await app.close();
     throw error;

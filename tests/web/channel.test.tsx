@@ -30,7 +30,7 @@ describe('channel layout', () => {
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
       'Home', 'Commands', 'Events', 'Timers', 'Lists',
-      'Variables', 'Settings Soon', 'Overlay Soon', 'Export & import Soon',
+      'Variables', 'Settings', 'Overlay', 'Export & import',
     ]);
 
     await userEvent.selectOptions(screen.getByLabelText('Channel'), '7');

@@ -61,14 +61,6 @@ a.section:hover {
   font-weight: 600;
 }
 
-.soon {
-  color: var(--text-muted);
-}
-
-.soonTag {
-  font-size: var(--text-xs);
-}
-
 .footer {
   margin-top: auto;
   display: flex;

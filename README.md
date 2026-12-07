@@ -821,7 +821,11 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Timers**: create, edit (not the name), and delete [timers](#timers).
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
 - **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
-- Settings, the overlay, and export/import arrive in the next version. Moderators do not see variables, settings, the overlay, or export/import.
+- **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
+- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS.
+- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.json`, the same one `yarn export` writes. **Import** loads one: by default it adds only what the channel does not have (`yarn import`); with **Replace everything**, after confirming, it replaces the channel's data with the file (`yarn import:force`). It then shows what it added and skipped of each part.
+
+Moderators do not see variables, settings, the overlay, or export/import.
 
 The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
 
@@ -857,7 +861,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
-| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }`. |
+| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }` and answers, per part, `{ added, skipped }`. JSON bodies may be up to 5 MB. |
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 
@@ -1035,7 +1039,7 @@ apps/                           Programs that wire the libraries together
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
+  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)

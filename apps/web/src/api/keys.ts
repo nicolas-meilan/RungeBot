@@ -5,3 +5,8 @@ export const channelKey = (channelId: number) => ['channels', channelId] as cons
 export const channelResourceKey = (channelId: number, resource: ChannelResource | 'status') => (
   [...channelKey(channelId), resource] as const
 );
+
+/** The queries a change to that resource makes stale: every query of the channel after an import. */
+export const changedQueriesKey = (channelId: number, resource: ChannelResource): readonly unknown[] => (
+  resource === 'import' ? channelKey(channelId) : channelResourceKey(channelId, resource)
+);

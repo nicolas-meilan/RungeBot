@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { panelEventSchema, type PanelEvent } from '@twitch-bot/contracts/events';
-import { channelKey, channelResourceKey } from '../api/keys';
+import { changedQueriesKey, channelResourceKey } from '../api/keys';
 import { SESSION_KEY } from '../api/queryClient';
 
 export type Connection = 'connecting' | 'open' | 'closed';
@@ -66,7 +66,7 @@ export const PanelEventsProvider = ({ children }: { children: ReactNode }) => {
       switch (event.type) {
       case 'channel.changed':
         void queryClient.invalidateQueries({
-          queryKey: event.resource === 'import' ? channelKey(event.channelId) : channelResourceKey(event.channelId, event.resource),
+          queryKey: changedQueriesKey(event.channelId, event.resource),
         });
         break;
       case 'channel.status':

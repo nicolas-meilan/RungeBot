@@ -299,6 +299,16 @@ describe('channel API', () => {
       .resolves.toMatchObject({ status: 400 });
   });
 
+  it('imports files larger than Express\'s default body limit', async () => {
+    const commands = Array.from({ length: 300 }, (_, index) => ({
+      aliases: [`grande${index}`], definition: { response: `Respuesta ${index} ${'x'.repeat(400)}` },
+    }));
+    const data = { commands, events: [], timers: [], lists: [] };
+    expect(JSON.stringify(data).length).toBeGreaterThan(100 * 1024);
+    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data } }))
+      .resolves.toMatchObject({ status: 200, body: { commands: { added: 300, skipped: 0 } } });
+  });
+
   it('shows the status of the bot and sends messages as the bot', async () => {
     await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ status: 200, body: { running: true, online: false } });
     await expect(as('streamer', channel('/messages'), { method: 'POST', body: { text: ' Hola chat ' } })).resolves.toMatchObject({ status: 204 });

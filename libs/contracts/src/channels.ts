@@ -142,10 +142,22 @@ export type SetVariable = z.infer<typeof setVariableSchema>;
 
 // Settings
 
-/** GET /settings: every setting (`settings`) and the ones the channel changed (`stored`). */
+/** Every setting of a channel with its value (the core's ChannelSettings, repeated: the contracts cannot import it). */
+export const channelSettingsSchema = z.object({
+  allowModAdminCommands: z.boolean(),
+  aiUrl: z.string(),
+  aiModel: z.string(),
+  aiMemoryMessages: z.number().int(),
+  aiTrigger: z.string(),
+  allowModPanel: z.boolean(),
+});
+export type ChannelSettings = z.infer<typeof channelSettingsSchema>;
+export type ChannelSettingKey = keyof ChannelSettings;
+
+/** GET /settings: every setting (`settings`) and the ones the channel changed (`stored`; the rest use their default). */
 export const settingsSchema = z.object({
-  settings: z.record(z.string(), z.unknown()),
-  stored: z.record(z.string(), z.unknown()),
+  settings: channelSettingsSchema,
+  stored: channelSettingsSchema.partial(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -174,3 +186,7 @@ export type ChannelStatus = z.infer<typeof channelStatusSchema>;
 /** POST /import: an export file (GET /export) and whether it replaces everything. */
 export const importSchema = z.object({ data: z.unknown(), force: z.boolean().optional() });
 export type Import = z.infer<typeof importSchema>;
+
+/** The answer of POST /import: per part of the file, what it added and what it skipped (already there). */
+export const importSummarySchema = z.record(z.string(), z.object({ added: z.number().int(), skipped: z.number().int() }));
+export type ImportSummary = z.infer<typeof importSummarySchema>;

@@ -1,6 +1,9 @@
 import { createRootRoute, createRoute, createRouter, Link, Navigate, Outlet, type RouterHistory } from '@tanstack/react-router';
 import type { Session } from '@twitch-bot/contracts/session';
 import { ChannelHome } from './channel/ChannelHome';
+import { ExportImportPage } from './channelAdmin/ExportImportPage';
+import { OverlayPage } from './channelAdmin/OverlayPage';
+import { SettingsPage } from './channelAdmin/SettingsPage';
 import type { ReactNode } from 'react';
 import { CurrentChannelContext, useCurrentChannel } from './channel/currentChannel';
 import { EditCommandPage, NewCommandPage } from './content/commands/CommandEditor';
@@ -77,6 +80,9 @@ const BroadcasterOnly = ({ children }: { children: ReactNode }) => {
 };
 
 const Variables = () => <BroadcasterOnly><VariablesPage /></BroadcasterOnly>;
+const Settings = () => <BroadcasterOnly><SettingsPage /></BroadcasterOnly>;
+const Overlay = () => <BroadcasterOnly><OverlayPage /></BroadcasterOnly>;
+const ExportImport = () => <BroadcasterOnly><ExportImportPage /></BroadcasterOnly>;
 
 const NotFound = () => (
   <main className={ui.centered}>
@@ -104,6 +110,9 @@ const editTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '
 const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists', component: ListsPage });
 const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists/$name', component: ListPage });
 const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
+const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
+const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', component: Overlay });
+const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
 const routeTree = rootRoute.addChildren([
   homeRoute,
   setupRoute,
@@ -114,6 +123,7 @@ const routeTree = rootRoute.addChildren([
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,
+    settingsRoute, overlayRoute, exportImportRoute,
   ]),
 ]);
 

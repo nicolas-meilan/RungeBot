@@ -4,7 +4,7 @@ Detalle del Plan C del [roadmap general](ROADMAP.md): el panel web (`apps/web`) 
 
 > Para retomar en un chat nuevo: leer este archivo, el [roadmap general](ROADMAP.md) y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva, en la rama `feat/panel-ui` (sale de `main` después del merge del Plan B, PR #4), con commit y push al terminar cada parte, y al terminarlo se actualiza este archivo (✅ y "Cómo quedó") y la línea de estado del roadmap general.
 >
-> **Estado (06/12/2026)**: C0 ✅ (estilo A, Midnight), C1a ✅ (username propio), C1b ✅ (`apps/web`: login, username, layout, inicio del canal), C2 ✅ (alta del canal desde el panel) y C3 ✅ (comandos, eventos, timers, listas y variables), salvo la prueba con Twitch de verdad (ver C1b, C2 y C3). **Paso siguiente: C4** (settings, overlay y export/import). `database.db` está en `004`: el próximo `yarn start` le aplica la `005_user_chosen_username` (con backup `pre-migration`; se ensayó sobre una copia). Propuestas de estilo en el canvas [Panel del bot: propuestas de estilo](https://claude.ai/artifact/Weth5KiwA46KsYYW4Zu99M) (privado del autor).
+> **Estado (06/12/2026)**: **el Plan C está completo**: C0 ✅ (estilo A, Midnight), C1a ✅ (username propio), C1b ✅ (`apps/web`: login, username, layout, inicio del canal), C2 ✅ (alta del canal desde el panel), C3 ✅ (comandos, eventos, timers, listas y variables) y C4 ✅ (settings, overlay y export/import), salvo la prueba con Twitch de verdad (ver C1b a C4). Antes del merge a `main` falta esa prueba. **Paso siguiente: Plan D** (D1, en el [roadmap general](ROADMAP.md)). `database.db` está en `004`: el próximo `yarn start` le aplica la `005_user_chosen_username` (con backup `pre-migration`; se ensayó sobre una copia). Propuestas de estilo en el canvas [Panel del bot: propuestas de estilo](https://claude.ai/artifact/Weth5KiwA46KsYYW4Zu99M) (privado del autor).
 
 ## Qué es el panel
 
@@ -121,10 +121,20 @@ Cada paso cumple las reglas del roadmap general: el bot sigue andando en local, 
   - **Prueba a mano**: el build en modo `api` sobre una copia de `database.db` (otro `PORT`): las rutas nuevas del panel dan el HTML y las de la API 401 sin sesión; sobre la copia, las lecturas nuevas devuelven los 72 comandos (36 subcomandos que antes no se listaban), 77 defaults y las 4 listas con su estado.
   - **Falta probar con Twitch de verdad**: editar contenido desde el panel con una sesión real, y ver en vivo un cambio hecho por un built-in del chat.
 
-### C4. Settings y overlay
+### C4. Settings y overlay ✅ (falta la prueba con Twitch de verdad)
 
 - Settings del canal (incluye `allowModPanel` y los de IA), URL del overlay con copiar y regenerar (avisando que corta los overlays), export (descarga) e import (subir archivo, con `force` explícito).
 - **Hecho cuando**: todo lo que hoy se hace con `channel:config`, `overlay:url`, `export` e `import` se puede hacer desde la UI.
+- **Cómo quedó**:
+  - **API**: casi nada, porque B9 ya tenía las rutas. `settingsSchema` (contratos) dejó de ser un `record` suelto: `channelSettingsSchema` tipa las 6 claves (`ChannelSettings`, `ChannelSettingKey`), con un test que las compara con `DEFAULT_CHANNEL_SETTINGS` del core. Se sumó `importSummarySchema` (`{ added, skipped }` por parte). El límite del body JSON pasó de los 100 KB de Express a 5 MB (`JSON_BODY_LIMIT` en `apps/server/src/index.ts`, `useBodyParser` antes del `listen`): el export de `database.db` ya pesa 57 KB. Hay un test que importa más de 100 KB (sin el cambio daba 413).
+  - **Front** (`apps/web/src/channelAdmin/`), rutas `/settings`, `/overlay` y `/data` envueltas en `BroadcasterOnly`:
+    - Settings: los booleanos (`allowModPanel`, `allowModAdminCommands`) guardan al tocarlos. Los de IA tienen un borrador que vuelve al valor del server al guardar (así un `channel.changed` se ve si no se está editando), "Save", y "Reset to default" mientras están guardados. El placeholder del trigger es `@<bot>`. Un número que no es número viaja como texto para que el server dé su mensaje.
+    - Overlay: la URL en un input `password` de solo lectura hasta "Show"; "Copy" con `navigator.clipboard` (si falla, explica cómo copiarla a mano) y "Regenerate" con `ConfirmButton`.
+    - Export/import: la descarga es un Blob `<broadcaster>.json` (el mismo formato de `yarn export`, con 2 espacios). El import lee el archivo en el navegador (un JSON inválido no llega al server); con "Replace everything" el botón pasa a ser un `ConfirmButton` y el submit del form no lo saltea. Al terminar muestra la tabla de agregados y salteados.
+  - **Front, general**: `useChannelWrite(id, resource, schema?)` lee la respuesta si recibe un schema y acepta `settings`, `overlay` e `import`; `changedQueriesKey` (en `api/keys.ts`, compartido con `panelEvents`) invalida todo el canal tras un import. Como todas las secciones ya existen, se fue el "Soon" del menú y `Section.path` es obligatorio.
+  - **Tests**: `tests/web/channelAdmin.test.tsx` (toggles, guardar, error 400 que conserva lo escrito, reset, cambio por `channel.changed`, URL oculta, copiar y su fallo, regenerar con y sin confirmar, descarga, error del export, import normal, con force solo tras confirmar, JSON inválido, error del server, y que un mod no entra a ninguna), el contrato de settings y el import grande en `channelApi.test.ts`.
+  - **Prueba a mano**: el build en modo `api` sobre una copia de `database.db` (otro `PORT`): `/channels/1/settings`, `/overlay` y `/data` dan el panel, la API sin sesión da 401 y un body de 300 KB llega al guard (401, no 413). Los settings guardados del canal real pasan el contrato nuevo.
+  - **Falta probar con Twitch de verdad**: cambiar settings, copiar y regenerar la URL del overlay con OBS abierto, y exportar e importar desde el panel con una sesión real.
 
 ## Pendientes y riesgos
 
