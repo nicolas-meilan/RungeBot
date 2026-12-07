@@ -415,7 +415,7 @@ describe('chat arguments', () => {
         method: 'PATCH',
         url: 'https://api.example.com/channels',
         headers: {},
-        body: { game_id: '{game}', title: '{title}', tags: '{tags}' },
+        body: { game_id: '{game}', title: '{title}', tags: '{split=({tags}, ",")}' },
         error: 'No se pudo actualizar.',
       },
     }, '');
@@ -434,7 +434,7 @@ describe('chat arguments', () => {
     const bodies = await addGameCommand();
     await expect(send('!game valorant')).resolves.toEqual(['Categoría actualizada.']);
     await expect(send('!game valorant / Mi título')).resolves.toEqual(['Categoría actualizada.']);
-    await expect(send('!game valorant / Mi título / chill,fps')).resolves.toEqual(['Categoría actualizada.']);
+    await expect(send('!game valorant / Mi título / chill, fps,')).resolves.toEqual(['Categoría actualizada.']);
     expect(bodies).toEqual([
       { game_id: '516575', title: 'Valorant en directo', tags: ['spanish', 'fps'] },
       { game_id: '516575', title: 'Mi título', tags: ['spanish', 'fps'] },
@@ -442,16 +442,22 @@ describe('chat arguments', () => {
     ]);
   });
 
-  it('skips an argument with an empty section, keeps quoted commas as text, and reads name=value as text', async () => {
+  it('skips an argument with an empty section, and takes commas and name=value as text', async () => {
     const bodies = await addGameCommand();
     await send('!game valorant / / chill');
-    await send('!game valorant / "Hola, chat"');
+    await send('!game valorant / Hola, chat');
     await send('!game valorant / title=Hola');
     expect(bodies).toEqual([
-      { game_id: '516575', title: 'Valorant en directo', tags: 'chill' },
+      { game_id: '516575', title: 'Valorant en directo', tags: ['chill'] },
       { game_id: '516575', title: 'Hola, chat', tags: ['spanish', 'fps'] },
       { game_id: '516575', title: 'title=Hola', tags: ['spanish', 'fps'] },
     ]);
+  });
+
+  it('leaves out the list of an optional argument that was not sent and has no default', async () => {
+    const bodies = await addGameCommand();
+    await send('!game peak / Título');
+    expect(bodies).toEqual([{ game_id: 'peak', title: 'Título' }]);
   });
 
   it('says what is wrong with the arguments', async () => {

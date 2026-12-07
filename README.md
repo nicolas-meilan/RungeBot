@@ -343,7 +343,7 @@ Any lowercase name in braces that is not a known variable, such as `{user}` or `
 
 - Arguments are typed after the command, separated by `/`, **in order**: first the required ones, in the order they appear in the command, then the [optional](#options-of-addcommand) ones, in the order of `optional=`.
 - An empty section skips its argument: `!cmd a / / c`. An argument that is not sent renders as empty text, or takes its [default value](#default-values).
-- A value with commas becomes an array (`spanish,fps`); wrap it in quotes to keep the commas as text (`"Hello, chat"`).
+- Every argument is text, commas included (`Hello, chat`). A command that needs a list builds it from the text with [`split`](#expressions), such as `{split=({tags}, ",")}`.
 - Every section is a value: `place=x` is the text `place=x`. Sending more sections than the command has arguments is an error.
 
 ```text
@@ -351,7 +351,7 @@ Any lowercase name in braces that is not a known variable, such as `{user}` or `
 !welcome someone / the stream
 ```
 
-With `separator="X"`, the input is split by that character instead of `/`, in the same order (commas stay text):
+With `separator="X"`, the input is split by that character instead of `/`, in the same order:
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}! / separator=" "
@@ -477,7 +477,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
-| `split=(text, "sep")` | Splits text into an array. | `{split=({VALUE}, ",")}` |
+| `split=(text, "sep")` | Splits text into an array, trimming each item and dropping the empty ones. Empty text gives no value, so a request body leaves the field out. | `{split=({VALUE}, ",")}` |
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |
 | `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
 | `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
@@ -542,10 +542,10 @@ Example: a command that shows a random fact from a public API.
 Example with headers, body, and a subcommand (a `!categoria` command):
 
 ```text
-!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags={split=({tags}, ",")}} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
 ```
 
-Invoking an endpoint command works like any other command: the arguments go in order, separated by `/`, and comma-separated values become arrays. Here `game` is required and `title` and `tags` optional:
+Invoking an endpoint command works like any other command: the arguments go in order, separated by `/`. Here `game` is required and `title` and `tags` optional; `split` turns the tags into the array Twitch expects:
 
 ```text
 !categoria valorant

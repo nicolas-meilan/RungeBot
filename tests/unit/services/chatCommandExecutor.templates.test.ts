@@ -195,6 +195,12 @@ describe('text and list helpers', () => {
     await expect(render('{split=({VALUE}, ";")}', { VALUE: 'a;b;c' })).resolves.toBe('a, b, c');
   });
 
+  it('trims the split items, drops the empty ones, and gives nothing for empty text', async () => {
+    await expect(render('{join=({split=({VALUE}, ",")}, "|")}', { VALUE: ' a , b,,c, ' })).resolves.toBe('a|b|c');
+    await expect(render('[{split=({VALUE}, ",")}]', { VALUE: ' , ' })).resolves.toBe('[]');
+    await expect(render('{join=({split=({VALUE}, ",")}, "|")}', { VALUE: ['x', 'y'] })).resolves.toBe('x|y');
+  });
+
   it('requires a non-empty separator', async () => {
     await expect(render('{join=({VALUE}, "")}', { VALUE: 'x' })).rejects.toThrow('non-empty string separator');
     await expect(render('{join=({VALUE})}', { VALUE: 'x' })).rejects.toThrow('require a value and a separator');

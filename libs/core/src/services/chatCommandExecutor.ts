@@ -637,18 +637,12 @@ const parseArgumentInput = (
     if (name in argumentsByName) throw new Error(`Command argument "${name}" is duplicated.`);
     const rawInput = (match ? match[2] : part).trim();
     const quotedValue = rawInput.match(/^(['"])([\s\S]*)\1$/);
-    const isQuoted = !!quotedValue;
     const rawValue = sanitizeText(quotedValue ? quotedValue[2].replace(/\\(['"])/g, '$1') : rawInput);
     if (!rawValue || rawValue.length > MAX_ARGUMENT_LENGTH) {
       throw new Error(`Command argument "${name}" is empty or too long.`);
     }
-    argumentsByName[name] = !isQuoted && rawValue.includes(',')
-      ? rawValue.split(',').map((item) => sanitizeText(item))
-      : rawValue;
-    const parsed = argumentsByName[name];
-    if (Array.isArray(parsed) && parsed.some((item) => !item)) {
-      throw new Error(`Command argument "${name}" contains an empty array item.`);
-    }
+    // Arguments are text: a command that needs a list builds it with {split=(...)}.
+    argumentsByName[name] = rawValue;
   }
   return argumentsByName;
 };
@@ -669,8 +663,8 @@ export const getChatCommandInputArgumentNames = (definition: ChatCommandDefiniti
  * Parses what a person typed after a command in the chat. The input is split by the command's
  * separator (/ by default) and each section fills the next argument, in the order of
  * getChatCommandInputArgumentNames: `!game valorant / title / tag1,tag2`. An empty section skips
- * its argument, so it takes its default value. With the default separator, a value with commas is a
- * list unless it is quoted. Nothing is read as name=value: every section is a value.
+ * its argument, so it takes its default value. Every section is text, commas included, and nothing
+ * is read as name=value; a command that needs a list builds it with {split=({name}, ",")}.
  */
 export const parseChatCommandInput = (
   definition: ChatCommandDefinition,
@@ -690,19 +684,10 @@ export const parseChatCommandInput = (
   }
   for (const [index, rawSection] of sections.entries()) {
     const name = names[index];
-    const quotedValue = separator === undefined ? rawSection.trim().match(/^(['"])([\s\S]*)\1$/) : null;
-    const value = sanitizeText(quotedValue ? quotedValue[2] : rawSection);
+    const value = sanitizeText(rawSection);
     if (!value) continue;
     if (value.length > MAX_ARGUMENT_LENGTH) throw new ChatCommandArgumentError(`Command argument "${name}" is too long.`);
-    if (separator !== undefined || quotedValue || !value.includes(',')) {
-      argumentsByName[name] = value;
-      continue;
-    }
-    const items = value.split(',').map((item) => sanitizeText(item));
-    if (items.some((item) => !item)) {
-      throw new ChatCommandArgumentError(`Command argument "${name}" contains an empty list item.`);
-    }
-    argumentsByName[name] = items;
+    argumentsByName[name] = value;
   }
   return argumentsByName;
 };
@@ -1044,7 +1029,11 @@ const evaluateCommandExpression = async (
       if (normalizedFunctionName === 'join' || normalizedFunctionName === 'separator') {
         return Array.isArray(value) ? value.map(String).join(separator) : String(value ?? '');
       }
-      return String(value ?? '').split(separator);
+      // Each item without its spaces, and no empty items. Nothing to split gives no value, so a
+      // request body leaves the field out, as with an optional argument that was not sent.
+      if (Array.isArray(value)) return value.map(String);
+      const items = String(value ?? '').split(separator).map((item) => sanitizeText(item)).filter(Boolean);
+      return items.length > 0 ? items : undefined;
     }
     if (normalizedFunctionName === 'sortlist') {
       const parameters = splitTopLevelValues(body);
