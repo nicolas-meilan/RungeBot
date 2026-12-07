@@ -7,6 +7,7 @@ import type {
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
 import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
+import type { NewPanelSession, PanelModeration, StoredPanelSession } from './panelSessions';
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
@@ -167,6 +168,19 @@ export interface TokenRepository {
   deleteAccountTokens: (twitchId: string) => Promise<boolean>;
 }
 
+/** The panel sessions, by the hash of their ID. Times are ms since the epoch. */
+export interface PanelSessionRepository {
+  create: (session: NewPanelSession) => Promise<void>;
+  /** A session with its account's Twitch ID and login, expired or not. */
+  find: (idHash: string) => Promise<StoredPanelSession | undefined>;
+  updateModeration: (idHash: string, moderation: PanelModeration) => Promise<void>;
+  /** Moves the expiration of a session that is still in use. */
+  touch: (idHash: string, lastSeenAt: number, expiresAt: number) => Promise<void>;
+  delete: (idHash: string) => Promise<void>;
+  /** Deletes the sessions that expired by `now`; returns how many. */
+  deleteExpired: (now: number) => Promise<number>;
+}
+
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
 export interface DataTransfer {
   exportUserData: (channelId: number) => Promise<ExportedData>;
@@ -188,5 +202,6 @@ export interface Repositories {
   chatLists: ChatListRepository;
   userVariables: UserVariableRepository;
   tokens: TokenRepository;
+  panelSessions: PanelSessionRepository;
   dataTransfer: DataTransfer;
 }

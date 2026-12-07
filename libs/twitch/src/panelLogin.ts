@@ -3,7 +3,10 @@ import axios from 'axios';
 import { getAppConfig } from '@twitch-bot/config/appConfig';
 import { BASE_URL } from '@twitch-bot/core/configuration/constants';
 import logger from '@twitch-bot/core/utils/logger';
-import { buildLoginUrl, fetchTokens, missingScopes, validateAccessToken } from './auth';
+import type { Tokens } from '@twitch-bot/core/domain/accounts';
+import {
+  buildLoginUrl, fetchTokens, isRejectedRefresh, missingScopes, refreshAccessToken, validateAccessToken,
+} from './auth';
 import { LOGIN_TTL_MS, LoginError } from './loginFlow';
 
 /** The panel login only reads which channels the account moderates. */
@@ -22,6 +25,8 @@ export interface PanelIdentity {
 
 export interface PanelLoginResult {
   identity: PanelIdentity;
+  /** Kept by the session to read the moderated channels again (refreshPanelGrant). */
+  refreshToken: string;
   /** The path of this server the browser goes back to. */
   returnTo?: string;
 }
@@ -44,6 +49,34 @@ export const fetchModeratedChannelIds = async (accessToken: string, twitchId: st
   return ids;
 };
 
+/** A renewed panel login: the refresh token to keep and the channels the account moderates now. */
+export interface PanelGrant {
+  refreshToken: string;
+  moderatedTwitchIds: string[];
+}
+
+/**
+ * Renews a panel login with its refresh token and reads again which channels the account moderates.
+ * Undefined when the login ended: Twitch rejects the refresh token, or the token is for another
+ * account or lost its scope. Throws on other errors (Twitch unreachable), which end nothing.
+ */
+export const refreshPanelGrant = async (refreshToken: string, twitchId: string): Promise<PanelGrant | undefined> => {
+  let tokens: Tokens;
+  try {
+    tokens = await refreshAccessToken(refreshToken);
+  } catch (error) {
+    if (isRejectedRefresh(error)) return undefined;
+    throw error;
+  }
+  const identity = await validateAccessToken(tokens.access_token);
+  if (!identity) throw new Error('Twitch did not validate the renewed panel token.');
+  if (identity.user_id !== twitchId || missingScopes(identity, PANEL_SCOPES).length) return undefined;
+  return {
+    refreshToken: tokens.refresh_token,
+    moderatedTwitchIds: await fetchModeratedChannelIds(tokens.access_token, twitchId),
+  };
+};
+
 /** A path of this server, never another site: `/x`, not `//x` or `https://x`. */
 export const isLocalPath = (value: unknown): value is string => (
   typeof value === 'string' && /^\/(?![/\\])\S*$/.test(value) && value.length <= 500
@@ -57,7 +90,8 @@ interface PendingPanelLogin {
 /**
  * The panel logins of one process: any Twitch account may log in; what it may manage depends on the
  * channels it owns or moderates. It shares the login callback with the LoginFlow: its `state` says
- * which of them a redirect is for. The token is only used at login and never stored.
+ * which of them a redirect is for. The access token is only used at login; the session keeps the
+ * refresh token (refreshPanelGrant).
  */
 export class PanelLoginFlow {
   private readonly pending = new Map<string, PendingPanelLogin>();
@@ -95,7 +129,11 @@ export class PanelLoginFlow {
       throw new LoginError('Twitch did not say which channels you moderate. Try again.');
     }
     logger.info(`${identity.login} logged in to the panel.`);
-    return { identity: { twitchId: identity.user_id, login: identity.login, moderatedTwitchIds }, returnTo: login.returnTo };
+    return {
+      identity: { twitchId: identity.user_id, login: identity.login, moderatedTwitchIds },
+      refreshToken: tokens.refresh_token,
+      returnTo: login.returnTo,
+    };
   }
 
   /** Ends a panel login that Twitch redirected back with an error. */

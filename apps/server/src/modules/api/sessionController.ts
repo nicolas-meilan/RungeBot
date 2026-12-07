@@ -38,8 +38,8 @@ export class SessionController {
 
   @Post('logout')
   @HttpCode(204)
-  logout(@CurrentSession() session: PanelSession, @Res({ passthrough: true }) res: ServerResponse): void {
-    this.sessions.delete(session.id);
+  async logout(@CurrentSession() session: PanelSession, @Res({ passthrough: true }) res: ServerResponse): Promise<void> {
+    await this.sessions.delete(session.id);
     res.setHeader('Set-Cookie', this.sessions.cookie());
   }
 }

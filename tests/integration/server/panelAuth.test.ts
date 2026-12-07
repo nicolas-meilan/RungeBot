@@ -93,7 +93,7 @@ describe('panel login', () => {
     expect(done.status).toBe(200);
     expect(done.text).toContain('streamer is logged in to the panel.');
     const setCookie = String(done.headers['set-cookie']?.[0]);
-    expect(setCookie).toMatch(/; Path=\/; HttpOnly; SameSite=Strict; Max-Age=43200$/);
+    expect(setCookie).toMatch(/; Path=\/; HttpOnly; SameSite=Strict; Max-Age=34560000$/);
 
     const cookie = setCookie.split(';')[0];
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({

@@ -38,11 +38,11 @@ const validTokens = (identities: Record<string, Identity | Record<string, never>
   }),
 );
 
-const tokenEndpoint = (answer: { access_token: string; refresh_token: string } | { error: string; status: number }) => network.use(
+const tokenEndpoint = (answer: { access_token: string; refresh_token: string } | { error: string; status: number; message?: string }) => network.use(
   http.post(TOKEN_URL, ({ request }) => {
     tokenRequests.push(Object.fromEntries(new URL(request.url).searchParams));
     return 'error' in answer
-      ? HttpResponse.json({ error: answer.error }, { status: answer.status })
+      ? HttpResponse.json({ error: answer.error, status: answer.status, message: answer.message }, { status: answer.status })
       : HttpResponse.json(answer);
   }),
 );
@@ -457,6 +457,15 @@ describe('getAccountTokens', () => {
     tokenEndpoint({ error: 'invalid_grant', status: 400 });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
+  });
+
+  it('returns nothing when Twitch rejects the refresh token the way it does (400, Invalid refresh token)', async () => {
+    validTokens({});
+    tokenEndpoint({ error: 'Bad Request', status: 400, message: 'Invalid refresh token' });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
+    tokenEndpoint({ error: 'Unauthorized', status: 401 });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
   });
 
   it('rethrows other refresh errors', async () => {

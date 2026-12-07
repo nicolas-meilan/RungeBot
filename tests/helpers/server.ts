@@ -61,7 +61,12 @@ export const startTestServer = async (supervisor: SupervisorMock) => {
 /** Twitch's token, validate, and moderated channels endpoints: each login code belongs to one account. */
 export const mockTwitchAccounts = (network: SetupServer, accounts: Record<string, MockTwitchAccount>) => network.use(
   mock.post('https://id.twitch.tv/oauth2/token', ({ request }) => {
-    const code = new URL(request.url).searchParams.get('code') ?? '';
+    const params = new URL(request.url).searchParams;
+    // A refresh token is <code>-r: refreshing it gives the tokens of that same login code.
+    const code = params.get('grant_type') === 'refresh_token'
+      ? (params.get('refresh_token') ?? '').replace(/-r$/, '')
+      : params.get('code') ?? '';
+    if (!accounts[code]) return HttpResponse.json({ status: 400, message: 'Invalid refresh token' }, { status: 400 });
     return HttpResponse.json({ access_token: `${code}-a`, refresh_token: `${code}-r` });
   }),
   mock.get('https://id.twitch.tv/oauth2/validate', ({ request }) => {

@@ -145,6 +145,7 @@ const UP_TO_002 = { ...ONLY_INITIAL, '002_portable_schema': MIGRATIONS['002_port
 const UP_TO_003 = { ...UP_TO_002, '003_channel_ai_settings': MIGRATIONS['003_channel_ai_settings'] };
 const UP_TO_004 = { ...UP_TO_003, '004_channel_mod_panel': MIGRATIONS['004_channel_mod_panel'] };
 const UP_TO_005 = { ...UP_TO_004, '005_user_chosen_username': MIGRATIONS['005_user_chosen_username'] };
+const UP_TO_006 = { ...UP_TO_005, '006_channel_command_prefix': MIGRATIONS['006_channel_command_prefix'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -300,10 +301,31 @@ describe('006_channel_command_prefix', () => {
       `INSERT INTO chat_channel_settings (user_id, bot_id, overlay_token, ai_trigger, allow_mod_panel) VALUES (5, 3, 'token', '@ia', 1)`,
     ]) await sql.raw(statement).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['006_channel_command_prefix'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_006 })).resolves.toMatchObject({ applied: ['006_channel_command_prefix'] });
     expect(await rows(db, 'SELECT user_id, bot_id, overlay_token, ai_trigger, allow_mod_panel, command_prefix FROM chat_channel_settings')).toEqual([
       { user_id: 5, bot_id: 3, overlay_token: 'token', ai_trigger: '@ia', allow_mod_panel: 1, command_prefix: null },
     ]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_006 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+});
+
+describe('007_panel_session', () => {
+  it('adds the panel sessions, deleted with their account, and leaves the schema of a new database', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_006 });
+    await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer')`).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['007_panel_session'] });
+    await sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
+      VALUES ('hash', 5, 'r', '[]', 1, 1, 2)`).execute(db.kysely);
+    await expect(sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
+      VALUES ('other', 99, 'r', '[]', 1, 1, 2)`).execute(db.kysely)).rejects.toThrow(/FOREIGN KEY/);
+    await sql.raw('DELETE FROM "user" WHERE id = 5').execute(db.kysely);
+    expect(await rows(db, 'SELECT id_hash FROM panel_session')).toEqual([]);
 
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });
