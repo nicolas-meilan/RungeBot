@@ -4,8 +4,8 @@ import { AppConfigError, getAppConfig, parseAppConfig } from '@runge-bot/config/
 import { TEST_ENV } from '../../setup/env';
 
 const REQUIRED_ENV = {
-  CLIENT_ID: 'client',
-  CLIENT_SECRET: 'secret',
+  PRIVATE_CLIENT_ID: 'client',
+  PRIVATE_CLIENT_SECRET: 'secret',
   ENCRYPTION_KEY: 'k'.repeat(32),
 };
 
@@ -22,9 +22,9 @@ const parseError = (env: Record<string, string | undefined>): AppConfigError => 
 describe('parseAppConfig', () => {
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
-      environment: 'test',
       dataDir: '',
       encryptionKey: 'test-encryption-key-of-32-characters',
+      distribution: 'server',
       twitch: {
         clientId: 'test-client-id',
         clientSecret: 'test-client-secret',
@@ -47,8 +47,9 @@ describe('parseAppConfig', () => {
 
   it('only needs the Twitch app and the encryption key, and uses defaults for the rest', () => {
     const config = parseAppConfig(REQUIRED_ENV);
+    expect(config.distribution).toBe('server');
+    expect(config.twitch).toMatchObject({ clientId: 'client', clientSecret: 'secret' });
     expect(config.twitch.loginRedirectUri).toBe('http://localhost:6789/auth/twitch/callback');
-    expect(config.environment).toBe('');
     expect(config.dataDir).toBe('');
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
     expect(config.overlay).toEqual({ botEventsPassword: '', botEventsUrl: '' });
@@ -69,6 +70,14 @@ describe('parseAppConfig', () => {
     expect(config.ai.logTokenUsage).toBe(true);
   });
 
+  it('uses the public Twitch app, without secret, on the desktop', () => {
+    const config = parseAppConfig({ ENCRYPTION_KEY: 'k'.repeat(32), DISTRIBUTION: 'desktop', PUBLIC_CLIENT_ID: 'public', PRIVATE_CLIENT_SECRET: 'secret' });
+    expect(config.distribution).toBe('desktop');
+    expect(config.twitch.clientId).toBe('public');
+    expect(config.twitch.clientSecret).toBeUndefined();
+    expect(parseError({ ...REQUIRED_ENV, DISTRIBUTION: 'desktop' }).message).toContain('PUBLIC_CLIENT_ID is required');
+  });
+
   it('keeps a LOGIN_REDIRECT_URI that is set', () => {
     const config = parseAppConfig({ ...REQUIRED_ENV, LOGIN_REDIRECT_URI: 'https://example.com/redirect', PORT: '8080' });
     expect(config.twitch.loginRedirectUri).toBe('https://example.com/redirect');
@@ -76,13 +85,14 @@ describe('parseAppConfig', () => {
 
   it('treats blank values as missing', () => {
     expect(parseAppConfig({ ...REQUIRED_ENV, PORT: '', AI_TIMEOUT_MS: '  ' }).ai.timeoutMs).toBe(30_000);
-    expect(parseError({ ...REQUIRED_ENV, CLIENT_ID: '   ' }).message).toContain('CLIENT_ID is required');
+    expect(parseError({ ...REQUIRED_ENV, PRIVATE_CLIENT_ID: '   ' }).message).toContain('PRIVATE_CLIENT_ID is required');
   });
 
   it.each([
     [{ ENCRYPTION_KEY: undefined }, 'ENCRYPTION_KEY is required'],
     [{ ENCRYPTION_KEY: 'k'.repeat(31) }, 'ENCRYPTION_KEY must have at least 32 characters'],
-    [{ CLIENT_SECRET: undefined }, 'CLIENT_SECRET is required'],
+    [{ PRIVATE_CLIENT_SECRET: undefined }, 'PRIVATE_CLIENT_SECRET is required'],
+    [{ DISTRIBUTION: 'mobile' }, 'DISTRIBUTION must be one of server, desktop'],
     [{ LOGIN_REDIRECT_URI: 'not a url' }, 'LOGIN_REDIRECT_URI must be a URL'],
     [{ PORT: '70000' }, 'PORT must be a port number'],
     [{ SERVER_MODE: 'both' }, 'SERVER_MODE must be one of all, api, bot'],
@@ -96,7 +106,7 @@ describe('parseAppConfig', () => {
 
   it('lists every invalid variable at once', () => {
     const { message } = parseError({});
-    for (const name of ['ENCRYPTION_KEY', 'CLIENT_ID', 'CLIENT_SECRET']) {
+    for (const name of ['ENCRYPTION_KEY', 'PRIVATE_CLIENT_ID', 'PRIVATE_CLIENT_SECRET']) {
       expect(message).toContain(`  - ${name} `);
     }
   });
@@ -119,7 +129,7 @@ describe('getAppConfig', () => {
     vi.resetModules();
     const fresh = await import('@runge-bot/config/appConfig');
     const first = fresh.getAppConfig();
-    vi.stubEnv('CLIENT_ID', 'changed');
+    vi.stubEnv('PRIVATE_CLIENT_ID', 'changed');
     expect(fresh.getAppConfig()).toBe(first);
     expect(first.twitch.clientId).toBe('test-client-id');
     expect(dotenv.default.config).toHaveBeenCalledOnce();

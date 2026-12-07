@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'crypto';
 import axios from 'axios';
 import { BASE_AUTH_URL } from '@runge-bot/core/configuration/constants';
 import type { Tokens, TwitchIdentity } from '@runge-bot/core/domain/accounts';
@@ -9,7 +10,7 @@ import { getAppConfig } from '@runge-bot/config/appConfig';
 /** What an account does in some channel. Its token needs the scopes of every role it has. */
 export type AccountRole = 'broadcaster' | 'bot';
 
-type ValidatedToken = TwitchIdentity & { expires_in: number; scopes?: string[] };
+type ValidatedToken = TwitchIdentity & { client_id?: string; expires_in: number; scopes?: string[] };
 
 /** The account an access token belongs to and the scopes it grants. */
 export type ValidIdentity = TwitchIdentity & { scopes: string[] };
@@ -20,9 +21,15 @@ export type ValidTokens = { tokens: Tokens; identity: ValidIdentity };
 const TOKENS_GENERATION_ENDPOINT = '/oauth2/token';
 const TOKEN_VALIDATION_ENDPOINT = '/oauth2/validate';
 
+/** Lets the panel read which channels the account moderates (its panel login is the broadcaster login). */
+export const MODERATED_CHANNELS_SCOPE = 'user:read:moderated_channels';
+
 const SCOPES_BY_ROLE: Record<AccountRole, string[]> = {
   bot: ['chat:read', 'chat:edit', 'clips:edit', 'moderator:read:followers', 'moderator:manage:banned_users'],
-  broadcaster: ['channel:manage:broadcast', 'moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions', 'channel:manage:vips'],
+  broadcaster: [
+    'channel:manage:broadcast', 'moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions',
+    'channel:manage:vips', MODERATED_CHANNELS_SCOPE,
+  ],
 };
 
 /** The scopes an account needs for all of its roles, without repeats, in a stable order. */
@@ -31,12 +38,35 @@ export const getScopesForRoles = (roles: Iterable<AccountRole>): string[] => (
 );
 
 /**
- * Twitch's authorization page for these scopes. `state` comes back in the redirect and ties it to
- * the login that opened it. force_verify shows the page even when the browser's account already
- * authorized the app, so the person can see which account is logged in and switch it (the panel
- * login skips it: any account may log in to the panel).
+ * The app's credentials for the token endpoint: the client ID, plus the secret of the private app.
+ * The public app (the desktop distribution) has no secret.
  */
-export const buildLoginUrl = (scopes: string[], state: string, { forceVerify = true } = {}): string => {
+const clientCredentials = (): { client_id: string; client_secret?: string } => {
+  const { clientId, clientSecret } = getAppConfig().twitch;
+  return clientSecret ? { client_id: clientId, client_secret: clientSecret } : { client_id: clientId };
+};
+
+/**
+ * A new PKCE code verifier for one login: 32 random bytes, 43 base64url characters. Every login uses
+ * PKCE: the public app cannot log in without it, and the private app accepts it too.
+ */
+export const createCodeVerifier = (): string => randomBytes(32).toString('base64url');
+
+const codeChallengeOf = (codeVerifier: string): string => createHash('sha256').update(codeVerifier).digest('base64url');
+
+/**
+ * Twitch's authorization page for these scopes. `state` comes back in the redirect and ties it to
+ * the login that opened it; the code it brings is exchanged with the same `codeVerifier`.
+ * force_verify shows the page even when the browser's account already authorized the app, so the
+ * person can see which account is logged in and switch it (the panel login skips it: any account
+ * may log in to the panel).
+ */
+export const buildLoginUrl = (
+  scopes: string[],
+  state: string,
+  codeVerifier: string,
+  { forceVerify = true } = {},
+): string => {
   const { clientId, loginRedirectUri } = getAppConfig().twitch;
   const params = new URLSearchParams({
     client_id: clientId,
@@ -44,20 +74,22 @@ export const buildLoginUrl = (scopes: string[], state: string, { forceVerify = t
     response_type: 'code',
     scope: scopes.join(' '),
     state,
+    code_challenge: codeChallengeOf(codeVerifier),
+    code_challenge_method: 'S256',
     ...(forceVerify ? { force_verify: 'true' } : {}),
   });
   return `${BASE_AUTH_URL}/oauth2/authorize?${params.toString()}`;
 };
 
-/** Exchanges the code of a login redirect for the account's tokens. */
-export const fetchTokens = async (code: string, username: string, scopes: string[]): Promise<Tokens> => {
+/** Exchanges the code of a login redirect for the account's tokens, with the login's PKCE verifier. */
+export const fetchTokens = async (code: string, codeVerifier: string, username: string, scopes: string[]): Promise<Tokens> => {
   try {
     logger.info(`Requesting new tokens for ${username}...`);
-    const { clientId, clientSecret, loginRedirectUri } = getAppConfig().twitch;
+    const { loginRedirectUri } = getAppConfig().twitch;
     const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
       params: {
-        client_id: clientId,
-        client_secret: clientSecret,
+        ...clientCredentials(),
+        code_verifier: codeVerifier,
         redirect_uri: loginRedirectUri,
         grant_type: 'authorization_code',
         scope: scopes.join(' '),
@@ -72,16 +104,23 @@ export const fetchTokens = async (code: string, username: string, scopes: string
   }
 };
 
-/** The account and the scopes of an access token, or undefined when Twitch does not accept it. */
+/**
+ * The account and the scopes of an access token, or undefined when Twitch does not accept it or it
+ * belongs to another Twitch app (tokens stored by the other distribution): that account logs in again.
+ */
 export const validateAccessToken = async (accessToken: string): Promise<ValidIdentity | undefined> => {
   try {
     logger.info('Validating access token...');
     const response = await axios.get<ValidatedToken>(`${BASE_AUTH_URL}${TOKEN_VALIDATION_ENDPOINT}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    const { user_id: userId, login, scopes } = response.data;
+    const { user_id: userId, login, scopes, client_id: tokenClientId } = response.data;
     if (!userId || !login) {
       throw new Error('Twitch returned an incomplete token identity.');
+    }
+    if (tokenClientId && tokenClientId !== getAppConfig().twitch.clientId) {
+      logger.info('The access token belongs to another Twitch app: the account has to log in again.');
+      return undefined;
     }
     logger.info('Access token is valid.');
     return { user_id: userId, login: login.toLowerCase(), scopes: Array.isArray(scopes) ? scopes : [] };
@@ -91,13 +130,14 @@ export const validateAccessToken = async (accessToken: string): Promise<ValidIde
   }
 };
 
-/** New tokens for a refresh token (Twitch may hand back the same refresh token). */
+/**
+ * New tokens for a refresh token. The private app may hand back the same refresh token; the public
+ * app's refresh tokens work once (and expire after 30 days), so the new one must be stored.
+ */
 export const refreshAccessToken = async (refreshToken: string): Promise<Tokens> => {
-  const { clientId, clientSecret } = getAppConfig().twitch;
   const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
     params: {
-      client_id: clientId,
-      client_secret: clientSecret,
+      ...clientCredentials(),
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     },
@@ -127,6 +167,24 @@ export const missingScopes = (identity: ValidIdentity, scopes: string[]): string
 );
 
 /**
+ * The tokens another process stored after refreshing the same refresh token first (a script while
+ * the server runs): with the public app a refresh token works once, so ours was just spent.
+ */
+const loadTokensRefreshedElsewhere = async (
+  repos: Repositories,
+  account: TwitchAccount,
+  spent: Tokens,
+): Promise<ValidTokens | undefined> => {
+  const latest = await repos.tokens.loadAccountTokens(account.twitchId);
+  if (!latest || latest.refresh_token === spent.refresh_token) return undefined;
+  const identity = await validateAccessToken(latest.access_token);
+  if (!identity) return undefined;
+  assertTokenAccount(account, identity);
+  logger.info(`Another process refreshed the tokens of ${account.twitchUsername} first.`);
+  return { tokens: latest, identity };
+};
+
+/**
  * Valid stored tokens of an account and their scopes, refreshed when they expired. Undefined when
  * the account has no tokens or its refresh token expired. Never opens a login.
  */
@@ -151,6 +209,8 @@ const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Pro
     return { tokens: newTokens, identity: newIdentity };
   } catch (error) {
     if (isRejectedRefresh(error)) {
+      const refreshedElsewhere = await loadTokensRefreshedElsewhere(repos, account, tokens);
+      if (refreshedElsewhere) return refreshedElsewhere;
       logger.error(`Tokens expired for ${account.twitchUsername}. Log in again with yarn channel:add <broadcaster> <bot>.`);
       return undefined;
     }

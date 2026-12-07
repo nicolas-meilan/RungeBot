@@ -76,10 +76,9 @@ export const es: Translation = {
   },
   setup: {
     title: 'Agregá tu canal',
-    description: 'Dos inicios de sesión en Twitch y el bot empieza a funcionar en tu chat.',
-    stepOf: 'Paso {{step}} de 2',
+    description: 'Elegí el bot y empieza a funcionar en tu chat.',
     connectTitle: 'Conectá tu canal',
-    connectText: 'Iniciá sesión en Twitch como {{login}} para que el bot lea los eventos de tu canal (follows, suscripciones, recompensas) y lo administre. Después elegís el bot.',
+    connectText: 'Tu canal todavía no está conectado. Iniciá sesión en Twitch como {{login}} para que el bot lea los eventos de tu canal (follows, suscripciones, recompensas) y lo administre. Después elegís el bot.',
     connectButton: 'Conectar con Twitch',
     botTitle: 'Elegí el bot',
     botText: 'Tu canal {{channel}} está conectado. El bot es la cuenta que escribe en su chat.',

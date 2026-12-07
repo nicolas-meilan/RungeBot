@@ -4,13 +4,11 @@ import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 import { createAccountTokenStore } from '@runge-bot/twitch/auth';
-import { openBrowser } from '@runge-bot/twitch/browser';
 import {
   BeginLoginResult, LoginFlow, LoginRequest, LoginResult, LoginStatus,
 } from '@runge-bot/twitch/loginFlow';
 import { closeServer, startLoginCallbackServer } from '@runge-bot/twitch/loginPages';
 
-const LOCAL_ENVIRONMENT = 'local';
 const HEALTH_TIMEOUT_MS = 2000;
 /** How often a script asks the running server whether its login finished. */
 export const LOGIN_POLL_INTERVAL_MS = 500;
@@ -26,15 +24,9 @@ export interface LoginSession {
   close: () => Promise<void>;
 }
 
-/** Opens the login page in the browser, or prints it when the environment is not local. */
+/** Prints the login page: whoever runs a script is at the terminal and opens it. */
 const presentLoginUrl = (username: string, url: string): void => {
-  const { environment } = getAppConfig();
-  if (!environment || environment === LOCAL_ENVIRONMENT) {
-    logger.info(`Log in to Twitch as ${username} in the browser...`);
-    openBrowser(url);
-    return;
-  }
-  logger.info(`Please open the following URL in your browser and log in as ${username}:`);
+  logger.info(`Open this URL in your browser and log in to Twitch as ${username}:`);
   logger.info(url);
 };
 

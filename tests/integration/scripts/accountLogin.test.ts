@@ -5,9 +5,6 @@ import logger from '@runge-bot/core/utils/logger';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { getFreePort, useMockNetwork } from '../../helpers/network';
 
-const browser = vi.hoisted(() => ({ openBrowser: vi.fn() }));
-vi.mock('@runge-bot/twitch/browser', () => browser);
-
 const network = useMockNetwork();
 type AccountLogin = typeof import('../../../apps/cli/src/accountLogin');
 let accountLogin: AccountLogin;
@@ -15,7 +12,7 @@ let port: number;
 let session: Awaited<ReturnType<AccountLogin['openLoginSession']>> | undefined;
 const servers: http.Server[] = [];
 
-const STREAMER = { user_id: '1001', login: 'streamer', scopes: ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers'] };
+const STREAMER = { user_id: '1001', login: 'streamer', scopes: ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers', 'user:read:moderated_channels'] };
 
 const twitchAnswers = (identity: typeof STREAMER) => network.use(
   mswHttp.post('https://id.twitch.tv/oauth2/token', () => HttpResponse.json({ access_token: 'fresh', refresh_token: 'fresh-r' })),
@@ -36,16 +33,19 @@ const fakeServer = (routes: (method: string, path: string, body: string) => { st
   server.listen(port, '127.0.0.1', () => resolve());
 });
 
+/** The Twitch login URLs the script printed. */
+const printedUrls = (): string[] => vi.mocked(logger.info).mock.calls
+  .map(([message]) => String(message))
+  .filter((message) => message.startsWith('https://id.twitch.tv/'));
+
 const openedUrl = () => vi.waitFor(() => {
-  expect(browser.openBrowser).toHaveBeenCalled();
-  return new URL(browser.openBrowser.mock.calls.at(-1)![0] as string);
+  expect(printedUrls()).not.toEqual([]);
+  return new URL(printedUrls().at(-1)!);
 });
 
 beforeEach(async () => {
   port = await getFreePort();
   vi.stubEnv('PORT', String(port));
-  vi.stubEnv('ENVIRONMENT', 'local');
-  browser.openBrowser.mockReset();
   vi.mocked(logger.info).mockClear();
   await bootSchemaOnly();
   accountLogin = await import('../../../apps/cli/src/accountLogin');
@@ -74,25 +74,21 @@ describe('a script without the server running', () => {
     await expect(fetch(`http://127.0.0.1:${port}/auth/twitch/callback`)).rejects.toThrow();
   });
 
-  it('opens no server or browser for an account that is already logged in', async () => {
+  it('opens no server and prints no login for an account that is already logged in', async () => {
     const user = await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'stored', refresh_token: 'r' });
     await getBootedRepos().channels.ensureChannelSettings(user.id);
     network.use(mswHttp.get('https://id.twitch.tv/oauth2/validate', () => HttpResponse.json({ ...STREAMER, expires_in: 3600 })));
     session = await accountLogin.openLoginSession(getBootedRepos());
     await expect(session.ensureBroadcaster('streamer')).resolves.toMatchObject({ account: { twitchId: '1001' } });
-    expect(browser.openBrowser).not.toHaveBeenCalled();
+    expect(printedUrls()).toEqual([]);
     await fakeServer(() => ({ status: 404 }));
   });
 
-  it('prints the login URL outside local environments', async () => {
-    vi.stubEnv('ENVIRONMENT', 'production');
-    vi.resetModules();
-    accountLogin = await import('../../../apps/cli/src/accountLogin');
+  it('prints the login URL for the person at the terminal', async () => {
     session = await accountLogin.openLoginSession(getBootedRepos());
     void session.ensureBroadcaster('streamer').catch(() => undefined);
-    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Please open the following URL in your browser and log in as streamer:'));
-    expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/id\.twitch\.tv\/oauth2\/authorize\?/));
-    expect(browser.openBrowser).not.toHaveBeenCalled();
+    await openedUrl();
+    expect(logger.info).toHaveBeenCalledWith('Open this URL in your browser and log in to Twitch as streamer:');
   });
 
   it('fails when another program has the port', async () => {
@@ -136,7 +132,7 @@ describe('a script with the server running', () => {
     ];
     const broadcaster = { id: 1, twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' };
     await expect(session!.ensureBot(broadcaster, 'botty')).resolves.toMatchObject({ account: { twitchUsername: 'botty' }, channelReady: true });
-    expect(browser.openBrowser).toHaveBeenCalledWith('https://id.twitch.tv/oauth2/authorize?state=abc');
+    expect(logger.info).toHaveBeenCalledWith('https://id.twitch.tv/oauth2/authorize?state=abc');
     expect(requests.filter(({ path }) => path !== '/health')).toEqual([
       { method: 'POST', path: '/auth/twitch/logins', body: JSON.stringify({ role: 'bot', username: 'botty', channel: 'streamer' }) },
       { method: 'GET', path: '/auth/twitch/logins/abc', body: '' },
@@ -144,9 +140,9 @@ describe('a script with the server running', () => {
     ]);
   });
 
-  it('does not open the browser for an account the server says is ready', async () => {
+  it('prints no login for an account the server says is ready', async () => {
     await expect(session!.ensureBroadcaster('listo')).resolves.toMatchObject({ account: { twitchUsername: 'listo' } });
-    expect(browser.openBrowser).not.toHaveBeenCalled();
+    expect(printedUrls()).toEqual([]);
   });
 
   it.each([

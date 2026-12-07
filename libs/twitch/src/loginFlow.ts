@@ -1,10 +1,11 @@
 import { randomBytes } from 'crypto';
-import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { Tokens, TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
 import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 import {
-  AccountRole, AccountTokenStore, buildLoginUrl, fetchTokens, getScopesForRoles, missingScopes, validateAccessToken,
+  AccountRole, AccountTokenStore, buildLoginUrl, createCodeVerifier, fetchTokens, getScopesForRoles, missingScopes, validateAccessToken,
+  ValidIdentity,
 } from './auth';
 
 /** How long a login waits for its redirect, and how long its result can be read afterwards. */
@@ -56,6 +57,8 @@ interface PendingLogin {
   storedTwitchId?: string;
   returnTo?: string;
   url: string;
+  /** PKCE: the authorization code of this login is only exchanged with it. */
+  codeVerifier: string;
   expiresAt: number;
   settle: { resolve: (result: LoginResult) => void; reject: (error: Error) => void };
   result: Promise<LoginResult>;
@@ -127,13 +130,14 @@ export class LoginFlow {
     }
 
     const id = randomBytes(32).toString('base64url');
-    const url = buildLoginUrl(scopes, id);
+    const codeVerifier = createCodeVerifier();
+    const url = buildLoginUrl(scopes, id, codeVerifier);
     let settle!: PendingLogin['settle'];
     const result = new Promise<LoginResult>((resolve, reject) => { settle = { resolve, reject }; });
     // wait() may never be called: a failed login must not be an unhandled rejection.
     result.catch(() => undefined);
     this.pending.set(id, {
-      username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId, returnTo, url, expiresAt: this.now() + LOGIN_TTL_MS, settle, result,
+      username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId, returnTo, url, codeVerifier, expiresAt: this.now() + LOGIN_TTL_MS, settle, result,
     });
     logger.info(`Awaiting login for ${username}...`);
     return { status: 'pending', id, url };
@@ -205,7 +209,7 @@ export class LoginFlow {
 
   private async storeLogin(login: PendingLogin, code: string): Promise<LoginResult> {
     const { username, scopes } = login;
-    const tokens = await fetchTokens(code, username, scopes);
+    const tokens = await fetchTokens(code, login.codeVerifier, username, scopes);
     const identity = await validateAccessToken(tokens.access_token);
     if (!identity) throw new LoginError(`The access token for ${username} could not be validated.`);
     if (identity.login !== username) {
@@ -220,6 +224,26 @@ export class LoginFlow {
     const account = await this.repos.tokens.saveAccountTokens(identity, tokens);
     logger.info('Login success');
     return this.finish(login.role, account, login.channel);
+  }
+
+  /**
+   * The scopes a panel login of this Twitch account needs: the broadcaster's, plus those of the other
+   * roles the account already has (its own bot, or the bot of other channels), so storing its tokens
+   * never takes a scope away from them.
+   */
+  async getPanelLoginScopes(twitchId: string): Promise<string[]> {
+    return getScopesForRoles(await this.getRequiredRoles(await this.repos.users.getUserByTwitchId(twitchId), 'broadcaster'));
+  }
+
+  /**
+   * Stores the tokens of a panel login as the account's and creates its channel, like a broadcaster
+   * login: the panel login is the broadcaster login. The caller checked that they have every scope of
+   * getPanelLoginScopes.
+   */
+  async completeBroadcaster(identity: ValidIdentity, tokens: Tokens): Promise<LoginResult> {
+    const account = await this.repos.tokens.saveAccountTokens(identity, tokens);
+    logger.info(`${identity.login} logged in as a broadcaster through the panel.`);
+    return this.finish('broadcaster', account, undefined);
   }
 
   /** Creates the broadcaster's channel or assigns the bot to its channel, and reports a ready channel. */

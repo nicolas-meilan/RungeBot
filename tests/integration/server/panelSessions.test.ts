@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'kysely';
 import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
-import { refreshPanelGrant } from '@runge-bot/twitch/panelLogin';
+import { createAccountTokenStore } from '@runge-bot/twitch/auth';
+import { readModeratedChannels } from '@runge-bot/twitch/panelLogin';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import {
-  PANEL_MODERATION_REFRESH_MS, PANEL_SESSION_RENEW_MS, PANEL_SESSION_TTL_MS, PanelSessions, type RefreshPanelGrant,
+  PANEL_MODERATION_REFRESH_MS, PANEL_SESSION_RENEW_MS, PANEL_SESSION_TTL_MS, PanelSessions, type ReadModeratedChannels,
 } from '../../../apps/server/src/modules/api/panelSessions';
 import { bootApp, getBootedRepos } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
@@ -20,7 +21,7 @@ describe('PanelSessions', () => {
   let db: Awaited<ReturnType<typeof bootApp>>['db'];
   let repository: PanelSessionRepository;
   let now: number;
-  let refresh: ReturnType<typeof vi.fn<RefreshPanelGrant>>;
+  let refresh: ReturnType<typeof vi.fn<ReadModeratedChannels>>;
   const clock = () => now;
   const sessions = () => new PanelSessions(repository, refresh, clock);
 
@@ -28,17 +29,16 @@ describe('PanelSessions', () => {
     ({ db } = await bootApp());
     repository = getBootedRepos().panelSessions;
     now = 1_000_000;
-    refresh = vi.fn<RefreshPanelGrant>(async () => ({ refreshToken: 'r2', moderatedTwitchIds: ['4004'] }));
+    refresh = vi.fn<ReadModeratedChannels>(async () => ['4004']);
   });
 
   const userIdOf = async (login: string) => (await getBootedRepos().users.getUserByTwitchUsername(login))!.id;
 
-  it('stores only the hash of the ID and the encrypted refresh token, and survives a restart', async () => {
-    const created = await sessions().create(STREAMER, await userIdOf('streamer'), 'secret-refresh');
-    const { rows } = await sql<{ id_hash: string; refresh_token: string }>`SELECT id_hash, refresh_token FROM panel_session`.execute(db.kysely);
+  it('stores only the hash of the ID, and survives a restart', async () => {
+    const created = await sessions().create(STREAMER, await userIdOf('streamer'));
+    const { rows } = await sql<{ id_hash: string }>`SELECT id_hash FROM panel_session`.execute(db.kysely);
     expect(rows).toHaveLength(1);
     expect(rows[0].id_hash).not.toBe(created.id);
-    expect(rows[0].refresh_token).not.toContain('secret-refresh');
 
     // Another instance over the same database: what a restarted server sees.
     await expect(sessions().get(created.id)).resolves.toEqual({
@@ -50,7 +50,7 @@ describe('PanelSessions', () => {
 
   it('moves the expiration of a session in use at most once a day, and ends an unused one', async () => {
     const panel = sessions();
-    const { id } = await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    const { id } = await panel.create(STREAMER, await userIdOf('streamer'));
     now += PANEL_SESSION_RENEW_MS - 1;
     await expect(panel.get(id)).resolves.not.toHaveProperty('renewed');
 
@@ -66,9 +66,9 @@ describe('PanelSessions', () => {
     expect(rows[0].count).toBe(0);
   });
 
-  it('reads the moderated channels again every hour, keeping the new refresh token', async () => {
+  it("reads the moderated channels again every hour, with the account's tokens", async () => {
     const panel = sessions();
-    const { id } = await panel.create(STREAMER, await userIdOf('streamer'), 'r1');
+    const { id } = await panel.create(STREAMER, await userIdOf('streamer'));
     now += PANEL_MODERATION_REFRESH_MS - 1;
     await expect(panel.get(id)).resolves.toMatchObject({ moderatedTwitchIds: ['3003'] });
     expect(refresh).not.toHaveBeenCalled();
@@ -78,16 +78,16 @@ describe('PanelSessions', () => {
     expect(first).toMatchObject({ moderatedTwitchIds: ['4004'] });
     expect(second).toMatchObject({ moderatedTwitchIds: ['4004'] });
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(refresh).toHaveBeenCalledWith('r1', '1001');
+    expect(refresh).toHaveBeenCalledWith({ twitchId: '1001', twitchUsername: 'streamer' });
 
     now += PANEL_MODERATION_REFRESH_MS;
     await sessions().get(id);
-    expect(refresh).toHaveBeenLastCalledWith('r2', '1001');
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
-  it('ends the session when Twitch ended its login', async () => {
+  it('ends the session when the account can no longer use the panel', async () => {
     const panel = sessions();
-    const { id } = await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    const { id } = await panel.create(STREAMER, await userIdOf('streamer'));
     refresh.mockResolvedValueOnce(undefined);
     now += PANEL_MODERATION_REFRESH_MS;
     await expect(panel.get(id)).resolves.toBeUndefined();
@@ -96,7 +96,7 @@ describe('PanelSessions', () => {
 
   it('keeps the session and its channels while Twitch does not answer, and tries again a minute later', async () => {
     const panel = sessions();
-    const { id } = await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    const { id } = await panel.create(STREAMER, await userIdOf('streamer'));
     refresh.mockRejectedValueOnce(new Error('Twitch is down'));
     now += PANEL_MODERATION_REFRESH_MS;
     await expect(panel.get(id)).resolves.toMatchObject({ moderatedTwitchIds: ['3003'] });
@@ -110,41 +110,53 @@ describe('PanelSessions', () => {
 
   it('ends on logout and with its account', async () => {
     const panel = sessions();
-    const first = await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    const first = await panel.create(STREAMER, await userIdOf('streamer'));
     await panel.delete(first.id);
     await expect(panel.get(first.id)).resolves.toBeUndefined();
 
-    const second = await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    const second = await panel.create(STREAMER, await userIdOf('streamer'));
     await sql`DELETE FROM "user" WHERE twitch_username = 'streamer'`.execute(db.kysely);
     await expect(panel.get(second.id)).resolves.toBeUndefined();
   });
 
   it('deletes the expired sessions when it creates one', async () => {
     const panel = sessions();
-    await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    await panel.create(STREAMER, await userIdOf('streamer'));
     now += PANEL_SESSION_TTL_MS;
-    await panel.create(STREAMER, await userIdOf('streamer'), 'r');
+    await panel.create(STREAMER, await userIdOf('streamer'));
     const { rows } = await sql<{ count: number }>`SELECT COUNT(*) AS count FROM panel_session`.execute(db.kysely);
     expect(rows[0].count).toBe(1);
   });
 
 });
 
-describe('refreshPanelGrant', () => {
+describe('readModeratedChannels', () => {
+  const MOD = { twitchId: '4004', twitchUsername: 'moddy' };
+  const storeTokens = (twitchId: string, login: string, code: string) => getBootedRepos().tokens.saveAccountTokens(
+    { user_id: twitchId, login }, { access_token: `${code}-a`, refresh_token: `${code}-r` },
+  );
+  const read = (account: typeof MOD) => readModeratedChannels(createAccountTokenStore(getBootedRepos()), account);
+
   beforeEach(async () => {
     stubServerEnv();
     await bootApp();
-    mockTwitchAccounts(network, { mod: { user_id: '4004', login: 'moddy', moderates: ['1001'] }, noscope: { user_id: '5005', login: 'x', scopes: [] } });
+    mockTwitchAccounts(network, {
+      mod: { user_id: '4004', login: 'moddy', moderates: ['1001'], scopes: ['user:read:moderated_channels'] },
+      noscope: { user_id: '5005', login: 'x', scopes: [] },
+    });
   });
 
-  it('renews the login and reads the moderated channels again', async () => {
-    await expect(refreshPanelGrant('mod-r', '4004')).resolves.toEqual({ refreshToken: 'mod-r', moderatedTwitchIds: ['1001'] });
+  it("reads the moderated channels with the account's stored tokens", async () => {
+    await storeTokens('4004', 'moddy', 'mod');
+    await expect(read(MOD)).resolves.toEqual(['1001']);
   });
 
-  it('says the login ended when Twitch rejects the token, it is for another account, or it lost the scope', async () => {
-    await expect(refreshPanelGrant('revoked-r', '4004')).resolves.toBeUndefined();
-    await expect(refreshPanelGrant('mod-r', '9999')).resolves.toBeUndefined();
-    await expect(refreshPanelGrant('noscope-r', '5005')).resolves.toBeUndefined();
+  it('says the account can no longer use the panel without usable tokens or without the scope', async () => {
+    await expect(read(MOD)).resolves.toBeUndefined();
+    await storeTokens('4004', 'moddy', 'revoked');
+    await expect(read(MOD)).resolves.toBeUndefined();
+    await storeTokens('5005', 'x', 'noscope');
+    await expect(read({ twitchId: '5005', twitchUsername: 'x' })).resolves.toBeUndefined();
   });
 });
 

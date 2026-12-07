@@ -16,7 +16,16 @@ const fetchSession = async (): Promise<Session | null> => {
 /** The channels of a session change rarely (a new channel, a mod added): every screen shares one answer for a while. */
 const SESSION_STALE_MS = 5 * 60_000;
 
-export const useSession = () => useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: SESSION_STALE_MS });
+/**
+ * Who is logged in. While the login shows (no session), coming back to the tab asks again: the
+ * person may have logged in from another tab, and this one should not ask them twice.
+ */
+export const useSession = () => useQuery({
+  queryKey: SESSION_KEY,
+  queryFn: fetchSession,
+  staleTime: SESSION_STALE_MS,
+  refetchOnWindowFocus: (query) => (query.state.data === null ? 'always' : false),
+});
 
 /** The Twitch login of the panel, coming back to `returnTo` (a path of this site) afterwards. */
 export const getLoginUrl = (returnTo: string): string => `/auth/twitch/panel?returnTo=${encodeURIComponent(returnTo)}`;

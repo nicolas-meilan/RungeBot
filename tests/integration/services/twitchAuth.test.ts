@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
@@ -20,13 +21,13 @@ const onChannelReady = vi.fn();
 const VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate';
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const REDIRECT_URI = 'http://localhost:7788/auth/twitch/callback';
-const BROADCASTER_SCOPES = ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers'];
+const BROADCASTER_SCOPES = ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers', 'user:read:moderated_channels'];
 const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:banned_users', 'moderator:read:followers'];
 const ALL_SCOPES = [...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort();
 const STREAMER = { user_id: '1001', login: 'Streamer', scopes: BROADCASTER_SCOPES };
 const BOT = { user_id: '2002', login: 'botty', scopes: BOT_SCOPES };
 
-type Identity = { user_id: string; login: string; scopes?: string[] };
+type Identity = { user_id: string; login: string; scopes?: string[]; client_id?: string };
 type TokenRequest = Record<string, string>;
 const tokenRequests: TokenRequest[] = [];
 
@@ -77,7 +78,6 @@ beforeEach(async () => {
   onChannelReady.mockReset();
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
-  vi.stubEnv('ENVIRONMENT', 'local');
   await bootSchemaOnly();
   auth = await import('@runge-bot/twitch/auth');
   flows = await import('@runge-bot/twitch/loginFlow');
@@ -105,6 +105,8 @@ describe('broadcaster login', () => {
       response_type: 'code',
       scope: BROADCASTER_SCOPES.join(' '),
       state: id,
+      code_challenge: expect.any(String),
+      code_challenge_method: 'S256',
       force_verify: 'true',
     });
     expect(id).toMatch(/^[\w-]{43}$/);
@@ -116,7 +118,12 @@ describe('broadcaster login', () => {
       channel: { twitchId: '1001' },
       channelReady: false,
     });
-    expect(tokenRequests[0]).toMatchObject({ grant_type: 'authorization_code', code: 'the-code', redirect_uri: REDIRECT_URI });
+    expect(tokenRequests[0]).toMatchObject({
+      client_id: 'test-client-id', client_secret: 'test-client-secret', grant_type: 'authorization_code', code: 'the-code', redirect_uri: REDIRECT_URI,
+    });
+    // PKCE: the code is exchanged with the verifier of the challenge the authorization page got.
+    const challenge = createHash('sha256').update(tokenRequests[0].code_verifier).digest('base64url');
+    expect(challenge).toBe(url.searchParams.get('code_challenge'));
     await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toEqual({ access_token: 'fresh', refresh_token: 'fresh-r' });
     await expect(getBootedRepos().channels.getAccountRoles(result.account.id)).resolves.toEqual({ broadcaster: true, bot: false });
     expect(flow.status(id)).toMatchObject({ status: 'done', account: { twitchId: '1001' } });
@@ -466,6 +473,41 @@ describe('getAccountTokens', () => {
     expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
     tokenEndpoint({ error: 'Unauthorized', status: 401 });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+  });
+
+  it('uses the tokens another process stored when the refresh token was already spent', async () => {
+    validTokens({ newer: STREAMER });
+    network.use(http.post(TOKEN_URL, async () => {
+      // Another process (a script) refreshed first: its tokens are stored and ours no longer work.
+      await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'newer', refresh_token: 'newer-r' });
+      return HttpResponse.json({ status: 400, message: 'Invalid refresh token' }, { status: 400 });
+    }));
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toEqual({ access_token: 'newer', refresh_token: 'newer-r' });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('refreshes tokens that belong to another Twitch app', async () => {
+    validTokens({ 'user-a': { ...STREAMER, client_id: 'another-app' }, new: { ...STREAMER, client_id: 'test-client-id' } });
+    tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
+    await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
+    expect(tokenRequests).toHaveLength(1);
+  });
+
+  it('uses the public Twitch app, without secret, on the desktop', async () => {
+    vi.stubEnv('DISTRIBUTION', 'desktop');
+    vi.resetModules();
+    const desktopAuth = await import('@runge-bot/twitch/auth');
+    validTokens({ new: STREAMER });
+    tokenEndpoint({ access_token: 'new', refresh_token: 'new-r' });
+    await expect(desktopAuth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toEqual({ access_token: 'new', refresh_token: 'new-r' });
+    expect(tokenRequests).toEqual([{ client_id: 'test-public-client-id', grant_type: 'refresh_token', refresh_token: 'user-a-r' }]);
+
+    const url = new URL(desktopAuth.buildLoginUrl(['bits:read'], 'state', desktopAuth.createCodeVerifier()));
+    expect(url.searchParams.get('client_id')).toBe('test-public-client-id');
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+    await desktopAuth.fetchTokens('the-code', 'verifier', 'streamer', ['bits:read']);
+    expect(tokenRequests[1]).toMatchObject({ client_id: 'test-public-client-id', code_verifier: 'verifier', grant_type: 'authorization_code' });
+    expect(tokenRequests[1]).not.toHaveProperty('client_secret');
   });
 
   it('rethrows other refresh errors', async () => {

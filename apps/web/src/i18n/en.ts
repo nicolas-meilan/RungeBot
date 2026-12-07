@@ -74,10 +74,9 @@ export const en = {
   },
   setup: {
     title: 'Add your channel',
-    description: 'Two Twitch logins and the bot starts working in your chat.',
-    stepOf: 'Step {{step}} of 2',
+    description: 'Choose the bot and it starts working in your chat.',
     connectTitle: 'Connect your channel',
-    connectText: "Log in to Twitch as {{login}} to let the bot read your channel's events (follows, subscriptions, rewards) and manage it. Then you choose the bot.",
+    connectText: "Your channel is not connected yet. Log in to Twitch as {{login}} to let the bot read your channel's events (follows, subscriptions, rewards) and manage it. Then you choose the bot.",
     connectButton: 'Connect with Twitch',
     botTitle: 'Choose the bot',
     botText: 'Your channel {{channel}} is connected. The bot is the account that writes in its chat.',

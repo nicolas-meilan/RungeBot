@@ -146,6 +146,7 @@ const UP_TO_003 = { ...UP_TO_002, '003_channel_ai_settings': MIGRATIONS['003_cha
 const UP_TO_004 = { ...UP_TO_003, '004_channel_mod_panel': MIGRATIONS['004_channel_mod_panel'] };
 const UP_TO_005 = { ...UP_TO_004, '005_user_chosen_username': MIGRATIONS['005_user_chosen_username'] };
 const UP_TO_006 = { ...UP_TO_005, '006_channel_command_prefix': MIGRATIONS['006_channel_command_prefix'] };
+const UP_TO_007 = { ...UP_TO_006, '007_panel_session': MIGRATIONS['007_panel_session'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -319,7 +320,7 @@ describe('007_panel_session', () => {
     await migrateDatabase(db, { backupDir, migrations: UP_TO_006 });
     await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer')`).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['007_panel_session'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_007 })).resolves.toMatchObject({ applied: ['007_panel_session'] });
     await sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
       VALUES ('hash', 5, 'r', '[]', 1, 1, 2)`).execute(db.kysely);
     await expect(sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
@@ -328,8 +329,29 @@ describe('007_panel_session', () => {
     expect(await rows(db, 'SELECT id_hash FROM panel_session')).toEqual([]);
 
     const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_007 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+});
+
+describe('008_panel_session_account_tokens', () => {
+  it('drops the refresh token of the sessions, keeps them, and leaves the schema of a new database', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_007 });
+    await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES (5, '1001', 'streamer', 'streamer')`).execute(db.kysely);
+    await sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
+      VALUES ('hash', 5, 'r', '["3003"]', 1, 1, 2)`).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['008_panel_session_account_tokens'] });
+    expect(await rows(db, 'SELECT * FROM panel_session')).toEqual([
+      { id_hash: 'hash', user_id: 5, moderated_twitch_ids: '["3003"]', moderation_checked_at: 1, last_seen_at: 1, expires_at: 2 },
+    ]);
+
+    const fresh = await open();
     await migrateDatabase(fresh, { backupDir });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
   });
 });

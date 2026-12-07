@@ -4,7 +4,8 @@ import { getAppConfig } from '@runge-bot/config/appConfig';
 import type { PanelModeration, StoredPanelSession } from '@runge-bot/core/domain/panelSessions';
 import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
-import type { PanelGrant, PanelIdentity } from '@runge-bot/twitch/panelLogin';
+import type { TwitchAccount } from '@runge-bot/core/domain/channel';
+import type { PanelIdentity } from '@runge-bot/twitch/panelLogin';
 import { readCookie } from './requests';
 
 /** The cookie that holds the panel session ID. */
@@ -31,8 +32,11 @@ export interface PanelSession extends PanelIdentity {
   renewed?: boolean;
 }
 
-/** Renews a panel login (refreshPanelGrant): undefined when Twitch ended it. */
-export type RefreshPanelGrant = (refreshToken: string, twitchId: string) => Promise<PanelGrant | undefined>;
+/**
+ * Reads again the channels an account moderates, with its stored tokens (readModeratedChannels):
+ * undefined when the account can no longer use the panel.
+ */
+export type ReadModeratedChannels = (account: TwitchAccount) => Promise<string[] | undefined>;
 
 const hashId = (id: string): string => createHash('sha256').update(id).digest('base64url');
 
@@ -49,22 +53,22 @@ const toSession = (id: string, stored: StoredPanelSession, renewed: boolean): Pa
 /**
  * The panel sessions, stored in the database so a restart keeps them. A random ID in an HttpOnly,
  * SameSite=Strict cookie (only its hash is stored). A session lasts while it is used (within
- * PANEL_SESSION_TTL_MS) and while Twitch accepts the refresh token of its login, which renews the
- * moderated channels every PANEL_MODERATION_REFRESH_MS: when the account revokes the app, the
- * session ends.
+ * PANEL_SESSION_TTL_MS) and while the account's stored tokens work: every PANEL_MODERATION_REFRESH_MS
+ * they read again the channels it moderates, and when the account revoked the app (or lost its
+ * tokens) the session ends.
  */
 export class PanelSessions {
-  /** One renewal at a time per session: a refresh token is never used twice at once. */
+  /** One renewal at a time per session. */
   private readonly refreshing = new Map<string, Promise<PanelModeration | 'ended' | undefined>>();
   private readonly retryAt = new Map<string, number>();
 
   constructor(
     private readonly repository: PanelSessionRepository,
-    private readonly refreshGrant: RefreshPanelGrant,
+    private readonly readModeratedChannels: ReadModeratedChannels,
     private readonly now: () => number = Date.now,
   ) {}
 
-  async create(identity: PanelIdentity, userId: number, refreshToken: string): Promise<PanelSession> {
+  async create(identity: PanelIdentity, userId: number): Promise<PanelSession> {
     await this.purgeExpired();
     const id = randomBytes(32).toString('base64url');
     const now = this.now();
@@ -72,7 +76,6 @@ export class PanelSessions {
     await this.repository.create({
       idHash: hashId(id),
       userId,
-      refreshToken,
       moderatedTwitchIds: identity.moderatedTwitchIds,
       moderationCheckedAt: now,
       lastSeenAt: now,
@@ -137,17 +140,17 @@ export class PanelSessions {
     return renewal;
   }
 
-  /** The renewed moderation, 'ended' when Twitch ended the login, or undefined when it could not answer. */
+  /** The renewed moderation, 'ended' when the account can no longer use the panel, or undefined when Twitch could not answer. */
   private async renewNow(stored: StoredPanelSession): Promise<PanelModeration | 'ended' | undefined> {
     try {
-      const grant = await this.refreshGrant(stored.refreshToken, stored.twitchId);
-      if (!grant) {
+      const moderatedTwitchIds = await this.readModeratedChannels({ twitchId: stored.twitchId, twitchUsername: stored.login });
+      if (!moderatedTwitchIds) {
         await this.repository.delete(stored.idHash);
         this.retryAt.delete(stored.idHash);
-        logger.info(`Twitch ended the panel login of ${stored.login}: its session closed.`);
+        logger.info(`The Twitch tokens of ${stored.login} no longer work: its panel session closed.`);
         return 'ended';
       }
-      const moderation = { ...grant, moderationCheckedAt: this.now() };
+      const moderation = { moderatedTwitchIds, moderationCheckedAt: this.now() };
       await this.repository.updateModeration(stored.idHash, moderation);
       this.retryAt.delete(stored.idHash);
       return moderation;

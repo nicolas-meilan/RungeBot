@@ -3,7 +3,7 @@ import type { RunningApplication } from '../../../apps/server/src/index';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import {
-  createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv,
+  completePanelLogin, createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv,
 } from '../../helpers/server';
 
 const network = useMockNetwork();
@@ -13,6 +13,12 @@ const STREAMER = { user_id: '1001', login: 'streamer' };
 const OTHER = { user_id: '3003', login: 'other' };
 const MOD = { user_id: '4004', login: 'moddy', moderates: ['1001', '3003'] };
 const STRANGER = { user_id: '5005', login: 'stranger' };
+const BOT = { user_id: '2002', login: 'botty' };
+const BROADCASTER_SCOPES = [
+  'bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions',
+  'moderator:read:followers', 'user:read:moderated_channels',
+];
+const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:banned_users', 'moderator:read:followers'];
 
 let application: RunningApplication | undefined;
 let url: string;
@@ -24,7 +30,7 @@ beforeEach(async () => {
   const other = await getBootedRepos().users.ensureUser(OTHER.user_id, OTHER.login);
   await getBootedRepos().channels.ensureChannelSettings(other.id);
   otherChannelId = other.id;
-  mockTwitchAccounts(network, { streamer: STREAMER, other: OTHER, mod: MOD, stranger: STRANGER });
+  mockTwitchAccounts(network, { streamer: STREAMER, other: OTHER, mod: MOD, stranger: STRANGER, botty: BOT });
   ({ application, url } = await startTestServer(supervisor));
 });
 
@@ -83,10 +89,10 @@ describe('panel accounts', () => {
 });
 
 describe('panel login', () => {
-  it('opens a session for the broadcaster with their channel', async () => {
+  it('is the broadcaster login: it stores the tokens and opens a session with the connected channel', async () => {
     const start = await request(url, '/auth/twitch/panel');
     const location = new URL(start.headers.location!);
-    expect(location.searchParams.get('scope')).toBe('user:read:moderated_channels');
+    expect(location.searchParams.get('scope')).toBe(BROADCASTER_SCOPES.join(' '));
     expect(location.searchParams.has('force_verify')).toBe(false);
 
     const done = await request(url, `/auth/twitch/callback?code=streamer&state=${location.searchParams.get('state')}`);
@@ -95,23 +101,47 @@ describe('panel login', () => {
     const setCookie = String(done.headers['set-cookie']?.[0]);
     expect(setCookie).toMatch(/; Path=\/; HttpOnly; SameSite=Strict; Max-Age=34560000$/);
 
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toEqual({ access_token: 'streamer-a', refresh_token: 'streamer-r' });
     const cookie = setCookie.split(';')[0];
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       status: 200,
-      body: { user: { twitchId: '1001', login: 'streamer' }, channels: [{ id: OWNER_USER_ID, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: false, ready: false }] },
+      body: { user: { twitchId: '1001', login: 'streamer' }, channels: [{ id: OWNER_USER_ID, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: false }] },
     });
 
-    // The bot alone does not make it ready: the broadcaster still has to connect the channel.
+    // Ready once the bot has its tokens too.
     await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'b', refresh_token: 'r' });
-    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
-      body: { channels: [{ id: OWNER_USER_ID, bot: 'botty', broadcasterConnected: false, ready: false }] },
-    });
-
-    // Ready once the broadcaster and the bot have their tokens.
-    await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'a', refresh_token: 'r' });
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       body: { channels: [{ id: OWNER_USER_ID, bot: 'botty', broadcasterConnected: true, ready: true }] },
     });
+  });
+
+  it('starts a channel that the login left ready', async () => {
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'b', refresh_token: 'r' });
+    supervisor.startChannel.mockClear();
+    await panelLogin(url, 'streamer');
+    await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(OWNER_USER_ID));
+  });
+
+  it('logs in again with the scopes of every role an account that is also a bot, so its bot keeps working', async () => {
+    const start = await request(url, '/auth/twitch/panel?returnTo=/setup');
+    const first = await request(url, `/auth/twitch/callback?code=botty&state=${new URL(start.headers.location!).searchParams.get('state')}`);
+    expect(first.status).toBe(302);
+    const again = new URL(first.headers.location!);
+    expect(again.origin + again.pathname).toBe('https://id.twitch.tv/oauth2/authorize');
+    expect(again.searchParams.get('scope')).toBe([...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort().join(' '));
+    expect(first.headers['set-cookie']).toBeUndefined();
+    await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toBeUndefined();
+
+    const done = await completePanelLogin(url, again.toString(), 'botty');
+    expect(done).toMatchObject({ status: 302, headers: { location: '/setup' } });
+    expect(String(done.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=/);
+    await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toEqual({ access_token: 'botty-a', refresh_token: 'botty-r' });
+  });
+
+  it('sends a browser that already has a session straight back, without Twitch', async () => {
+    const cookie = await panelLogin(url, 'streamer');
+    await expect(request(url, '/auth/twitch/panel?returnTo=/channels/1', { cookie })).resolves.toMatchObject({ status: 302, headers: { location: '/channels/1' } });
+    await expect(request(url, '/auth/twitch/panel?returnTo=//evil.test', { cookie })).resolves.toMatchObject({ status: 302, headers: { location: '/' } });
   });
 
   it('goes back to a path of the server, never to another site', async () => {
@@ -126,17 +156,21 @@ describe('panel login', () => {
 
   it('lets moderators in only to the channels that allow it', async () => {
     const cookie = await panelLogin(url, 'mod');
-    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 200, body: { channels: [] } });
+    const moderated = async () => (await request(url, '/api/session', { cookie })).body.channels
+      .filter((channel: { access: string }) => channel.access === 'moderator');
+    await expect(moderated()).resolves.toEqual([]);
 
     await getBootedRepos().channelSettings.saveChannelSettings(otherChannelId, { allowModPanel: true });
-    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
-      body: { user: { login: 'moddy' }, channels: [{ id: otherChannelId, name: 'other', access: 'moderator', bot: null, broadcasterConnected: false, ready: false }] },
-    });
+    await expect(moderated()).resolves.toEqual([
+      { id: otherChannelId, name: 'other', access: 'moderator', bot: null, broadcasterConnected: false, ready: false },
+    ]);
   });
 
-  it('gives other accounts a session without channels', async () => {
+  it('gives every other account its own channel, waiting for a bot', async () => {
     const cookie = await panelLogin(url, 'stranger');
-    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 200, body: { channels: [] } });
+    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
+      status: 200, body: { channels: [{ name: 'stranger', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false }] },
+    });
   });
 
   it('refuses requests without a valid session', async () => {
@@ -170,7 +204,7 @@ describe('panel login', () => {
     start = await request(url, '/auth/twitch/panel');
     state = new URL(start.headers.location!).searchParams.get('state');
     const done = await request(url, `/auth/twitch/callback?code=noscope&state=${state}`);
-    expect(done).toMatchObject({ status: 400, text: expect.stringContaining('The panel login did not grant: user:read:moderated_channels.') });
+    expect(done).toMatchObject({ status: 400, text: expect.stringContaining(`The panel login did not grant: ${BROADCASTER_SCOPES.join(', ')}.`) });
     expect(done.headers['set-cookie']).toBeUndefined();
   });
 });

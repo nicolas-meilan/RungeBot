@@ -6,7 +6,7 @@ import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 import logger from '@runge-bot/core/utils/logger';
 
-const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
+const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined) }));
 vi.mock('@runge-bot/core/utils/system', () => system);
 
 const network = useMockNetwork();

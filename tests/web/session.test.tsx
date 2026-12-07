@@ -14,6 +14,17 @@ describe('session', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
+  it('leaves the login when the tab comes back after logging in from another tab', async () => {
+    mockSession(null);
+    mockStatus();
+    renderApp('/channels/1');
+    await screen.findByRole('link', { name: 'Log in with Twitch' });
+    mockSession();
+    window.dispatchEvent(new Event('visibilitychange'));
+    expect(await screen.findByRole('navigation', { name: 'Panel' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Log in with Twitch' })).toBeNull();
+  });
+
   it('asks a new account for its username before anything else', async () => {
     const user = { ...SESSION.user, username: 'user_1a2b3c4d', usernameChosen: false };
     mockSession({ ...SESSION, user });

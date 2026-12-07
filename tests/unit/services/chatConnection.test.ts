@@ -37,7 +37,7 @@ vi.mock('tmi.js', async () => {
 });
 
 const accessTokens = { get: vi.fn() };
-const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
+const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined) }));
 vi.mock('@runge-bot/core/utils/system', () => system);
 
 type ChatConnectionClass = typeof import('@runge-bot/twitch/chatConnection').ChatConnection;

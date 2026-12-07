@@ -15,12 +15,12 @@ const MOD_CHANNEL = SESSION.channels[1]!;
 const withChannels = (...channels: Session['channels']): Session => ({ ...SESSION, channels });
 
 describe('onboarding', () => {
-  it('sends a session without channels to add one, logging in its own account as the broadcaster', async () => {
+  it('sends a session without channels to connect one, logging in its own account as the broadcaster', async () => {
     mockSession(withChannels());
     const { history } = renderApp('/');
     expect(await screen.findByRole('heading', { name: 'Add your channel' })).toBeTruthy();
     expect(history.location.pathname).toBe('/setup');
-    expect(screen.getByText('Step 1 of 2')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Connect your channel' })).toBeTruthy();
     expect(loginParams(screen.getByRole('link', { name: 'Connect with Twitch' })))
       .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/setup' });
     expect(screen.queryByLabelText('Channel')).toBeNull();
@@ -32,11 +32,12 @@ describe('onboarding', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Twitch authorized "otro", not "streamer".');
   });
 
-  it('asks for the bot\'s Twitch login once the channel is connected: another account or the own one', async () => {
+  it('only asks for the bot\'s Twitch login once the panel login connected the channel: another account or the own one', async () => {
     mockSession(withChannels(NEW_CHANNEL));
     mockStatus({ running: false, online: false });
     renderApp('/setup');
-    expect(await screen.findByText('Step 2 of 2')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Choose the bot' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Connect with Twitch' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Log in the bot with Twitch' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Log in the bot with Twitch' }).hasAttribute('disabled')).toBe(true);
 
@@ -56,7 +57,7 @@ describe('onboarding', () => {
   it('goes back to the broadcaster login when the channel lost its tokens, even with a bot that logged in', async () => {
     mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty', broadcasterConnected: false }));
     renderApp('/setup');
-    expect(await screen.findByText('Step 1 of 2')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Connect your channel' })).toBeTruthy();
     expect(loginParams(screen.getByRole('link', { name: 'Connect with Twitch' })))
       .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/setup' });
     expect(screen.queryByLabelText('Bot\'s Twitch login')).toBeNull();

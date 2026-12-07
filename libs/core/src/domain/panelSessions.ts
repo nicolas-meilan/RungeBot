@@ -1,6 +1,6 @@
 /**
- * A panel login kept in storage. The session ID itself is never stored, only its hash. The refresh
- * token of the panel login reads again, from time to time, which channels the account moderates.
+ * A panel login kept in storage. The session ID itself is never stored, only its hash. The account's
+ * own tokens read again, from time to time, which channels it moderates.
  */
 export interface StoredPanelSession {
   idHash: string;
@@ -9,7 +9,6 @@ export interface StoredPanelSession {
   /** The account's Twitch ID and login, as stored for that user. */
   twitchId: string;
   login: string;
-  refreshToken: string;
   /** Twitch IDs of the channels the account moderated when last checked. */
   moderatedTwitchIds: string[];
   /** When those channels were read (ms since the epoch), like the other times. */
@@ -20,9 +19,8 @@ export interface StoredPanelSession {
 
 export type NewPanelSession = Omit<StoredPanelSession, 'twitchId' | 'login'>;
 
-/** What a renewed panel login brings: Twitch may hand back another refresh token. */
+/** The channels an account moderates, as read again for its session. */
 export interface PanelModeration {
-  refreshToken: string;
   moderatedTwitchIds: string[];
   moderationCheckedAt: number;
 }

@@ -5,7 +5,7 @@ import { createServices } from '@runge-bot/core/useCases/index';
 import logger from '@runge-bot/core/utils/logger';
 import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
-import { PanelLoginFlow, refreshPanelGrant } from '@runge-bot/twitch/panelLogin';
+import { PanelLoginFlow, readModeratedChannels } from '@runge-bot/twitch/panelLogin';
 import type { BotControl } from '../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
@@ -59,8 +59,11 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     { provide: APP_INTERCEPTOR, useClass: ChannelChangesInterceptor },
     {
       provide: PanelSessions,
-      useFactory: (repos: Repositories) => new PanelSessions(repos.panelSessions, refreshPanelGrant),
-      inject: [REPOSITORIES],
+      useFactory: (repos: Repositories, tokens: AccountTokenStore) => new PanelSessions(
+        repos.panelSessions,
+        (account) => readModeratedChannels(tokens, account),
+      ),
+      inject: [REPOSITORIES, ACCOUNT_TOKENS],
     },
     { provide: PanelLoginFlow, useFactory: () => new PanelLoginFlow() },
     { provide: PanelAccess, useFactory: (repos: Repositories) => new PanelAccess(repos), inject: [REPOSITORIES] },
