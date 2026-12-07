@@ -75,7 +75,7 @@ describe('documentation', () => {
 
   it('keeps the panel behind the login, which links to the documentation', async () => {
     mockSession(null);
-    const { history } = renderApp('/channels/1/events');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/events');
     await userEvent.click(await screen.findByRole('link', { name: 'Documentation' }));
     await waitFor(() => expect(history.location.pathname).toBe('/docs/start'));
   });
@@ -86,7 +86,7 @@ describe('documentation in the panel', () => {
     mockSession();
     mockStatus();
     mockPanelEvents();
-    renderApp('/channels/1');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     const menu = screen.getByRole('navigation', { name: 'Panel' });
     expect(within(menu).getByRole('link', { name: 'Documentation' }).getAttribute('href')).toBe('/docs');
@@ -96,7 +96,7 @@ describe('documentation in the panel', () => {
   it('shows a new command how to write it, and opens its variables and functions', async () => {
     mockSession();
     mockPanelEvents();
-    renderApp('/channels/1/commands/new');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
     const help = await screen.findByRole('complementary', { name: 'Help' });
     expect(within(help).getByRole('heading', { name: 'How do I write the response?' })).toBeTruthy();
     expect(within(help).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/commands#create');
@@ -114,8 +114,8 @@ describe('template help in the editors', () => {
   const openEventEditor = async () => {
     mockSession();
     mockPanelEvents();
-    network.use(http.get('/api/channels/1/events', () => HttpResponse.json([FOLLOW])));
-    renderApp('/channels/1/events/eventsub/onfollow');
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/events', () => HttpResponse.json([FOLLOW])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onfollow');
     const action = await screen.findByLabelText('Action') as HTMLTextAreaElement;
     await waitFor(() => expect(action.value).toBe('Gracias '));
     return action;

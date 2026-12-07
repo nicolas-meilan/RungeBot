@@ -12,11 +12,11 @@ export type ChannelResource = z.infer<typeof channelResourceSchema>;
  * session can manage.
  */
 export const panelEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('channel.changed'), channelId: z.number().int(), resource: channelResourceSchema }),
-  z.object({ type: z.literal('channel.status'), channelId: z.number().int(), status: channelStatusSchema }),
+  z.object({ type: z.literal('channel.changed'), channelId: z.string().uuid(), resource: channelResourceSchema }),
+  z.object({ type: z.literal('channel.status'), channelId: z.string().uuid(), status: channelStatusSchema }),
   z.object({
     type: z.literal('command.executed'),
-    channelId: z.number().int(),
+    channelId: z.string().uuid(),
     command: z.string().nullable(),
     source: z.enum(['chat', 'event', 'command']),
     response: z.string(),

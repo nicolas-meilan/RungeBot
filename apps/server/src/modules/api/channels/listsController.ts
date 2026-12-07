@@ -4,7 +4,7 @@ import {
 import {
   AddListItem, addListItemSchema, List, ListAvailability, listAvailabilitySchema, SaveList, saveListSchema, UpdateListItem, updateListItemSchema,
 } from '@runge-bot/contracts/channels';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { REPOSITORIES, SERVICES } from '../../tokens';
@@ -26,7 +26,7 @@ export class ListsController {
 
   @Get()
   async list(@CurrentChannel() channel: PanelChannel): Promise<List[]> {
-    return this.repos.chatLists.getChatListDetails(channel.id);
+    return this.repos.chatLists.getChatListDetails(channel.databaseId);
   }
 
   /** Creates the list, or changes its expiration and adds `initialItem`. `changed` is false when nothing changed. */
@@ -36,20 +36,20 @@ export class ListsController {
     @Param('name') name: string,
     @Body(new ZodBody(saveListSchema)) body: SaveList,
   ): Promise<{ changed: boolean }> {
-    return { changed: await runUseCase(() => this.services.lists.saveList(channel.id, name, body)) };
+    return { changed: await runUseCase(() => this.services.lists.saveList(channel.databaseId, name, body)) };
   }
 
   @Delete(':name')
   @HttpCode(204)
   async remove(@CurrentChannel() channel: PanelChannel, @Param('name') name: string): Promise<void> {
-    found(await runUseCase(() => this.services.lists.removeList(channel.id, name)), `List ${name}`);
+    found(await runUseCase(() => this.services.lists.removeList(channel.databaseId, name)), `List ${name}`);
   }
 
   /** Removes every item; the list stays. */
   @Post(':name/clean')
   @HttpCode(200)
   async clean(@CurrentChannel() channel: PanelChannel, @Param('name') name: string): Promise<{ removed: number }> {
-    return { removed: await runUseCase(() => this.services.lists.cleanList(channel.id, name)) };
+    return { removed: await runUseCase(() => this.services.lists.cleanList(channel.databaseId, name)) };
   }
 
   @Put(':name/availability')
@@ -59,7 +59,7 @@ export class ListsController {
     @Param('name') name: string,
     @Body(new ZodBody(listAvailabilitySchema)) body: ListAvailability,
   ): Promise<void> {
-    found(await runUseCase(() => this.services.lists.setAvailability(channel.id, name, body.available)), `List ${name}`);
+    found(await runUseCase(() => this.services.lists.setAvailability(channel.databaseId, name, body.available)), `List ${name}`);
   }
 
   /** Adds an item; 409 when its key is already in the list. */
@@ -69,7 +69,7 @@ export class ListsController {
     @Param('name') name: string,
     @Body(new ZodBody(addListItemSchema)) body: AddListItem,
   ): Promise<{ position: number }> {
-    const position = await runUseCase(() => this.services.lists.addItem(channel.id, name, body.item));
+    const position = await runUseCase(() => this.services.lists.addItem(channel.databaseId, name, body.item));
     if (position === false) throw new ConflictException('The item is already in the list.');
     return { position };
   }
@@ -82,12 +82,12 @@ export class ListsController {
     @Param('key') key: string,
     @Body(new ZodBody(updateListItemSchema)) body: UpdateListItem,
   ): Promise<void> {
-    found(await runUseCase(() => this.services.lists.updateItem(channel.id, name, key, body.changes)), `Item ${key}`);
+    found(await runUseCase(() => this.services.lists.updateItem(channel.databaseId, name, key, body.changes)), `Item ${key}`);
   }
 
   @Delete(':name/items/:key')
   @HttpCode(204)
   async removeItem(@CurrentChannel() channel: PanelChannel, @Param('name') name: string, @Param('key') key: string): Promise<void> {
-    found(await runUseCase(() => this.services.lists.removeItem(channel.id, name, key)), `Item ${key}`);
+    found(await runUseCase(() => this.services.lists.removeItem(channel.databaseId, name, key)), `Item ${key}`);
   }
 }

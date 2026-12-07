@@ -23,7 +23,7 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }) => 
 );
 
 /** Whether the bot is in the chat now: the same status the channel's home reads. */
-const RunningState = ({ channelId }: { channelId: number }) => {
+const RunningState = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const status = useQuery({
     queryKey: channelResourceKey(channelId, 'status'),

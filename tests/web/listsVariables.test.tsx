@@ -28,14 +28,14 @@ const mockLists = (initial: List[] = [COLA, SORTEO]) => {
   };
   const find = (name: unknown) => lists.find((list) => list.name === name)!;
   network.use(
-    http.get('/api/channels/1/lists', () => HttpResponse.json(lists)),
-    http.put('/api/channels/1/lists/:name/availability', async ({ params, request }) => {
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/lists', () => HttpResponse.json(lists)),
+    http.put('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name/availability', async ({ params, request }) => {
       await record('PUT', request, `/lists/${String(params.name)}/availability`);
       const list = find(params.name);
       list.isAvailable = !list.isAvailable;
       return new HttpResponse(null, { status: 204 });
     }),
-    http.put('/api/channels/1/lists/:name', async ({ params, request }) => {
+    http.put('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name', async ({ params, request }) => {
       await record('PUT', request, `/lists/${String(params.name)}`);
       const { expiration } = received.at(-1)!.body as { expiration?: List['expiration'] };
       const existing = lists.find((list) => list.name === params.name);
@@ -43,17 +43,17 @@ const mockLists = (initial: List[] = [COLA, SORTEO]) => {
       else lists = [...lists, { name: String(params.name).trim().replace(/\s+/g, '_'), isAvailable: true, expiration: null, items: [] }];
       return HttpResponse.json({ changed: true });
     }),
-    http.delete('/api/channels/1/lists/:name', async ({ params, request }) => {
+    http.delete('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name', async ({ params, request }) => {
       await record('DELETE', request, `/lists/${String(params.name)}`);
       lists = lists.filter((list) => list.name !== params.name);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.post('/api/channels/1/lists/:name/clean', async ({ params, request }) => {
+    http.post('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name/clean', async ({ params, request }) => {
       await record('POST', request, `/lists/${String(params.name)}/clean`);
       find(params.name).items = [];
       return HttpResponse.json({ removed: 2 });
     }),
-    http.post('/api/channels/1/lists/:name/items', async ({ params, request }) => {
+    http.post('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name/items', async ({ params, request }) => {
       await record('POST', request, `/lists/${String(params.name)}/items`);
       const { item } = received.at(-1)!.body as { item: List['items'][number] };
       const list = find(params.name);
@@ -61,14 +61,14 @@ const mockLists = (initial: List[] = [COLA, SORTEO]) => {
       list.items.push({ ...item, timestamp: 1_700_000_200_000 });
       return HttpResponse.json({ position: list.items.length }, { status: 201 });
     }),
-    http.patch('/api/channels/1/lists/:name/items/:key', async ({ params, request }) => {
+    http.patch('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name/items/:key', async ({ params, request }) => {
       await record('PATCH', request, `/lists/${String(params.name)}/items/${String(params.key)}`);
       const { changes } = received.at(-1)!.body as { changes: Record<string, unknown> };
       const item = find(params.name).items.find(({ key }) => key === params.key)!;
       Object.assign(item, changes);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.delete('/api/channels/1/lists/:name/items/:key', async ({ params, request }) => {
+    http.delete('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name/items/:key', async ({ params, request }) => {
       await record('DELETE', request, `/lists/${String(params.name)}/items/${String(params.key)}`);
       const list = find(params.name);
       list.items = list.items.filter(({ key }) => key !== params.key);
@@ -85,7 +85,7 @@ describe('lists', () => {
   it('shows each list with its items, status, and expiration, and opens or closes it', async () => {
     mockSession();
     const received = mockLists();
-    renderApp('/channels/1/lists');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists');
     await screen.findByRole('link', { name: 'cola' });
     expect(tableRows().slice(1).map((row) => row.slice(0, 4))).toEqual([
       ['cola', '2', 'Open', 'After 2 hours'],
@@ -99,11 +99,11 @@ describe('lists', () => {
   it('creates a list, filters to it, and opens it from the toast', async () => {
     mockSession();
     const received = mockLists([COLA]);
-    const { history } = renderApp('/channels/1/lists');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/lists');
     await screen.findByRole('link', { name: 'cola' });
     await userEvent.type(screen.getByLabelText('New list'), 'mi cola');
     await userEvent.click(screen.getByRole('button', { name: 'Create list' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/lists'));
     expect(received).toEqual([{ method: 'PUT', path: '/lists/mi cola', body: {} }]);
     expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('mi_cola');
     await waitFor(() => expect(tableRows().slice(1).map((row) => row[0])).toEqual(['mi_cola']));
@@ -113,7 +113,7 @@ describe('lists', () => {
 
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
     await userEvent.click(within(toastRegion).getByRole('link', { name: /List mi_cola added/ }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists/mi_cola'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/lists/mi_cola'));
     expect(await screen.findByRole('heading', { level: 1, name: 'mi_cola' })).toBeTruthy();
   });
 
@@ -121,9 +121,9 @@ describe('lists', () => {
     mockSession();
     mockLists([]);
     network.use(
-      http.put('/api/channels/1/lists/:name', () => HttpResponse.json({ message: 'Invalid list name.' }, { status: 400 })),
+      http.put('/api/channels/00000000-0000-4000-8000-000000000001/lists/:name', () => HttpResponse.json({ message: 'Invalid list name.' }, { status: 400 })),
     );
-    renderApp('/channels/1/lists');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists');
     expect(await screen.findByText('No lists yet.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('New list'), 'mala');
     await userEvent.click(screen.getByRole('button', { name: 'Create list' }));
@@ -136,7 +136,7 @@ describe('lists', () => {
   it('adds, edits, and removes items', async () => {
     mockSession();
     const received = mockLists();
-    renderApp('/channels/1/lists/cola');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists/cola');
     const items = await screen.findByRole('region', { name: 'Items (2)' });
     expect(tableRows(items).map((row) => row.slice(0, 3))).toEqual([
       ['Key', 'Value', 'rango'], ['pepe', 'Pepe', 'oro'], ['juan', 'Juan', ''],
@@ -175,7 +175,7 @@ describe('lists', () => {
   it('empties the list, changes its expiration, and deletes it', async () => {
     mockSession();
     const received = mockLists();
-    const { history } = renderApp('/channels/1/lists/cola');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/lists/cola');
     await userEvent.click(await screen.findByRole('button', { name: 'Remove every item of cola' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('The list is empty.')).toBeTruthy();
@@ -193,7 +193,7 @@ describe('lists', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete cola' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/lists'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/lists'));
     expect(received).toEqual([
       { method: 'POST', path: '/lists/cola/clean' },
       { method: 'PUT', path: '/lists/cola', body: { expiration: { minutes: 30, action: 'Chau {ITEM.key}' } } },
@@ -205,7 +205,7 @@ describe('lists', () => {
   it('says when a list does not exist', async () => {
     mockSession();
     mockLists([]);
-    renderApp('/channels/1/lists/nada');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists/nada');
     expect((await screen.findByRole('alert')).textContent).toBe('List nada not found.');
   });
 });
@@ -216,19 +216,19 @@ describe('variables', () => {
     let names = ['API_KEY'];
     const received: Received = [];
     network.use(
-      http.get('/api/channels/1/variables', () => HttpResponse.json({ names })),
-      http.put('/api/channels/1/variables/:name', async ({ params, request }) => {
+      http.get('/api/channels/00000000-0000-4000-8000-000000000001/variables', () => HttpResponse.json({ names })),
+      http.put('/api/channels/00000000-0000-4000-8000-000000000001/variables/:name', async ({ params, request }) => {
         received.push({ method: 'PUT', path: `/variables/${String(params.name)}`, body: await request.json() });
         names = [...names, String(params.name).toUpperCase().replace(/\s+/g, '_')];
         return HttpResponse.json({ name: names.at(-1) });
       }),
-      http.delete('/api/channels/1/variables/:name', ({ params }) => {
+      http.delete('/api/channels/00000000-0000-4000-8000-000000000001/variables/:name', ({ params }) => {
         received.push({ method: 'DELETE', path: `/variables/${String(params.name)}` });
         names = names.filter((name) => name !== params.name);
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderApp('/channels/1/variables');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/variables');
     expect(await screen.findByText('{API_KEY}')).toBeTruthy();
 
     const value = screen.getByLabelText('Value');
@@ -252,7 +252,7 @@ describe('variables', () => {
 
   it('is only for the broadcaster', async () => {
     mockSession();
-    renderApp('/channels/7/variables');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007/variables');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
   });
 });

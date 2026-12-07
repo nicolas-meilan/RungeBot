@@ -4,7 +4,7 @@ import {
 import {
   Command, CommandDefaults, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
 } from '@runge-bot/contracts/channels';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import type { ChatCommand } from '@runge-bot/core/domain/commands';
 import type { Repositories } from '@runge-bot/core/domain/ports';
@@ -35,12 +35,12 @@ export class CommandsController {
 
   @Get()
   list(@CurrentChannel() channel: PanelChannel): Command[] {
-    return this.repos.chatCommands.getChatCommands(channel.id, { includeSubcommands: true }).map(toCommand);
+    return this.repos.chatCommands.getChatCommands(channel.databaseId, { includeSubcommands: true }).map(toCommand);
   }
 
   @Get(':alias')
   get(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Command {
-    const command = this.services.commands.getCommand(channel.id, alias);
+    const command = this.services.commands.getCommand(channel.databaseId, alias);
     if (!command) throw new NotFoundException(`Command ${alias} not found.`);
     return toCommand(command);
   }
@@ -48,7 +48,7 @@ export class CommandsController {
   @Post()
   async create(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(createCommandSchema)) body: CreateCommand): Promise<Command> {
     return toCommand(await runUseCase(() => this.services.commands.addCommand(
-      channel.id,
+      channel.databaseId,
       body.aliases,
       body.definition as ChatCommandDefinition,
       body.description,
@@ -64,7 +64,7 @@ export class CommandsController {
     @Param('alias') alias: string,
     @Body(new ZodBody(createCommandSchema)) body: CreateCommand,
   ): Promise<Command> {
-    return toCommand(await runUseCase(() => this.services.commands.updateCommand(channel.id, alias, {
+    return toCommand(await runUseCase(() => this.services.commands.updateCommand(channel.databaseId, alias, {
       aliases: body.aliases,
       definition: body.definition as ChatCommandDefinition,
       description: body.description,
@@ -79,21 +79,21 @@ export class CommandsController {
     @Param('alias') alias: string,
     @Body(new ZodBody(updateCommandSchema)) body: UpdateCommand,
   ): Promise<Command> {
-    return toCommand(await runUseCase(() => this.services.commands.updateDescription(channel.id, alias, body.description)));
+    return toCommand(await runUseCase(() => this.services.commands.updateDescription(channel.databaseId, alias, body.description)));
   }
 
   /** Removes one alias; the command goes too when it was its last one. */
   @Delete(':alias')
   async remove(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Promise<{ alias: string; valueDeleted: boolean }> {
-    const removed = await runUseCase(() => this.services.commands.removeCommand(channel.id, alias));
+    const removed = await runUseCase(() => this.services.commands.removeCommand(channel.databaseId, alias));
     if (!removed) throw new NotFoundException(`Command ${alias} not found.`);
     return removed;
   }
 
   @Get(':alias/defaults')
   defaults(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Promise<CommandDefaults> {
-    if (!this.services.commands.getCommand(channel.id, alias)) throw new NotFoundException(`Command ${alias} not found.`);
-    return runUseCase(() => this.services.commands.getDefaultValues(channel.id, alias));
+    if (!this.services.commands.getCommand(channel.databaseId, alias)) throw new NotFoundException(`Command ${alias} not found.`);
+    return runUseCase(() => this.services.commands.getDefaultValues(channel.databaseId, alias));
   }
 
   @Put(':alias/defaults')
@@ -103,7 +103,7 @@ export class CommandsController {
     @Param('alias') alias: string,
     @Body(new ZodBody(setCommandDefaultsSchema)) body: SetCommandDefaults,
   ): Promise<void> {
-    await runUseCase(() => this.services.commands.setDefaultValues(channel.id, alias, body.targetField, body.lookupValue, body.values));
+    await runUseCase(() => this.services.commands.setDefaultValues(channel.databaseId, alias, body.targetField, body.lookupValue, body.values));
   }
 
   /** Removes the default values of a command, optionally only of one field or lookup key. */
@@ -115,6 +115,6 @@ export class CommandsController {
     @Query('lookupValue') lookupValue: unknown,
   ): Promise<{ removed: number }> {
     const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
-    return { removed: await runUseCase(() => this.services.commands.removeDefaultValues(channel.id, alias, text(targetField), text(lookupValue))) };
+    return { removed: await runUseCase(() => this.services.commands.removeDefaultValues(channel.databaseId, alias, text(targetField), text(lookupValue))) };
   }
 }

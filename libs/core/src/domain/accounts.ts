@@ -5,6 +5,7 @@
  */
 export type TwitchUser = {
   id: number;
+  publicId: string;
   twitchId: string;
   username: string;
   twitchUsername: string;

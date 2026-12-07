@@ -15,7 +15,7 @@ import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 const variableNamesSchema = z.object({ names: z.array(z.string()) });
 
-const SetVariable = ({ channelId }: { channelId: number }) => {
+const SetVariable = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'variables');
@@ -66,7 +66,7 @@ const SetVariable = ({ channelId }: { channelId: number }) => {
   );
 };
 
-const VariableRow = ({ channelId, name }: { channelId: number; name: string }) => {
+const VariableRow = ({ channelId, name }: { channelId: string; name: string }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'variables');
   return (

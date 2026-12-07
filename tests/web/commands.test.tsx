@@ -26,20 +26,20 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
   const received: Array<{ method: string; path: string; body?: unknown }> = [];
   const find = (alias: string) => commands.find((command) => command.aliases.includes(alias));
   network.use(
-    http.get('/api/channels/1/commands', () => HttpResponse.json(commands)),
-    http.get('/api/channels/1/commands/:alias/defaults', () => HttpResponse.json([])),
-    http.get('/api/channels/1/commands/:alias', ({ params }) => {
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json(commands)),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands/:alias/defaults', () => HttpResponse.json([])),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands/:alias', ({ params }) => {
       const command = find(String(params.alias));
       return command ? HttpResponse.json(command) : HttpResponse.json({ message: 'Command not found.' }, { status: 404 });
     }),
-    http.post('/api/channels/1/commands', async ({ request }) => {
+    http.post('/api/channels/00000000-0000-4000-8000-000000000001/commands', async ({ request }) => {
       const body = await request.json() as Partial<Omit<Command, 'id'>> & Pick<Command, 'aliases' | 'definition'>;
       received.push({ method: 'POST', path: '/commands', body });
       const created = { description: '', requiredRole: 'BASIC', isSubcommand: false, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
       commands.push(created);
       return HttpResponse.json(created, { status: 201 });
     }),
-    http.put('/api/channels/1/commands/:alias', async ({ params, request }) => {
+    http.put('/api/channels/00000000-0000-4000-8000-000000000001/commands/:alias', async ({ params, request }) => {
       const body = await request.json() as Omit<Command, 'id'>;
       received.push({ method: 'PUT', path: `/commands/${String(params.alias)}`, body });
       if (body.definition.response.includes('{broken')) return HttpResponse.json({ message: 'Unclosed {.' }, { status: 400 });
@@ -47,7 +47,7 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
       Object.assign(current, body, { aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) });
       return HttpResponse.json(current);
     }),
-    http.delete('/api/channels/1/commands/:alias', ({ params }) => {
+    http.delete('/api/channels/00000000-0000-4000-8000-000000000001/commands/:alias', ({ params }) => {
       const alias = String(params.alias);
       received.push({ method: 'DELETE', path: `/commands/${alias}` });
       commands = commands
@@ -65,7 +65,7 @@ describe('commands', () => {
   it('lists the commands, subcommands included, and filters them', async () => {
     mockSession();
     mockCommands();
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
     await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!rango Subcommand']));
     expect(screen.getByRole('link', { name: 'Commands' }).getAttribute('aria-current')).toBe('page');
@@ -84,7 +84,7 @@ describe('commands', () => {
     const SUB: Command = { ...RANGO, id: 4, aliases: ['sub'] };
     mockSession();
     mockCommands([RANGO, HOLA, SUB, CHAU]);
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!chau', '!rango Subcommand', '!sub Subcommand']));
   });
 
@@ -92,7 +92,7 @@ describe('commands', () => {
     const MOD: Command = { ...HOLA, id: 3, aliases: ['mod'], requiredRole: 'MOD' };
     mockSession();
     mockCommands([HOLA, RANGO, MOD]);
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!mod', '!rango Subcommand']));
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
 
@@ -127,7 +127,7 @@ describe('commands', () => {
     mockSession();
     const request = { ...RANGO.definition.request, method: 'POST', body: { city: '{args}' } };
     mockCommands([HOLA, { ...RANGO, definition: { ...RANGO.definition, request, optionalArguments: ['region'], argumentSeparator: ',' } }]);
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     const toggle = await screen.findByRole('button', { name: 'Details of !rango' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('row', { name: 'Details of !rango' })).toBeNull();
@@ -153,14 +153,14 @@ describe('commands', () => {
   it('says when there are none', async () => {
     mockSession();
     mockCommands([]);
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     expect(await screen.findByText(/No commands yet/)).toBeTruthy();
   });
 
   it('creates a command with a request, filters the list, and opens its detail from the toast', async () => {
     mockSession();
     const api = mockCommands();
-    const { history } = renderApp('/channels/1/commands');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
     await screen.findByRole('heading', { level: 1, name: 'New command' });
 
@@ -187,7 +187,7 @@ describe('commands', () => {
     await userEvent.clear(screen.getByLabelText('Body (JSON)'));
     await userEvent.type(screen.getByLabelText('Body (JSON)'), '{{"city": "{{args}"}');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands'));
     expect(api.received).toEqual([{
       method: 'POST',
       path: '/commands',
@@ -209,7 +209,7 @@ describe('commands', () => {
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
     const toastLink = within(toastRegion).getByRole('link', { name: /Command !clima added/ });
     await userEvent.click(toastLink);
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/clima'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/clima'));
     expect(await screen.findByRole('heading', { level: 1, name: '!clima, !tiempo' })).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Notifications' })).queryByRole('listitem')).toBeNull();
   });
@@ -218,18 +218,18 @@ describe('commands', () => {
     mockSession();
     mockCommands();
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    const { history } = renderApp('/channels/1/commands/new');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
     await screen.findByRole('heading', { level: 1, name: 'New command' });
 
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima');
     await userEvent.type(screen.getByLabelText('Response'), 'Soleado');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands'));
 
     const toastRegion = await screen.findByRole('region', { name: 'Notifications' });
     await userEvent.click(within(toastRegion).getByRole('link', { name: 'Set default values' }));
     await waitFor(() => {
-      expect(history.location.pathname).toBe('/channels/1/commands/clima');
+      expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/clima');
       expect(history.location.hash.replace(/^#/, '')).toBe('defaultvalues');
     });
     const defaultsCard = await screen.findByRole('region', { name: 'Default values' });
@@ -240,7 +240,7 @@ describe('commands', () => {
   it('edits a command, shows the server message, and follows a new first alias', async () => {
     mockSession();
     const api = mockCommands();
-    const { history } = renderApp('/channels/1/commands/rango');
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     expect(await screen.findByRole('heading', { level: 1, name: '!rango' })).toBeTruthy();
     expect((await screen.findByLabelText('URL') as HTMLInputElement).value).toBe('https://api.test/rank');
     expect((screen.getByLabelText('Header 1 value') as HTMLInputElement).value).toBe('Bearer {API_KEY}');
@@ -258,7 +258,7 @@ describe('commands', () => {
     await userEvent.clear(screen.getByLabelText('Aliases'));
     await userEvent.type(screen.getByLabelText('Aliases'), '!nivel !rango');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/nivel'));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/nivel'));
     expect(api.received.at(-1)).toMatchObject({ method: 'PUT', path: '/commands/rango', body: { aliases: ['!nivel', '!rango'] } });
     expect(await screen.findByRole('heading', { level: 1, name: '!nivel, !rango' })).toBeTruthy();
   });
@@ -266,7 +266,7 @@ describe('commands', () => {
   it('deletes every alias of a command after confirming', async () => {
     mockSession();
     const api = mockCommands();
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await userEvent.click(await screen.findByRole('button', { name: 'Delete !hola' }));
     expect(screen.getByRole('group', { name: 'Delete !hola, !hi?' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -282,11 +282,11 @@ describe('commands', () => {
     mockSession();
     const api = mockCommands();
     const events = mockPanelEvents();
-    renderApp('/channels/1/commands');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await waitFor(() => expect(rows()).toHaveLength(2));
     await waitFor(() => expect(events.clients).toHaveLength(1));
     api.set([HOLA]);
-    events.send({ type: 'channel.changed', channelId: 1, resource: 'commands' });
+    events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'commands' });
     await waitFor(() => expect(rows()).toEqual(['!hola, !hi']));
   });
 });
@@ -298,21 +298,21 @@ describe('command defaults', () => {
     let defaults = [{ targetField: '$result', lookupValue: 'pepe', values: { $result: 'Oro' } }];
     const received: unknown[] = [];
     network.use(
-      http.get('/api/channels/1/commands/rango/defaults', () => HttpResponse.json(defaults)),
-      http.put('/api/channels/1/commands/rango/defaults', async ({ request }) => {
+      http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands/rango/defaults', () => HttpResponse.json(defaults)),
+      http.put('/api/channels/00000000-0000-4000-8000-000000000001/commands/rango/defaults', async ({ request }) => {
         const body = await request.json() as typeof defaults[number];
         received.push(body);
         defaults = [...defaults, body];
         return new HttpResponse(null, { status: 204 });
       }),
-      http.delete('/api/channels/1/commands/rango/defaults', ({ request }) => {
+      http.delete('/api/channels/00000000-0000-4000-8000-000000000001/commands/rango/defaults', ({ request }) => {
         const query = new URL(request.url).searchParams;
         received.push(Object.fromEntries(query));
         defaults = defaults.filter(({ lookupValue }) => lookupValue !== query.get('lookupValue'));
         return HttpResponse.json({ removed: 1 });
       }),
     );
-    renderApp('/channels/1/commands/rango');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     const section = await screen.findByRole('region', { name: 'Default values' });
     expect(await within(section).findByText('{"$result":"Oro"}')).toBeTruthy();
 

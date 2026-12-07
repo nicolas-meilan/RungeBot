@@ -130,7 +130,7 @@ describe('a script with the server running', () => {
       { status: 200, body: { status: 'pending', url: 'x' } },
       { status: 200, body: { status: 'done', account: { twitchUsername: 'botty' }, channel: { twitchUsername: 'streamer' }, channelReady: true } },
     ];
-    const broadcaster = { id: 1, twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' };
+    const broadcaster = { id: 1, publicId: '00000000-0000-4000-8000-000000000001', twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' };
     await expect(session!.ensureBot(broadcaster, 'botty')).resolves.toMatchObject({ account: { twitchUsername: 'botty' }, channelReady: true });
     expect(logger.info).toHaveBeenCalledWith('https://id.twitch.tv/oauth2/authorize?state=abc');
     expect(requests.filter(({ path }) => path !== '/health')).toEqual([

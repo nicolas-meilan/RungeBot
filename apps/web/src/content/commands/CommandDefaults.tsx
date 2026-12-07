@@ -15,11 +15,11 @@ type Entry = Defaults[number];
 
 const valuesText = (values: Entry['values']): string => JSON.stringify(values);
 
-const removePath = (channelId: number, alias: string, { targetField, lookupValue }: Entry): string => (
+const removePath = (channelId: string, alias: string, { targetField, lookupValue }: Entry): string => (
   `${channelPath(channelId, 'commands', alias, 'defaults')}?${new URLSearchParams({ targetField, lookupValue }).toString()}`
 );
 
-const AddDefault = ({ channelId, alias }: { channelId: number; alias: string }) => {
+const AddDefault = ({ channelId, alias }: { channelId: string; alias: string }) => {
   const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'commands');
@@ -74,7 +74,7 @@ const AddDefault = ({ channelId, alias }: { channelId: number; alias: string }) 
 };
 
 /** The default values of a command: what it answers, or the arguments it uses, for a given lookup key. */
-export const CommandDefaults = ({ channelId, alias }: { channelId: number; alias: string }) => {
+export const CommandDefaults = ({ channelId, alias }: { channelId: string; alias: string }) => {
   const { t } = useTranslation();
   const defaults = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands', alias, 'defaults'), commandDefaultsSchema);
   const remove = useChannelWrite(channelId, 'commands');

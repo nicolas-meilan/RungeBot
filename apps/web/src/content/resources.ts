@@ -9,7 +9,7 @@ type ContentResource = Extract<ChannelResource, 'commands' | 'events' | 'timers'
 type WrittenResource = ContentResource | 'import';
 
 /** The path of a channel's route: /api/channels/:id/<path>. Names in it are encoded. */
-export const channelPath = (channelId: number, ...parts: string[]): string => (
+export const channelPath = (channelId: string, ...parts: string[]): string => (
   `/api/channels/${channelId}/${parts.map(encodeURIComponent).join('/')}`
 );
 
@@ -17,7 +17,7 @@ export const channelPath = (channelId: number, ...parts: string[]): string => (
  * A read of one resource of the channel. Its key starts with the resource's, so a change to it
  * (here or announced by channel.changed) reloads every read of that resource.
  */
-export const useChannelQuery = <T>(channelId: number, resource: ContentResource, path: string, schema: z.ZodType<T>) => useQuery({
+export const useChannelQuery = <T>(channelId: string, resource: ContentResource, path: string, schema: z.ZodType<T>) => useQuery({
   queryKey: [...channelResourceKey(channelId, resource), path],
   queryFn: () => apiRequest(path, schema),
 });
@@ -30,9 +30,9 @@ export interface Write extends RequestOptions {
  * A write to one resource of the channel (an import writes all of them): on success, its reads
  * reload. With a schema, it reads the answer.
  */
-export function useChannelWrite(channelId: number, resource: WrittenResource): UseMutationResult<void, Error, Write>;
-export function useChannelWrite<T>(channelId: number, resource: WrittenResource, schema: z.ZodType<T>): UseMutationResult<T, Error, Write>;
-export function useChannelWrite<T>(channelId: number, resource: WrittenResource, schema?: z.ZodType<T>) {
+export function useChannelWrite(channelId: string, resource: WrittenResource): UseMutationResult<void, Error, Write>;
+export function useChannelWrite<T>(channelId: string, resource: WrittenResource, schema: z.ZodType<T>): UseMutationResult<T, Error, Write>;
+export function useChannelWrite<T>(channelId: string, resource: WrittenResource, schema?: z.ZodType<T>) {
   const queryClient = useQueryClient();
   return useMutation<T | void, Error, Write>({
     mutationFn: ({ path, ...options }: Write) => (schema ? apiRequest(path, schema, options) : apiRequest(path, undefined, options)),

@@ -14,7 +14,7 @@ describe('bot page', () => {
   it('shows the bot of the channel and changes it with a Twitch login that comes back here', async () => {
     mockSession();
     mockStatus({ running: true, online: false });
-    renderApp('/channels/1/bot');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('botty')).toBeTruthy();
     expect(within(account).getByText('A separate account')).toBeTruthy();
@@ -28,13 +28,13 @@ describe('bot page', () => {
     await userEvent.clear(login);
     await userEvent.type(login, 'otrobot');
     expect(loginParams(within(change).getByRole('link', { name: 'Log in the bot with Twitch' })))
-      .toEqual({ role: 'bot', username: 'otrobot', channel: 'streamer', returnTo: '/channels/1/bot' });
+      .toEqual({ role: 'bot', username: 'otrobot', channel: 'streamer', returnTo: '/channels/00000000-0000-4000-8000-000000000001/bot' });
   });
 
   it('says when the bot is the broadcaster\'s own account or has to log in again', async () => {
     mockSession(withOwnChannel({ bot: 'streamer', ready: false }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/1/bot?loginError=The+login+of+streamer+did+not+grant%3A+chat%3Aread.');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot?loginError=The+login+of+streamer+did+not+grant%3A+chat%3Aread.');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('Your own account')).toBeTruthy();
     expect(within(account).getByText('Has to log in again')).toBeTruthy();
@@ -46,7 +46,7 @@ describe('bot page', () => {
   it('says the bot waits for the channel when the broadcaster is not connected', async () => {
     mockSession(withOwnChannel({ broadcasterConnected: false, ready: false }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/1/bot');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('Waiting for your channel to connect')).toBeTruthy();
     expect(screen.queryByText(/has to log in again before it can run the channel/)).toBeNull();
@@ -55,7 +55,7 @@ describe('bot page', () => {
   it('asks a channel without a bot to choose one', async () => {
     mockSession(withOwnChannel({ bot: null, ready: false }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/1/bot');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     expect(await screen.findByText('This channel has no bot yet.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Choose the bot' })).toBeTruthy();
   });
@@ -63,7 +63,7 @@ describe('bot page', () => {
   it('is only for the broadcaster', async () => {
     mockSession();
     mockStatus();
-    renderApp('/channels/7/bot');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007/bot');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Bot' })).toBeNull();
   });

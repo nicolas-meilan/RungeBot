@@ -147,6 +147,7 @@ const UP_TO_004 = { ...UP_TO_003, '004_channel_mod_panel': MIGRATIONS['004_chann
 const UP_TO_005 = { ...UP_TO_004, '005_user_chosen_username': MIGRATIONS['005_user_chosen_username'] };
 const UP_TO_006 = { ...UP_TO_005, '006_channel_command_prefix': MIGRATIONS['006_channel_command_prefix'] };
 const UP_TO_007 = { ...UP_TO_006, '007_panel_session': MIGRATIONS['007_panel_session'] };
+const UP_TO_008 = { ...UP_TO_007, '008_panel_session_account_tokens': MIGRATIONS['008_panel_session_account_tokens'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -207,7 +208,7 @@ describe('002_portable_schema', () => {
     const ddl = (await schemaOf(db)).map((object) => object.sql ?? '').join('\n');
     expect(ddl).not.toMatch(/COLLATE|GLOB|AUTOINCREMENT|unixepoch/i);
     expect(await rows(db, 'SELECT * FROM sqlite_sequence')).toEqual([]);
-    await expect(sql`INSERT INTO "user" (twitch_id, username, twitch_username) VALUES ('3', 'Upper', 'upper')`.execute(db.kysely))
+    await expect(sql`INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES ('00000000-0000-4000-8000-000000000003', '3', 'Upper', 'upper')`.execute(db.kysely))
       .rejects.toThrow(/CHECK/);
     await sql`DELETE FROM "user" WHERE id = 5`.execute(db.kysely);
     expect(await rows(db, 'SELECT * FROM chat_list_item')).toEqual([]);
@@ -343,7 +344,7 @@ describe('008_panel_session_account_tokens', () => {
     await sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
       VALUES ('hash', 5, 'r', '["3003"]', 1, 1, 2)`).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['008_panel_session_account_tokens'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['008_panel_session_account_tokens', '009_public_user_id'] });
     expect(await rows(db, 'SELECT * FROM panel_session')).toEqual([
       { id_hash: 'hash', user_id: 5, moderated_twitch_ids: '["3003"]', moderation_checked_at: 1, last_seen_at: 1, expires_at: 2 },
     ]);
@@ -353,5 +354,27 @@ describe('008_panel_session_account_tokens', () => {
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+});
+
+describe('009_public_user_id', () => {
+  it('assigns unique public UUIDs to existing users and requires one for new users', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_008 });
+    await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES
+      (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['009_public_user_id'] });
+    const ids = await rows<{ public_id: string }>(db, 'SELECT public_id FROM "user" ORDER BY id');
+    expect(ids).toHaveLength(2);
+    expect(ids.map(({ public_id }) => public_id)).toEqual([
+      expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+      expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    ]);
+    expect(new Set(ids.map(({ public_id }) => public_id)).size).toBe(2);
+    await expect(sql`INSERT INTO "user" (twitch_id, username, twitch_username) VALUES ('3003', 'other', 'other')`.execute(db.kysely))
+      .rejects.toThrow(/public_id is required/);
+    await expect(sql`UPDATE "user" SET public_id = NULL WHERE id = 5`.execute(db.kysely))
+      .rejects.toThrow(/public_id is required/);
   });
 });

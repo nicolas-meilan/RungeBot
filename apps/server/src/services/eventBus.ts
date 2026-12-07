@@ -1,7 +1,13 @@
 import type { PanelEvent } from '@runge-bot/contracts/events';
 import logger from '@runge-bot/core/utils/logger';
 
-export type PanelEventListener = (event: PanelEvent) => void;
+type WithDatabaseChannelId<Event> = Event extends { channelId: string }
+  ? Omit<Event, 'channelId'> & { channelId: number }
+  : never;
+
+/** Internal events use the database key. The WebSocket gateway replaces it with the public UUID. */
+export type InternalPanelEvent = WithDatabaseChannelId<PanelEvent>;
+export type PanelEventListener = (event: InternalPanelEvent) => void;
 
 /**
  * Live events for the panels: what the API changed, the bot's channel status, and the commands
@@ -11,7 +17,7 @@ export type PanelEventListener = (event: PanelEvent) => void;
 export class EventBus {
   private readonly listeners = new Set<PanelEventListener>();
 
-  publish(event: PanelEvent): void {
+  publish(event: InternalPanelEvent): void {
     for (const listener of this.listeners) {
       try {
         listener(event);

@@ -17,7 +17,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 
-const BackToTimers = ({ channelId }: { channelId: number }) => {
+const BackToTimers = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   return (
     <Link className={backLinkClass} to="/channels/$channelId/timers" params={{ channelId: String(channelId) }}>
@@ -28,7 +28,7 @@ const BackToTimers = ({ channelId }: { channelId: number }) => {
 };
 
 /** A timer; without `timer`, a new one (its name cannot change later). */
-const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) => {
+const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) => {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();

@@ -5,7 +5,7 @@ import type { ChannelRepository, UserRepository } from '@runge-bot/core/domain/p
 import type { Database } from './database';
 import type { Tables } from './tables';
 
-type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
+type UserRow = { id: number; public_id: string; twitch_id: string; username: string; twitch_username: string };
 
 /** A broadcaster's channel row joined with its bot and the bot's user account. */
 const channelsWithBots = (kysely: Kysely<Tables>) => kysely.selectFrom('chat_channel_settings as settings')
@@ -14,6 +14,7 @@ const channelsWithBots = (kysely: Kysely<Tables>) => kysely.selectFrom('chat_cha
 
 const toTwitchUser = (row: UserRow): TwitchUser => ({
   id: row.id,
+  publicId: row.public_id,
   twitchId: row.twitch_id,
   username: row.username,
   twitchUsername: row.twitch_username,
@@ -57,7 +58,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     const broadcaster = await users.getUserByTwitchUsername(broadcasterTwitchUsername);
     if (!broadcaster) return undefined;
     const row = await channelsWithBots(kysely)
-      .select(['bot_users.id', 'bot_users.twitch_id', 'bot_users.username', 'bot_users.twitch_username'])
+      .select(['bot_users.id', 'bot_users.public_id', 'bot_users.twitch_id', 'bot_users.username', 'bot_users.twitch_username'])
       .where('settings.user_id', '=', broadcaster.id)
       .executeTakeFirst();
     return row && toTwitchUser(row);
@@ -67,7 +68,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
   const getChannels = async (): Promise<TwitchUser[]> => {
     const rows = await kysely.selectFrom('chat_channel_settings as settings')
       .innerJoin('user', 'user.id', 'settings.user_id')
-      .select(['user.id', 'user.twitch_id', 'user.username', 'user.twitch_username'])
+      .select(['user.id', 'user.public_id', 'user.twitch_id', 'user.username', 'user.twitch_username'])
       .orderBy('user.twitch_username')
       .execute();
     return rows.map(toTwitchUser);
@@ -82,8 +83,10 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       .innerJoin('user as broadcaster', 'broadcaster.id', 'settings.user_id')
       .select([
         'broadcaster.id as b_id', 'broadcaster.twitch_id as b_twitch_id',
+        'broadcaster.public_id as b_public_id',
         'broadcaster.username as b_username', 'broadcaster.twitch_username as b_twitch_username',
         'bot_users.id as bot_id', 'bot_users.twitch_id as bot_twitch_id',
+        'bot_users.public_id as bot_public_id',
         'bot_users.username as bot_username', 'bot_users.twitch_username as bot_twitch_username',
       ])
       .where(({ exists, selectFrom }) => exists(
@@ -95,8 +98,8 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       .orderBy('broadcaster.twitch_username')
       .execute();
     return rows.map((row) => ({
-      broadcaster: toTwitchUser({ id: row.b_id, twitch_id: row.b_twitch_id, username: row.b_username, twitch_username: row.b_twitch_username }),
-      bot: toTwitchUser({ id: row.bot_id, twitch_id: row.bot_twitch_id, username: row.bot_username, twitch_username: row.bot_twitch_username }),
+      broadcaster: toTwitchUser({ id: row.b_id, public_id: row.b_public_id, twitch_id: row.b_twitch_id, username: row.b_username, twitch_username: row.b_twitch_username }),
+      bot: toTwitchUser({ id: row.bot_id, public_id: row.bot_public_id, twitch_id: row.bot_twitch_id, username: row.bot_username, twitch_username: row.bot_twitch_username }),
     }));
   };
 

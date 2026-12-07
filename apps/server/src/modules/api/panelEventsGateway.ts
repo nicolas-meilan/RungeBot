@@ -2,10 +2,9 @@ import type { IncomingMessage, Server } from 'http';
 import type { Duplex } from 'stream';
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import type { PanelEvent } from '@runge-bot/contracts/events';
 import logger from '@runge-bot/core/utils/logger';
 import WebSocket, { WebSocketServer } from 'ws';
-import { EventBus } from '../../services/eventBus';
+import { EventBus, type InternalPanelEvent } from '../../services/eventBus';
 import { PanelAccess } from './panelAccess';
 import { PanelSessions } from './panelSessions';
 import { hasForeignOrigin } from './requests';
@@ -86,8 +85,7 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
   }
 
   /** Sends the event to every open panel whose session can manage its channel; closes the ended sessions. */
-  private async broadcast(event: PanelEvent): Promise<void> {
-    const payload = JSON.stringify(event);
+  private async broadcast(event: InternalPanelEvent): Promise<void> {
     await Promise.all([...this.clients].map(async ([ws, sessionId]) => {
       try {
         const session = await this.sessions.get(sessionId);
@@ -97,7 +95,8 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
           return;
         }
         if (ws.readyState !== WebSocket.OPEN) return;
-        if (await this.access.accessTo(session, event.channelId)) ws.send(payload);
+        const channel = await this.access.accessToDatabaseId(session, event.channelId);
+        if (channel) ws.send(JSON.stringify({ ...event, channelId: channel.id }));
       } catch (error) {
         logger.error('Could not send a panel event:', error instanceof Error ? error.message : error);
       }

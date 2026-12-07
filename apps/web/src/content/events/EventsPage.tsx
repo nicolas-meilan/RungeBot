@@ -16,7 +16,7 @@ import { SearchBar, useSearchFilter } from '../searchFilter';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
 const EventActions = ({ channelId, sourceType, eventKey, event }: {
-  channelId: number; sourceType: EventSource; eventKey: string; event?: Event;
+  channelId: string; sourceType: EventSource; eventKey: string; event?: Event;
 }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'events');

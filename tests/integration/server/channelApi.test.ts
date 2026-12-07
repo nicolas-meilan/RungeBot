@@ -21,18 +21,20 @@ const ACCOUNTS = {
 
 let application: RunningApplication | undefined;
 let url: string;
-let otherChannelId: number;
+let ownerPublicId: string;
+let otherPublicId: string;
 const cookies: Record<string, string> = {};
 
-const channel = (path = '') => `/api/channels/${OWNER_USER_ID}${path}`;
+const channel = (path = '') => `/api/channels/${ownerPublicId}${path}`;
 const as = (who: keyof typeof ACCOUNTS, path: string, options: TestRequest = {}) => request(url, path, { ...options, cookie: cookies[who] });
 
 const start = async (mode: 'all' | 'api' = 'all') => {
   stubServerEnv(mode);
   await bootApp();
   const other = await getBootedRepos().users.ensureUser('3003', 'other');
+  ownerPublicId = (await getBootedRepos().users.getUserByTwitchId('1001'))!.publicId;
   await getBootedRepos().channels.ensureChannelSettings(other.id);
-  otherChannelId = other.id;
+  otherPublicId = other.publicId;
   ({ application, url } = await startTestServer(supervisor));
   for (const who of Object.keys(ACCOUNTS)) cookies[who] = await panelLogin(url, who);
 };
@@ -93,7 +95,7 @@ describe('channel API permissions', () => {
     await expect(as('stranger', channel(path), { method, body })).resolves.toMatchObject({
       status: 403, body: { message: 'You cannot manage this channel' },
     });
-    await expect(as('streamer', `/api/channels/${otherChannelId}${path}`, { method, body })).resolves.toMatchObject({ status: 403 });
+    await expect(as('streamer', `/api/channels/${otherPublicId}${path}`, { method, body })).resolves.toMatchObject({ status: 403 });
     await expect(as('mod', channel(path), { method, body })).resolves.toMatchObject({ status: 403 });
 
     await getBootedRepos().channelSettings.saveChannelSettings(OWNER_USER_ID, { allowModPanel: true });
@@ -105,8 +107,9 @@ describe('channel API permissions', () => {
     expect(asBroadcaster.status, asBroadcaster.text).toBeLessThan(300);
   });
 
-  it('refuses channel IDs that are not numbers and writes from other sites', async () => {
+  it('refuses channel IDs that are not public UUIDs and writes from other sites', async () => {
     await expect(as('streamer', '/api/channels/abc/commands')).resolves.toMatchObject({ status: 403 });
+    await expect(as('streamer', '/api/channels/1/commands')).resolves.toMatchObject({ status: 403 });
     await expect(as('streamer', channel('/commands'), { method: 'POST', body: COMMAND, headers: { Origin: 'http://evil.test' } }))
       .resolves.toMatchObject({ status: 403 });
   });
@@ -372,22 +375,22 @@ describe('panel events WebSocket', () => {
 
     let message = nextMessage(panel);
     await as('streamer', channel('/timers/redes'), { method: 'PUT', body: { intervalMinutes: 15, action: 'Seguime' } });
-    await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: OWNER_USER_ID, resource: 'timers' });
+    await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: ownerPublicId, resource: 'timers' });
 
     message = nextMessage(panel);
     supervisor.options.onStatusChange!(OWNER_USER_ID, { running: true, online: true });
-    await expect(message).resolves.toEqual({ type: 'channel.status', channelId: OWNER_USER_ID, status: { running: true, online: true } });
+    await expect(message).resolves.toEqual({ type: 'channel.status', channelId: ownerPublicId, status: { running: true, online: true } });
 
     message = nextMessage(panel);
     supervisor.options.onChannelChange!(OWNER_USER_ID, 'commands');
-    await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: OWNER_USER_ID, resource: 'commands' });
+    await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: ownerPublicId, resource: 'commands' });
 
     message = nextMessage(panel);
     await (supervisor.options.overlays as BotEventsServer).sendCommandExecuted(OWNER_USER_ID, {
       command: 'hola', source: 'chat', data: {}, response: 'Hola TWITCH_USER_ACCESS_TOKEN=abc',
     });
     await expect(message).resolves.toEqual({
-      type: 'command.executed', channelId: OWNER_USER_ID, command: 'hola', source: 'chat', response: 'Hola TWITCH_USER_ACCESS_TOKEN=[redacted]',
+      type: 'command.executed', channelId: ownerPublicId, command: 'hola', source: 'chat', response: 'Hola TWITCH_USER_ACCESS_TOKEN=[redacted]',
     });
     expect(strangerMessages).toEqual([]);
     panel.close();

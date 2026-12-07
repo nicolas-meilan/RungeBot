@@ -23,8 +23,8 @@ const mockSettings = (initial: Partial<ChannelSettings> = {}) => {
   const received: Received = [];
   const answer = (): Settings => ({ settings: { ...DEFAULTS, ...stored }, stored });
   network.use(
-    http.get('/api/channels/1/settings', () => HttpResponse.json(answer())),
-    http.put('/api/channels/1/settings/:key', async ({ params, request }) => {
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/settings', () => HttpResponse.json(answer())),
+    http.put('/api/channels/00000000-0000-4000-8000-000000000001/settings/:key', async ({ params, request }) => {
       const body = await request.json() as { value: unknown };
       received.push({ method: 'PUT', path: `/settings/${String(params.key)}`, body });
       if (params.key === 'aiMemoryMessages' && typeof body.value !== 'number') {
@@ -33,7 +33,7 @@ const mockSettings = (initial: Partial<ChannelSettings> = {}) => {
       stored = { ...stored, [String(params.key)]: body.value };
       return HttpResponse.json(answer());
     }),
-    http.delete('/api/channels/1/settings/:key', ({ params }) => {
+    http.delete('/api/channels/00000000-0000-4000-8000-000000000001/settings/:key', ({ params }) => {
       received.push({ method: 'DELETE', path: `/settings/${String(params.key)}` });
       stored = Object.fromEntries(Object.entries(stored).filter(([key]) => key !== params.key));
       return HttpResponse.json(answer());
@@ -53,8 +53,8 @@ const mockOverlay = () => {
   let url = OVERLAY_URL;
   const received: Received = [];
   network.use(
-    http.get('/api/channels/1/overlay', () => HttpResponse.json({ url })),
-    http.post('/api/channels/1/overlay/token', () => {
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay', () => HttpResponse.json({ url })),
+    http.post('/api/channels/00000000-0000-4000-8000-000000000001/overlay/token', () => {
       received.push({ method: 'POST', path: '/overlay/token' });
       url = NEW_OVERLAY_URL;
       return HttpResponse.json({ url });
@@ -74,7 +74,7 @@ const SUMMARY = {
 
 const mockImport = (answer: () => Response = () => HttpResponse.json(SUMMARY)) => {
   const received: Received = [];
-  network.use(http.post('/api/channels/1/import', async ({ request }) => {
+  network.use(http.post('/api/channels/00000000-0000-4000-8000-000000000001/import', async ({ request }) => {
     received.push({ method: 'POST', path: '/import', body: await request.json() });
     return answer();
   }));
@@ -91,7 +91,7 @@ describe('settings', () => {
   it('turns the moderator options on and off at once', async () => {
     mockSession();
     const { received } = mockSettings();
-    renderApp('/channels/1/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
     const panel = await screen.findByRole('switch', { name: 'Moderators can use this panel' });
     expect(panel.getAttribute('aria-checked')).toBe('false');
 
@@ -108,7 +108,7 @@ describe('settings', () => {
   it('saves a value, shows the server\'s error, and resets it to its default', async () => {
     mockSession();
     const { received } = mockSettings({ aiUrl: 'http://localhost:1234' });
-    renderApp('/channels/1/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
     const url = await screen.findByLabelText('Server URL');
     expect((url as HTMLInputElement).value).toBe('http://localhost:1234');
     expect(screen.getByLabelText('Trigger').getAttribute('placeholder')).toBe('@botty');
@@ -142,7 +142,7 @@ describe('settings', () => {
   it('changes the command prefix', async () => {
     mockSession();
     const { received } = mockSettings();
-    renderApp('/channels/1/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
     const prefix = within(await screen.findByRole('form', { name: 'Command prefix setting' }));
     expect((prefix.getByLabelText('Command prefix') as HTMLInputElement).value).toBe('!');
 
@@ -157,18 +157,18 @@ describe('settings', () => {
     mockSession();
     const settings = mockSettings();
     const events = mockPanelEvents();
-    renderApp('/channels/1/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
     const model = await screen.findByLabelText('Model');
     await waitFor(() => expect(events.clients).toHaveLength(1));
 
     settings.change({ aiModel: 'llama' });
-    events.send({ type: 'channel.changed', channelId: 1, resource: 'settings' });
+    events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'settings' });
     await waitFor(() => expect((model as HTMLInputElement).value).toBe('llama'));
   });
 
   it('is only for the broadcaster', async () => {
     mockSession();
-    renderApp('/channels/7/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007/settings');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
   });
 });
@@ -179,7 +179,7 @@ describe('overlay', () => {
     mockOverlay();
     const writeText = vi.fn(() => Promise.resolve());
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard);
-    renderApp('/channels/1/overlay');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
     const url = await screen.findByLabelText('Overlay URL') as HTMLInputElement;
     expect(url.value).toBe(OVERLAY_URL);
     expect(url.type).toBe('password');
@@ -198,7 +198,7 @@ describe('overlay', () => {
     mockSession();
     mockOverlay();
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText: () => Promise.reject(new Error('denied')) } as unknown as Clipboard);
-    renderApp('/channels/1/overlay');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
     await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Could not copy. Show the URL, select it, and copy it.');
   });
@@ -206,7 +206,7 @@ describe('overlay', () => {
   it('regenerates the URL after confirming', async () => {
     mockSession();
     const received = mockOverlay();
-    renderApp('/channels/1/overlay');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
     await userEvent.click(await screen.findByRole('button', { name: 'Regenerate the overlay URL' }));
     const question = screen.getByRole('group', { name: /Regenerate the URL\?/ });
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
@@ -221,7 +221,7 @@ describe('overlay', () => {
 
   it('is only for the broadcaster', async () => {
     mockSession();
-    renderApp('/channels/7/overlay');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007/overlay');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
   });
 });
@@ -229,13 +229,13 @@ describe('overlay', () => {
 describe('export and import', () => {
   it('downloads the export as a file named after the channel', async () => {
     mockSession();
-    network.use(http.get('/api/channels/1/export', () => HttpResponse.json(EXPORTED)));
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => HttpResponse.json(EXPORTED)));
     const blobs: Blob[] = [];
     vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:export'; });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const clicked: HTMLAnchorElement[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
-    renderApp('/channels/1/data');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Download export' }));
     await waitFor(() => expect(clicked).toHaveLength(1));
@@ -247,8 +247,8 @@ describe('export and import', () => {
 
   it('shows why the export failed', async () => {
     mockSession();
-    network.use(http.get('/api/channels/1/export', () => HttpResponse.json({ message: 'Only the broadcaster.' }, { status: 403 })));
-    renderApp('/channels/1/data');
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => HttpResponse.json({ message: 'Only the broadcaster.' }, { status: 403 })));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
     await userEvent.click(await screen.findByRole('button', { name: 'Download export' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Only the broadcaster.');
   });
@@ -256,7 +256,7 @@ describe('export and import', () => {
   it('imports a file, adding only what is missing, and shows what it did', async () => {
     mockSession();
     const received = mockImport();
-    renderApp('/channels/1/data');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
     await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Choose an export file first.');
 
@@ -270,7 +270,7 @@ describe('export and import', () => {
   it('replaces everything only after confirming', async () => {
     mockSession();
     const received = mockImport();
-    renderApp('/channels/1/data');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
     await userEvent.upload(await screen.findByLabelText('Export file'), jsonFile(JSON.stringify(EXPORTED)));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Replace everything' }));
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
@@ -285,7 +285,7 @@ describe('export and import', () => {
   it('rejects a file that is not JSON and shows the server\'s error', async () => {
     mockSession();
     const received = mockImport(() => HttpResponse.json({ statusCode: 400, message: 'commands must be a list.' }, { status: 400 }));
-    renderApp('/channels/1/data');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
     await userEvent.upload(await screen.findByLabelText('Export file'), jsonFile('{ not json'));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The file is not valid JSON.');
@@ -298,7 +298,7 @@ describe('export and import', () => {
 
   it('is only for the broadcaster', async () => {
     mockSession();
-    renderApp('/channels/7/data');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007/data');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
   });
 });

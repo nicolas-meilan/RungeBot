@@ -19,8 +19,8 @@ describe('navigation', () => {
   it('keeps the menu while the code of the next page loads, with a skeleton in its place', async () => {
     mockSession();
     mockStatus();
-    network.use(http.get('/api/channels/1/commands', () => HttpResponse.json([])));
-    renderApp('/channels/1');
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json([])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     const menu = screen.getByRole('navigation', { name: 'Panel' });
 

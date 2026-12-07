@@ -2,7 +2,7 @@ import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, Optional, Post, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { ChannelStatus, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { sanitizeChatMessageText } from '@runge-bot/core/utils/chatMessage';
 import logger from '@runge-bot/core/utils/logger';
 import type { BotControl } from '../../bot/botControl';
@@ -19,7 +19,7 @@ export class BotController {
 
   @Get('status')
   status(@CurrentChannel() channel: PanelChannel): ChannelStatus {
-    return this.bot?.getChannelStatus(channel.id) ?? { running: false, online: false };
+    return this.bot?.getChannelStatus(channel.databaseId) ?? { running: false, online: false };
   }
 
   /** The bot says the text in the channel's chat; 503 when the bot does not run the channel. */
@@ -32,7 +32,7 @@ export class BotController {
   ): Promise<void> {
     const text = sanitizeChatMessageText(body.text).trim();
     if (!text) throw new BadRequestException('The message is empty.');
-    if (!await this.bot?.say(channel.id, text)) throw new ServiceUnavailableException('The bot does not run this channel.');
+    if (!await this.bot?.say(channel.databaseId, text)) throw new ServiceUnavailableException('The bot does not run this channel.');
     logger.info(`${session.login} sent a message to ${channel.name} from the panel.`);
   }
 }

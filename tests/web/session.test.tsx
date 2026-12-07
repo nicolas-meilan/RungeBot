@@ -7,17 +7,17 @@ import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers'
 describe('session', () => {
   it('shows only the Twitch login (and the documentation) without a session, coming back to the same page', async () => {
     mockSession(null);
-    window.history.replaceState(null, '', '/channels/1?tab=x');
-    renderApp('/channels/1?tab=x');
+    window.history.replaceState(null, '', '/channels/00000000-0000-4000-8000-000000000001?tab=x');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001?tab=x');
     const login = await screen.findByRole('link', { name: 'Log in with Twitch' });
-    expect(login.getAttribute('href')).toBe(`/auth/twitch/panel?returnTo=${encodeURIComponent('/channels/1?tab=x')}`);
+    expect(login.getAttribute('href')).toBe(`/auth/twitch/panel?returnTo=${encodeURIComponent('/channels/00000000-0000-4000-8000-000000000001?tab=x')}`);
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Log in with Twitch', 'Documentation']);
   });
 
   it('leaves the login when the tab comes back after logging in from another tab', async () => {
     mockSession(null);
     mockStatus();
-    renderApp('/channels/1');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
     await screen.findByRole('link', { name: 'Log in with Twitch' });
     mockSession();
     window.dispatchEvent(new Event('visibilitychange'));

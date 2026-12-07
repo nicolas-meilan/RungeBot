@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { SetVariable, setVariableSchema } from '@runge-bot/contracts/channels';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { SERVICES } from '../../tokens';
 import { BroadcasterOnly, CurrentChannel, PanelGuard } from '../panelGuard';
@@ -15,7 +15,7 @@ export class VariablesController {
 
   @Get()
   async list(@CurrentChannel() channel: PanelChannel): Promise<{ names: string[] }> {
-    return { names: await this.services.variables.listVariableNames(channel.id) };
+    return { names: await this.services.variables.listVariableNames(channel.databaseId) };
   }
 
   @Put(':name')
@@ -24,13 +24,13 @@ export class VariablesController {
     @Param('name') name: string,
     @Body(new ZodBody(setVariableSchema)) body: SetVariable,
   ): Promise<{ name: string }> {
-    return { name: await runUseCase(() => this.services.variables.setVariable(channel.id, name, body.value), { validation: true }) };
+    return { name: await runUseCase(() => this.services.variables.setVariable(channel.databaseId, name, body.value), { validation: true }) };
   }
 
   @Delete(':name')
   @HttpCode(204)
   async remove(@CurrentChannel() channel: PanelChannel, @Param('name') name: string): Promise<void> {
-    if (!await runUseCase(() => this.services.variables.removeVariable(channel.id, name), { validation: true })) {
+    if (!await runUseCase(() => this.services.variables.removeVariable(channel.databaseId, name), { validation: true })) {
       throw new NotFoundException(`Variable ${name} not found.`);
     }
   }

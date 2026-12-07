@@ -28,6 +28,7 @@ export interface UserRepository {
   /** By Twitch login (with or without @, any case). */
   getUserByTwitchUsername: (twitchUsername: string) => Promise<TwitchUser | undefined>;
   ensureUser: (twitchId: string, twitchUsername: string) => Promise<TwitchUser>;
+  getPublicId: (userId: number) => Promise<string | undefined>;
   getProfile: (userId: number) => Promise<AccountProfile | undefined>;
   /** Stores a normalized username and marks it as chosen. */
   setUsername: (userId: number, username: string) => Promise<SetUsernameResult>;

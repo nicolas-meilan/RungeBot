@@ -23,13 +23,17 @@ const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:ba
 let application: RunningApplication | undefined;
 let url: string;
 let otherChannelId: number;
+let ownerPublicId: string;
+let otherPublicId: string;
 
 beforeEach(async () => {
   stubServerEnv();
   await bootApp();
   const other = await getBootedRepos().users.ensureUser(OTHER.user_id, OTHER.login);
+  ownerPublicId = (await getBootedRepos().users.getUserByTwitchId(STREAMER.user_id))!.publicId;
   await getBootedRepos().channels.ensureChannelSettings(other.id);
   otherChannelId = other.id;
+  otherPublicId = other.publicId;
   mockTwitchAccounts(network, { streamer: STREAMER, other: OTHER, mod: MOD, stranger: STRANGER, botty: BOT });
   ({ application, url } = await startTestServer(supervisor));
 });
@@ -49,7 +53,7 @@ describe('panel accounts', () => {
     expect(account).toMatchObject({ twitchId: STRANGER.user_id, username: GENERIC_USERNAME });
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       status: 200,
-      body: { user: { id: account!.id, twitchId: STRANGER.user_id, login: 'stranger', username: account!.username, usernameChosen: false } },
+      body: { user: { id: account!.publicId, twitchId: STRANGER.user_id, login: 'stranger', username: account!.username, usernameChosen: false } },
     });
   });
 
@@ -105,13 +109,13 @@ describe('panel login', () => {
     const cookie = setCookie.split(';')[0];
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       status: 200,
-      body: { user: { twitchId: '1001', login: 'streamer' }, channels: [{ id: OWNER_USER_ID, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: false }] },
+      body: { user: { id: ownerPublicId, twitchId: '1001', login: 'streamer' }, channels: [{ id: ownerPublicId, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: false }] },
     });
 
     // Ready once the bot has its tokens too.
     await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'b', refresh_token: 'r' });
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
-      body: { channels: [{ id: OWNER_USER_ID, bot: 'botty', broadcasterConnected: true, ready: true }] },
+      body: { channels: [{ id: ownerPublicId, bot: 'botty', broadcasterConnected: true, ready: true }] },
     });
   });
 
@@ -162,7 +166,7 @@ describe('panel login', () => {
 
     await getBootedRepos().channelSettings.saveChannelSettings(otherChannelId, { allowModPanel: true });
     await expect(moderated()).resolves.toEqual([
-      { id: otherChannelId, name: 'other', access: 'moderator', bot: null, broadcasterConnected: false, ready: false },
+      { id: otherPublicId, name: 'other', access: 'moderator', bot: null, broadcasterConnected: false, ready: false },
     ]);
   });
 

@@ -5,8 +5,8 @@ export const channelAccessSchema = z.enum(['broadcaster', 'moderator']);
 export type ChannelAccess = z.infer<typeof channelAccessSchema>;
 
 export const panelChannelSchema = z.object({
-  /** The channel ID: its broadcaster's database user ID. Every /api/channels/:channelId route takes it. */
-  id: z.number().int(),
+  /** Stable, non-sequential public channel ID used by panel routes and API calls. */
+  id: z.string().uuid(),
   /** The broadcaster's Twitch login. */
   name: z.string(),
   access: channelAccessSchema,
@@ -21,8 +21,8 @@ export type PanelChannel = z.infer<typeof panelChannelSchema>;
 
 /** The account of the person logged in to the panel. */
 export const sessionUserSchema = z.object({
-  /** The account's database user ID: what the panel keys per-person data by (its language, in the browser). */
-  id: z.number().int(),
+  /** Stable, non-sequential public account ID. */
+  id: z.string().uuid(),
   twitchId: z.string(),
   /** The Twitch login. */
   login: z.string(),

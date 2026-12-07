@@ -34,10 +34,10 @@ export const mockStatus = (status = { running: true, online: false }) => network
 );
 
 export const SESSION: Session = {
-  user: { id: 1, twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
+  user: { id: '00000000-0000-4000-8000-000000000010', twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
   channels: [
-    { id: 1, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: true },
-    { id: 7, name: 'friend', access: 'moderator', bot: 'friend', broadcasterConnected: true, ready: true },
+    { id: '00000000-0000-4000-8000-000000000001', name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: true },
+    { id: '00000000-0000-4000-8000-000000000007', name: 'friend', access: 'moderator', bot: 'friend', broadcasterConnected: true, ready: true },
   ],
 };
 

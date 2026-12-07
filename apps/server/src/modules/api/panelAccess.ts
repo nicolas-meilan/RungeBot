@@ -10,18 +10,23 @@ import type { PanelSession } from './panelSessions';
 export class PanelAccess {
   constructor(private readonly repos: Repositories) {}
 
-  async listChannels(session: PanelSession): Promise<PanelChannel[]> {
+  async listChannels(session: PanelSession): Promise<AuthorizedPanelChannel[]> {
     return this.describe(session, await this.repos.channels.getChannels());
   }
 
   /** The access of the session to a channel, or undefined (also for a channel that does not exist). */
-  async accessTo(session: PanelSession, channelId: number): Promise<PanelChannel | undefined> {
-    const broadcaster = (await this.repos.channels.getChannels()).find(({ id }) => id === channelId);
+  async accessTo(session: PanelSession, publicId: string): Promise<AuthorizedPanelChannel | undefined> {
+    const broadcaster = (await this.repos.channels.getChannels()).find(({ publicId: id }) => id === publicId);
+    return broadcaster && (await this.describe(session, [broadcaster]))[0];
+  }
+
+  async accessToDatabaseId(session: PanelSession, databaseId: number): Promise<AuthorizedPanelChannel | undefined> {
+    const broadcaster = (await this.repos.channels.getChannels()).find(({ id }) => id === databaseId);
     return broadcaster && (await this.describe(session, [broadcaster]))[0];
   }
 
   /** The channels of `broadcasters` the session may manage, with their bot and whether they are ready. */
-  private async describe(session: PanelSession, broadcasters: TwitchUser[]): Promise<PanelChannel[]> {
+  private async describe(session: PanelSession, broadcasters: TwitchUser[]): Promise<AuthorizedPanelChannel[]> {
     const accessible = broadcasters.flatMap((broadcaster) => {
       const access = this.accessOf(session, broadcaster.id, broadcaster.twitchId);
       return access ? [{ broadcaster, access }] : [];
@@ -29,7 +34,8 @@ export class PanelAccess {
     if (!accessible.length) return [];
     const ready = new Set((await this.repos.channels.getReadyChannels()).map(({ broadcaster }) => broadcaster.id));
     return Promise.all(accessible.map(async ({ broadcaster, access }) => ({
-      id: broadcaster.id,
+      id: broadcaster.publicId,
+      databaseId: broadcaster.id,
       name: broadcaster.twitchUsername,
       access,
       bot: (await this.repos.channels.getChannelBot(broadcaster.twitchUsername))?.twitchUsername ?? null,
@@ -47,3 +53,6 @@ export class PanelAccess {
     return undefined;
   }
 }
+
+/** Public channel data plus its internal database key, kept server-side only. */
+export type AuthorizedPanelChannel = PanelChannel & { databaseId: number };

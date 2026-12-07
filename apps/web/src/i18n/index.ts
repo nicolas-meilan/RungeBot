@@ -14,7 +14,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = { en: 'English', es: 'Es
 export const LANGUAGE_KEY = 'runge_bot_language';
 
 /** The language an account chose, in this browser (by its database user ID). It stays until the site's data is cleared. */
-export const accountLanguageKey = (userId: number): string => `${LANGUAGE_KEY}:${userId}`;
+export const accountLanguageKey = (userId: string): string => `${LANGUAGE_KEY}:${userId}`;
 
 export const isLanguage = (value: unknown): value is Language => LANGUAGES.includes(value as Language);
 
@@ -58,7 +58,7 @@ i18n.on('languageChanged', syncDocumentLanguage);
 export const currentLanguage = (): Language => (isLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en');
 
 /** Changes the language and remembers it in this browser: for the account, when there is one, and for the login screens. */
-export const chooseLanguage = (language: Language, userId?: number) => {
+export const chooseLanguage = (language: Language, userId?: string) => {
   store(LANGUAGE_KEY, language);
   if (userId !== undefined) store(accountLanguageKey(userId), language);
   void i18n.changeLanguage(language);
@@ -68,7 +68,7 @@ export const chooseLanguage = (language: Language, userId?: number) => {
  * Applies the language the account chose in this browser. An account without one keeps the language
  * on screen (the one chosen at the login, or the browser's) and saves it as its own.
  */
-export const applyAccountLanguage = (userId: number) => {
+export const applyAccountLanguage = (userId: string) => {
   const stored = readStored(accountLanguageKey(userId));
   if (!stored) {
     store(accountLanguageKey(userId), currentLanguage());

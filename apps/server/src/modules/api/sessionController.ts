@@ -21,9 +21,12 @@ export class SessionController {
   @Get()
   async get(@CurrentSession() session: PanelSession): Promise<Session> {
     const profile = await runUseCase(() => this.services.accounts.getProfile(session.userId));
+    const publicId = await runUseCase(() => this.services.accounts.getPublicId(session.userId));
     return {
-      user: { id: session.userId, twitchId: session.twitchId, login: session.login, ...profile },
-      channels: await this.access.listChannels(session),
+      user: { id: publicId, twitchId: session.twitchId, login: session.login, ...profile },
+      channels: (await this.access.listChannels(session)).map(({ id, name, access, bot, broadcasterConnected, ready }) => ({
+        id, name, access, bot, broadcasterConnected, ready,
+      })),
     };
   }
 

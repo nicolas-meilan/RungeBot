@@ -38,7 +38,7 @@ const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: str
   </div>
 );
 
-const StatusCard = ({ channelId }: { channelId: number }) => {
+const StatusCard = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const status = useQuery({
     queryKey: channelResourceKey(channelId, 'status'),
@@ -68,7 +68,7 @@ const StatusCard = ({ channelId }: { channelId: number }) => {
   );
 };
 
-const SendMessageCard = ({ channelId, channelName }: { channelId: number; channelName: string }) => {
+const SendMessageCard = ({ channelId, channelName }: { channelId: string; channelName: string }) => {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const send = useMutation({
@@ -112,7 +112,7 @@ const SendMessageCard = ({ channelId, channelName }: { channelId: number; channe
   );
 };
 
-const ActivityCard = ({ channelId }: { channelId: number }) => {
+const ActivityCard = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const { activity } = usePanelEvents();
   const items = activity.filter((item) => item.channelId === channelId);

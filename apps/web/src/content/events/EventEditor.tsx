@@ -17,7 +17,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 
-const BackToEvents = ({ channelId }: { channelId: number }) => {
+const BackToEvents = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   return (
     <Link className={backLinkClass} to="/channels/$channelId/events" params={{ channelId: String(channelId) }}>
@@ -29,7 +29,7 @@ const BackToEvents = ({ channelId }: { channelId: number }) => {
 
 /** The action of one event; without `eventKey`, a new channel point reward (its title is the key). */
 const EventForm = ({ channelId, sourceType, eventKey, event }: {
-  channelId: number; sourceType: EventSource; eventKey?: string; event?: Event;
+  channelId: string; sourceType: EventSource; eventKey?: string; event?: Event;
 }) => {
   const { t } = useTranslation();
   const id = useId();

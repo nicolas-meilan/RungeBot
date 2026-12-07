@@ -25,7 +25,7 @@ const editableFields = (item: ListItem): Record<string, unknown> => Object.fromE
   Object.entries(item).filter(([field]) => field !== 'key' && field !== TIMESTAMP_FIELD),
 );
 
-const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
+const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'lists');
@@ -77,7 +77,7 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
 
 /** Adds an item (key and value, plus optional fields), or changes the fields of the one being edited. */
 const ItemForm = ({ channelId, list, editing, onDone }: {
-  channelId: number; list: List; editing?: ListItem; onDone: () => void;
+  channelId: string; list: List; editing?: ListItem; onDone: () => void;
 }) => {
   const { t } = useTranslation();
   const id = useId();
@@ -140,7 +140,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
   );
 };
 
-const Items = ({ channelId, list }: { channelId: number; list: List }) => {
+const Items = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   const clean = useChannelWrite(channelId, 'lists');

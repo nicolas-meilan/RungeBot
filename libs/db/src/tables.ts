@@ -14,6 +14,7 @@ export interface UserTable {
   twitch_username: string;
   /** 0 while the account keeps the generic username it got when it was created. */
   username_chosen: Generated<number>;
+  public_id: string;
 }
 
 export interface BotTable {

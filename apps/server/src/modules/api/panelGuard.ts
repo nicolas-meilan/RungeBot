@@ -3,8 +3,9 @@ import {
 } from '@nestjs/common';
 import type { ServerResponse } from 'http';
 import { Reflector } from '@nestjs/core';
-import type { ChannelAccess, PanelChannel } from '@runge-bot/contracts/session';
+import type { ChannelAccess } from '@runge-bot/contracts/session';
 import { PanelAccess } from './panelAccess';
+import type { AuthorizedPanelChannel } from './panelAccess';
 import { PanelSession, PanelSessions } from './panelSessions';
 import { ApiRequest, isSameOriginWrite } from './requests';
 
@@ -13,7 +14,7 @@ const REQUIRED_ACCESS = 'panel:requiredAccess';
 /** Only the broadcaster may use this route (by default the channel's panel moderators may too). */
 export const BroadcasterOnly = () => SetMetadata(REQUIRED_ACCESS, 'broadcaster' satisfies ChannelAccess);
 
-type PanelRequest = ApiRequest & { panelChannel?: PanelChannel };
+type PanelRequest = ApiRequest & { panelChannel?: AuthorizedPanelChannel };
 
 /**
  * The panel's auth: a session cookie (401 without one), writes only from pages of this server, and,
@@ -38,8 +39,7 @@ export class PanelGuard implements CanActivate {
 
     const rawChannelId = request.params?.channelId;
     if (rawChannelId === undefined) return true;
-    const channelId = /^\d{1,15}$/.test(rawChannelId) ? Number(rawChannelId) : undefined;
-    const channel = channelId === undefined ? undefined : await this.access.accessTo(session, channelId);
+    const channel = await this.access.accessTo(session, rawChannelId);
     if (!channel) throw new ForbiddenException('You cannot manage this channel');
     const required = this.reflector.getAllAndOverride<ChannelAccess | undefined>(REQUIRED_ACCESS, [context.getHandler(), context.getClass()]);
     if (required === 'broadcaster' && channel.access !== 'broadcaster') {
@@ -57,5 +57,5 @@ export const CurrentSession = createParamDecorator(
 
 /** The channel of :channelId, already checked by the PanelGuard. */
 export const CurrentChannel = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): PanelChannel => context.switchToHttp().getRequest<PanelRequest>().panelChannel!,
+  (_data: unknown, context: ExecutionContext): AuthorizedPanelChannel => context.switchToHttp().getRequest<PanelRequest>().panelChannel!,
 );

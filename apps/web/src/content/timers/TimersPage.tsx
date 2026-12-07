@@ -20,7 +20,7 @@ export const timerListSchema = z.array(timerSchema);
 
 export const everyLabel = (minutes: number): string => i18n.t('timers.every', { count: minutes });
 
-const TimerRow = ({ channelId, timer }: { channelId: number; timer: Timer }) => {
+const TimerRow = ({ channelId, timer }: { channelId: string; timer: Timer }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'timers');
   return (

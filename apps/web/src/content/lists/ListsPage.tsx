@@ -19,7 +19,7 @@ import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
-export const AvailabilityButton = ({ channelId, list }: { channelId: number; list: List }) => {
+export const AvailabilityButton = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const write = useChannelWrite(channelId, 'lists');
   return (
@@ -40,7 +40,7 @@ export const AvailabilityButton = ({ channelId, list }: { channelId: number; lis
   );
 };
 
-const ListRow = ({ channelId, list }: { channelId: number; list: List }) => {
+const ListRow = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   return (
@@ -67,7 +67,7 @@ const ListRow = ({ channelId, list }: { channelId: number; list: List }) => {
   );
 };
 
-const NewList = ({ channelId, onCreated }: { channelId: number; onCreated: (name: string) => void }) => {
+const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name: string) => void }) => {
   const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();

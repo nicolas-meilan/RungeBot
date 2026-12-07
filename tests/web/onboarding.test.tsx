@@ -10,7 +10,7 @@ const loginParams = (link: HTMLElement) => {
   return Object.fromEntries(url.searchParams);
 };
 
-const NEW_CHANNEL = { id: 1, name: 'streamer', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false } as const;
+const NEW_CHANNEL = { id: '00000000-0000-4000-8000-000000000001', name: 'streamer', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false } as const;
 const MOD_CHANNEL = SESSION.channels[1]!;
 const withChannels = (...channels: Session['channels']): Session => ({ ...SESSION, channels });
 
@@ -68,37 +68,37 @@ describe('onboarding', () => {
     mockStatus();
     const { history } = renderApp('/setup');
     expect(await screen.findByRole('heading', { level: 1, name: 'streamer' })).toBeTruthy();
-    expect(history.location.pathname).toBe('/channels/1');
+    expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001');
     expect(screen.queryByRole('link', { name: 'Add your channel' })).toBeNull();
   });
 
   it('asks the broadcaster to finish the setup of a channel whose bot cannot run it', async () => {
     mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty' }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/1?loginError=The+login+of+botty+did+not+grant%3A+chat%3Aread.');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001?loginError=The+login+of+botty+did+not+grant%3A+chat%3Aread.');
     const card = await screen.findByRole('region', { name: 'Finish setup' });
     expect(within(card).getByRole('alert').textContent).toBe('The login of botty did not grant: chat:read.');
     expect(within(card).getByText(/The bot of this channel is botty/)).toBeTruthy();
     expect((within(card).getByLabelText('Bot\'s Twitch login') as HTMLInputElement).value).toBe('botty');
     expect(loginParams(within(card).getByRole('link', { name: 'Log in the bot with Twitch' })))
-      .toEqual({ role: 'bot', username: 'botty', channel: 'streamer', returnTo: '/channels/1' });
+      .toEqual({ role: 'bot', username: 'botty', channel: 'streamer', returnTo: '/channels/00000000-0000-4000-8000-000000000001' });
   });
 
   it('asks the broadcaster to connect the channel before the bot when its tokens are missing', async () => {
     mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty', broadcasterConnected: false }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/1');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
     const card = await screen.findByRole('region', { name: 'Finish setup' });
     expect(within(card).getByText(/Your channel is not connected: log in to Twitch as streamer/)).toBeTruthy();
     expect(loginParams(within(card).getByRole('link', { name: 'Connect with Twitch' })))
-      .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/channels/1' });
+      .toEqual({ role: 'broadcaster', username: 'streamer', returnTo: '/channels/00000000-0000-4000-8000-000000000001' });
     expect(within(card).queryByLabelText('Bot\'s Twitch login')).toBeNull();
   });
 
   it('does not ask moderators to finish the setup', async () => {
     mockSession(withChannels(NEW_CHANNEL, { ...MOD_CHANNEL, ready: false }));
     mockStatus({ running: false, online: false });
-    renderApp('/channels/7');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Finish setup' })).toBeNull();
   });
@@ -106,7 +106,7 @@ describe('onboarding', () => {
   it('lets someone who only moderates channels add their own', async () => {
     mockSession(withChannels(MOD_CHANNEL));
     mockStatus();
-    renderApp('/channels/7');
+    renderApp('/channels/00000000-0000-4000-8000-000000000007');
     await userEvent.click(await screen.findByRole('link', { name: 'Add your channel' }));
     expect(await screen.findByRole('heading', { name: 'Add your channel' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add your channel' }).getAttribute('aria-current')).toBe('page');

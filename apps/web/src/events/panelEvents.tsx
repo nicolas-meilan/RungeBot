@@ -9,7 +9,7 @@ export type Connection = 'connecting' | 'open' | 'closed';
 /** A command the bot ran in a channel (chat, event, or another command), as the feed shows it. */
 export interface Activity {
   id: number;
-  channelId: number;
+  channelId: string;
   command: string | null;
   source: 'chat' | 'event' | 'command';
   response: string;

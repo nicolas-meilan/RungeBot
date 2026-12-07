@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor } from '@nestjs/common';
 import { ChannelResource, channelResourceSchema } from '@runge-bot/contracts/events';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from './panelAccess';
 import type { Observable } from 'rxjs';
 import { tap } from 'rxjs';
 import { EventBus } from '../../services/eventBus';
@@ -27,7 +27,7 @@ export class ChannelChangesInterceptor implements NestInterceptor {
       const channel = request.panelChannel;
       const resource = resourceOf(request.url);
       if (!channel || !resource || READ_METHODS.has(request.method ?? 'GET')) return;
-      this.events.publish({ type: 'channel.changed', channelId: channel.id, resource });
+      this.events.publish({ type: 'channel.changed', channelId: channel.databaseId, resource });
     }));
   }
 }

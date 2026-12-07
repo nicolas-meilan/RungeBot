@@ -15,6 +15,7 @@ export const normalizeUsername = (raw: string): string => {
 
 /** The account of a person in the bot: its name, which they choose after their first login. */
 export interface AccountService {
+  getPublicId: (userId: number) => Promise<string>;
   getProfile: (userId: number) => Promise<AccountProfile>;
   /** Changes the username (any name not taken) and marks it as chosen. */
   setUsername: (userId: number, rawUsername: string) => Promise<AccountProfile>;
@@ -28,6 +29,11 @@ export const createAccountService = ({ users }: { users: UserRepository }): Acco
   };
 
   return {
+    getPublicId: async (userId) => {
+      const publicId = await users.getPublicId(userId);
+      if (!publicId) throw new AccountError('This account does not exist.');
+      return publicId;
+    },
     getProfile,
     setUsername: async (userId, rawUsername) => {
       const username = normalizeUsername(rawUsername);

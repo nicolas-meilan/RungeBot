@@ -25,7 +25,7 @@ import {
 } from './commandForm';
 
 /** Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. */
-const useSaveCommand = (channelId: number, alias?: string) => {
+const useSaveCommand = (channelId: string, alias?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateCommand) => apiRequest(
@@ -223,7 +223,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   );
 };
 
-const BackToCommands = ({ channelId }: { channelId: number }) => {
+const BackToCommands = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   return (
     <Link className={backLinkClass} to="/channels/$channelId/commands" params={{ channelId: String(channelId) }}>
@@ -281,7 +281,7 @@ export const NewCommandPage = () => {
   );
 };
 
-const EditCommand = ({ channelId, command }: { channelId: number; command: Command }) => {
+const EditCommand = ({ channelId, command }: { channelId: string; command: Command }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const hash = useRouterState({ select: (state) => state.location.hash });

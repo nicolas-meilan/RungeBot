@@ -171,7 +171,7 @@ const CommandDetails = ({ command, request }: { command: Command; request?: Comm
 
 const COLUMNS = 5;
 
-const CommandRow = ({ channelId, command }: { channelId: number; command: Command }) => {
+const CommandRow = ({ channelId, command }: { channelId: string; command: Command }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'commands');
   const [open, setOpen] = useState(false);

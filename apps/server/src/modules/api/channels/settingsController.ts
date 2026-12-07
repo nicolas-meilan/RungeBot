@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Inject, Param, Put, UseGuards } from '@nestjs/common';
 import { Settings, SetSetting, setSettingSchema } from '@runge-bot/contracts/channels';
-import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { normalizeChannelSetting, parseChannelSettingKey } from '@runge-bot/core/useCases/channelSettings';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { SERVICES } from '../../tokens';
@@ -17,8 +17,8 @@ export class SettingsController {
   @Get()
   get(@CurrentChannel() channel: PanelChannel): Settings {
     return {
-      settings: this.services.channelSettings.getSettings(channel.id),
-      stored: this.services.channelSettings.getStoredSettings(channel.id),
+      settings: this.services.channelSettings.getSettings(channel.databaseId),
+      stored: this.services.channelSettings.getStoredSettings(channel.databaseId),
     };
   }
 
@@ -31,7 +31,7 @@ export class SettingsController {
   ): Promise<Settings> {
     await runUseCase(() => {
       const key = parseChannelSettingKey(rawKey);
-      return this.services.channelSettings.updateSetting(channel.id, key, normalizeChannelSetting(key, body.value));
+      return this.services.channelSettings.updateSetting(channel.databaseId, key, normalizeChannelSetting(key, body.value));
     }, { validation: true });
     return this.get(channel);
   }
@@ -39,7 +39,7 @@ export class SettingsController {
   /** Puts a setting back to its default and returns every setting. */
   @Delete(':key')
   async reset(@CurrentChannel() channel: PanelChannel, @Param('key') rawKey: string): Promise<Settings> {
-    await runUseCase(() => this.services.channelSettings.resetSetting(channel.id, rawKey), { validation: true });
+    await runUseCase(() => this.services.channelSettings.resetSetting(channel.databaseId, rawKey), { validation: true });
     return this.get(channel);
   }
 }
