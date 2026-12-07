@@ -10,7 +10,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader, Stack } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/TemplateHelp';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 

@@ -13,7 +13,9 @@ import i18n from '../../i18n';
 import { Alert, ErrorMessage, Success } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { parseJsonObject } from '../commands/commandForm';
-import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { GuideLink } from '../../docs/GuideLink';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { AvailabilityButton } from './ListsPage';
 import { cellText, expirationLabel, extraFields, listListSchema, TIMESTAMP_FIELD, type ListItem } from './lists';
@@ -39,6 +41,7 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
     <form onSubmit={submit} aria-labelledby={`${id}-title`}>
       <Card>
         <CardHeader id={`${id}-title`} title={t('list.expiration.title', { label: expirationLabel(list.expiration) })} icon={<Hourglass aria-hidden />} />
+        <EditorGuide kind="expiration" contexts={['expiration']} target={actionTarget} compact={Boolean(list.expiration)} />
         <Field
           label={t('list.expiration.minutes')}
           htmlFor={`${id}-minutes`}

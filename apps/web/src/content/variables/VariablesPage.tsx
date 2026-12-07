@@ -10,7 +10,7 @@ import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage, Success } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/TemplateHelp';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 const variableNamesSchema = z.object({ names: z.array(z.string()) });

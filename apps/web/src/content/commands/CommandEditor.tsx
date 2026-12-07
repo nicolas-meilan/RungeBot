@@ -14,7 +14,9 @@ import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
-import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { GuideLink } from '../../docs/GuideLink';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery } from '../resources';
 import { CommandDefaults } from './CommandDefaults';
 import {
@@ -81,8 +83,10 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, saved }: {
+const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, saved, firstTime = false }: {
   initial: CommandForm;
+  /** A new command: the help shows how to write it, not only its links. */
+  firstTime?: boolean;
   submitLabel: string;
   onSave: (body: CreateCommand) => void;
   saving: boolean;
@@ -112,6 +116,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
 
   return (
     <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
+      <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <FormRow>
@@ -226,6 +231,7 @@ export const NewCommandPage = () => {
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
       <CommandFormView
         initial={EMPTY_COMMAND_FORM}
+        firstTime
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         saveError={save.error}

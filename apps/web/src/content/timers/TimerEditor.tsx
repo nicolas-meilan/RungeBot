@@ -9,7 +9,9 @@ import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
-import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { GuideLink } from '../../docs/GuideLink';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 
@@ -44,7 +46,8 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
   };
 
   return (
-    <form onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+      <EditorGuide kind="timer" contexts={['timer']} target={actionTarget} compact={Boolean(timer)} />
       <Card>
         <FormRow>
           {!timer && (

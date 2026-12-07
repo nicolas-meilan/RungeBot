@@ -11,6 +11,7 @@ const TWITCH_HEADERS_BOT = { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client
 export const RECIPES: Recipe[] = [
   {
     id: 'greeting',
+    group: 'basics',
     topics: ['start', 'commands'],
     content: {
       es: {
@@ -47,6 +48,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'dice',
+    group: 'basics',
     topics: ['commands', 'functions', 'defaults'],
     content: {
       es: {
@@ -87,6 +89,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'shoutout',
+    group: 'basics',
     topics: ['commands', 'functions'],
     content: {
       es: {
@@ -124,6 +127,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'death-counter',
+    group: 'lists',
     topics: ['lists', 'functions'],
     content: {
       es: {
@@ -198,6 +202,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'viewer-queue',
+    group: 'lists',
     topics: ['lists', 'subcommands', 'functions'],
     content: {
       es: {
@@ -296,6 +301,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'tournament',
+    group: 'lists',
     topics: ['lists', 'functions'],
     content: {
       es: {
@@ -378,6 +384,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'thanks',
+    group: 'events',
     topics: ['events', 'functions'],
     content: {
       es: {
@@ -432,6 +439,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'rewards',
+    group: 'events',
     topics: ['events'],
     content: {
       es: {
@@ -476,6 +484,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'rotating-tips',
+    group: 'events',
     topics: ['timers', 'lists', 'subcommands'],
     online: true,
     content: {
@@ -533,6 +542,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'countdown',
+    group: 'basics',
     topics: ['functions'],
     content: {
       es: {
@@ -571,6 +581,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'joke-api',
+    group: 'apis',
     topics: ['requests'],
     api: [
       { method: 'GET', url: 'https://icanhazdadjoke.com/', status: 200, json: { id: 'R7UfaahVfFd', joke: 'My dog used to chase people on a bike a lot. It got so bad I had to take his bike away.', status: 200 } },
@@ -622,6 +633,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'quote-api-key',
+    group: 'apis',
     topics: ['requests', 'variables'],
     api: [
       { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', category: 'inspirational' }] },
@@ -675,6 +687,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'stream-info',
+    group: 'apis',
     topics: ['requests', 'subcommands'],
     api: [
       { method: 'GET', url: 'https://api.twitch.tv/helix/games', status: 200, json: { data: [{ id: '516575', name: 'VALORANT', box_art_url: '' }] } },
@@ -787,6 +800,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'clip',
+    group: 'apis',
     topics: ['requests', 'subcommands', 'functions'],
     online: true,
     api: [
@@ -853,6 +867,7 @@ export const RECIPES: Recipe[] = [
   },
   {
     id: 'temporary-vip',
+    group: 'apis',
     topics: ['lists', 'events', 'requests', 'subcommands'],
     api: [
       { method: 'POST', url: 'https://api.twitch.tv/helix/channels/vips', status: 204 },

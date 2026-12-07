@@ -1,6 +1,6 @@
-import { Link, Navigate, Outlet, useParams } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router';
 import { BookOpen, ChevronDown, LogIn, PanelsTopLeft } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { getLoginUrl, useSession } from '../session/session';
@@ -10,7 +10,7 @@ import { cn } from '../ui/cn';
 import { BackIcon, backLinkClass } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { BlockView, ChatTranscript, StepsView } from './blocks';
-import { DOCS_PAGE_IDS, isDocsPageId, type Block, type DocsPageId } from './model';
+import { DOCS_PAGE_IDS, isDocsPageId, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from './model';
 import { DOCS_PAGES } from './pages';
 import { findRecipe, RECIPES } from './recipes';
 import { InlineText, useDocsLanguage } from './shared';
@@ -18,32 +18,77 @@ import { InlineText, useDocsLanguage } from './shared';
 const navLinkClass = 'block rounded-lg px-3 py-1.5 text-sm text-fg-muted no-underline transition-colors hover:bg-raised hover:text-fg';
 const activeNavLinkClass = cn(navLinkClass, 'bg-active font-medium text-fg hover:bg-active');
 
-/** Every page of the documentation, and the recipes under their page. */
-const DocsNav = () => {
+type Heading = Extract<Block, { type: 'heading' }>;
+
+const headingsOf = (blocks: Block[]): Heading[] => blocks.filter((block): block is Heading => block.type === 'heading');
+
+const sectionLinkClass = 'block rounded-md px-2 py-1 text-[13px] text-fg-muted no-underline transition-colors hover:bg-raised hover:text-fg';
+
+/** The sections of the open page, the parts (level 3) under their section. */
+const SectionLinks = ({ page, headings, onNavigate }: { page: DocsPageId; headings: Heading[]; onNavigate?: () => void }) => (
+  <ul className="m-0 mt-0.5 ml-3 flex list-none flex-col gap-0.5 border-l border-line p-0 pl-2">
+    {headings.map(({ id, text, level }) => (
+      <li key={id} className={cn(level === 3 && 'pl-3')}>
+        <Link to="/docs/$page" params={{ page }} hash={id} className={cn(sectionLinkClass, level === 3 && 'text-xs')} onClick={onNavigate}>
+          <InlineText text={text} />
+        </Link>
+      </li>
+    ))}
+  </ul>
+);
+
+/** The recipes by group, under the recipes page. */
+const RecipeLinks = ({ language, onNavigate }: { language: DocsLanguage; onNavigate?: () => void }) => {
+  const groups = new Map(headingsOf(DOCS_PAGES[language].recipes.blocks).map(({ id, text }) => [id, text]));
+  return (
+    <ul className="m-0 mt-0.5 ml-3 flex list-none flex-col gap-1.5 border-l border-line p-0 pl-2">
+      {RECIPE_GROUPS.map((group) => (
+        <li key={group}>
+          <Link to="/docs/$page" params={{ page: 'recipes' }} hash={group} className={cn(sectionLinkClass, 'font-semibold text-fg-soft')} onClick={onNavigate}>
+            {groups.get(group)}
+          </Link>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 pl-3">
+            {RECIPES.filter((recipe) => recipe.group === group).map(({ id, content }) => (
+              <li key={id}>
+                <Link
+                  to="/docs/recipes/$recipeId"
+                  params={{ recipeId: id }}
+                  className={cn(sectionLinkClass, 'text-xs')}
+                  activeProps={{ className: cn(sectionLinkClass, 'bg-active text-xs font-medium text-fg'), 'aria-current': 'page' }}
+                  onClick={onNavigate}
+                >
+                  {content[language].title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** Every page of the documentation; the open one shows its sections, and the recipes page its recipes. */
+const DocsNav = ({ onNavigate }: { onNavigate?: () => void }) => {
   const language = useDocsLanguage();
+  const { page: current, recipeId } = useParams({ strict: false });
+  const open = recipeId ? 'recipes' : current;
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {DOCS_PAGE_IDS.map((page) => (
         <li key={page}>
-          <Link to="/docs/$page" params={{ page }} className={navLinkClass} activeProps={{ className: activeNavLinkClass, 'aria-current': 'page' }}>
+          <Link
+            to="/docs/$page"
+            params={{ page }}
+            className={navLinkClass}
+            activeProps={{ className: activeNavLinkClass, 'aria-current': 'page' }}
+            activeOptions={{ includeHash: false }}
+            onClick={onNavigate}
+          >
             {DOCS_PAGES[language][page].title}
           </Link>
-          {page === 'recipes' && (
-            <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 border-l border-line p-0 pl-2 ml-3">
-              {RECIPES.map(({ id, content }) => (
-                <li key={id}>
-                  <Link
-                    to="/docs/recipes/$recipeId"
-                    params={{ recipeId: id }}
-                    className={cn(navLinkClass, 'py-1 text-[13px]')}
-                    activeProps={{ className: cn(activeNavLinkClass, 'py-1 text-[13px]'), 'aria-current': 'page' }}
-                  >
-                    {content[language].title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          {page === open && page !== 'recipes' && <SectionLinks page={page} headings={headingsOf(DOCS_PAGES[language][page].blocks)} onNavigate={onNavigate} />}
+          {page === 'recipes' && open === 'recipes' && <RecipeLinks language={language} onNavigate={onNavigate} />}
         </li>
       ))}
     </ul>
@@ -74,6 +119,7 @@ const PanelButton = () => {
  */
 export const DocsLayout = () => {
   const { t } = useTranslation();
+  const index = useRef<HTMLDetailsElement>(null);
   return (
     <div className="relative min-h-dvh bg-bg">
       <Backdrop className="fixed" />
@@ -97,13 +143,13 @@ export const DocsLayout = () => {
           </div>
         </nav>
         <div className="min-w-0">
-          <details className="mb-6 rounded-xl border border-line bg-surface lg:hidden">
+          <details ref={index} className="mb-6 rounded-xl border border-line bg-surface lg:hidden">
             <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold">
               {t('docs.index')}
               <ChevronDown className="size-4 text-fg-muted" aria-hidden />
             </summary>
-            <nav aria-label={t('docs.menu')} className="border-t border-line p-2">
-              <DocsNav />
+            <nav aria-label={t('docs.menu')} className="max-h-[70dvh] overflow-y-auto border-t border-line p-2">
+              <DocsNav onNavigate={() => { if (index.current) index.current.open = false; }} />
             </nav>
           </details>
           <Outlet />
@@ -113,18 +159,20 @@ export const DocsLayout = () => {
   );
 };
 
-/** The headings of a page, for "On this page". */
+/** The headings of a page, for "On this page": the parts (level 3) under their section. */
 const OnThisPage = ({ blocks }: { blocks: Block[] }) => {
   const { t } = useTranslation();
-  const headings = blocks.filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');
+  const headings = headingsOf(blocks);
   if (headings.length === 0) return null;
   return (
     <nav aria-label={t('docs.onThisPage')} className="hidden xl:block">
       <div className="sticky top-24 flex flex-col gap-2">
         <span className="text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('docs.onThisPage')}</span>
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {headings.map(({ id, text }) => (
-            <li key={id}><a href={`#${id}`} className="text-[13px] text-fg-muted no-underline hover:text-fg">{text}</a></li>
+          {headings.map(({ id, text, level }) => (
+            <li key={id} className={cn(level === 3 && 'pl-3')}>
+              <a href={`#${id}`} className={cn('text-fg-muted no-underline hover:text-fg', level === 3 ? 'text-xs' : 'text-[13px]')}><InlineText text={text} /></a>
+            </li>
           ))}
         </ul>
       </div>
@@ -132,13 +180,14 @@ const OnThisPage = ({ blocks }: { blocks: Block[] }) => {
   );
 };
 
-/** Scrolls to the #section of the address once the page is on screen. */
+/** Scrolls to the #section of the address once the page is on screen, and to the top without one. */
 const useScrollToHash = (key: string) => {
+  const hash = useRouterState({ select: (state) => state.location.hash });
   useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const id = decodeURIComponent(hash.replace(/^#/, ''));
     if (id) document.getElementById(id)?.scrollIntoView();
     else window.scrollTo?.(0, 0);
-  }, [key]);
+  }, [key, hash]);
 };
 
 const PageTitle = ({ title, summary, back }: { title: string; summary: string; back?: ReactNode }) => (

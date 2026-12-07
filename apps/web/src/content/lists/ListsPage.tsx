@@ -12,7 +12,7 @@ import { Field, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/TemplateHelp';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { expirationLabel, listListSchema } from './lists';
 

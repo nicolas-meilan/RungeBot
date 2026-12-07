@@ -597,6 +597,34 @@ export const es: Translation = {
     contextsEverywhere: 'en todos lados',
     secret: 'solo en headers',
   },
+  editorGuide: {
+    label: 'Ayuda',
+    needHelp: '¿No sabés qué poner?',
+    helpButton: 'Ver variables y funciones',
+    guide: 'Leer la guía',
+    recipes: 'Ver recetas',
+    example: 'Por ejemplo',
+    command: {
+      title: '¿Cómo armo la respuesta?',
+      text: 'La respuesta es lo que dice el bot. Además de texto puede tener argumentos (lo que la gente escribe después del comando, como {persona}), variables que completa el bot (como {USER.displayName}) y funciones (como {random=(...)}).',
+      example: '👋 ¡Hola, {persona}! Te saluda {USER.displayName}',
+    },
+    event: {
+      title: '¿Cómo armo la acción?',
+      text: 'La acción corre cada vez que pasa el evento: un mensaje para el chat, con variables como {USER.displayName} (quién lo hizo) y {DATA...} (lo que manda Twitch), o la llamada a un comando.',
+      example: '¡Gracias por el follow, {USER.displayName}! 💜',
+    },
+    timer: {
+      title: '¿Cómo armo la acción?',
+      text: 'La acción corre cada tantos minutos mientras estás en vivo: casi siempre un mensaje para el chat. Puede usar variables y funciones, y llamar a comandos.',
+      example: '💧 Recordatorio: tomen agua, chat',
+    },
+    expiration: {
+      title: '¿Qué pasa cuando vence un elemento?',
+      text: 'La acción corre una vez por cada elemento vencido: {ITEM.key}, {ITEM.value} y sus otros campos dicen cuál es. El elemento se borra cuando la acción sale bien.',
+      example: '⏰ {ITEM.value} salió de la lista',
+    },
+  },
   templateHelp: {
     open: 'Variables y funciones',
     title: 'Variables y funciones',

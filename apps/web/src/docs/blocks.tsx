@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, MethodBadge } from '../ui/Badge';
 import { cn } from '../ui/cn';
-import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type Reply, type SetupStep, type Turn } from './model';
+import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
 import { RECIPES } from './recipes';
 import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
 import { CodeValue, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
@@ -344,11 +344,13 @@ const ReferenceView = ({ of }: { of: Extract<Block, { type: 'reference' }>['of']
   }
 };
 
-/** The recipes of a page (all of them on the recipes page), as cards. */
-export const RecipeCards = ({ page }: { page?: DocsPageId }) => {
+/** The recipes of a page as cards; on the recipes page, those of a group (or all of them). */
+export const RecipeCards = ({ page, group }: { page?: DocsPageId; group?: RecipeGroup }) => {
   const { t } = useTranslation();
   const language = useDocsLanguage();
-  const recipes = page && page !== 'recipes' ? RECIPES.filter(({ topics }) => topics.includes(page)) : RECIPES;
+  const recipes = page && page !== 'recipes'
+    ? RECIPES.filter(({ topics }) => topics.includes(page))
+    : RECIPES.filter((recipe) => !group || recipe.group === group);
   if (recipes.length === 0) return null;
   return (
     <section aria-labelledby="recipes-of-page" className="flex flex-col gap-3">
@@ -371,22 +373,29 @@ export const RecipeCards = ({ page }: { page?: DocsPageId }) => {
   );
 };
 
-/** A heading with an anchor: its id is the #fragment of links to it. */
-const SectionHeading = ({ id, text }: { id: string; text: string }) => {
+/** A heading with an anchor: its id is the #fragment of links to it. Level 3 is a part of the section above. */
+const SectionHeading = ({ id, text, level = 2 }: { id: string; text: string; level?: 2 | 3 }) => {
   const { t } = useTranslation();
+  const Tag = level === 3 ? 'h3' : 'h2';
   return (
-    <h2 id={id} className="group m-0 mt-6 flex scroll-mt-24 items-center gap-2 text-xl font-bold tracking-tight text-fg">
+    <Tag
+      id={id}
+      className={cn(
+        'group m-0 flex scroll-mt-24 items-center gap-2 font-bold tracking-tight text-fg',
+        level === 3 ? 'mt-3 text-[17px]' : 'mt-8 border-t border-line pt-6 text-xl first:mt-0 first:border-0 first:pt-0',
+      )}
+    >
       <InlineText text={text} />
       <a href={`#${id}`} className="text-fg-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" aria-label={t('docs.sectionLink')}>
         <Link2 className="size-4" aria-hidden />
       </a>
-    </h2>
+    </Tag>
   );
 };
 
 export const BlockView = ({ block, page }: { block: Block; page: DocsPageId }) => {
   switch (block.type) {
-  case 'heading': return <SectionHeading id={block.id} text={block.text} />;
+  case 'heading': return <SectionHeading id={block.id} text={block.text} level={block.level} />;
   case 'paragraph': return <p className="m-0 text-[15px] leading-relaxed text-fg-soft"><InlineText text={block.text} /></p>;
   case 'list': {
     const ListTag = block.ordered ? 'ol' : 'ul';
@@ -416,7 +425,7 @@ export const BlockView = ({ block, page }: { block: Block; page: DocsPageId }) =
   case 'example': return <ExampleView example={block} />;
   case 'steps': return <StepsView steps={block.steps} />;
   case 'reference': return <ReferenceView of={block.of} />;
-  case 'recipes': return <RecipeCards page={page} />;
+  case 'recipes': return <RecipeCards page={page} group={block.group} />;
   }
 };
 

@@ -12,7 +12,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/TemplateHelp';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 export const timerListSchema = z.array(timerSchema);

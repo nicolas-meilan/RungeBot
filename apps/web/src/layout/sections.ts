@@ -16,14 +16,14 @@ export interface Section {
 /** The sections of a channel, in menu order. Home is the channel's page. */
 export const SECTIONS: Section[] = [
   { labelKey: 'sections.home', path: '' },
-  { labelKey: 'sections.bot', path: '/bot', broadcasterOnly: true },
   { labelKey: 'sections.commands', path: '/commands' },
   { labelKey: 'sections.events', path: '/events' },
   { labelKey: 'sections.timers', path: '/timers' },
   { labelKey: 'sections.lists', path: '/lists' },
+  { labelKey: 'sections.overlay', path: '/overlay', broadcasterOnly: true },
+  { labelKey: 'sections.bot', path: '/bot', broadcasterOnly: true },
   { labelKey: 'sections.variables', path: '/variables', broadcasterOnly: true },
   { labelKey: 'sections.settings', path: '/settings', broadcasterOnly: true },
-  { labelKey: 'sections.overlay', path: '/overlay', broadcasterOnly: true },
   { labelKey: 'sections.data', path: '/data', broadcasterOnly: true },
 ];
 

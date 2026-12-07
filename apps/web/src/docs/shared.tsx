@@ -17,7 +17,7 @@ export const pick = <T,>(value: T | Localized<T>, language: DocsLanguage): T => 
   value && typeof value === 'object' && 'en' in value && 'es' in value ? (value as Localized<T>)[language] : value as T
 );
 
-/** A link inside the documentation (/docs/<page>[/<recipe>][#anchor]) or out of it (https://...). */
+/** A link inside the documentation (/docs/<page>[/<recipe>][#anchor], or #anchor of this page) or out of it (https://...). */
 export const DocsLink = ({ href, className, children }: { href: string; className?: string; children: ReactNode }) => {
   const match = /^\/docs\/([a-z]+)(?:\/([a-z0-9-]+))?(?:#([a-z0-9-]+))?$/.exec(href);
   if (match && isDocsPageId(match[1])) {
@@ -27,6 +27,7 @@ export const DocsLink = ({ href, className, children }: { href: string; classNam
     }
     return <Link className={className} to="/docs/$page" params={{ page }} hash={hash}>{children}</Link>;
   }
+  if (href.startsWith('#')) return <a className={className} href={href}>{children}</a>;
   return <a className={className} href={href} target="_blank" rel="noreferrer">{children}</a>;
 };
 

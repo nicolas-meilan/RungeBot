@@ -9,7 +9,9 @@ import { Field, FormActions, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
-import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { GuideLink } from '../../docs/GuideLink';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 
@@ -45,7 +47,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   };
 
   return (
-    <form onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
+    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
+      <EditorGuide kind="event" contexts={['event']} target={actionTarget} compact={Boolean(event)} />
       <Card>
         {eventKey === undefined && (
           <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>

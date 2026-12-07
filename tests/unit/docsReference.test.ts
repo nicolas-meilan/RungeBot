@@ -3,7 +3,7 @@ import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
 import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
 import { BUILTIN_REQUEST_VARIABLES, RUNTIME_VARIABLES } from '@runge-bot/core/configuration/chatCommandVariables';
 import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
-import { DOCS_PAGE_IDS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
+import { DOCS_PAGE_IDS, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
 import { DOCS_PAGES } from '../../apps/web/src/docs/pages';
 import { RECIPES } from '../../apps/web/src/docs/recipes';
 import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VARIABLES } from '../../apps/web/src/docs/reference';
@@ -15,9 +15,10 @@ const LANGUAGES: DocsLanguage[] = ['es', 'en'];
 /** The template functions the engine knows (chatCommandExecutor's function pattern). */
 const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'command', 'withevent', 'silent', 'delay'];
 
-const headingIds = (language: DocsLanguage, page: DocsPageId): string[] => DOCS_PAGES[language][page].blocks
-  .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading')
-  .map(({ id }) => id);
+const headings = (language: DocsLanguage, page: DocsPageId) => DOCS_PAGES[language][page].blocks
+  .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');
+
+const headingIds = (language: DocsLanguage, page: DocsPageId): string[] => headings(language, page).map(({ id }) => id);
 
 const blockTexts = (block: Block): string[] => {
   switch (block.type) {
@@ -75,15 +76,30 @@ describe('documentation reference', () => {
 describe('documentation pages', () => {
   it('have the same sections in both languages', () => {
     for (const page of DOCS_PAGE_IDS) {
-      expect(headingIds('en', page), page).toEqual(headingIds('es', page));
+      const outline = (language: DocsLanguage) => headings(language, page).map(({ id, level }) => `${level ?? 2}:${id}`);
+      expect(outline('en'), page).toEqual(outline('es'));
       const kinds = (language: DocsLanguage) => DOCS_PAGES[language][page].blocks.map(({ type }) => type);
       expect(kinds('en'), page).toEqual(kinds('es'));
+    }
+  });
+
+  it('give every section a unique anchor, and every part (level 3) a section above it', () => {
+    for (const language of LANGUAGES) {
+      for (const page of DOCS_PAGE_IDS) {
+        const ids = headingIds(language, page);
+        expect(new Set(ids).size, `${language}/${page}`).toBe(ids.length);
+        expect(headings(language, page)[0]?.level ?? 2, `${language}/${page}`).toBe(2);
+      }
     }
   });
 
   it('only link to pages, sections, and recipes that exist', () => {
     const recipeIds = new Set(RECIPES.map(({ id }) => id));
     for (const language of LANGUAGES) {
+      for (const page of DOCS_PAGE_IDS) {
+        const texts = DOCS_PAGES[language][page].blocks.flatMap(blockTexts).join('\n');
+        for (const [, anchor] of texts.matchAll(/\]\(#([a-z0-9-]+)\)/g)) expect(headingIds(language, page), `${language}/${page}#${anchor}`).toContain(anchor);
+      }
       const texts = [...Object.values(DOCS_PAGES[language]).flatMap(({ blocks }) => blocks.flatMap(blockTexts)), ...recipeTexts(language)];
       for (const [, path, anchor] of texts.join('\n').matchAll(/\]\(\/docs\/([a-z0-9/-]+)(?:#([a-z0-9-]+))?\)/g)) {
         const [page, recipe] = path.split('/');
@@ -96,6 +112,11 @@ describe('documentation pages', () => {
 
   it('give every recipe a unique id and existing topics', () => {
     expect(new Set(RECIPES.map(({ id }) => id)).size).toBe(RECIPES.length);
+    for (const group of RECIPE_GROUPS) {
+      expect(RECIPES.some((recipe) => recipe.group === group), group).toBe(true);
+      expect(DOCS_PAGES.en.recipes.blocks, group).toContainEqual({ type: 'recipes', group });
+      expect(headingIds('en', 'recipes'), group).toContain(group);
+    }
     for (const { id, topics } of RECIPES) {
       for (const topic of topics) expect(DOCS_PAGE_IDS, id).toContain(topic);
     }

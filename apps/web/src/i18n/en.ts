@@ -595,6 +595,34 @@ export const en = {
     contextsEverywhere: 'everywhere',
     secret: 'headers only',
   },
+  editorGuide: {
+    label: 'Help',
+    needHelp: 'Not sure what to write?',
+    helpButton: 'See variables and functions',
+    guide: 'Read the guide',
+    recipes: 'See recipes',
+    example: 'For example',
+    command: {
+      title: 'How do I write the response?',
+      text: 'The response is what the bot says. Besides text it can have arguments (what people type after the command, like {person}), variables the bot fills in (like {USER.displayName}), and functions (like {random=(...)}).',
+      example: '👋 Hello, {person}! {USER.displayName} says hi',
+    },
+    event: {
+      title: 'How do I write the action?',
+      text: 'The action runs every time the event happens: a message for the chat, with variables like {USER.displayName} (who did it) and {DATA...} (what Twitch sends), or a call to a command.',
+      example: 'Thanks for the follow, {USER.displayName}! 💜',
+    },
+    timer: {
+      title: 'How do I write the action?',
+      text: 'The action runs every so many minutes while you are live: usually a message for the chat. It can use variables and functions, and call commands.',
+      example: '💧 Reminder: drink some water, chat',
+    },
+    expiration: {
+      title: 'What happens when an item expires?',
+      text: 'The action runs once for each expired item: {ITEM.key}, {ITEM.value}, and its other fields say which one. The item is removed when the action works.',
+      example: '⏰ {ITEM.value} left the list',
+    },
+  },
   templateHelp: {
     open: 'Variables and functions',
     title: 'Variables and functions',

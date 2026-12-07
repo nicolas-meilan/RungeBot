@@ -95,11 +95,13 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
  * The "Variables and functions" button of a template field: a side panel with what that field can
  * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one.
  */
-export const TemplateHelp = ({ contexts, target, allowSecrets = false, className }: {
+export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, className }: {
   contexts: TemplateContext[];
   target?: TemplateTarget;
   /** The field is a request header: secrets can go in it. */
   allowSecrets?: boolean;
+  /** The button's text: Variables and functions by default. */
+  label?: string;
   className?: string;
 }) => {
   const { t } = useTranslation();
@@ -120,9 +122,9 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, className
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) inserted.current = false; }}>
       <Dialog.Trigger asChild>
-        <Button variant="ghost" size="sm" className={cn('h-7 px-2 text-accent hover:text-accent', className)}>
+        <Button size="sm" className={cn('h-7 border-accent/40 bg-accent-soft px-2.5 text-accent hover:border-accent/70 hover:bg-accent-soft hover:text-accent', className)}>
           <Braces aria-hidden />
-          {t('templateHelp.open')}
+          {label ?? t('templateHelp.open')}
         </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -177,17 +179,5 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, className
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-};
-
-/** "Guide": the documentation's page about what this screen edits, in a new tab. */
-export const GuideLink = ({ page }: { page: string }) => {
-  const { t } = useTranslation();
-  return (
-    <Button asChild variant="ghost">
-      <a href={`/docs/${page}`} target="_blank" rel="noreferrer">
-        <BookOpen aria-hidden />{t('docs.guide')}<ExternalLink className="size-3!" aria-hidden />
-      </a>
-    </Button>
   );
 };

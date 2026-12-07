@@ -133,8 +133,14 @@ export interface RecipeContent {
   notes: string[];
 }
 
+/** The groups of the recipes page, in order. */
+export const RECIPE_GROUPS = ['basics', 'lists', 'events', 'apis'] as const;
+export type RecipeGroup = typeof RECIPE_GROUPS[number];
+
 export interface Recipe {
   id: string;
+  /** Its group on the recipes page. */
+  group: RecipeGroup;
   /** The documentation pages it relates to. */
   topics: DocsPageId[];
   /** The stream is live while it runs (timers and clips need it). */
@@ -157,10 +163,10 @@ export interface ExampleBlock {
 
 /**
  * The text of a page. Inline text supports `code`, **bold**, and [links](/docs/page#anchor).
- * `heading` ids become anchors (/docs/<page>#<id>).
+ * `heading` ids become anchors (/docs/<page>#<id>); a level 3 heading is a part of the level 2 above it.
  */
 export type Block =
-  | { type: 'heading'; id: string; text: string }
+  | { type: 'heading'; id: string; text: string; level?: 2 | 3 }
   | { type: 'paragraph'; text: string }
   | { type: 'list'; items: string[]; ordered?: boolean }
   | { type: 'code'; code: string; caption?: string }
@@ -171,11 +177,11 @@ export type Block =
   | { type: 'steps'; steps: SetupStep[] }
   /** Tables built from the reference. */
   | { type: 'reference'; of: 'variables' | 'requestVariables' | 'functions' | 'events' | 'infoBuiltins' | 'adminBuiltins' }
-  /** Links to the recipes of this page. */
-  | { type: 'recipes' };
+  /** Links to the recipes of this page (on the recipes page, those of one group). */
+  | { type: 'recipes'; group?: RecipeGroup };
 
 export const DOCS_PAGE_IDS = [
-  'start', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'builtins', 'recipes',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'builtins', 'recipes',
 ] as const;
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];
