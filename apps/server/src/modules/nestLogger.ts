@@ -1,5 +1,5 @@
 import type { LoggerService } from '@nestjs/common';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 
 const text = (message: unknown): string => (message instanceof Error ? message.message : String(message));
 

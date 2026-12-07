@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { random } from '@twitch-bot/core/utils/numbers';
-import { decrypt, encrypt } from '@twitch-bot/db/encryption';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { random } from '@runge-bot/core/utils/numbers';
+import { decrypt, encrypt } from '@runge-bot/db/encryption';
 
 describe('normalizeTwitchUsername', () => {
   it.each([
@@ -88,7 +88,7 @@ describe('encryption', () => {
     const encrypted = encrypt('secret');
     vi.resetModules();
     vi.stubEnv('ENCRYPTION_KEY', 'another-encryption-key-of-32-characters');
-    const other = await import('@twitch-bot/db/encryption');
+    const other = await import('@runge-bot/db/encryption');
     expect(other.decrypt(other.encrypt('secret'))).toBe('secret');
     expect(() => other.decrypt(encrypted)).toThrow('Unsupported state or unable to authenticate data');
   });

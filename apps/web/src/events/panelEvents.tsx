@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { panelEventSchema, type PanelEvent } from '@twitch-bot/contracts/events';
+import { panelEventSchema, type PanelEvent } from '@runge-bot/contracts/events';
 import { changedQueriesKey, channelResourceKey } from '../api/keys';
 import { SESSION_KEY } from '../api/queryClient';
 

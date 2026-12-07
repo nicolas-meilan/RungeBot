@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { accountProfileSchema, sessionSchema, type Session } from '@twitch-bot/contracts/session';
+import { accountProfileSchema, sessionSchema, type Session } from '@runge-bot/contracts/session';
 import { apiRequest, isApiError } from '../api/apiClient';
 import { SESSION_KEY } from '../api/queryClient';
 

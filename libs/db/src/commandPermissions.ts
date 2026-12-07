@@ -1,11 +1,11 @@
 import fs from 'fs';
-import type { UserRole } from '@twitch-bot/core/actions/userRoles';
-import { getAssetPath } from '@twitch-bot/config/paths';
+import type { UserRole } from '@runge-bot/core/actions/userRoles';
+import { getAssetPath } from '@runge-bot/config/paths';
 import type { Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
-import type { BuiltinCommandPermission } from '@twitch-bot/core/domain/permissions';
-import type { CommandPermissionRepository } from '@twitch-bot/core/domain/ports';
+import type { BuiltinCommandPermission } from '@runge-bot/core/domain/permissions';
+import type { CommandPermissionRepository } from '@runge-bot/core/domain/ports';
 
 type PermissionRoleSeed = {
   key: PermissionRoleKey;

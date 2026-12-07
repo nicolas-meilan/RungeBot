@@ -1,8 +1,8 @@
 import tmi from 'tmi.js';
-import logger from '@twitch-bot/core/utils/logger';
-import { delay } from '@twitch-bot/core/utils/system';
-import { ChatMessage, ChatPort } from '@twitch-bot/core/domain/chat';
-import type { AccessTokens, TwitchAccount } from '@twitch-bot/core/domain/channel';
+import logger from '@runge-bot/core/utils/logger';
+import { delay } from '@runge-bot/core/utils/system';
+import { ChatMessage, ChatPort } from '@runge-bot/core/domain/chat';
+import type { AccessTokens, TwitchAccount } from '@runge-bot/core/domain/channel';
 import { toChatMessage } from './chatMapper';
 
 export type OnNewMessage = (message: ChatMessage) => void | Promise<void>;

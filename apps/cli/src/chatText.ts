@@ -1,9 +1,9 @@
 import tmi from 'tmi.js';
-import { openDatabase } from '@twitch-bot/db';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { getAccountTokens } from '@twitch-bot/twitch/auth';
+import { openDatabase } from '@runge-bot/db';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { getAccountTokens } from '@runge-bot/twitch/auth';
 
 const sendChatText = async () => {
   const username = normalizeTwitchUsername(process.argv[2] || '');

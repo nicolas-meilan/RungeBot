@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseAiRawResult } from '@twitch-bot/core/services/aiService/types';
-import { ChannelQueue } from '@twitch-bot/core/services/aiService/channelQueue';
+import { parseAiRawResult } from '@runge-bot/core/services/aiService/types';
+import { ChannelQueue } from '@runge-bot/core/services/aiService/channelQueue';
 
 describe('parseAiRawResult', () => {
   it('reads answers and commands, normalizing the command name', () => {

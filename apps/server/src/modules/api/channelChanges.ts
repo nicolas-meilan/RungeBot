@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 import type { BotControl } from '../bot/botControl';
 import { BOT_CONTROL } from '../tokens';
 

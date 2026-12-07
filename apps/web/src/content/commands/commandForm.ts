@@ -1,4 +1,4 @@
-import type { Command, CreateCommand } from '@twitch-bot/contracts/channels';
+import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
 
 export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 

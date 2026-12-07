@@ -1,6 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import type { ServerMode } from '@twitch-bot/config/appConfig';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { ServerMode } from '@runge-bot/config/appConfig';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import { ApiModule } from './api/apiModule';
 import { BotModule } from './bot/botModule';
 import { SharedModule } from './sharedModule';

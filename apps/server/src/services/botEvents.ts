@@ -1,10 +1,10 @@
 import type { IncomingMessage, Server } from 'http';
 import type { Duplex } from 'stream';
 import WebSocket, { WebSocketServer } from 'ws';
-import logger from '@twitch-bot/core/utils/logger';
-import { BOT_EVENT_COMMAND_EXECUTED } from '@twitch-bot/core/configuration/botEvents';
-import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@twitch-bot/core/domain/channel';
-import type { ChannelRepository } from '@twitch-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
+import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
+import type { ChannelRepository } from '@runge-bot/core/domain/ports';
 
 const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;

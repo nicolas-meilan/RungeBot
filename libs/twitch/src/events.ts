@@ -1,14 +1,14 @@
 import WebSocket from 'ws';
 import axios from 'axios';
 
-import logger from '@twitch-bot/core/utils/logger';
-import { BASE_URL } from '@twitch-bot/core/configuration/constants';
-import executeTwitchEvent from '@twitch-bot/core/actions/eventActions';
-import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@twitch-bot/core/configuration/chatEvents';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { TwitchEvent } from '@twitch-bot/core/domain/twitchEvent';
-import { ChannelContext } from '@twitch-bot/core/domain/channel';
-import { ChatPort } from '@twitch-bot/core/domain/chat';
+import logger from '@runge-bot/core/utils/logger';
+import { BASE_URL } from '@runge-bot/core/configuration/constants';
+import executeTwitchEvent from '@runge-bot/core/actions/eventActions';
+import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { TwitchEvent } from '@runge-bot/core/domain/twitchEvent';
+import { ChannelContext } from '@runge-bot/core/domain/channel';
+import { ChatPort } from '@runge-bot/core/domain/chat';
 import { toTwitchEvent } from './eventSubMapper';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;

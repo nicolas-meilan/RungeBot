@@ -3,8 +3,8 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
-import type { PanelEvent } from '@twitch-bot/contracts/events';
-import type { Session } from '@twitch-bot/contracts/session';
+import type { PanelEvent } from '@runge-bot/contracts/events';
+import type { Session } from '@runge-bot/contracts/session';
 import { createQueryClient } from '../../apps/web/src/api/queryClient';
 import { App } from '../../apps/web/src/app';
 

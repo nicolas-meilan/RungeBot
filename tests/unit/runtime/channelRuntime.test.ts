@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_USERS } from '../../helpers/chat';
 import { createTestChannel } from '../../helpers/app';
-import type { ChatPort } from '@twitch-bot/core/domain/chat';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '@twitch-bot/core/domain/settings';
+import type { ChatPort } from '@runge-bot/core/domain/chat';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import { ChannelSettings, DEFAULT_CHANNEL_SETTINGS } from '@runge-bot/core/domain/settings';
 
 const parts = vi.hoisted(() => ({
   calls: [] as string[],
@@ -24,17 +24,17 @@ const { fakePart } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@twitch-bot/core/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
-vi.mock('@twitch-bot/core/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
-vi.mock('@twitch-bot/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
+vi.mock('@runge-bot/core/services/chatTimers', () => ({ ChatTimerScheduler: fakePart('timers') }));
+vi.mock('@runge-bot/core/services/chatListExpiration', () => ({ ChatListExpiration: fakePart('lists') }));
+vi.mock('@runge-bot/twitch/events', () => ({ EventSubConnection: fakePart('events') }));
 const dispatcher = vi.hoisted(() => ({ executeCommand: vi.fn(async () => []) }));
-vi.mock('@twitch-bot/core/commandDispatcher', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@twitch-bot/core/commandDispatcher')>()),
+vi.mock('@runge-bot/core/commandDispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@runge-bot/core/commandDispatcher')>()),
   executeCommand: dispatcher.executeCommand,
 }));
 const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
-vi.mock('@twitch-bot/core/services/aiService/aiService', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@twitch-bot/core/services/aiService/aiService')>()),
+vi.mock('@runge-bot/core/services/aiService/aiService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@runge-bot/core/services/aiService/aiService')>()),
   handleAiMention: ai.handleAiMention,
 }));
 

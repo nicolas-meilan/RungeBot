@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, createTestChannel } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 
 
-type Dispatcher = typeof import('@twitch-bot/core/commandDispatcher');
+type Dispatcher = typeof import('@runge-bot/core/commandDispatcher');
 let dispatcher: Dispatcher;
 let chat: FakeChat;
 let channel: ChannelContext;
 
 beforeEach(async () => {
   await bootApp();
-  dispatcher = await import('@twitch-bot/core/commandDispatcher');
+  dispatcher = await import('@runge-bot/core/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel();
 });

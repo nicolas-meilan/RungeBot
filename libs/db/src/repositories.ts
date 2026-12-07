@@ -1,5 +1,5 @@
 import type { Database } from './database';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import { createUserRepository } from './users';
 import { createChannelRepository } from './channels';
 import { createCommandPermissionRepository } from './commandPermissions';
@@ -14,7 +14,7 @@ import { createPanelSessionRepository } from './panelSessions';
 import { createDataTransfer } from './dataTransfer';
 
 /**
- * Builds the repositories (the storage ports of @twitch-bot/core/domain/ports) over an open connection.
+ * Builds the repositories (the storage ports of @runge-bot/core/domain/ports) over an open connection.
  * Repositories with caches (permissions, channel settings, chat commands) keep them per instance,
  * never in module state.
  */

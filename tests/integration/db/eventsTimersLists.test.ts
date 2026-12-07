@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, execute, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import { normalizeChatListItem } from '@twitch-bot/core/useCases/lists';
+import { normalizeChatListItem } from '@runge-bot/core/useCases/lists';
 
 beforeEach(async () => {
   await bootApp();
@@ -85,7 +85,7 @@ describe('chat timers', () => {
 });
 
 describe('chat lists', () => {
-  type Lists = import('@twitch-bot/core/domain/ports').Repositories['chatLists'];
+  type Lists = import('@runge-bot/core/domain/ports').Repositories['chatLists'];
   let lists: Lists;
 
   beforeEach(async () => {

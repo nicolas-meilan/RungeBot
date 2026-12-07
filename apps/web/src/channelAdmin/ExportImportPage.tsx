@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { z } from 'zod';
-import { importSummarySchema, type ImportSummary } from '@twitch-bot/contracts/channels';
+import { importSummarySchema, type ImportSummary } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../api/apiClient';
 import { useCurrentChannel } from '../channel/currentChannel';
 import styles from '../content/content.module.css';

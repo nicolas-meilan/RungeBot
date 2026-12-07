@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'http';
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Res, UseGuards } from '@nestjs/common';
-import { setUsernameSchema, type AccountProfile, type Session, type SetUsername } from '@twitch-bot/contracts/session';
-import type { Services } from '@twitch-bot/core/useCases/index';
+import { setUsernameSchema, type AccountProfile, type Session, type SetUsername } from '@runge-bot/contracts/session';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { SERVICES } from '../tokens';
 import { runUseCase, ZodBody } from './channels/validation';
 import { PanelAccess } from './panelAccess';

@@ -1,11 +1,11 @@
-import { openDatabase } from '@twitch-bot/db';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
+import { openDatabase } from '@runge-bot/db';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 import { openLoginSession } from './accountLogin';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
-import { getOverlayPageUrl } from '@twitch-bot/config/overlayUrls';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import { getOverlayPageUrl } from '@runge-bot/config/overlayUrls';
 
 const USAGE = 'Usage: yarn channel:add <broadcaster> <bot>. The bot may be the broadcaster\'s own account. Usernames may include an optional leading @.';
 

@@ -1,6 +1,6 @@
 import { decrypt, encrypt } from './encryption';
 import type { Database } from './database';
-import type { UserVariableRepository } from '@twitch-bot/core/domain/ports';
+import type { UserVariableRepository } from '@runge-bot/core/domain/ports';
 
 export const createUserVariableRepository = (db: Database): UserVariableRepository => {
   const { kysely } = db;

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
-import type { Timer } from '@twitch-bot/contracts/channels';
+import type { Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { ErrorMessage, Loading } from '../../ui/messages';
 import ui from '../../ui/ui.module.css';

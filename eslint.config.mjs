@@ -37,7 +37,7 @@ export default [
           "dotenv", "zod",
         ].map((name) => ({ name, message: "The core does no I/O: use a port from libs/core/src/domain." })),
         patterns: [{
-          group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"],
+          group: ["@runge-bot/*", "**/src/**", "**/libs/**", "**/apps/**"],
           message: "The core depends on no other workspace: the adapters depend on it.",
         }],
       }],
@@ -48,7 +48,7 @@ export default [
     files: ["libs/config/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", {
-        patterns: [{ group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/config depends on no other workspace." }],
+        patterns: [{ group: ["@runge-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/config depends on no other workspace." }],
       }],
     },
   },
@@ -57,7 +57,7 @@ export default [
     files: ["libs/contracts/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", {
-        patterns: [{ group: ["@twitch-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/contracts depends on no other workspace." }],
+        patterns: [{ group: ["@runge-bot/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "libs/contracts depends on no other workspace." }],
       }],
     },
   },
@@ -67,7 +67,7 @@ export default [
     ignores: ["libs/core/**", "libs/config/**", "libs/contracts/**"],
     rules: {
       "no-restricted-imports": ["error", {
-        patterns: [{ group: ["@twitch-bot/server", "@twitch-bot/server/*", "@twitch-bot/cli", "@twitch-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
+        patterns: [{ group: ["@runge-bot/server", "@runge-bot/server/*", "@runge-bot/cli", "@runge-bot/cli/*", "**/src/**", "**/libs/**", "**/apps/**"], message: "Libraries never import apps." }],
       }],
     },
   },
@@ -92,8 +92,8 @@ export default [
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
-          group: ["@twitch-bot/*", "!@twitch-bot/contracts", "**/libs/**", "**/apps/**", "**/tests/**"],
-          message: "The panel imports only @twitch-bot/contracts of our workspaces.",
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "**/libs/**", "**/apps/**", "**/tests/**"],
+          message: "The panel imports only @runge-bot/contracts of our workspaces.",
         }],
       }],
     },

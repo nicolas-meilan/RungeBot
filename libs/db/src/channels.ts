@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { Kysely } from 'kysely';
-import type { ReadyChannel, TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { ChannelRepository, UserRepository } from '@twitch-bot/core/domain/ports';
+import type { ReadyChannel, TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { ChannelRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 import type { Tables } from './tables';
 

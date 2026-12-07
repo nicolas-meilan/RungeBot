@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import type { ServerResponse } from 'http';
 import { Reflector } from '@nestjs/core';
-import type { ChannelAccess, PanelChannel } from '@twitch-bot/contracts/session';
+import type { ChannelAccess, PanelChannel } from '@runge-bot/contracts/session';
 import { PanelAccess } from './panelAccess';
 import { PanelSession, PanelSessions } from './panelSessions';
 import { ApiRequest, isSameOriginWrite } from './requests';

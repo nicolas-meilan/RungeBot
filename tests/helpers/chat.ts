@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ChatPort, ChatUser } from '@twitch-bot/core/domain/chat';
+import type { ChatPort, ChatUser } from '@runge-bot/core/domain/chat';
 
 export const createFakeChat = () => {
   const say = vi.fn<ChatPort['say']>(async () => undefined);

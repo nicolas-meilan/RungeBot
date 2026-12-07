@@ -8,9 +8,9 @@ import {
   findChatCommandVariableReferences,
   getChatCommandVariableDefinition,
   resolveChatCommandVariables,
-} from '@twitch-bot/core/services/chatCommandVariables';
+} from '@runge-bot/core/services/chatCommandVariables';
 import { createTestChannel } from '../../helpers/app';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 
 const repos = { userVariables } as unknown as Repositories;
 const channel = createTestChannel({ repos, accessTokens });

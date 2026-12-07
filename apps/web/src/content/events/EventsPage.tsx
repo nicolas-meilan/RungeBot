@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { EVENTSUB_EVENT_KEYS, type Event } from '@twitch-bot/contracts/channels';
+import { EVENTSUB_EVENT_KEYS, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorMessage, Loading } from '../../ui/messages';

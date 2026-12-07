@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Put, UseGuards } from '@nestjs/common';
-import { SaveTimer, saveTimerSchema, Timer } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { Services } from '@twitch-bot/core/useCases/index';
+import { SaveTimer, saveTimerSchema, Timer } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { REPOSITORIES, SERVICES } from '../../tokens';
 import { ChannelChanges } from '../channelChanges';
 import { CurrentChannel, PanelGuard } from '../panelGuard';

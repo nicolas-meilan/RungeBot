@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import { openDatabase } from '@twitch-bot/db';
-import { backupFileName, writeBackup } from '@twitch-bot/db/backup';
-import { getBackupDir } from '@twitch-bot/config/paths';
+import { openDatabase } from '@runge-bot/db';
+import { backupFileName, writeBackup } from '@runge-bot/db/backup';
+import { getBackupDir } from '@runge-bot/config/paths';
 import { resolveUserPath } from './dataTransferScript';
 
 const USAGE = 'Usage: yarn backup [file.db]. Without a file, backup/database-<date>-<time>.db is written.';

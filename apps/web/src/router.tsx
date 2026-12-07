@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Navigate, Outlet, type RouterHistory } from '@tanstack/react-router';
-import type { Session } from '@twitch-bot/contracts/session';
+import type { Session } from '@runge-bot/contracts/session';
 import { ChannelHome } from './channel/ChannelHome';
 import { ExportImportPage } from './channelAdmin/ExportImportPage';
 import { OverlayPage } from './channelAdmin/OverlayPage';

@@ -7,7 +7,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../..');
 
 const loadPaths = async () => {
   vi.resetModules();
-  return import('@twitch-bot/config/paths');
+  return import('@runge-bot/config/paths');
 };
 
 afterEach(() => {
@@ -23,7 +23,7 @@ describe('paths', () => {
   });
 
   it('uses DATA_DIR, not the current directory', async () => {
-    const dataDir = path.join(os.tmpdir(), 'twitchbot-data');
+    const dataDir = path.join(os.tmpdir(), 'rungebot-data');
     vi.stubEnv('DATA_DIR', dataDir);
     vi.spyOn(process, 'cwd').mockReturnValue(os.tmpdir());
     const paths = await loadPaths();

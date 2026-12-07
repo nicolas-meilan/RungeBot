@@ -1,10 +1,10 @@
 import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, Optional, Post, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
-import { ChannelStatus, SendMessage, sendMessageSchema } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import { sanitizeChatMessageText } from '@twitch-bot/core/utils/chatMessage';
-import logger from '@twitch-bot/core/utils/logger';
+import { ChannelStatus, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import { sanitizeChatMessageText } from '@runge-bot/core/utils/chatMessage';
+import logger from '@runge-bot/core/utils/logger';
 import type { BotControl } from '../../bot/botControl';
 import { BOT_CONTROL } from '../../tokens';
 import { CurrentChannel, CurrentSession, PanelGuard } from '../panelGuard';

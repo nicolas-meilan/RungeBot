@@ -3,10 +3,10 @@ import {
 } from '@nestjs/common';
 import {
   AddListItem, addListItemSchema, List, ListAvailability, listAvailabilitySchema, SaveList, saveListSchema, UpdateListItem, updateListItemSchema,
-} from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { Services } from '@twitch-bot/core/useCases/index';
+} from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { REPOSITORIES, SERVICES } from '../../tokens';
 import { CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';

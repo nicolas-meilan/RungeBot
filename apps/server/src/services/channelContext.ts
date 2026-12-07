@@ -1,11 +1,11 @@
 import {
   AccessTokens, ChannelContext, ChannelOverlay, ChannelOverlays, ChannelTimers, TwitchAccount,
-} from '@twitch-bot/core/domain/channel';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { AccountTokenStore, createAccountTokenStore } from '@twitch-bot/twitch/auth';
+} from '@runge-bot/core/domain/channel';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import { AccountTokenStore, createAccountTokenStore } from '@runge-bot/twitch/auth';
 import { createAxiosHttpClient } from './httpClient';
-import { createServices, type ChannelChangeListener } from '@twitch-bot/core/useCases/index';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
+import { createServices, type ChannelChangeListener } from '@runge-bot/core/useCases/index';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 
 /** Timers of a channel without a running runtime: nothing to reschedule, the runtime loads them when it starts. */
 export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefined };

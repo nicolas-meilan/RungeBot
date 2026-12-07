@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AccountError } from '@twitch-bot/core/domain/accounts';
-import type { UserRepository } from '@twitch-bot/core/domain/ports';
-import { createAccountService, normalizeUsername } from '@twitch-bot/core/useCases/accounts';
+import { AccountError } from '@runge-bot/core/domain/accounts';
+import type { UserRepository } from '@runge-bot/core/domain/ports';
+import { createAccountService, normalizeUsername } from '@runge-bot/core/useCases/accounts';
 
 const setup = (result: 'updated' | 'taken' | 'missing' = 'updated') => {
   const users = {

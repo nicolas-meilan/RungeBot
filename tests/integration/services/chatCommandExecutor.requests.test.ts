@@ -8,7 +8,7 @@ import { createAxiosHttpClient } from '../../../apps/server/src/services/httpCli
 
 const network = useMockNetwork();
 
-type Executor = typeof import('@twitch-bot/core/services/chatCommandExecutor');
+type Executor = typeof import('@runge-bot/core/services/chatCommandExecutor');
 let executor: Executor;
 // The channel whose accounts and user variables fill the request variables.
 let channel: ReturnType<typeof createTestChannel>;
@@ -24,7 +24,7 @@ beforeEach(async () => {
   const { getUserByTwitchId } = getBootedRepos().users;
   const owner = (await getUserByTwitchId(OWNER_ID))!;
   await getBootedServices().variables.setVariable(owner.id, 'api key', 'secret-api-key');
-  executor = await import('@twitch-bot/core/services/chatCommandExecutor');
+  executor = await import('@runge-bot/core/services/chatCommandExecutor');
   channel = createTestChannel();
 });
 

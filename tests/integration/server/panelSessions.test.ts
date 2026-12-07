@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'kysely';
-import type { PanelSessionRepository } from '@twitch-bot/core/domain/ports';
-import { refreshPanelGrant } from '@twitch-bot/twitch/panelLogin';
+import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
+import { refreshPanelGrant } from '@runge-bot/twitch/panelLogin';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import {
   PANEL_MODERATION_REFRESH_MS, PANEL_SESSION_RENEW_MS, PANEL_SESSION_TTL_MS, PanelSessions, type RefreshPanelGrant,
@@ -57,7 +57,7 @@ describe('PanelSessions', () => {
     now += 1;
     const renewed = await panel.get(id);
     expect(renewed).toMatchObject({ renewed: true, expiresAt: now + PANEL_SESSION_TTL_MS });
-    expect(panel.cookie(renewed)).toMatch(new RegExp(`^twitch_bot_session=${id}; .*Max-Age=${PANEL_SESSION_TTL_MS / 1000}$`));
+    expect(panel.cookie(renewed)).toMatch(new RegExp(`^runge_bot_session=${id}; .*Max-Age=${PANEL_SESSION_TTL_MS / 1000}$`));
     await expect(panel.get(id)).resolves.not.toHaveProperty('renewed');
 
     now += PANEL_SESSION_TTL_MS;

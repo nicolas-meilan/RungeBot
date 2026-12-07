@@ -1,4 +1,4 @@
-import { TwitchEvent } from '@twitch-bot/core/domain/twitchEvent';
+import { TwitchEvent } from '@runge-bot/core/domain/twitchEvent';
 
 type EventPayload = Record<string, unknown>;
 

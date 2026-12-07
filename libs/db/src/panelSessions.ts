@@ -1,5 +1,5 @@
-import type { NewPanelSession, PanelModeration, StoredPanelSession } from '@twitch-bot/core/domain/panelSessions';
-import type { PanelSessionRepository } from '@twitch-bot/core/domain/ports';
+import type { NewPanelSession, PanelModeration, StoredPanelSession } from '@runge-bot/core/domain/panelSessions';
+import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 import { decrypt, encrypt } from './encryption';
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listSchema, type List } from '@twitch-bot/contracts/channels';
+import { listSchema, type List } from '@runge-bot/contracts/channels';
 
 export const listListSchema = z.array(listSchema);
 

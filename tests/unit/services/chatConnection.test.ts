@@ -1,6 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 
 const tmi = vi.hoisted(() => ({ clients: [] as unknown[], failConnect: { value: false } }));
 
@@ -38,9 +38,9 @@ vi.mock('tmi.js', async () => {
 
 const accessTokens = { get: vi.fn() };
 const system = vi.hoisted(() => ({ delay: vi.fn<(ms: number) => Promise<undefined>>(async () => undefined), openBrowser: vi.fn() }));
-vi.mock('@twitch-bot/core/utils/system', () => system);
+vi.mock('@runge-bot/core/utils/system', () => system);
 
-type ChatConnectionClass = typeof import('@twitch-bot/twitch/chatConnection').ChatConnection;
+type ChatConnectionClass = typeof import('@runge-bot/twitch/chatConnection').ChatConnection;
 let ChatConnection: ChatConnectionClass;
 let connection: InstanceType<ChatConnectionClass>;
 const onNewMessage = vi.fn();
@@ -72,7 +72,7 @@ beforeEach(async () => {
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
-  ({ ChatConnection } = await import('@twitch-bot/twitch/chatConnection'));
+  ({ ChatConnection } = await import('@runge-bot/twitch/chatConnection'));
   connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, accessTokens);
 });
 

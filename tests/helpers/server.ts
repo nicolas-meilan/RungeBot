@@ -136,6 +136,6 @@ export const panelLogin = async (baseUrl: string, code: string): Promise<string>
   const done = await request(baseUrl, `/auth/twitch/callback?code=${code}&state=${state}`);
   expect(done.status).toBe(200);
   const cookie = String(done.headers['set-cookie']?.[0] ?? '').split(';')[0];
-  expect(cookie).toMatch(/^twitch_bot_session=[\w-]{43}$/);
+  expect(cookie).toMatch(/^runge_bot_session=[\w-]{43}$/);
   return cookie;
 };

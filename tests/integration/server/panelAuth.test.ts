@@ -136,14 +136,14 @@ describe('panel login', () => {
 
   it('refuses requests without a valid session', async () => {
     await expect(request(url, '/api/session')).resolves.toMatchObject({ status: 401, body: { message: 'Log in to the panel first' } });
-    await expect(request(url, '/api/session', { cookie: `twitch_bot_session=${'x'.repeat(43)}` })).resolves.toMatchObject({ status: 401 });
+    await expect(request(url, '/api/session', { cookie: `runge_bot_session=${'x'.repeat(43)}` })).resolves.toMatchObject({ status: 401 });
   });
 
   it('ends the session on logout', async () => {
     const cookie = await panelLogin(url, 'streamer');
     const logout = await request(url, '/api/session/logout', { method: 'POST', cookie });
     expect(logout.status).toBe(204);
-    expect(String(logout.headers['set-cookie']?.[0])).toMatch(/^twitch_bot_session=; .*Max-Age=0/);
+    expect(String(logout.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=; .*Max-Age=0/);
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 401 });
   });
 

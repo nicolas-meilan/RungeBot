@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 import { PanelSession, PanelSessions } from './panelSessions';
 import { ApiRequest, isLocalRequest, isSameOriginWrite } from './requests';
 

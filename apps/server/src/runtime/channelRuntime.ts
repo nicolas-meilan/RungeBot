@@ -1,12 +1,12 @@
-import { ChatMessage, ChatPort } from '@twitch-bot/core/domain/chat';
-import { ChannelContext } from '@twitch-bot/core/domain/channel';
-import { executeCommand, parseCommandMessage } from '@twitch-bot/core/commandDispatcher';
-import { getCommandPrefix, toInternalCommandMessage } from '@twitch-bot/core/configuration/commandPrefix';
-import { AiSession, createAiSession, handleAiMention, isAiMention } from '@twitch-bot/core/services/aiService/aiService';
-import { ChatTimerScheduler } from '@twitch-bot/core/services/chatTimers';
-import { ChatListExpiration } from '@twitch-bot/core/services/chatListExpiration';
-import { EventSubConnection } from '@twitch-bot/twitch/events';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
+import { ChatMessage, ChatPort } from '@runge-bot/core/domain/chat';
+import { ChannelContext } from '@runge-bot/core/domain/channel';
+import { executeCommand, parseCommandMessage } from '@runge-bot/core/commandDispatcher';
+import { getCommandPrefix, toInternalCommandMessage } from '@runge-bot/core/configuration/commandPrefix';
+import { AiSession, createAiSession, handleAiMention, isAiMention } from '@runge-bot/core/services/aiService/aiService';
+import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
+import { ChatListExpiration } from '@runge-bot/core/services/chatListExpiration';
+import { EventSubConnection } from '@runge-bot/twitch/events';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 
 /**
  * Everything that runs for one channel: its chat messages, timers, list expiration, EventSub

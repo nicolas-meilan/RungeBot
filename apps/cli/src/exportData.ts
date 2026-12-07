@@ -1,12 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import { openDatabase } from '@twitch-bot/db';
-import { getBackupDir } from '@twitch-bot/config/paths';
+import { openDatabase } from '@runge-bot/db';
+import { getBackupDir } from '@runge-bot/config/paths';
 import { resolveUserPath } from './dataTransferScript';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { createServices } from '@twitch-bot/core/useCases/index';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { createServices } from '@runge-bot/core/useCases/index';
 
 const USAGE = 'Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.';
 

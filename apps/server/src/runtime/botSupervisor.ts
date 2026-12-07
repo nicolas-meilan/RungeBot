@@ -1,13 +1,13 @@
-import type { ChannelStatus } from '@twitch-bot/contracts/channels';
-import { ChannelContext, ChannelOverlays } from '@twitch-bot/core/domain/channel';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { ChannelChangeListener } from '@twitch-bot/core/useCases/index';
-import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
-import { ChatConnection } from '@twitch-bot/twitch/chatConnection';
-import { initializeStreamStatus } from '@twitch-bot/twitch/streamStatus';
+import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import { ChannelContext, ChannelOverlays } from '@runge-bot/core/domain/channel';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { ChannelChangeListener } from '@runge-bot/core/useCases/index';
+import type { AccountTokenStore } from '@runge-bot/twitch/auth';
+import { ChatConnection } from '@runge-bot/twitch/chatConnection';
+import { initializeStreamStatus } from '@runge-bot/twitch/streamStatus';
 import { loadReadyChannelContexts } from '../services/channelContext';
 import { ChannelRuntime } from './channelRuntime';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 
 export interface BotSupervisorOptions {
   /** Gives each channel its overlay. */

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestChannel } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
 
 const fakes = vi.hoisted(() => ({
   calls: [] as string[],
@@ -13,7 +13,7 @@ const fakes = vi.hoisted(() => ({
   onConnect: async () => undefined as void,
 }));
 
-vi.mock('@twitch-bot/twitch/chatConnection', () => ({
+vi.mock('@runge-bot/twitch/chatConnection', () => ({
   ChatConnection: class {
     chat = { say: async () => undefined };
 
@@ -60,7 +60,7 @@ vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
     async reloadTimers() { fakes.calls.push(`reload timers ${this.channel.name}`); }
   },
 }));
-vi.mock('@twitch-bot/twitch/streamStatus', () => ({
+vi.mock('@runge-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
 }));
 vi.mock('../../../apps/server/src/services/channelContext', () => ({

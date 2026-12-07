@@ -1,8 +1,8 @@
 import { BadRequestException, HttpException, PipeTransform } from '@nestjs/common';
-import { AccountError } from '@twitch-bot/core/domain/accounts';
-import { ChatCommandError } from '@twitch-bot/core/domain/commands';
-import { ChatEventError } from '@twitch-bot/core/domain/events';
-import { ChatTimerError } from '@twitch-bot/core/domain/timers';
+import { AccountError } from '@runge-bot/core/domain/accounts';
+import { ChatCommandError } from '@runge-bot/core/domain/commands';
+import { ChatEventError } from '@runge-bot/core/domain/events';
+import { ChatTimerError } from '@runge-bot/core/domain/timers';
 import type { ZodType } from 'zod';
 
 /** Validates a request body with a contract schema: 400 with the first problem. */

@@ -1,5 +1,5 @@
 import { useSearch } from '@tanstack/react-router';
-import type { PanelChannel, Session } from '@twitch-bot/contracts/session';
+import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 
 /** The query parameter the server adds to `returnTo` when an account login fails. */
 export const LOGIN_ERROR_PARAM = 'loginError';

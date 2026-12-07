@@ -1,5 +1,5 @@
 {
-  "name": "@twitch-bot/twitch",
+  "name": "@runge-bot/twitch",
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
@@ -10,8 +10,8 @@
     }
   },
   "dependencies": {
-    "@twitch-bot/config": "workspace:*",
-    "@twitch-bot/core": "workspace:*",
+    "@runge-bot/config": "workspace:*",
+    "@runge-bot/core": "workspace:*",
     "axios": "^1.7.8",
     "tmi.js": "^1.8.5",
     "ws": "^8.18.0"

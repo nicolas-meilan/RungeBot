@@ -1,5 +1,5 @@
-import { ChatTimer, ChatTimerError } from '@twitch-bot/core/domain/timers';
-import type { ChatTimerRepository } from '@twitch-bot/core/domain/ports';
+import { ChatTimer, ChatTimerError } from '@runge-bot/core/domain/timers';
+import type { ChatTimerRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 
 export const createChatTimerRepository = (db: Database): ChatTimerRepository => {

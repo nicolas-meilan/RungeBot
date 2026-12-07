@@ -1,6 +1,6 @@
 import tmi from 'tmi.js';
 
-import { ChatMessage, ChatUser } from '@twitch-bot/core/domain/chat';
+import { ChatMessage, ChatUser } from '@runge-bot/core/domain/chat';
 
 export const toChannelLogin = (channel: string): string => channel.trim().replace(/^#/, '').toLowerCase();
 

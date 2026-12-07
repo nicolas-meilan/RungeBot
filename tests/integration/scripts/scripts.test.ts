@@ -4,7 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, OWNER_ID, query, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import { getTestDatabase } from '../../setup/testDatabase';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 
 const originalArgv = process.argv;
 let temporaryDirectory: string;
@@ -13,7 +13,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
   await bootApp();
-  temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'twitchbot-scripts-'));
+  temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-scripts-'));
   log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.stubEnv('INIT_CWD', temporaryDirectory);
@@ -467,7 +467,7 @@ describe('backup script', () => {
 
 describe('dataTransferScript helpers', () => {
   it('names backups with the local date and time, and an optional label', async () => {
-    const { backupFileName } = await import('@twitch-bot/db/backup');
+    const { backupFileName } = await import('@runge-bot/db/backup');
     expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5))).toBe('database-20260102-030405.db');
     expect(backupFileName(new Date(2026, 0, 2, 3, 4, 5), 'pre-migration')).toBe('database-20260102-030405-pre-migration.db');
   });

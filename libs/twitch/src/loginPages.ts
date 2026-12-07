@@ -1,6 +1,6 @@
 import http from 'http';
-import { LOGIN_CALLBACK_PATH } from '@twitch-bot/config/appConfig';
-import logger from '@twitch-bot/core/utils/logger';
+import { LOGIN_CALLBACK_PATH } from '@runge-bot/config/appConfig';
+import logger from '@runge-bot/core/utils/logger';
 import { LoginError, LoginFlow, LoginResult } from './loginFlow';
 
 /** An HTML page to answer the browser with. */

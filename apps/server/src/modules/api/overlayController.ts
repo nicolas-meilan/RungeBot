@@ -2,8 +2,8 @@ import type { ServerResponse } from 'http';
 import {
   Controller, Get, Headers, Inject, InternalServerErrorException, NotFoundException, Param, Res,
 } from '@nestjs/common';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
 import { REPOSITORIES } from '../tokens';
 import { renderOverlayPage } from './overlayPage';
 

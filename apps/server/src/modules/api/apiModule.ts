@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { createServices } from '@twitch-bot/core/useCases/index';
-import logger from '@twitch-bot/core/utils/logger';
-import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
-import { LoginFlow } from '@twitch-bot/twitch/loginFlow';
-import { PanelLoginFlow, refreshPanelGrant } from '@twitch-bot/twitch/panelLogin';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import { createServices } from '@runge-bot/core/useCases/index';
+import logger from '@runge-bot/core/utils/logger';
+import type { AccountTokenStore } from '@runge-bot/twitch/auth';
+import { LoginFlow } from '@runge-bot/twitch/loginFlow';
+import { PanelLoginFlow, refreshPanelGrant } from '@runge-bot/twitch/panelLogin';
 import type { BotControl } from '../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';

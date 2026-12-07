@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { z } from 'zod';
-import { timerSchema, type Timer } from '@twitch-bot/contracts/channels';
+import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorMessage, Loading } from '../../ui/messages';

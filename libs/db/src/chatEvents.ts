@@ -1,6 +1,6 @@
-import { ChatEventSourceType, normalizeChatEventKey } from '@twitch-bot/core/configuration/chatEvents';
-import { ChatEvent, ChatEventError } from '@twitch-bot/core/domain/events';
-import type { ChatEventRepository } from '@twitch-bot/core/domain/ports';
+import { ChatEventSourceType, normalizeChatEventKey } from '@runge-bot/core/configuration/chatEvents';
+import { ChatEvent, ChatEventError } from '@runge-bot/core/domain/events';
+import type { ChatEventRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 
 export const createChatEventRepository = (db: Database): ChatEventRepository => {

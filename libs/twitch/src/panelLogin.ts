@@ -1,9 +1,9 @@
 import { randomBytes } from 'crypto';
 import axios from 'axios';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { BASE_URL } from '@twitch-bot/core/configuration/constants';
-import logger from '@twitch-bot/core/utils/logger';
-import type { Tokens } from '@twitch-bot/core/domain/accounts';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { BASE_URL } from '@runge-bot/core/configuration/constants';
+import logger from '@runge-bot/core/utils/logger';
+import type { Tokens } from '@runge-bot/core/domain/accounts';
 import {
   buildLoginUrl, fetchTokens, isRejectedRefresh, missingScopes, refreshAccessToken, validateAccessToken,
 } from './auth';

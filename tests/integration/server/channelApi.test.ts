@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import type { BotEventsServer } from '../../../apps/server/src/services/botEvents';
 import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';

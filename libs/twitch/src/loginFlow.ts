@@ -1,8 +1,8 @@
 import { randomBytes } from 'crypto';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 import {
   AccountRole, AccountTokenStore, buildLoginUrl, fetchTokens, getScopesForRoles, missingScopes, validateAccessToken,
 } from './auth';

@@ -1,10 +1,10 @@
 import axios from 'axios';
-import { BASE_AUTH_URL } from '@twitch-bot/core/configuration/constants';
-import type { Tokens, TwitchIdentity } from '@twitch-bot/core/domain/accounts';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { TwitchAccount } from '@twitch-bot/core/domain/channel';
-import logger from '@twitch-bot/core/utils/logger';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
+import { BASE_AUTH_URL } from '@runge-bot/core/configuration/constants';
+import type { Tokens, TwitchIdentity } from '@runge-bot/core/domain/accounts';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { TwitchAccount } from '@runge-bot/core/domain/channel';
+import logger from '@runge-bot/core/utils/logger';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 
 /** What an account does in some channel. Its token needs the scopes of every role it has. */
 export type AccountRole = 'broadcaster' | 'bot';

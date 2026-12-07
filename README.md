@@ -1,6 +1,6 @@
-# Twitch Bot
+# RungeBot
 
-A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a time and provides:
+A chat bot written in TypeScript, for Twitch today and other platforms later. It runs one broadcaster's channel at a time and provides:
 
 - **Chat commands** that are stored in a database and can be created, edited, and removed from the chat, without restarting the bot.
 - A **template language** for responses: variables, arguments, conditionals, math, random values, lists, and calls to other commands.
@@ -1050,7 +1050,7 @@ backup/                         Database backups and exported channel data (gene
 obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
-libs/                           Libraries (Yarn workspaces, imported as @twitch-bot/<name>)
+libs/                           Libraries (Yarn workspaces, imported as @runge-bot/<name>)
   core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
   config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables

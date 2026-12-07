@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor } from '@nestjs/common';
-import { ChannelResource, channelResourceSchema } from '@twitch-bot/contracts/events';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
+import { ChannelResource, channelResourceSchema } from '@runge-bot/contracts/events';
+import type { PanelChannel } from '@runge-bot/contracts/session';
 import type { Observable } from 'rxjs';
 import { tap } from 'rxjs';
 import { EventBus } from '../../services/eventBus';

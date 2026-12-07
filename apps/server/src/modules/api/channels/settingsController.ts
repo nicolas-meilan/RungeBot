@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, Inject, Param, Put, UseGuards } from '@nestjs/common';
-import { Settings, SetSetting, setSettingSchema } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import { normalizeChannelSetting, parseChannelSettingKey } from '@twitch-bot/core/useCases/channelSettings';
-import type { Services } from '@twitch-bot/core/useCases/index';
+import { Settings, SetSetting, setSettingSchema } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import { normalizeChannelSetting, parseChannelSettingKey } from '@runge-bot/core/useCases/channelSettings';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { SERVICES } from '../../tokens';
 import { BroadcasterOnly, CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';
