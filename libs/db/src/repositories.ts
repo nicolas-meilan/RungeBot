@@ -10,6 +10,7 @@ import { createChatTimerRepository } from './chatTimers';
 import { createChatListRepository } from './chatLists';
 import { createUserVariableRepository } from './userVariables';
 import { createTokenRepository } from './tokensdb';
+import { createPanelSessionRepository } from './panelSessions';
 import { createDataTransfer } from './dataTransfer';
 
 /**
@@ -33,6 +34,7 @@ export const createRepositories = (db: Database): Repositories => {
     chatLists: createChatListRepository(db),
     userVariables: createUserVariableRepository(db),
     tokens: createTokenRepository(db, { users }),
+    panelSessions: createPanelSessionRepository(db),
     dataTransfer: createDataTransfer(db, { permissions }),
   };
 };

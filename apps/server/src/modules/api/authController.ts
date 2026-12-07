@@ -129,9 +129,9 @@ export class AuthController {
   private async panelCallback(query: LoginCallbackQuery, res: ServerResponse): Promise<void> {
     try {
       if (query.error) throw this.panelLogins.fail(query.state, query.error_description || query.error);
-      const { identity, returnTo } = await this.panelLogins.complete(query.state, query.code);
+      const { identity, refreshToken, returnTo } = await this.panelLogins.complete(query.state, query.code);
       const account = await this.repos.users.ensureUser(identity.twitchId, identity.login);
-      res.setHeader('Set-Cookie', this.sessions.cookie(this.sessions.create(identity, account.id)));
+      res.setHeader('Set-Cookie', this.sessions.cookie(await this.sessions.create(identity, account.id, refreshToken)));
       if (returnTo) {
         redirect(res, returnTo);
         return;

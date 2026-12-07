@@ -123,6 +123,19 @@ export interface OauthTokensTable {
   refresh_token: string;
 }
 
+export interface PanelSessionTable {
+  /** SHA-256 (base64url) of the session ID in the cookie. */
+  id_hash: string;
+  user_id: number;
+  /** Encrypted. */
+  refresh_token: string;
+  /** JSON array of Twitch IDs. */
+  moderated_twitch_ids: string;
+  moderation_checked_at: number;
+  last_seen_at: number;
+  expires_at: number;
+}
+
 export interface Tables {
   user: UserTable;
   bot: BotTable;
@@ -140,4 +153,5 @@ export interface Tables {
   chat_list: ChatListTable;
   chat_list_item: ChatListItemTable;
   oauth_tokens: OauthTokensTable;
+  panel_session: PanelSessionTable;
 }

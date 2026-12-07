@@ -1,4 +1,4 @@
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { BASE_AUTH_URL } from '@twitch-bot/core/configuration/constants';
 import type { Tokens, TwitchIdentity } from '@twitch-bot/core/domain/accounts';
 import type { Repositories } from '@twitch-bot/core/domain/ports';
@@ -91,9 +91,29 @@ export const validateAccessToken = async (accessToken: string): Promise<ValidIde
   }
 };
 
-const isInvalidGrant = (error: unknown): boolean => (
-  (error as AxiosError<{ error: string }>).response?.data?.error === 'invalid_grant'
-);
+/** New tokens for a refresh token (Twitch may hand back the same refresh token). */
+export const refreshAccessToken = async (refreshToken: string): Promise<Tokens> => {
+  const { clientId, clientSecret } = getAppConfig().twitch;
+  const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
+    params: {
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    },
+  });
+  return { access_token: response.data.access_token, refresh_token: response.data.refresh_token };
+};
+
+/**
+ * Whether a refresh failed because Twitch no longer accepts the refresh token (revoked, the password
+ * changed, or expired): it answers 400 (`"message": "Invalid refresh token"`) or 401, not a 5xx or a
+ * network error, which say nothing about the token.
+ */
+export const isRejectedRefresh = (error: unknown): boolean => {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return status === 400 || status === 401;
+};
 
 /** Rejects tokens that Twitch says belong to another account than the one they are stored for. */
 const assertTokenAccount = (account: TwitchAccount, identity: TwitchIdentity): void => {
@@ -122,16 +142,7 @@ const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Pro
 
   try {
     logger.info(`Refreshing tokens for ${account.twitchUsername}...`);
-    const { clientId, clientSecret } = getAppConfig().twitch;
-    const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, null, {
-      params: {
-        client_id: clientId,
-        client_secret: clientSecret,
-        grant_type: 'refresh_token',
-        refresh_token: tokens.refresh_token,
-      },
-    });
-    const newTokens = { access_token: response.data.access_token, refresh_token: response.data.refresh_token };
+    const newTokens = await refreshAccessToken(tokens.refresh_token);
     const newIdentity = await validateAccessToken(newTokens.access_token);
     if (!newIdentity) throw new Error(`The refreshed access token for ${account.twitchUsername} could not be validated.`);
     assertTokenAccount(account, newIdentity);
@@ -139,7 +150,7 @@ const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Pro
     logger.info(`Tokens refreshed successfully for ${account.twitchUsername}.`);
     return { tokens: newTokens, identity: newIdentity };
   } catch (error) {
-    if (isInvalidGrant(error)) {
+    if (isRejectedRefresh(error)) {
       logger.error(`Tokens expired for ${account.twitchUsername}. Log in again with yarn channel:add <broadcaster> <bot>.`);
       return undefined;
     }

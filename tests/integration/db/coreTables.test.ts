@@ -25,6 +25,7 @@ describe('schema', () => {
       'chat_permission_role_alias',
       'chat_timer',
       'oauth_tokens',
+      'panel_session',
       'user',
       'user_variable',
     ]);

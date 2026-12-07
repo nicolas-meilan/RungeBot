@@ -1,6 +1,7 @@
 import {
   CanActivate, createParamDecorator, ExecutionContext, ForbiddenException, Inject, Injectable, SetMetadata, UnauthorizedException,
 } from '@nestjs/common';
+import type { ServerResponse } from 'http';
 import { Reflector } from '@nestjs/core';
 import type { ChannelAccess, PanelChannel } from '@twitch-bot/contracts/session';
 import { PanelAccess } from './panelAccess';
@@ -29,9 +30,11 @@ export class PanelGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<PanelRequest>();
     if (!isSameOriginWrite(request)) throw new ForbiddenException('Requests from other sites are not allowed');
-    const session = this.sessions.fromRequest(request);
+    const session = await this.sessions.fromRequest(request);
     if (!session) throw new UnauthorizedException('Log in to the panel first');
     request.panelSession = session;
+    // A session in use keeps its cookie as long as the session.
+    if (session.renewed) context.switchToHttp().getResponse<ServerResponse>().setHeader('Set-Cookie', this.sessions.cookie(session));
 
     const rawChannelId = request.params?.channelId;
     if (rawChannelId === undefined) return true;

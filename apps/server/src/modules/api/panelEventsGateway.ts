@@ -40,14 +40,21 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
     const httpServer: Server = this.adapterHost.httpAdapter.getHttpServer();
     const wss = new WebSocketServer({ noServer: true });
     this.wss = wss;
-    const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const onUpgrade = async (request: IncomingMessage, socket: Duplex, head: Buffer) => {
       if (new URL(request.url ?? '/', 'http://localhost').pathname !== PANEL_EVENTS_PATH) return;
       // A page of another site may open a WebSocket here: the browser sends its Origin.
       if (hasForeignOrigin(request)) {
         refuse(socket, 403, 'Forbidden');
         return;
       }
-      const session = this.sessions.fromRequest(request);
+      let session;
+      try {
+        session = await this.sessions.fromRequest(request);
+      } catch (error) {
+        logger.error('Could not read a panel session:', error instanceof Error ? error.message : error);
+        refuse(socket, 500, 'Internal Server Error');
+        return;
+      }
       if (!session) {
         refuse(socket, 401, 'Unauthorized');
         return;
@@ -83,7 +90,7 @@ export class PanelEventsGateway implements OnApplicationBootstrap, BeforeApplica
     const payload = JSON.stringify(event);
     await Promise.all([...this.clients].map(async ([ws, sessionId]) => {
       try {
-        const session = this.sessions.get(sessionId);
+        const session = await this.sessions.get(sessionId);
         if (!session) {
           this.clients.delete(ws);
           ws.close(POLICY_VIOLATION, 'Session ended');

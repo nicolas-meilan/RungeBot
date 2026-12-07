@@ -5,7 +5,7 @@ import { createServices } from '@twitch-bot/core/useCases/index';
 import logger from '@twitch-bot/core/utils/logger';
 import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
 import { LoginFlow } from '@twitch-bot/twitch/loginFlow';
-import { PanelLoginFlow } from '@twitch-bot/twitch/panelLogin';
+import { PanelLoginFlow, refreshPanelGrant } from '@twitch-bot/twitch/panelLogin';
 import type { BotControl } from '../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
@@ -57,7 +57,11 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     AccountLoginGuard,
     ChannelChanges,
     { provide: APP_INTERCEPTOR, useClass: ChannelChangesInterceptor },
-    { provide: PanelSessions, useFactory: () => new PanelSessions() },
+    {
+      provide: PanelSessions,
+      useFactory: (repos: Repositories) => new PanelSessions(repos.panelSessions, refreshPanelGrant),
+      inject: [REPOSITORIES],
+    },
     { provide: PanelLoginFlow, useFactory: () => new PanelLoginFlow() },
     { provide: PanelAccess, useFactory: (repos: Repositories) => new PanelAccess(repos), inject: [REPOSITORIES] },
     { provide: SERVICES, useFactory: createServices, inject: [REPOSITORIES] },

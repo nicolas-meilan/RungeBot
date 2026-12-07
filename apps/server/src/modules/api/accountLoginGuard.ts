@@ -23,11 +23,11 @@ const sessionAllowsLogin = (session: PanelSession, request: ApiRequest): boolean
 export class AccountLoginGuard implements CanActivate {
   constructor(@Inject(PanelSessions) private readonly sessions: PanelSessions) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<ApiRequest>();
     if (!isSameOriginWrite(request)) throw new ForbiddenException('Requests from other sites are not allowed');
     if (isLocalRequest(request)) return true;
-    const session = this.sessions.fromRequest(request);
+    const session = await this.sessions.fromRequest(request);
     if (session && sessionAllowsLogin(session, request)) return true;
     throw new ForbiddenException('Log in to the panel as the broadcaster of the channel first');
   }
