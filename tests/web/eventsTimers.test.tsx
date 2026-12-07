@@ -1,0 +1,193 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { Event, Timer } from '@twitch-bot/contracts/channels';
+import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
+
+type Received = Array<{ method: string; path: string; body?: unknown }>;
+
+const mockEvents = (initial: Event[]) => {
+  let events = [...initial];
+  const received: Received = [];
+  network.use(
+    http.get('/api/channels/1/events', () => HttpResponse.json(events)),
+    http.put('/api/channels/1/events/:sourceType/:eventKey', async ({ params, request }) => {
+      const body = await request.json() as { action: string; description: string };
+      const path = `/events/${String(params.sourceType)}/${String(params.eventKey)}`;
+      received.push({ method: 'PUT', path, body });
+      if (!body.action.trim()) return HttpResponse.json({ message: 'The action cannot be empty.' }, { status: 400 });
+      const event = { sourceType: params.sourceType as Event['sourceType'], eventKey: String(params.eventKey).toLowerCase(), ...body };
+      events = [...events.filter((each) => each.sourceType !== event.sourceType || each.eventKey !== event.eventKey), event];
+      return HttpResponse.json(event);
+    }),
+    http.delete('/api/channels/1/events/:sourceType/:eventKey', ({ params }) => {
+      received.push({ method: 'DELETE', path: `/events/${String(params.sourceType)}/${String(params.eventKey)}` });
+      events = events.filter((each) => each.eventKey !== params.eventKey);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return received;
+};
+
+const FOLLOW: Event = { sourceType: 'eventsub', eventKey: 'onfollow', action: 'Gracias {DATA.user_name}', description: '' };
+const HYDRATE: Event = { sourceType: 'powerup', eventKey: 'hydrate!', action: 'Agua', description: 'Tomar agua' };
+
+const rowOf = (region: string, name: string) => within(screen.getByRole('region', { name: region }))
+  .getByRole('cell', { name }).closest('tr')!;
+
+describe('events', () => {
+  it('shows every Twitch event with its action and the rewards with their own', async () => {
+    mockSession();
+    mockEvents([FOLLOW, HYDRATE]);
+    renderApp('/channels/1/events');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
+    await screen.findByRole('region', { name: 'Twitch events' });
+    expect(within(rowOf('Twitch events', 'Follow')).getByText('Gracias {DATA.user_name}')).toBeTruthy();
+    expect(within(rowOf('Twitch events', 'Raid')).getByText('Not set')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Twitch events' })).getAllByRole('row')).toHaveLength(11);
+    expect(within(rowOf('Channel point rewards', 'hydrate!')).getByText('Tomar agua')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete Raid' })).toBeNull();
+  });
+
+  it('sets up a Twitch event and shows what the server refuses', async () => {
+    mockSession();
+    const received = mockEvents([FOLLOW]);
+    const { history } = renderApp('/channels/1/events');
+    await userEvent.click(await screen.findByRole('link', { name: 'Set up Raid' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Raid' })).toBeTruthy();
+    expect(screen.getByText('Incoming raid.')).toBeTruthy();
+
+    await userEvent.type(screen.getByLabelText('Action'), ' ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The action cannot be empty.');
+
+    await userEvent.type(screen.getByLabelText('Action'), '{{command=(!onraid {{DATA})}');
+    await userEvent.type(screen.getByLabelText('Description'), 'Raids');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/events'));
+    expect(received.at(-1)).toEqual({
+      method: 'PUT', path: '/events/eventsub/onraid', body: { action: ' {command=(!onraid {DATA})}', description: 'Raids' },
+    });
+    expect(await screen.findByText(' {command=(!onraid {DATA})}', { normalizer: (text) => text })).toBeTruthy();
+  });
+
+  it('edits an event with its current action', async () => {
+    mockSession();
+    mockEvents([FOLLOW]);
+    renderApp('/channels/1/events/eventsub/onfollow');
+    expect(((await screen.findByLabelText('Action')) as HTMLTextAreaElement).value).toBe('Gracias {DATA.user_name}');
+  });
+
+  it('adds the action of a channel point reward by its title', async () => {
+    mockSession();
+    const received = mockEvents([]);
+    const { history } = renderApp('/channels/1/events');
+    expect(await screen.findByText(/No reward has its own action/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'New reward action' }));
+    await userEvent.type(await screen.findByLabelText('Reward title'), 'Hydrate!');
+    await userEvent.type(screen.getByLabelText('Action'), 'Agua');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/events'));
+    expect(received).toEqual([{ method: 'PUT', path: '/events/powerup/Hydrate!', body: { action: 'Agua', description: '' } }]);
+    expect(await within(screen.getByRole('region', { name: 'Channel point rewards' })).findByText('hydrate!')).toBeTruthy();
+  });
+
+  it('deletes an action after confirming', async () => {
+    mockSession();
+    const received = mockEvents([FOLLOW]);
+    renderApp('/channels/1/events');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(within(rowOf('Twitch events', 'Follow')).getByText('Not set')).toBeTruthy());
+    expect(received).toEqual([{ method: 'DELETE', path: '/events/eventsub/onfollow' }]);
+  });
+});
+
+const REDES: Timer = { name: 'redes', intervalMinutes: 15, action: 'Seguime', description: 'Redes' };
+
+const mockTimers = (initial: Timer[]) => {
+  let timers = [...initial];
+  const received: Received = [];
+  network.use(
+    http.get('/api/channels/1/timers', () => HttpResponse.json(timers)),
+    http.put('/api/channels/1/timers/:name', async ({ params, request }) => {
+      const body = await request.json() as Omit<Timer, 'name'>;
+      received.push({ method: 'PUT', path: `/timers/${String(params.name)}`, body });
+      if (body.intervalMinutes > 1440) return HttpResponse.json({ message: 'The interval must be at most 1440 minutes.' }, { status: 400 });
+      const timer = { name: String(params.name), ...body };
+      timers = [...timers.filter((each) => each.name !== timer.name), timer];
+      return HttpResponse.json(timer);
+    }),
+    http.delete('/api/channels/1/timers/:name', ({ params }) => {
+      received.push({ method: 'DELETE', path: `/timers/${String(params.name)}` });
+      timers = timers.filter((each) => each.name !== params.name);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return { received, set: (next: Timer[]) => { timers = next; } };
+};
+
+const timerNames = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
+  .map((row) => (row as HTMLTableRowElement).cells[0].textContent);
+
+describe('timers', () => {
+  it('lists the timers and creates one', async () => {
+    mockSession();
+    const api = mockTimers([REDES]);
+    const { history } = renderApp('/channels/1/timers');
+    expect(await screen.findByText('Every 15 minutes')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'New timer' }));
+    await userEvent.type(await screen.findByLabelText('Name'), 'agua');
+    const minutes = screen.getByLabelText('Every (minutes)');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '5000');
+    await userEvent.type(screen.getByLabelText('Action'), 'Tomen agua');
+    await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The interval must be at most 1440 minutes.');
+
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '60');
+    await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/timers'));
+    expect(api.received.at(-1)).toEqual({ method: 'PUT', path: '/timers/agua', body: { intervalMinutes: 60, action: 'Tomen agua', description: '' } });
+    await waitFor(() => expect(timerNames()).toEqual(['redes', 'agua']));
+  });
+
+  it('edits a timer without changing its name', async () => {
+    mockSession();
+    const api = mockTimers([REDES]);
+    renderApp('/channels/1/timers');
+    await userEvent.click(await screen.findByRole('link', { name: 'Edit redes' }));
+    expect(((await screen.findByLabelText('Action')) as HTMLTextAreaElement).value).toBe('Seguime');
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    await userEvent.clear(screen.getByLabelText('Every (minutes)'));
+    await userEvent.type(screen.getByLabelText('Every (minutes)'), '30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Every 30 minutes')).toBeTruthy();
+    expect(api.received).toEqual([{ method: 'PUT', path: '/timers/redes', body: { intervalMinutes: 30, action: 'Seguime', description: 'Redes' } }]);
+  });
+
+  it('deletes a timer after confirming and reloads on changes from elsewhere', async () => {
+    mockSession();
+    const api = mockTimers([REDES, { ...REDES, name: 'agua' }]);
+    const events = mockPanelEvents();
+    renderApp('/channels/1/timers');
+    await waitFor(() => expect(timerNames()).toEqual(['redes', 'agua']));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete redes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(timerNames()).toEqual(['agua']));
+
+    await waitFor(() => expect(events.clients).toHaveLength(1));
+    api.set([]);
+    events.send({ type: 'channel.changed', channelId: 1, resource: 'timers' });
+    expect(await screen.findByText('No timers yet.')).toBeTruthy();
+  });
+
+  it('says when a timer does not exist', async () => {
+    mockSession();
+    mockTimers([]);
+    renderApp('/channels/1/timers/nada');
+    expect((await screen.findByRole('alert')).textContent).toBe('Timer nada not found.');
+  });
+});

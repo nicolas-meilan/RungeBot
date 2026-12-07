@@ -31,6 +31,13 @@ export type ChatCommandDefaultValues = {
   body: Record<string, string | string[]>;
 };
 
+/** The stored default values of one target field ($result, $arguments, or a body field) and lookup key. */
+export type ChatCommandDefaultValueEntry = {
+  targetField: string;
+  lookupValue: string;
+  values: Record<string, string | string[]>;
+};
+
 export type RemoveChatCommandResult = {
   alias: string;
   valueDeleted: boolean;

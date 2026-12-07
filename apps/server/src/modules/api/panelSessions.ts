@@ -11,6 +11,8 @@ export const PANEL_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 /** Someone logged in to the panel. The channels they moderate are read once, at login. */
 export interface PanelSession extends PanelIdentity {
   id: string;
+  /** Their account in the bot (the database user ID). */
+  userId: number;
   expiresAt: number;
 }
 
@@ -23,9 +25,11 @@ export class PanelSessions {
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  create(identity: PanelIdentity): PanelSession {
+  create(identity: PanelIdentity, userId: number): PanelSession {
     this.purgeExpired();
-    const session = { ...identity, id: randomBytes(32).toString('base64url'), expiresAt: this.now() + PANEL_SESSION_TTL_MS };
+    const session = {
+      ...identity, userId, id: randomBytes(32).toString('base64url'), expiresAt: this.now() + PANEL_SESSION_TTL_MS,
+    };
     this.sessions.set(session.id, session);
     return session;
   }

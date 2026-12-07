@@ -1,6 +1,6 @@
 import { ChatCommandError } from '@twitch-bot/core/domain/commands';
 import {
-  CHAT_LIST_TIMESTAMP_FIELD, ChatListExpirationChange, ChatListItem, ExpiredChatListItem,
+  CHAT_LIST_TIMESTAMP_FIELD, ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem,
 } from '@twitch-bot/core/domain/lists';
 import type { ChatListRepository } from '@twitch-bot/core/domain/ports';
 import { normalizeChatListItem } from '@twitch-bot/core/useCases/lists';
@@ -211,6 +211,28 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     return result;
   };
 
+  const getChatListDetails = async (channelId: number): Promise<ChatListDetails[]> => {
+    const userId = await getUserId(channelId);
+    const lists = await kysely.selectFrom('chat_list')
+      .select(['id', 'name', 'is_available', 'expire_after_minutes', 'on_expire_action'])
+      .where('user_id', '=', userId)
+      .orderBy('name')
+      .execute();
+    return Promise.all(lists.map(async (list) => {
+      const items: ItemRow[] = await kysely.selectFrom('chat_list_item')
+        .select(['data_json', 'created_at'])
+        .where('list_id', '=', list.id)
+        .orderBy('position')
+        .execute();
+      return {
+        name: list.name,
+        isAvailable: Boolean(list.is_available),
+        expiration: list.expire_after_minutes === null ? null : { minutes: list.expire_after_minutes, action: list.on_expire_action },
+        items: items.map(withTimestamp),
+      };
+    }));
+  };
+
   const getExpiredChatListItems = async (channelId: number, now = Date.now()): Promise<ExpiredChatListItem[]> => {
     const rows = await kysely.selectFrom('chat_list_item as item')
       .innerJoin('chat_list as list', 'list.id', 'item.list_id')
@@ -244,6 +266,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     getChatListTemplateData,
     updateChatListItem,
     getChatLists,
+    getChatListDetails,
     getExpiredChatListItems,
     removeChatListItemById,
   };

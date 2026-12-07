@@ -31,11 +31,16 @@ export const loginSuccessPage = ({ account, channel, channelReady }: LoginResult
 /** What the person sees after logging in to the panel without a page to go back to. */
 export const panelLoginPage = (login: string): LoginPage => page(200, 'Login complete', `${login} is logged in to the panel. You can close this window.`);
 
-export const loginErrorPage = (error: unknown): LoginPage => {
-  if (error instanceof LoginError) return page(400, 'Login failed', error.message);
+/** What the person reads when a login fails: the reason of a LoginError, or a generic message (the error is logged). */
+export const loginErrorMessage = (error: unknown): string => {
+  if (error instanceof LoginError) return error.message;
   logger.error('Login failed:', error);
-  return page(500, 'Login failed', 'Something went wrong. Try again.');
+  return 'Something went wrong. Try again.';
 };
+
+export const loginErrorPage = (error: unknown): LoginPage => (
+  page(error instanceof LoginError ? 400 : 500, 'Login failed', loginErrorMessage(error))
+);
 
 export type LoginCallbackQuery = { code?: string; state?: string; error?: string; error_description?: string };
 

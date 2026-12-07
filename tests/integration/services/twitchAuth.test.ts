@@ -172,8 +172,8 @@ describe('broadcaster login', () => {
     await expect(flow.complete(id, 'code')).rejects.toThrow(new flows.LoginError(message));
     await expect(failure).rejects.toThrow(message);
     expect(flow.status(id)).toEqual({ status: 'failed', error: message });
-    await expect(getBootedRepos().users.getUserByUsername('streamer')).resolves.toBeUndefined();
-    await expect(getBootedRepos().users.getUserByUsername('otro')).resolves.toBeUndefined();
+    await expect(getBootedRepos().users.getUserByTwitchUsername('streamer')).resolves.toBeUndefined();
+    await expect(getBootedRepos().users.getUserByTwitchUsername('otro')).resolves.toBeUndefined();
   });
 
   it('stores nothing when the username now belongs to another Twitch account', async () => {
@@ -283,6 +283,16 @@ describe('login redirects', () => {
     await flow.complete(id, 'code');
     await expect(flow.complete(id, 'code')).rejects.toThrow('This login is unknown or expired. Start it again.');
     expect(tokenRequests).toHaveLength(1);
+  });
+
+  it('remembers where a pending login goes back to, until it is used', async () => {
+    const back = await beginPending({ role: 'broadcaster', username: 'streamer' }, { returnTo: '/setup' });
+    const plain = await beginPending({ role: 'broadcaster', username: 'streamer' });
+    expect(flow.returnToOf(back.id)).toBe('/setup');
+    expect(flow.returnToOf(plain.id)).toBeUndefined();
+    expect(flow.returnToOf(undefined)).toBeUndefined();
+    flow.fail(back.id, 'access_denied');
+    expect(flow.returnToOf(back.id)).toBeUndefined();
   });
 
   it('fails a redirect without a code, and one with an error from Twitch', async () => {

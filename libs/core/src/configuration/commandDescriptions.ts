@@ -12,9 +12,11 @@ import { UserRole } from '../actions/userRoles';
 import { ChannelContext } from '../domain/channel';
 import {
   getChatCommandArgumentNames,
+  getChatCommandInputArgumentNames,
   getChatCommandPositionalArgumentNames,
 } from '../services/chatCommandExecutor';
 import { CHAT_COMMAND_DATA_KEY } from './chatCommandVariables';
+import { INTERNAL_COMMAND_PREFIX, stripCommandPrefix } from './commandPrefix';
 
 export type CommandDescription = {
   description: string;
@@ -116,27 +118,26 @@ export const getCommandDefinitions = (channel: ChannelContext) => {
   return commands;
 };
 
-const formatPositionalUsage = (names: string[], separator?: string) => (
-  separator && names.length > 1
-    ? names.map((name) => `<${name}>`).join(separator === ' ' ? ' ' : separator.trim() ? separator : ` ${separator} `)
-    : names.slice(0, 1).map((name) => `<${name}>`).join('')
-);
-
 /**
- * Arguments of a stored command: positional ones as <name>, extra required ones as / name=...,
- * and optional ones as [/ name=...].
+ * Arguments of a stored command in the order the chat fills them, joined by its separator: required
+ * ones as <name> and optional ones as [/ <name>], such as <game> [/ <title>] [/ <tags>].
  */
-const formatArgumentsUsage = (required: string[], optional: string[], separator?: string): string => [
-  formatPositionalUsage(required, separator),
-  ...(!separator ? required.slice(1) : []).map((name) => `/ ${name}=...`),
-  ...optional.map((name) => `[/ ${name}=...]`),
-].filter(Boolean).join(' ');
+const formatArgumentsUsage = (required: string[], optional: string[], separator = '/'): string => {
+  const joiner = separator === ' ' ? ' ' : separator === '/' ? ' / ' : separator;
+  const optionalJoiner = separator === '/' ? '/ ' : separator === ' ' ? '' : separator;
+  const requiredUsage = required.map((name) => `<${name}>`).join(joiner);
+  const optionalUsage = optional.map((name, index) => (
+    `[${index === 0 && !requiredUsage ? '' : optionalJoiner}<${name}>]`
+  ));
+  return [requiredUsage, ...optionalUsage].filter(Boolean).join(separator === '/' || separator === ' ' ? ' ' : '');
+};
 
 const getStoredCommandArguments = ({ definition }: ChatCommand): string => {
   if (getChatCommandArgumentNames(definition).length > 0) {
+    const required = getChatCommandPositionalArgumentNames(definition);
     return formatArgumentsUsage(
-      getChatCommandPositionalArgumentNames(definition),
-      definition.optionalArguments || [],
+      required,
+      getChatCommandInputArgumentNames(definition).slice(required.length),
       definition.argumentSeparator,
     );
   }
@@ -170,7 +171,8 @@ export const getUsageMessage = (command: BuiltinCommand): string => `Usage: ${CO
 
 export const getCommandHelp = (command: string, channel: ChannelContext) => {
   const requestedCommand = command.trim() || INFO_COMMANDS.HELP;
-  const normalizedCommand = requestedCommand.toLowerCase().startsWith('!') ? requestedCommand.toLowerCase() : `!${requestedCommand.toLowerCase()}`;
+  // The command can come with any prefix symbol or none: ?game, !game, and game are the same.
+  const normalizedCommand = `${INTERNAL_COMMAND_PREFIX}${stripCommandPrefix(requestedCommand.toLowerCase())}`;
   const permission = getCommandDefinitions(channel).get(normalizedCommand);
   if (!permission) return `Unknown command ${normalizedCommand}. Use ${INFO_COMMANDS.HELP} !command to check a command.`;
 

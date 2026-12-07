@@ -3,7 +3,7 @@ import WebSocket from 'ws';
 import logger from '@twitch-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import type { BotEventsServer } from '../../../apps/server/src/services/botEvents';
-import { bootApp, getBootedRepos, OWNER_USER_ID, query } from '../../helpers/app';
+import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import {
   createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, TestRequest,
@@ -61,6 +61,8 @@ const newCommand = () => ({ ...COMMAND, aliases: [`nuevo${++created}`] });
 const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOnly?: boolean]> = [
   ['GET', '/commands'],
   ['POST', '/commands', newCommand],
+  ['PUT', '/commands/saludo', { aliases: ['saludo'], definition: { response: 'Hola' } }],
+  ['GET', '/commands/saludo/defaults'],
   ['GET', '/events'],
   ['PUT', '/events/eventsub/onfollow', { action: 'Gracias {user}' }],
   ['GET', '/timers'],
@@ -80,7 +82,10 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
 ];
 
 describe('channel API permissions', () => {
-  beforeEach(() => start());
+  beforeEach(async () => {
+    await start();
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['saludo'], { response: 'Hola' });
+  });
 
   it.each(ROUTES)('%s %s needs a session with access to the channel', async (method, path, rawBody, broadcasterOnly) => {
     const body = typeof rawBody === 'function' ? rawBody() : rawBody;
@@ -135,6 +140,41 @@ describe('channel API', () => {
     await expect(as('streamer', channel('/commands/hola'))).resolves.toMatchObject({ status: 404 });
   });
 
+  it('replaces a whole command, aliases included, keeping its defaults', async () => {
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['rango'], definition: { response: 'Rango: {result}' } } });
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['otro'], definition: { response: 'Otro' } } });
+    await as('streamer', channel('/commands/rango/defaults'), {
+      method: 'PUT', body: { targetField: '$result', lookupValue: 'pepe', values: { $result: 'Oro' } },
+    });
+    const replace = (body: unknown) => as('streamer', channel('/commands/rango'), { method: 'PUT', body });
+
+    await expect(replace({
+      aliases: ['nivel', '!rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', requiredRole: 'VIP', isSubcommand: true,
+    })).resolves.toMatchObject({
+      status: 200,
+      body: { aliases: ['nivel', 'rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', requiredRole: 'VIP', isSubcommand: true },
+    });
+    await expect(as('streamer', channel('/commands'))).resolves.toMatchObject({
+      body: expect.arrayContaining([expect.objectContaining({ aliases: ['nivel', 'rango'], isSubcommand: true })]),
+    });
+    await expect(as('streamer', channel('/commands/nivel/defaults'))).resolves.toMatchObject({
+      status: 200, body: [{ targetField: '$result', lookupValue: 'pepe', values: { $result: 'Oro' } }],
+    });
+
+    await expect(replace({ aliases: ['nivel', 'otro'], definition: { response: 'x' } }))
+      .resolves.toMatchObject({ status: 400, body: { message: 'otro already belongs to a command.' } });
+    await expect(replace({ aliases: ['help'], definition: { response: 'x' } }))
+      .resolves.toMatchObject({ status: 400, body: { message: 'help is reserved for a built-in command.' } });
+    await expect(replace({ aliases: ['nivel'], definition: { response: 'x' }, requiredRole: 'KING' }))
+      .resolves.toMatchObject({ status: 400, body: { message: 'The permission is not valid.' } });
+    await expect(as('streamer', channel('/commands/nadie'), { method: 'PUT', body: { aliases: ['a'], definition: { response: 'x' } } }))
+      .resolves.toMatchObject({ status: 400, body: { message: 'Command nadie not found.' } });
+    await expect(as('streamer', channel('/commands/nadie/defaults'))).resolves.toMatchObject({ status: 404 });
+
+    await expect(replace({ aliases: ['rango'], definition: { response: 'Rango' } })).resolves.toMatchObject({ status: 200 });
+    await expect(as('streamer', channel('/commands/nivel'))).resolves.toMatchObject({ status: 404 });
+  });
+
   it('stores and removes the default values of a command', async () => {
     await as('streamer', channel('/commands'), {
       method: 'POST', body: { aliases: ['rango'], definition: { response: 'Rango de {player}: {result}' } },
@@ -181,11 +221,15 @@ describe('channel API', () => {
     await expect(as('streamer', channel('/lists/cola/items/pepe'), { method: 'PATCH', body: { changes: { rango: 'oro' } } }))
       .resolves.toMatchObject({ status: 204 });
     await expect(as('streamer', channel('/lists'))).resolves.toMatchObject({
-      body: [{ name: 'cola', items: [expect.objectContaining({ key: 'pepe', rango: 'oro' })] }],
+      body: [{
+        name: 'cola', isAvailable: true, expiration: { minutes: 30, action: null }, items: [expect.objectContaining({ key: 'pepe', rango: 'oro' })],
+      }],
     });
     await expect(as('streamer', channel('/lists/cola/availability'), { method: 'PUT', body: { available: false } }))
       .resolves.toMatchObject({ status: 204 });
     await expect(add({ key: 'otro', value: 'Otro' })).resolves.toMatchObject({ status: 400 });
+    await as('streamer', channel('/lists/cola'), { method: 'PUT', body: { expiration: null } });
+    await expect(as('streamer', channel('/lists'))).resolves.toMatchObject({ body: [{ isAvailable: false, expiration: null }] });
     await expect(as('streamer', channel('/lists/cola/items/nadie'), { method: 'DELETE' })).resolves.toMatchObject({ status: 404 });
     await expect(as('streamer', channel('/lists/cola/clean'), { method: 'POST' })).resolves.toMatchObject({ status: 200, body: { removed: 1 } });
     await expect(as('streamer', channel('/lists/cola'), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
@@ -255,6 +299,16 @@ describe('channel API', () => {
       .resolves.toMatchObject({ status: 400 });
   });
 
+  it('imports files larger than Express\'s default body limit', async () => {
+    const commands = Array.from({ length: 300 }, (_, index) => ({
+      aliases: [`grande${index}`], definition: { response: `Respuesta ${index} ${'x'.repeat(400)}` },
+    }));
+    const data = { commands, events: [], timers: [], lists: [] };
+    expect(JSON.stringify(data).length).toBeGreaterThan(100 * 1024);
+    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data } }))
+      .resolves.toMatchObject({ status: 200, body: { commands: { added: 300, skipped: 0 } } });
+  });
+
   it('shows the status of the bot and sends messages as the bot', async () => {
     await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ status: 200, body: { running: true, online: false } });
     await expect(as('streamer', channel('/messages'), { method: 'POST', body: { text: ' Hola chat ' } })).resolves.toMatchObject({ status: 204 });
@@ -308,6 +362,10 @@ describe('panel events WebSocket', () => {
     message = nextMessage(panel);
     supervisor.options.onStatusChange!(OWNER_USER_ID, { running: true, online: true });
     await expect(message).resolves.toEqual({ type: 'channel.status', channelId: OWNER_USER_ID, status: { running: true, online: true } });
+
+    message = nextMessage(panel);
+    supervisor.options.onChannelChange!(OWNER_USER_ID, 'commands');
+    await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: OWNER_USER_ID, resource: 'commands' });
 
     message = nextMessage(panel);
     await (supervisor.options.overlays as BotEventsServer).sendCommandExecuted(OWNER_USER_ID, {

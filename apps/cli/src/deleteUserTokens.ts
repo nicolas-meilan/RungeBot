@@ -14,7 +14,7 @@ const deleteUserTokens = async () => {
   try {
     await migrateDatabase(db);
     const { users, tokens } = createRepositories(db);
-    const user = await users.getUserByUsername(username);
+    const user = await users.getUserByTwitchUsername(username);
     if (!user) throw new Error(`User "${username}" is not in the database.`);
     const deleted = await tokens.deleteAccountTokens(user.twitchId);
     console.log(deleted ? `Tokens of ${username} deleted.` : `${username} had no tokens.`);

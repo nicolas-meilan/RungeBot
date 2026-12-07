@@ -26,6 +26,7 @@ import { OverlayEventsGateway } from './overlayEventsGateway';
 import { PanelAccess } from './panelAccess';
 import { PanelEventsGateway } from './panelEventsGateway';
 import { PanelGuard } from './panelGuard';
+import { PanelPages } from './panelPages';
 import { PanelSessions } from './panelSessions';
 import { SessionController } from './sessionController';
 
@@ -40,7 +41,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
 
 /**
  * Everything served over HTTP: health, Twitch logins, the panel API (/api) and its events WebSocket,
- * the overlay pages, and the overlay events WebSocket.
+ * the overlay pages, the overlay events WebSocket, and the panel (apps/web) at /.
  */
 @Module({
   controllers: [
@@ -51,6 +52,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
   providers: [
     OverlayEventsGateway,
     PanelEventsGateway,
+    PanelPages,
     PanelGuard,
     AccountLoginGuard,
     ChannelChanges,

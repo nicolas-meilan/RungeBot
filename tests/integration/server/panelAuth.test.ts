@@ -34,6 +34,54 @@ afterEach(async () => {
   vi.doUnmock('../../../apps/server/src/runtime/botSupervisor');
 });
 
+describe('panel accounts', () => {
+  const GENERIC_USERNAME = expect.stringMatching(/^user_[0-9a-f]{8}$/);
+
+  it('gives anyone who logs in an account with a generic username to change', async () => {
+    const cookie = await panelLogin(url, 'stranger');
+    const account = await getBootedRepos().users.getUserByTwitchUsername('stranger');
+    expect(account).toMatchObject({ twitchId: STRANGER.user_id, username: GENERIC_USERNAME });
+    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
+      status: 200,
+      body: { user: { twitchId: STRANGER.user_id, login: 'stranger', username: account!.username, usernameChosen: false } },
+    });
+  });
+
+  it('changes the username, and a new login keeps it', async () => {
+    const cookie = await panelLogin(url, 'stranger');
+    await expect(request(url, '/api/session/username', { method: 'PUT', cookie, body: { username: ' Nuevo_Nombre ' } }))
+      .resolves.toMatchObject({ status: 200, body: { username: 'nuevo_nombre', usernameChosen: true } });
+
+    const again = await panelLogin(url, 'stranger');
+    await expect(request(url, '/api/session', { cookie: again })).resolves.toMatchObject({
+      body: { user: { login: 'stranger', username: 'nuevo_nombre', usernameChosen: true } },
+    });
+  });
+
+  it('rejects invalid and taken usernames with the reason', async () => {
+    const cookie = await panelLogin(url, 'stranger');
+    const taken = (await getBootedRepos().users.getUserByTwitchUsername('other'))!.username;
+    for (const [username, message] of [
+      ['no', 'The username must have 3 to 25 letters, numbers, or underscores.'],
+      ['con espacio', 'The username must have 3 to 25 letters, numbers, or underscores.'],
+      [taken, `The username ${taken} is taken.`],
+    ]) {
+      await expect(request(url, '/api/session/username', { method: 'PUT', cookie, body: { username } }))
+        .resolves.toMatchObject({ status: 400, body: { message } });
+    }
+    await expect(request(url, '/api/session/username', { method: 'PUT', cookie, body: {} })).resolves.toMatchObject({ status: 400 });
+  });
+
+  it('needs a session and the same origin to change the username', async () => {
+    await expect(request(url, '/api/session/username', { method: 'PUT', body: { username: 'nadie' } }))
+      .resolves.toMatchObject({ status: 401 });
+    const cookie = await panelLogin(url, 'stranger');
+    await expect(request(url, '/api/session/username', {
+      method: 'PUT', cookie, body: { username: 'nadie' }, headers: { Origin: 'https://evil.test' },
+    })).resolves.toMatchObject({ status: 403 });
+  });
+});
+
 describe('panel login', () => {
   it('opens a session for the broadcaster with their channel', async () => {
     const start = await request(url, '/auth/twitch/panel');
@@ -50,7 +98,14 @@ describe('panel login', () => {
     const cookie = setCookie.split(';')[0];
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
       status: 200,
-      body: { user: { twitchId: '1001', login: 'streamer' }, channels: [{ id: OWNER_USER_ID, name: 'streamer', access: 'broadcaster' }] },
+      body: { user: { twitchId: '1001', login: 'streamer' }, channels: [{ id: OWNER_USER_ID, name: 'streamer', access: 'broadcaster', bot: 'botty', ready: false }] },
+    });
+
+    // Ready once the broadcaster and the bot have their tokens.
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'a', refresh_token: 'r' });
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'b', refresh_token: 'r' });
+    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
+      body: { channels: [{ id: OWNER_USER_ID, bot: 'botty', ready: true }] },
     });
   });
 
@@ -70,7 +125,7 @@ describe('panel login', () => {
 
     await getBootedRepos().channelSettings.saveChannelSettings(otherChannelId, { allowModPanel: true });
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
-      body: { user: { login: 'moddy' }, channels: [{ id: otherChannelId, name: 'other', access: 'moderator' }] },
+      body: { user: { login: 'moddy' }, channels: [{ id: otherChannelId, name: 'other', access: 'moderator', bot: null, ready: false }] },
     });
   });
 

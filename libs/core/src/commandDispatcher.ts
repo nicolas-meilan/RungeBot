@@ -19,6 +19,7 @@ import {
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
 } from './domain/commands';
 import {
+  ChatCommandArgumentError,
   ChatCommandArguments,
   ChatCommandDefinition,
   CommandSideOutput,
@@ -29,6 +30,7 @@ import {
   getChatCommandPositionalArgumentNames,
   parseChatCommandArguments,
   parseChatCommandDefinition,
+  parseChatCommandInput,
   renderChatCommandTemplate,
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
@@ -39,6 +41,7 @@ import {
 } from './configuration/chatCommandVariables';
 
 import { BuiltinCommand, isBuiltinCommand, isChannelSettingsCommand, isInfoCommand } from './configuration/builtinCommands';
+import { displayCommandsInText, INTERNAL_COMMAND_PREFIX } from './configuration/commandPrefix';
 
 export type ExecuteCommandParams = {
   chat: ChatPort;
@@ -409,7 +412,9 @@ const executeCommandInternal = async (
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
       return false;
     }
-    await runBuiltinCommand(command, { chat, channel, value, user });
+    // What a built-in says in the chat names the commands with the channel's prefix.
+    const prefixedChat: ChatPort = { say: (target, message) => chat.say(target, displayCommandsInText(channel, message)) };
+    await runBuiltinCommand(command, { chat: prefixedChat, channel, value, user });
     return true;
   }
 
@@ -428,7 +433,7 @@ const executeCommandInternal = async (
     formattedResponse = await executeStoredChatCommand(
       chat,
       chatCommand,
-      data ? {} : value,
+      data ? {} : parseChatCommandInput(chatCommand.definition, value),
       user,
       channel,
       [],
@@ -454,7 +459,9 @@ const executeCommandInternal = async (
     logger.error(`Failed to execute chat command "${command}": ${errorMessage}`);
     chat.say(
       channel.name,
-      error instanceof ChatCommandPermissionError || error instanceof InvalidCommandDataError
+      error instanceof ChatCommandPermissionError
+        || error instanceof InvalidCommandDataError
+        || error instanceof ChatCommandArgumentError
         ? error.message
         : 'Could not run the command.',
     );
@@ -476,6 +483,7 @@ const executeCommandInternal = async (
 
 export const executeCommand = async (params: ExecuteCommandParams): Promise<string[]> => {
   const { chat, channel, command } = params;
+  if (!command.startsWith(INTERNAL_COMMAND_PREFIX)) return [];
   const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (!isBuiltinCommand(command) && !storedCommand) return [];
 

@@ -285,9 +285,9 @@ describe('parseChatCommandArguments', () => {
       .toEqual({ a: 'uno', b: 'dos', c: 'tres, cuatro' });
   });
 
-  it('turns unquoted comma lists into arrays', () => {
-    expect(parseChatCommandArguments({ response: '{tags}' }, 'a, b ,c')).toEqual({ tags: ['a', 'b', 'c'] });
-    expect(() => parseChatCommandArguments({ response: '{tags}' }, 'a,,b')).toThrow('contains an empty array item');
+  it('keeps commas as text: lists are built with split', () => {
+    expect(parseChatCommandArguments({ response: '{tags}' }, 'a, b ,c')).toEqual({ tags: 'a, b ,c' });
+    expect(parseChatCommandArguments({ response: '{a} {b}' }, 'x / b=y,z')).toEqual({ a: 'x', b: 'y,z' });
   });
 
   it('unescapes quotes inside quoted values', () => {

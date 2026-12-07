@@ -85,6 +85,11 @@ describe('!addcommand', () => {
     });
   });
 
+  it('adds endpoint commands that build a list from an argument with split', async () => {
+    await admin('!addcommand !cat / url=(https://api.example.com/c PATCH body={game,tags={split=({tags}, ",")}} optional=tags response="ok")');
+    expect(stored('cat')?.definition.request?.body).toEqual({ game: '{game}', tags: '{split=({tags}, ",")}' });
+  });
+
   it.each([
     ['!addcommand !x', 'Usage: !addcommand !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD] [/ subcommand] [/ description]'],
     ['!addcommand !x, / y', 'The aliases and the response are required.'],

@@ -6,7 +6,7 @@ set -e
 base=$(git merge-base HEAD @{upstream} 2>/dev/null || git merge-base HEAD origin/main)
 
 echo "pre-push: lint (changed files)"
-changed=$(git diff --name-only --diff-filter=d "$base" -- '*.ts' '*.mts' '*.mjs')
+changed=$(git diff --name-only --diff-filter=d "$base" -- '*.ts' '*.tsx' '*.mts' '*.mjs')
 if [ -n "$changed" ]; then
   echo "$changed" | xargs yarn eslint --no-warn-ignored
 else
@@ -15,6 +15,7 @@ fi
 
 echo "pre-push: build"
 yarn build
+yarn build:web
 echo "pre-push: typecheck (sources and tests)"
 yarn typecheck
 echo "pre-push: tests (related to the changes)"

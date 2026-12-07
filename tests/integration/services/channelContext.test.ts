@@ -46,6 +46,22 @@ describe('loadReadyChannelContexts', () => {
     await expect(channel.accessTokens.get({ twitchId: '9999', twitchUsername: 'nadie' })).resolves.toBeUndefined();
   });
 
+  it('tells onChange what every successful write of its services changed', async () => {
+    await seedTwitchAccounts();
+    await storeTokens(OWNER_ID, OWNER_USERNAME);
+    await storeTokens(BOT_ID, BOT_USERNAME);
+    const onChange = vi.fn();
+    const [channel] = await loadReadyChannelContexts(getBootedRepos(), undefined, undefined, onChange);
+
+    await channel.services.lists.saveList(channel.id, 'cola');
+    await channel.services.lists.addItem(channel.id, 'cola', { key: 'a', value: 'A' });
+    await channel.services.channelSettings.updateSetting(channel.id, 'aiTrigger', '@ia');
+    await expect(channel.services.lists.saveList(channel.id, '')).rejects.toThrow();
+    await channel.services.variables.setVariable(channel.id, 'API_KEY', 'secreto');
+
+    expect(onChange.mock.calls).toEqual([[channel.id, 'lists'], [channel.id, 'lists'], [channel.id, 'settings']]);
+  });
+
   it('gives every channel the overlay of its channel ID', async () => {
     await seedTwitchAccounts();
     await storeTokens(OWNER_ID, OWNER_USERNAME);

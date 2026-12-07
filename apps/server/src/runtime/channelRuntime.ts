@@ -1,6 +1,7 @@
 import { ChatMessage, ChatPort } from '@twitch-bot/core/domain/chat';
 import { ChannelContext } from '@twitch-bot/core/domain/channel';
 import { executeCommand, parseCommandMessage } from '@twitch-bot/core/commandDispatcher';
+import { getCommandPrefix, toInternalCommandMessage } from '@twitch-bot/core/configuration/commandPrefix';
 import { AiSession, createAiSession, handleAiMention, isAiMention } from '@twitch-bot/core/services/aiService/aiService';
 import { ChatTimerScheduler } from '@twitch-bot/core/services/chatTimers';
 import { ChatListExpiration } from '@twitch-bot/core/services/chatListExpiration';
@@ -37,12 +38,16 @@ export class ChannelRuntime {
     const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
     const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
 
-    if (!isBotMessage && !formattedMessage.startsWith('!') && isAiMention(formattedMessage, channel)) {
+    // Only messages that start with the channel's prefix are commands; inside the bot they use !.
+    const commandMessage = toInternalCommandMessage(formattedMessage, getCommandPrefix(channel));
+
+    if (!isBotMessage && !commandMessage && isAiMention(formattedMessage, channel)) {
       await handleAiMention(this.ai, chat, channel, user, formattedMessage);
       return;
     }
+    if (!commandMessage) return;
 
-    const { command, value } = parseCommandMessage(formattedMessage);
+    const { command, value } = parseCommandMessage(commandMessage);
 
     await executeCommand({ chat, channel, user, command, value });
   };

@@ -131,7 +131,10 @@ describe('stored commands', () => {
     await expect(send('!rango RUNGE')).resolves.toEqual(['Inmortal 3']);
     await expect(send('!rango otro')).resolves.toEqual(['Rango de otro: desconocido']);
     await expect(send('!dos')).resolves.toEqual(['uno y dos']);
-    await expect(send('!dos x / b=y')).resolves.toEqual(['x y y']);
+    await expect(send('!dos x / y')).resolves.toEqual(['x y y']);
+    // VOID_ARGUMENTS fills the arguments only when none is sent; an empty section leaves its argument empty.
+    await expect(send('!dos / y')).resolves.toEqual(['y y']);
+    await expect(send('!dos x / b=y')).resolves.toEqual(['x y b=y']);
     expect(rank.id).toBeGreaterThan(0);
   });
 });
@@ -400,5 +403,119 @@ describe('database side effects', () => {
     expect(chat.messages()).toEqual(['Command added: !hola !hi']);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'hi' }, { alias: 'hola' }]);
     await expect(send('!hi', CHAT_USERS.mod)).resolves.toEqual(['Hola Moddy!']);
+  });
+});
+
+describe('chat arguments', () => {
+  const addGameCommand = async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['game'], {
+      response: 'Categoría actualizada.',
+      optionalArguments: ['title', 'tags'],
+      request: {
+        method: 'PATCH',
+        url: 'https://api.example.com/channels',
+        headers: {},
+        body: { game_id: '{game}', title: '{title}', tags: '{split=({tags}, ",")}' },
+        error: 'No se pudo actualizar.',
+      },
+    }, '');
+    await getBootedServices().commands.setDefaultValues(OWNER_USER_ID, 'game', 'game_id', 'valorant', {
+      game_id: '516575', title: 'Valorant en directo', tags: ['spanish', 'fps'],
+    });
+    const bodies: unknown[] = [];
+    network.use(http.patch('https://api.example.com/channels', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json({});
+    }));
+    return bodies;
+  };
+
+  it('fills the arguments in order, required ones first and then the optional ones', async () => {
+    const bodies = await addGameCommand();
+    await expect(send('!game valorant')).resolves.toEqual(['Categoría actualizada.']);
+    await expect(send('!game valorant / Mi título')).resolves.toEqual(['Categoría actualizada.']);
+    await expect(send('!game valorant / Mi título / chill, fps,')).resolves.toEqual(['Categoría actualizada.']);
+    expect(bodies).toEqual([
+      { game_id: '516575', title: 'Valorant en directo', tags: ['spanish', 'fps'] },
+      { game_id: '516575', title: 'Mi título', tags: ['spanish', 'fps'] },
+      { game_id: '516575', title: 'Mi título', tags: ['chill', 'fps'] },
+    ]);
+  });
+
+  it('skips an argument with an empty section, and takes commas and name=value as text', async () => {
+    const bodies = await addGameCommand();
+    await send('!game valorant / / chill');
+    await send('!game valorant / Hola, chat');
+    await send('!game valorant / title=Hola');
+    expect(bodies).toEqual([
+      { game_id: '516575', title: 'Valorant en directo', tags: ['chill'] },
+      { game_id: '516575', title: 'Hola, chat', tags: ['spanish', 'fps'] },
+      { game_id: '516575', title: 'title=Hola', tags: ['spanish', 'fps'] },
+    ]);
+  });
+
+  it('leaves out the list of an optional argument that was not sent and has no default', async () => {
+    const bodies = await addGameCommand();
+    await send('!game peak / Título');
+    expect(bodies).toEqual([{ game_id: 'peak', title: 'Título' }]);
+  });
+
+  it('says what is wrong with the arguments', async () => {
+    const bodies = await addGameCommand();
+    await expect(send('!game valorant / a / b / c')).resolves.toEqual([
+      'This command takes up to 3 argument(s), separated by /: game, title, tags.',
+    ]);
+    await expect(send('!game')).resolves.toEqual(['Missing command argument "game".']);
+    expect(bodies).toEqual([]);
+  });
+
+  it('splits by the separator of the command, optional arguments included', async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['par'], {
+      response: '{a}-{b}-{c}', argumentSeparator: '#', optionalArguments: ['c'],
+    }, '');
+    await expect(send('!par x#y#z')).resolves.toEqual(['x-y-z']);
+    await expect(send('!par x#y')).resolves.toEqual(['x-y-']);
+    await expect(send('!par x / y#z')).resolves.toEqual(['x / y-z-']);
+  });
+
+  it('keeps name=value in the commands that templates call', async () => {
+    await addCommand(['dos'], '{a} y {b}', { sub: true });
+    await addCommand(['llama'], '{command=(!dos uno / b=dos)}');
+    await expect(send('!llama')).resolves.toEqual(['uno y dos']);
+  });
+});
+
+describe('command prefix', () => {
+  const usePrefix = (prefix: string) => getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'commandPrefix', prefix);
+
+  it('runs only commands named with !, which is how the runtime passes them', async () => {
+    await addCommand(['hola'], 'Hola!');
+    await expect(dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.viewer, command: 'hola', value: '' }))
+      .resolves.toEqual([]);
+    await expect(send('!hola')).resolves.toEqual(['Hola!']);
+  });
+
+  it('names the commands with the channel prefix in what the built-ins say', async () => {
+    await usePrefix('?');
+    await addCommand(['hola'], 'Hola!');
+    await expect(send('!commands')).resolves.toEqual([expect.stringContaining('?hola')]);
+    expect(chat.messages().join(' ')).not.toMatch(/!(hola|help|commands)/);
+    await expect(send('!help ?hola')).resolves.toEqual(['?hola: no description set; usage: no arguments; permission: todos.']);
+    await expect(send('!help nope')).resolves.toEqual(['Unknown command ?nope. Use ?help ?command to check a command.']);
+  });
+
+  it('takes aliases typed with the channel prefix in the admin commands', async () => {
+    await usePrefix('?');
+    await send('!addcommand ?saludo,?hi / Hola {USER.displayName}', CHAT_USERS.broadcaster);
+    expect(chat.messages()).toEqual(['Command added: ?saludo ?hi']);
+    await expect(send('!hi')).resolves.toEqual(['Hola Viewer']);
+  });
+
+  it('keeps ! in template references', async () => {
+    await usePrefix('?');
+    await send('!addtimer', CHAT_USERS.broadcaster);
+    await send('!help addtimer');
+    expect(chat.messages()[0]).toMatch(/^Usage: \?addtimer name/);
+    expect(chat.messages()[1]).toMatch(/^\?addtimer: .*\{command=\(!alias\)\}.*usage: \?addtimer name/);
   });
 });

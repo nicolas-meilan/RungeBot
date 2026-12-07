@@ -6,6 +6,7 @@ import {
   DEFAULT_CHANNEL_SETTINGS,
   StoredChannelSettings,
 } from '../domain/settings';
+import { COMMAND_PREFIXES, isCommandPrefix } from '../configuration/commandPrefix';
 
 export const MAX_AI_URL_LENGTH = 500;
 export const MAX_AI_MODEL_LENGTH = 200;
@@ -42,8 +43,18 @@ const normalizeAiUrl = (value: unknown): string => {
 const normalizeAiTrigger = (value: unknown): string => {
   const trigger = requireText('aiTrigger', value, MAX_AI_TRIGGER_LENGTH);
   if (/\s/.test(trigger)) throw new Error('aiTrigger cannot contain spaces.');
-  if (trigger.startsWith('!')) throw new Error('aiTrigger cannot start with !, which starts commands.');
+  if (isCommandPrefix(trigger[0])) {
+    throw new Error(`aiTrigger cannot start with ${trigger[0]}, which can start commands.`);
+  }
   return trigger;
+};
+
+const normalizeCommandPrefix = (value: unknown): string => {
+  const prefix = typeof value === 'string' ? value.trim() : '';
+  if (!isCommandPrefix(prefix)) {
+    throw new Error(`commandPrefix must be one of these symbols: ${COMMAND_PREFIXES.join(' ')}`);
+  }
+  return prefix;
 };
 
 const normalizeAiMemoryMessages = (value: unknown): number => {
@@ -70,6 +81,7 @@ const NORMALIZERS: { [Key in ChannelSettingKey]: (value: unknown) => ChannelSett
   aiMemoryMessages: normalizeAiMemoryMessages,
   aiTrigger: normalizeAiTrigger,
   allowModPanel: (value) => normalizeBoolean('allowModPanel', value),
+  commandPrefix: normalizeCommandPrefix,
 };
 
 /** Validates and normalizes a setting value of the right type (from the chat or an export file). */

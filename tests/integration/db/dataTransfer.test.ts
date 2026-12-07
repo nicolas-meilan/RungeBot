@@ -80,7 +80,7 @@ describe('parseExportedData', () => {
     [{ settings: { aiUrl: '' } }, 'aiUrl must have between 1 and 500 characters.'],
     [{ settings: { aiMemoryMessages: 0 } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
     [{ settings: { aiMemoryMessages: '4' } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
-    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which starts commands.'],
+    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which can start commands.'],
     [{ settings: { aiTrigger: 'hey bot' } }, 'aiTrigger cannot contain spaces.'],
     [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
     [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],
@@ -162,6 +162,16 @@ describe('import and export', () => {
     });
 
     expect(() => getBootedServices().channels.parseExportedData(JSON.parse(JSON.stringify(exported)))).not.toThrow();
+  });
+
+  it('keeps the order of the aliases that stay when a command is replaced', async () => {
+    const commands = getBootedServices().commands;
+    await commands.addCommand(userId, ['zeta', 'alfa', 'medio'], { response: 'Hola' });
+    await commands.updateCommand(userId, 'zeta', { aliases: ['alfa', 'medio', 'nuevo', 'zeta'], definition: { response: 'Chau' } });
+    await commands.updateCommand(userId, 'alfa', { aliases: ['nuevo', 'alfa', 'zeta'], definition: { response: 'Chau' } });
+    expect((await transfer.exportUserData(userId)).commands).toEqual([
+      expect.objectContaining({ aliases: ['!zeta', '!alfa', '!nuevo'], definition: { response: 'Chau' } }),
+    ]);
   });
 
   it('groups lookup keys that share the same values when exporting defaults', async () => {

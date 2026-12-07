@@ -106,7 +106,7 @@ describe('!help', () => {
     ['!addcommand !uno / {player}', '!uno: no description set; usage: !uno <player>; permission: todos.'],
     ['!addcommand !espacio / {a} {b} / separator=" "', '!espacio: no description set; usage: !espacio <a> <b>; permission: todos.'],
     ['!addcommand !barra / {a} {b} / separator=|', '!barra: no description set; usage: !barra <a>|<b>; permission: todos.'],
-    ['!addcommand !extra / {a} {b} {c} / optional=c / SUBSCRIPTOR', '!extra: no description set; usage: !extra <a> / b=... [/ c=...]; permission: suscriptor o superior.'],
+    ['!addcommand !extra / {a} {b} {c} / optional=c / SUBSCRIPTOR', '!extra: no description set; usage: !extra <a> / <b> [/ <c>]; permission: suscriptor o superior.'],
   ])('describes stored commands: %s', async (definition, help) => {
     await admin(definition);
     const alias = definition.split(' ')[1];
@@ -116,7 +116,7 @@ describe('!help', () => {
   it('describes endpoint commands by their request arguments', async () => {
     await admin('!addcommand !rank / url=(https://api.example.com/r POST body={player, region} optional=region response="ok") / Rango');
     await expect(send('!help !rank')).resolves.toEqual([
-      '!rank: Rango; usage: !rank <player> [/ region=...]; permission: todos.',
+      '!rank: Rango; usage: !rank <player> [/ <region>]; permission: todos.',
     ]);
   });
 });

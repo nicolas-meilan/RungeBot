@@ -65,28 +65,51 @@ describe('schema', () => {
 });
 
 describe('users', () => {
-  it('creates a user with a normalized username and finds it by ID or username', async () => {
+  const GENERIC_USERNAME = expect.stringMatching(/^user_[0-9a-f]{8}$/);
+
+  it('creates a user with a generic username and finds it by ID or Twitch login', async () => {
     const users = getBootedRepos().users;
     const user = await users.ensureUser(' 42 ', '@Some_One');
-    expect(user).toEqual({ id: expect.any(Number), twitchId: '42', username: 'some_one', twitchUsername: 'some_one' });
+    expect(user).toEqual({ id: expect.any(Number), twitchId: '42', username: GENERIC_USERNAME, twitchUsername: 'some_one' });
     await expect(users.getUserByTwitchId('42')).resolves.toEqual(user);
-    await expect(users.getUserByUsername('SOME_ONE')).resolves.toEqual(user);
-    await expect(users.getUserByUsername('@some_one')).resolves.toEqual(user);
+    await expect(users.getUserByTwitchUsername('SOME_ONE')).resolves.toEqual(user);
+    await expect(users.getUserByTwitchUsername('@some_one')).resolves.toEqual(user);
+    await expect(users.getProfile(user.id)).resolves.toEqual({ username: user.username, usernameChosen: false });
   });
 
-  it('keeps the same row and updates the username when a Twitch user renames', async () => {
+  it('gives every new account its own generic username', async () => {
+    const users = getBootedRepos().users;
+    const first = await users.ensureUser('42', 'one');
+    const second = await users.ensureUser('43', 'two');
+    expect(first.username).not.toBe(second.username);
+  });
+
+  it('keeps the row and the chosen username when a Twitch user renames', async () => {
     const users = getBootedRepos().users;
     const first = await users.ensureUser('42', 'old_name');
+    await expect(users.setUsername(first.id, 'my_name')).resolves.toBe('updated');
     const renamed = await users.ensureUser('42', 'new_name');
-    expect(renamed).toEqual({ ...first, username: 'new_name', twitchUsername: 'new_name' });
-    await expect(users.getUserByUsername('old_name')).resolves.toBeUndefined();
+    expect(renamed).toEqual({ ...first, username: 'my_name', twitchUsername: 'new_name' });
+    await expect(users.getUserByTwitchUsername('old_name')).resolves.toBeUndefined();
+    await expect(users.getProfile(first.id)).resolves.toEqual({ username: 'my_name', usernameChosen: true });
+  });
+
+  it('changes the username unless another account has it', async () => {
+    const users = getBootedRepos().users;
+    const user = await users.ensureUser('42', 'some_one');
+    const other = await users.ensureUser('43', 'other');
+    await expect(users.setUsername(user.id, other.username)).resolves.toBe('taken');
+    await expect(users.setUsername(user.id, user.username)).resolves.toBe('updated');
+    await expect(users.getProfile(user.id)).resolves.toEqual({ username: user.username, usernameChosen: true });
+    await expect(users.setUsername(404, 'nobody')).resolves.toBe('missing');
+    await expect(users.getProfile(404)).resolves.toBeUndefined();
   });
 
   it('rejects missing IDs and invalid usernames', async () => {
     const users = getBootedRepos().users;
     await expect(users.ensureUser('  ', 'name')).rejects.toThrow('A Twitch user ID and username are required.');
     await expect(users.ensureUser('1', 'bad name')).rejects.toThrow('A Twitch user ID and username are required.');
-    await expect(users.getUserByUsername('bad name')).resolves.toBeUndefined();
+    await expect(users.getUserByTwitchUsername('bad name')).resolves.toBeUndefined();
     await expect(users.getUserByTwitchId('404')).resolves.toBeUndefined();
   });
 });
@@ -107,7 +130,7 @@ describe('tokens', () => {
     expect(JSON.stringify(rows)).not.toMatch(/access-2|refresh-2/);
     expect(rows[0].access_token).toMatch(/^v1:/);
     expect(rows[0].access_token).not.toBe(rows[0].refresh_token);
-    expect(await query('SELECT twitch_id, username FROM "user"')).toEqual([{ twitch_id: '2002', username: 'botty_new' }]);
+    expect(await query('SELECT twitch_id, twitch_username FROM "user"')).toEqual([{ twitch_id: '2002', twitch_username: 'botty_new' }]);
   });
 
   it('returns nothing for accounts without tokens', async () => {

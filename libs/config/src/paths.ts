@@ -13,3 +13,6 @@ export const getBackupDir = (): string => path.join(getDataDir(), 'backup');
 
 /** Files shipped with the bot (data/, obsViews/), resolved from the package root. */
 export const getAssetPath = (...segments: string[]): string => path.join(PACKAGE_ROOT, ...segments);
+
+/** The panel's build (`yarn build:web`), served by the server at /. */
+export const getPanelDir = (): string => getAssetPath('apps', 'web', 'dist');

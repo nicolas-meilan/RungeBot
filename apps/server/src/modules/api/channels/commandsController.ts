@@ -2,7 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Put, Query, UseGuards,
 } from '@nestjs/common';
 import {
-  Command, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
+  Command, CommandDefaults, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
 } from '@twitch-bot/contracts/channels';
 import type { PanelChannel } from '@twitch-bot/contracts/session';
 import type { UserRole } from '@twitch-bot/core/actions/userRoles';
@@ -18,7 +18,7 @@ const toCommand = ({ id, aliases, definition, description, requiredRole, isSubco
   id, aliases, definition: definition as Command['definition'], description, requiredRole, isSubcommand,
 });
 
-/** The stored commands of a channel. */
+/** The stored commands of a channel, subcommands included. */
 @Controller('api/channels/:channelId/commands')
 @UseGuards(PanelGuard)
 export class CommandsController {
@@ -29,7 +29,7 @@ export class CommandsController {
 
   @Get()
   list(@CurrentChannel() channel: PanelChannel): Command[] {
-    return this.repos.chatCommands.getChatCommands(channel.id).map(toCommand);
+    return this.repos.chatCommands.getChatCommands(channel.id, { includeSubcommands: true }).map(toCommand);
   }
 
   @Get(':alias')
@@ -51,6 +51,22 @@ export class CommandsController {
     )));
   }
 
+  /** Replaces the whole command (aliases included); its defaults stay. */
+  @Put(':alias')
+  async replace(
+    @CurrentChannel() channel: PanelChannel,
+    @Param('alias') alias: string,
+    @Body(new ZodBody(createCommandSchema)) body: CreateCommand,
+  ): Promise<Command> {
+    return toCommand(await runUseCase(() => this.services.commands.updateCommand(channel.id, alias, {
+      aliases: body.aliases,
+      definition: body.definition as ChatCommandDefinition,
+      description: body.description,
+      requiredRole: body.requiredRole as UserRole | undefined,
+      isSubcommand: body.isSubcommand,
+    })));
+  }
+
   @Patch(':alias')
   async update(
     @CurrentChannel() channel: PanelChannel,
@@ -66,6 +82,12 @@ export class CommandsController {
     const removed = await runUseCase(() => this.services.commands.removeCommand(channel.id, alias));
     if (!removed) throw new NotFoundException(`Command ${alias} not found.`);
     return removed;
+  }
+
+  @Get(':alias/defaults')
+  defaults(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Promise<CommandDefaults> {
+    if (!this.services.commands.getCommand(channel.id, alias)) throw new NotFoundException(`Command ${alias} not found.`);
+    return runUseCase(() => this.services.commands.getDefaultValues(channel.id, alias));
   }
 
   @Put(':alias/defaults')

@@ -1,0 +1,227 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { Command } from '@twitch-bot/contracts/channels';
+import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
+
+const HOLA: Command = {
+  id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', requiredRole: 'BASIC', isSubcommand: false,
+};
+const RANGO: Command = {
+  id: 2,
+  aliases: ['rango'],
+  definition: {
+    response: 'Rango: {result.tier}',
+    request: { method: 'GET', url: 'https://api.test/rank', headers: { Authorization: 'Bearer {API_KEY}' }, error: 'No anda' },
+  },
+  description: '',
+  requiredRole: 'VIP',
+  isSubcommand: true,
+};
+
+/** The commands API of channel 1 over an in-memory list; returns what it received. */
+const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
+  let commands = initial.map((command) => structuredClone(command));
+  const received: Array<{ method: string; path: string; body?: unknown }> = [];
+  const find = (alias: string) => commands.find((command) => command.aliases.includes(alias));
+  network.use(
+    http.get('/api/channels/1/commands', () => HttpResponse.json(commands)),
+    http.get('/api/channels/1/commands/:alias/defaults', () => HttpResponse.json([])),
+    http.get('/api/channels/1/commands/:alias', ({ params }) => {
+      const command = find(String(params.alias));
+      return command ? HttpResponse.json(command) : HttpResponse.json({ message: 'Command not found.' }, { status: 404 });
+    }),
+    http.post('/api/channels/1/commands', async ({ request }) => {
+      const body = await request.json() as Partial<Omit<Command, 'id'>> & Pick<Command, 'aliases' | 'definition'>;
+      received.push({ method: 'POST', path: '/commands', body });
+      const created = { description: '', requiredRole: 'BASIC', isSubcommand: false, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
+      commands.push(created);
+      return HttpResponse.json(created, { status: 201 });
+    }),
+    http.put('/api/channels/1/commands/:alias', async ({ params, request }) => {
+      const body = await request.json() as Omit<Command, 'id'>;
+      received.push({ method: 'PUT', path: `/commands/${String(params.alias)}`, body });
+      if (body.definition.response.includes('{broken')) return HttpResponse.json({ message: 'Unclosed {.' }, { status: 400 });
+      const current = find(String(params.alias))!;
+      Object.assign(current, body, { aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) });
+      return HttpResponse.json(current);
+    }),
+    http.delete('/api/channels/1/commands/:alias', ({ params }) => {
+      const alias = String(params.alias);
+      received.push({ method: 'DELETE', path: `/commands/${alias}` });
+      commands = commands
+        .map((command) => ({ ...command, aliases: command.aliases.filter((each) => each !== alias) }))
+        .filter((command) => command.aliases.length > 0);
+      return HttpResponse.json({ alias, valueDeleted: true });
+    }),
+  );
+  return { received, set: (next: Command[]) => { commands = next; } };
+};
+
+const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
+
+describe('commands', () => {
+  it('lists the commands, subcommands included, and filters them', async () => {
+    mockSession();
+    mockCommands();
+    renderApp('/channels/1/commands');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
+    await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!rango Subcommand']));
+    expect(screen.getByRole('link', { name: 'Commands' }).getAttribute('aria-current')).toBe('page');
+
+    await userEvent.type(screen.getByLabelText('Search'), '!hi');
+    expect(rows()).toEqual(['!hola, !hi']);
+    await userEvent.clear(screen.getByLabelText('Search'));
+    await userEvent.type(screen.getByLabelText('Search'), 'nada');
+    expect(screen.getByText('No command matches the search.')).toBeTruthy();
+  });
+
+  it('says when there are none', async () => {
+    mockSession();
+    mockCommands([]);
+    renderApp('/channels/1/commands');
+    expect(await screen.findByText(/No commands yet/)).toBeTruthy();
+  });
+
+  it('creates a command with a request and opens it', async () => {
+    mockSession();
+    const api = mockCommands();
+    const { history } = renderApp('/channels/1/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    await screen.findByRole('heading', { level: 1, name: 'New command' });
+
+    await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
+    await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
+    await userEvent.selectOptions(screen.getByLabelText('Who can use it'), 'MOD');
+    await userEvent.click(screen.getByLabelText('Call an API before answering'));
+    await userEvent.selectOptions(screen.getByLabelText('Method'), 'POST');
+    await userEvent.type(screen.getByLabelText('URL'), 'https://api.test/clima');
+    await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
+    await userEvent.type(screen.getByLabelText('Header 1 name'), 'Client-Id');
+    await userEvent.type(screen.getByLabelText('Header 1 value'), '{{TWITCH_APP_CLIENT_ID}');
+    await userEvent.type(screen.getByLabelText('Body (JSON)'), 'nope');
+    await userEvent.type(screen.getByLabelText('Message when the request fails'), 'Sin clima');
+    await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The request body is not valid JSON.');
+    expect(api.received).toEqual([]);
+
+    await userEvent.clear(screen.getByLabelText('Body (JSON)'));
+    await userEvent.type(screen.getByLabelText('Body (JSON)'), '{{"city": "{{args}"}');
+    await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/clima'));
+    expect(api.received).toEqual([{
+      method: 'POST',
+      path: '/commands',
+      body: {
+        aliases: ['!clima', '!tiempo'],
+        description: '',
+        requiredRole: 'MOD',
+        isSubcommand: false,
+        definition: {
+          response: 'Hace {result.temp}',
+          request: { method: 'POST', url: 'https://api.test/clima', headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, body: { city: '{args}' }, error: 'Sin clima' },
+        },
+      },
+    }]);
+    expect(await screen.findByRole('heading', { level: 1, name: '!clima, !tiempo' })).toBeTruthy();
+  });
+
+  it('edits a command, shows the server message, and follows a new first alias', async () => {
+    mockSession();
+    const api = mockCommands();
+    const { history } = renderApp('/channels/1/commands/rango');
+    expect(await screen.findByRole('heading', { level: 1, name: '!rango' })).toBeTruthy();
+    expect((await screen.findByLabelText('URL') as HTMLInputElement).value).toBe('https://api.test/rank');
+    expect((screen.getByLabelText('Header 1 value') as HTMLInputElement).value).toBe('Bearer {API_KEY}');
+    expect((screen.getByLabelText('Who can use it') as HTMLSelectElement).value).toBe('VIP');
+    expect((screen.getByLabelText(/Subcommand/) as HTMLInputElement).checked).toBe(true);
+
+    const response = screen.getByLabelText('Response');
+    await userEvent.clear(response);
+    await userEvent.type(response, '{{broken');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Unclosed {.');
+
+    await userEvent.clear(response);
+    await userEvent.type(response, 'Nivel: {{result.tier}');
+    await userEvent.clear(screen.getByLabelText('Aliases'));
+    await userEvent.type(screen.getByLabelText('Aliases'), '!nivel !rango');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/1/commands/nivel'));
+    expect(api.received.at(-1)).toMatchObject({ method: 'PUT', path: '/commands/rango', body: { aliases: ['!nivel', '!rango'] } });
+    expect(await screen.findByRole('heading', { level: 1, name: '!nivel, !rango' })).toBeTruthy();
+  });
+
+  it('deletes every alias of a command after confirming', async () => {
+    mockSession();
+    const api = mockCommands();
+    renderApp('/channels/1/commands');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete !hola' }));
+    expect(screen.getByRole('group', { name: 'Delete !hola, !hi?' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(api.received).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete !hola' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(rows()).toEqual(['!rango Subcommand']));
+    expect(api.received).toEqual([{ method: 'DELETE', path: '/commands/hola' }, { method: 'DELETE', path: '/commands/hi' }]);
+  });
+
+  it('reloads when another tab or the chat changes the commands', async () => {
+    mockSession();
+    const api = mockCommands();
+    const events = mockPanelEvents();
+    renderApp('/channels/1/commands');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    await waitFor(() => expect(events.clients).toHaveLength(1));
+    api.set([HOLA]);
+    events.send({ type: 'channel.changed', channelId: 1, resource: 'commands' });
+    await waitFor(() => expect(rows()).toEqual(['!hola, !hi']));
+  });
+});
+
+describe('command defaults', () => {
+  it('lists, adds, and deletes the default values of a command', async () => {
+    mockSession();
+    mockCommands();
+    let defaults = [{ targetField: '$result', lookupValue: 'pepe', values: { $result: 'Oro' } }];
+    const received: unknown[] = [];
+    network.use(
+      http.get('/api/channels/1/commands/rango/defaults', () => HttpResponse.json(defaults)),
+      http.put('/api/channels/1/commands/rango/defaults', async ({ request }) => {
+        const body = await request.json() as typeof defaults[number];
+        received.push(body);
+        defaults = [...defaults, body];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.delete('/api/channels/1/commands/rango/defaults', ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        received.push(Object.fromEntries(query));
+        defaults = defaults.filter(({ lookupValue }) => lookupValue !== query.get('lookupValue'));
+        return HttpResponse.json({ removed: 1 });
+      }),
+    );
+    renderApp('/channels/1/commands/rango');
+    const section = await screen.findByRole('region', { name: 'Default values' });
+    expect(await within(section).findByText('{"$result":"Oro"}')).toBeTruthy();
+
+    const form = within(section).getByRole('form', { name: 'Add default values' });
+    await userEvent.type(within(form).getByLabelText('When the argument is'), 'juan');
+    await userEvent.type(within(form).getByLabelText('Values (JSON)'), '[[1]');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save default values' }));
+    expect((await within(form).findByRole('alert')).textContent).toBe('The values must be a JSON object.');
+    await userEvent.clear(within(form).getByLabelText('Values (JSON)'));
+    await userEvent.type(within(form).getByLabelText('Values (JSON)'), '{{"$result": "Plata"}');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save default values' }));
+    expect(await within(section).findByText('{"$result":"Plata"}')).toBeTruthy();
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Delete the $result values of pepe' }));
+    await userEvent.click(within(section).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(within(section).queryByText('{"$result":"Oro"}')).toBeNull());
+    expect(received).toEqual([
+      { targetField: '$result', lookupValue: 'juan', values: { $result: 'Plata' } },
+      { targetField: '$result', lookupValue: 'pepe' },
+    ]);
+  });
+});

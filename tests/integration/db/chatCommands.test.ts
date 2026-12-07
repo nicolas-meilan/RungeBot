@@ -17,8 +17,8 @@ const add = (aliases: string[], response: string, options: { role?: UserRole; su
 
 describe('runtime initialization', () => {
   it('keeps the seeded broadcaster as the only owner', async () => {
-    expect(await query('SELECT twitch_id, username FROM "user" WHERE id NOT IN (SELECT user_id FROM bot)'))
-      .toEqual([{ twitch_id: OWNER_ID, username: 'streamer' }]);
+    expect(await query('SELECT twitch_id, twitch_username FROM "user" WHERE id NOT IN (SELECT user_id FROM bot)'))
+      .toEqual([{ twitch_id: OWNER_ID, twitch_username: 'streamer' }]);
   });
 
   it('is shared: calling it again does not run it twice', async () => {

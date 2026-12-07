@@ -1,11 +1,14 @@
 import { UserRole } from '../actions/userRoles';
 import { getBuiltinCommands } from '../configuration/builtinCommands';
+import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
   CHAT_COMMAND_DEFAULT_RESULT_FIELD,
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
   ChatCommand,
+  ChatCommandDefaultValueEntry,
   ChatCommandError,
+  NewChatCommand,
   RemoveChatCommandResult,
 } from '../domain/commands';
 import type { ChatCommandRepository, CommandPermissionRepository } from '../domain/ports';
@@ -25,9 +28,9 @@ const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim()
 /** Whether an alias (lowercase, without !) belongs to a built-in command. */
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
-/** Lowercase, without the leading !: only letters and numbers. */
+/** Lowercase, without the leading ! (or another prefix symbol): only letters and numbers. */
 export const normalizeChatCommandAlias = (alias: string): string => {
-  const normalized = alias.trim().toLowerCase().replace(/^!/, '');
+  const normalized = stripCommandPrefix(alias.trim().toLowerCase());
   if (!/^[a-z0-9]+$/.test(normalized)) {
     throw new ChatCommandError(`The alias "${alias}" is not valid.`);
   }
@@ -104,6 +107,8 @@ export type ChatCommandDefaultValueInput = {
 export interface CommandService {
   getCommand: (channelId: number, alias: string) => ChatCommand | undefined;
   addCommand: (channelId: number, rawAliases: string[], definition: ChatCommandDefinition, description?: string, requiredRole?: UserRole, isSubcommand?: boolean) => Promise<ChatCommand>;
+  /** Replaces the aliases, definition, description, role, and subcommand flag of the command with that alias; its defaults stay. */
+  updateCommand: (channelId: number, rawAlias: string, changes: ChatCommandChanges) => Promise<ChatCommand>;
   updateDescription: (channelId: number, rawAlias: string, description: string) => Promise<ChatCommand>;
   /** Removes one alias; the command goes too when it has no other. Undefined when the alias does not exist. */
   removeCommand: (channelId: number, rawAlias: string) => Promise<RemoveChatCommandResult | undefined>;
@@ -113,7 +118,18 @@ export interface CommandService {
   addDefaultValue: (channelId: number, input: ChatCommandDefaultValueInput) => Promise<void>;
   /** Removes the defaults of a command, optionally only of one field or lookup key. Returns how many. */
   removeDefaultValues: (channelId: number, rawAlias: string, rawTargetField?: string, rawLookupValue?: string) => Promise<number>;
+  /** Every default value of the command with that alias, one per field and lookup key. */
+  getDefaultValues: (channelId: number, rawAlias: string) => Promise<ChatCommandDefaultValueEntry[]>;
 }
+
+/** A whole command as the panel edits it. */
+export type ChatCommandChanges = {
+  aliases: string[];
+  definition: ChatCommandDefinition;
+  description?: string;
+  requiredRole?: UserRole;
+  isSubcommand?: boolean;
+};
 
 export const createCommandService = ({ chatCommands, permissions }: {
   chatCommands: ChatCommandRepository;
@@ -125,14 +141,13 @@ export const createCommandService = ({ chatCommands, permissions }: {
     return command;
   };
 
-  const addCommand: CommandService['addCommand'] = async (
-    channelId,
-    rawAliases,
+  const normalizeCommand = ({
+    aliases: rawAliases,
     definition,
     description = '',
     requiredRole = UserRole.BASIC,
     isSubcommand = false,
-  ) => {
+  }: ChatCommandChanges): NewChatCommand => {
     const aliases = rawAliases.map(normalizeChatCommandAlias);
     if (!permissions.isCommandPermissionRole(requiredRole)) {
       throw new ChatCommandError('The permission is not valid.');
@@ -156,13 +171,22 @@ export const createCommandService = ({ chatCommands, permissions }: {
     const reservedAlias = aliases.find(isBuiltinChatCommandAlias);
     if (reservedAlias) throw new ChatCommandError(`${reservedAlias} is reserved for a built-in command.`);
 
-    return chatCommands.addChatCommand(channelId, {
+    return {
       aliases,
       definition: normalizedDefinition,
       description: normalizeDescription(description),
       requiredRole,
       isSubcommand,
-    });
+    };
+  };
+
+  const addCommand: CommandService['addCommand'] = async (channelId, aliases, definition, description, requiredRole, isSubcommand) => (
+    chatCommands.addChatCommand(channelId, normalizeCommand({ aliases, definition, description, requiredRole, isSubcommand }))
+  );
+
+  const updateCommand: CommandService['updateCommand'] = async (channelId, rawAlias, changes) => {
+    const command = requireCommand(channelId, rawAlias);
+    return chatCommands.updateChatCommand(channelId, command.id, normalizeCommand(changes));
   };
 
   const updateDescription: CommandService['updateDescription'] = async (channelId, rawAlias, description) => {
@@ -273,10 +297,12 @@ export const createCommandService = ({ chatCommands, permissions }: {
   return {
     getCommand: (channelId, alias) => chatCommands.getChatCommand(channelId, alias),
     addCommand,
+    updateCommand,
     updateDescription,
     removeCommand,
     setDefaultValues,
     addDefaultValue,
     removeDefaultValues,
+    getDefaultValues: async (channelId, rawAlias) => chatCommands.getChatCommandDefaults(requireCommand(channelId, rawAlias).id),
   };
 };

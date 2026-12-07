@@ -25,6 +25,7 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 5. [Core concepts](#core-concepts)
    - [Permissions and roles](#permissions-and-roles)
    - [Kinds of commands](#kinds-of-commands)
+   - [Command prefix](#command-prefix)
    - [Chat syntax conventions](#chat-syntax-conventions)
 6. [Built-in commands](#built-in-commands)
    - [Information commands](#information-commands)
@@ -49,10 +50,11 @@ A Twitch chat bot written in TypeScript. It runs one broadcaster's channel at a 
 14. [AI assistant](#ai-assistant)
 15. [OBS integration](#obs-integration)
 16. [Export and import](#export-and-import)
-17. [Panel API](#panel-api)
-18. [Security notes](#security-notes)
-19. [Database](#database)
-20. [Project structure](#project-structure)
+17. [Panel](#panel)
+18. [Panel API](#panel-api)
+19. [Security notes](#security-notes)
+20. [Database](#database)
+21. [Project structure](#project-structure)
 
 ---
 
@@ -88,6 +90,8 @@ yarn start
 `<your_channel>` is the Twitch username of the broadcaster whose chat the bot will join, and `<your_bot>` the account the bot chats with (it may be `<your_channel>` itself). Both may include an optional `@`. `yarn channel:add` opens a browser to log in to Twitch (see [First start and Twitch login](#first-start-and-twitch-login)). Afterwards, `yarn start` starts every channel that was added. With the bot already running, `yarn channel:add` logs in through it and the channel starts without a restart.
 
 Then type `!commands` in the channel's chat to check that the bot answers.
+
+Instead of `yarn channel:add`, you can also run `yarn start` first and add the channel from the [panel](#panel) at `http://localhost:<PORT>/`.
 
 ## Configuration
 
@@ -152,14 +156,14 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 For each account it opens (or prints) a Twitch login URL. Twitch sends the browser back to `http://localhost:<PORT>/auth/twitch/callback`: if the bot is running, it receives the login itself (and starts the channel as soon as both accounts are logged in); otherwise `yarn channel:add` listens on `PORT` only while it waits. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
 
-A browser on the same machine can also add a channel while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
+The [panel](#panel) adds a channel the same way, step by step (**Add your channel**). A browser on the same machine can also do it by hand while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
 `yarn start` takes no arguments. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
-2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
+2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the [panel](#panel), the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
 
 Without ready channels it starts anyway and says how to add one: a channel added while it runs starts without a restart. If `PORT` is taken, the bot stops. Stop the bot with `Ctrl+C` (or `SIGTERM`): it disconnects every channel and closes the database before exiting.
 
@@ -169,14 +173,18 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 
 ### Available scripts
 
+In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (with or without `@`), not the [username in the bot](#panel-api).
+
 | Script | Purpose |
 | --- | --- |
-| `yarn start` | Build and start every ready channel. |
+| `yarn start` | Build (the panel too) and start every ready channel. |
 | `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. With the bot running, the channel starts right away. |
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
+| `yarn dev:web` | Serve the [panel](#panel) with hot reload (Vite), talking to the server on `PORT`. |
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
+| `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -188,8 +196,8 @@ When the bot is the broadcaster's own account, the broadcaster's chat messages s
 | `yarn deleteUserTokens <username>` | Delete the stored tokens of that one account, so it logs in again with `yarn channel:add`. |
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 | `yarn typecheck` | Type-check the source and the tests. |
-| `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:watch`, and `yarn test:coverage`. |
-| `yarn verify` | Run lint, build, typecheck, and tests. |
+| `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:web`, `yarn test:watch`, and `yarn test:coverage`. |
+| `yarn verify` | Run lint, build (the panel too), typecheck, and tests. |
 
 ### Channel settings
 
@@ -207,8 +215,9 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), e.g. `http://localhost:1234`. |
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
 | `aiMemoryMessages` | `10` | Messages of the conversation the AI remembers (1 to 50). |
-| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with `!`. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
+| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with a symbol that `commandPrefix` accepts. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
 | `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
+| `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
 
@@ -237,7 +246,13 @@ The roles, their names, and which role can access what are defined in [`data/com
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
 | **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
 
-Command names (aliases) are case-insensitive, accept an optional `!`, and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+
+### Command prefix
+
+A chat message runs a command only when it starts with the channel's `commandPrefix` (`!` by default): `!commands` runs, `commands` does not. With `commandPrefix` set to `?`, the commands are typed `?commands`, `?addcommand ?hello / Hello`, and so on, and the built-in commands write them that way in their messages (`!commands`, `!help`, usage messages).
+
+This README writes every command with `!`. Inside the bot commands are always named with `!`, whatever the prefix: template references (`{command=(!alias)}`), event and timer actions, exports, the AI, and the overlay events keep `!`, so changing the prefix never breaks what is stored.
 
 ### Chat syntax conventions
 
@@ -268,7 +283,7 @@ Anyone can use them.
 | `!subcommands` | Lists the internal subcommands. |
 | `!admincommands` | Lists the built-in admin commands. |
 
-`!help` explains how to use any command, including stored ones: positional arguments appear as `<name>`, optional ones as `[/ name=...]`, and `no arguments` means the command takes no arguments.
+`!help` explains how to use any command, including stored ones: arguments appear as `<name>` in the order they are typed, optional ones as `[/ <name>]`, and `no arguments` means the command takes no arguments.
 
 ```text
 !help !addcommand
@@ -326,16 +341,17 @@ The response is a [template](#template-language), so it can include variables an
 
 Any lowercase name in braces that is not a known variable, such as `{user}` or `{place}`, is an **argument** of the command.
 
-- The **first** argument is **positional**: the text after the command.
-- The **others** are passed as `name=value` sections separated by `/`.
-- An argument that is not sent renders as empty text.
+- Arguments are typed after the command, separated by `/`, **in order**: first the required ones, in the order they appear in the command, then the [optional](#options-of-addcommand) ones, in the order of `optional=`.
+- An empty section skips its argument: `!cmd a / / c`. An argument that is not sent renders as empty text, or takes its [default value](#default-values).
+- Every argument is text, commas included (`Hello, chat`). A command that needs a list builds it from the text with [`split`](#expressions), such as `{split=({tags}, ",")}`.
+- Every section is a value: `place=x` is the text `place=x`. Sending more sections than the command has arguments is an error.
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}!
-!welcome someone / place=the stream
+!welcome someone / the stream
 ```
 
-With `separator="X"`, the positional input is split by that character and assigned to the arguments in the order they appear in the response:
+With `separator="X"`, the input is split by that character instead of `/`, in the same order:
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}! / separator=" "
@@ -358,7 +374,7 @@ Options go after the response and before the optional final description:
 | Permission | `/ MOD`, `/ permission=VIP` | Required role (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
 | Subcommand | `/ subcommand`, `/ subcommand=true` | Marks the command as internal. See [Subcommands](#subcommands). |
 | Separator | `/ separator=" "` | Splits the positional input into several arguments. |
-| Optional arguments | `/ optional=title,tags` | Arguments that can only be passed as `name=value`. |
+| Optional arguments | `/ optional=title,tags` | Arguments that may be left out. They are typed after the required ones, in this order. |
 | Description | `/ Text`, `/ description: Text` | Shown by `!help` and used by the AI. Use `description:` when the response contains `/` (for example a URL). |
 
 ```text
@@ -461,7 +477,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
-| `split=(text, "sep")` | Splits text into an array. | `{split=({VALUE}, ",")}` |
+| `split=(text, "sep")` | Splits text into an array, trimming each item and dropping the empty ones. Empty text gives no value, so a request body leaves the field out. | `{split=({VALUE}, ",")}` |
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |
 | `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
 | `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
@@ -511,7 +527,7 @@ An endpoint command calls an HTTPS API before answering. It is created with `url
 | `headers={Key=value,...}` | Request headers. An `Authorization` with a Twitch token gets the `Bearer` prefix automatically. |
 | `body={field=value,...}` | JSON body. A bare `field` is shorthand for `field={field}` (an argument of the same name). `Content-Type: application/json` is added automatically. Use `[a,b]` for literal arrays. |
 | `optional=a,b` | Body fields omitted when not provided. |
-| `separator=X` | Splits the positional input into the required arguments. |
+| `separator=X` | Splits the input by `X` instead of `/`. |
 | `response="..."` | Template for the answer. The API result is available as `{ENDPOINT_RESPONSE...}`. |
 | `error="..."` | Template used when the request fails, with `{ENDPOINT_ERROR.status}` and others. A generic message is used if omitted. |
 
@@ -526,14 +542,19 @@ Example: a command that shows a random fact from a public API.
 Example with headers, body, and a subcommand (a `!categoria` command):
 
 ```text
-!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags={split=({tags}, ",")}} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
 ```
 
-Invoking an endpoint command works like any other command: the first argument can be positional and the rest go as `name=value`. Comma-separated values become arrays:
+Invoking an endpoint command works like any other command: the arguments go in order, separated by `/`. Here `game` is required and `title` and `tags` optional; `split` turns the tags into the array Twitch expects:
 
 ```text
-!categoria valorant / title=Ranked grind / tags=spanish,fps
+!categoria valorant
+!categoria valorant / Ranked grind
+!categoria valorant / Ranked grind / spanish,fps
+!categoria valorant / / spanish,fps
 ```
+
+Templates that call commands (`{command=(!gameid game={game})}`) also accept `name=value` sections after the first one; the chat does not.
 
 For safety, requests must use HTTPS, cannot target IP addresses or local hostnames, do not follow redirects, and have time and size limits.
 
@@ -803,11 +824,34 @@ File format (every section and field marked optional can be left out):
 | `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
 | `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
 
+## Panel
+
+The panel is a web page to manage the bot, served by the server at `http://localhost:<PORT>/` (`yarn start` builds it; without the build the server starts anyway and says to run `yarn build:web`). Log in with Twitch: a new account first chooses its [username in the bot](#panel-api). Then it shows, for each channel the account can manage (see [who](#panel-api)):
+
+- **Add your channel**: an account without a channel of its own (the panel opens it when the account has no channel at all) connects its channel in two steps, each through Twitch's authorization page and back to the panel: first its own account as the broadcaster, then the bot, its own account or another one (Twitch asks to log in as that account). Once both are logged in, the running bot starts the channel without a restart. If a login fails, the panel shows why.
+- **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50). While the channel has no bot that can run it (no bot yet, or one whose login stopped working), the broadcaster sees **Finish setup** here, to log in the bot.
+- **Commands**: search, create, edit (aliases, response, role, subcommand, arguments, and an optional [request](#endpoint-commands) with its headers and JSON body), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one.
+- **Events**: the action of each [Twitch event](#twitch-events), and of each channel point reward by its title.
+- **Timers**: create, edit (not the name), and delete [timers](#timers).
+- **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
+- **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
+- **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
+- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS.
+- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.json`, the same one `yarn export` writes. **Import** loads one: by default it adds only what the channel does not have (`yarn import`); with **Replace everything**, after confirming, it replaces the channel's data with the file (`yarn import:force`). It then shows what it added and skipped of each part.
+
+Moderators do not see variables, settings, the overlay, or export/import.
+
+The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
+
+**Developing the panel.** With the server running (`yarn start` or `yarn dev`), `yarn dev:web` serves it with hot reload (Vite, port 5173) and forwards `/api` (its WebSocket too), `/auth`, and `/overlay` to the server on `PORT`. The Twitch login comes back to the server's own page (the redirect points there): the session cookie also works in Vite's tab, so open it again after logging in.
+
 ## Panel API
 
-The server also serves a JSON API for the panel (the web front arrives later), on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
+The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
 
-**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage; `POST /api/session/logout` ends it.
+**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in: Twitch asks only for `user:read:moderated_channels`, the server reads which channels that account moderates, and opens a session in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. The token is not stored. Sessions live in memory: restarting the server logs everyone out. `GET /api/session` returns the account and the channels it can manage (each with its `access`, its `bot` login or `null`, and `ready`: whether the bot can run it); `POST /api/session/logout` ends it.
+
+**Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
 
 **Who can manage a channel.** Its broadcaster, always. Its Twitch moderators only when the channel sets [`allowModPanel`](#channel-settings) to `true`; they can manage commands, events, timers, and lists, see the bot's status, and send chat messages, but not settings, variables, the overlay, or export/import. A route without a session answers `401`; a channel the session cannot manage (or that does not exist) answers `403`. Requests that change something from a page of another site (an `Origin` that is not this server) answer `403`.
 
@@ -815,14 +859,15 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands. |
+| `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands, subcommands included. |
 | `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. |
+| `PUT /commands/<alias>` | broadcaster, mods | Replaces the whole command, with the body of `POST` (aliases included); its default values stay. |
 | `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
 | `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |
-| `PUT /commands/<alias>/defaults`, `DELETE /commands/<alias>/defaults?targetField=&lookupValue=` | broadcaster, mods | [Default values](#default-values): `{ targetField, lookupValue, values }`, where `targetField` is `$result`, `$arguments`, or a body field. |
+| `GET /commands/<alias>/defaults`, `PUT /commands/<alias>/defaults`, `DELETE /commands/<alias>/defaults?targetField=&lookupValue=` | broadcaster, mods | [Default values](#default-values): `{ targetField, lookupValue, values }`, where `targetField` is `$result`, `$arguments`, or a body field. |
 | `GET /events`, `PUT /events/<eventsub\|powerup>/<key>`, `DELETE /events/<source>/<key>` | broadcaster, mods | [Twitch events](#twitch-events): `{ action, description? }`. |
 | `GET /timers`, `PUT /timers/<name>`, `DELETE /timers/<name>` | broadcaster, mods | [Timers](#timers): `{ intervalMinutes, action, description? }`. A running bot reschedules them at once. |
-| `GET /lists`, `PUT /lists/<name>`, `DELETE /lists/<name>` | broadcaster, mods | [Lists](#lists): `PUT` creates the list or changes `{ initialItem?, expiration?: { minutes, action? } \| null }`. |
+| `GET /lists`, `PUT /lists/<name>`, `DELETE /lists/<name>` | broadcaster, mods | [Lists](#lists): `GET` gives each list with `isAvailable`, `expiration` (`{ minutes, action }` or `null`), and its items; `PUT` creates the list or changes `{ initialItem?, expiration?: { minutes, action? } \| null }`. |
 | `POST /lists/<name>/items`, `PATCH /lists/<name>/items/<key>`, `DELETE /lists/<name>/items/<key>` | broadcaster, mods | Items: `{ item }` (`409` when its key is already there), `{ changes }`. |
 | `POST /lists/<name>/clean`, `PUT /lists/<name>/availability` | broadcaster, mods | Removes every item; opens or closes the list (`{ available }`). |
 | `GET /status` | broadcaster, mods | `{ running, online }`: whether the bot runs the channel and whether the stream is live. |
@@ -830,11 +875,11 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
-| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }`. |
+| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }` and answers, per part, `{ added, skipped }`. JSON bodies may be up to 5 MB. |
 
-**Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what the API changed), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
+**Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 
-**Adding channels from outside this machine.** The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
+**Adding channels.** `GET /auth/twitch/login?role=broadcaster&username=<login>` and `?role=bot&username=<bot>&channel=<broadcaster>` log in the accounts of a channel. With `returnTo` (a path of this server) the browser comes back there after Twitch; when the login failed, with `loginError=<reason>` added. The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
 
 With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it does not run, `POST /messages` answers `503`, and timer changes apply when the bot restarts.
 
@@ -876,8 +921,9 @@ erDiagram
     user {
         int id PK
         string twitch_id UK
-        string username UK "lowercase"
-        string twitch_username UK "lowercase"
+        string username UK "lowercase, name in the bot"
+        string twitch_username UK "lowercase, Twitch login"
+        int username_chosen "0 while generic"
     }
     bot {
         int id PK
@@ -934,6 +980,7 @@ erDiagram
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"
         boolean allow_mod_panel "nullable"
+        string command_prefix "nullable"
     }
     user_variable {
         int user_id PK, FK
@@ -1007,9 +1054,11 @@ apps/                           Programs that wire the libraries together
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
+  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)
+  web/                          Panel tests (happy-dom, Testing Library, MSW)
   setup/, helpers/              Test environment, test database, and shared helpers
 database.db                     Local SQLite database (generated; inside DATA_DIR when set)
 libs/*/dist/, apps/*/dist/      Compiled JavaScript (generated)

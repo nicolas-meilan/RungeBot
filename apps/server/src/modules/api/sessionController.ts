@@ -1,6 +1,9 @@
 import type { ServerResponse } from 'http';
-import { Controller, Get, HttpCode, Inject, Post, Res, UseGuards } from '@nestjs/common';
-import type { Session } from '@twitch-bot/contracts/session';
+import { Body, Controller, Get, HttpCode, Inject, Post, Put, Res, UseGuards } from '@nestjs/common';
+import { setUsernameSchema, type AccountProfile, type Session, type SetUsername } from '@twitch-bot/contracts/session';
+import type { Services } from '@twitch-bot/core/useCases/index';
+import { SERVICES } from '../tokens';
+import { runUseCase, ZodBody } from './channels/validation';
 import { PanelAccess } from './panelAccess';
 import { CurrentSession, PanelGuard } from './panelGuard';
 import { PanelSession, PanelSessions } from './panelSessions';
@@ -12,11 +15,25 @@ export class SessionController {
   constructor(
     @Inject(PanelSessions) private readonly sessions: PanelSessions,
     @Inject(PanelAccess) private readonly access: PanelAccess,
+    @Inject(SERVICES) private readonly services: Services,
   ) {}
 
   @Get()
   async get(@CurrentSession() session: PanelSession): Promise<Session> {
-    return { user: { twitchId: session.twitchId, login: session.login }, channels: await this.access.listChannels(session) };
+    const profile = await runUseCase(() => this.services.accounts.getProfile(session.userId));
+    return {
+      user: { twitchId: session.twitchId, login: session.login, ...profile },
+      channels: await this.access.listChannels(session),
+    };
+  }
+
+  /** Changes the person's username in the bot (any name not taken). */
+  @Put('username')
+  async setUsername(
+    @CurrentSession() session: PanelSession,
+    @Body(new ZodBody(setUsernameSchema)) body: SetUsername,
+  ): Promise<AccountProfile> {
+    return runUseCase(() => this.services.accounts.setUsername(session.userId, body.username));
   }
 
   @Post('logout')

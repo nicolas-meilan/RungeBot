@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (06/12/2026)**: el Plan A está en `main` (`cef491c`). **El Plan B está completo** (B1 a B9) en la rama `chore/structure-upgrade`, todavía sin PR a `main` (abrirlo es decisión del autor). **Todos los pasos se hacen en esa rama, en el repo principal**: nada de ramas ni worktrees por paso. `database.db` está en `003_channel_ai_settings`: el próximo `yarn start` (o cualquier script) le aplica la `004_channel_mod_panel` de B9, con su backup `pre-migration` (se ensayó sobre una copia). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B8/B9**: en el `.env`, borrar `LOGIN_PORT` (y `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT` si siguen), vaciar `BOT_EVENTS_URL` y, o bien vaciar `LOGIN_REDIRECT_URI` y registrar `http://localhost:6789/auth/twitch/callback` en la app de Twitch, o bien hacer que la página de `LOGIN_REDIRECT_URI` reenvíe `code` **y `state`** a ese callback (lo usan también los logins del panel). **Paso siguiente: C1** (base del front), en la misma rama.
+> **Estado (06/12/2026)**: los Planes A y B están en `main` (el B entró con el PR #4). **El Plan C se hace en la rama `feat/panel-ui`**, en el repo principal (nada de worktrees), con su propio roadmap: [ROADMAP-C.md](ROADMAP-C.md). `database.db` está en `003_channel_ai_settings`: el próximo `yarn start` (o cualquier script) le aplica la `004_channel_mod_panel` de B9, con su backup `pre-migration` (se ensayó sobre una copia). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B8/B9**: en el `.env`, borrar `LOGIN_PORT` (y `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT` si siguen), vaciar `BOT_EVENTS_URL` y, o bien vaciar `LOGIN_REDIRECT_URI` y registrar `http://localhost:6789/auth/twitch/callback` en la app de Twitch, o bien hacer que la página de `LOGIN_REDIRECT_URI` reenvíe `code` **y `state`** a ese callback (lo usan también los logins del panel). **El Plan C está completo** (C0 a C4: estilo, username propio, `apps/web`, alta del canal en `/setup`, contenido, y settings, overlay y export/import); falta probar con Twitch de verdad el login del panel, el alta, la edición de contenido y las páginas de C4 antes de mergear `feat/panel-ui`. **Paso siguiente: D1** (password de OBS del lado del cliente). `database.db` está en `004`: el próximo `yarn start` le aplica la `005_user_chosen_username`, y desde C1b también compila el panel y lo sirve en `http://localhost:<PORT>/`.
 
 ## Reglas para cada paso
 
@@ -17,7 +17,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 ## Estructura actual (`chore/structure-upgrade`, 06/12/2026)
 
-Monorepo con yarn workspaces (`@twitch-bot/*`) y project references (`yarn build` = `tsc -b`). Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`): un server Nest que, en modo `all`, corre todos los canales listos (puede no haber ninguno) y sirve el login de Twitch, la API del panel con su WS de eventos, el overlay y sus eventos en un solo puerto (`PORT`). `yarn verify` en verde (981 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
+Monorepo con yarn workspaces (`@twitch-bot/*`) y project references (`yarn build` = `tsc -b`). Un solo proceso Node (TypeScript, salida CommonJS con `module: nodenext`): un server Nest que, en modo `all`, corre todos los canales listos (puede no haber ninguno) y sirve el panel (`apps/web`), el login de Twitch, la API del panel con su WS de eventos, el overlay y sus eventos en un solo puerto (`PORT`). `yarn verify` en verde (1075 tests). `database.db` (raíz) es la base que usa el bot: **no borrarla**.
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,8 @@ flowchart LR
   api -->|upgrade| pev[PanelEventsGateway<br/>WS /api/events]
   api -->|BotControl| sup
   sup -->|EventBus| pev
-  web[panel, C] -->|cookie de sesión| api
+  web[apps/web<br/>panel] -->|cookie de sesión| api
+  api -->|estáticos en /| web
   cli[scripts CLI] --> db
   cli -->|server andando| api
   cli -->|si no| login[callback efímero<br/>127.0.0.1:PORT]
@@ -53,6 +54,7 @@ flowchart LR
 | [libs/twitch](../libs/twitch/src/) | Tokens (`auth.ts`: validar, refrescar, `createAccountTokenStore` con un lock por cuenta), login (`loginFlow.ts`: `LoginFlow`; `loginPages.ts`: páginas del callback y el server efímero de los scripts; `browser.ts` abre el navegador), EventSub, chat (`chatConnection.ts`), estado del stream, mappers de tmi.js y EventSub, login del panel (`panelLogin.ts`). | core, config |
 | [apps/server](../apps/server/src/) | `start.ts` + `index.ts` (arranque de la app Nest según `SERVER_MODE` y apagado), `modules/` (`AppModule`, `SharedModule` con repos, tokens, `BotEventsServer` y `EventBus`; `BotModule` con `BotService` = `BotControl`; `ApiModule` con health, logins, sesión y API del panel (`api/channels/`), WS del panel y overlay), `runtime/` (`BotSupervisor`, `ChannelRuntime`), `services/` (`channelContext.ts`, `httpClient.ts` con axios, `botEvents.ts`, `eventBus.ts`). | todo |
 | [apps/cli](../apps/cli/src/) | Los scripts (`accountLogin.ts`: login delegado al server o con callback propio): `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Corren desde `apps/cli/dist/`. | core, config, db, twitch |
+| [apps/web](../apps/web/src/) | El panel (C1b): React + Vite + TanStack Query y Router, `apiClient`, sesión y login, layout, inicio del canal y el WS de eventos. Fuera de `tsc -b`: `yarn build:web` lo deja en `apps/web/dist`, que el server sirve en `/`. | contracts |
 
 Fuera de los workspaces: [obsViews/](../obsViews/) (el overlay para OBS), [data/](../data/) (`command-permissions.json`, seed de roles y permisos), [tests/](../tests/) (Vitest con proyectos `unit` e `integration`, base en memoria, MSW; importan las libs como `@twitch-bot/...` resueltas a `src/`), `.env`, `database.db` y `backup/`.
 
@@ -246,16 +248,17 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
   - **CRUD** (`apps/server/src/modules/api/channels/`): comandos (con defaults), eventos (port nuevo `chatEvents.getChatEvents`), timers, listas e ítems, variables (solo nombres), settings (`ChannelSettingsService.updateSetting` con valor tipado), overlay (`getOverlayPageUrlFor` usa el `Host` del pedido; regenerar el token corta los overlays en el momento con `BotEventsServer.disconnectChannel`), export/import (el import recarga las cachés de comandos y settings, que el `dataTransfer` saltea), `GET status` y `POST messages`. Se lee por `REPOSITORIES` y se escribe por `SERVICES` (`createServices(repos)` sobre los mismos repos: en modo `all` las cachés del bot ven el cambio al instante).
   - **Bot y bus**: `BotControl` suma `reloadTimers`, `say` y `getChannelStatus` (`BotSupervisor` y `ChannelRuntime` los implementan; `false` si el canal no corre). Es opcional en la API (`@Optional()`): en modo `api` los timers se aplican al reiniciar (se loguea) y los mensajes dan 503. `EventBus` en memoria (`SharedModule`) con `channel.changed` (`ChannelChangesInterceptor`, tras cada escritura bajo `/api/channels/:id/<recurso>`), `channel.status` (`onStatusChange` del supervisor) y `command.executed` (`onCommandExecuted` del `BotEventsServer`, redactado). `PanelEventsGateway` los sirve en `/api/events` (cookie, sin `Origin` ajeno, solo los canales de la sesión; cierra con 1008 si la sesión terminó); el WS del overlay ignora los upgrades bajo `/api/`.
   - **Tests**: `tests/helpers/server.ts` (`stubServerEnv` antes de `bootApp`, `startTestServer`, `mockTwitchAccounts`, `panelLogin`, `request` con `Host`/`Origin`), `tests/integration/server/panelAuth.test.ts` (login, mods con y sin `allowModPanel`, logout, `Origin`, logins de cuentas desde afuera, DNS rebinding), `tests/integration/server/channelApi.test.ts` (matriz de permisos de cada ruta, CRUD, overlay, import, estado, mensajes, modo `api` y el WS del panel), `tests/unit/server/requests.test.ts`, el supervisor y la migración `004`. Se probó a mano el build en modo `api` sobre una copia de `database.db`: migró a `004` con backup, el schema quedó igual al de una base nueva, `integrity_check` ok, y las rutas responden (401 sin sesión, 302 a Twitch, 403 a un `Host` remoto, 401 en el WS). **Falta probar con Twitch de verdad** el login del panel (el `LOGIN_REDIRECT_URI` del `.env` tiene que reenviar `code` y `state`).
-  - **Pendientes**: las sesiones en memoria no sirven con réplicas (F3: guardarlas en la base o en Redis); los mods se leen al loguearse (un mod que deja de serlo mantiene el acceso hasta que vence la sesión, 12 h); lo que cambian los built-ins del chat no se publica todavía en el bus.
+  - **Pendientes**: las sesiones en memoria no sirven con réplicas (F3: guardarlas en la base o en Redis); los mods se leen al loguearse (un mod que deja de serlo mantiene el acceso hasta que vence la sesión, 12 h); lo que cambian los built-ins del chat no se publica todavía en el bus (resuelto en C3).
 
 ## Plan C: UI
 
-`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto.
+`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto. **El detalle (decisiones, pasos y riesgos) está en [ROADMAP-C.md](ROADMAP-C.md)**; acá queda el resumen.
 
-1. **C1. Base**: proyecto, login del panel, layout, estado del bot por canal.
-2. **C2. Onboarding**: alta del canal y del bot desde la UI (reemplaza a `yarn channel:add` para el usuario final; la CLI queda).
-3. **C3. Contenido**: comandos, eventos, timers, listas y variables, con la validación de templates del core.
-4. **C4. Settings y overlay**: settings del canal (B5), URL del overlay y su regeneración, export/import desde la UI.
+0. **C0. Estilo visual** ✅: estilo A (Midnight), tokens en ROADMAP-C.
+1. **C1. Base** ✅ (falta probar con Twitch de verdad): username propio (genérico al crear la cuenta, se elige en el panel), proyecto, login del panel, layout, estado del bot por canal.
+2. **C2. Onboarding** ✅ (falta probar con Twitch de verdad): alta del canal y del bot desde la UI (reemplaza a `yarn channel:add` para el usuario final; la CLI queda).
+3. **C3. Contenido** ✅ (falta probar con Twitch de verdad): comandos (con defaults y requests), eventos, timers, listas e ítems y variables, con la validación del core (los errores del servidor se muestran en el formulario). La API suma el reemplazo de comandos, sus defaults y el estado de las listas; lo que cambia el chat se publica en el bus.
+4. **C4. Settings y overlay** ✅ (falta probar con Twitch de verdad): settings del canal (B5), URL del overlay y su regeneración, export/import desde la UI. El body JSON acepta hasta 5 MB.
 
 ## Plan D: Overlay
 

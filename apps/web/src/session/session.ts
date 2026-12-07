@@ -1,0 +1,46 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { accountProfileSchema, sessionSchema, type Session } from '@twitch-bot/contracts/session';
+import { apiRequest, isApiError } from '../api/apiClient';
+import { SESSION_KEY } from '../api/queryClient';
+
+/** Who is logged in, or null without a session. */
+const fetchSession = async (): Promise<Session | null> => {
+  try {
+    return await apiRequest('/api/session', sessionSchema);
+  } catch (error) {
+    if (isApiError(error, 401)) return null;
+    throw error;
+  }
+};
+
+/** The channels of a session change rarely (a new channel, a mod added): every screen shares one answer for a while. */
+const SESSION_STALE_MS = 5 * 60_000;
+
+export const useSession = () => useQuery({ queryKey: SESSION_KEY, queryFn: fetchSession, staleTime: SESSION_STALE_MS });
+
+/** The Twitch login of the panel, coming back to `returnTo` (a path of this site) afterwards. */
+export const getLoginUrl = (returnTo: string): string => `/auth/twitch/panel?returnTo=${encodeURIComponent(returnTo)}`;
+
+export const useSetUsername = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) => apiRequest('/api/session/username', accountProfileSchema, {
+      method: 'PUT', body: { username },
+    }),
+    onSuccess: (profile) => queryClient.setQueryData<Session | null>(SESSION_KEY, (session) => (
+      session ? { ...session, user: { ...session.user, ...profile } } : session
+    )),
+  });
+};
+
+export const useLogout = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest('/api/session/logout', undefined, { method: 'POST' }),
+    onSettled: () => {
+      // Whatever the answer, nothing of the old session stays on screen.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
+      queryClient.setQueryData(SESSION_KEY, null);
+    },
+  });
+};
