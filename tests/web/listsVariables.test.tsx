@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import type { List } from '@twitch-bot/contracts/channels';
+import type { List } from '@runge-bot/contracts/channels';
 import { mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;

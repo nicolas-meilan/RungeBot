@@ -3,8 +3,8 @@ import path from 'path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { getPanelDir } from '@twitch-bot/config/paths';
-import logger from '@twitch-bot/core/utils/logger';
+import { getPanelDir } from '@runge-bot/config/paths';
+import logger from '@runge-bot/core/utils/logger';
 
 /** Paths the server answers itself: the panel never takes them, not even as its fallback. */
 const SERVER_PATHS = ['/api', '/auth', '/overlay', '/events', '/health'];

@@ -2,15 +2,15 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { getFreePort, useMockNetwork } from '../../helpers/network';
-import logger from '@twitch-bot/core/utils/logger';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { LoginFlow, LoginFlowOptions } from '@twitch-bot/twitch/loginFlow';
+import logger from '@runge-bot/core/utils/logger';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { LoginFlow, LoginFlowOptions } from '@runge-bot/twitch/loginFlow';
 
 const network = useMockNetwork();
 
-type Auth = typeof import('@twitch-bot/twitch/auth');
-type Flows = typeof import('@twitch-bot/twitch/loginFlow');
-type Pages = typeof import('@twitch-bot/twitch/loginPages');
+type Auth = typeof import('@runge-bot/twitch/auth');
+type Flows = typeof import('@runge-bot/twitch/loginFlow');
+type Pages = typeof import('@runge-bot/twitch/loginPages');
 let auth: Auth;
 let flows: Flows;
 let pages: Pages;
@@ -79,9 +79,9 @@ beforeEach(async () => {
   vi.mocked(logger.error).mockClear();
   vi.stubEnv('ENVIRONMENT', 'local');
   await bootSchemaOnly();
-  auth = await import('@twitch-bot/twitch/auth');
-  flows = await import('@twitch-bot/twitch/loginFlow');
-  pages = await import('@twitch-bot/twitch/loginPages');
+  auth = await import('@runge-bot/twitch/auth');
+  flows = await import('@runge-bot/twitch/loginFlow');
+  pages = await import('@runge-bot/twitch/loginPages');
   flow = createFlow();
 });
 

@@ -1,6 +1,6 @@
-import type { ChannelAccess, PanelChannel } from '@twitch-bot/contracts/session';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { ChannelAccess, PanelChannel } from '@runge-bot/contracts/session';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { PanelSession } from './panelSessions';
 
 /**

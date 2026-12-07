@@ -2,13 +2,13 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMockNetwork } from '../../helpers/network';
 import { createTestChannel } from '../../helpers/app';
-import logger from '@twitch-bot/core/utils/logger';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import logger from '@runge-bot/core/utils/logger';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 
 const accessTokens = { get: vi.fn() };
 
 const network = useMockNetwork();
-let streamStatus: typeof import('@twitch-bot/twitch/streamStatus');
+let streamStatus: typeof import('@runge-bot/twitch/streamStatus');
 let channel: ChannelContext;
 const requests: { url: string; headers: Record<string, string | null> }[] = [];
 
@@ -25,7 +25,7 @@ beforeEach(async () => {
   requests.splice(0);
   accessTokens.get.mockReset().mockResolvedValue('user-token');
   vi.mocked(logger.error).mockClear();
-  streamStatus = await import('@twitch-bot/twitch/streamStatus');
+  streamStatus = await import('@runge-bot/twitch/streamStatus');
   channel = createTestChannel({ accessTokens });
 });
 

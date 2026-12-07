@@ -1,10 +1,10 @@
-import { ChatCommandError } from '@twitch-bot/core/domain/commands';
+import { ChatCommandError } from '@runge-bot/core/domain/commands';
 import {
   CHAT_LIST_TIMESTAMP_FIELD, ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem,
-} from '@twitch-bot/core/domain/lists';
-import type { ChatListRepository } from '@twitch-bot/core/domain/ports';
-import { normalizeChatListItem } from '@twitch-bot/core/useCases/lists';
-import { ADMIN_COMMANDS } from '@twitch-bot/core/configuration/builtinCommands';
+} from '@runge-bot/core/domain/lists';
+import type { ChatListRepository } from '@runge-bot/core/domain/ports';
+import { normalizeChatListItem } from '@runge-bot/core/useCases/lists';
+import { ADMIN_COMMANDS } from '@runge-bot/core/configuration/builtinCommands';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';

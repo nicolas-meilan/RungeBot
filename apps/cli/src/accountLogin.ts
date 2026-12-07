@@ -1,14 +1,14 @@
 import type http from 'http';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { createAccountTokenStore } from '@twitch-bot/twitch/auth';
-import { openBrowser } from '@twitch-bot/twitch/browser';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { createAccountTokenStore } from '@runge-bot/twitch/auth';
+import { openBrowser } from '@runge-bot/twitch/browser';
 import {
   BeginLoginResult, LoginFlow, LoginRequest, LoginResult, LoginStatus,
-} from '@twitch-bot/twitch/loginFlow';
-import { closeServer, startLoginCallbackServer } from '@twitch-bot/twitch/loginPages';
+} from '@runge-bot/twitch/loginFlow';
+import { closeServer, startLoginCallbackServer } from '@runge-bot/twitch/loginPages';
 
 const LOCAL_ENVIRONMENT = 'local';
 const HEALTH_TIMEOUT_MS = 2000;

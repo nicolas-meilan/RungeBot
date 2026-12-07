@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, createTestChannel, execute, query, OWNER_USER_ID } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
 
 
-type Dispatcher = typeof import('@twitch-bot/core/commandDispatcher');
-type ChatCommands = import('@twitch-bot/core/domain/ports').Repositories['chatCommands'];
+type Dispatcher = typeof import('@runge-bot/core/commandDispatcher');
+type ChatCommands = import('@runge-bot/core/domain/ports').Repositories['chatCommands'];
 let dispatcher: Dispatcher;
 let commands: ChatCommands;
 let chat: FakeChat;
@@ -14,7 +14,7 @@ let channel: ChannelContext;
 
 beforeEach(async () => {
   ({ chatCommands: commands } = await bootApp());
-  dispatcher = await import('@twitch-bot/core/commandDispatcher');
+  dispatcher = await import('@runge-bot/core/commandDispatcher');
   chat = createFakeChat();
   channel = createTestChannel();
 });

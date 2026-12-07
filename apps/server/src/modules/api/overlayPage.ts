@@ -1,6 +1,6 @@
 import { readFile } from 'fs/promises';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { getAssetPath } from '@twitch-bot/config/paths';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { getAssetPath } from '@runge-bot/config/paths';
 
 /** A Host header that is only a hostname (or bracketed IPv6) and an optional port. */
 const VALID_HOST = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import { isServerPath } from '../../../apps/server/src/modules/api/panelPages';
 
@@ -35,12 +35,12 @@ beforeEach(() => {
 afterEach(async () => {
   await application?.stop();
   application = undefined;
-  vi.doUnmock('@twitch-bot/config/paths');
+  vi.doUnmock('@runge-bot/config/paths');
 });
 
 const start = async (dir = panelDir): Promise<string> => {
-  vi.doMock('@twitch-bot/config/paths', async (importOriginal) => ({
-    ...await importOriginal<typeof import('@twitch-bot/config/paths')>(),
+  vi.doMock('@runge-bot/config/paths', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@runge-bot/config/paths')>(),
     getPanelDir: () => dir,
   }));
   const { startApplication } = await import('../../../apps/server/src/index');

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ChannelSettings, Settings } from '@twitch-bot/contracts/channels';
+import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
 import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;

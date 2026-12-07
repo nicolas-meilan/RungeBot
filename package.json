@@ -1,7 +1,7 @@
 {
-  "name": "twitch-bot",
+  "name": "runge-bot",
   "version": "1.0.0",
-  "repository": "https://github.com/nicolas-meilan/twitchBot.git",
+  "repository": "https://github.com/nicolas-meilan/RungeBot.git",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
   "license": "MIT",
   "engines": {

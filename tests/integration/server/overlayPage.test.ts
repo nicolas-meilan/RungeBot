@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { RunningApplication } from '../../../apps/server/src/index';
 
 const TOKEN = 't'.repeat(43);
@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(async () => {
   await application?.stop();
   application = undefined;
-  vi.doUnmock('@twitch-bot/config/paths');
+  vi.doUnmock('@runge-bot/config/paths');
 });
 
 const start = async (): Promise<string> => {
@@ -72,8 +72,8 @@ describe('overlay page', () => {
   });
 
   it('answers 500 when the overlay file cannot be read', async () => {
-    vi.doMock('@twitch-bot/config/paths', async (importOriginal) => ({
-      ...await importOriginal<typeof import('@twitch-bot/config/paths')>(),
+    vi.doMock('@runge-bot/config/paths', async (importOriginal) => ({
+      ...await importOriginal<typeof import('@runge-bot/config/paths')>(),
       getAssetPath: () => 'missing-overlay.html',
     }));
     const url = await start();
@@ -86,7 +86,7 @@ describe('overlay page', () => {
 describe('overlay URLs', () => {
   it('builds the overlay page URL of a token on PORT', async () => {
     vi.stubEnv('PORT', '6789');
-    const { getOverlayPageUrl } = await import('@twitch-bot/config/overlayUrls');
+    const { getOverlayPageUrl } = await import('@runge-bot/config/overlayUrls');
     expect(getOverlayPageUrl(TOKEN)).toBe(`http://localhost:6789/overlay/${TOKEN}`);
   });
 

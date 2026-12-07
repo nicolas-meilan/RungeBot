@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
-import { commandSchema, type Command } from '@twitch-bot/contracts/channels';
+import { commandSchema, type Command } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorMessage, Loading } from '../../ui/messages';

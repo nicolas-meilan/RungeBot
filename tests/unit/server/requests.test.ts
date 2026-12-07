@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'http';
 import { describe, expect, it } from 'vitest';
 import { isLocalRequest, isSameOriginWrite, readCookie } from '../../../apps/server/src/modules/api/requests';
-import { isLocalPath } from '@twitch-bot/twitch/panelLogin';
+import { isLocalPath } from '@runge-bot/twitch/panelLogin';
 
 const requestFrom = (remoteAddress: string | undefined, headers: Record<string, string> = {}, method = 'GET') => (
   { socket: { remoteAddress }, headers, method } as unknown as IncomingMessage
@@ -37,8 +37,8 @@ describe('isSameOriginWrite', () => {
 
 describe('readCookie', () => {
   it('reads one cookie by name', () => {
-    expect(readCookie(requestFrom('', { cookie: 'a=1; twitch_bot_session=abc; b=2' }), 'twitch_bot_session')).toBe('abc');
-    expect(readCookie(requestFrom(''), 'twitch_bot_session')).toBeUndefined();
+    expect(readCookie(requestFrom('', { cookie: 'a=1; runge_bot_session=abc; b=2' }), 'runge_bot_session')).toBe('abc');
+    expect(readCookie(requestFrom(''), 'runge_bot_session')).toBeUndefined();
   });
 });
 

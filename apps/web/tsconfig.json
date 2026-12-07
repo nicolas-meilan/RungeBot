@@ -12,7 +12,7 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["vite/client"],
     "paths": {
-      "@twitch-bot/contracts/*": ["../../libs/contracts/src/*"]
+      "@runge-bot/contracts/*": ["../../libs/contracts/src/*"]
     }
   },
   "include": ["src", "vite.config.ts", "../../tests/web"]

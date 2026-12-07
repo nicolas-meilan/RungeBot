@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENTSUB_EVENT_KEYS, eventSchema } from '@twitch-bot/contracts/channels';
+import { EVENTSUB_EVENT_KEYS, eventSchema } from '@runge-bot/contracts/channels';
 
 export const eventListSchema = z.array(eventSchema);
 

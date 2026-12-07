@@ -1,8 +1,8 @@
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import type { ChannelStatus } from '@twitch-bot/contracts/channels';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
-import type { AccountTokenStore } from '@twitch-bot/twitch/auth';
+import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
 import { EventBus } from '../../services/eventBus';

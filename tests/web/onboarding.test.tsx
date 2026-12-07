@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { Session } from '@twitch-bot/contracts/session';
+import type { Session } from '@runge-bot/contracts/session';
 import { mockSession, mockStatus, renderApp, SESSION } from './helpers';
 
 const loginParams = (link: HTMLElement) => {

@@ -1,17 +1,17 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
-import { toTwitchEvent } from '@twitch-bot/twitch/eventSubMapper';
+import { toTwitchEvent } from '@runge-bot/twitch/eventSubMapper';
 
 const overlay = vi.hoisted(() => ({ commandExecuted: vi.fn<(event: unknown) => Promise<void>>(async () => undefined) }));
 
 const network = useMockNetwork();
 
-type EventActions = typeof import('@twitch-bot/core/actions/eventActions');
-type ChatEvents = import('@twitch-bot/core/domain/ports').Repositories['chatEvents'];
+type EventActions = typeof import('@runge-bot/core/actions/eventActions');
+type ChatEvents = import('@runge-bot/core/domain/ports').Repositories['chatEvents'];
 let executeTwitchEvent: EventActions['default'];
 let events: ChatEvents;
 let chat: FakeChat;
@@ -19,7 +19,7 @@ let channel: ChannelContext;
 
 beforeEach(async () => {
   await bootApp();
-  ({ default: executeTwitchEvent } = await import('@twitch-bot/core/actions/eventActions'));
+  ({ default: executeTwitchEvent } = await import('@runge-bot/core/actions/eventActions'));
   events = getBootedRepos().chatEvents;
   chat = createFakeChat();
   channel = createTestChannel({ overlay });

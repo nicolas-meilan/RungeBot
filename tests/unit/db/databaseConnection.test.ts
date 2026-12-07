@@ -2,9 +2,9 @@ import os from 'os';
 import path from 'path';
 import { sql } from 'kysely';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Database } from '@twitch-bot/db/database';
+import type { Database } from '@runge-bot/db/database';
 
-vi.unmock('@twitch-bot/db');
+vi.unmock('@runge-bot/db');
 
 const sqlite = vi.hoisted(() => ({
   openError: null as Error | null,
@@ -47,12 +47,12 @@ beforeEach(() => {
 
 describe('database connection', () => {
   it('opens nothing when the module is imported', async () => {
-    await import('@twitch-bot/db');
+    await import('@runge-bot/db');
     expect(sqlite.opened).toEqual([]);
   });
 
   it('opens database.db in the data folder and turns foreign keys on', async () => {
-    const { openDatabase } = await import('@twitch-bot/db');
+    const { openDatabase } = await import('@runge-bot/db');
     const db = await openDatabase();
     expect(sqlite.opened).toEqual([path.resolve(__dirname, '../../../database.db')]);
     expect(sqlite.pragmas).toEqual(['foreign_keys = ON']);
@@ -61,23 +61,23 @@ describe('database connection', () => {
   });
 
   it('opens database.db inside DATA_DIR', async () => {
-    const dataDir = path.join(os.tmpdir(), 'twitchbot-data');
+    const dataDir = path.join(os.tmpdir(), 'rungebot-data');
     vi.stubEnv('DATA_DIR', dataDir);
-    const { openDatabase } = await import('@twitch-bot/db');
+    const { openDatabase } = await import('@runge-bot/db');
     await openDatabase();
     expect(sqlite.opened).toEqual([path.join(dataDir, 'database.db')]);
   });
 
   it('rejects when the database cannot be opened', async () => {
     sqlite.openError = new Error('locked');
-    const { openDatabase } = await import('@twitch-bot/db');
+    const { openDatabase } = await import('@runge-bot/db');
     await expect(openDatabase()).rejects.toThrow('locked');
     expect(sqlite.pragmas).toEqual([]);
   });
 
   it('closes the connection and rejects when foreign keys cannot be turned on', async () => {
     sqlite.pragmaError = new Error('pragma failed');
-    const { openDatabase } = await import('@twitch-bot/db');
+    const { openDatabase } = await import('@runge-bot/db');
     await expect(openDatabase('other.db')).rejects.toThrow('pragma failed');
     expect(sqlite.opened).toEqual(['other.db']);
     expect(sqlite.closed).toBe(1);
@@ -88,7 +88,7 @@ describe('transactions', () => {
   const openReal = async () => {
     vi.doUnmock('better-sqlite3');
     vi.resetModules();
-    const { openSqliteDatabase } = await import('@twitch-bot/db/database');
+    const { openSqliteDatabase } = await import('@runge-bot/db/database');
     const db = await openSqliteDatabase(':memory:');
     await sql`CREATE TABLE t (id INTEGER PRIMARY KEY, note TEXT NOT NULL)`.execute(db.kysely);
     return db;

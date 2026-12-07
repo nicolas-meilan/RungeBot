@@ -2,7 +2,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { WebSocket as WsClient, WebSocketServer as WsServer } from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 
 const servers = vi.hoisted(() => ({ list: [] as WsServer[] }));
 
@@ -20,7 +20,7 @@ vi.mock('ws', async (importOriginal) => {
 const { WebSocket } = await vi.importActual<typeof import('ws')>('ws');
 
 type BotEventsModule = typeof import('../../../apps/server/src/services/botEvents');
-type CommandEvent = import('@twitch-bot/core/domain/channel').CommandExecutedEvent;
+type CommandEvent = import('@runge-bot/core/domain/channel').CommandExecutedEvent;
 let server: InstanceType<BotEventsModule['BotEventsServer']>;
 let httpServer: http.Server | undefined;
 const clients: WsClient[] = [];

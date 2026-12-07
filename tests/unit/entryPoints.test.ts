@@ -2,9 +2,9 @@ import net, { type AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import type { WebSocket as WsClient } from 'ws';
-import logger from '@twitch-bot/core/utils/logger';
-import type { ChannelOverlays } from '@twitch-bot/core/domain/channel';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import type { ChannelOverlays } from '@runge-bot/core/domain/channel';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { RunningApplication } from '../../apps/server/src/index';
 
 const app = vi.hoisted(() => ({
@@ -198,9 +198,9 @@ describe('start', () => {
   let signalHandlers: Map<string, () => void>;
 
   beforeEach(() => {
-    vi.doMock('@twitch-bot/db', () => ({ openDatabase: app.openDatabase }));
-    vi.doMock('@twitch-bot/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
-    vi.doMock('@twitch-bot/db/repositories', () => ({ createRepositories: app.createRepositories }));
+    vi.doMock('@runge-bot/db', () => ({ openDatabase: app.openDatabase }));
+    vi.doMock('@runge-bot/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
+    vi.doMock('@runge-bot/db/repositories', () => ({ createRepositories: app.createRepositories }));
     vi.doMock('../../apps/server/src/index', () => ({ startApplication: app.startApplication }));
     app.openDatabase.mockResolvedValue(db);
     app.createRepositories.mockReturnValue(repos);
@@ -217,9 +217,9 @@ describe('start', () => {
     process.argv = originalArgv;
     process.exitCode = undefined;
     vi.mocked(process.once).mockRestore();
-    vi.doUnmock('@twitch-bot/db');
-    vi.doUnmock('@twitch-bot/db/migrate');
-    vi.doUnmock('@twitch-bot/db/repositories');
+    vi.doUnmock('@runge-bot/db');
+    vi.doUnmock('@runge-bot/db/migrate');
+    vi.doUnmock('@runge-bot/db/repositories');
     vi.doUnmock('../../apps/server/src/index');
   });
 

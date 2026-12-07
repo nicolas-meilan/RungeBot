@@ -1,6 +1,6 @@
 import { decrypt, encrypt } from './encryption';
-import type { Tokens, TwitchIdentity, TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { TokenRepository, UserRepository } from '@twitch-bot/core/domain/ports';
+import type { Tokens, TwitchIdentity, TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { TokenRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 
 export const createTokenRepository = (db: Database, { users }: { users: UserRepository }): TokenRepository => {

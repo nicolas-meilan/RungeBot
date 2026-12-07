@@ -1,11 +1,11 @@
 import {
   Body, Controller, Get, Headers, HttpCode, Inject, Post, UseGuards,
 } from '@nestjs/common';
-import { Import, importSchema, Overlay } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import type { ExportedData, ImportSummary } from '@twitch-bot/core/domain/dataTransfer';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { Services } from '@twitch-bot/core/useCases/index';
+import { Import, importSchema, Overlay } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { ExportedData, ImportSummary } from '@runge-bot/core/domain/dataTransfer';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { BotEventsServer } from '../../../services/botEvents';
 import { REPOSITORIES, SERVICES } from '../../tokens';
 import { ChannelChanges } from '../channelChanges';

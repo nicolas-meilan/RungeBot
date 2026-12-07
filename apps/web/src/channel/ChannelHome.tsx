@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { channelStatusSchema } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
+import { channelStatusSchema } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
 import { apiRequest, isApiError } from '../api/apiClient';
 import { channelResourceKey } from '../api/keys';
 import { usePanelEvents, type Activity } from '../events/panelEvents';

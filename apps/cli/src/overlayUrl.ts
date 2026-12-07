@@ -1,10 +1,10 @@
-import { openDatabase } from '@twitch-bot/db';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { createServices } from '@twitch-bot/core/useCases/index';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { getOverlayPageUrl } from '@twitch-bot/config/overlayUrls';
+import { openDatabase } from '@runge-bot/db';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { createServices } from '@runge-bot/core/useCases/index';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { getOverlayPageUrl } from '@runge-bot/config/overlayUrls';
 
 const REGENERATE_FLAG = '--regenerate';
 const USAGE = `Usage: yarn overlay:url <broadcaster> [${REGENERATE_FLAG}]. Usernames may include an optional leading @.`;

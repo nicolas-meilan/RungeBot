@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     // The contracts come from their sources (as in Vitest), not from their CommonJS dist.
     resolve: {
-      alias: [{ find: /^@twitch-bot\/contracts\/(.*)$/, replacement: `${fromHere('../../libs/contracts/src/')}$1` }],
+      alias: [{ find: /^@runge-bot\/contracts\/(.*)$/, replacement: `${fromHere('../../libs/contracts/src/')}$1` }],
     },
     // .env of the repo root is read only for the proxy above: nothing reaches the bundle.
     envDir: false,

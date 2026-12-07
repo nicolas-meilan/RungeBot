@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { CompiledQuery } from 'kysely';
 import { getTestDatabase, openTestDatabase } from '../setup/testDatabase';
-import type { AccessTokens, ChannelContext } from '@twitch-bot/core/domain/channel';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
+import type { AccessTokens, ChannelContext } from '@runge-bot/core/domain/channel';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import { IDLE_CHANNEL_OVERLAY, IDLE_CHANNEL_TIMERS } from '../../apps/server/src/services/channelContext';
 import { createAxiosHttpClient } from '../../apps/server/src/services/httpClient';
-import { createServices as createServicesAtImport, type Services } from '@twitch-bot/core/useCases/index';
+import { createServices as createServicesAtImport, type Services } from '@runge-bot/core/useCases/index';
 
 export const OWNER_ID = '1001';
 /** Database user ID of the seeded broadcaster: the first user, so the channel ID too. */
@@ -93,11 +93,11 @@ export const seedTwitchAccounts = async (repos: Repositories = getBootedRepos())
 export const bootSchemaOnly = async () => {
   vi.resetModules();
   const db = await openTestDatabase();
-  const { migrateDatabase } = await import('@twitch-bot/db/migrate');
+  const { migrateDatabase } = await import('@runge-bot/db/migrate');
   await migrateDatabase(db);
-  const { createRepositories } = await import('@twitch-bot/db/repositories');
+  const { createRepositories } = await import('@runge-bot/db/repositories');
   const repos = createRepositories(db);
-  ({ createServices: createBootedServices } = await import('@twitch-bot/core/useCases/index'));
+  ({ createServices: createBootedServices } = await import('@runge-bot/core/useCases/index'));
   bootedRepos = repos;
   return { db, repos };
 };

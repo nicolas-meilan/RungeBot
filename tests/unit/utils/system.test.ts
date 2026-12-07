@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const exec = vi.hoisted(() => vi.fn());
 vi.mock('child_process', () => ({ exec, default: { exec } }));
 
-import { delay } from '@twitch-bot/core/utils/system';
-import { openBrowser } from '@twitch-bot/twitch/browser';
+import { delay } from '@runge-bot/core/utils/system';
+import { openBrowser } from '@runge-bot/twitch/browser';
 
 const setPlatform = (platform: typeof process.platform) => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue(platform);

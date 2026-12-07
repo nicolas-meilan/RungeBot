@@ -1,5 +1,5 @@
-import { getAdminCommands, getInfoCommands } from '@twitch-bot/core/configuration/builtinCommands';
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
+import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
 import { getBuiltinCommandRoleGroups, type DbCommandPermissionRepository } from './commandPermissions';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
@@ -10,10 +10,10 @@ import {
   ChatCommandError,
   NewChatCommand,
   RemoveChatCommandResult,
-} from '@twitch-bot/core/domain/commands';
-import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup } from '@twitch-bot/core/useCases/commands';
-import type { ChannelSettingsRepository, ChatCommandRepository } from '@twitch-bot/core/domain/ports';
-import { parseChatCommandDefinition } from '@twitch-bot/core/services/chatCommandExecutor';
+} from '@runge-bot/core/domain/commands';
+import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup } from '@runge-bot/core/useCases/commands';
+import type { ChannelSettingsRepository, ChatCommandRepository } from '@runge-bot/core/domain/ports';
+import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type { Database } from './database';
 
 type AliasRow = {

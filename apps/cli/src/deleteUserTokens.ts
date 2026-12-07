@@ -1,7 +1,7 @@
-import { openDatabase } from '@twitch-bot/db';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
+import { openDatabase } from '@runge-bot/db';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 
 /** Deletes the tokens of one Twitch account, so it logs in again with yarn channel:add. Other accounts keep theirs. */
 const deleteUserTokens = async () => {

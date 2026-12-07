@@ -4,12 +4,12 @@ import {
 } from '@nestjs/common';
 import {
   BeginLoginResult, LoginError, LoginFlow, LoginRequest, LoginStatus,
-} from '@twitch-bot/twitch/loginFlow';
+} from '@runge-bot/twitch/loginFlow';
 import {
   handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorMessage, loginErrorPage, panelLoginPage,
-} from '@twitch-bot/twitch/loginPages';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import { isLocalPath, PanelLoginFlow } from '@twitch-bot/twitch/panelLogin';
+} from '@runge-bot/twitch/loginPages';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import { isLocalPath, PanelLoginFlow } from '@runge-bot/twitch/panelLogin';
 import { REPOSITORIES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { PanelSessions } from './panelSessions';

@@ -1,12 +1,12 @@
 import http from 'http';
 import { http as mswHttp, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { getFreePort, useMockNetwork } from '../../helpers/network';
 
 const browser = vi.hoisted(() => ({ openBrowser: vi.fn() }));
-vi.mock('@twitch-bot/twitch/browser', () => browser);
+vi.mock('@runge-bot/twitch/browser', () => browser);
 
 const network = useMockNetwork();
 type AccountLogin = typeof import('../../../apps/cli/src/accountLogin');

@@ -1,5 +1,5 @@
 import { Database, openSqliteDatabase } from './database';
-import { getDatabasePath } from '@twitch-bot/config/paths';
+import { getDatabasePath } from '@runge-bot/config/paths';
 
 export type { Database } from './database';
 

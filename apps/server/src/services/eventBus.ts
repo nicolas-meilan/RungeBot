@@ -1,5 +1,5 @@
-import type { PanelEvent } from '@twitch-bot/contracts/events';
-import logger from '@twitch-bot/core/utils/logger';
+import type { PanelEvent } from '@runge-bot/contracts/events';
+import logger from '@runge-bot/core/utils/logger';
 
 export type PanelEventListener = (event: PanelEvent) => void;
 

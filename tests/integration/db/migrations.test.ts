@@ -4,15 +4,15 @@ import path from 'path';
 import { sql, type Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openSqliteDatabase, type Database } from '@twitch-bot/db/database';
-import { DatabaseMigrationError, migrateDatabase } from '@twitch-bot/db/migrate';
-import { INITIAL_MIGRATION, MIGRATIONS } from '@twitch-bot/db/migrations/index';
+import { openSqliteDatabase, type Database } from '@runge-bot/db/database';
+import { DatabaseMigrationError, migrateDatabase } from '@runge-bot/db/migrate';
+import { INITIAL_MIGRATION, MIGRATIONS } from '@runge-bot/db/migrations/index';
 
 let backupDir: string;
 const opened: Database[] = [];
 
 beforeEach(() => {
-  backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'twitchbot-migrations-'));
+  backupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-migrations-'));
 });
 
 afterEach(async () => {

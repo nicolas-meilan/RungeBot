@@ -1,9 +1,9 @@
-import { openDatabase } from '@twitch-bot/db';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { CHANNEL_SETTING_KEYS } from '@twitch-bot/core/domain/settings';
-import { createServices } from '@twitch-bot/core/useCases/index';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
+import { openDatabase } from '@runge-bot/db';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { CHANNEL_SETTING_KEYS } from '@runge-bot/core/domain/settings';
+import { createServices } from '@runge-bot/core/useCases/index';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 
 const RESET_FLAG = '--reset';
 const USAGE = [

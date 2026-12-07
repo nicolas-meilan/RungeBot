@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
-import { SetVariable, setVariableSchema } from '@twitch-bot/contracts/channels';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
-import type { Services } from '@twitch-bot/core/useCases/index';
+import { SetVariable, setVariableSchema } from '@runge-bot/contracts/channels';
+import type { PanelChannel } from '@runge-bot/contracts/session';
+import type { Services } from '@runge-bot/core/useCases/index';
 import { SERVICES } from '../../tokens';
 import { BroadcasterOnly, CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';

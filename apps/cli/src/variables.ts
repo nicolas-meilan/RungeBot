@@ -1,8 +1,8 @@
-import { openDatabase } from '@twitch-bot/db';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { createServices } from '@twitch-bot/core/useCases/index';
+import { openDatabase } from '@runge-bot/db';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { createServices } from '@runge-bot/core/useCases/index';
 
 const USAGE = [
   'Usage:',

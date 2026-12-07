@@ -33,7 +33,7 @@ vi.mock('tmi.js', () => {
 });
 
 const auth = vi.hoisted(() => ({ getAccountTokens: vi.fn() }));
-vi.mock('@twitch-bot/twitch/auth', () => auth);
+vi.mock('@runge-bot/twitch/auth', () => auth);
 
 const originalArgv = process.argv;
 let closed: boolean;

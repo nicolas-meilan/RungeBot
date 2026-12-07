@@ -1,13 +1,13 @@
 {
-  "name": "@twitch-bot/cli",
+  "name": "@runge-bot/cli",
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "dependencies": {
-    "@twitch-bot/config": "workspace:*",
-    "@twitch-bot/core": "workspace:*",
-    "@twitch-bot/db": "workspace:*",
-    "@twitch-bot/twitch": "workspace:*",
+    "@runge-bot/config": "workspace:*",
+    "@runge-bot/core": "workspace:*",
+    "@runge-bot/db": "workspace:*",
+    "@runge-bot/twitch": "workspace:*",
     "tmi.js": "^1.8.5"
   }
 }

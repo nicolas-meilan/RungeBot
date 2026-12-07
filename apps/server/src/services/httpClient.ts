@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { HttpClient, HttpRequestError } from '@twitch-bot/core/domain/http';
+import { HttpClient, HttpRequestError } from '@runge-bot/core/domain/http';
 
 /** The HttpClient of commands over axios: no redirects, every status resolves. */
 export const createAxiosHttpClient = (): HttpClient => ({

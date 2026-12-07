@@ -1,5 +1,5 @@
 import { Navigate } from '@tanstack/react-router';
-import type { Session } from '@twitch-bot/contracts/session';
+import type { Session } from '@runge-bot/contracts/session';
 import { Shell } from '../layout/Shell';
 import ui from '../ui/ui.module.css';
 import { BotLoginForm } from './BotLoginForm';

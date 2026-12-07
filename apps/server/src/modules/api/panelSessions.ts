@@ -1,14 +1,14 @@
 import { createHash, randomBytes } from 'crypto';
 import type { IncomingMessage } from 'http';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import type { PanelModeration, StoredPanelSession } from '@twitch-bot/core/domain/panelSessions';
-import type { PanelSessionRepository } from '@twitch-bot/core/domain/ports';
-import logger from '@twitch-bot/core/utils/logger';
-import type { PanelGrant, PanelIdentity } from '@twitch-bot/twitch/panelLogin';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import type { PanelModeration, StoredPanelSession } from '@runge-bot/core/domain/panelSessions';
+import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
+import logger from '@runge-bot/core/utils/logger';
+import type { PanelGrant, PanelIdentity } from '@runge-bot/twitch/panelLogin';
 import { readCookie } from './requests';
 
 /** The cookie that holds the panel session ID. */
-export const PANEL_SESSION_COOKIE = 'twitch_bot_session';
+export const PANEL_SESSION_COOKIE = 'runge_bot_session';
 /**
  * How long a session lasts without being used. Browsers keep a cookie at most 400 days, so the
  * server's expiration matches the cookie's, and both move forward while the panel is used.

@@ -1,11 +1,11 @@
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
-import logger from '@twitch-bot/core/utils/logger';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import logger from '@runge-bot/core/utils/logger';
 
 
 const network = useMockNetwork();
@@ -15,7 +15,7 @@ const COMPLETIONS_URL = 'https://ai.test/v1/chat/completions';
 type Completion = { model: string; response_format: { type: string }; messages: { role: string; content: string }[] };
 type Reply = string | { status: number; body?: unknown } | 'network-error' | 'slow';
 
-let aiService: typeof import('@twitch-bot/core/services/aiService/aiService');
+let aiService: typeof import('@runge-bot/core/services/aiService/aiService');
 let chat: FakeChat;
 let channel: ChannelContext;
 let completions: Completion[];
@@ -43,7 +43,7 @@ const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  mo
 
 const answer = (text: string, command: { name: string; value: string } | null = null) => JSON.stringify({ answer: text, command });
 
-let session: import('@twitch-bot/core/services/aiService/aiService').AiSession;
+let session: import('@runge-bot/core/services/aiService/aiService').AiSession;
 
 /** The channel's AI settings, as yarn channel:config would save them. */
 const configureAi = async (settings: Record<string, string> = {}) => {
@@ -60,7 +60,7 @@ const mention = (message: string, user = CHAT_USERS.viewer) => aiService.handleA
 beforeEach(async () => {
   await bootApp();
   await configureAi();
-  aiService = await import('@twitch-bot/core/services/aiService/aiService');
+  aiService = await import('@runge-bot/core/services/aiService/aiService');
   chat = createFakeChat();
   channel = createTestChannel();
   session = aiService.createAiSession(AI_OPTIONS);
@@ -244,7 +244,7 @@ describe('provider responses', () => {
   });
 
   it('logs unknown errors', async () => {
-    const { logAiRequestError } = await import('@twitch-bot/core/services/aiService/aiClient');
+    const { logAiRequestError } = await import('@runge-bot/core/services/aiService/aiClient');
     logAiRequestError(new Error('x'), AI_OPTIONS);
     expect(logger.error).toHaveBeenCalledWith('AI error: unknown failure');
   });

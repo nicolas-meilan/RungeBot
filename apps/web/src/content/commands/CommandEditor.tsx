@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
-import { COMMAND_ROLES, commandSchema, type Command, type CreateCommand } from '@twitch-bot/contracts/channels';
+import { COMMAND_ROLES, commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';

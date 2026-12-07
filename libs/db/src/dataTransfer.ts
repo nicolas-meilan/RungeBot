@@ -1,11 +1,11 @@
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
-import type { ChatEventSourceType } from '@twitch-bot/core/configuration/chatEvents';
-import { parseChatCommandDefinition } from '@twitch-bot/core/services/chatCommandExecutor';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import type { ChatEventSourceType } from '@runge-bot/core/configuration/chatEvents';
+import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type {
   ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedTimer, ImportSummary,
-} from '@twitch-bot/core/domain/dataTransfer';
-import type { CommandPermissionRepository, DataTransfer } from '@twitch-bot/core/domain/ports';
-import { CHAT_LIST_TIMESTAMP_FIELD } from '@twitch-bot/core/domain/lists';
+} from '@runge-bot/core/domain/dataTransfer';
+import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/domain/ports';
+import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
 import { createOverlayToken } from './channels';
 import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
 import { sql, type Kysely } from 'kysely';

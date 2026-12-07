@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
-import type { ChannelContext } from '@twitch-bot/core/domain/channel';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat } from '../../helpers/chat';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 
 
-type ChatTimerScheduler = import('@twitch-bot/core/services/chatTimers').ChatTimerScheduler;
+type ChatTimerScheduler = import('@runge-bot/core/services/chatTimers').ChatTimerScheduler;
 let scheduler: ChatTimerScheduler;
 let chat: FakeChat;
 let channel: ChannelContext;
@@ -17,7 +17,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   chat = createFakeChat();
   channel = createTestChannel({ stream: { isOnline: true } });
-  const { ChatTimerScheduler } = await import('@twitch-bot/core/services/chatTimers');
+  const { ChatTimerScheduler } = await import('@runge-bot/core/services/chatTimers');
   scheduler = new ChatTimerScheduler(chat.client, channel);
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.error).mockClear();
@@ -114,7 +114,7 @@ describe('chat timers', () => {
 
   it('is reloaded by the admin commands through the channel', async () => {
     channel.timers = scheduler;
-    const dispatcher = await import('@twitch-bot/core/commandDispatcher');
+    const dispatcher = await import('@runge-bot/core/commandDispatcher');
     const { CHAT_USERS } = await import('../../helpers/chat');
     await scheduler.start();
     const { command, value } = dispatcher.parseCommandMessage('!addtimer saludo / 1 / Hola chat');

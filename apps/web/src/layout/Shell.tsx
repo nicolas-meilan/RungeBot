@@ -1,9 +1,10 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { PanelChannel, Session } from '@twitch-bot/contracts/session';
+import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { useLogout } from '../session/session';
 import { ownChannel } from '../setup/setup';
+import { LOGO_URL } from '../ui/logo';
 import ui from '../ui/ui.module.css';
 import { sectionsFor } from './sections';
 import styles from './Shell.module.css';
@@ -24,8 +25,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
     <div className={styles.shell}>
       <nav className={styles.nav} aria-label="Panel">
         <div className={styles.brand}>
-          <span className={ui.logo} aria-hidden="true">B</span>
-          Twitch Bot
+          <img className={ui.logo} src={LOGO_URL} alt="" />
+          RungeBot
         </div>
         {session.channels.length > 0 && (
           <div className={styles.picker}>

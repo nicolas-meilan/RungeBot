@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
+import type { PanelChannel } from '@runge-bot/contracts/session';
 import ui from '../ui/ui.module.css';
 import { getAccountLoginUrl } from './setup';
 import styles from './Setup.module.css';

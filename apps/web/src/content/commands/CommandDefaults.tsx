@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { commandDefaultsSchema, type CommandDefaults as Defaults } from '@twitch-bot/contracts/channels';
+import { commandDefaultsSchema, type CommandDefaults as Defaults } from '@runge-bot/contracts/channels';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { ErrorMessage, Loading } from '../../ui/messages';
 import ui from '../../ui/ui.module.css';

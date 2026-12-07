@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { overlaySchema } from '@twitch-bot/contracts/channels';
+import { overlaySchema } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../channel/currentChannel';
 import styles from '../content/content.module.css';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';

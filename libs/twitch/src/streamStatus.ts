@@ -1,8 +1,8 @@
 import axios from 'axios';
-import logger from '@twitch-bot/core/utils/logger';
-import { BASE_URL } from '@twitch-bot/core/configuration/constants';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
-import { ChannelContext } from '@twitch-bot/core/domain/channel';
+import logger from '@runge-bot/core/utils/logger';
+import { BASE_URL } from '@runge-bot/core/configuration/constants';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { ChannelContext } from '@runge-bot/core/domain/channel';
 
 /** Asks Twitch whether the channel is live and stores the answer in channel.stream. Returns undefined without broadcaster tokens. */
 export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolean | undefined> => {

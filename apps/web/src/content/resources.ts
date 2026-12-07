@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
-import type { ChannelResource } from '@twitch-bot/contracts/events';
+import type { ChannelResource } from '@runge-bot/contracts/events';
 import type { z } from 'zod';
 import { apiRequest, type RequestOptions } from '../api/apiClient';
 import { changedQueriesKey, channelResourceKey } from '../api/keys';

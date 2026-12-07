@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { PanelChannel } from '@twitch-bot/contracts/session';
+import type { PanelChannel } from '@runge-bot/contracts/session';
 
 /** The channel the panel shows: one of the session's, picked by the URL. */
 export const CurrentChannelContext = createContext<PanelChannel | undefined>(undefined);

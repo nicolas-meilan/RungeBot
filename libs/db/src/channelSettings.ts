@@ -1,6 +1,6 @@
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
-import { isAdminCommand, isChannelSettingsCommand } from '@twitch-bot/core/configuration/builtinCommands';
-import type { ChannelSettingsRepository, CommandPermissionRepository } from '@twitch-bot/core/domain/ports';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { isAdminCommand, isChannelSettingsCommand } from '@runge-bot/core/configuration/builtinCommands';
+import type { ChannelSettingsRepository, CommandPermissionRepository } from '@runge-bot/core/domain/ports';
 import {
   CHANNEL_SETTING_KEYS,
   ChannelSettingKey,
@@ -8,7 +8,7 @@ import {
   ChannelSettingsChanges,
   DEFAULT_CHANNEL_SETTINGS,
   StoredChannelSettings,
-} from '@twitch-bot/core/domain/settings';
+} from '@runge-bot/core/domain/settings';
 import { createOverlayToken } from './channels';
 import type { Database } from './database';
 import type { ChatChannelSettingsTable } from './tables';

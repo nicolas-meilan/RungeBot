@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, bootSchemaOnly, execute, query, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
-import { getBuiltinCommandRoleGroups } from '@twitch-bot/db/commandPermissions';
-import { DEFAULT_CHANNEL_SETTINGS } from '@twitch-bot/core/domain/settings';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { getBuiltinCommandRoleGroups } from '@runge-bot/db/commandPermissions';
+import { DEFAULT_CHANNEL_SETTINGS } from '@runge-bot/core/domain/settings';
 
-type Permissions = import('@twitch-bot/core/domain/ports').Repositories['permissions'];
+type Permissions = import('@runge-bot/core/domain/ports').Repositories['permissions'];
 
 const ROLES = [UserRole.BASIC, UserRole.SUBSCRIPTOR, UserRole.VIP, UserRole.MOD, UserRole.BOT, UserRole.BROADCASTER];
 

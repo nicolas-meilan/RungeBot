@@ -1,4 +1,4 @@
-import type { ChannelAccess } from '@twitch-bot/contracts/session';
+import type { ChannelAccess } from '@runge-bot/contracts/session';
 
 /** The pages of a channel, below /channels/$channelId. */
 export type SectionPath = '' | '/commands' | '/events' | '/timers' | '/lists' | '/variables' | '/settings' | '/overlay' | '/data';

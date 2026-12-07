@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { channelSettingsSchema, COMMAND_ROLES, EVENTSUB_EVENT_KEYS } from '@twitch-bot/contracts/channels';
-import { DEFAULT_CHANNEL_SETTINGS } from '@twitch-bot/core/domain/settings';
-import { UserRole } from '@twitch-bot/core/actions/userRoles';
-import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@twitch-bot/core/configuration/chatEvents';
+import { channelSettingsSchema, COMMAND_ROLES, EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
+import { DEFAULT_CHANNEL_SETTINGS } from '@runge-bot/core/domain/settings';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
 
 // The contracts cannot import the core, so they repeat these lists: they must not drift apart.
 describe('panel contracts', () => {

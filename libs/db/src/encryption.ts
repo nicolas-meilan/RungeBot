@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getAppConfig } from '@twitch-bot/config/appConfig';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 
 const ALGORITHM = 'aes-256-gcm';
 // The version names the algorithm and key of a stored value, so both can change later without breaking old values.

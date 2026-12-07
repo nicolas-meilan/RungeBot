@@ -1,12 +1,12 @@
 import fs from 'fs';
-import { openDatabase } from '@twitch-bot/db';
+import { openDatabase } from '@runge-bot/db';
 import { resolveUserPath } from './dataTransferScript';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
-import { migrateDatabase } from '@twitch-bot/db/migrate';
-import { createRepositories } from '@twitch-bot/db/repositories';
-import { createServices } from '@twitch-bot/core/useCases/index';
-import type { Repositories } from '@twitch-bot/core/domain/ports';
-import type { TwitchUser } from '@twitch-bot/core/domain/accounts';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
+import { migrateDatabase } from '@runge-bot/db/migrate';
+import { createRepositories } from '@runge-bot/db/repositories';
+import { createServices } from '@runge-bot/core/useCases/index';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 import { openLoginSession } from './accountLogin';
 
 const USAGE = "Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file.";

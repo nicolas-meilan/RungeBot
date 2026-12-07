@@ -1,12 +1,12 @@
 import { vi } from 'vitest';
 
 // Entry points open the database with openDatabase(); in tests they get the in-memory test database.
-vi.mock('@twitch-bot/db', async () => {
+vi.mock('@runge-bot/db', async () => {
   const { getTestDatabase } = await import('./testDatabase');
   return { openDatabase: async () => getTestDatabase() };
 });
 
-vi.mock('@twitch-bot/core/utils/logger', () => ({
+vi.mock('@runge-bot/core/utils/logger', () => ({
   default: {
     info: vi.fn(),
     warn: vi.fn(),

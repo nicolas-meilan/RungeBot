@@ -1,4 +1,4 @@
-import type { ChannelStatus } from '@twitch-bot/contracts/channels';
+import type { ChannelStatus } from '@runge-bot/contracts/channels';
 
 /**
  * What the rest of the server can ask the bot to do. In memory while both run in one process

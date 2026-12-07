@@ -1,10 +1,10 @@
 import { randomBytes } from 'crypto';
-import { normalizeTwitchUsername } from '@twitch-bot/core/utils/twitchUsername';
+import { normalizeTwitchUsername } from '@runge-bot/core/utils/twitchUsername';
 import type { Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
-import type { AccountProfile, SetUsernameResult, TwitchUser } from '@twitch-bot/core/domain/accounts';
-import type { UserRepository } from '@twitch-bot/core/domain/ports';
+import type { AccountProfile, SetUsernameResult, TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { UserRepository } from '@runge-bot/core/domain/ports';
 
 type UserRow = { id: number; twitch_id: string; username: string; twitch_username: string };
 

@@ -12,7 +12,7 @@ import {
   parseChatCommandRequestDirective,
   splitTopLevelCommandSections,
   validateChatCommandDefinition,
-} from '@twitch-bot/core/services/chatCommandExecutor';
+} from '@runge-bot/core/services/chatCommandExecutor';
 
 const request = (overrides: Partial<ChatCommandRequest> = {}): ChatCommandRequest => ({
   method: 'GET',

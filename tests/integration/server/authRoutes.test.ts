@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import logger from '@twitch-bot/core/utils/logger';
+import logger from '@runge-bot/core/utils/logger';
 import { bootSchemaOnly, getBootedRepos } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import type { RunningApplication } from '../../../apps/server/src/index';
