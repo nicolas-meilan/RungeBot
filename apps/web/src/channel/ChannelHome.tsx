@@ -16,7 +16,8 @@ import { Card, CardHeader } from '../ui/Card';
 import { cn } from '../ui/cn';
 import { Field, Input } from '../ui/form';
 import { EmptyState, PageHeader } from '../ui/layout';
-import { Alert, ErrorMessage, errorMessage, Loading, Success } from '../ui/messages';
+import { Alert, ErrorMessage, errorMessage, Success } from '../ui/messages';
+import { Skeleton } from '../ui/Skeleton';
 import { useCurrentChannel } from './currentChannel';
 
 const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: string; children: ReactNode; on: boolean }) => (
@@ -43,7 +44,12 @@ const StatusCard = ({ channelId }: { channelId: number }) => {
   return (
     <Card aria-labelledby="status-title">
       <CardHeader id="status-title" title={t('home.status.title')} icon={<Radio aria-hidden />} />
-      {status.isPending && <Loading />}
+      {status.isPending && (
+        <div role="status" aria-label={t('common.loading')} className="grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-[78px] rounded-xl" />
+          <Skeleton className="h-[78px] rounded-xl" />
+        </div>
+      )}
       <ErrorMessage error={status.error} />
       {status.data && (
         <div className="grid gap-3 sm:grid-cols-2">

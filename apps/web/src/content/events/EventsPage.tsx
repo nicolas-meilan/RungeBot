@@ -8,7 +8,8 @@ import { buttonVariants } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader, Stack } from '../../ui/layout';
-import { ErrorMessage, Loading } from '../../ui/messages';
+import { ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
@@ -76,7 +77,7 @@ export const EventsPage = () => {
           </Link>
         )}
       />
-      {events.isPending && <Loading />}
+      {events.isPending && <TableSkeleton />}
       <ErrorMessage error={events.error} />
       {events.data && (
         <Stack>

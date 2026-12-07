@@ -32,20 +32,25 @@ describe('onboarding', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Twitch authorized "otro", not "streamer".');
   });
 
-  it('chooses the bot once the channel is connected: the own account or another one', async () => {
+  it('asks for the bot\'s Twitch login once the channel is connected: another account or the own one', async () => {
     mockSession(withChannels(NEW_CHANNEL));
     mockStatus({ running: false, online: false });
     renderApp('/setup');
     expect(await screen.findByText('Step 2 of 2')).toBeTruthy();
-    expect(loginParams(screen.getByRole('link', { name: 'Log in the bot with Twitch' })))
-      .toEqual({ role: 'bot', username: 'streamer', channel: 'streamer', returnTo: '/setup' });
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Another Twitch account' }));
     expect(screen.queryByRole('link', { name: 'Log in the bot with Twitch' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Log in the bot with Twitch' }).hasAttribute('disabled')).toBe(true);
-    await userEvent.type(screen.getByLabelText('Bot\'s Twitch login'), ' MyBot ');
+
+    const login = screen.getByLabelText('Bot\'s Twitch login');
+    await userEvent.type(login, ' @MyBot ');
+    expect(screen.getByText(/Twitch will ask you to log in as mybot/)).toBeTruthy();
     expect(loginParams(screen.getByRole('link', { name: 'Log in the bot with Twitch' })))
-      .toEqual({ role: 'bot', username: 'MyBot', channel: 'streamer', returnTo: '/setup' });
+      .toEqual({ role: 'bot', username: 'mybot', channel: 'streamer', returnTo: '/setup' });
+
+    await userEvent.clear(login);
+    await userEvent.type(login, 'Streamer');
+    expect(screen.getByText(/Your own account will be the bot/)).toBeTruthy();
+    expect(loginParams(screen.getByRole('link', { name: 'Log in the bot with Twitch' })))
+      .toEqual({ role: 'bot', username: 'streamer', channel: 'streamer', returnTo: '/setup' });
   });
 
   it('opens the channel once it is ready', async () => {
@@ -64,7 +69,7 @@ describe('onboarding', () => {
     const card = await screen.findByRole('region', { name: 'Finish setup' });
     expect(within(card).getByRole('alert').textContent).toBe('The login of botty did not grant: chat:read.');
     expect(within(card).getByText(/The bot of this channel is botty/)).toBeTruthy();
-    expect((within(card).getByRole('radio', { name: 'Another Twitch account' }) as HTMLInputElement).checked).toBe(true);
+    expect((within(card).getByLabelText('Bot\'s Twitch login') as HTMLInputElement).value).toBe('botty');
     expect(loginParams(within(card).getByRole('link', { name: 'Log in the bot with Twitch' })))
       .toEqual({ role: 'bot', username: 'botty', channel: 'streamer', returnTo: '/channels/1' });
   });

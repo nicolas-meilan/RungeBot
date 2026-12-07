@@ -74,7 +74,43 @@ describe('commands', () => {
     expect(rows()).toEqual(['!hola, !hi']);
     await userEvent.clear(screen.getByLabelText('Search'));
     await userEvent.type(screen.getByLabelText('Search'), 'nada');
-    expect(screen.getByText('No command matches the search.')).toBeTruthy();
+    expect(screen.getByText('No command matches the search and filters.')).toBeTruthy();
+  });
+
+  it('always lists the subcommands last, keeping the order of each group', async () => {
+    const CHAU: Command = { ...HOLA, id: 3, aliases: ['chau'], isSubcommand: false };
+    const SUB: Command = { ...RANGO, id: 4, aliases: ['sub'] };
+    mockSession();
+    mockCommands([RANGO, HOLA, SUB, CHAU]);
+    renderApp('/channels/1/commands');
+    await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!chau', '!rango Subcommand', '!sub Subcommand']));
+  });
+
+  it('filters by endpoint, role, and type, and clears the filters', async () => {
+    const MOD: Command = { ...HOLA, id: 3, aliases: ['mod'], requiredRole: 'MOD' };
+    mockSession();
+    mockCommands([HOLA, RANGO, MOD]);
+    renderApp('/channels/1/commands');
+    await waitFor(() => expect(rows()).toEqual(['!hola, !hi', '!mod', '!rango Subcommand']));
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+
+    await chooseOption('Endpoint', 'Calls an endpoint');
+    expect(rows()).toEqual(['!rango Subcommand']);
+    await chooseOption('Endpoint', 'No endpoint');
+    expect(rows()).toEqual(['!hola, !hi', '!mod']);
+
+    await chooseOption('Who can use it', 'Moderators');
+    expect(rows()).toEqual(['!mod']);
+
+    await chooseOption('Type', 'Subcommands');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('No command matches the search and filters.')).toBeTruthy();
+
+    await userEvent.type(screen.getByLabelText('Search'), '!hi');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(rows()).toEqual(['!hola, !hi']);
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('!hi');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
   it('shows the endpoint, headers, body, and arguments of a command in its details', async () => {

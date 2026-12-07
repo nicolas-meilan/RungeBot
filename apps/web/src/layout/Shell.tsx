@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, Clock, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, Bot, Clock, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -20,6 +20,7 @@ import { sectionsFor, type SectionPath } from './sections';
 
 const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '': House,
+  '/bot': Bot,
   '/commands': SquareTerminal,
   '/events': Zap,
   '/timers': Clock,

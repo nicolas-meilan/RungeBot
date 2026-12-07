@@ -9,7 +9,8 @@ import { Card, CardHeader } from '../ui/Card';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { Field, Input } from '../ui/form';
 import { PageHeader } from '../ui/layout';
-import { Alert, ErrorMessage, Loading, Success } from '../ui/messages';
+import { Alert, ErrorMessage, Success } from '../ui/messages';
+import { FormSkeleton } from '../ui/Skeleton';
 
 /**
  * The URL of the channel's overlay, for an OBS browser source. It carries the overlay's token, so it
@@ -47,7 +48,7 @@ export const OverlayPage = () => {
           icon={<MonitorPlay aria-hidden />}
           description={t('overlay.sourceDescription')}
         />
-        {overlay.isPending && <Loading />}
+        {overlay.isPending && <FormSkeleton fields={1} />}
         <ErrorMessage error={overlay.error} />
         {url && (
           <>

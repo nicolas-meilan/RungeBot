@@ -6,7 +6,8 @@ import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
-import { Alert, ErrorMessage, Loading } from '../../ui/messages';
+import { Alert, ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { parseJsonObject } from './commandForm';
 
@@ -85,7 +86,7 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: number; alias
         icon={<Braces aria-hidden />}
         description={t('defaults.description')}
       />
-      {defaults.isPending && <Loading />}
+      {defaults.isPending && <TableSkeleton rows={2} />}
       <ErrorMessage error={defaults.error} />
       {defaults.data?.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('defaults.none')}</p>}
       {defaults.data && defaults.data.length > 0 && (

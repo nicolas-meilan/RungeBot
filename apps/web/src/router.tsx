@@ -16,6 +16,7 @@ import { SetupPage } from './setup/SetupPage';
 import { AuthCard, AuthLayout } from './ui/AuthLayout';
 import { Card } from './ui/Card';
 import { ErrorMessage, Loading } from './ui/messages';
+import { PageSkeleton } from './ui/Skeleton';
 
 // The pages of a channel load when they are first opened; the login, the menu, and the channel's home come with the panel.
 const CommandsPage = lazyRouteComponent(() => import('./content/commands/CommandsPage'), 'CommandsPage');
@@ -33,6 +34,7 @@ const VariablesPage = lazyRouteComponent(() => import('./content/variables/Varia
 const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
 const OverlayPage = lazyRouteComponent(() => import('./channelAdmin/OverlayPage'), 'OverlayPage');
 const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
+const BotPage = lazyRouteComponent(() => import('./channel/BotPage'), 'BotPage');
 
 /** Nothing of the panel shows without a session, and a new account chooses its username first. */
 const SessionGate = () => {
@@ -100,6 +102,7 @@ const Variables = () => <BroadcasterOnly><VariablesPage /></BroadcasterOnly>;
 const Settings = () => <BroadcasterOnly><SettingsPage /></BroadcasterOnly>;
 const Overlay = () => <BroadcasterOnly><OverlayPage /></BroadcasterOnly>;
 const ExportImport = () => <BroadcasterOnly><ExportImportPage /></BroadcasterOnly>;
+const BotSection = () => <BroadcasterOnly><BotPage /></BroadcasterOnly>;
 
 const NotFound = () => {
   const { t } = useTranslation();
@@ -133,6 +136,7 @@ const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
 const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', component: Overlay });
 const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
+const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot', component: BotSection });
 const routeTree = rootRoute.addChildren([
   homeRoute,
   setupRoute,
@@ -143,11 +147,22 @@ const routeTree = rootRoute.addChildren([
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,
-    settingsRoute, overlayRoute, exportImportRoute,
+    botRoute, settingsRoute, overlayRoute, exportImportRoute,
   ]),
 ]);
 
-export const createAppRouter = (history?: RouterHistory) => createRouter({ routeTree, history, defaultNotFoundComponent: NotFound });
+/**
+ * Each page waits in its own Suspense (a pending component makes the router add one per route), so
+ * while a page's code loads only the page shows a skeleton: the menu around it stays. A link the
+ * pointer rests on (or the keyboard focuses) loads its page's code beforehand.
+ */
+export const createAppRouter = (history?: RouterHistory) => createRouter({
+  routeTree,
+  history,
+  defaultNotFoundComponent: NotFound,
+  defaultPendingComponent: PageSkeleton,
+  defaultPreload: 'intent',
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

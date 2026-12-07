@@ -10,7 +10,8 @@ import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage, Loading } from '../../ui/messages';
+import { ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { expirationLabel, listListSchema } from './lists';
 
@@ -102,7 +103,7 @@ export const ListsPage = () => {
       <PageHeader title={t('lists.title')} description={t('lists.description')} />
       <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} />
-        {lists.isPending && <Loading />}
+        {lists.isPending && <TableSkeleton />}
         <ErrorMessage error={lists.error} />
         {lists.data?.length === 0 && (
           <EmptyState icon={<ListChecks />} title={t('lists.emptyTitle')}>{t('lists.emptyText')}</EmptyState>

@@ -8,7 +8,8 @@ import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { Field, FormActions, Input } from '../ui/form';
 import { PageHeader } from '../ui/layout';
-import { ErrorMessage, Loading, Success } from '../ui/messages';
+import { ErrorMessage, Success } from '../ui/messages';
+import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
@@ -111,7 +112,7 @@ export const SettingsPage = () => {
   return (
     <>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
-      {settings.isPending && <Loading />}
+      {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (
         <div className="grid items-start gap-5 xl:grid-cols-2">

@@ -7,7 +7,8 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Field, FormActions, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage, Loading } from '../../ui/messages';
+import { Alert, ErrorMessage } from '../../ui/messages';
+import { FormSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 
@@ -93,7 +94,7 @@ export const EditEventPage = () => {
   return (
     <>
       <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} />
-      {events.isPending && <Loading />}
+      {events.isPending && <FormSkeleton />}
       <ErrorMessage error={events.error} />
       {events.data && <EventForm channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}
     </>

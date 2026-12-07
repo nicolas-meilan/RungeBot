@@ -7,7 +7,8 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
-import { Alert, ErrorMessage, Loading } from '../../ui/messages';
+import { Alert, ErrorMessage } from '../../ui/messages';
+import { FormSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 
@@ -96,7 +97,7 @@ export const EditTimerPage = () => {
   return (
     <>
       <PageHeader back={<BackToTimers channelId={channel.id} />} title={name} />
-      {timers.isPending && <Loading />}
+      {timers.isPending && <FormSkeleton />}
       <ErrorMessage error={timers.error} />
       {timers.data && !timer && <Alert>{t('timerEditor.notFound', { name })}</Alert>}
       {timer && <TimerForm channelId={channel.id} timer={timer} />}

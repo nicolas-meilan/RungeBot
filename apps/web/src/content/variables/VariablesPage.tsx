@@ -8,7 +8,8 @@ import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage, Loading, Success } from '../../ui/messages';
+import { ErrorMessage, Success } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 const variableNamesSchema = z.object({ names: z.array(z.string()) });
@@ -105,7 +106,7 @@ export const VariablesPage = () => {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card aria-label={t('variables.listLabel')}>
           <CardHeader title={t('variables.stored')} icon={<KeyRound aria-hidden />} />
-          {variables.isPending && <Loading />}
+          {variables.isPending && <TableSkeleton rows={3} />}
           <ErrorMessage error={variables.error} />
           {variables.data?.names.length === 0 && <EmptyState icon={<KeyRound />} title={t('variables.empty')} />}
           {variables.data && variables.data.names.length > 0 && (

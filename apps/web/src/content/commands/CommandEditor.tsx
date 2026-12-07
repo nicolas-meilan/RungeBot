@@ -11,7 +11,8 @@ import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
-import { Alert, ErrorMessage, Loading, Success } from '../../ui/messages';
+import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
 import { channelPath, useChannelQuery } from '../resources';
 import { CommandDefaults } from './CommandDefaults';
@@ -264,7 +265,7 @@ export const EditCommandPage = () => {
         back={<BackToCommands channelId={channel.id} />}
         title={command.data ? command.data.aliases.map(aliasLabel).join(', ') : aliasLabel(alias)}
       />
-      {command.isPending && <Loading />}
+      {command.isPending && <FormSkeleton fields={4} />}
       <ErrorMessage error={command.error} />
       {command.data && <EditCommand key={command.data.id} channelId={channel.id} command={command.data} />}
     </>

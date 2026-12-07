@@ -29,7 +29,7 @@ describe('channel layout', () => {
     renderApp('/channels/1');
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
-      'Home', 'Commands', 'Events', 'Timers', 'Lists',
+      'Home', 'Bot', 'Commands', 'Events', 'Timers', 'Lists',
       'Variables', 'Settings', 'Overlay', 'Export & import',
     ]);
 

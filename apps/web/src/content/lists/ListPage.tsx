@@ -10,7 +10,8 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, EmptyState, PageHeader, Stack } from '../../ui/layout';
 import i18n from '../../i18n';
-import { Alert, ErrorMessage, Loading, Success } from '../../ui/messages';
+import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { parseJsonObject } from '../commands/commandForm';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { AvailabilityButton } from './ListsPage';
@@ -246,7 +247,7 @@ export const ListPage = () => {
           </>
         )}
       />
-      {lists.isPending && <Loading />}
+      {lists.isPending && <TableSkeleton />}
       <ErrorMessage error={lists.error ?? remove.error} />
       {lists.data && !list && !remove.isPending && <Alert>{t('list.notFound', { name })}</Alert>}
       {list && (

@@ -10,7 +10,8 @@ import { buttonVariants } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage, Loading } from '../../ui/messages';
+import { ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 export const timerListSchema = z.array(timerSchema);
@@ -70,7 +71,7 @@ export const TimersPage = () => {
           <Info className="size-4 shrink-0" aria-hidden />
           {t('timers.liveOnly')}
         </p>
-        {timers.isPending && <Loading />}
+        {timers.isPending && <TableSkeleton />}
         <ErrorMessage error={timers.error} />
         {timers.data?.length === 0 && <EmptyState icon={<Clock />} title={t('timers.emptyTitle')}>{t('timers.emptyText')}</EmptyState>}
         {timers.data && timers.data.length > 0 && (

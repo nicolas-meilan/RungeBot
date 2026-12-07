@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, Pencil, Plus, Search, SquareTerminal } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, Search, SquareTerminal, X } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { commandSchema, type Command } from '@runge-bot/contracts/channels';
+import { COMMAND_ROLES, commandSchema, type Command } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Badge, MethodBadge } from '../../ui/Badge';
 import { Button, buttonVariants } from '../../ui/Button';
@@ -12,16 +12,98 @@ import { cn } from '../../ui/cn';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
-import { ErrorMessage, Loading } from '../../ui/messages';
+import { ErrorMessage } from '../../ui/messages';
+import { Select } from '../../ui/Select';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { aliasLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
 
 const commandListSchema = z.array(commandSchema);
 
-const matches = (command: Command, search: string): boolean => {
+/** What the list shows: a text to search, and a value per filter ('all' leaves it out). */
+interface CommandFilters {
+  search: string;
+  endpoint: 'all' | 'with' | 'without';
+  role: string;
+  kind: 'all' | 'command' | 'subcommand';
+}
+
+const NO_FILTERS: CommandFilters = { search: '', endpoint: 'all', role: 'all', kind: 'all' };
+
+const matches = (command: Command, { search, endpoint, role, kind }: CommandFilters): boolean => {
   const text = search.trim().toLowerCase().replace(/^!/, '');
-  return !text || [...command.aliases, command.description, command.definition.response]
-    .some((value) => value.toLowerCase().includes(text));
+  const hasEndpoint = readRequest(command) !== undefined;
+  return (!text || [...command.aliases, command.description, command.definition.response]
+    .some((value) => value.toLowerCase().includes(text)))
+    && (endpoint === 'all' || hasEndpoint === (endpoint === 'with'))
+    && (role === 'all' || command.requiredRole === role)
+    && (kind === 'all' || command.isSubcommand === (kind === 'subcommand'));
+};
+
+/** Subcommands go last; each group keeps the order the server sent. */
+const subcommandsLast = (commands: Command[]): Command[] => [
+  ...commands.filter((command) => !command.isSubcommand),
+  ...commands.filter((command) => command.isSubcommand),
+];
+
+/** The search and the filters of the list. */
+const CommandFilterBar = ({ filters, onChange }: { filters: CommandFilters; onChange: (filters: CommandFilters) => void }) => {
+  const { t } = useTranslation();
+  const set = <K extends keyof CommandFilters>(key: K, value: CommandFilters[K]) => onChange({ ...filters, [key]: value });
+  const filtered = filters.endpoint !== 'all' || filters.role !== 'all' || filters.kind !== 'all';
+  const labelClass = 'text-[13px] font-medium text-fg-soft';
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="flex min-w-56 flex-[2_1_16rem] flex-col gap-1.5">
+        <label className={labelClass} htmlFor="command-search">{t('commands.search')}</label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <Input id="command-search" className="pl-9" type="search" placeholder={t('commands.searchPlaceholder')} value={filters.search} onChange={(event) => set('search', event.target.value)} />
+        </div>
+      </div>
+      <div className="flex min-w-40 flex-[1_1_10rem] flex-col gap-1.5">
+        <label className={labelClass} htmlFor="command-filter-endpoint">{t('commands.filters.endpoint')}</label>
+        <Select
+          id="command-filter-endpoint"
+          value={filters.endpoint}
+          onValueChange={(value) => set('endpoint', value as CommandFilters['endpoint'])}
+          options={[
+            { value: 'all', label: t('commands.filters.any') },
+            { value: 'with', label: t('commands.filters.withEndpoint') },
+            { value: 'without', label: t('commands.filters.withoutEndpoint') },
+          ]}
+        />
+      </div>
+      <div className="flex min-w-40 flex-[1_1_10rem] flex-col gap-1.5">
+        <label className={labelClass} htmlFor="command-filter-role">{t('commands.filters.role')}</label>
+        <Select
+          id="command-filter-role"
+          value={filters.role}
+          onValueChange={(value) => set('role', value)}
+          options={[{ value: 'all', label: t('commands.filters.anyRole') }, ...COMMAND_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))]}
+        />
+      </div>
+      <div className="flex min-w-40 flex-[1_1_10rem] flex-col gap-1.5">
+        <label className={labelClass} htmlFor="command-filter-kind">{t('commands.filters.kind')}</label>
+        <Select
+          id="command-filter-kind"
+          value={filters.kind}
+          onValueChange={(value) => set('kind', value as CommandFilters['kind'])}
+          options={[
+            { value: 'all', label: t('commands.filters.any') },
+            { value: 'command', label: t('commands.filters.commands') },
+            { value: 'subcommand', label: t('commands.filters.subcommands') },
+          ]}
+        />
+      </div>
+      {filtered && (
+        <Button variant="ghost" onClick={() => onChange({ ...NO_FILTERS, search: filters.search })}>
+          <X aria-hidden />
+          {t('commands.filters.clear')}
+        </Button>
+      )}
+    </div>
+  );
 };
 
 /** A label and its value in the details of a command. */
@@ -172,9 +254,9 @@ const CommandRow = ({ channelId, command }: { channelId: number; command: Comman
 export const CommandsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(NO_FILTERS);
   const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
-  const shown = (commands.data ?? []).filter((command) => matches(command, search));
+  const shown = subcommandsLast((commands.data ?? []).filter((command) => matches(command, filters)));
   const newCommand = (
     <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/commands/new" params={{ channelId: String(channel.id) }}>
       <Plus aria-hidden />
@@ -190,14 +272,8 @@ export const CommandsPage = () => {
         actions={newCommand}
       />
       <Card aria-label={t('commands.title')}>
-        <div className="flex flex-col gap-1.5 sm:max-w-sm">
-          <label className="text-[13px] font-medium text-fg-soft" htmlFor="command-search">{t('commands.search')}</label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
-            <Input id="command-search" className="pl-9" type="search" placeholder={t('commands.searchPlaceholder')} value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-        </div>
-        {commands.isPending && <Loading />}
+        <CommandFilterBar filters={filters} onChange={setFilters} />
+        {commands.isPending && <TableSkeleton />}
         <ErrorMessage error={commands.error} />
         {commands.data?.length === 0 && (
           <EmptyState icon={<SquareTerminal />} title={t('commands.emptyTitle')} action={newCommand}>
