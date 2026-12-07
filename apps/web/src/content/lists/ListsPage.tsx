@@ -12,6 +12,7 @@ import { Field, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { GuideLink } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { expirationLabel, listListSchema } from './lists';
 
@@ -100,7 +101,7 @@ export const ListsPage = () => {
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
   return (
     <>
-      <PageHeader title={t('lists.title')} description={t('lists.description')} />
+      <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<GuideLink page="lists" />} />
       <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} />
         {lists.isPending && <TableSkeleton />}

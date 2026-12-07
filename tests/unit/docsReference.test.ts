@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
+import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
+import { BUILTIN_REQUEST_VARIABLES, RUNTIME_VARIABLES } from '@runge-bot/core/configuration/chatCommandVariables';
+import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
+import { DOCS_PAGE_IDS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
+import { DOCS_PAGES } from '../../apps/web/src/docs/pages';
+import { RECIPES } from '../../apps/web/src/docs/recipes';
+import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VARIABLES } from '../../apps/web/src/docs/reference';
+
+// The documentation keeps up with the bot: whatever the core adds must be documented.
+
+const LANGUAGES: DocsLanguage[] = ['es', 'en'];
+
+/** The template functions the engine knows (chatCommandExecutor's function pattern). */
+const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'command', 'withevent', 'silent', 'delay'];
+
+const headingIds = (language: DocsLanguage, page: DocsPageId): string[] => DOCS_PAGES[language][page].blocks
+  .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading')
+  .map(({ id }) => id);
+
+const blockTexts = (block: Block): string[] => {
+  switch (block.type) {
+  case 'heading': case 'paragraph': case 'note': return [block.text];
+  case 'list': return block.items;
+  case 'table': return [...block.head, ...block.rows.flat()];
+  default: return [];
+  }
+};
+
+const recipeTexts = (language: DocsLanguage): string[] => RECIPES.flatMap(({ content }) => [content[language].summary, ...content[language].notes]);
+
+describe('documentation reference', () => {
+  it('documents every runtime variable', () => {
+    for (const variable of Object.keys(RUNTIME_VARIABLES)) {
+      expect(VARIABLES.some(({ name }) => name === variable || name.startsWith(`${variable}.`)), variable).toBe(true);
+    }
+  });
+
+  it('documents every request variable', () => {
+    expect(REQUEST_VARIABLES.map(({ name }) => name)).toEqual(expect.arrayContaining(BUILTIN_REQUEST_VARIABLES.map(({ name }) => name)));
+    for (const { name, sensitive } of BUILTIN_REQUEST_VARIABLES) {
+      expect(Boolean(REQUEST_VARIABLES.find((entry) => entry.name === name)?.secret), name).toBe(sensitive);
+    }
+  });
+
+  it('documents every template function', () => {
+    const documented = FUNCTIONS.map(({ name }) => name);
+    // join is documented together with separator.
+    expect([...documented, 'join'].sort()).toEqual([...ENGINE_FUNCTIONS].sort());
+  });
+
+  it('documents every Twitch event with its EventSub type', () => {
+    expect(EVENTS.map(({ key }) => key).sort()).toEqual([...EVENTSUB_EVENT_KEYS].sort());
+    for (const { key, twitchType } of EVENTS) {
+      if (key === POWER_UP_CLAIM_EVENT_KEY) continue;
+      expect(TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchType], key).toBe(key);
+    }
+  });
+
+  it('documents every built-in command in its group', () => {
+    expect(INFO_BUILTINS.map(({ command }) => command).sort()).toEqual([...getInfoCommands()].sort());
+    expect(ADMIN_BUILTINS.map(({ command }) => command).sort()).toEqual([...getAdminCommands()].sort());
+  });
+
+  it('points every entry to a section of its page, in both languages', () => {
+    for (const entry of [...VARIABLES, ...REQUEST_VARIABLES, ...FUNCTIONS]) {
+      for (const language of LANGUAGES) {
+        expect(headingIds(language, entry.page), `${entry.name} → ${language}/${entry.page}#${entry.anchor}`).toContain(entry.anchor);
+      }
+    }
+  });
+});
+
+describe('documentation pages', () => {
+  it('have the same sections in both languages', () => {
+    for (const page of DOCS_PAGE_IDS) {
+      expect(headingIds('en', page), page).toEqual(headingIds('es', page));
+      const kinds = (language: DocsLanguage) => DOCS_PAGES[language][page].blocks.map(({ type }) => type);
+      expect(kinds('en'), page).toEqual(kinds('es'));
+    }
+  });
+
+  it('only link to pages, sections, and recipes that exist', () => {
+    const recipeIds = new Set(RECIPES.map(({ id }) => id));
+    for (const language of LANGUAGES) {
+      const texts = [...Object.values(DOCS_PAGES[language]).flatMap(({ blocks }) => blocks.flatMap(blockTexts)), ...recipeTexts(language)];
+      for (const [, path, anchor] of texts.join('\n').matchAll(/\]\(\/docs\/([a-z0-9/-]+)(?:#([a-z0-9-]+))?\)/g)) {
+        const [page, recipe] = path.split('/');
+        expect(DOCS_PAGE_IDS, `${language}: /docs/${path}`).toContain(page);
+        if (recipe) expect(page === 'recipes' && recipeIds.has(recipe), `${language}: /docs/${path}`).toBe(true);
+        if (anchor) expect(headingIds(language, page as DocsPageId), `${language}: /docs/${path}#${anchor}`).toContain(anchor);
+      }
+    }
+  });
+
+  it('give every recipe a unique id and existing topics', () => {
+    expect(new Set(RECIPES.map(({ id }) => id)).size).toBe(RECIPES.length);
+    for (const { id, topics } of RECIPES) {
+      for (const topic of topics) expect(DOCS_PAGE_IDS, id).toContain(topic);
+    }
+  });
+});

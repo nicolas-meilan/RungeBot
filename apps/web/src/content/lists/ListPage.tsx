@@ -13,6 +13,7 @@ import i18n from '../../i18n';
 import { Alert, ErrorMessage, Success } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { parseJsonObject } from '../commands/commandForm';
+import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { AvailabilityButton } from './ListsPage';
 import { cellText, expirationLabel, extraFields, listListSchema, TIMESTAMP_FIELD, type ListItem } from './lists';
@@ -28,6 +29,7 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
   const save = useChannelWrite(channelId, 'lists');
   const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
   const [action, setAction] = useState(list.expiration?.action ?? '');
+  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const expiration = minutes.trim() ? { minutes: Number(minutes), action } : null;
@@ -54,10 +56,11 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
         </Field>
         <Field
           label={t('list.expiration.action')}
+          labelAction={<TemplateHelp contexts={['expiration']} target={actionTarget} />}
           htmlFor={`${id}-action`}
           hint={t('list.expiration.actionHint')}
         >
-          <Textarea id={`${id}-action`} value={action} onChange={(event) => setAction(event.target.value)} />
+          <Textarea ref={attachAction} id={`${id}-action`} value={action} onChange={(event) => setAction(event.target.value)} />
         </Field>
         <ErrorMessage error={save.error} />
         <FormActions>
@@ -231,6 +234,7 @@ export const ListPage = () => {
         title={name}
         actions={list && (
           <>
+            <GuideLink page="lists" />
             <AvailabilityButton channelId={channel.id} list={list} />
             <ConfirmButton
               size="md"

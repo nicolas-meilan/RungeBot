@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
 
 describe('session', () => {
-  it('shows only the Twitch login without a session, coming back to the same page', async () => {
+  it('shows only the Twitch login (and the documentation) without a session, coming back to the same page', async () => {
     mockSession(null);
     window.history.replaceState(null, '', '/channels/1?tab=x');
     renderApp('/channels/1?tab=x');
     const login = await screen.findByRole('link', { name: 'Log in with Twitch' });
     expect(login.getAttribute('href')).toBe(`/auth/twitch/panel?returnTo=${encodeURIComponent('/channels/1?tab=x')}`);
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Log in with Twitch', 'Documentation']);
   });
 
   it('leaves the login when the tab comes back after logging in from another tab', async () => {

@@ -1,4 +1,5 @@
-import { Clock, ListChecks, SquareTerminal, Zap } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { BookOpen, Clock, ListChecks, SquareTerminal, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AuthCard, AuthLayout } from '../ui/AuthLayout';
 import { LOGO_URL } from '../ui/logo';
@@ -39,6 +40,9 @@ export const LoginPage = () => {
         {t('login.button')}
       </TwitchLoginLink>
       <p className="m-0 text-center text-xs text-fg-muted">{t('login.footnote')}</p>
+      <Link to="/docs" className="inline-flex items-center justify-center gap-2 text-sm text-accent no-underline hover:underline">
+        <BookOpen className="size-4" aria-hidden />{t('docs.open')}
+      </Link>
     </AuthCard>
   </AuthLayout>
   );

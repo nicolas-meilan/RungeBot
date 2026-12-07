@@ -1,0 +1,954 @@
+import type { Recipe } from './model';
+
+/*
+ * Complete, working setups. tests/integration/docs/recipes.test.ts creates each one in a channel and
+ * replays its conversation: every answer shown here is the one the bot gives.
+ */
+
+const TWITCH_HEADERS_USER = { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+const TWITCH_HEADERS_BOT = { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+
+export const RECIPES: Recipe[] = [
+  {
+    id: 'greeting',
+    topics: ['start', 'commands'],
+    content: {
+      es: {
+        title: 'Un saludo con dos nombres',
+        summary: 'El comando más simple: un texto con el nombre de quien lo usa.',
+        steps: [
+          { kind: 'command', aliases: ['hola', 'buenas'], response: '¡Hola, {USER.displayName}! Qué bueno verte por acá 💜', description: 'Saluda a quien lo escribe' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!hola', replies: ['¡Hola, Ana! Qué bueno verte por acá 💜'] },
+          { kind: 'chat', user: 'viewer2', message: '!buenas', replies: ['¡Hola, Beto! Qué bueno verte por acá 💜'] },
+        ],
+        notes: [
+          '`hola` y `buenas` son alias: dos nombres para el mismo comando.',
+          '`{USER.displayName}` es el nombre de quien escribió el comando, tal como se ve en el chat.',
+        ],
+      },
+      en: {
+        title: 'A greeting with two names',
+        summary: 'The simplest command: a text with the name of whoever uses it.',
+        steps: [
+          { kind: 'command', aliases: ['hello', 'hi'], response: 'Hi, {USER.displayName}! Great to see you here 💜', description: 'Greets whoever types it' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!hello', replies: ['Hi, Ana! Great to see you here 💜'] },
+          { kind: 'chat', user: 'viewer2', message: '!hi', replies: ['Hi, Beto! Great to see you here 💜'] },
+        ],
+        notes: [
+          '`hello` and `hi` are aliases: two names for the same command.',
+          '`{USER.displayName}` is the name of whoever typed the command, as the chat shows it.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'dice',
+    topics: ['commands', 'functions', 'defaults'],
+    content: {
+      es: {
+        title: 'Un dado con caras a elección',
+        summary: 'Un argumento, un número al azar y un valor por defecto para cuando no mandan nada.',
+        steps: [
+          { kind: 'command', aliases: ['dado'], response: '🎲 {USER.displayName} tiró un dado de {caras} caras y sacó {random=(1,{caras})}', description: 'Tira un dado' },
+          { kind: 'defaults', command: 'dado', field: '$arguments', key: 'VOID_ARGUMENTS', values: { caras: '6' } },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!dado', replies: [{ shown: '🎲 Ana tiró un dado de 6 caras y sacó 4', pattern: '^🎲 Ana tiró un dado de 6 caras y sacó [1-6]$' }] },
+          { kind: 'chat', user: 'viewer2', message: '!dado 20', replies: [{ shown: '🎲 Beto tiró un dado de 20 caras y sacó 17', pattern: '^🎲 Beto tiró un dado de 20 caras y sacó ([1-9]|1[0-9]|20)$' }] },
+        ],
+        notes: [
+          '`{caras}` está en minúsculas y no es una variable del bot, así que es un **argumento**: lo que se escribe después del comando.',
+          '`{random=(1,{caras})}` da un número entero entre 1 y las caras.',
+          'El valor por defecto `VOID_ARGUMENTS` dice qué usar cuando el comando llega sin argumentos: 6 caras.',
+        ],
+      },
+      en: {
+        title: 'A die with any number of sides',
+        summary: 'An argument, a random number, and a default value for when nothing is sent.',
+        steps: [
+          { kind: 'command', aliases: ['dice'], response: '🎲 {USER.displayName} rolled a {sides}-sided die and got {random=(1,{sides})}', description: 'Rolls a die' },
+          { kind: 'defaults', command: 'dice', field: '$arguments', key: 'VOID_ARGUMENTS', values: { sides: '6' } },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!dice', replies: [{ shown: '🎲 Ana rolled a 6-sided die and got 4', pattern: '^🎲 Ana rolled a 6-sided die and got [1-6]$' }] },
+          { kind: 'chat', user: 'viewer2', message: '!dice 20', replies: [{ shown: '🎲 Beto rolled a 20-sided die and got 17', pattern: '^🎲 Beto rolled a 20-sided die and got ([1-9]|1[0-9]|20)$' }] },
+        ],
+        notes: [
+          '`{sides}` is lowercase and is not a variable of the bot, so it is an **argument**: what is typed after the command.',
+          '`{random=(1,{sides})}` gives a whole number between 1 and the sides.',
+          'The `VOID_ARGUMENTS` default value says what to use when the command gets no arguments: 6 sides.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'shoutout',
+    topics: ['commands', 'functions'],
+    content: {
+      es: {
+        title: 'Shoutout para moderadores',
+        summary: 'Un comando solo para moderadores que recomienda otro canal.',
+        steps: [
+          { kind: 'command', aliases: ['so'], role: 'MOD', response: '📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜', description: 'Recomienda un canal' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Vayan a seguir a @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'El permiso `MOD` deja usarlo a moderadores y a quienes están por encima (el bot y vos).',
+          '`{username=(...)}` saca la `@` y pasa el nombre a minúsculas, así el link funciona aunque escriban `@Beto`.',
+          'Los mensajes fijos del bot, como el de permiso denegado, están en inglés.',
+        ],
+      },
+      en: {
+        title: 'Shoutout for moderators',
+        summary: 'A command only moderators can use that recommends another channel.',
+        steps: [
+          { kind: 'command', aliases: ['so'], role: 'MOD', response: '📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜', description: 'Recommends a channel' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Go follow @beto: twitch.tv/beto 💜'] },
+          { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
+        ],
+        notes: [
+          'The `MOD` permission lets moderators and everyone above them (the bot and you) use it.',
+          '`{username=(...)}` removes the `@` and lowercases the name, so the link works even if they type `@Beto`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'death-counter',
+    topics: ['lists', 'functions'],
+    content: {
+      es: {
+        title: 'Contador de muertes',
+        summary: 'Un número guardado en una lista que los moderadores suben y cualquiera puede ver.',
+        steps: [
+          { kind: 'list', name: 'contadores', items: [{ key: 'muertes', value: '0' }] },
+          {
+            kind: 'command',
+            aliases: ['muerte'],
+            role: 'MOD',
+            response: '{silent=({command=(!updatelistitem contadores / muertes / {"value":"{math=({LIST.contadores.find(muertes).value} + 1)}"})})}💀 Muertes: {LIST.contadores.find(muertes).value}',
+            description: 'Suma una muerte',
+          },
+          { kind: 'command', aliases: ['muertes'], response: '💀 {BROADCASTER} lleva {LIST.contadores.find(muertes).value} muertes', description: 'Muestra el contador' },
+          {
+            kind: 'command',
+            aliases: ['reiniciarmuertes'],
+            role: 'MOD',
+            response: '{silent=({command=(!updatelistitem contadores / muertes / {"value":"0"})})}Contador de muertes en 0 ✨',
+            description: 'Pone el contador en 0',
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!muerte', replies: ['💀 Muertes: 1'] },
+          { kind: 'chat', user: 'mod', message: '!muerte', replies: ['💀 Muertes: 2'] },
+          { kind: 'chat', user: 'viewer', message: '!muertes', replies: ['💀 streamer lleva 2 muertes'] },
+          { kind: 'chat', user: 'mod', message: '!reiniciarmuertes', replies: ['Contador de muertes en 0 ✨'] },
+        ],
+        notes: [
+          'La lista `contadores` guarda un elemento con clave `muertes`; su `value` es el número.',
+          '`{LIST.contadores.find(muertes).value}` lee ese número; `{math=(... + 1)}` le suma uno.',
+          '`!updatelistitem` cambia el elemento. Está dentro de `{silent=(...)}` porque responde `true`, y eso no tiene que aparecer en el chat.',
+          'Después de cambiar una lista, el resto de la respuesta ya ve el valor nuevo.',
+        ],
+      },
+      en: {
+        title: 'Death counter',
+        summary: 'A number kept in a list that moderators increase and anyone can see.',
+        steps: [
+          { kind: 'list', name: 'counters', items: [{ key: 'deaths', value: '0' }] },
+          {
+            kind: 'command',
+            aliases: ['death'],
+            role: 'MOD',
+            response: '{silent=({command=(!updatelistitem counters / deaths / {"value":"{math=({LIST.counters.find(deaths).value} + 1)}"})})}💀 Deaths: {LIST.counters.find(deaths).value}',
+            description: 'Adds a death',
+          },
+          { kind: 'command', aliases: ['deaths'], response: '💀 {BROADCASTER} has died {LIST.counters.find(deaths).value} times', description: 'Shows the counter' },
+          {
+            kind: 'command',
+            aliases: ['resetdeaths'],
+            role: 'MOD',
+            response: '{silent=({command=(!updatelistitem counters / deaths / {"value":"0"})})}Death counter back to 0 ✨',
+            description: 'Sets the counter to 0',
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!death', replies: ['💀 Deaths: 1'] },
+          { kind: 'chat', user: 'mod', message: '!death', replies: ['💀 Deaths: 2'] },
+          { kind: 'chat', user: 'viewer', message: '!deaths', replies: ['💀 streamer has died 2 times'] },
+          { kind: 'chat', user: 'mod', message: '!resetdeaths', replies: ['Death counter back to 0 ✨'] },
+        ],
+        notes: [
+          'The `counters` list keeps one item with the key `deaths`; its `value` is the number.',
+          '`{LIST.counters.find(deaths).value}` reads that number; `{math=(... + 1)}` adds one.',
+          '`!updatelistitem` changes the item. It is inside `{silent=(...)}` because it answers `true`, which should not show in the chat.',
+          'After a list changes, the rest of the response already sees the new value.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'viewer-queue',
+    topics: ['lists', 'subcommands', 'functions'],
+    content: {
+      es: {
+        title: 'Cola de espectadores',
+        summary: 'Para jugar con el chat: se anotan, ven la cola, y los moderadores llaman al siguiente o la cierran.',
+        steps: [
+          { kind: 'list', name: 'cola' },
+          {
+            kind: 'command',
+            aliases: ['sumarme'],
+            response: '{if=({command=(!addlistitem cola / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / ✅ {USER.displayName} se sumó a la cola / {USER.displayName}, ya estás en la cola o está cerrada)}',
+            description: 'Te anota en la cola',
+          },
+          {
+            kind: 'command',
+            aliases: ['salir'],
+            response: '{if=({command=(!removelistitem cola / {USER.username})} == true / {USER.displayName} salió de la cola / {USER.displayName}, no estabas en la cola)}',
+            description: 'Te saca de la cola',
+          },
+          { kind: 'command', aliases: ['cola'], response: '📋 Cola: {separator=({LIST.cola.value}, ", ")}', description: 'Muestra la cola' },
+          {
+            kind: 'command',
+            aliases: ['siguiente'],
+            role: 'MOD',
+            response: '🎮 Le toca a @{LIST.cola.key.0}{silent=({command=(!removelistitem cola / {LIST.cola.key.0})})}',
+            description: 'Llama al primero de la cola',
+          },
+          { kind: 'command', aliases: ['cerrarcola'], role: 'MOD', response: '{silent=({command=(!listoff cola)})}🔒 La cola está cerrada', description: 'Cierra la cola' },
+          { kind: 'command', aliases: ['abrircola'], role: 'MOD', response: '{silent=({command=(!liston cola)})}🔓 La cola está abierta: usá !sumarme', description: 'Abre la cola' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!sumarme', replies: ['✅ Ana se sumó a la cola'] },
+          { kind: 'chat', user: 'viewer2', message: '!sumarme', replies: ['✅ Beto se sumó a la cola'] },
+          { kind: 'chat', user: 'viewer', message: '!sumarme', replies: ['Ana, ya estás en la cola o está cerrada'] },
+          { kind: 'chat', user: 'subscriber', message: '!cola', replies: ['📋 Cola: Ana, Beto'] },
+          { kind: 'chat', user: 'mod', message: '!siguiente', replies: ['🎮 Le toca a @ana'] },
+          { kind: 'chat', user: 'mod', message: '!cerrarcola', replies: ['🔒 La cola está cerrada'] },
+          { kind: 'chat', user: 'subscriber', message: '!sumarme', replies: ['Carla, ya estás en la cola o está cerrada'] },
+          { kind: 'chat', user: 'viewer2', message: '!cola', replies: ['📋 Cola: Beto'] },
+        ],
+        notes: [
+          'Cada elemento de la cola usa el usuario como clave (`key`), así nadie se anota dos veces, y el nombre visible como `value`.',
+          'Los comandos de listas responden `true` o `false`: `{if=(... == true / ... / ...)}` elige el mensaje.',
+          'Un comando para todos puede usar `!addlistitem` porque los comandos integrados que se llaman desde un comando tienen el permiso de quien armó el comando, no de quien lo escribe.',
+          '`{LIST.cola.key.0}` es la clave del primer elemento (se cuenta desde 0).',
+          'Con la lista cerrada (`!listoff`) no se puede sumar nadie, pero se puede seguir sacando gente.',
+        ],
+      },
+      en: {
+        title: 'Viewer queue',
+        summary: 'To play with chat: viewers join, see the queue, and moderators call the next one or close it.',
+        steps: [
+          { kind: 'list', name: 'queue' },
+          {
+            kind: 'command',
+            aliases: ['join'],
+            response: '{if=({command=(!addlistitem queue / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / ✅ {USER.displayName} joined the queue / {USER.displayName}, you are already in the queue or it is closed)}',
+            description: 'Adds you to the queue',
+          },
+          {
+            kind: 'command',
+            aliases: ['leave'],
+            response: '{if=({command=(!removelistitem queue / {USER.username})} == true / {USER.displayName} left the queue / {USER.displayName}, you were not in the queue)}',
+            description: 'Takes you out of the queue',
+          },
+          { kind: 'command', aliases: ['queue'], response: '📋 Queue: {separator=({LIST.queue.value}, ", ")}', description: 'Shows the queue' },
+          {
+            kind: 'command',
+            aliases: ['next'],
+            role: 'MOD',
+            response: '🎮 Your turn, @{LIST.queue.key.0}{silent=({command=(!removelistitem queue / {LIST.queue.key.0})})}',
+            description: 'Calls the first one in the queue',
+          },
+          { kind: 'command', aliases: ['closequeue'], role: 'MOD', response: '{silent=({command=(!listoff queue)})}🔒 The queue is closed', description: 'Closes the queue' },
+          { kind: 'command', aliases: ['openqueue'], role: 'MOD', response: '{silent=({command=(!liston queue)})}🔓 The queue is open: type !join', description: 'Opens the queue' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!join', replies: ['✅ Ana joined the queue'] },
+          { kind: 'chat', user: 'viewer2', message: '!join', replies: ['✅ Beto joined the queue'] },
+          { kind: 'chat', user: 'viewer', message: '!join', replies: ['Ana, you are already in the queue or it is closed'] },
+          { kind: 'chat', user: 'subscriber', message: '!queue', replies: ['📋 Queue: Ana, Beto'] },
+          { kind: 'chat', user: 'mod', message: '!next', replies: ['🎮 Your turn, @ana'] },
+          { kind: 'chat', user: 'mod', message: '!closequeue', replies: ['🔒 The queue is closed'] },
+          { kind: 'chat', user: 'subscriber', message: '!join', replies: ['Carla, you are already in the queue or it is closed'] },
+          { kind: 'chat', user: 'viewer2', message: '!queue', replies: ['📋 Queue: Beto'] },
+        ],
+        notes: [
+          'Each item of the queue uses the username as its `key`, so nobody joins twice, and the display name as its `value`.',
+          'List commands answer `true` or `false`: `{if=(... == true / ... / ...)}` picks the message.',
+          'A command for everyone can use `!addlistitem` because built-in commands called from a command have the permission of whoever set the command up, not of whoever types it.',
+          '`{LIST.queue.key.0}` is the key of the first item (counting from 0).',
+          'While the list is closed (`!listoff`) nobody can join, but people can still be taken out.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'tournament',
+    topics: ['lists', 'functions'],
+    content: {
+      es: {
+        title: 'Ranking de un torneo',
+        summary: 'Puntos por jugador en una lista, un comando para sumar y un top ordenado.',
+        steps: [
+          {
+            kind: 'list',
+            name: 'torneo',
+            items: [
+              { key: 'ana', value: 'Ana', puntos: 3 },
+              { key: 'beto', value: 'Beto', puntos: 5 },
+              { key: 'carla', value: 'Carla', puntos: 1 },
+            ],
+          },
+          { kind: 'command', aliases: ['top'], response: '🏆 {sortlist=({LIST.torneo.value}, {LIST.torneo.puntos}, " | ", desc, number, numbered)}', description: 'Muestra el ranking' },
+          { kind: 'command', aliases: ['punto'], role: 'MOD', response: '{if=({LIST.torneo.find({username=({jugador})}).key} == "" / {jugador} no está en el torneo / {command=(!sumarpunto {username=({jugador})})})}', description: 'Suma un punto a un jugador' },
+          {
+            kind: 'command',
+            aliases: ['sumarpunto'],
+            subcommand: true,
+            response: '{silent=({command=(!updatelistitem torneo / {clave} / {"puntos":{command=(!puntajemas1 {clave})}})})}✅ +1 para {LIST.torneo.find({clave}).value}: ahora tiene {LIST.torneo.find({clave}).puntos}',
+            description: 'Suma un punto al jugador con esa clave',
+          },
+          { kind: 'command', aliases: ['puntajemas1'], subcommand: true, response: '{math=({LIST.torneo.find({clave}).puntos} + 1)}', description: 'El puntaje del jugador más uno' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!top', replies: ['🏆 1. Beto | 2. Ana | 3. Carla'] },
+          { kind: 'chat', user: 'mod', message: '!punto @Carla', replies: ['✅ +1 para Carla: ahora tiene 2'] },
+          { kind: 'chat', user: 'mod', message: '!punto @Carla', replies: ['✅ +1 para Carla: ahora tiene 3'] },
+          { kind: 'chat', user: 'mod', message: '!punto @Carla', replies: ['✅ +1 para Carla: ahora tiene 4'] },
+          { kind: 'chat', user: 'viewer', message: '!top', replies: ['🏆 1. Beto | 2. Carla | 3. Ana'] },
+          { kind: 'chat', user: 'mod', message: '!punto pepe', replies: ['pepe no está en el torneo'] },
+        ],
+        notes: [
+          'Además de `key` y `value`, cada jugador tiene un campo propio: `puntos`. Los elementos se cargan desde la página de la lista en el panel.',
+          '`{LIST.torneo.value}` son todos los nombres y `{LIST.torneo.puntos}` todos los puntos, en el mismo orden; `sortlist` ordena los nombres por los puntos, de mayor a menor (`desc`), como números (`number`) y numerados (`numbered`).',
+          '`!punto` revisa que el jugador exista (`find` de una clave que no está da un texto vacío) y le pasa el nombre normalizado (`@Carla` → `carla`) al subcomando `!sumarpunto`, que usa otro, `!puntajemas1`, para calcular el puntaje nuevo. Separarlo no es solo prolijidad: cada comando tiene un límite de anidamiento y de operaciones, y cada subcomando empieza su propia cuenta.',
+        ],
+      },
+      en: {
+        title: 'Tournament ranking',
+        summary: 'Points per player in a list, a command to add points, and a sorted top.',
+        steps: [
+          {
+            kind: 'list',
+            name: 'tournament',
+            items: [
+              { key: 'ana', value: 'Ana', points: 3 },
+              { key: 'beto', value: 'Beto', points: 5 },
+              { key: 'carla', value: 'Carla', points: 1 },
+            ],
+          },
+          { kind: 'command', aliases: ['top'], response: '🏆 {sortlist=({LIST.tournament.value}, {LIST.tournament.points}, " | ", desc, number, numbered)}', description: 'Shows the ranking' },
+          { kind: 'command', aliases: ['point'], role: 'MOD', response: '{if=({LIST.tournament.find({username=({player})}).key} == "" / {player} is not in the tournament / {command=(!addpoint {username=({player})})})}', description: 'Gives a player one point' },
+          {
+            kind: 'command',
+            aliases: ['addpoint'],
+            subcommand: true,
+            response: '{silent=({command=(!updatelistitem tournament / {key} / {"points":{command=(!scoreplus1 {key})}})})}✅ +1 for {LIST.tournament.find({key}).value}: now at {LIST.tournament.find({key}).points}',
+            description: 'Gives one point to the player with that key',
+          },
+          { kind: 'command', aliases: ['scoreplus1'], subcommand: true, response: '{math=({LIST.tournament.find({key}).points} + 1)}', description: 'The score of the player plus one' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!top', replies: ['🏆 1. Beto | 2. Ana | 3. Carla'] },
+          { kind: 'chat', user: 'mod', message: '!point @Carla', replies: ['✅ +1 for Carla: now at 2'] },
+          { kind: 'chat', user: 'mod', message: '!point @Carla', replies: ['✅ +1 for Carla: now at 3'] },
+          { kind: 'chat', user: 'mod', message: '!point @Carla', replies: ['✅ +1 for Carla: now at 4'] },
+          { kind: 'chat', user: 'viewer', message: '!top', replies: ['🏆 1. Beto | 2. Carla | 3. Ana'] },
+          { kind: 'chat', user: 'mod', message: '!point pepe', replies: ['pepe is not in the tournament'] },
+        ],
+        notes: [
+          'Besides `key` and `value`, each player has a field of its own: `points`. Items are added from the list\'s page in the panel.',
+          '`{LIST.tournament.value}` holds every name and `{LIST.tournament.points}` every score, in the same order; `sortlist` sorts the names by the points, highest first (`desc`), as numbers (`number`), and numbered (`numbered`).',
+          '`!point` checks that the player exists (`find` of a key that is not there gives an empty text) and passes the normalized name (`@Carla` → `carla`) to the `!addpoint` subcommand, which uses another one, `!scoreplus1`, to work out the new score. Splitting it is not only tidier: each command has a limit of nesting and operations, and each subcommand starts its own count.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'thanks',
+    topics: ['events', 'functions'],
+    content: {
+      es: {
+        title: 'Agradecer follows, subs, regalos, bits y raids',
+        summary: 'Un mensaje automático para cada evento de Twitch, con los datos que manda Twitch.',
+        steps: [
+          { kind: 'event', key: 'onfollow', action: '¡Gracias por el follow, {DATA.user_name}! 💜' },
+          { kind: 'event', key: 'onsub', action: '🎉 ¡{DATA.user_name} se suscribió con tier {math=({DATA.tier} / 1000)}! Bienvenido a la familia' },
+          { kind: 'event', key: 'ongift', action: '🎁 {if=({DATA.is_anonymous} == true / Alguien anónimo / {DATA.user_name})} regaló {DATA.total} subs. ¡Gracias!' },
+          { kind: 'event', key: 'onbits', action: '💎 {DATA.user_name} tiró {DATA.bits} bits: {MESSAGE}' },
+          { kind: 'event', key: 'onraid', action: '🚀 ¡Raid de {DATA.from_broadcaster_user_name} con {DATA.viewers} personas! Vayan a seguirlo: twitch.tv/{DATA.from_broadcaster_user_login}' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: ['¡Gracias por el follow, Ana! 💜'] },
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '2000', is_gift: false }, replies: ['🎉 ¡Beto se suscribió con tier 2! Bienvenido a la familia'] },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: ['🎁 Carla regaló 5 subs. ¡Gracias!'] },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: null, user_login: null, user_name: null, total: 1, tier: '1000', is_anonymous: true }, replies: ['🎁 Alguien anónimo regaló 1 subs. ¡Gracias!'] },
+          { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 ¡vamos!', is_anonymous: false }, replies: ['💎 Ana tiró 100 bits: Cheer100 ¡vamos!'] },
+          { kind: 'event', type: 'channel.raid', data: { from_broadcaster_user_id: '444', from_broadcaster_user_login: 'dani', from_broadcaster_user_name: 'Dani', viewers: 42 }, replies: ['🚀 ¡Raid de Dani con 42 personas! Vayan a seguirlo: twitch.tv/dani'] },
+        ],
+        notes: [
+          'Cada evento tiene sus datos en `{DATA...}`, con los nombres de campos de Twitch: la página [Eventos](/docs/events) lista los de cada uno.',
+          'El tier llega como `1000`, `2000` o `3000`: `{math=({DATA.tier} / 1000)}` lo convierte en 1, 2 o 3.',
+          'En los regalos anónimos `user_name` viene vacío: el `if` muestra otro texto.',
+        ],
+      },
+      en: {
+        title: 'Thank follows, subs, gifts, bits, and raids',
+        summary: 'An automatic message for each Twitch event, with the data Twitch sends.',
+        steps: [
+          { kind: 'event', key: 'onfollow', action: 'Thanks for the follow, {DATA.user_name}! 💜' },
+          { kind: 'event', key: 'onsub', action: '🎉 {DATA.user_name} subscribed at tier {math=({DATA.tier} / 1000)}! Welcome to the family' },
+          { kind: 'event', key: 'ongift', action: '🎁 {if=({DATA.is_anonymous} == true / Someone anonymous / {DATA.user_name})} gifted {DATA.total} subs. Thank you!' },
+          { kind: 'event', key: 'onbits', action: '💎 {DATA.user_name} cheered {DATA.bits} bits: {MESSAGE}' },
+          { kind: 'event', key: 'onraid', action: '🚀 Raid from {DATA.from_broadcaster_user_name} with {DATA.viewers} people! Go follow them: twitch.tv/{DATA.from_broadcaster_user_login}' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: ['Thanks for the follow, Ana! 💜'] },
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '2000', is_gift: false }, replies: ['🎉 Beto subscribed at tier 2! Welcome to the family'] },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: ['🎁 Carla gifted 5 subs. Thank you!'] },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: null, user_login: null, user_name: null, total: 1, tier: '1000', is_anonymous: true }, replies: ['🎁 Someone anonymous gifted 1 subs. Thank you!'] },
+          { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 let\'s go!', is_anonymous: false }, replies: ['💎 Ana cheered 100 bits: Cheer100 let\'s go!'] },
+          { kind: 'event', type: 'channel.raid', data: { from_broadcaster_user_id: '444', from_broadcaster_user_login: 'dani', from_broadcaster_user_name: 'Dani', viewers: 42 }, replies: ['🚀 Raid from Dani with 42 people! Go follow them: twitch.tv/dani'] },
+        ],
+        notes: [
+          'Each event has its data in `{DATA...}`, with Twitch\'s field names: the [Events](/docs/events) page lists those of each one.',
+          'The tier arrives as `1000`, `2000`, or `3000`: `{math=({DATA.tier} / 1000)}` turns it into 1, 2, or 3.',
+          'In anonymous gifts `user_name` is empty: the `if` shows another text.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'rewards',
+    topics: ['events'],
+    content: {
+      es: {
+        title: 'Recompensas de puntos de canal',
+        summary: 'Una acción para una recompensa concreta, otra que usa el texto que escribe quien canjea, y una para el resto.',
+        steps: [
+          { kind: 'event', key: 'Hidratate', reward: true, action: '💧 {USER.displayName} canjeó "{DATA.reward.title}": ¡todo el chat a tomar agua!' },
+          { kind: 'event', key: 'Pregunta al streamer', reward: true, action: '❓ Pregunta de {USER.displayName}: {MESSAGE}' },
+          { kind: 'event', key: 'onpowerup', action: '✨ {USER.displayName} canjeó {DATA.reward.title} por {DATA.reward.cost} puntos' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r1', title: 'Hidratate', cost: 100 } }, replies: ['💧 Ana canjeó "Hidratate": ¡todo el chat a tomar agua!'] },
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: '¿Qué juego sigue?', reward: { id: 'r2', title: 'Pregunta al streamer', cost: 500 } }, replies: ['❓ Pregunta de Beto: ¿Qué juego sigue?'] },
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', user_input: '', reward: { id: 'r3', title: 'Elegir emote', cost: 300 } }, replies: ['✨ Carla canjeó Elegir emote por 300 puntos'] },
+        ],
+        notes: [
+          'La clave de una recompensa es su título exacto en Twitch (no importan mayúsculas). En el panel: Eventos → Nueva recompensa.',
+          '`{MESSAGE}` es el texto que escribió quien canjeó, si la recompensa lo pide.',
+          '`onpowerup` corre para las recompensas que no tienen una acción propia, como "Elegir emote".',
+        ],
+      },
+      en: {
+        title: 'Channel point rewards',
+        summary: 'An action for one reward, another one that uses the text the viewer types, and one for the rest.',
+        steps: [
+          { kind: 'event', key: 'Hydrate', reward: true, action: '💧 {USER.displayName} redeemed "{DATA.reward.title}": everyone, drink some water!' },
+          { kind: 'event', key: 'Ask the streamer', reward: true, action: '❓ Question from {USER.displayName}: {MESSAGE}' },
+          { kind: 'event', key: 'onpowerup', action: '✨ {USER.displayName} redeemed {DATA.reward.title} for {DATA.reward.cost} points' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r1', title: 'Hydrate', cost: 100 } }, replies: ['💧 Ana redeemed "Hydrate": everyone, drink some water!'] },
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: 'What game is next?', reward: { id: 'r2', title: 'Ask the streamer', cost: 500 } }, replies: ['❓ Question from Beto: What game is next?'] },
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', user_input: '', reward: { id: 'r3', title: 'Pick an emote', cost: 300 } }, replies: ['✨ Carla redeemed Pick an emote for 300 points'] },
+        ],
+        notes: [
+          'A reward\'s key is its exact title on Twitch (letter case does not matter). In the panel: Events → New reward.',
+          '`{MESSAGE}` is the text the viewer typed, when the reward asks for one.',
+          '`onpowerup` runs for the rewards without an action of their own, such as "Pick an emote".',
+        ],
+      },
+    },
+  },
+  {
+    id: 'rotating-tips',
+    topics: ['timers', 'lists', 'subcommands'],
+    online: true,
+    content: {
+      es: {
+        title: 'Mensajes que rotan cada 20 minutos',
+        summary: 'Un timer que, mientras estás en vivo, dice uno de varios mensajes guardados en una lista.',
+        steps: [
+          {
+            kind: 'list',
+            name: 'tips',
+            items: [
+              { key: '1', value: '📸 Seguime en Instagram: @streamer' },
+              { key: '2', value: '💜 ¿Te gusta el stream? Tirá un follow' },
+              { key: '3', value: '🤖 Escribí !commands para ver todo lo que podés usar' },
+            ],
+          },
+          { kind: 'command', aliases: ['tip'], subcommand: true, response: '{LIST.tips.find({random=(1,3)}).value}', description: 'Un mensaje al azar de la lista tips' },
+          { kind: 'timer', name: 'tips', minutes: 20, action: '{command=(!tip)}' },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'tips', replies: [{ shown: '💜 ¿Te gusta el stream? Tirá un follow', pattern: '^(📸 Seguime en Instagram: @streamer|💜 ¿Te gusta el stream\\? Tirá un follow|🤖 Escribí !commands para ver todo lo que podés usar)$' }] },
+        ],
+        notes: [
+          'Los timers corren solo mientras el stream está en vivo.',
+          '`!tip` es un **subcomando**: nadie lo puede escribir en el chat, pero el timer lo llama con `{command=(!tip)}`.',
+          'Las claves de la lista son `1`, `2` y `3`, así `{random=(1,3)}` elige una. Para sumar un mensaje, agregá el elemento `4` y cambiá el `3` por `4`.',
+        ],
+      },
+      en: {
+        title: 'Messages that rotate every 20 minutes',
+        summary: 'A timer that, while you are live, says one of several messages kept in a list.',
+        steps: [
+          {
+            kind: 'list',
+            name: 'tips',
+            items: [
+              { key: '1', value: '📸 Follow me on Instagram: @streamer' },
+              { key: '2', value: '💜 Enjoying the stream? Hit follow' },
+              { key: '3', value: '🤖 Type !commands to see everything you can use' },
+            ],
+          },
+          { kind: 'command', aliases: ['tip'], subcommand: true, response: '{LIST.tips.find({random=(1,3)}).value}', description: 'A random message of the tips list' },
+          { kind: 'timer', name: 'tips', minutes: 20, action: '{command=(!tip)}' },
+        ],
+        conversation: [
+          { kind: 'timer', name: 'tips', replies: [{ shown: '💜 Enjoying the stream? Hit follow', pattern: '^(📸 Follow me on Instagram: @streamer|💜 Enjoying the stream\\? Hit follow|🤖 Type !commands to see everything you can use)$' }] },
+        ],
+        notes: [
+          'Timers run only while the stream is live.',
+          '`!tip` is a **subcommand**: nobody can type it in the chat, but the timer calls it with `{command=(!tip)}`.',
+          'The list keys are `1`, `2`, and `3`, so `{random=(1,3)}` picks one. To add a message, add item `4` and change the `3` to `4`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'countdown',
+    topics: ['functions'],
+    content: {
+      es: {
+        title: 'Cuenta regresiva',
+        summary: 'Un comando que manda mensajes unos segundos después.',
+        steps: [
+          { kind: 'command', aliases: ['cuenta'], role: 'MOD', response: '⏳ Arrancamos en 10 segundos...{delay=(5 / 5...)}{delay=(10 / ¡Ya! 🚀)}', description: 'Cuenta regresiva de 10 segundos' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!cuenta', replies: ['⏳ Arrancamos en 10 segundos...'] },
+          { kind: 'wait', seconds: 5, replies: ['5...'] },
+          { kind: 'wait', seconds: 5, replies: ['¡Ya! 🚀'] },
+        ],
+        notes: [
+          '`{delay=(segundos / texto)}` manda el texto como un mensaje aparte, de 1 a 300 segundos después. En su lugar no muestra nada.',
+          'Un comando puede programar hasta 3 mensajes así.',
+        ],
+      },
+      en: {
+        title: 'Countdown',
+        summary: 'A command that sends messages a few seconds later.',
+        steps: [
+          { kind: 'command', aliases: ['countdown'], role: 'MOD', response: '⏳ Starting in 10 seconds...{delay=(5 / 5...)}{delay=(10 / Go! 🚀)}', description: '10-second countdown' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!countdown', replies: ['⏳ Starting in 10 seconds...'] },
+          { kind: 'wait', seconds: 5, replies: ['5...'] },
+          { kind: 'wait', seconds: 5, replies: ['Go! 🚀'] },
+        ],
+        notes: [
+          '`{delay=(seconds / text)}` sends the text as a separate message, 1 to 300 seconds later. In its place it shows nothing.',
+          'A command can schedule up to 3 messages this way.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'joke-api',
+    topics: ['requests'],
+    api: [
+      { method: 'GET', url: 'https://icanhazdadjoke.com/', status: 200, json: { id: 'R7UfaahVfFd', joke: 'My dog used to chase people on a bike a lot. It got so bad I had to take his bike away.', status: 200 } },
+    ],
+    content: {
+      es: {
+        title: 'Un chiste de una API pública',
+        summary: 'Un comando que pide datos a una API y responde con un campo de la respuesta.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['chiste'],
+            response: '😂 {ENDPOINT_RESPONSE.joke}',
+            description: 'Un chiste (en inglés)',
+            request: { method: 'GET', url: 'https://icanhazdadjoke.com/', headers: { Accept: 'application/json' }, error: 'No pude traer un chiste ahora (error {ENDPOINT_ERROR.status})' },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!chiste', replies: ['😂 My dog used to chase people on a bike a lot. It got so bad I had to take his bike away.'] },
+        ],
+        notes: [
+          'Primero corre el request: `GET https://icanhazdadjoke.com/` con el header `Accept: application/json`, que le pide la respuesta en JSON.',
+          'La API responde `{"id": "...", "joke": "...", "status": 200}`; la respuesta del comando lee `{ENDPOINT_RESPONSE.joke}`.',
+          'Si la API falla, el bot dice el mensaje de error, con el código HTTP en `{ENDPOINT_ERROR.status}`.',
+        ],
+      },
+      en: {
+        title: 'A joke from a public API',
+        summary: 'A command that asks an API for data and answers with a field of its response.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['joke'],
+            response: '😂 {ENDPOINT_RESPONSE.joke}',
+            description: 'A dad joke',
+            request: { method: 'GET', url: 'https://icanhazdadjoke.com/', headers: { Accept: 'application/json' }, error: 'Could not get a joke right now (error {ENDPOINT_ERROR.status})' },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!joke', replies: ['😂 My dog used to chase people on a bike a lot. It got so bad I had to take his bike away.'] },
+        ],
+        notes: [
+          'The request runs first: `GET https://icanhazdadjoke.com/` with the header `Accept: application/json`, which asks for a JSON answer.',
+          'The API answers `{"id": "...", "joke": "...", "status": 200}`; the command\'s response reads `{ENDPOINT_RESPONSE.joke}`.',
+          'If the API fails, the bot says the error message, with the HTTP status in `{ENDPOINT_ERROR.status}`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'quote-api-key',
+    topics: ['requests', 'variables'],
+    api: [
+      { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', category: 'inspirational' }] },
+    ],
+    content: {
+      es: {
+        title: 'Una API con clave propia',
+        summary: 'Guardar la clave de una API como variable del canal y usarla en un header.',
+        steps: [
+          { kind: 'variable', name: 'API_NINJAS_KEY', value: 'tu-clave-de-api-ninjas' },
+          {
+            kind: 'command',
+            aliases: ['frase'],
+            response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
+            description: 'Una frase célebre (en inglés)',
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'No pude traer una frase (error {ENDPOINT_ERROR.status})' },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!frase', replies: ['💬 "The best way out is always through." — Robert Frost'] },
+        ],
+        notes: [
+          'La clave se guarda en **Variables** del panel (solo el broadcaster), cifrada; después no se vuelve a mostrar.',
+          'Cualquier `{NOMBRE}` en mayúsculas que no sea del bot es una variable tuya. Por seguridad solo puede ir en los **headers**, nunca en la URL, el body ni la respuesta.',
+          'La API responde una lista: `{ENDPOINT_RESPONSE.0.quote}` es el campo `quote` del primer elemento.',
+        ],
+      },
+      en: {
+        title: 'An API with your own key',
+        summary: 'Keep an API key as a variable of the channel and use it in a header.',
+        steps: [
+          { kind: 'variable', name: 'API_NINJAS_KEY', value: 'your-api-ninjas-key' },
+          {
+            kind: 'command',
+            aliases: ['quote'],
+            response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
+            description: 'A famous quote',
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'Could not get a quote (error {ENDPOINT_ERROR.status})' },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!quote', replies: ['💬 "The best way out is always through." — Robert Frost'] },
+        ],
+        notes: [
+          'The key goes in the panel\'s **Variables** (broadcaster only), encrypted; it is never shown again.',
+          'Any uppercase `{NAME}` that is not the bot\'s is a variable of yours. For safety it can only go in the **headers**, never in the URL, the body, or the response.',
+          'The API answers a list: `{ENDPOINT_RESPONSE.0.quote}` is the `quote` field of the first item.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'stream-info',
+    topics: ['requests', 'subcommands'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/games', status: 200, json: { data: [{ id: '516575', name: 'VALORANT', box_art_url: '' }] } },
+      { method: 'PATCH', url: 'https://api.twitch.tv/helix/channels', status: 204 },
+    ],
+    content: {
+      es: {
+        title: 'Cambiar el título y la categoría desde el chat',
+        summary: 'Dos comandos para moderadores que usan la API de Twitch con tu cuenta, uno de ellos con un subcomando en el body.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['titulo'],
+            role: 'MOD',
+            response: '✏️ Título nuevo: {titulo}',
+            description: 'Cambia el título del stream',
+            request: {
+              method: 'PATCH',
+              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_USER,
+              body: { title: '{titulo}' },
+              error: 'No pude cambiar el título (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          {
+            kind: 'command',
+            aliases: ['idjuego'],
+            subcommand: true,
+            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'El ID de Twitch de una categoría',
+            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: TWITCH_HEADERS_BOT, error: 'No encontré la categoría {juego}' },
+          },
+          {
+            kind: 'command',
+            aliases: ['juego'],
+            role: 'MOD',
+            response: '🎮 Categoría nueva: {juego}',
+            description: 'Cambia la categoría del stream',
+            request: {
+              method: 'PATCH',
+              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_USER,
+              body: { game_id: '{command=(!idjuego {juego})}' },
+              error: 'No pude cambiar la categoría (error {ENDPOINT_ERROR.status})',
+            },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!titulo Rankeds con el chat', replies: ['✏️ Título nuevo: Rankeds con el chat'] },
+          { kind: 'chat', user: 'mod', message: '!juego VALORANT', replies: ['🎮 Categoría nueva: VALORANT'] },
+        ],
+        notes: [
+          'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. Un header `Authorization` con un token de Twitch recibe solo el prefijo `Bearer`.',
+          'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`.',
+          'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitás, cambiá el separador del comando.',
+        ],
+      },
+      en: {
+        title: 'Change the title and category from the chat',
+        summary: 'Two moderator commands that use the Twitch API with your account, one of them with a subcommand in its body.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['title'],
+            role: 'MOD',
+            response: '✏️ New title: {title}',
+            description: 'Changes the stream title',
+            request: {
+              method: 'PATCH',
+              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_USER,
+              body: { title: '{title}' },
+              error: 'Could not change the title (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          {
+            kind: 'command',
+            aliases: ['gameid'],
+            subcommand: true,
+            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'The Twitch ID of a category',
+            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: TWITCH_HEADERS_BOT, error: 'Could not find the category {game}' },
+          },
+          {
+            kind: 'command',
+            aliases: ['game'],
+            role: 'MOD',
+            response: '🎮 New category: {game}',
+            description: 'Changes the stream category',
+            request: {
+              method: 'PATCH',
+              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_USER,
+              body: { game_id: '{command=(!gameid {game})}' },
+              error: 'Could not change the category (error {ENDPOINT_ERROR.status})',
+            },
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'mod', message: '!title Ranked with chat', replies: ['✏️ New title: Ranked with chat'] },
+          { kind: 'chat', user: 'mod', message: '!game VALORANT', replies: ['🎮 New category: VALORANT'] },
+        ],
+        notes: [
+          'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. An `Authorization` header with a Twitch token gets the `Bearer` prefix by itself.',
+          'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`.',
+          'The title is a single argument: it cannot contain `/`, because `/` separates arguments. If you need it, change the command\'s separator.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'clip',
+    topics: ['requests', 'subcommands', 'functions'],
+    online: true,
+    api: [
+      { method: 'POST', url: 'https://api.twitch.tv/helix/clips', status: 202, json: { data: [{ id: 'AwkwardHelplessSalamanderSwiftRage', edit_url: 'https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage/edit' }] } },
+    ],
+    content: {
+      es: {
+        title: 'Clip desde el chat',
+        summary: 'Crea un clip con la cuenta del bot, solo si el stream está en vivo.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['crearclip'],
+            subcommand: true,
+            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'Crea el clip',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_BOT,
+              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+        ],
+        notes: [
+          'El bot tiene el permiso `clips:edit`, así que el request usa su token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
+          '`!clip` revisa `{STREAM_IS_ONLINE}` antes de llamar al subcomando que hace el request.',
+          'El permiso `SUBSCRIPTOR` lo deja para suscriptores (y quienes están por encima), para que no se llene de clips.',
+        ],
+      },
+      en: {
+        title: 'Clip from the chat',
+        summary: 'Creates a clip with the bot\'s account, only while the stream is live.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['makeclip'],
+            subcommand: true,
+            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'Creates the clip',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_BOT,
+              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+        ],
+        notes: [
+          'The bot has the `clips:edit` permission, so the request uses its token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
+          '`!clip` checks `{STREAM_IS_ONLINE}` before calling the subcommand that makes the request.',
+          'The `SUBSCRIPTOR` permission keeps it for subscribers (and everyone above them), so it does not fill up with clips.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'temporary-vip',
+    topics: ['lists', 'events', 'requests', 'subcommands'],
+    api: [
+      { method: 'POST', url: 'https://api.twitch.tv/helix/channels/vips', status: 204 },
+      { method: 'DELETE', url: 'https://api.twitch.tv/helix/channels/vips', status: 204 },
+    ],
+    content: {
+      es: {
+        title: 'VIP por una semana',
+        summary: 'Una recompensa que da VIP, una lista que lo recuerda y lo saca solo a los 7 días.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['darvip'],
+            subcommand: true,
+            response: '{silent=({command=(!addlistitem vips / {"key":"{userid}","value":"{usuario}"})})}👑 {usuario} es VIP por 7 días',
+            description: 'Da VIP y anota a la persona en la lista vips',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}',
+              headers: TWITCH_HEADERS_USER,
+              error: 'No pude darle VIP a {usuario} (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          {
+            kind: 'command',
+            aliases: ['quitarvip'],
+            subcommand: true,
+            response: '{usuario} ya no es VIP. ¡Gracias por acompañar! 💜',
+            description: 'Saca el VIP',
+            request: {
+              method: 'DELETE',
+              url: 'https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}',
+              headers: TWITCH_HEADERS_USER,
+              error: '{if=({ENDPOINT_ERROR.status} == 422 / true / false)}',
+            },
+          },
+          { kind: 'list', name: 'vips', expiration: { minutes: 10080, action: '{command=(!quitarvip userid={ITEM.key} / usuario={ITEM.value})}' } },
+          { kind: 'event', key: 'VIP por una semana', reward: true, action: '{command=(!darvip userid={DATA.user_id} / usuario={DATA.user_name})}' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r4', title: 'VIP por una semana', cost: 50000 } }, replies: ['👑 Ana es VIP por 7 días'] },
+          { kind: 'expire', list: 'vips', replies: ['Ana ya no es VIP. ¡Gracias por acompañar! 💜'] },
+        ],
+        notes: [
+          'La recompensa llama a `!darvip` con el ID y el nombre de quien canjeó (`{DATA.user_id}`, `{DATA.user_name}`), pasados por nombre: `userid=... / usuario=...`.',
+          '`!darvip` usa [Add Channel VIP](https://dev.twitch.tv/docs/api/reference/#add-channel-vip) con tu token (permiso `channel:manage:vips`) y anota a la persona en la lista `vips`.',
+          'La lista `vips` vence a los 7 días (10080 minutos): para cada elemento vencido corre `!quitarvip`, con el elemento en `{ITEM.key}` y `{ITEM.value}`.',
+          'Si Twitch responde 422 (la persona ya no es VIP), la acción responde `true`: el elemento se borra sin mensaje. Si responde `false` o falla, el elemento queda y se reintenta en la próxima revisión. El bot revisa una vez por día, así que puede tardar hasta un día más.',
+        ],
+      },
+      en: {
+        title: 'VIP for a week',
+        summary: 'A reward that gives VIP, and a list that remembers it and removes it by itself after 7 days.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['givevip'],
+            subcommand: true,
+            response: '{silent=({command=(!addlistitem vips / {"key":"{userid}","value":"{user}"})})}👑 {user} is VIP for 7 days',
+            description: 'Gives VIP and adds the person to the vips list',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}',
+              headers: TWITCH_HEADERS_USER,
+              error: 'Could not give VIP to {user} (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          {
+            kind: 'command',
+            aliases: ['removevip'],
+            subcommand: true,
+            response: '{user} is no longer VIP. Thanks for being here! 💜',
+            description: 'Removes the VIP',
+            request: {
+              method: 'DELETE',
+              url: 'https://api.twitch.tv/helix/channels/vips?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={userid}',
+              headers: TWITCH_HEADERS_USER,
+              error: '{if=({ENDPOINT_ERROR.status} == 422 / true / false)}',
+            },
+          },
+          { kind: 'list', name: 'vips', expiration: { minutes: 10080, action: '{command=(!removevip userid={ITEM.key} / user={ITEM.value})}' } },
+          { kind: 'event', key: 'VIP for a week', reward: true, action: '{command=(!givevip userid={DATA.user_id} / user={DATA.user_name})}' },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r4', title: 'VIP for a week', cost: 50000 } }, replies: ['👑 Ana is VIP for 7 days'] },
+          { kind: 'expire', list: 'vips', replies: ['Ana is no longer VIP. Thanks for being here! 💜'] },
+        ],
+        notes: [
+          'The reward calls `!givevip` with the ID and the name of whoever redeemed it (`{DATA.user_id}`, `{DATA.user_name}`), passed by name: `userid=... / user=...`.',
+          '`!givevip` uses [Add Channel VIP](https://dev.twitch.tv/docs/api/reference/#add-channel-vip) with your token (permission `channel:manage:vips`) and adds the person to the `vips` list.',
+          'The `vips` list expires after 7 days (10080 minutes): for each expired item it runs `!removevip`, with the item in `{ITEM.key}` and `{ITEM.value}`.',
+          'If Twitch answers 422 (the person is no longer VIP), the action answers `true`: the item is removed without a message. If it answers `false` or fails, the item stays and is tried again on the next check. The bot checks once a day, so it may take up to a day longer.',
+        ],
+      },
+    },
+  },
+];
+
+export const findRecipe = (id: string): Recipe | undefined => RECIPES.find((recipe) => recipe.id === id);

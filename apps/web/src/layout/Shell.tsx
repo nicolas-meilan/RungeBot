@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, Bot, Clock, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -174,6 +174,11 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           )}
         </div>
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          <a className={navItemClass} href="/docs" target="_blank" rel="noreferrer">
+            <BookOpen aria-hidden />
+            {t('docs.open')}
+            <ExternalLink className="ml-auto size-3.5!" aria-hidden />
+          </a>
           <ConnectionStatus connection={connection} />
           <LanguageSelect />
           <div className="flex items-center gap-3 rounded-xl bg-surface p-2.5">

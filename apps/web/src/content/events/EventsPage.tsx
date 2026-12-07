@@ -10,6 +10,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader, Stack } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { GuideLink } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
@@ -71,10 +72,13 @@ export const EventsPage = () => {
         title={t('events.title')}
         description={t('events.description')}
         actions={(
-          <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }}>
-            <Plus aria-hidden />
-            {t('events.newReward')}
-          </Link>
+          <>
+            <GuideLink page="events" />
+            <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }}>
+              <Plus aria-hidden />
+              {t('events.newReward')}
+            </Link>
+          </>
         )}
       />
       {events.isPending && <TableSkeleton />}

@@ -14,6 +14,7 @@ import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
+import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery } from '../resources';
 import { CommandDefaults } from './CommandDefaults';
 import {
@@ -41,7 +42,10 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
   const update = (index: number, change: Partial<Header>) => onChange(headers.map((header, at) => (at === index ? { ...header, ...change } : header)));
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13px] font-medium text-fg-soft">{t('commandEditor.headers')}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="text-[13px] font-medium text-fg-soft">{t('commandEditor.headers')}</span>
+        <TemplateHelp contexts={['request']} allowSecrets />
+      </div>
       {headers.length === 0 && <p className="m-0 text-xs text-fg-muted">{t('commandEditor.noHeaders')}</p>}
       {headers.map((header, index) => (
         <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
@@ -90,6 +94,10 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
   const [form, setForm] = useState(initial);
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
+  const { attach: attachResponse, target: responseTarget } = useTemplateField<HTMLTextAreaElement>(form.response, (value) => set('response', value));
+  const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(form.url, (value) => set('url', value));
+  const { attach: attachBody, target: bodyTarget } = useTemplateField<HTMLTextAreaElement>(form.body, (value) => set('body', value));
+  const { attach: attachError, target: errorTarget } = useTemplateField<HTMLInputElement>(form.requestError, (value) => set('requestError', value));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -119,8 +127,13 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
             />
           </Field>
         </FormRow>
-        <Field label={t('commandEditor.response')} htmlFor={`${id}-response`} hint={t('commandEditor.responseHint')}>
-          <Textarea id={`${id}-response`} value={form.response} onChange={(event) => set('response', event.target.value)} required />
+        <Field
+          label={t('commandEditor.response')}
+          labelAction={<TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} />}
+          htmlFor={`${id}-response`}
+          hint={t('commandEditor.responseHint')}
+        >
+          <Textarea ref={attachResponse} id={`${id}-response`} value={form.response} onChange={(event) => set('response', event.target.value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
           <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
@@ -166,16 +179,16 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
                   options={REQUEST_METHODS.map((method) => ({ value: method, label: method }))}
                 />
               </Field>
-              <Field label={t('commandEditor.url')} htmlFor={`${id}-url`}>
-                <Input id={`${id}-url`} className="font-mono text-[13px]" placeholder="https://" value={form.url} onChange={(event) => set('url', event.target.value)} required />
+              <Field label={t('commandEditor.url')} labelAction={<TemplateHelp contexts={['request']} target={urlTarget} />} htmlFor={`${id}-url`}>
+                <Input ref={attachUrl} id={`${id}-url`} className="font-mono text-[13px]" placeholder="https://" value={form.url} onChange={(event) => set('url', event.target.value)} required />
               </Field>
             </div>
             <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
-            <Field label={t('commandEditor.body')} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
-              <Textarea id={`${id}-body`} className="min-h-36" placeholder={'{ "city": "{args}" }'} value={form.body} onChange={(event) => set('body', event.target.value)} />
+            <Field label={t('commandEditor.body')} labelAction={<TemplateHelp contexts={['request']} target={bodyTarget} />} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
+              <Textarea ref={attachBody} id={`${id}-body`} className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(event) => set('body', event.target.value)} />
             </Field>
-            <Field label={t('commandEditor.requestError')} htmlFor={`${id}-error`}>
-              <Input id={`${id}-error`} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
+            <Field label={t('commandEditor.requestError')} labelAction={<TemplateHelp contexts={['command', 'error']} target={errorTarget} />} htmlFor={`${id}-error`}>
+              <Input ref={attachError} id={`${id}-error`} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
             </Field>
           </fieldset>
         )}
@@ -210,7 +223,7 @@ export const NewCommandPage = () => {
   const save = useSaveCommand(channel.id);
   return (
     <>
-      <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} />
+      <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
       <CommandFormView
         initial={EMPTY_COMMAND_FORM}
         submitLabel={t('commandEditor.create')}
@@ -264,6 +277,7 @@ export const EditCommandPage = () => {
       <PageHeader
         back={<BackToCommands channelId={channel.id} />}
         title={command.data ? command.data.aliases.map(aliasLabel).join(', ') : aliasLabel(alias)}
+        actions={<GuideLink page="commands" />}
       />
       {command.isPending && <FormSkeleton fields={4} />}
       <ErrorMessage error={command.error} />

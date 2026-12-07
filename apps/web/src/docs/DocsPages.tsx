@@ -1,0 +1,224 @@
+import { Link, Navigate, Outlet, useParams } from '@tanstack/react-router';
+import { BookOpen, ChevronDown, LogIn, PanelsTopLeft } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LanguageSelect } from '../i18n/LanguageSelect';
+import { getLoginUrl, useSession } from '../session/session';
+import { Backdrop } from '../ui/AuthLayout';
+import { Button } from '../ui/Button';
+import { cn } from '../ui/cn';
+import { BackIcon, backLinkClass } from '../ui/layout';
+import { LOGO_URL } from '../ui/logo';
+import { BlockView, ChatTranscript, StepsView } from './blocks';
+import { DOCS_PAGE_IDS, isDocsPageId, type Block, type DocsPageId } from './model';
+import { DOCS_PAGES } from './pages';
+import { findRecipe, RECIPES } from './recipes';
+import { InlineText, useDocsLanguage } from './shared';
+
+const navLinkClass = 'block rounded-lg px-3 py-1.5 text-sm text-fg-muted no-underline transition-colors hover:bg-raised hover:text-fg';
+const activeNavLinkClass = cn(navLinkClass, 'bg-active font-medium text-fg hover:bg-active');
+
+/** Every page of the documentation, and the recipes under their page. */
+const DocsNav = () => {
+  const language = useDocsLanguage();
+  return (
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {DOCS_PAGE_IDS.map((page) => (
+        <li key={page}>
+          <Link to="/docs/$page" params={{ page }} className={navLinkClass} activeProps={{ className: activeNavLinkClass, 'aria-current': 'page' }}>
+            {DOCS_PAGES[language][page].title}
+          </Link>
+          {page === 'recipes' && (
+            <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 border-l border-line p-0 pl-2 ml-3">
+              {RECIPES.map(({ id, content }) => (
+                <li key={id}>
+                  <Link
+                    to="/docs/recipes/$recipeId"
+                    params={{ recipeId: id }}
+                    className={cn(navLinkClass, 'py-1 text-[13px]')}
+                    activeProps={{ className: cn(activeNavLinkClass, 'py-1 text-[13px]'), 'aria-current': 'page' }}
+                  >
+                    {content[language].title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** The way into the panel: open it with a session, or log in. */
+const PanelButton = () => {
+  const { t } = useTranslation();
+  const session = useSession();
+  if (session.data) {
+    return (
+      <Button asChild size="sm" variant="primary">
+        <Link to="/"><PanelsTopLeft aria-hidden />{t('docs.openPanel')}</Link>
+      </Button>
+    );
+  }
+  return (
+    <Button asChild size="sm" variant="primary">
+      <a href={getLoginUrl('/')}><LogIn aria-hidden />{t('docs.logIn')}</a>
+    </Button>
+  );
+};
+
+/**
+ * The public documentation (/docs): no session needed. A header with the language and the way into
+ * the panel, the index on the side (a disclosure on small screens), and the page.
+ */
+export const DocsLayout = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="relative min-h-dvh bg-bg">
+      <Backdrop className="fixed" />
+      <header className="sticky top-0 z-30 border-b border-line bg-nav/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:px-6">
+          <Link to="/docs/$page" params={{ page: 'start' }} className="flex items-center gap-2 no-underline">
+            <img className="size-11 object-contain" src={LOGO_URL} alt="" />
+            <span className="text-lg font-bold tracking-tight text-fg">RungeBot</span>
+            <span className="hidden text-sm text-fg-muted sm:inline">{t('docs.title')}</span>
+          </Link>
+          <div className="ml-auto flex items-center gap-2">
+            <LanguageSelect className="w-36" />
+            <PanelButton />
+          </div>
+        </div>
+      </header>
+      <div className="relative mx-auto grid max-w-[1400px] gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:py-10">
+        <nav aria-label={t('docs.menu')} className="hidden lg:block">
+          <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto pr-1">
+            <DocsNav />
+          </div>
+        </nav>
+        <div className="min-w-0">
+          <details className="mb-6 rounded-xl border border-line bg-surface lg:hidden">
+            <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold">
+              {t('docs.index')}
+              <ChevronDown className="size-4 text-fg-muted" aria-hidden />
+            </summary>
+            <nav aria-label={t('docs.menu')} className="border-t border-line p-2">
+              <DocsNav />
+            </nav>
+          </details>
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** The headings of a page, for "On this page". */
+const OnThisPage = ({ blocks }: { blocks: Block[] }) => {
+  const { t } = useTranslation();
+  const headings = blocks.filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');
+  if (headings.length === 0) return null;
+  return (
+    <nav aria-label={t('docs.onThisPage')} className="hidden xl:block">
+      <div className="sticky top-24 flex flex-col gap-2">
+        <span className="text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('docs.onThisPage')}</span>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {headings.map(({ id, text }) => (
+            <li key={id}><a href={`#${id}`} className="text-[13px] text-fg-muted no-underline hover:text-fg">{text}</a></li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+};
+
+/** Scrolls to the #section of the address once the page is on screen. */
+const useScrollToHash = (key: string) => {
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+    else window.scrollTo?.(0, 0);
+  }, [key]);
+};
+
+const PageTitle = ({ title, summary, back }: { title: string; summary: string; back?: ReactNode }) => (
+  <header className="flex flex-col gap-2">
+    {back}
+    <h1 className="m-0 text-3xl font-bold tracking-tight text-fg sm:text-4xl">{title}</h1>
+    <p className="m-0 max-w-3xl text-base text-fg-muted">{summary}</p>
+  </header>
+);
+
+const NotFoundPage = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p className="m-0 text-fg-soft">{t('docs.pageNotFound')}</p>
+      <Link to="/docs/$page" params={{ page: 'start' }}><BookOpen className="mr-1 inline size-4" aria-hidden />{DOCS_PAGES.en.start.title}</Link>
+    </div>
+  );
+};
+
+export const DocsPageRoute = () => {
+  const { page } = useParams({ strict: false });
+  const language = useDocsLanguage();
+  useScrollToHash(`${page}`);
+  if (!page || !isDocsPageId(page)) return <NotFoundPage />;
+  const { title, summary, blocks } = DOCS_PAGES[language][page];
+  return (
+    <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_200px]">
+      <article className="flex min-w-0 max-w-4xl flex-col gap-4">
+        <PageTitle title={title} summary={summary} />
+        {blocks.map((block, index) => <BlockView key={`${page}-${index}`} block={block} page={page as DocsPageId} />)}
+      </article>
+      <OnThisPage blocks={blocks} />
+    </div>
+  );
+};
+
+export const RecipeRoute = () => {
+  const { t } = useTranslation();
+  const { recipeId } = useParams({ strict: false });
+  const language = useDocsLanguage();
+  useScrollToHash(`recipe-${recipeId}`);
+  const recipe = recipeId ? findRecipe(recipeId) : undefined;
+  if (!recipe) return <NotFoundPage />;
+  const { title, summary, steps, conversation, notes } = recipe.content[language];
+  return (
+    <article className="flex max-w-4xl min-w-0 flex-col gap-5">
+      <PageTitle
+        title={title}
+        summary={summary}
+        back={(
+          <Link className={backLinkClass} to="/docs/$page" params={{ page: 'recipes' }}>
+            <BackIcon aria-hidden />{t('docs.allRecipes')}
+          </Link>
+        )}
+      />
+      <section aria-labelledby="recipe-steps" className="flex flex-col gap-3">
+        <h2 id="recipe-steps" className="m-0 text-xl font-bold tracking-tight">{t('docs.whatToCreate')}</h2>
+        <StepsView steps={steps} />
+      </section>
+      <section aria-labelledby="recipe-chat" className="flex flex-col gap-3">
+        <h2 id="recipe-chat" className="m-0 text-xl font-bold tracking-tight">{t('docs.inChat')}</h2>
+        <ChatTranscript turns={conversation} />
+      </section>
+      <section aria-labelledby="recipe-notes" className="flex flex-col gap-3">
+        <h2 id="recipe-notes" className="m-0 text-xl font-bold tracking-tight">{t('docs.howItWorks')}</h2>
+        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-fg-soft">
+          {notes.map((note, index) => <li key={index}><InlineText text={note} /></li>)}
+        </ul>
+        <p className="m-0 flex flex-wrap gap-2 text-sm text-fg-muted">
+          {recipe.topics.map((topic) => (
+            <Link key={topic} to="/docs/$page" params={{ page: topic }} className="rounded-full border border-line px-3 py-1 no-underline hover:border-accent/50">
+              {DOCS_PAGES[language][topic].title}
+            </Link>
+          ))}
+        </p>
+      </section>
+    </article>
+  );
+};
+
+/** /docs opens the first page. */
+export const DocsIndexRoute = () => <Navigate to="/docs/$page" params={{ page: 'start' }} replace />;

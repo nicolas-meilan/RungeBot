@@ -9,6 +9,7 @@ import { Field, FormActions, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
+import { GuideLink, TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 
@@ -33,6 +34,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const [reward, setReward] = useState('');
   const [action, setAction] = useState(event?.action ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
+  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
 
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault();
@@ -50,8 +52,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
             <Input id={`${id}-reward`} value={reward} onChange={(change) => setReward(change.target.value)} required />
           </Field>
         )}
-        <Field label={t('common.action')} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
-          <Textarea id={`${id}-action`} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
+        <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['event']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+          <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`}>
           <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
@@ -70,7 +72,7 @@ export const NewRewardEventPage = () => {
   const channel = useCurrentChannel();
   return (
     <>
-      <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.newTitle')} description={t('eventEditor.newDescription')} />
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.newTitle')} description={t('eventEditor.newDescription')} actions={<GuideLink page="events" />} />
       <EventForm channelId={channel.id} sourceType="powerup" />
     </>
   );
@@ -93,7 +95,7 @@ export const EditEventPage = () => {
   const when = sourceType === 'eventsub' ? eventSubWhen(eventKey) : t('eventEditor.rewardWhen');
   return (
     <>
-      <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} />
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} actions={<GuideLink page="events" />} />
       {events.isPending && <FormSkeleton />}
       <ErrorMessage error={events.error} />
       {events.data && <EventForm channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}

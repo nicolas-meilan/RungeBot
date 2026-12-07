@@ -842,6 +842,8 @@ The panel is a web page to manage the bot, served by the server at `http://local
 
 Moderators do not see variables, settings, the overlay, or export/import.
 
+**Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, commands, variables, functions, subcommands, requests, default values, lists, events, timers, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. Each template field of the editors has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
+
 The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
 
 **Developing the panel.** With the server running (`yarn start` or `yarn dev`), `yarn dev:web` serves it with hot reload (Vite, port 5173) and forwards `/api` (its WebSocket too), `/auth`, and `/overlay` to the server on `PORT`. The Twitch login comes back to the server's own page (the redirect points there): the session cookie also works in Vite's tab, so open it again after logging in.

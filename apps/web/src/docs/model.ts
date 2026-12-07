@@ -1,0 +1,190 @@
+/*
+ * The documentation of the panel (/docs) as data: pages, recipes, and the reference of variables and
+ * functions the editors show. Plain TypeScript (no React, no i18n), so the integration tests can run
+ * every example against the real template engine and check the answers the documentation shows.
+ */
+
+export type DocsLanguage = 'en' | 'es';
+
+/** One value per language of the panel. */
+export type Localized<T = string> = Record<DocsLanguage, T>;
+
+/**
+ * Where a template runs, which decides what it can use:
+ * - command: a command's response.
+ * - request: the URL, headers, and body of a command's request.
+ * - response: a command's response after its request worked ({ENDPOINT_RESPONSE...}).
+ * - error: the error message of a command's request ({ENDPOINT_ERROR...}).
+ * - event, timer: the action of an event or a timer.
+ * - expiration: the action a list runs for each item that expires.
+ */
+export type TemplateContext = 'command' | 'request' | 'response' | 'error' | 'event' | 'timer' | 'expiration';
+
+/** The people of the examples. The channel is "streamer"; its bot is "botty". */
+export const DOC_USERS = {
+  viewer: { username: 'ana', displayName: 'Ana' },
+  viewer2: { username: 'beto', displayName: 'Beto' },
+  subscriber: { username: 'carla', displayName: 'Carla' },
+  vip: { username: 'dani', displayName: 'Dani' },
+  mod: { username: 'lucas', displayName: 'Lucas' },
+  broadcaster: { username: 'streamer', displayName: 'Streamer' },
+} as const;
+
+export type DocUser = keyof typeof DOC_USERS;
+
+export type CommandRole = 'BASIC' | 'SUBSCRIPTOR' | 'VIP' | 'MOD' | 'BOT' | 'BROADCASTER';
+
+/** A command as its editor in the panel saves it. */
+export interface CommandStep {
+  kind: 'command';
+  /** Without the prefix: ['hola', 'buenas']. */
+  aliases: string[];
+  response: string;
+  role?: CommandRole;
+  subcommand?: boolean;
+  /** Splits the arguments by this text instead of /. */
+  separator?: string;
+  optional?: string[];
+  description?: string;
+  request?: {
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    url: string;
+    headers?: Record<string, string>;
+    body?: Record<string, unknown>;
+    error?: string;
+  };
+}
+
+/** The action of a Twitch event (key such as onfollow) or of a channel point reward (key = its title). */
+export interface EventStep {
+  kind: 'event';
+  key: string;
+  reward?: boolean;
+  action: string;
+}
+
+export interface TimerStep {
+  kind: 'timer';
+  name: string;
+  minutes: number;
+  action: string;
+}
+
+export interface ListStep {
+  kind: 'list';
+  name: string;
+  /** Items expire this many minutes after they were added, running the action for each one. */
+  expiration?: { minutes: number; action?: string };
+  items?: Array<Record<string, unknown>>;
+}
+
+/** A secret of the channel (Variables section), such as an API key. */
+export interface VariableStep {
+  kind: 'variable';
+  name: string;
+  value: string;
+}
+
+/** Default values of a command (its page, Default values): what to use for a field and an input. */
+export interface DefaultsStep {
+  kind: 'defaults';
+  command: string;
+  /** $arguments, $result, or a request body field. */
+  field: string;
+  /** The input it applies to; VOID_ARGUMENTS: when the command gets no arguments. */
+  key: string;
+  values: Record<string, string | string[]>;
+}
+
+export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep;
+
+/** An answer of the bot. `pattern` (a regular expression) checks answers that change, such as random ones. */
+export type Reply = string | { shown: string; pattern: string };
+
+/** Something that happens in the channel, and what the bot answers. */
+export type Turn =
+  | { kind: 'chat'; user: DocUser; message: string; replies: Reply[] }
+  /** A Twitch event: its EventSub type and payload. */
+  | { kind: 'event'; type: string; data: Record<string, unknown>; replies: Reply[] }
+  /** The timer runs (the stream is live). */
+  | { kind: 'timer'; name: string; replies: Reply[] }
+  /** The items of the list expire. */
+  | { kind: 'expire'; list: string; replies: Reply[] }
+  /** Time passes: messages sent with delay arrive. */
+  | { kind: 'wait'; seconds: number; replies: Reply[] };
+
+/** What an API answers in an example (the tests mock it; the page shows it). */
+export interface ApiAnswer {
+  method: string;
+  /** Without the query. */
+  url: string;
+  status: number;
+  json?: unknown;
+}
+
+export interface RecipeContent {
+  title: string;
+  summary: string;
+  /** What to create, in order. */
+  steps: SetupStep[];
+  /** A sample of how it works in the chat. */
+  conversation: Turn[];
+  /** Short explanations of how it works. */
+  notes: string[];
+}
+
+export interface Recipe {
+  id: string;
+  /** The documentation pages it relates to. */
+  topics: DocsPageId[];
+  /** The stream is live while it runs (timers and clips need it). */
+  online?: boolean;
+  api?: ApiAnswer[];
+  content: Localized<RecipeContent>;
+}
+
+/**
+ * A small, checked example: what to create (shown as the panel's fields) and a conversation in the
+ * chat. The tests run it like a recipe.
+ */
+export interface ExampleBlock {
+  type: 'example';
+  steps?: SetupStep[];
+  conversation: Turn[];
+  online?: boolean;
+  api?: ApiAnswer[];
+}
+
+/**
+ * The text of a page. Inline text supports `code`, **bold**, and [links](/docs/page#anchor).
+ * `heading` ids become anchors (/docs/<page>#<id>).
+ */
+export type Block =
+  | { type: 'heading'; id: string; text: string }
+  | { type: 'paragraph'; text: string }
+  | { type: 'list'; items: string[]; ordered?: boolean }
+  | { type: 'code'; code: string; caption?: string }
+  | { type: 'table'; head: string[]; rows: string[][] }
+  | { type: 'note'; tone: 'tip' | 'warning'; text: string }
+  | ExampleBlock
+  /** The steps of a recipe, as the panel's fields, without its conversation. */
+  | { type: 'steps'; steps: SetupStep[] }
+  /** Tables built from the reference. */
+  | { type: 'reference'; of: 'variables' | 'requestVariables' | 'functions' | 'events' | 'infoBuiltins' | 'adminBuiltins' }
+  /** Links to the recipes of this page. */
+  | { type: 'recipes' };
+
+export const DOCS_PAGE_IDS = [
+  'start', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'builtins', 'recipes',
+] as const;
+
+export type DocsPageId = typeof DOCS_PAGE_IDS[number];
+
+export interface DocsPage {
+  title: string;
+  /** One line under the title, also in the index. */
+  summary: string;
+  blocks: Block[];
+}
+
+export const isDocsPageId = (value: string): value is DocsPageId => (DOCS_PAGE_IDS as readonly string[]).includes(value);
