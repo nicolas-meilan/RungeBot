@@ -9,6 +9,9 @@ import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { GuideLink } from '../../docs/GuideLink';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 
@@ -32,6 +35,7 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? '');
   const [description, setDescription] = useState(timer?.description ?? '');
+  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -42,7 +46,8 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
   };
 
   return (
-    <form onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+      <EditorGuide kind="timer" contexts={['timer']} target={actionTarget} compact={Boolean(timer)} />
       <Card>
         <FormRow>
           {!timer && (
@@ -62,8 +67,8 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
             />
           </Field>
         </FormRow>
-        <Field label={t('common.action')} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
-          <Textarea id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
+        <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['timer']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
+          <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`}>
           <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
@@ -82,7 +87,7 @@ export const NewTimerPage = () => {
   const channel = useCurrentChannel();
   return (
     <>
-      <PageHeader back={<BackToTimers channelId={channel.id} />} title={t('timerEditor.newTitle')} description={t('timerEditor.newDescription')} />
+      <PageHeader back={<BackToTimers channelId={channel.id} />} title={t('timerEditor.newTitle')} description={t('timerEditor.newDescription')} actions={<GuideLink page="timers" />} />
       <TimerForm channelId={channel.id} />
     </>
   );
@@ -96,7 +101,7 @@ export const EditTimerPage = () => {
   const timer = timers.data?.find((each) => each.name === name);
   return (
     <>
-      <PageHeader back={<BackToTimers channelId={channel.id} />} title={name} />
+      <PageHeader back={<BackToTimers channelId={channel.id} />} title={name} actions={<GuideLink page="timers" />} />
       {timers.isPending && <FormSkeleton />}
       <ErrorMessage error={timers.error} />
       {timers.data && !timer && <Alert>{t('timerEditor.notFound', { name })}</Alert>}

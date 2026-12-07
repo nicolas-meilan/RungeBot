@@ -13,6 +13,7 @@ import { Avatar, PageHeader, Stack } from '../ui/layout';
 import { ErrorMessage } from '../ui/messages';
 import { Skeleton } from '../ui/Skeleton';
 import { useCurrentChannel } from './currentChannel';
+import { GuideLink } from '../docs/GuideLink';
 
 const Detail = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-line bg-bg/50 p-4">
@@ -44,7 +45,7 @@ export const BotPage = () => {
   const { bot } = channel;
   return (
     <>
-      <PageHeader title={t('bot.title')} description={t('bot.description')} />
+      <PageHeader title={t('bot.title')} description={t('bot.description')} actions={<GuideLink page="channel" section="bot" />} />
       <Stack>
         <Card aria-labelledby="bot-account-title">
           <CardHeader id="bot-account-title" title={t('bot.account.title')} icon={<Bot aria-hidden />} />

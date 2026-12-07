@@ -1,0 +1,528 @@
+import type { DocsPageId, Localized, TemplateContext } from './model';
+
+/*
+ * What templates can use, by where they run: the documentation's tables and the "Variables and
+ * functions" panel of the editors read it. tests/unit/docsReference.test.ts checks it against the
+ * core, so a new variable, event, or built-in command fails until it is documented here.
+ */
+
+const COMMAND: TemplateContext[] = ['command', 'request', 'response', 'error'];
+const EVERYWHERE: TemplateContext[] = [...COMMAND, 'event', 'timer', 'expiration'];
+
+export interface ReferenceEntry {
+  /** What is typed, without braces for variables: USER.username, if. */
+  name: string;
+  /** How it is written, ready to insert. */
+  insert: string;
+  contexts: TemplateContext[];
+  description: Localized;
+  /** Shown and inserted as written; one per language when it has text. */
+  example?: string | Localized;
+  /** Only in request headers (tokens and the channel's own variables). */
+  secret?: boolean;
+  /** Where the documentation explains it. */
+  page: DocsPageId;
+  anchor: string;
+}
+
+export const VARIABLES: ReferenceEntry[] = [
+  {
+    name: 'USER.username',
+    insert: '{USER.username}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'El usuario de Twitch de quien usó el comando, en minúsculas. En eventos, el nombre que manda Twitch; en timers y vencimientos, el broadcaster.',
+      en: 'The Twitch login of whoever used the command, lowercase. In events, the name Twitch sends; in timers and expirations, the broadcaster.',
+    },
+    example: '@{USER.username}',
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.displayName',
+    insert: '{USER.displayName}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'El nombre como se ve en el chat (con mayúsculas). En eventos, el nombre que manda Twitch; en timers y vencimientos, el broadcaster.',
+      en: 'The name as the chat shows it (with capitals). In events, the name Twitch sends; in timers and expirations, the broadcaster.',
+    },
+    example: { es: '¡Hola, {USER.displayName}!', en: 'Hi, {USER.displayName}!' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.id',
+    insert: '{USER.id}',
+    contexts: COMMAND,
+    description: { es: 'El ID de Twitch de quien usó el comando.', en: 'The Twitch ID of whoever used the command.' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.isMod',
+    insert: '{USER.isMod}',
+    contexts: COMMAND,
+    description: { es: '`true` si es moderador, si no `false`.', en: '`true` for a moderator, otherwise `false`.' },
+    example: { es: '{if=({USER.isMod} == true / Hola, mod / Hola)}', en: '{if=({USER.isMod} == true / Hi, mod / Hi)}' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.isVip',
+    insert: '{USER.isVip}',
+    contexts: COMMAND,
+    description: { es: '`true` si es VIP.', en: '`true` for a VIP.' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.isSub',
+    insert: '{USER.isSub}',
+    contexts: COMMAND,
+    description: { es: '`true` si está suscripto.', en: '`true` for a subscriber.' },
+    example: { es: '{if=({USER.isSub} == true / ¡Gracias por el sub! / Suscribite para apoyar el canal)}', en: '{if=({USER.isSub} == true / Thanks for subbing! / Subscribe to support the channel)}' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'USER.isBroadcaster',
+    insert: '{USER.isBroadcaster}',
+    contexts: COMMAND,
+    description: { es: '`true` si es el dueño del canal.', en: '`true` for the channel owner.' },
+    page: 'variables',
+    anchor: 'user',
+  },
+  {
+    name: 'VALUE',
+    insert: '{VALUE}',
+    contexts: [...COMMAND, 'event'],
+    description: {
+      es: 'Todo el texto que se escribió después del comando. En eventos, el mensaje del evento o, si no hay, el nombre de quien lo hizo.',
+      en: 'All the text typed after the command. In events, the event message or, when there is none, the name of whoever did it.',
+    },
+    example: { es: '{USER.displayName} dice: {VALUE}', en: '{USER.displayName} says: {VALUE}' },
+    page: 'variables',
+    anchor: 'value',
+  },
+  {
+    name: 'DATA',
+    insert: '{DATA.}',
+    contexts: [...COMMAND, 'event'],
+    description: {
+      es: 'Los datos del evento de Twitch (`{DATA.user_name}`, `{DATA.bits}`...), o el JSON que recibió el comando.',
+      en: 'The data of the Twitch event (`{DATA.user_name}`, `{DATA.bits}`...), or the JSON the command received.',
+    },
+    example: '{DATA.user_name}',
+    page: 'variables',
+    anchor: 'data',
+  },
+  {
+    name: 'BROADCASTER',
+    insert: '{BROADCASTER}',
+    contexts: EVERYWHERE,
+    description: { es: 'El usuario de Twitch del canal.', en: 'The channel\'s Twitch login.' },
+    example: 'twitch.tv/{BROADCASTER}',
+    page: 'variables',
+    anchor: 'channel',
+  },
+  {
+    name: 'STREAM_IS_ONLINE',
+    insert: '{STREAM_IS_ONLINE}',
+    contexts: EVERYWHERE,
+    description: { es: '`true` mientras el stream está en vivo.', en: '`true` while the stream is live.' },
+    example: { es: '{if=({STREAM_IS_ONLINE} == true / ¡Estamos en vivo! / Ahora no hay stream)}', en: '{if=({STREAM_IS_ONLINE} == true / We are live! / No stream right now)}' },
+    page: 'variables',
+    anchor: 'channel',
+  },
+  {
+    name: 'TIMESTAMP',
+    insert: '{TIMESTAMP}',
+    contexts: EVERYWHERE,
+    description: { es: 'La hora actual, en milisegundos desde 1970.', en: 'The current time, in milliseconds since 1970.' },
+    page: 'variables',
+    anchor: 'channel',
+  },
+  {
+    name: 'LIST',
+    insert: '{LIST.}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Las listas del canal: `{LIST.nombre.value}` (todos los valores), `{LIST.nombre.find(clave).campo}` (un elemento), `{LIST.nombre.ison}` (si está abierta).',
+      en: 'The channel\'s lists: `{LIST.name.value}` (every value), `{LIST.name.find(key).field}` (one item), `{LIST.name.ison}` (whether it is open).',
+    },
+    example: { es: '{separator=({LIST.cola.value}, ", ")}', en: '{separator=({LIST.queue.value}, ", ")}' },
+    page: 'lists',
+    anchor: 'read',
+  },
+  {
+    name: 'MESSAGE',
+    insert: '{MESSAGE}',
+    contexts: ['event'],
+    description: {
+      es: 'El texto del evento: el mensaje de los bits o lo que escribió quien canjeó una recompensa.',
+      en: 'The event\'s text: the message of the bits, or what the viewer typed when redeeming a reward.',
+    },
+    page: 'events',
+    anchor: 'variables',
+  },
+  {
+    name: 'EVENT_NAME',
+    insert: '{EVENT_NAME}',
+    contexts: ['event'],
+    description: { es: 'La clave del evento que corrió: `onfollow`, o el título de la recompensa en minúsculas.', en: 'The key of the event that ran: `onfollow`, or the reward title in lowercase.' },
+    page: 'events',
+    anchor: 'variables',
+  },
+  {
+    name: 'EVENT_TYPE',
+    insert: '{EVENT_TYPE}',
+    contexts: ['event'],
+    description: { es: 'El tipo de Twitch del evento, como `channel.follow`.', en: 'The Twitch type of the event, such as `channel.follow`.' },
+    page: 'events',
+    anchor: 'variables',
+  },
+  {
+    name: 'TIMER_NAME',
+    insert: '{TIMER_NAME}',
+    contexts: ['timer'],
+    description: { es: 'El nombre del timer que corre.', en: 'The name of the running timer.' },
+    page: 'timers',
+    anchor: 'create',
+  },
+  {
+    name: 'ITEM',
+    insert: '{ITEM.}',
+    contexts: ['expiration'],
+    description: {
+      es: 'El elemento que venció: `{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}` y sus otros campos.',
+      en: 'The item that expired: `{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}`, and its other fields.',
+    },
+    example: '{ITEM.value}',
+    page: 'lists',
+    anchor: 'expiration',
+  },
+  {
+    name: 'LIST_NAME',
+    insert: '{LIST_NAME}',
+    contexts: ['expiration'],
+    description: { es: 'El nombre de la lista del elemento que venció.', en: 'The name of the list of the expired item.' },
+    page: 'lists',
+    anchor: 'expiration',
+  },
+  {
+    name: 'ENDPOINT_RESPONSE',
+    insert: '{ENDPOINT_RESPONSE.}',
+    contexts: ['response'],
+    description: {
+      es: 'Lo que respondió la API. Se entra con puntos: `{ENDPOINT_RESPONSE.data.0.id}` es el `id` del primer elemento de `data`.',
+      en: 'What the API answered. Go in with dots: `{ENDPOINT_RESPONSE.data.0.id}` is the `id` of the first item of `data`.',
+    },
+    example: '{ENDPOINT_RESPONSE.data.0.id}',
+    page: 'requests',
+    anchor: 'response',
+  },
+  {
+    name: 'ENDPOINT_ERROR',
+    insert: '{ENDPOINT_ERROR.status}',
+    contexts: ['error'],
+    description: {
+      es: 'El error del request: `{ENDPOINT_ERROR.status}` (el código HTTP) y `{ENDPOINT_ERROR.data...}` (lo que respondió la API).',
+      en: 'The request error: `{ENDPOINT_ERROR.status}` (the HTTP status) and `{ENDPOINT_ERROR.data...}` (what the API answered).',
+    },
+    page: 'requests',
+    anchor: 'response',
+  },
+  {
+    name: 'ENDPOINT_ARGUMENT',
+    insert: '{ENDPOINT_ARGUMENT.}',
+    contexts: COMMAND,
+    description: {
+      es: 'Los argumentos que recibió el comando, por nombre: `{ENDPOINT_ARGUMENT.usuario}` es lo mismo que `{usuario}`.',
+      en: 'The arguments the command received, by name: `{ENDPOINT_ARGUMENT.user}` is the same as `{user}`.',
+    },
+    page: 'requests',
+    anchor: 'response',
+  },
+];
+
+/** The credentials and IDs the bot fills in requests (URL, headers, body). */
+export const REQUEST_VARIABLES: ReferenceEntry[] = [
+  {
+    name: 'TWITCH_USER_ACCESS_TOKEN',
+    insert: '{TWITCH_USER_ACCESS_TOKEN}',
+    contexts: ['request'],
+    secret: true,
+    description: {
+      es: 'El token de Twitch del broadcaster. En un header `Authorization` recibe solo el prefijo `Bearer`.',
+      en: 'The broadcaster\'s Twitch token. In an `Authorization` header it gets the `Bearer` prefix by itself.',
+    },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_BOT_ACCESS_TOKEN',
+    insert: '{TWITCH_BOT_ACCESS_TOKEN}',
+    contexts: ['request'],
+    secret: true,
+    description: { es: 'El token de Twitch del bot.', en: 'The bot\'s Twitch token.' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_APP_CLIENT_ID',
+    insert: '{TWITCH_APP_CLIENT_ID}',
+    contexts: ['request'],
+    description: { es: 'El Client ID de la aplicación de Twitch del bot (el header `Client-Id` de la API de Twitch).', en: 'The Client ID of the bot\'s Twitch application (the `Client-Id` header of the Twitch API).' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_BROADCASTER_ID',
+    insert: '{TWITCH_BROADCASTER_ID}',
+    contexts: ['request'],
+    description: { es: 'El ID de Twitch del canal.', en: 'The channel\'s Twitch ID.' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_BROADCASTER_USERNAME',
+    insert: '{TWITCH_BROADCASTER_USERNAME}',
+    contexts: ['request'],
+    description: { es: 'El usuario de Twitch del canal.', en: 'The channel\'s Twitch login.' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_BOT_USER_ID',
+    insert: '{TWITCH_BOT_USER_ID}',
+    contexts: ['request'],
+    description: { es: 'El ID de Twitch del bot (para `moderator_id`, por ejemplo).', en: 'The bot\'s Twitch ID (for `moderator_id`, for example).' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'TWITCH_BOT_USERNAME',
+    insert: '{TWITCH_BOT_USERNAME}',
+    contexts: ['request'],
+    description: { es: 'El usuario de Twitch del bot.', en: 'The bot\'s Twitch login.' },
+    page: 'requests',
+    anchor: 'twitch',
+  },
+  {
+    name: 'API_KEY',
+    insert: '{API_KEY}',
+    contexts: ['request'],
+    secret: true,
+    description: {
+      es: 'Cualquier otro nombre en mayúsculas es una variable del canal (sección Variables), como la clave de una API.',
+      en: 'Any other uppercase name is a variable of the channel (Variables section), such as an API key.',
+    },
+    page: 'variables',
+    anchor: 'own',
+  },
+];
+
+export const FUNCTIONS: ReferenceEntry[] = [
+  {
+    name: 'if',
+    insert: '{if=( == / / )}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Elige un texto según una comparación (`==`, `!=`, `>`, `<`, `>=`, `<=`). Los textos se comparan sin importar mayúsculas; los números, como números.',
+      en: 'Picks a text by a comparison (`==`, `!=`, `>`, `<`, `>=`, `<=`). Texts compare ignoring letter case; numbers, as numbers.',
+    },
+    example: { es: '{if=({USER.isSub} == true / ¡Gracias por el sub! / Suscribite 💜)}', en: '{if=({USER.isSub} == true / Thanks for subbing! / Subscribe 💜)}' },
+    page: 'functions',
+    anchor: 'if',
+  },
+  {
+    name: 'math',
+    insert: '{math=()}',
+    contexts: EVERYWHERE,
+    description: { es: 'Hace una cuenta: `+`, `-`, `*`, `/` y paréntesis. Los textos con números, como `{VALUE}`, cuentan como números.', en: 'Does arithmetic: `+`, `-`, `*`, `/`, and parentheses. Texts holding numbers, such as `{VALUE}`, count as numbers.' },
+    example: '{math=(({DATA.viewers} * 2) + 1)}',
+    page: 'functions',
+    anchor: 'math',
+  },
+  {
+    name: 'random',
+    insert: '{random=(1,6)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Un número entero al azar entre dos números, o un texto al azar de una lista con probabilidades (`texto:porcentaje`, el último se lleva el resto).',
+      en: 'A random whole number between two numbers, or a random text of a list with chances (`text:percent`, the last one takes the rest).',
+    },
+    example: { es: '{random=(¡Crítico!:10,Normal)}', en: '{random=(Critical hit!:10,Normal hit)}' },
+    page: 'functions',
+    anchor: 'random',
+  },
+  {
+    name: 'username',
+    insert: '{username=()}',
+    contexts: EVERYWHERE,
+    description: { es: 'Limpia un nombre de usuario: saca la `@` y lo pasa a minúsculas.', en: 'Cleans a username: removes the `@` and lowercases it.' },
+    example: { es: '{username=({usuario})}', en: '{username=({user})}' },
+    page: 'functions',
+    anchor: 'username',
+  },
+  {
+    name: 'separator',
+    insert: '{separator=(, ", ")}',
+    contexts: EVERYWHERE,
+    description: { es: 'Une una lista de valores con un separador (también se escribe `join`).', en: 'Joins a list of values with a separator (also written `join`).' },
+    example: { es: '{separator=({LIST.cola.value}, ", ")}', en: '{separator=({LIST.queue.value}, ", ")}' },
+    page: 'functions',
+    anchor: 'separator',
+  },
+  {
+    name: 'split',
+    insert: '{split=(, ",")}',
+    contexts: EVERYWHERE,
+    description: { es: 'Corta un texto en una lista de valores, sin espacios de más ni valores vacíos.', en: 'Splits a text into a list of values, without extra spaces or empty values.' },
+    example: '{split=({tags}, ",")}',
+    page: 'functions',
+    anchor: 'split',
+  },
+  {
+    name: 'truncate',
+    insert: '{truncate=( / 50)}',
+    contexts: EVERYWHERE,
+    description: { es: 'Corta un texto a una cantidad de caracteres.', en: 'Cuts a text to a number of characters.' },
+    example: '{truncate=({VALUE} / 50)}',
+    page: 'functions',
+    anchor: 'truncate',
+  },
+  {
+    name: 'sortlist',
+    insert: '{sortlist=(, , " | ", desc, number, numbered)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Ordena unos valores según otros (por ejemplo nombres por puntos) y los une: valores, orden, separador, `asc`/`desc`, y opcionalmente `text`/`number` y `numbered`.',
+      en: 'Sorts some values by others (names by points, for example) and joins them: values, order, separator, `asc`/`desc`, and optionally `text`/`number` and `numbered`.',
+    },
+    example: { es: '{sortlist=({LIST.torneo.value}, {LIST.torneo.puntos}, " | ", desc, number, numbered)}', en: '{sortlist=({LIST.tournament.value}, {LIST.tournament.points}, " | ", desc, number, numbered)}' },
+    page: 'functions',
+    anchor: 'sortlist',
+  },
+  {
+    name: 'command',
+    insert: '{command=(!)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Corre otro comando (guardado o integrado) y pone su respuesta en ese lugar. Sus argumentos van después del alias.',
+      en: 'Runs another command (stored or built-in) and puts its answer in that place. Its arguments go after the alias.',
+    },
+    example: '{command=(!tip)}',
+    page: 'subcommands',
+    anchor: 'calling',
+  },
+  {
+    name: 'withevent',
+    insert: '{withevent=(!)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Como `command`, pero además avisa al overlay que ese comando corrió, como si lo hubieran escrito en el chat.',
+      en: 'Like `command`, but it also tells the overlay that the command ran, as if it had been typed in the chat.',
+    },
+    example: { es: '{withevent=(!alerta {DATA.user_name})}', en: '{withevent=(!alert {DATA.user_name})}' },
+    page: 'subcommands',
+    anchor: 'calling',
+  },
+  {
+    name: 'silent',
+    insert: '{silent=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Corre lo de adentro sin mostrar nada en el chat. Sirve para esconder el `true`/`false` de los comandos de listas.',
+      en: 'Runs what is inside without showing anything in the chat. Useful to hide the `true`/`false` of list commands.',
+    },
+    example: { es: '{silent=({command=(!addlistitem cola / {"key":"{USER.username}","value":"{USER.displayName}"})})}', en: '{silent=({command=(!addlistitem queue / {"key":"{USER.username}","value":"{USER.displayName}"})})}' },
+    page: 'functions',
+    anchor: 'silent',
+  },
+  {
+    name: 'delay',
+    insert: '{delay=(10 / )}',
+    contexts: ['command', 'response', 'error', 'event', 'timer'],
+    description: {
+      es: 'Manda un texto como mensaje aparte, de 1 a 300 segundos después (hasta 3 por comando). No va en URLs, headers ni bodies.',
+      en: 'Sends a text as a separate message, 1 to 300 seconds later (up to 3 per command). Not in URLs, headers, or bodies.',
+    },
+    example: { es: '{delay=(30 / ¡Se termina el tiempo!)}', en: '{delay=(30 / Time is up!)}' },
+    page: 'functions',
+    anchor: 'delay',
+  },
+];
+
+export interface EventReference {
+  key: string;
+  /** The EventSub subscription type, or null for the channel point rewards without a key. */
+  twitchType: string;
+  description: Localized;
+  /** The fields of {DATA...} that are used the most. */
+  fields: string[];
+}
+
+export const EVENTS: EventReference[] = [
+  { key: 'onfollow', twitchType: 'channel.follow', description: { es: 'Alguien empezó a seguir el canal.', en: 'Someone followed the channel.' }, fields: ['user_name', 'user_login', 'user_id', 'followed_at'] },
+  { key: 'onsub', twitchType: 'channel.subscribe', description: { es: 'Una suscripción nueva (también las regaladas, con `is_gift`).', en: 'A new subscription (gifted ones too, with `is_gift`).' }, fields: ['user_name', 'user_login', 'tier', 'is_gift'] },
+  { key: 'ongift', twitchType: 'channel.subscription.gift', description: { es: 'Alguien regaló suscripciones.', en: 'Someone gifted subscriptions.' }, fields: ['user_name', 'total', 'tier', 'cumulative_total', 'is_anonymous'] },
+  { key: 'onbits', twitchType: 'channel.cheer', description: { es: 'Alguien tiró bits.', en: 'Someone cheered bits.' }, fields: ['user_name', 'bits', 'message', 'is_anonymous'] },
+  { key: 'onraid', twitchType: 'channel.raid', description: { es: 'Entró un raid.', en: 'An incoming raid.' }, fields: ['from_broadcaster_user_name', 'from_broadcaster_user_login', 'from_broadcaster_user_id', 'viewers'] },
+  {
+    key: 'onpowerup',
+    twitchType: 'channel.channel_points_custom_reward_redemption.add',
+    description: { es: 'Un canje de puntos de canal de una recompensa sin acción propia.', en: 'A channel point redemption of a reward without an action of its own.' },
+    fields: ['user_name', 'user_login', 'user_id', 'user_input', 'reward.title', 'reward.cost'],
+  },
+  {
+    key: 'onpowerupclaim',
+    twitchType: 'channel.channel_points_custom_reward_redemption.add',
+    description: { es: 'Cada canje de puntos de canal, antes de la acción de su recompensa.', en: 'Every channel point redemption, before its reward\'s action.' },
+    fields: ['user_name', 'user_input', 'reward.title', 'reward.cost'],
+  },
+  { key: 'onchannelupdate', twitchType: 'channel.update', description: { es: 'Cambió el título o la categoría.', en: 'The title or the category changed.' }, fields: ['title', 'category_name', 'category_id', 'language'] },
+  { key: 'onstreamonline', twitchType: 'stream.online', description: { es: 'Empezó el stream.', en: 'The stream started.' }, fields: ['broadcaster_user_name', 'started_at', 'type'] },
+  { key: 'onstreamoffline', twitchType: 'stream.offline', description: { es: 'Terminó el stream.', en: 'The stream ended.' }, fields: ['broadcaster_user_name'] },
+];
+
+export interface BuiltinReference {
+  command: string;
+  usage: string;
+  description: Localized;
+}
+
+export const INFO_BUILTINS: BuiltinReference[] = [
+  { command: '!help', usage: '!help !comando', description: { es: 'Muestra la descripción, el uso y el permiso de un comando.', en: 'Shows a command\'s description, usage, and permission.' } },
+  { command: '!commands', usage: '', description: { es: 'Los comandos que puede usar cualquiera.', en: 'The commands anyone can use.' } },
+  { command: '!vipcommands', usage: '', description: { es: 'Los comandos para VIPs.', en: 'The commands for VIPs.' } },
+  { command: '!modcommands', usage: '', description: { es: 'Los comandos para moderadores.', en: 'The commands for moderators.' } },
+  { command: '!subcommands', usage: '', description: { es: 'Los subcomandos (los que solo llaman otros comandos, eventos y timers).', en: 'The subcommands (the ones only other commands, events, and timers call).' } },
+  { command: '!admincommands', usage: '', description: { es: 'Los comandos integrados que manejan el bot.', en: 'The built-in commands that manage the bot.' } },
+];
+
+export const ADMIN_BUILTINS: BuiltinReference[] = [
+  { command: '!allowmodsadmincommands', usage: '[on|off]', description: { es: 'Deja (o no) que los moderadores usen estos comandos. Solo el broadcaster, y solo desde el chat.', en: 'Lets (or not) moderators use these commands. Only the broadcaster, and only from the chat.' } },
+  { command: '!addcommand', usage: '!nombre[,!alias] / respuesta [/ opciones] [/ descripción]', description: { es: 'Crea un comando.', en: 'Creates a command.' } },
+  { command: '!addcommanddescription', usage: '!nombre / descripción', description: { es: 'Cambia la descripción de un comando.', en: 'Changes a command\'s description.' } },
+  { command: '!removecommand', usage: '!alias', description: { es: 'Borra un alias; con el último, el comando.', en: 'Removes an alias; with the last one, the command.' } },
+  { command: '!addcommanddefaultvalue', usage: '!nombre[.campo] / clave / valor [/ valor ...]', description: { es: 'Guarda valores por defecto.', en: 'Stores default values.' } },
+  { command: '!removedefaultvalue', usage: '!nombre[.campo] [/ clave]', description: { es: 'Borra valores por defecto.', en: 'Removes default values.' } },
+  { command: '!addevent', usage: 'evento / acción [/ descripción]', description: { es: 'Pone la acción de un evento o recompensa.', en: 'Sets the action of an event or reward.' } },
+  { command: '!removeevent', usage: 'evento', description: { es: 'Borra la acción de un evento.', en: 'Removes an event\'s action.' } },
+  { command: '!addtimer', usage: 'nombre / minutos / acción [/ descripción]', description: { es: 'Crea o reemplaza un timer.', en: 'Creates or replaces a timer.' } },
+  { command: '!removetimer', usage: 'nombre', description: { es: 'Borra un timer.', en: 'Removes a timer.' } },
+  { command: '!addlist', usage: 'nombre [/ {elemento}] [/ duración [/ acción]]', description: { es: 'Crea una lista o cambia su vencimiento.', en: 'Creates a list or changes its expiration.' } },
+  { command: '!removelist', usage: 'nombre', description: { es: 'Borra una lista y sus elementos.', en: 'Removes a list and its items.' } },
+  { command: '!addlistitem', usage: 'lista / {"key":"...","value":"..."}', description: { es: 'Agrega un elemento. Responde `true` o `false`.', en: 'Adds an item. Answers `true` or `false`.' } },
+  { command: '!updatelistitem', usage: 'lista / clave / {"campo":"valor"}', description: { es: 'Cambia campos de un elemento. Responde `true` o `false`.', en: 'Changes fields of an item. Answers `true` or `false`.' } },
+  { command: '!removelistitem', usage: 'lista / clave', description: { es: 'Borra un elemento. Responde `true` o `false`.', en: 'Removes an item. Answers `true` or `false`.' } },
+  { command: '!cleanlist', usage: 'lista', description: { es: 'Borra todos los elementos de una lista.', en: 'Removes every item of a list.' } },
+  { command: '!liston', usage: 'lista', description: { es: 'Abre una lista para elementos nuevos.', en: 'Opens a list for new items.' } },
+  { command: '!listoff', usage: 'lista', description: { es: 'Cierra una lista: no acepta elementos nuevos.', en: 'Closes a list: it takes no new items.' } },
+];
+
+/** Every entry a template in these contexts can use. */
+export const entriesFor = (entries: ReferenceEntry[], contexts: TemplateContext[]): ReferenceEntry[] => (
+  entries.filter((entry) => entry.contexts.some((context) => contexts.includes(context)))
+);

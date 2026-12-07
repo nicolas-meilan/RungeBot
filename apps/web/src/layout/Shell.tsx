@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, Bot, Clock, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -172,6 +172,17 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               })}
             </ul>
           )}
+          <a
+            className={cn(navItemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
+            href="/docs"
+            target="_blank"
+            rel="noreferrer"
+            onClick={closeMenu}
+          >
+            <BookOpen aria-hidden />
+            {t('docs.open')}
+            <ExternalLink className="ml-auto size-3.5!" aria-hidden />
+          </a>
         </div>
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
           <ConnectionStatus connection={connection} />
@@ -210,6 +221,9 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           </Button>
           <img className="size-11 object-contain" src={LOGO_URL} alt="" />
           <span className="text-xl font-bold tracking-tight">RungeBot</span>
+          <Button asChild variant="ghost" size="icon" className="ml-auto text-accent">
+            <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
+          </Button>
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">

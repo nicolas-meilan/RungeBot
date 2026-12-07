@@ -15,6 +15,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { aliasLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
 
@@ -269,7 +270,7 @@ export const CommandsPage = () => {
       <PageHeader
         title={t('commands.title')}
         description={t('commands.description')}
-        actions={newCommand}
+        actions={<><GuideLink page="commands" />{newCommand}</>}
       />
       <Card aria-label={t('commands.title')}>
         <CommandFilterBar filters={filters} onChange={setFilters} />

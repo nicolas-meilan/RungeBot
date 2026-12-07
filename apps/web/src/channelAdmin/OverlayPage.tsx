@@ -11,6 +11,7 @@ import { Field, Input } from '../ui/form';
 import { PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, Success } from '../ui/messages';
 import { FormSkeleton } from '../ui/Skeleton';
+import { GuideLink } from '../docs/GuideLink';
 
 /**
  * The URL of the channel's overlay, for an OBS browser source. It carries the overlay's token, so it
@@ -41,7 +42,7 @@ export const OverlayPage = () => {
 
   return (
     <>
-      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} />
+      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<GuideLink page="channel" section="overlay" />} />
       <Card aria-labelledby={`${id}-title`} className="max-w-3xl">
         <CardHeader
           title={t('overlay.sourceTitle')}

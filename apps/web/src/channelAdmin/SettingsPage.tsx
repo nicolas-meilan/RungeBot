@@ -11,6 +11,7 @@ import { PageHeader } from '../ui/layout';
 import { ErrorMessage, Success } from '../ui/messages';
 import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
+import { GuideLink } from '../docs/GuideLink';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
@@ -111,7 +112,7 @@ export const SettingsPage = () => {
   const data = settings.data;
   return (
     <>
-      <PageHeader title={t('settings.title')} description={t('settings.description')} />
+      <PageHeader title={t('settings.title')} description={t('settings.description')} actions={<GuideLink page="channel" section="settings" />} />
       {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (

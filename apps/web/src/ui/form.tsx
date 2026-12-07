@@ -26,9 +26,10 @@ export const Hint = ({ className, ...props }: ComponentProps<'span'>) => (
   <span className={cn('text-xs leading-relaxed text-fg-muted', className)} {...props} />
 );
 
-/** A label, its control, and a hint under it. */
-export const Field = ({ label, htmlFor, hint, hintId, className, children }: {
+/** A label (with an optional action beside it, such as a help button), its control, and a hint under it. */
+export const Field = ({ label, labelAction, htmlFor, hint, hintId, className, children }: {
   label?: ReactNode;
+  labelAction?: ReactNode;
   htmlFor?: string;
   hint?: ReactNode;
   hintId?: string;
@@ -36,7 +37,12 @@ export const Field = ({ label, htmlFor, hint, hintId, className, children }: {
   children: ReactNode;
 }) => (
   <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-    {label && <Label htmlFor={htmlFor}>{label}</Label>}
+    {labelAction ? (
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        {label && <Label htmlFor={htmlFor}>{label}</Label>}
+        {labelAction}
+      </div>
+    ) : label && <Label htmlFor={htmlFor}>{label}</Label>}
     {children}
     {hint && <Hint id={hintId}>{hint}</Hint>}
   </div>

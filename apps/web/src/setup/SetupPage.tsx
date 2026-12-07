@@ -8,6 +8,7 @@ import { Alert } from '../ui/messages';
 import { TwitchLoginLink } from '../ui/TwitchButton';
 import { BotLoginForm } from './BotLoginForm';
 import { getAccountLoginUrl, ownChannel, useLoginError } from './setup';
+import { GuideLink } from '../docs/GuideLink';
 
 const SETUP_PATH = '/setup';
 
@@ -33,7 +34,7 @@ export const SetupPage = ({ session }: { session: Session }) => {
   return (
     <Shell session={session}>
       <div className="max-w-2xl">
-        <PageHeader titleId="setup-title" title={t('setup.title')} description={t('setup.description')} />
+        <PageHeader titleId="setup-title" title={t('setup.title')} description={t('setup.description')} actions={<GuideLink page="channel" section="bot" />} />
         <Card aria-labelledby="setup-title">
           <LoginErrorNotice />
           {connected ? (

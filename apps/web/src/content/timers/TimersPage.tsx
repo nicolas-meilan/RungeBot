@@ -12,6 +12,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 export const timerListSchema = z.array(timerSchema);
@@ -65,7 +66,7 @@ export const TimersPage = () => {
   );
   return (
     <>
-      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={newTimer} />
+      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" />{newTimer}</>} />
       <Card aria-label={t('timers.title')}>
         <p className="m-0 flex items-center gap-2 text-sm text-fg-muted">
           <Info className="size-4 shrink-0" aria-hidden />

@@ -1,5 +1,5 @@
 import {
-  createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet, type RouterHistory,
+  createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet, useRouterState, type RouterHistory,
 } from '@tanstack/react-router';
 import type { Session } from '@runge-bot/contracts/session';
 import { ChannelHome } from './channel/ChannelHome';
@@ -35,15 +35,25 @@ const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPag
 const OverlayPage = lazyRouteComponent(() => import('./channelAdmin/OverlayPage'), 'OverlayPage');
 const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
 const BotPage = lazyRouteComponent(() => import('./channel/BotPage'), 'BotPage');
+// The documentation is public (no session) and loads apart from the panel.
+const DocsLayout = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsLayout');
+const DocsIndexPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsIndexRoute');
+const DocsPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsPageRoute');
+const DocsRecipePage = lazyRouteComponent(() => import('./docs/DocsPages'), 'RecipeRoute');
 
-/** Nothing of the panel shows without a session, and a new account chooses its username first. */
+/** The public documentation: no session needed. */
+const isDocsPath = (pathname: string): boolean => pathname === '/docs' || pathname.startsWith('/docs/');
+
+/** Nothing of the panel shows without a session, and a new account chooses its username first. The documentation is public. */
 const SessionGate = () => {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const session = useSession();
   const userId = session.data?.user.id;
   // Each person keeps their own language in this browser.
   useEffect(() => {
     if (userId !== undefined) applyAccountLanguage(userId);
   }, [userId]);
+  if (isDocsPath(pathname)) return <Outlet />;
   if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
   if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
   if (!session.data) return <LoginPage />;
@@ -137,7 +147,12 @@ const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/
 const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', component: Overlay });
 const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
 const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot', component: BotSection });
+const docsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/docs', component: DocsLayout });
+const docsIndexRoute = createRoute({ getParentRoute: () => docsRoute, path: '/', component: DocsIndexPage });
+const docsPageRoute = createRoute({ getParentRoute: () => docsRoute, path: '/$page', component: DocsPage });
+const docsRecipeRoute = createRoute({ getParentRoute: () => docsRoute, path: '/recipes/$recipeId', component: DocsRecipePage });
 const routeTree = rootRoute.addChildren([
+  docsRoute.addChildren([docsIndexRoute, docsPageRoute, docsRecipeRoute]),
   homeRoute,
   setupRoute,
   channelRoute.addChildren([

@@ -10,6 +10,7 @@ import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage, Success } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
+import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 const variableNamesSchema = z.object({ names: z.array(z.string()) });
@@ -102,6 +103,7 @@ export const VariablesPage = () => {
       <PageHeader
         title={t('variables.title')}
         description={t('variables.description')}
+        actions={<GuideLink page="variables" />}
       />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card aria-label={t('variables.listLabel')}>
