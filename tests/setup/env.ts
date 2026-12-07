@@ -1,10 +1,11 @@
 export const TEST_ENV = {
-  CLIENT_ID: 'test-client-id',
-  CLIENT_SECRET: 'test-client-secret',
+  DISTRIBUTION: '',
+  PRIVATE_CLIENT_ID: 'test-client-id',
+  PRIVATE_CLIENT_SECRET: 'test-client-secret',
+  PUBLIC_CLIENT_ID: 'test-public-client-id',
   ENCRYPTION_KEY: 'test-encryption-key-of-32-characters',
   // Blank: the server's own callback on PORT.
   LOGIN_REDIRECT_URI: '',
-  ENVIRONMENT: 'test',
   PORT: '7788',
   SERVER_MODE: '',
   BOT_EVENTS_PASSWORD: 'overlay-secret',

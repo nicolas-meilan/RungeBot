@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { listSchema, type List } from '@runge-bot/contracts/channels';
+import i18n from '../../i18n';
 
 export const listListSchema = z.array(listSchema);
 
@@ -9,11 +10,11 @@ export const TIMESTAMP_FIELD = 'timestamp';
 export type ListItem = List['items'][number];
 
 export const expirationLabel = (expiration: List['expiration']): string => {
-  if (!expiration) return 'Never';
+  if (!expiration) return i18n.t('lists.expiration.never');
   const { minutes } = expiration;
-  if (minutes % 1440 === 0) return `After ${minutes / 1440} ${minutes === 1440 ? 'day' : 'days'}`;
-  if (minutes % 60 === 0) return `After ${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`;
-  return `After ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  if (minutes % 1440 === 0) return i18n.t('lists.expiration.days', { count: minutes / 1440 });
+  if (minutes % 60 === 0) return i18n.t('lists.expiration.hours', { count: minutes / 60 });
+  return i18n.t('lists.expiration.minutes', { count: minutes });
 };
 
 /** The properties of the items besides key, value, and the timestamp, in order of appearance. */

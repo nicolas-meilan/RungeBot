@@ -14,7 +14,7 @@ const supervisor = vi.hoisted(() => ({
   startChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
 }));
 
-const BROADCASTER_SCOPES = ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers'];
+const BROADCASTER_SCOPES = ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers', 'user:read:moderated_channels'];
 const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:banned_users', 'moderator:read:followers'];
 const STREAMER = { user_id: '1001', login: 'streamer', scopes: BROADCASTER_SCOPES };
 const BOT = { user_id: '2002', login: 'botty', scopes: BOT_SCOPES };
@@ -80,7 +80,6 @@ const loginStatus = async (id: string) => {
 
 beforeEach(async () => {
   vi.stubEnv('PORT', '0');
-  vi.stubEnv('ENVIRONMENT', 'local');
   supervisor.startChannel.mockClear();
   vi.mocked(logger.warn).mockClear();
   await bootSchemaOnly();

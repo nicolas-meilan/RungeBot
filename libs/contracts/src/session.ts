@@ -12,6 +12,8 @@ export const panelChannelSchema = z.object({
   access: channelAccessSchema,
   /** The Twitch login of the channel's bot, or null before one is chosen. */
   bot: z.string().nullable(),
+  /** Whether the broadcaster's account has its tokens: false until it logs in to connect the channel (or after they are lost). */
+  broadcasterConnected: z.boolean(),
   /** Whether the bot can run the channel: it has a bot, and both accounts have their tokens. */
   ready: z.boolean(),
 });
@@ -19,6 +21,8 @@ export type PanelChannel = z.infer<typeof panelChannelSchema>;
 
 /** The account of the person logged in to the panel. */
 export const sessionUserSchema = z.object({
+  /** The account's database user ID: what the panel keys per-person data by (its language, in the browser). */
+  id: z.number().int(),
   twitchId: z.string(),
   /** The Twitch login. */
   login: z.string(),

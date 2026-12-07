@@ -1,10 +1,12 @@
 import type { ChannelAccess } from '@runge-bot/contracts/session';
+import type { en } from '../i18n/en';
 
 /** The pages of a channel, below /channels/$channelId. */
-export type SectionPath = '' | '/commands' | '/events' | '/timers' | '/lists' | '/variables' | '/settings' | '/overlay' | '/data';
+export type SectionPath = '' | '/bot' | '/commands' | '/events' | '/timers' | '/lists' | '/variables' | '/settings' | '/overlay' | '/data';
 
 export interface Section {
-  label: string;
+  /** The translation key of its name. */
+  labelKey: `sections.${keyof typeof en.sections}`;
   /** Where it opens. */
   path: SectionPath;
   /** Only the broadcaster sees it (the API keeps these routes for them: @BroadcasterOnly). */
@@ -13,15 +15,16 @@ export interface Section {
 
 /** The sections of a channel, in menu order. Home is the channel's page. */
 export const SECTIONS: Section[] = [
-  { label: 'Home', path: '' },
-  { label: 'Commands', path: '/commands' },
-  { label: 'Events', path: '/events' },
-  { label: 'Timers', path: '/timers' },
-  { label: 'Lists', path: '/lists' },
-  { label: 'Variables', path: '/variables', broadcasterOnly: true },
-  { label: 'Settings', path: '/settings', broadcasterOnly: true },
-  { label: 'Overlay', path: '/overlay', broadcasterOnly: true },
-  { label: 'Export & import', path: '/data', broadcasterOnly: true },
+  { labelKey: 'sections.home', path: '' },
+  { labelKey: 'sections.bot', path: '/bot', broadcasterOnly: true },
+  { labelKey: 'sections.commands', path: '/commands' },
+  { labelKey: 'sections.events', path: '/events' },
+  { labelKey: 'sections.timers', path: '/timers' },
+  { labelKey: 'sections.lists', path: '/lists' },
+  { labelKey: 'sections.variables', path: '/variables', broadcasterOnly: true },
+  { labelKey: 'sections.settings', path: '/settings', broadcasterOnly: true },
+  { labelKey: 'sections.overlay', path: '/overlay', broadcasterOnly: true },
+  { labelKey: 'sections.data', path: '/data', broadcasterOnly: true },
 ];
 
 export const sectionsFor = (access: ChannelAccess): Section[] => SECTIONS.filter((section) => (

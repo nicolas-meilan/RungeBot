@@ -1,9 +1,13 @@
+import { Braces } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { commandDefaultsSchema, type CommandDefaults as Defaults } from '@runge-bot/contracts/channels';
+import { Button } from '../../ui/Button';
+import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { Alert, ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { parseJsonObject } from './commandForm';
 
@@ -16,6 +20,7 @@ const removePath = (channelId: number, alias: string, { targetField, lookupValue
 );
 
 const AddDefault = ({ channelId, alias }: { channelId: number; alias: string }) => {
+  const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'commands');
   const [targetField, setTargetField] = useState('$result');
@@ -27,7 +32,7 @@ const AddDefault = ({ channelId, alias }: { channelId: number; alias: string }) 
     event.preventDefault();
     let parsed: Record<string, unknown>;
     try {
-      parsed = parseJsonObject(values, 'The values');
+      parsed = parseJsonObject(values, t('defaults.add.valuesField'));
     } catch (error) {
       setLocalError((error as Error).message);
       return;
@@ -40,63 +45,67 @@ const AddDefault = ({ channelId, alias }: { channelId: number; alias: string }) 
   };
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-label="Add default values">
-      <div className={styles.row}>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-field`}>Field</label>
-          <input id={`${id}-field`} className={ui.input} value={targetField} onChange={(event) => setTargetField(event.target.value)} required />
-          <span className={ui.hint}>$result, $arguments, or a request body field.</span>
-        </div>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-lookup`}>When the argument is</label>
-          <input id={`${id}-lookup`} className={ui.input} value={lookupValue} onChange={(event) => setLookupValue(event.target.value)} required />
-        </div>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-values`}>Values (JSON)</label>
-        <textarea
+    <form className="flex flex-col gap-4 rounded-xl border border-line bg-bg/40 p-4" onSubmit={submit} aria-label={t('defaults.add.title')}>
+      <h3 className="m-0 text-sm font-semibold text-fg">{t('defaults.add.title')}</h3>
+      <FormRow>
+        <Field label={t('defaults.add.field')} htmlFor={`${id}-field`} hint={t('defaults.add.fieldHint')}>
+          <Input id={`${id}-field`} className="font-mono" value={targetField} onChange={(event) => setTargetField(event.target.value)} required />
+        </Field>
+        <Field label={t('defaults.add.lookup')} htmlFor={`${id}-lookup`}>
+          <Input id={`${id}-lookup`} value={lookupValue} onChange={(event) => setLookupValue(event.target.value)} required />
+        </Field>
+      </FormRow>
+      <Field label={t('defaults.add.values')} htmlFor={`${id}-values`}>
+        <Textarea
           id={`${id}-values`}
-          className={ui.textarea}
           value={values}
           placeholder={'{ "$result": "Gold" }'}
           onChange={(event) => setValues(event.target.value)}
           required
         />
-      </div>
-      {localError && <p role="alert" className={ui.error}>{localError}</p>}
+      </Field>
+      {localError && <Alert>{localError}</Alert>}
       <ErrorMessage error={save.error} />
-      <div className={styles.actions}>
-        <button type="submit" className={ui.button} disabled={save.isPending}>Save default values</button>
-      </div>
+      <FormActions>
+        <Button type="submit" disabled={save.isPending}>{t('defaults.add.save')}</Button>
+      </FormActions>
     </form>
   );
 };
 
 /** The default values of a command: what it answers, or the arguments it uses, for a given lookup key. */
 export const CommandDefaults = ({ channelId, alias }: { channelId: number; alias: string }) => {
+  const { t } = useTranslation();
   const defaults = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands', alias, 'defaults'), commandDefaultsSchema);
   const remove = useChannelWrite(channelId, 'commands');
   return (
-    <section className={`${ui.card} ${styles.stack}`} aria-labelledby="defaults-title">
-      <h2 id="defaults-title" className={ui.cardTitle}>Default values</h2>
-      {defaults.isPending && <Loading />}
+    <Card aria-labelledby="defaults-title">
+      <CardHeader
+        id="defaults-title"
+        title={t('defaults.title')}
+        icon={<Braces aria-hidden />}
+        description={t('defaults.description')}
+      />
+      {defaults.isPending && <TableSkeleton rows={2} />}
       <ErrorMessage error={defaults.error} />
-      {defaults.data?.length === 0 && <p className={ui.muted}>None.</p>}
+      {defaults.data?.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('defaults.none')}</p>}
       {defaults.data && defaults.data.length > 0 && (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead><tr><th>Field</th><th>Argument</th><th>Values</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <colgroup><col className="w-[20%]" /><col className="w-[22%]" /><col /><col className="w-[64px]" /></colgroup>
+            <thead><tr><th>{t('defaults.columns.field')}</th><th>{t('defaults.columns.argument')}</th><th>{t('defaults.columns.values')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {defaults.data.map((entry) => (
                 <tr key={`${entry.targetField}\n${entry.lookupValue}`}>
-                  <td className={styles.name}>{entry.targetField}</td>
-                  <td>{entry.lookupValue}</td>
-                  <td className={styles.template}>{valuesText(entry.values)}</td>
-                  <td>
-                    <div className={styles.cellActions}>
+                  <td data-label={t('defaults.columns.field')} className="font-mono text-[13px] font-semibold text-accent">{entry.targetField}</td>
+                  <td data-label={t('defaults.columns.argument')} className="[overflow-wrap:anywhere]">{entry.lookupValue}</td>
+                  <td data-label={t('defaults.columns.values')} className="font-mono text-[12.5px] [overflow-wrap:anywhere] text-fg-soft">{valuesText(entry.values)}</td>
+                  <td data-actions="">
+                    <div className="flex justify-end">
                       <ConfirmButton
-                        label={`Delete the ${entry.targetField} values of ${entry.lookupValue}`}
-                        question="Delete these values?"
+                        iconOnly
+                        label={t('defaults.deleteLabel', { field: entry.targetField, lookup: entry.lookupValue })}
+                        question={t('defaults.deleteQuestion')}
                         pending={remove.isPending}
                         onConfirm={() => remove.mutate({ path: removePath(channelId, alias, entry), method: 'DELETE' })}
                       />
@@ -110,6 +119,6 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: number; alias
       )}
       <ErrorMessage error={remove.error} />
       <AddDefault channelId={channelId} alias={alias} />
-    </section>
+    </Card>
   );
 };

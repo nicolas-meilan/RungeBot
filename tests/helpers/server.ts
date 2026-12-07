@@ -10,6 +10,7 @@ import { getBootedRepos } from './app';
 export interface MockTwitchAccount {
   user_id: string;
   login: string;
+  /** The scopes its tokens grant. Default: the scopes its last login asked for, as Twitch does. */
   scopes?: string[];
   /** Twitch IDs of the channels it moderates (GET /helix/moderation/channels). */
   moderates?: string[];
@@ -58,33 +59,40 @@ export const startTestServer = async (supervisor: SupervisorMock) => {
   return { application, url: application.url!.replace('localhost', '127.0.0.1') };
 };
 
-/** Twitch's token, validate, and moderated channels endpoints: each login code belongs to one account. */
-export const mockTwitchAccounts = (network: SetupServer, accounts: Record<string, MockTwitchAccount>) => network.use(
-  mock.post('https://id.twitch.tv/oauth2/token', ({ request }) => {
-    const params = new URL(request.url).searchParams;
-    // A refresh token is <code>-r: refreshing it gives the tokens of that same login code.
-    const code = params.get('grant_type') === 'refresh_token'
-      ? (params.get('refresh_token') ?? '').replace(/-r$/, '')
-      : params.get('code') ?? '';
-    if (!accounts[code]) return HttpResponse.json({ status: 400, message: 'Invalid refresh token' }, { status: 400 });
-    return HttpResponse.json({ access_token: `${code}-a`, refresh_token: `${code}-r` });
-  }),
-  mock.get('https://id.twitch.tv/oauth2/validate', ({ request }) => {
-    const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
-    const account = accounts[code];
-    if (!account) return HttpResponse.json({ status: 401 }, { status: 401 });
-    return HttpResponse.json({
-      user_id: account.user_id, login: account.login, scopes: account.scopes ?? ['user:read:moderated_channels'], expires_in: 3600,
-    });
-  }),
-  mock.get('https://api.twitch.tv/helix/moderation/channels', ({ request }) => {
-    const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
-    const userId = new URL(request.url).searchParams.get('user_id');
-    const account = accounts[code];
-    if (!account || account.user_id !== userId) return HttpResponse.json({ status: 401 }, { status: 401 });
-    return HttpResponse.json({ data: (account.moderates ?? []).map((id) => ({ broadcaster_id: id })), pagination: {} });
-  }),
-);
+/**
+ * Twitch's token, validate, and moderated channels endpoints: each login code belongs to one account.
+ * Its tokens grant the scopes its last login asked for, unless the account says which.
+ */
+export const mockTwitchAccounts = (network: SetupServer, accounts: Record<string, MockTwitchAccount>) => {
+  const granted = new Map<string, string[]>();
+  return network.use(
+    mock.post('https://id.twitch.tv/oauth2/token', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      // A refresh token is <code>-r: refreshing it gives the tokens of that same login code.
+      const code = params.get('grant_type') === 'refresh_token'
+        ? (params.get('refresh_token') ?? '').replace(/-r$/, '')
+        : params.get('code') ?? '';
+      if (!accounts[code]) return HttpResponse.json({ status: 400, message: 'Invalid refresh token' }, { status: 400 });
+      if (params.get('grant_type') === 'authorization_code') granted.set(code, (params.get('scope') ?? '').split(' ').filter(Boolean));
+      return HttpResponse.json({ access_token: `${code}-a`, refresh_token: `${code}-r` });
+    }),
+    mock.get('https://id.twitch.tv/oauth2/validate', ({ request }) => {
+      const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
+      const account = accounts[code];
+      if (!account) return HttpResponse.json({ status: 401 }, { status: 401 });
+      return HttpResponse.json({
+        user_id: account.user_id, login: account.login, scopes: account.scopes ?? granted.get(code) ?? [], expires_in: 3600,
+      });
+    }),
+    mock.get('https://api.twitch.tv/helix/moderation/channels', ({ request }) => {
+      const code = request.headers.get('authorization')?.replace('Bearer ', '').replace(/-a$/, '') ?? '';
+      const userId = new URL(request.url).searchParams.get('user_id');
+      const account = accounts[code];
+      if (!account || account.user_id !== userId) return HttpResponse.json({ status: 401 }, { status: 401 });
+      return HttpResponse.json({ data: (account.moderates ?? []).map((id) => ({ broadcaster_id: id })), pagination: {} });
+    }),
+  );
+};
 
 export interface TestResponse {
   status: number;
@@ -128,12 +136,19 @@ export const request = (baseUrl: string, path: string, { method = 'GET', body, c
   })
 );
 
+/** The response to the panel login's callback, after the second login of an account with more roles (it is a bot too). */
+export const completePanelLogin = async (baseUrl: string, twitchUrl: string, code: string): Promise<TestResponse> => {
+  const state = new URL(twitchUrl).searchParams.get('state')!;
+  const done = await request(baseUrl, `/auth/twitch/callback?code=${code}&state=${state}`);
+  const next = done.status === 302 ? done.headers.location ?? '' : '';
+  return next.startsWith('https://id.twitch.tv/') ? completePanelLogin(baseUrl, next, code) : done;
+};
+
 /** Logs in to the panel with a login code (see mockTwitchAccounts) and returns the session cookie. */
 export const panelLogin = async (baseUrl: string, code: string): Promise<string> => {
   const start = await request(baseUrl, '/auth/twitch/panel');
   expect(start.status).toBe(302);
-  const state = new URL(start.headers.location!).searchParams.get('state')!;
-  const done = await request(baseUrl, `/auth/twitch/callback?code=${code}&state=${state}`);
+  const done = await completePanelLogin(baseUrl, start.headers.location!, code);
   expect(done.status).toBe(200);
   const cookie = String(done.headers['set-cookie']?.[0] ?? '').split(';')[0];
   expect(cookie).toMatch(/^runge_bot_session=[\w-]{43}$/);

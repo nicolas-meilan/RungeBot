@@ -1,15 +1,21 @@
+import { KeyRound, Lock, Plus } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { Button } from '../../ui/Button';
+import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Field, FormActions, FormRow, Input } from '../../ui/form';
+import { EmptyState, PageHeader } from '../../ui/layout';
+import { ErrorMessage, Success } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 const variableNamesSchema = z.object({ names: z.array(z.string()) });
 
 const SetVariable = ({ channelId }: { channelId: number }) => {
+  const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'variables');
   const [name, setName] = useState('');
@@ -24,45 +30,58 @@ const SetVariable = ({ channelId }: { channelId: number }) => {
     );
   };
   return (
-    <form className={styles.form} onSubmit={submit} aria-label="Set a variable">
-      <div className={styles.row}>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-name`}>Name</label>
-          <input id={`${id}-name`} className={ui.input} value={name} onChange={(event) => { setName(event.target.value); setSaved(undefined); }} required />
-          <span className={ui.hint}>Stored in uppercase, with spaces as _. A name that exists gets the new value.</span>
-        </div>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-value`}>Value</label>
-          <input
+    <form className="flex flex-col gap-4" onSubmit={submit} aria-label={t('variables.set.title')}>
+      <FormRow>
+        <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('variables.set.nameHint')}>
+          <Input
+            id={`${id}-name`}
+            className="font-mono uppercase"
+            placeholder="API_KEY"
+            value={name}
+            onChange={(event) => { setName(event.target.value); setSaved(undefined); }}
+            required
+          />
+        </Field>
+        <Field label={t('variables.set.value')} htmlFor={`${id}-value`} hint={t('variables.set.valueHint')}>
+          <Input
             id={`${id}-value`}
-            className={ui.input}
             type="password"
             autoComplete="off"
             value={value}
             onChange={(event) => setValue(event.target.value)}
             required
           />
-        </div>
-      </div>
+        </Field>
+      </FormRow>
       <ErrorMessage error={save.error} />
-      {saved && <p role="status" className={ui.success}>Saved {saved}.</p>}
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={save.isPending}>Save variable</button>
-      </div>
+      <FormActions>
+        <Button type="submit" variant="primary" disabled={save.isPending}>
+          <Plus aria-hidden />
+          {t('variables.set.save')}
+        </Button>
+        {saved && <Success>{t('variables.set.saved', { name: saved })}</Success>}
+      </FormActions>
     </form>
   );
 };
 
 const VariableRow = ({ channelId, name }: { channelId: number; name: string }) => {
+  const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'variables');
   return (
     <tr>
-      <td className={styles.name}>{`{${name}}`}</td>
-      <td>
-        <div className={styles.cellActions}>
+      <td data-label={t('variables.column')}>
+        <span className="inline-flex items-center gap-2 font-mono text-[13px] font-semibold text-accent">
+          <Lock className="size-3.5 text-fg-muted" aria-hidden />
+          {`{${name}}`}
+        </span>
+      </td>
+      <td data-actions="">
+        <div className="flex justify-end">
           <ConfirmButton
-            label={`Delete ${name}`}
-            question={`Delete ${name}? Commands that use it will fail.`}
+            iconOnly
+            label={t('variables.deleteLabel', { name })}
+            question={t('variables.deleteQuestion', { name })}
             pending={remove.isPending}
             onConfirm={() => remove.mutate({ path: channelPath(channelId, 'variables', name), method: 'DELETE' })}
           />
@@ -75,31 +94,35 @@ const VariableRow = ({ channelId, name }: { channelId: number; name: string }) =
 
 /** The channel's secret variables (API keys for command requests): their values are written, never shown. */
 export const VariablesPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const variables = useChannelQuery(channel.id, 'variables', channelPath(channel.id, 'variables'), variableNamesSchema);
   return (
     <>
-      <header className={styles.header}><h1 className={styles.title}>Variables</h1></header>
-      <div className={styles.stack}>
-        <section className={`${ui.card} ${styles.stack}`} aria-label="Variables">
-          <p className={ui.muted}>
-            Secrets for command requests, such as API keys. Use them in request headers as {'{NAME}'}. Their values are encrypted and never shown here.
-          </p>
-          {variables.isPending && <Loading />}
+      <PageHeader
+        title={t('variables.title')}
+        description={t('variables.description')}
+      />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Card aria-label={t('variables.listLabel')}>
+          <CardHeader title={t('variables.stored')} icon={<KeyRound aria-hidden />} />
+          {variables.isPending && <TableSkeleton rows={3} />}
           <ErrorMessage error={variables.error} />
-          {variables.data?.names.length === 0 && <p className={ui.muted}>No variables yet.</p>}
+          {variables.data?.names.length === 0 && <EmptyState icon={<KeyRound />} title={t('variables.empty')} />}
           {variables.data && variables.data.names.length > 0 && (
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead><tr><th>Variable</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <colgroup><col /><col className="w-[64px]" /></colgroup>
+                <thead><tr><th>{t('variables.column')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
                 <tbody>{variables.data.names.map((name) => <VariableRow key={name} channelId={channel.id} name={name} />)}</tbody>
               </table>
             </div>
           )}
-        </section>
-        <section className={ui.card} aria-label="Set a variable">
+        </Card>
+        <Card aria-label={t('variables.set.title')}>
+          <CardHeader title={t('variables.set.title')} icon={<Plus aria-hidden />} />
           <SetVariable channelId={channel.id} />
-        </section>
+        </Card>
       </div>
     </>
   );

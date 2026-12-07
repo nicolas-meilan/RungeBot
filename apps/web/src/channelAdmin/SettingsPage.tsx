@@ -1,53 +1,55 @@
+import { Shield, Sparkles, SquareTerminal } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { settingsSchema, type ChannelSettingKey, type ChannelSettings, type Settings } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../channel/currentChannel';
-import styles from '../content/content.module.css';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
-import { ErrorMessage, Loading } from '../ui/messages';
-import ui from '../ui/ui.module.css';
+import { Button } from '../ui/Button';
+import { Card, CardHeader } from '../ui/Card';
+import { Field, FormActions, Input } from '../ui/form';
+import { PageHeader } from '../ui/layout';
+import { ErrorMessage, Success } from '../ui/messages';
+import { FormSkeleton } from '../ui/Skeleton';
+import { Switch } from '../ui/Switch';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
 
+const settingBoxClass = 'flex flex-col gap-3 rounded-xl border border-line bg-bg/40 p-4';
+
 /** A setting that is on or off: it saves as soon as it changes. */
-const SwitchSetting = ({ settingKey, label, hint, settings }: {
-  settingKey: BooleanSetting;
-  label: string;
-  hint: string;
-  settings: Settings;
-}) => {
+const SwitchSetting = ({ settingKey, settings }: { settingKey: BooleanSetting; settings: Settings }) => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const id = useId();
   const save = useChannelWrite(channel.id, 'settings');
   return (
-    <div className={ui.field}>
-      <label className={ui.checkbox}>
-        <input
-          type="checkbox"
-          checked={settings.settings[settingKey]}
-          disabled={save.isPending}
-          aria-describedby={`${id}-hint`}
-          onChange={(event) => save.mutate({
-            path: channelPath(channel.id, 'settings', settingKey), method: 'PUT', body: { value: event.target.checked },
-          })}
-        />
-        {label}
-      </label>
-      <span id={`${id}-hint`} className={ui.hint}>{hint}</span>
+    <div className={settingBoxClass}>
+      <Switch
+        id={`${id}-switch`}
+        label={t(`settings.${settingKey}.label`)}
+        hint={t(`settings.${settingKey}.hint`)}
+        checked={settings.settings[settingKey]}
+        disabled={save.isPending}
+        onCheckedChange={(checked) => save.mutate({
+          path: channelPath(channel.id, 'settings', settingKey), method: 'PUT', body: { value: checked },
+        })}
+      />
       <ErrorMessage error={save.error} />
     </div>
   );
 };
 
 /** A setting with a value: it saves with its button, and goes back to its default while it is changed. */
-const ValueSettingForm = ({ settingKey, label, hint, placeholder, numeric = false, settings }: {
+const ValueSettingForm = ({ settingKey, placeholder, numeric = false, settings }: {
   settingKey: ValueSetting;
-  label: string;
-  hint: string;
   placeholder?: string;
   numeric?: boolean;
   settings: Settings;
 }) => {
+  const { t } = useTranslation();
+  const label = t(`settings.${settingKey}.label`);
+  const hint = t(`settings.${settingKey}.hint`);
   const channel = useCurrentChannel();
   const id = useId();
   const save = useChannelWrite(channel.id, 'settings');
@@ -65,23 +67,22 @@ const ValueSettingForm = ({ settingKey, label, hint, placeholder, numeric = fals
     const body = { value: numeric && /^\d+$/.test(text) ? Number(text) : text };
     reset.reset();
     save.mutate({ path: channelPath(channel.id, 'settings', settingKey), method: 'PUT', body }, {
-      onSuccess: () => { setDraft(undefined); setSaved(`${label} saved.`); },
+      onSuccess: () => { setDraft(undefined); setSaved(t('settings.saved', { label })); },
     });
   };
   const restore = () => {
     save.reset();
     reset.mutate({ path: channelPath(channel.id, 'settings', settingKey), method: 'DELETE' }, {
-      onSuccess: () => { setDraft(undefined); setSaved(`${label} is back to its default.`); },
+      onSuccess: () => { setDraft(undefined); setSaved(t('settings.reset', { label })); },
     });
   };
   const error = save.error ?? reset.error;
   return (
-    <form className={styles.form} onSubmit={submit} aria-label={`${label} setting`}>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-value`}>{label}</label>
-        <input
+    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label })}>
+      <Field label={label} htmlFor={`${id}-value`} hint={hint} hintId={`${id}-hint`}>
+        <Input
           id={`${id}-value`}
-          className={ui.input}
+          className={numeric ? 'sm:max-w-40' : undefined}
           inputMode={numeric ? 'numeric' : undefined}
           placeholder={placeholder}
           value={value}
@@ -89,89 +90,81 @@ const ValueSettingForm = ({ settingKey, label, hint, placeholder, numeric = fals
           aria-invalid={error ? true : undefined}
           onChange={(event) => { setDraft(event.target.value); setSaved(undefined); }}
         />
-        <span id={`${id}-hint`} className={ui.hint}>{hint}</span>
-      </div>
+      </Field>
       <ErrorMessage error={error} />
-      {saved && !error && <p role="status" className={ui.success}>{saved}</p>}
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={save.isPending || value === current}>Save</button>
+      <FormActions className="pt-0">
+        <Button type="submit" variant="primary" size="sm" disabled={save.isPending || value === current}>{t('common.save')}</Button>
         {isStored && (
-          <button type="button" className={ui.button} disabled={reset.isPending} onClick={restore}>Reset to default</button>
+          <Button variant="ghost" size="sm" disabled={reset.isPending} onClick={restore}>{t('settings.resetButton')}</Button>
         )}
-      </div>
+        {saved && !error && <Success>{saved}</Success>}
+      </FormActions>
     </form>
   );
 };
 
 /** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const settings = useChannelQuery(channel.id, 'settings', channelPath(channel.id, 'settings'), settingsSchema);
   const data = settings.data;
   return (
     <>
-      <header className={styles.header}><h1 className={styles.title}>Settings</h1></header>
-      {settings.isPending && <Loading />}
+      <PageHeader title={t('settings.title')} description={t('settings.description')} />
+      {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (
-        <div className={styles.stack}>
-          <section className={`${ui.card} ${styles.stack}`} aria-labelledby="commands-title">
-            <h2 id="commands-title" className={ui.cardTitle}>Commands</h2>
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <Card aria-labelledby="commands-title">
+            <CardHeader id="commands-title" title={t('settings.commandsTitle')} icon={<SquareTerminal aria-hidden />} />
             <ValueSettingForm
               settingKey="commandPrefix"
-              label="Command prefix"
-              hint="The symbol that starts the chat commands, such as ! in !commands. One of: ! # $ % & * + - : ; = ? ^ ~ |"
               placeholder="!"
               settings={data}
             />
-          </section>
-          <section className={`${ui.card} ${styles.stack}`} aria-labelledby="moderators-title">
-            <h2 id="moderators-title" className={ui.cardTitle}>Moderators</h2>
+          </Card>
+          <Card aria-labelledby="moderators-title">
+            <CardHeader id="moderators-title" title={t('settings.moderatorsTitle')} icon={<Shield aria-hidden />} />
             <SwitchSetting
               settingKey="allowModPanel"
-              label="Moderators can use this panel"
-              hint="Your Twitch moderators manage commands, events, timers, and lists, and send chat messages. Settings, variables, the overlay, and export and import stay yours."
               settings={data}
             />
             <SwitchSetting
               settingKey="allowModAdminCommands"
-              label="Moderators can use the admin chat commands"
-              hint="Adding and changing commands, timers, and lists from the chat. Only you can change this option."
               settings={data}
             />
-          </section>
-          <section className={`${ui.card} ${styles.stack}`} aria-labelledby="ai-title">
-            <h2 id="ai-title" className={ui.cardTitle}>AI</h2>
-            <p className={ui.muted}>Chat messages with the trigger go to an OpenAI-compatible server, which answers in the chat.</p>
-            <ValueSettingForm
-              settingKey="aiUrl"
-              label="Server URL"
-              hint="Base URL of the server, for example http://localhost:1234. Empty: the AI is off."
-              placeholder="Off"
-              settings={data}
+          </Card>
+          <Card aria-labelledby="ai-title" className="xl:col-span-2">
+            <CardHeader
+              id="ai-title"
+              title={t('settings.aiTitle')}
+              icon={<Sparkles aria-hidden />}
+              description={t('settings.aiDescription')}
             />
-            <ValueSettingForm
-              settingKey="aiModel"
-              label="Model"
-              hint="The model's name on the server. Empty: the first model the server lists."
-              placeholder="The server's first model"
-              settings={data}
-            />
-            <ValueSettingForm
-              settingKey="aiMemoryMessages"
-              label="Messages it remembers"
-              hint="How many messages of the conversation the AI keeps, from 1 to 50."
-              numeric
-              settings={data}
-            />
-            <ValueSettingForm
-              settingKey="aiTrigger"
-              label="Trigger"
-              hint="Text that sends a chat message to the AI. Empty: @ and the bot's username."
-              placeholder={channel.bot ? `@${channel.bot}` : '@ and the bot\'s username'}
-              settings={data}
-            />
-          </section>
+            <div className="grid gap-3 lg:grid-cols-2">
+              <ValueSettingForm
+                settingKey="aiUrl"
+                placeholder={t('settings.aiUrl.placeholder')}
+                settings={data}
+              />
+              <ValueSettingForm
+                settingKey="aiModel"
+                placeholder={t('settings.aiModel.placeholder')}
+                settings={data}
+              />
+              <ValueSettingForm
+                settingKey="aiMemoryMessages"
+                numeric
+                settings={data}
+              />
+              <ValueSettingForm
+                settingKey="aiTrigger"
+                placeholder={channel.bot ? `@${channel.bot}` : t('settings.aiTrigger.placeholder')}
+                settings={data}
+              />
+            </div>
+          </Card>
         </div>
       )}
     </>

@@ -1,0 +1,38 @@
+import * as RadixSwitch from '@radix-ui/react-switch';
+import type { ReactNode } from 'react';
+import { cn } from './cn';
+
+/** An on/off setting (role switch), named by its label and described by its hint. */
+export const Switch = ({ id, checked, onCheckedChange, disabled, label, hint }: {
+  id: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  label: ReactNode;
+  hint?: ReactNode;
+}) => (
+  <div className="flex items-start justify-between gap-6">
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className="cursor-pointer text-sm font-medium text-fg">{label}</label>
+      {hint && <span id={`${id}-hint`} className="text-xs leading-relaxed text-fg-muted">{hint}</span>}
+    </div>
+    <RadixSwitch.Root
+      id={id}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      disabled={disabled}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      className={cn(
+        'relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-bg transition-colors',
+        'data-[state=checked]:border-accent data-[state=checked]:bg-accent disabled:cursor-default disabled:opacity-60',
+      )}
+    >
+      <RadixSwitch.Thumb
+        className={cn(
+          'block size-[18px] translate-x-[3px] rounded-full bg-fg-muted shadow transition-transform',
+          'data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-on-accent',
+        )}
+      />
+    </RadixSwitch.Root>
+  </div>
+);

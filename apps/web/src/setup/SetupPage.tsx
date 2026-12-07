@@ -1,59 +1,60 @@
 import { Navigate } from '@tanstack/react-router';
 import type { Session } from '@runge-bot/contracts/session';
+import { useTranslation } from 'react-i18next';
 import { Shell } from '../layout/Shell';
-import ui from '../ui/ui.module.css';
+import { Card } from '../ui/Card';
+import { PageHeader } from '../ui/layout';
+import { Alert } from '../ui/messages';
+import { TwitchLoginLink } from '../ui/TwitchButton';
 import { BotLoginForm } from './BotLoginForm';
 import { getAccountLoginUrl, ownChannel, useLoginError } from './setup';
-import styles from './Setup.module.css';
 
 const SETUP_PATH = '/setup';
 
 /** Why the last login failed, as the server sent it back. */
 export const LoginErrorNotice = () => {
   const error = useLoginError();
-  return error ? <p role="alert" className={ui.error}>{error}</p> : null;
+  return error ? <Alert>{error}</Alert> : null;
 };
 
 /**
- * Adds the person's channel: first their own account logs in as the broadcaster, then the bot (their
- * account or another). Each login goes to Twitch and comes back here; once the channel is ready, the
- * bot starts it and this page opens the channel.
+ * Finishes the person's channel: the panel login already connected it (it is the broadcaster login),
+ * so only the bot (their account or another) is left. The login goes to Twitch and comes back here;
+ * once the channel is ready, the bot starts it and this page opens the channel. A channel whose
+ * broadcaster lost their tokens (or a session from before the panel login connected channels) asks
+ * to connect it first.
  */
 export const SetupPage = ({ session }: { session: Session }) => {
+  const { t } = useTranslation();
   const channel = ownChannel(session);
+  const connected = channel?.broadcasterConnected ? channel : undefined;
   if (channel?.ready) return <Navigate to="/channels/$channelId" params={{ channelId: String(channel.id) }} replace />;
 
   return (
     <Shell session={session}>
-      <section className={`${ui.card} ${ui.narrow}`} aria-labelledby="setup-title">
-        <h1 id="setup-title" className={ui.cardTitle}>Add your channel</h1>
-        <LoginErrorNotice />
-        {channel ? (
-          <div className={styles.steps}>
-            <span className={styles.stepTag}>Step 2 of 2</span>
-            <h2 className={ui.cardTitle}>Choose the bot</h2>
-            <p className={ui.muted}>
-              Your channel {channel.name} is connected. The bot is the account that writes in its chat.
-            </p>
-            <BotLoginForm channel={channel} returnTo={SETUP_PATH} />
-          </div>
-        ) : (
-          <div className={styles.steps}>
-            <span className={styles.stepTag}>Step 1 of 2</span>
-            <h2 className={ui.cardTitle}>Connect your channel</h2>
-            <p className={ui.muted}>
-              Log in to Twitch as {session.user.login} to let the bot read your channel&apos;s events (follows,
-              subscriptions, rewards) and manage it. Then you choose the bot.
-            </p>
-            <a
-              className={ui.primary}
-              href={getAccountLoginUrl({ role: 'broadcaster', username: session.user.login, returnTo: SETUP_PATH })}
-            >
-              Connect with Twitch
-            </a>
-          </div>
-        )}
-      </section>
+      <div className="max-w-2xl">
+        <PageHeader titleId="setup-title" title={t('setup.title')} description={t('setup.description')} />
+        <Card aria-labelledby="setup-title">
+          <LoginErrorNotice />
+          {connected ? (
+            <div className="flex flex-col gap-3">
+              <h2 className="m-0 text-lg font-semibold">{t('setup.botTitle')}</h2>
+              <p className="m-0 text-sm text-fg-muted">{t('setup.botText', { channel: connected.name })}</p>
+              <BotLoginForm channel={connected} returnTo={SETUP_PATH} />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <h2 className="m-0 text-lg font-semibold">{t('setup.connectTitle')}</h2>
+              <p className="m-0 text-sm text-fg-muted">{t('setup.connectText', { login: session.user.login })}</p>
+              <div className="pt-2">
+                <TwitchLoginLink href={getAccountLoginUrl({ role: 'broadcaster', username: session.user.login, returnTo: SETUP_PATH })}>
+                  {t('setup.connectButton')}
+                </TwitchLoginLink>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
     </Shell>
   );
 };

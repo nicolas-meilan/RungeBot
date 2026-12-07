@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
 import type { PanelEvent } from '@runge-bot/contracts/events';
@@ -33,10 +34,10 @@ export const mockStatus = (status = { running: true, online: false }) => network
 );
 
 export const SESSION: Session = {
-  user: { twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
+  user: { id: 1, twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
   channels: [
-    { id: 1, name: 'streamer', access: 'broadcaster', bot: 'botty', ready: true },
-    { id: 7, name: 'friend', access: 'moderator', bot: 'friend', ready: true },
+    { id: 1, name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: true },
+    { id: 7, name: 'friend', access: 'moderator', bot: 'friend', broadcasterConnected: true, ready: true },
   ],
 };
 
@@ -46,6 +47,12 @@ export const mockSession = (session: Session | null = SESSION) => network.use(
     ? HttpResponse.json(session)
     : HttpResponse.json({ statusCode: 401, message: 'Log in to the panel.' }, { status: 401 }))),
 );
+
+/** Opens the select named `label` (the panel's own, not a native one) and picks `option`. */
+export const chooseOption = async (label: string | RegExp, option: string | RegExp) => {
+  await userEvent.click(screen.getByLabelText(label));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
 
 /** The panel at `path`, with a query client that does not retry (the 401 handling stays). */
 export const renderApp = (path = '/') => {

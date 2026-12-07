@@ -1,17 +1,23 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { COMMAND_ROLES, commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Button } from '../../ui/Button';
+import { Card, CardHeader } from '../../ui/Card';
+import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
+import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { FormSkeleton } from '../../ui/Skeleton';
+import { Select } from '../../ui/Select';
 import { channelPath, useChannelQuery } from '../resources';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_LABELS, toCommandBody, toCommandForm, type CommandForm, type Header,
+  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
 } from './commandForm';
 
 /** Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. */
@@ -31,35 +37,41 @@ const useSaveCommand = (channelId: number, alias?: string) => {
 };
 
 const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (headers: Header[]) => void }) => {
+  const { t } = useTranslation();
   const update = (index: number, change: Partial<Header>) => onChange(headers.map((header, at) => (at === index ? { ...header, ...change } : header)));
   return (
-    <div className={styles.pairs}>
-      <span className={ui.label}>Headers</span>
+    <div className="flex flex-col gap-2">
+      <span className="text-[13px] font-medium text-fg-soft">{t('commandEditor.headers')}</span>
+      {headers.length === 0 && <p className="m-0 text-xs text-fg-muted">{t('commandEditor.noHeaders')}</p>}
       {headers.map((header, index) => (
-        <div key={index} className={styles.pair}>
-          <input
-            className={ui.input}
-            aria-label={`Header ${index + 1} name`}
-            placeholder="Name"
+        <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]">
+          <Input
+            aria-label={t('commandEditor.headerName', { index: index + 1 })}
+            placeholder={t('commandEditor.headerNamePlaceholder')}
+            className="font-mono text-[13px]"
             value={header.name}
             onChange={(event) => update(index, { name: event.target.value })}
           />
-          <input
-            className={ui.input}
-            aria-label={`Header ${index + 1} value`}
-            placeholder="Value"
+          <Input
+            aria-label={t('commandEditor.headerValue', { index: index + 1 })}
+            placeholder={t('commandEditor.headerValuePlaceholder')}
+            className="font-mono text-[13px]"
             value={header.value}
             onChange={(event) => update(index, { value: event.target.value })}
           />
-          <button type="button" className={ui.button} onClick={() => onChange(headers.filter((_, at) => at !== index))}>
-            Remove<span className="visually-hidden"> header {index + 1}</span>
-          </button>
+          <Button variant="ghost" className="text-fg-muted hover:text-error" onClick={() => onChange(headers.filter((_, at) => at !== index))}>
+            <X aria-hidden />
+            {t('commandEditor.removeHeader')}<span className="visually-hidden">{t('commandEditor.removeHeaderHidden', { index: index + 1 })}</span>
+          </Button>
         </div>
       ))}
       <div>
-        <button type="button" className={ui.button} onClick={() => onChange([...headers, { name: '', value: '' }])}>Add header</button>
+        <Button size="sm" onClick={() => onChange([...headers, { name: '', value: '' }])}>
+          <Plus aria-hidden />
+          {t('commandEditor.addHeader')}
+        </Button>
       </div>
-      <span className={ui.hint}>Tokens and variables such as {'{TWITCH_BOT_ACCESS_TOKEN}'} only go in headers.</span>
+      <span className="text-xs text-fg-muted">{t('commandEditor.headersHint')}</span>
     </div>
   );
 };
@@ -73,6 +85,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
   saveError: unknown;
   saved: boolean;
 }) => {
+  const { t } = useTranslation();
   const id = useId();
   const [form, setForm] = useState(initial);
   const [localError, setLocalError] = useState<string>();
@@ -90,105 +103,117 @@ const CommandFormView = ({ initial, submitLabel, onSave, saving, saveError, save
   };
 
   return (
-    <form className={`${ui.card} ${styles.form}`} onSubmit={submit} aria-label="Command">
-      <div className={styles.row}>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-aliases`}>Aliases</label>
-          <input id={`${id}-aliases`} className={ui.input} value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
-          <span className={ui.hint}>One or more, separated by spaces: !hello !hi</span>
-        </div>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-role`}>Who can use it</label>
-          <select id={`${id}-role`} className={ui.input} value={form.requiredRole} onChange={(event) => set('requiredRole', event.target.value)}>
-            {COMMAND_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-          </select>
-        </div>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-response`}>Response</label>
-        <textarea id={`${id}-response`} className={ui.textarea} value={form.response} onChange={(event) => set('response', event.target.value)} required />
-        <span className={ui.hint}>A template: {'{user}'}, {'{args}'}, {'{result.field}'}, and the rest of the language in the README.</span>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-description`}>Description</label>
-        <input id={`${id}-description`} className={ui.input} value={form.description} onChange={(event) => set('description', event.target.value)} />
-        <span className={ui.hint}>What !help shows for it.</span>
-      </div>
-      <div className={styles.row}>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-optional`}>Optional arguments</label>
-          <input id={`${id}-optional`} className={ui.input} value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
-        </div>
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-separator`}>Argument separator</label>
-          <input
-            id={`${id}-separator`}
-            className={ui.input}
-            value={form.argumentSeparator}
-            maxLength={1}
-            onChange={(event) => set('argumentSeparator', event.target.value)}
-          />
-        </div>
-      </div>
-      <label className={ui.checkbox}>
-        <input type="checkbox" checked={form.isSubcommand} onChange={(event) => set('isSubcommand', event.target.checked)} />
-        Subcommand (only other commands call it)
-      </label>
-      <label className={ui.checkbox}>
-        <input type="checkbox" checked={form.hasRequest} onChange={(event) => set('hasRequest', event.target.checked)} />
-        Call an API before answering
-      </label>
-      {form.hasRequest && (
-        <fieldset className={styles.fieldset}>
-          <legend>Request</legend>
-          <div className={styles.row}>
-            <div className={ui.field}>
-              <label className={ui.label} htmlFor={`${id}-method`}>Method</label>
-              <select id={`${id}-method`} className={ui.input} value={form.method} onChange={(event) => set('method', event.target.value)}>
-                {REQUEST_METHODS.map((method) => <option key={method}>{method}</option>)}
-              </select>
+    <form className="flex flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
+      <Card>
+        <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
+        <FormRow>
+          <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
+            <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+          </Field>
+          <Field label={t('commandEditor.role')} htmlFor={`${id}-role`}>
+            <Select
+              id={`${id}-role`}
+              value={form.requiredRole}
+              onValueChange={(role) => set('requiredRole', role)}
+              options={COMMAND_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))}
+            />
+          </Field>
+        </FormRow>
+        <Field label={t('commandEditor.response')} htmlFor={`${id}-response`} hint={t('commandEditor.responseHint')}>
+          <Textarea id={`${id}-response`} value={form.response} onChange={(event) => set('response', event.target.value)} required />
+        </Field>
+        <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
+          <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
+        </Field>
+      </Card>
+
+      <Card>
+        <CardHeader title={t('commandEditor.argumentsSection.title')} icon={<SlidersHorizontal aria-hidden />} description={t('commandEditor.argumentsSection.description')} />
+        <FormRow>
+          <Field label={t('commandEditor.optional')} htmlFor={`${id}-optional`} hint={t('commandEditor.optionalHint')}>
+            <Input id={`${id}-optional`} className="font-mono" value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
+          </Field>
+          <Field label={t('commandEditor.separator')} htmlFor={`${id}-separator`} hint={t('commandEditor.separatorHint')}>
+            <Input
+              id={`${id}-separator`}
+              className="font-mono"
+              value={form.argumentSeparator}
+              maxLength={1}
+              onChange={(event) => set('argumentSeparator', event.target.value)}
+            />
+          </Field>
+        </FormRow>
+        <Checkbox checked={form.isSubcommand} onChange={(event) => set('isSubcommand', event.target.checked)}>
+          {t('commandEditor.subcommand')}
+        </Checkbox>
+      </Card>
+
+      <Card>
+        <CardHeader title={t('commandEditor.requestSection.title')} icon={<Globe aria-hidden />} description={t('commandEditor.requestSection.description')} />
+        <Checkbox checked={form.hasRequest} onChange={(event) => set('hasRequest', event.target.checked)}>
+          {t('commandEditor.hasRequest')}
+        </Checkbox>
+        {form.hasRequest && (
+          <fieldset className="m-0 flex flex-col gap-4 rounded-xl border border-line bg-bg/40 p-4">
+            <legend className="sr-only">{t('commandEditor.requestLegend')}</legend>
+            <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <Field label={t('commandEditor.method')} htmlFor={`${id}-method`}>
+                <Select
+                  id={`${id}-method`}
+                  className="font-mono"
+                  value={form.method}
+                  onValueChange={(method) => set('method', method)}
+                  options={REQUEST_METHODS.map((method) => ({ value: method, label: method }))}
+                />
+              </Field>
+              <Field label={t('commandEditor.url')} htmlFor={`${id}-url`}>
+                <Input id={`${id}-url`} className="font-mono text-[13px]" placeholder="https://" value={form.url} onChange={(event) => set('url', event.target.value)} required />
+              </Field>
             </div>
-            <div className={ui.field}>
-              <label className={ui.label} htmlFor={`${id}-url`}>URL</label>
-              <input id={`${id}-url`} className={ui.input} value={form.url} onChange={(event) => set('url', event.target.value)} required />
-            </div>
-          </div>
-          <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor={`${id}-body`}>Body (JSON)</label>
-            <textarea id={`${id}-body`} className={ui.textarea} value={form.body} onChange={(event) => set('body', event.target.value)} />
-          </div>
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor={`${id}-error`}>Message when the request fails</label>
-            <input id={`${id}-error`} className={ui.input} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
-          </div>
-        </fieldset>
-      )}
-      {localError && <p role="alert" className={ui.error}>{localError}</p>}
-      <ErrorMessage error={saveError} />
-      {saved && <p role="status" className={ui.success}>Saved.</p>}
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={saving}>{submitLabel}</button>
+            <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
+            <Field label={t('commandEditor.body')} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
+              <Textarea id={`${id}-body`} className="min-h-36" placeholder={'{ "city": "{args}" }'} value={form.body} onChange={(event) => set('body', event.target.value)} />
+            </Field>
+            <Field label={t('commandEditor.requestError')} htmlFor={`${id}-error`}>
+              <Input id={`${id}-error`} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
+            </Field>
+          </fieldset>
+        )}
+      </Card>
+
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-pop backdrop-blur">
+        {localError && <Alert>{localError}</Alert>}
+        <ErrorMessage error={saveError} />
+        <FormActions className="pt-0">
+          <Button type="submit" variant="primary" disabled={saving}>{submitLabel}</Button>
+          {saved && <Success>{t('common.saved')}</Success>}
+        </FormActions>
       </div>
     </form>
   );
 };
 
-const BackToCommands = ({ channelId }: { channelId: number }) => (
-  <Link className={styles.back} to="/channels/$channelId/commands" params={{ channelId: String(channelId) }}>← Commands</Link>
-);
+const BackToCommands = ({ channelId }: { channelId: number }) => {
+  const { t } = useTranslation();
+  return (
+    <Link className={backLinkClass} to="/channels/$channelId/commands" params={{ channelId: String(channelId) }}>
+      <BackIcon aria-hidden />
+      {t('commandEditor.back')}
+    </Link>
+  );
+};
 
 export const NewCommandPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const navigate = useNavigate();
   const save = useSaveCommand(channel.id);
   return (
     <>
-      <BackToCommands channelId={channel.id} />
-      <header className={styles.header}><h1 className={styles.title}>New command</h1></header>
+      <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} />
       <CommandFormView
         initial={EMPTY_COMMAND_FORM}
-        submitLabel="Create command"
+        submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         saveError={save.error}
         saved={false}
@@ -204,14 +229,15 @@ export const NewCommandPage = () => {
 };
 
 const EditCommand = ({ channelId, command }: { channelId: number; command: Command }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [alias] = command.aliases;
   const save = useSaveCommand(channelId, alias);
   return (
-    <div className={styles.stack}>
+    <Stack>
       <CommandFormView
         initial={toCommandForm(command)}
-        submitLabel="Save"
+        submitLabel={t('common.save')}
         saving={save.isPending}
         saveError={save.error}
         saved={save.isSuccess}
@@ -225,7 +251,7 @@ const EditCommand = ({ channelId, command }: { channelId: number; command: Comma
         })}
       />
       <CommandDefaults channelId={channelId} alias={alias} />
-    </div>
+    </Stack>
   );
 };
 
@@ -235,11 +261,11 @@ export const EditCommandPage = () => {
   const command = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands', alias), commandSchema);
   return (
     <>
-      <BackToCommands channelId={channel.id} />
-      <header className={styles.header}>
-        <h1 className={styles.title}>{command.data ? command.data.aliases.map(aliasLabel).join(', ') : aliasLabel(alias)}</h1>
-      </header>
-      {command.isPending && <Loading />}
+      <PageHeader
+        back={<BackToCommands channelId={channel.id} />}
+        title={command.data ? command.data.aliases.map(aliasLabel).join(', ') : aliasLabel(alias)}
+      />
+      {command.isPending && <FormSkeleton fields={4} />}
       <ErrorMessage error={command.error} />
       {command.data && <EditCommand key={command.data.id} channelId={channel.id} command={command.data} />}
     </>

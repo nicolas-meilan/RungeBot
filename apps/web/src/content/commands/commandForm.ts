@@ -1,15 +1,21 @@
 import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
+import i18n from '../../i18n';
 
 export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
-export const ROLE_LABELS: Record<string, string> = {
-  BASIC: 'Everyone',
-  SUBSCRIPTOR: 'Subscribers',
-  VIP: 'VIPs',
-  MOD: 'Moderators',
-  BOT: 'The bot',
-  BROADCASTER: 'Broadcaster',
-};
+const ROLE_KEYS = {
+  BASIC: 'roles.BASIC',
+  SUBSCRIPTOR: 'roles.SUBSCRIPTOR',
+  VIP: 'roles.VIP',
+  MOD: 'roles.MOD',
+  BOT: 'roles.BOT',
+  BROADCASTER: 'roles.BROADCASTER',
+} as const;
+
+/** Who a role is, in the panel's language; an unknown role shows as it is. */
+export const roleLabel = (role: string): string => (
+  role in ROLE_KEYS ? i18n.t(ROLE_KEYS[role as keyof typeof ROLE_KEYS]) : role
+);
 
 export interface Header {
   name: string;
@@ -39,7 +45,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   description: '',
   requiredRole: 'BASIC',
   isSubcommand: false,
-  argumentSeparator: '',
+  argumentSeparator: '/',
   optionalArguments: '',
   hasRequest: false,
   method: 'GET',
@@ -53,10 +59,22 @@ const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boolean);
 
 export const aliasLabel = (alias: string): string => `!${alias}`;
 
-export const toCommandForm = ({ aliases, definition, description, requiredRole, isSubcommand }: Command): CommandForm => {
-  const request = definition.request as {
-    method?: string; url?: string; headers?: Record<string, string>; body?: unknown; error?: string;
-  } | undefined;
+/** The endpoint request of a command, as the template engine stores it. */
+export interface CommandRequest {
+  method?: string;
+  url?: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+  error?: string;
+}
+
+export const readRequest = (command: Pick<Command, 'definition'>): CommandRequest | undefined => (
+  command.definition.request as CommandRequest | undefined
+);
+
+export const toCommandForm = (command: Command): CommandForm => {
+  const { aliases, definition, description, requiredRole, isSubcommand } = command;
+  const request = readRequest(command);
   return {
     aliases: aliases.map(aliasLabel).join(' '),
     response: definition.response,
@@ -80,9 +98,9 @@ export const parseJsonObject = (text: string, field: string): Record<string, unk
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error(`${field} is not valid JSON.`);
+    throw new Error(i18n.t('errors.invalidJson', { field }));
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${field} must be a JSON object.`);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(i18n.t('errors.notJsonObject', { field }));
   return parsed as Record<string, unknown>;
 };
 
@@ -107,7 +125,7 @@ export const toCommandBody = (form: CommandForm): CreateCommand => {
           method: form.method,
           url: form.url.trim(),
           headers: Object.fromEntries(headers.map(({ name, value }) => [name.trim(), value])),
-          ...(form.body.trim() ? { body: parseJsonObject(form.body, 'The request body') } : {}),
+          ...(form.body.trim() ? { body: parseJsonObject(form.body, i18n.t('commandEditor.bodyField')) } : {}),
           error: form.requestError,
         },
       } : {}),

@@ -1,16 +1,15 @@
-import type { ServerResponse } from 'http';
+import type { IncomingMessage, ServerResponse } from 'http';
 import {
-  BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Query, Res, UseGuards,
+  BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
+import { missingScopes } from '@runge-bot/twitch/auth';
 import {
   BeginLoginResult, LoginError, LoginFlow, LoginRequest, LoginStatus,
 } from '@runge-bot/twitch/loginFlow';
 import {
   handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorMessage, loginErrorPage, panelLoginPage,
 } from '@runge-bot/twitch/loginPages';
-import type { Repositories } from '@runge-bot/core/domain/ports';
 import { isLocalPath, PanelLoginFlow } from '@runge-bot/twitch/panelLogin';
-import { REPOSITORIES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { PanelSessions } from './panelSessions';
 
@@ -41,7 +40,8 @@ const readLoginRequest = (input: unknown): LoginRequest => {
 
 /**
  * Twitch logins through the server, all redirected to /auth/twitch/callback:
- * - The panel: GET /auth/twitch/panel, for anyone; the session cookie says who it is.
+ * - The panel: GET /auth/twitch/panel, for anyone; it is also the broadcaster login (the account's
+ *   tokens are stored and it gets its channel), and the session cookie says who it is.
  * - The accounts that run a channel (AccountLoginGuard): a browser opens /auth/twitch/login (the
  *   panel passes `returnTo` to come back to it, with `loginError` when it failed); scripts start a
  *   login with POST /auth/twitch/logins and follow it with GET /auth/twitch/logins/:id.
@@ -52,12 +52,18 @@ export class AuthController {
     @Inject(LoginFlow) private readonly logins: LoginFlow,
     @Inject(PanelLoginFlow) private readonly panelLogins: PanelLoginFlow,
     @Inject(PanelSessions) private readonly sessions: PanelSessions,
-    @Inject(REPOSITORIES) private readonly repos: Repositories,
   ) {}
 
-  /** Sends the browser to Twitch to log in to the panel; afterwards it goes back to `returnTo` (a path of this server). */
+  /**
+   * Sends the browser to Twitch to log in to the panel; afterwards it goes back to `returnTo` (a path
+   * of this server). A browser that already has a session goes straight there.
+   */
   @Get('panel')
-  panel(@Query('returnTo') returnTo: unknown, @Res() res: ServerResponse): void {
+  async panel(@Query('returnTo') returnTo: unknown, @Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
+    if (await this.sessions.fromRequest(req)) {
+      redirect(res, isLocalPath(returnTo) ? returnTo : '/');
+      return;
+    }
     const { url } = this.panelLogins.begin(typeof returnTo === 'string' ? returnTo : undefined);
     redirect(res, url);
   }
@@ -123,15 +129,26 @@ export class AuthController {
   }
 
   /**
-   * Opens the panel session and sends the browser back to the panel (or shows who logged in). Anyone
-   * who logs in gets an account (a generic username the panel asks them to change).
+   * Stores the account's tokens, creates its channel, opens the panel session, and sends the browser
+   * back to the panel (or shows who logged in). Anyone who logs in gets an account (a generic username
+   * the panel asks them to change) and a channel. An account that is also a bot gets its tokens
+   * replaced only by a second login that asks for the scopes of every role (transparent when Twitch
+   * already has them authorized), so its bot keeps working.
    */
   private async panelCallback(query: LoginCallbackQuery, res: ServerResponse): Promise<void> {
     try {
       if (query.error) throw this.panelLogins.fail(query.state, query.error_description || query.error);
-      const { identity, refreshToken, returnTo } = await this.panelLogins.complete(query.state, query.code);
-      const account = await this.repos.users.ensureUser(identity.twitchId, identity.login);
-      res.setHeader('Set-Cookie', this.sessions.cookie(await this.sessions.create(identity, account.id, refreshToken)));
+      const login = await this.panelLogins.complete(query.state, query.code);
+      const { identity, returnTo } = login;
+      const scopes = await this.logins.getPanelLoginScopes(identity.twitchId);
+      const missing = missingScopes(login.tokenIdentity, scopes);
+      if (missing.length) {
+        if (login.extended) throw new LoginError(`The login did not grant: ${missing.join(', ')}.`);
+        redirect(res, this.panelLogins.begin(returnTo, { scopes, extended: true }).url);
+        return;
+      }
+      const { account } = await this.logins.completeBroadcaster(login.tokenIdentity, login.tokens);
+      res.setHeader('Set-Cookie', this.sessions.cookie(await this.sessions.create(identity, account.id)));
       if (returnTo) {
         redirect(res, returnTo);
         return;

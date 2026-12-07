@@ -1,19 +1,30 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
+import { Alert, ErrorMessage } from '../../ui/messages';
+import { FormSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 
-const BackToTimers = ({ channelId }: { channelId: number }) => (
-  <Link className={styles.back} to="/channels/$channelId/timers" params={{ channelId: String(channelId) }}>← Timers</Link>
-);
+const BackToTimers = ({ channelId }: { channelId: number }) => {
+  const { t } = useTranslation();
+  return (
+    <Link className={backLinkClass} to="/channels/$channelId/timers" params={{ channelId: String(channelId) }}>
+      <BackIcon aria-hidden />
+      {t('timerEditor.back')}
+    </Link>
+  );
+};
 
 /** A timer; without `timer`, a new one (its name cannot change later). */
 const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) => {
+  const { t } = useTranslation();
   const id = useId();
   const navigate = useNavigate();
   const save = useChannelWrite(channelId, 'timers');
@@ -31,68 +42,64 @@ const TimerForm = ({ channelId, timer }: { channelId: number; timer?: Timer }) =
   };
 
   return (
-    <form className={`${ui.card} ${styles.form}`} onSubmit={submit} aria-label="Timer">
-      <div className={styles.row}>
-        {!timer && (
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor={`${id}-name`}>Name</label>
-            <input id={`${id}-name`} className={ui.input} value={name} onChange={(event) => setName(event.target.value)} required />
-          </div>
-        )}
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={`${id}-minutes`}>Every (minutes)</label>
-          <input
-            id={`${id}-minutes`}
-            className={ui.input}
-            type="number"
-            min={1}
-            step={1}
-            value={minutes}
-            onChange={(event) => setMinutes(event.target.value)}
-            required
-          />
-        </div>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-action`}>Action</label>
-        <textarea id={`${id}-action`} className={ui.textarea} value={action} onChange={(event) => setAction(event.target.value)} required />
-        <span className={ui.hint}>A template, an endpoint, or a command call, as in an event.</span>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-description`}>Description</label>
-        <input id={`${id}-description`} className={ui.input} value={description} onChange={(event) => setDescription(event.target.value)} />
-      </div>
-      <ErrorMessage error={save.error} />
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={save.isPending}>{timer ? 'Save' : 'Create timer'}</button>
-      </div>
+    <form onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
+      <Card>
+        <FormRow>
+          {!timer && (
+            <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
+              <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} required />
+            </Field>
+          )}
+          <Field label={t('timerEditor.minutes')} htmlFor={`${id}-minutes`}>
+            <Input
+              id={`${id}-minutes`}
+              type="number"
+              min={1}
+              step={1}
+              value={minutes}
+              onChange={(event) => setMinutes(event.target.value)}
+              required
+            />
+          </Field>
+        </FormRow>
+        <Field label={t('common.action')} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
+          <Textarea id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
+        </Field>
+        <Field label={t('common.description')} htmlFor={`${id}-description`}>
+          <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+        <ErrorMessage error={save.error} />
+        <FormActions>
+          <Button type="submit" variant="primary" disabled={save.isPending}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
+        </FormActions>
+      </Card>
     </form>
   );
 };
 
 export const NewTimerPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   return (
     <>
-      <BackToTimers channelId={channel.id} />
-      <header className={styles.header}><h1 className={styles.title}>New timer</h1></header>
+      <PageHeader back={<BackToTimers channelId={channel.id} />} title={t('timerEditor.newTitle')} description={t('timerEditor.newDescription')} />
       <TimerForm channelId={channel.id} />
     </>
   );
 };
 
 export const EditTimerPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const { name } = useParams({ from: '/channels/$channelId/timers/$name' });
   const timers = useChannelQuery(channel.id, 'timers', channelPath(channel.id, 'timers'), timerListSchema);
   const timer = timers.data?.find((each) => each.name === name);
   return (
     <>
-      <BackToTimers channelId={channel.id} />
-      <header className={styles.header}><h1 className={styles.title}>{name}</h1></header>
-      {timers.isPending && <Loading />}
+      <PageHeader back={<BackToTimers channelId={channel.id} />} title={name} />
+      {timers.isPending && <FormSkeleton />}
       <ErrorMessage error={timers.error} />
-      {timers.data && !timer && <p role="alert" className={ui.error}>Timer {name} not found.</p>}
+      {timers.data && !timer && <Alert>{t('timerEditor.notFound', { name })}</Alert>}
       {timer && <TimerForm channelId={channel.id} timer={timer} />}
     </>
   );

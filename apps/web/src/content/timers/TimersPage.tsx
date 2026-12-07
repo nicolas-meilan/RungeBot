@@ -1,38 +1,47 @@
 import { Link } from '@tanstack/react-router';
+import { Clock, Info, Pencil, Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import i18n from '../../i18n';
 import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { Badge } from '../../ui/Badge';
+import { buttonVariants } from '../../ui/Button';
+import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { EmptyState, PageHeader } from '../../ui/layout';
+import { ErrorMessage } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 
 export const timerListSchema = z.array(timerSchema);
 
-export const everyLabel = (minutes: number): string => (minutes === 1 ? 'Every minute' : `Every ${minutes} minutes`);
+export const everyLabel = (minutes: number): string => i18n.t('timers.every', { count: minutes });
 
 const TimerRow = ({ channelId, timer }: { channelId: number; timer: Timer }) => {
+  const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'timers');
   return (
     <tr>
-      <td className={styles.name}>{timer.name}</td>
-      <td>{everyLabel(timer.intervalMinutes)}</td>
-      <td className={styles.template}>{timer.action}</td>
-      <td>{timer.description || <span className={ui.muted}>—</span>}</td>
-      <td>
-        <div className={styles.cellActions}>
+      <td data-label={t('timers.columns.timer')} className="font-semibold [overflow-wrap:anywhere] text-fg">{timer.name}</td>
+      <td data-label={t('timers.columns.every')}><Badge tone="accent">{everyLabel(timer.intervalMinutes)}</Badge></td>
+      <td data-label={t('common.action')} className="font-mono text-[13px] [overflow-wrap:anywhere] text-fg-soft">{timer.action}</td>
+      <td data-label={t('common.description')} className="text-fg-soft">{timer.description || <span className="text-fg-muted">—</span>}</td>
+      <td data-actions="">
+        <div className="flex justify-end gap-1">
           <Link
-            className={ui.button}
+            className={buttonVariants({ variant: 'secondary', size: 'iconSm' })}
             to="/channels/$channelId/timers/$name"
             params={{ channelId: String(channelId), name: timer.name }}
-            aria-label={`Edit ${timer.name}`}
+            aria-label={t('timers.editLabel', { name: timer.name })}
+            title={t('common.edit')}
           >
-            Edit
+            <Pencil aria-hidden />
           </Link>
           <ConfirmButton
-            label={`Delete ${timer.name}`}
-            question={`Delete ${timer.name}?`}
+            iconOnly
+            label={t('timers.deleteLabel', { name: timer.name })}
+            question={t('timers.deleteQuestion', { name: timer.name })}
             pending={remove.isPending}
             onConfirm={() => remove.mutate({ path: channelPath(channelId, 'timers', timer.name), method: 'DELETE' })}
           />
@@ -45,28 +54,36 @@ const TimerRow = ({ channelId, timer }: { channelId: number; timer: Timer }) => 
 
 /** The channel's timers: actions the bot runs every N minutes while the stream is live. */
 export const TimersPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const timers = useChannelQuery(channel.id, 'timers', channelPath(channel.id, 'timers'), timerListSchema);
+  const newTimer = (
+    <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }}>
+      <Plus aria-hidden />
+      {t('timers.new')}
+    </Link>
+  );
   return (
     <>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Timers</h1>
-        <Link className={ui.primary} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }}>New timer</Link>
-      </header>
-      <section className={`${ui.card} ${styles.stack}`} aria-label="Timers">
-        <p className={ui.muted}>Timers only run while the stream is live.</p>
-        {timers.isPending && <Loading />}
+      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={newTimer} />
+      <Card aria-label={t('timers.title')}>
+        <p className="m-0 flex items-center gap-2 text-sm text-fg-muted">
+          <Info className="size-4 shrink-0" aria-hidden />
+          {t('timers.liveOnly')}
+        </p>
+        {timers.isPending && <TableSkeleton />}
         <ErrorMessage error={timers.error} />
-        {timers.data?.length === 0 && <p className={ui.muted}>No timers yet.</p>}
+        {timers.data?.length === 0 && <EmptyState icon={<Clock />} title={t('timers.emptyTitle')}>{t('timers.emptyText')}</EmptyState>}
         {timers.data && timers.data.length > 0 && (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead><tr><th>Timer</th><th>How often</th><th>Action</th><th>Description</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <colgroup><col className="w-[16%]" /><col className="w-[16%]" /><col /><col className="w-[20%]" /><col className="w-[92px]" /></colgroup>
+              <thead><tr><th>{t('timers.columns.timer')}</th><th>{t('timers.columns.every')}</th><th>{t('common.action')}</th><th>{t('common.description')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
               <tbody>{timers.data.map((timer) => <TimerRow key={timer.name} channelId={channel.id} timer={timer} />)}</tbody>
             </table>
           </div>
         )}
-      </section>
+      </Card>
     </>
   );
 };

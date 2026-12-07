@@ -1,7 +1,6 @@
 import type { NewPanelSession, PanelModeration, StoredPanelSession } from '@runge-bot/core/domain/panelSessions';
 import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
-import { decrypt, encrypt } from './encryption';
 
 const parseTwitchIds = (json: string): string[] => {
   const value: unknown = JSON.parse(json);
@@ -16,7 +15,6 @@ export const createPanelSessionRepository = (db: Database): PanelSessionReposito
       .values({
         id_hash: session.idHash,
         user_id: session.userId,
-        refresh_token: encrypt(session.refreshToken),
         moderated_twitch_ids: JSON.stringify(session.moderatedTwitchIds),
         moderation_checked_at: session.moderationCheckedAt,
         last_seen_at: session.lastSeenAt,
@@ -30,7 +28,7 @@ export const createPanelSessionRepository = (db: Database): PanelSessionReposito
       .innerJoin('user', 'user.id', 'panel_session.user_id')
       .select([
         'panel_session.id_hash', 'panel_session.user_id', 'user.twitch_id', 'user.twitch_username',
-        'panel_session.refresh_token', 'panel_session.moderated_twitch_ids', 'panel_session.moderation_checked_at',
+        'panel_session.moderated_twitch_ids', 'panel_session.moderation_checked_at',
         'panel_session.last_seen_at', 'panel_session.expires_at',
       ])
       .where('panel_session.id_hash', '=', idHash)
@@ -40,7 +38,6 @@ export const createPanelSessionRepository = (db: Database): PanelSessionReposito
       userId: row.user_id,
       twitchId: row.twitch_id,
       login: row.twitch_username,
-      refreshToken: decrypt(row.refresh_token),
       moderatedTwitchIds: parseTwitchIds(row.moderated_twitch_ids),
       moderationCheckedAt: row.moderation_checked_at,
       lastSeenAt: row.last_seen_at,
@@ -51,7 +48,6 @@ export const createPanelSessionRepository = (db: Database): PanelSessionReposito
   const updateModeration = async (idHash: string, moderation: PanelModeration): Promise<void> => {
     await kysely.updateTable('panel_session')
       .set({
-        refresh_token: encrypt(moderation.refreshToken),
         moderated_twitch_ids: JSON.stringify(moderation.moderatedTwitchIds),
         moderation_checked_at: moderation.moderationCheckedAt,
       })

@@ -1,11 +1,17 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Hourglass, Inbox, Pencil, Rows3 } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { List } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { Button } from '../../ui/Button';
+import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { ErrorMessage, Loading } from '../../ui/messages';
-import ui from '../../ui/ui.module.css';
-import styles from '../content.module.css';
+import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { BackIcon, backLinkClass, EmptyState, PageHeader, Stack } from '../../ui/layout';
+import i18n from '../../i18n';
+import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { TableSkeleton } from '../../ui/Skeleton';
 import { parseJsonObject } from '../commands/commandForm';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { AvailabilityButton } from './ListsPage';
@@ -17,6 +23,7 @@ const editableFields = (item: ListItem): Record<string, unknown> => Object.fromE
 );
 
 const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
+  const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'lists');
   const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
@@ -27,31 +34,37 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
     save.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } });
   };
   return (
-    <form className={`${ui.card} ${styles.form}`} onSubmit={submit} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={ui.cardTitle}>Expiration: {expirationLabel(list.expiration)}</h2>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-minutes`}>Items expire after (minutes)</label>
-        <input
-          id={`${id}-minutes`}
-          className={`${ui.input} ${styles.search}`}
-          type="number"
-          min={1}
-          step={1}
-          value={minutes}
-          onChange={(event) => setMinutes(event.target.value)}
-        />
-        <span className={ui.hint}>Empty: items never expire. The bot checks once a day, so an item can stay up to a day longer.</span>
-      </div>
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-action`}>Action when an item expires</label>
-        <textarea id={`${id}-action`} className={ui.textarea} value={action} onChange={(event) => setAction(event.target.value)} />
-        <span className={ui.hint}>Optional. {'{ITEM...}'} and {'{LIST_NAME}'} hold the expired item and its list.</span>
-      </div>
-      <ErrorMessage error={save.error} />
-      {save.isSuccess && <p role="status" className={ui.success}>Saved.</p>}
-      <div className={styles.actions}>
-        <button type="submit" className={ui.button} disabled={save.isPending}>Save expiration</button>
-      </div>
+    <form onSubmit={submit} aria-labelledby={`${id}-title`}>
+      <Card>
+        <CardHeader id={`${id}-title`} title={t('list.expiration.title', { label: expirationLabel(list.expiration) })} icon={<Hourglass aria-hidden />} />
+        <Field
+          label={t('list.expiration.minutes')}
+          htmlFor={`${id}-minutes`}
+          hint={t('list.expiration.minutesHint')}
+        >
+          <Input
+            id={`${id}-minutes`}
+            className="sm:max-w-60"
+            type="number"
+            min={1}
+            step={1}
+            value={minutes}
+            onChange={(event) => setMinutes(event.target.value)}
+          />
+        </Field>
+        <Field
+          label={t('list.expiration.action')}
+          htmlFor={`${id}-action`}
+          hint={t('list.expiration.actionHint')}
+        >
+          <Textarea id={`${id}-action`} value={action} onChange={(event) => setAction(event.target.value)} />
+        </Field>
+        <ErrorMessage error={save.error} />
+        <FormActions>
+          <Button type="submit" disabled={save.isPending}>{t('list.expiration.save')}</Button>
+          {save.isSuccess && <Success>{t('common.saved')}</Success>}
+        </FormActions>
+      </Card>
     </form>
   );
 };
@@ -60,6 +73,7 @@ const Expiration = ({ channelId, list }: { channelId: number; list: List }) => {
 const ItemForm = ({ channelId, list, editing, onDone }: {
   channelId: number; list: List; editing?: ListItem; onDone: () => void;
 }) => {
+  const { t } = useTranslation();
   const id = useId();
   const write = useChannelWrite(channelId, 'lists');
   const [key, setKey] = useState('');
@@ -71,7 +85,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
     event.preventDefault();
     let extra: Record<string, unknown> = {};
     try {
-      if (fields.trim()) extra = parseJsonObject(fields, 'The fields');
+      if (fields.trim()) extra = parseJsonObject(fields, t('list.form.fieldsField'));
     } catch (error) {
       setLocalError((error as Error).message);
       return;
@@ -86,70 +100,73 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
   };
 
   return (
-    <form className={styles.form} onSubmit={submit} aria-label={editing ? `Edit item ${String(editing.key)}` : 'Add an item'}>
-      <h3 className={ui.label}>{editing ? `Edit ${String(editing.key)}` : 'Add an item'}</h3>
+    <form
+      className={`flex flex-col gap-4 rounded-xl border p-4 ${editing ? 'border-accent/50 bg-accent-soft/40' : 'border-line bg-bg/40'}`}
+      onSubmit={submit}
+      aria-label={editing ? t('list.form.editLabel', { key: String(editing.key) }) : t('list.form.addTitle')}
+    >
+      <h3 className="m-0 text-sm font-semibold text-fg">{editing ? t('list.form.editTitle', { key: String(editing.key) }) : t('list.form.addTitle')}</h3>
       {!editing && (
-        <div className={styles.row}>
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor={`${id}-key`}>Key</label>
-            <input id={`${id}-key`} className={ui.input} value={key} onChange={(event) => setKey(event.target.value)} required />
-          </div>
-          <div className={ui.field}>
-            <label className={ui.label} htmlFor={`${id}-value`}>Value</label>
-            <input id={`${id}-value`} className={ui.input} value={value} onChange={(event) => setValue(event.target.value)} required />
-          </div>
-        </div>
+        <FormRow>
+          <Field label={t('list.columns.key')} htmlFor={`${id}-key`}>
+            <Input id={`${id}-key`} value={key} onChange={(event) => setKey(event.target.value)} required />
+          </Field>
+          <Field label={t('list.columns.value')} htmlFor={`${id}-value`}>
+            <Input id={`${id}-value`} value={value} onChange={(event) => setValue(event.target.value)} required />
+          </Field>
+        </FormRow>
       )}
-      <div className={ui.field}>
-        <label className={ui.label} htmlFor={`${id}-fields`}>{editing ? 'Fields (JSON)' : 'More fields (JSON, optional)'}</label>
-        <textarea
+      <Field label={editing ? t('list.form.fields') : t('list.form.moreFields')} htmlFor={`${id}-fields`}>
+        <Textarea
           id={`${id}-fields`}
-          className={ui.textarea}
           value={fields}
           placeholder={'{ "rank": "gold" }'}
           onChange={(event) => setFields(event.target.value)}
         />
-      </div>
-      {localError && <p role="alert" className={ui.error}>{localError}</p>}
+      </Field>
+      {localError && <Alert>{localError}</Alert>}
       <ErrorMessage error={write.error} />
-      <div className={styles.actions}>
-        <button type="submit" className={ui.primary} disabled={write.isPending}>{editing ? 'Save item' : 'Add item'}</button>
-        {editing && <button type="button" className={ui.button} onClick={onDone}>Cancel</button>}
-      </div>
+      <FormActions>
+        <Button type="submit" variant="primary" disabled={write.isPending}>{editing ? t('list.form.save') : t('list.form.add')}</Button>
+        {editing && <Button variant="ghost" onClick={onDone}>{t('common.cancel')}</Button>}
+      </FormActions>
     </form>
   );
 };
 
 const Items = ({ channelId, list }: { channelId: number; list: List }) => {
+  const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   const clean = useChannelWrite(channelId, 'lists');
   const [editingKey, setEditingKey] = useState<string>();
   const editing = list.items.find((item) => String(item.key) === editingKey);
   const fields = extraFields(list.items);
   return (
-    <section className={`${ui.card} ${styles.stack}`} aria-labelledby="items-title">
-      <div className={styles.header}>
-        <h2 id="items-title" className={ui.cardTitle}>Items ({list.items.length})</h2>
-        {list.items.length > 0 && (
+    <Card aria-labelledby="items-title">
+      <CardHeader
+        id="items-title"
+        title={t('list.items', { count: list.items.length })}
+        icon={<Rows3 aria-hidden />}
+        actions={list.items.length > 0 && (
           <ConfirmButton
-            label={`Remove every item of ${list.name}`}
-            question="Remove every item?"
+            label={t('list.removeAllLabel', { name: list.name })}
+            question={t('list.removeAllQuestion')}
             pending={clean.isPending}
             onConfirm={() => clean.mutate({ path: channelPath(channelId, 'lists', list.name, 'clean'), method: 'POST' })}
           >
-            Remove all
+            {t('list.removeAll')}
           </ConfirmButton>
         )}
-      </div>
+      />
       <ErrorMessage error={clean.error} />
-      {list.items.length === 0 ? <p className={ui.muted}>The list is empty.</p> : (
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
+      {list.items.length === 0 ? <EmptyState icon={<Inbox />} title={t('list.empty')} /> : (
+        <div className="data-table-wrap">
+          <table className="data-table">
             <thead>
               <tr>
-                <th>Key</th><th>Value</th>
+                <th>{t('list.columns.key')}</th><th>{t('list.columns.value')}</th>
                 {fields.map((field) => <th key={field}>{field}</th>)}
-                <th>Added</th><th><span className="visually-hidden">Actions</span></th>
+                <th>{t('list.columns.added')}</th><th className="w-[92px]"><span className="visually-hidden">{t('common.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -157,21 +174,24 @@ const Items = ({ channelId, list }: { channelId: number; list: List }) => {
                 const key = String(item.key);
                 const added = item[TIMESTAMP_FIELD];
                 return (
-                  <tr key={key}>
-                    <td className={styles.name}>{key}</td>
-                    <td>{cellText(item.value)}</td>
-                    {fields.map((field) => <td key={field}>{cellText(item[field])}</td>)}
-                    <td>{typeof added === 'number' ? new Date(added).toLocaleString() : ''}</td>
-                    <td>
-                      <div className={styles.cellActions}>
-                        <button type="button" className={ui.button} aria-label={`Edit ${key}`} onClick={() => setEditingKey(key)}>Edit</button>
+                  <tr key={key} className={key === editingKey ? '[&>td]:bg-accent-soft/40' : undefined}>
+                    <td data-label={t('list.columns.key')} className="font-semibold [overflow-wrap:anywhere] text-accent">{key}</td>
+                    <td data-label={t('list.columns.value')} className="[overflow-wrap:anywhere]">{cellText(item.value)}</td>
+                    {fields.map((field) => <td key={field} data-label={field} className="[overflow-wrap:anywhere] text-fg-soft">{cellText(item[field])}</td>)}
+                    <td data-label={t('list.columns.added')} className="text-xs text-fg-muted tabular-nums">{typeof added === 'number' ? new Date(added).toLocaleString(i18n.language) : ''}</td>
+                    <td data-actions="">
+                      <div className="flex justify-end gap-1">
+                        <Button size="iconSm" aria-label={t('list.editLabel', { key })} title={t('common.edit')} onClick={() => setEditingKey(key)}>
+                          <Pencil aria-hidden />
+                        </Button>
                         <ConfirmButton
-                          label={`Remove ${key}`}
-                          question={`Remove ${key}?`}
+                          iconOnly
+                          label={t('list.removeLabel', { key })}
+                          question={t('list.removeQuestion', { key })}
                           pending={remove.isPending}
                           onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', key), method: 'DELETE' })}
                         >
-                          Remove
+                          {t('list.remove')}
                         </ConfirmButton>
                       </div>
                     </td>
@@ -186,12 +206,13 @@ const Items = ({ channelId, list }: { channelId: number; list: List }) => {
       {editing
         ? <ItemForm key={`edit-${editingKey}`} channelId={channelId} list={list} editing={editing} onDone={() => setEditingKey(undefined)} />
         : <ItemForm key="add" channelId={channelId} list={list} onDone={() => undefined} />}
-    </section>
+    </Card>
   );
 };
 
 /** One list: its status, expiration, and items. */
 export const ListPage = () => {
+  const { t } = useTranslation();
   const channel = useCurrentChannel();
   const navigate = useNavigate();
   const { name } = useParams({ from: '/channels/$channelId/lists/$name' });
@@ -200,34 +221,40 @@ export const ListPage = () => {
   const list = lists.data?.find((each) => each.name === name);
   return (
     <>
-      <Link className={styles.back} to="/channels/$channelId/lists" params={{ channelId: String(channel.id) }}>← Lists</Link>
-      <header className={styles.header}>
-        <h1 className={styles.title}>{name}</h1>
-        {list && (
-          <div className={styles.actions}>
+      <PageHeader
+        back={(
+          <Link className={backLinkClass} to="/channels/$channelId/lists" params={{ channelId: String(channel.id) }}>
+            <BackIcon aria-hidden />
+            {t('list.back')}
+          </Link>
+        )}
+        title={name}
+        actions={list && (
+          <>
             <AvailabilityButton channelId={channel.id} list={list} />
             <ConfirmButton
-              label={`Delete ${list.name}`}
-              question={`Delete ${list.name} and its items?`}
+              size="md"
+              label={t('lists.deleteLabel', { name: list.name })}
+              question={t('lists.deleteQuestion', { name: list.name })}
               pending={remove.isPending}
               onConfirm={() => remove.mutate(
                 { path: channelPath(channel.id, 'lists', list.name), method: 'DELETE' },
                 { onSuccess: () => void navigate({ to: '/channels/$channelId/lists', params: { channelId: String(channel.id) } }) },
               )}
             >
-              Delete list
+              {t('list.deleteList')}
             </ConfirmButton>
-          </div>
+          </>
         )}
-      </header>
-      {lists.isPending && <Loading />}
+      />
+      {lists.isPending && <TableSkeleton />}
       <ErrorMessage error={lists.error ?? remove.error} />
-      {lists.data && !list && !remove.isPending && <p role="alert" className={ui.error}>List {name} not found.</p>}
+      {lists.data && !list && !remove.isPending && <Alert>{t('list.notFound', { name })}</Alert>}
       {list && (
-        <div className={styles.stack}>
+        <Stack>
           <Items channelId={channel.id} list={list} />
           <Expiration channelId={channel.id} list={list} />
-        </div>
+        </Stack>
       )}
     </>
   );

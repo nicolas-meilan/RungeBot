@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
@@ -12,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // Without changeOrigin: the server compares a write's Origin with its Host, and both are Vite's.
   const proxy = { target, changeOrigin: false };
   return {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     // The contracts come from their sources (as in Vitest), not from their CommonJS dist.
     resolve: {
       alias: [{ find: /^@runge-bot\/contracts\/(.*)$/, replacement: `${fromHere('../../libs/contracts/src/')}$1` }],
@@ -26,6 +27,24 @@ export default defineConfig(({ mode }) => {
         '/overlay': proxy,
       },
     },
-    build: { outDir: 'dist', emptyOutDir: true },
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+      // The libraries go in files of their own: they rarely change, so the browser keeps them between versions.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+              { name: 'tanstack', test: /node_modules[\\/]@tanstack[\\/]/ },
+              { name: 'radix', test: /node_modules[\\/]@radix-ui[\\/]/ },
+              { name: 'i18n', test: /node_modules[\\/](i18next|i18next-browser-languagedetector|react-i18next)[\\/]/ },
+              { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+              { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
   };
 });

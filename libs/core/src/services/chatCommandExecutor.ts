@@ -10,7 +10,8 @@ import {
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
 import { ChannelContext, DelayedResponse } from '../domain/channel';
 
-const COMMAND_DELIMITER = '/';
+/** The argument separator of a command that stores none. */
+export const COMMAND_DELIMITER = '/';
 
 export const CHAT_COMMAND_REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 export type ChatCommandRequestMethod = typeof CHAT_COMMAND_REQUEST_METHODS[number];

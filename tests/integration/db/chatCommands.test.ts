@@ -108,6 +108,12 @@ describe('addChatCommand', () => {
       .rejects.toThrow('The subcommand flag is not valid.');
   });
 
+  it('does not store / as the separator, since it is the default', async () => {
+    const command = await getBootedServices().commands.addCommand(OWNER_USER_ID, ['x'], { response: '{a}', argumentSeparator: '/' });
+    expect(command.definition).toEqual({ response: '{a}' });
+    expect(commands.getChatCommand(OWNER_USER_ID, 'x')?.definition).toEqual({ response: '{a}' });
+  });
+
   it('runs concurrent changes one after another, so a duplicate alias is still detected', async () => {
     const results = await Promise.allSettled([add(['race'], 'first'), add(['race'], 'second')]);
     expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected']);

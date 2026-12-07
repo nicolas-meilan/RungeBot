@@ -127,8 +127,6 @@ export interface PanelSessionTable {
   /** SHA-256 (base64url) of the session ID in the cookie. */
   id_hash: string;
   user_id: number;
-  /** Encrypted. */
-  refresh_token: string;
   /** JSON array of Twitch IDs. */
   moderated_twitch_ids: string;
   moderation_checked_at: number;

@@ -14,12 +14,18 @@ export const LOGIN_CALLBACK_PATH = '/auth/twitch/callback';
 export const SERVER_MODES = ['all', 'api', 'bot'] as const;
 export type ServerMode = typeof SERVER_MODES[number];
 
+/**
+ * How RungeBot is distributed, which picks the Twitch app it logs in with: a server keeps the
+ * private (confidential) app's secret; the desktop app ships the public app's client ID only.
+ */
+export const DISTRIBUTIONS = ['server', 'desktop'] as const;
+export type Distribution = typeof DISTRIBUTIONS[number];
+
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
 const blankToUndefined = (value: unknown) => (
   typeof value === 'string' && value.trim() === '' ? undefined : value
 );
 
-const requiredText = z.preprocess(blankToUndefined, z.string({ error: 'is required' }).trim());
 const optionalText = z.preprocess(blankToUndefined, z.string().trim().default(''));
 const port = z.coerce.number({ error: 'must be a port number' }).int().min(0).max(65_535);
 const positiveInteger = (defaultValue: number) => z.preprocess(
@@ -28,15 +34,19 @@ const positiveInteger = (defaultValue: number) => z.preprocess(
 );
 
 const envSchema = z.object({
-  ENVIRONMENT: optionalText,
   DATA_DIR: optionalText,
   ENCRYPTION_KEY: z.preprocess(
     blankToUndefined,
     z.string({ error: 'is required' })
       .min(MIN_ENCRYPTION_KEY_LENGTH, `must have at least ${MIN_ENCRYPTION_KEY_LENGTH} characters`),
   ),
-  CLIENT_ID: requiredText,
-  CLIENT_SECRET: requiredText,
+  DISTRIBUTION: z.preprocess(
+    blankToUndefined,
+    z.enum(DISTRIBUTIONS, { error: `must be one of ${DISTRIBUTIONS.join(', ')}` }).default('server'),
+  ),
+  PRIVATE_CLIENT_ID: optionalText,
+  PRIVATE_CLIENT_SECRET: optionalText,
+  PUBLIC_CLIENT_ID: optionalText,
   LOGIN_REDIRECT_URI: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   PORT: z.preprocess(blankToUndefined, port.default(DEFAULT_PORT)),
   SERVER_MODE: z.preprocess(
@@ -52,16 +62,29 @@ const envSchema = z.object({
   ),
 });
 
+/**
+ * The Twitch app variables the distribution needs and the environment lacks. Checked apart from the
+ * schema so they are listed with every other problem (Zod skips refinements of an invalid object).
+ */
+const missingClientVariables = (env: Record<string, string | undefined>): string[] => {
+  const distribution = blankToUndefined(env.DISTRIBUTION) ?? 'server';
+  const required = distribution === 'desktop' ? ['PUBLIC_CLIENT_ID']
+    : distribution === 'server' ? ['PRIVATE_CLIENT_ID', 'PRIVATE_CLIENT_SECRET']
+      : [];
+  return required.filter((name) => blankToUndefined(env[name]) === undefined);
+};
+
 /** Deploy configuration, read from the environment (and .env) once. Channel settings live in the database. */
 export type AppConfig = {
-  /** "local" (or empty) opens the browser for Twitch logins; any other value prints the URL. */
-  environment: string;
   /** Folder for the database, backups, and exports, as written in DATA_DIR. Empty means the package root; resolve it with getDataDir(). */
   dataDir: string;
   encryptionKey: string;
+  distribution: Distribution;
   twitch: {
+    /** The Twitch app of the distribution: PRIVATE_CLIENT_ID on a server, PUBLIC_CLIENT_ID on the desktop. */
     clientId: string;
-    clientSecret: string;
+    /** PRIVATE_CLIENT_SECRET on a server; undefined for the public app, which has no secret. */
+    clientSecret?: string;
     /**
      * Where Twitch sends the browser after a login: LOGIN_REDIRECT_URI, or the server's own callback
      * (http://localhost:<PORT>/auth/twitch/callback). It must be registered in the Twitch app.
@@ -96,18 +119,21 @@ export class AppConfigError extends Error {
 /** Validates an environment and builds the configuration from it. Does not read .env. */
 export const parseAppConfig = (env: Record<string, string | undefined>): AppConfig => {
   const result = envSchema.safeParse(env);
-  if (!result.success) {
-    throw new AppConfigError(result.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`));
-  }
+  const problems = [
+    ...(result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`)),
+    ...missingClientVariables(env).map((name) => `${name} is required`),
+  ];
+  if (!result.success || problems.length) throw new AppConfigError(problems);
 
   const values = result.data;
   return {
-    environment: values.ENVIRONMENT,
     dataDir: values.DATA_DIR,
     encryptionKey: values.ENCRYPTION_KEY,
+    distribution: values.DISTRIBUTION,
     twitch: {
-      clientId: values.CLIENT_ID,
-      clientSecret: values.CLIENT_SECRET,
+      ...(values.DISTRIBUTION === 'desktop'
+        ? { clientId: values.PUBLIC_CLIENT_ID }
+        : { clientId: values.PRIVATE_CLIENT_ID, clientSecret: values.PRIVATE_CLIENT_SECRET }),
       loginRedirectUri: values.LOGIN_REDIRECT_URI ?? `http://localhost:${values.PORT}${LOGIN_CALLBACK_PATH}`,
     },
     server: {

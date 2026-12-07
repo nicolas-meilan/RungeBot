@@ -6,6 +6,7 @@ import { channelModPanelMigration } from './004_channel_mod_panel';
 import { userChosenUsernameMigration } from './005_user_chosen_username';
 import { channelCommandPrefixMigration } from './006_channel_command_prefix';
 import { panelSessionMigration } from './007_panel_session';
+import { panelSessionAccountTokensMigration } from './008_panel_session_account_tokens';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -22,4 +23,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '005_user_chosen_username': userChosenUsernameMigration,
   '006_channel_command_prefix': channelCommandPrefixMigration,
   '007_panel_session': panelSessionMigration,
+  '008_panel_session_account_tokens': panelSessionAccountTokensMigration,
 };

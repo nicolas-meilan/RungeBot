@@ -1,63 +1,62 @@
+import { Info } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { PanelChannel } from '@runge-bot/contracts/session';
-import ui from '../ui/ui.module.css';
+import { Field, Input } from '../ui/form';
+import { TwitchLoginButtonDisabled, TwitchLoginLink } from '../ui/TwitchButton';
 import { getAccountLoginUrl } from './setup';
-import styles from './Setup.module.css';
 
-type BotChoice = 'own' | 'other';
+/** A Twitch login as people type it, without spaces, the @ of a mention, or capitals (the server normalizes it the same way). */
+const normalizeLogin = (text: string): string => text.trim().replace(/^@/, '').toLowerCase();
 
 /**
- * Chooses the account that runs the channel's bot and sends the browser to its Twitch login. The bot
- * may be the broadcaster's own account; another account has to be the one logged in on Twitch.
+ * Asks for the Twitch login of the account that runs the channel's bot and sends the browser to its
+ * Twitch login. Typing the broadcaster's own login makes their account the bot; any other account
+ * has to be the one logged in on Twitch.
  */
 export const BotLoginForm = ({ channel, returnTo }: { channel: PanelChannel; returnTo: string }) => {
-  const otherBot = channel.bot && channel.bot !== channel.name ? channel.bot : '';
-  const [choice, setChoice] = useState<BotChoice>(otherBot ? 'other' : 'own');
-  const [botLogin, setBotLogin] = useState(otherBot);
-  const username = choice === 'own' ? channel.name : botLogin.trim();
+  const { t } = useTranslation();
+  const [botLogin, setBotLogin] = useState(channel.bot ?? '');
+  const username = normalizeLogin(botLogin);
+  const own = username === channel.name;
 
   return (
-    <div className={styles.steps}>
-      {channel.bot && (
-        <p className={ui.muted}>
-          The bot of this channel is {channel.bot}, but it has to log in again before it can run the channel.
+    <div className="flex flex-col gap-4">
+      {channel.bot && channel.broadcasterConnected && !channel.ready && (
+        <p className="m-0 text-sm text-fg-muted">{t('botLogin.relogin', { bot: channel.bot })}</p>
+      )}
+      <Field
+        label={t('botLogin.loginLabel')}
+        htmlFor="bot-login"
+        hintId="bot-login-hint"
+        hint={t('botLogin.loginHint', { channel: channel.name })}
+      >
+        <Input
+          id="bot-login"
+          value={botLogin}
+          onChange={(event) => setBotLogin(event.target.value)}
+          maxLength={26}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={channel.name}
+          aria-describedby={username ? 'bot-login-hint bot-login-note' : 'bot-login-hint'}
+        />
+      </Field>
+      {username && (
+        <p id="bot-login-note" className="m-0 flex items-start gap-2 rounded-lg border border-line bg-bg/60 px-3.5 py-2.5 text-sm text-fg-soft">
+          <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+          <span>{own ? t('botLogin.ownNote') : t('botLogin.otherNote', { bot: username, channel: channel.name })}</span>
         </p>
       )}
-      <fieldset className={styles.choices}>
-        <legend className={ui.label}>Which account is the bot?</legend>
-        <label className={styles.choice}>
-          <input type="radio" name="bot-account" checked={choice === 'own'} onChange={() => setChoice('own')} />
-          <span>My own account ({channel.name})</span>
-        </label>
-        <label className={styles.choice}>
-          <input type="radio" name="bot-account" checked={choice === 'other'} onChange={() => setChoice('other')} />
-          <span>Another Twitch account</span>
-        </label>
-      </fieldset>
-      {choice === 'other' && (
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor="bot-login">Bot&apos;s Twitch login</label>
-          <input
-            id="bot-login"
-            className={ui.input}
-            value={botLogin}
-            onChange={(event) => setBotLogin(event.target.value)}
-            maxLength={25}
-            autoComplete="off"
-            aria-describedby="bot-login-hint"
-          />
-          <span id="bot-login-hint" className={ui.hint}>
-            Twitch will ask you to log in as that account: if you are logged in as {channel.name}, switch accounts there.
-          </span>
-        </div>
-      )}
-      {username ? (
-        <a className={ui.primary} href={getAccountLoginUrl({ role: 'bot', username, channel: channel.name, returnTo })}>
-          Log in the bot with Twitch
-        </a>
-      ) : (
-        <button type="button" className={ui.primary} disabled>Log in the bot with Twitch</button>
-      )}
+      <div>
+        {username ? (
+          <TwitchLoginLink href={getAccountLoginUrl({ role: 'bot', username, channel: channel.name, returnTo })}>
+            {t('botLogin.button')}
+          </TwitchLoginLink>
+        ) : (
+          <TwitchLoginButtonDisabled>{t('botLogin.button')}</TwitchLoginButtonDisabled>
+        )}
+      </div>
     </div>
   );
 };
