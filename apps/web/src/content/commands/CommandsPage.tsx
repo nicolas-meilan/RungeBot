@@ -190,17 +190,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
     setExporting(true);
     setExportError(undefined);
     try {
-      const data = await apiRequest(channelPath(channelId, 'export'), z.unknown());
-      if (!data || typeof data !== 'object' || !('commands' in data) || !Array.isArray(data.commands)) {
-        throw new Error('The channel export did not contain commands.');
-      }
-      const entry = data.commands.find((candidate) => (
-        candidate && typeof candidate === 'object' && 'aliases' in candidate
-        && Array.isArray(candidate.aliases)
-        && candidate.aliases.some((candidateAlias: unknown) => typeof candidateAlias === 'string' && candidateAlias.replace(/^!/, '').toLowerCase() === alias)
-      ));
-      if (!entry) throw new Error(`Command !${alias} was not found in the channel export.`);
-      const fileData = { commands: [entry], events: [], timers: [], lists: [] };
+      const fileData = await apiRequest(channelPath(channelId, 'export', 'commands', alias), z.unknown());
       const file = URL.createObjectURL(new Blob([`${JSON.stringify(fileData, null, 2)}\n`], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = file;

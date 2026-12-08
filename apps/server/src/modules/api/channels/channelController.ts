@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Inject, Post, UseGuards,
+  Body, Controller, Get, Headers, HttpCode, Inject, NotFoundException, Param, Post, UseGuards,
 } from '@nestjs/common';
 import { Import, importSchema, Overlay } from '@runge-bot/contracts/channels';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
@@ -42,6 +42,13 @@ export class ChannelController {
   @Get('export')
   export(@CurrentChannel() channel: PanelChannel): Promise<ExportedData> {
     return this.services.channels.exportData(channel.databaseId);
+  }
+
+  @Get('export/commands/:alias')
+  async exportCommand(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string): Promise<ExportedData> {
+    const data = await this.services.channels.exportCommandData(channel.databaseId, alias);
+    if (!data) throw new NotFoundException(`Command !${alias} was not found.`);
+    return data;
   }
 
   /** Without force, adds only what is missing; with force, replaces the channel data with the file. */

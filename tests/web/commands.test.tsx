@@ -70,11 +70,18 @@ describe('commands', () => {
     const exportedCommand = {
       aliases: ['!hola', '!hi'],
       description: 'Saluda',
-      definition: { response: 'Hola {user}' },
+      definition: { response: 'Hola {command=(!inner)} {LIST.queue.value}' },
       defaults: [{ targetField: '$result', lookupValues: ['ana'], values: { $result: 'Hola Ana' } }],
     };
-    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => HttpResponse.json({
-      commands: [exportedCommand, { aliases: ['!rango'] }], events: [{ eventKey: 'follow' }], timers: [{ name: 'timer' }], lists: [{ name: 'queue' }],
+    const exportedSubcommand = {
+      aliases: ['!inner'],
+      description: '',
+      isSubcommand: true,
+      definition: { response: 'Hola {LIST.queue.value}' },
+    };
+    const exportedList = { name: 'queue', isAvailable: true, items: [{ key: 'one', value: 'Uno' }] };
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export/commands/hola', () => HttpResponse.json({
+      commands: [exportedCommand, exportedSubcommand], events: [], timers: [], lists: [exportedList],
     })));
     const clicked: HTMLAnchorElement[] = [];
     const blobs: Blob[] = [];
@@ -87,7 +94,7 @@ describe('commands', () => {
 
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(clicked[0]!.download).toBe('runge-bot-hola.json');
-    expect(JSON.parse(await blobs[0]!.text())).toEqual({ commands: [exportedCommand], events: [], timers: [], lists: [] });
+    expect(JSON.parse(await blobs[0]!.text())).toEqual({ commands: [exportedCommand, exportedSubcommand], events: [], timers: [], lists: [exportedList] });
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:command');
   });
 

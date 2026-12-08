@@ -108,12 +108,19 @@ describe('parseExportedData', () => {
     [{ lists: [{ name: 'q', isAvailable: 1, items: [] }] }, 'isAvailable of list "q" must be a boolean.'],
     [{ lists: [{ name: 'q', expireAfterMinutes: 0, items: [] }] }, 'expireAfterMinutes of list "q" must be a whole number'],
     [{ lists: [{ name: 'q', onExpire: 'x', items: [] }] }, 'onExpire of list "q" requires expireAfterMinutes.'],
-    [{ lists: [{ name: 'q', expireAfterMinutes: 5, onExpire: ' ', items: [] }] }, 'onExpire of list "q" must be text'],
     [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1, timestamp: -1 }] }] }, 'must be milliseconds since 1970'],
     [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }] }, 'Key "a" is repeated in list "q".'],
     [{ lists: [{ name: 'q', items: ['not an object'] }] }, 'Each list item must be a JSON object.'],
   ])('rejects %j', (data, message) => {
     expect(() => getBootedServices().channels.parseExportedData(data)).toThrow(message);
+  });
+
+  it('accepts a blank list expiration action as no action', () => {
+    expect(getBootedServices().channels.parseExportedData({
+      lists: [{ name: 'jugadores', expireAfterMinutes: 1440, onExpire: '', items: [] }],
+    }).lists).toEqual([{
+      name: 'jugadores', isAvailable: true, expireAfterMinutes: 1440, items: [],
+    }]);
   });
 });
 

@@ -206,11 +206,14 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   )) {
     throw new Error(`expireAfterMinutes of list "${name}" must be a whole number between 1 and ${MAX_LIST_EXPIRATION_MINUTES}.`);
   }
+  const normalizedOnExpire = typeof onExpire === 'string' ? onExpire.trim() : undefined;
   if (onExpire !== undefined) {
-    if (typeof onExpire !== 'string' || !onExpire.trim() || onExpire.length > 4_000) {
+    if (typeof onExpire !== 'string' || onExpire.length > 4_000) {
       throw new Error(`onExpire of list "${name}" must be text of up to 4000 characters.`);
     }
-    if (expireAfterMinutes === undefined) throw new Error(`onExpire of list "${name}" requires expireAfterMinutes.`);
+    if (normalizedOnExpire && expireAfterMinutes === undefined) {
+      throw new Error(`onExpire of list "${name}" requires expireAfterMinutes.`);
+    }
   }
   const keys = new Set<string>();
   const items = entry.items.map((item) => {
@@ -228,7 +231,7 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
     name,
     isAvailable: entry.isAvailable !== false,
     ...(expireAfterMinutes === undefined ? {} : { expireAfterMinutes }),
-    ...(onExpire === undefined ? {} : { onExpire: onExpire.trim() }),
+    ...(normalizedOnExpire ? { onExpire: normalizedOnExpire } : {}),
     items,
   };
 };
