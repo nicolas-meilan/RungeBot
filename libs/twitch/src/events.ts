@@ -21,36 +21,62 @@ const REGISTER_EVENT_SUBSCRIPTION_URL = `${BASE_URL}/helix/eventsub/subscription
 const LIST_EVENT_SUBSCRIPTIONS_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
 const WEB_SOCKET_URL = 'wss://eventsub.wss.twitch.tv/ws';
 
+type EventSubCondition = (broadcasterTwitchId: string) => Record<string, string>;
+
+const broadcasterCondition: EventSubCondition = (broadcasterTwitchId) => ({ broadcaster_user_id: broadcasterTwitchId });
+const followCondition: EventSubCondition = (broadcasterTwitchId) => ({
+  broadcaster_user_id: broadcasterTwitchId,
+  moderator_user_id: broadcasterTwitchId,
+});
+const incomingRaidCondition: EventSubCondition = (broadcasterTwitchId) => ({ to_broadcaster_user_id: broadcasterTwitchId });
+
+const subscriptionErrorMessage = (error: unknown): string => {
+  if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : 'Unknown error';
+  const responseMessage = (error.response?.data as { message?: unknown } | undefined)?.message;
+  const detail = typeof responseMessage === 'string' ? responseMessage : error.message;
+  return error.response?.status ? `HTTP ${error.response.status}: ${detail}` : detail;
+};
+
 const EVENT_SUB_SUBSCRIPTIONS: {
   type: string;
   version: string;
+  condition: EventSubCondition;
 }[] = [{
   type: 'channel.follow',
   version: '2',
+  condition: followCondition,
 }, {
   type: 'channel.subscribe',
   version: '1',
+  condition: broadcasterCondition,
 }, {
   type: 'channel.subscription.gift',
   version: '1',
+  condition: broadcasterCondition,
 }, {
   type: 'channel.cheer',
   version: '1',
+  condition: broadcasterCondition,
 }, {
   type: 'channel.channel_points_custom_reward_redemption.add',
   version: '1',
+  condition: broadcasterCondition,
 }, {
   type: 'channel.raid',
   version: '1',
+  condition: incomingRaidCondition,
 }, {
   type: 'channel.update',
   version: '2',
+  condition: broadcasterCondition,
 }, {
   type: 'stream.online',
   version: '1',
+  condition: broadcasterCondition,
 }, {
   type: 'stream.offline',
   version: '1',
+  condition: broadcasterCondition,
 }];
 
 const deleteExistingSubscriptions = async (accessToken: string, broadcasterTwitchId: string) => {
@@ -100,29 +126,19 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
     'Content-Type': 'application/json',
   };
 
-  const body = {
-    type: '',
-    version: '',
-    condition: {
-      to_broadcaster_user_id: broadcasterTwitchId,
-      broadcaster_user_id: broadcasterTwitchId,
-      moderator_user_id: broadcasterTwitchId,
-    },
-    transport: {
-      method: 'websocket',
-      session_id: sessionId
-    },
-  };
-
   await Promise.all(EVENT_SUB_SUBSCRIPTIONS.map(async (eventSub) => {
     try {
       await axios.post(REGISTER_EVENT_SUBSCRIPTION_URL, {
-        ...body,
         type: eventSub.type,
         version: eventSub.version,
+        condition: eventSub.condition(broadcasterTwitchId),
+        transport: {
+          method: 'websocket',
+          session_id: sessionId,
+        },
       }, { headers });
-    } catch {
-      logger.error(`Error on register ${eventSub.type} websocket, try to add bot user as moderator`);
+    } catch (error) {
+      logger.error(`Failed to register Twitch EventSub ${eventSub.type}: ${subscriptionErrorMessage(error)}`);
     }
   }));
 };

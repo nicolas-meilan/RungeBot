@@ -130,11 +130,20 @@ describe('Twitch EventSub connection', () => {
       'stream.offline@1',
       'stream.online@1',
     ]);
-    expect(registered[0]).toMatchObject({
-      condition: { to_broadcaster_user_id: '1001', broadcaster_user_id: '1001', moderator_user_id: '1001' },
+    const byType = new Map(registered.map((entry) => [entry.type, entry]));
+    expect(byType.get('channel.follow')).toMatchObject({
+      condition: { broadcaster_user_id: '1001', moderator_user_id: '1001' },
       transport: { method: 'websocket', session_id: 'session-1' },
     });
-    expect(logger.error).toHaveBeenCalledWith('Error on register channel.raid websocket, try to add bot user as moderator');
+    expect(byType.get('channel.subscribe')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('channel.subscription.gift')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('channel.cheer')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('channel.channel_points_custom_reward_redemption.add')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('channel.raid')?.condition).toEqual({ to_broadcaster_user_id: '1001' });
+    expect(byType.get('channel.update')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('stream.online')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(byType.get('stream.offline')?.condition).toEqual({ broadcaster_user_id: '1001' });
+    expect(logger.error).toHaveBeenCalledWith('Failed to register Twitch EventSub channel.raid: HTTP 403: forbidden');
   });
 
   it('answers PING with PONG', async () => {
