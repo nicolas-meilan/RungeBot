@@ -272,6 +272,10 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       if (data.settings && Object.keys(data.settings).length > 0) {
         // Each setting is written only where the channel still uses the default.
         await trx.insertInto('chat_channel_settings')
+          .values({ user_id: userId })
+          .onConflict((conflict) => conflict.column('user_id').doNothing())
+          .execute();
+        await trx.insertInto('overlay')
           .values({ user_id: userId, overlay_token: createOverlayToken() })
           .onConflict((conflict) => conflict.column('user_id').doNothing())
           .execute();

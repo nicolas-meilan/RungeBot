@@ -135,3 +135,5 @@ dist
 aiExtraData
 # Database backups (yarn backup) and channel exports (yarn export)
 backup/
+# Uploaded overlay assets (outside the database, inside DATA_DIR)
+overlay-assets/

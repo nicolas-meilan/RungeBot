@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
 import type { Repositories } from '@runge-bot/core/domain/ports';
@@ -11,9 +14,16 @@ const repos = {
 } as unknown as Repositories;
 
 let application: RunningApplication | undefined;
+let overlayDir: string;
 
 beforeEach(() => {
   vi.resetModules();
+  overlayDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-overlay-page-'));
+  fs.writeFileSync(path.join(overlayDir, 'index.html'), '<!doctype html><html><head></head><body><main id="overlay"></main></body></html>');
+  vi.doMock('@runge-bot/config/paths', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@runge-bot/config/paths')>(),
+    getOverlayAppDir: () => overlayDir,
+  }));
   vi.stubEnv('PORT', '0');
   vi.stubEnv('SERVER_MODE', 'api');
   getChannelIdByOverlayToken.mockReset();
@@ -25,6 +35,7 @@ afterEach(async () => {
   await application?.stop();
   application = undefined;
   vi.doUnmock('@runge-bot/config/paths');
+  fs.rmSync(overlayDir, { recursive: true, force: true });
 });
 
 const start = async (): Promise<string> => {
@@ -34,23 +45,37 @@ const start = async (): Promise<string> => {
 };
 
 describe('overlay page', () => {
-  it('serves the overlay of a known token with its events URL and password', async () => {
+  it('serves the app runtime with the events URL and token config endpoint', async () => {
     const url = await start();
     const response = await fetch(`${url}/overlay/${TOKEN}`);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
     const html = await response.text();
-    expect(html).not.toMatch(/__(WEBSOCKET_URL|PASSWORD)__/);
-    expect(html).toContain(`'ws://localhost:1234/events/${TOKEN}'`);
-    expect(html).toContain(`'overlay-secret'`);
-    expect(html).not.toContain('ws.send(');
+    expect(html).toContain(`"eventsUrl":"ws://localhost:1234/events/${TOKEN}"`);
+    expect(html).toContain(`"configUrl":"/overlay/${TOKEN}/config"`);
+    expect(html).not.toContain('overlay-secret');
+  });
+
+  it('serves hashed runtime assets and the SPA entry under /overlay-app', async () => {
+    fs.mkdirSync(path.join(overlayDir, 'assets'));
+    fs.writeFileSync(path.join(overlayDir, 'assets', 'runtime-abc.js'), 'globalThis.overlayRuntime = true;');
+    const url = await start();
+    const asset = await fetch(`${url}/overlay-app/assets/runtime-abc.js`);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get('cache-control')).toContain('immutable');
+    expect(await asset.text()).toContain('overlayRuntime = true');
+
+    const nestedRoute = await fetch(`${url}/overlay-app/editor`);
+    expect(nestedRoute.status).toBe(200);
+    expect(nestedRoute.headers.get('cache-control')).toBe('no-cache');
+    expect(await nestedRoute.text()).toContain('<main id="overlay"></main>');
   });
 
   it('points the overlay to the events WebSocket of the host it was requested from without BOT_EVENTS_URL', async () => {
     vi.stubEnv('BOT_EVENTS_URL', '');
     const url = await start();
     const html = await (await fetch(`${url.replace('localhost', '127.0.0.1')}/overlay/${TOKEN}`)).text();
-    expect(html).toContain(`'${url.replace('http://localhost', 'ws://127.0.0.1')}/events/${TOKEN}'`);
+    expect(html).toContain(`"eventsUrl":"${url.replace('http://localhost', 'ws://127.0.0.1')}/events/${TOKEN}"`);
   });
 
   it.each([
@@ -74,6 +99,7 @@ describe('overlay page', () => {
   it('answers 500 when the overlay file cannot be read', async () => {
     vi.doMock('@runge-bot/config/paths', async (importOriginal) => ({
       ...await importOriginal<typeof import('@runge-bot/config/paths')>(),
+      getOverlayAppDir: () => path.join(overlayDir, 'missing'),
       getAssetPath: () => 'missing-overlay.html',
     }));
     const url = await start();

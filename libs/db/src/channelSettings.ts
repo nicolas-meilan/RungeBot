@@ -82,8 +82,12 @@ export const createChannelSettingsRepository = (db: Database, { permissions }: {
     const columns = settingsToColumns(changes);
     if (Object.keys(columns).length === 0) return;
     await kysely.insertInto('chat_channel_settings')
-      .values({ user_id: channelId, overlay_token: createOverlayToken(), ...columns })
+      .values({ user_id: channelId, ...columns })
       .onConflict((conflict) => conflict.column('user_id').doUpdateSet(columns))
+      .execute();
+    await kysely.insertInto('overlay')
+      .values({ user_id: channelId, overlay_token: createOverlayToken() })
+      .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
     const stored: Record<string, unknown> = { ...storedByChannelId.get(channelId) };
     for (const key of CHANNEL_SETTING_KEYS) {

@@ -194,6 +194,7 @@ describe('bot events server', () => {
       event: { truncated: true },
       endpointResponse: { truncated: true },
       endpointError: { truncated: true },
+      overlayTriggers: [],
     });
   });
 

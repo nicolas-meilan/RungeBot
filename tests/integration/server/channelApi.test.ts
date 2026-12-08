@@ -79,6 +79,14 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['PUT', '/settings/aiTrigger', { value: '@ia' }, true],
   ['GET', '/overlay', undefined, true],
   ['POST', '/overlay/token', undefined, true],
+  ['GET', '/overlay/settings', undefined, true],
+  ['PUT', '/overlay/settings', { width: 1280, height: 720 }, true],
+  ['GET', '/overlay/catalog', undefined, true],
+  ['GET', '/overlay/events', undefined, true],
+  ['PUT', '/overlay/events', { source: 'command', eventKey: 'hola', enabled: true, actions: [] }, true],
+  ['POST', '/overlay/events/remove', { source: 'command', eventKey: 'hola' }, true],
+  ['GET', '/overlay/assets', undefined, true],
+  ['DELETE', '/overlay/assets/1', undefined, true],
   ['GET', '/export', undefined, true],
   ['POST', '/import', { data: {} }, true],
 ];
@@ -298,6 +306,71 @@ describe('channel API', () => {
     expect(regenerated.status).toBe(200);
     expect(regenerated.body.url).not.toBe(overlayUrl);
     await expect(closed).resolves.toBe(1008);
+  });
+
+  it('manages canvas and per-trigger layouts and exposes the public config to the overlay', async () => {
+    await expect(as('streamer', channel('/overlay/settings'))).resolves.toMatchObject({ status: 200, body: { width: 1920, height: 1080 } });
+    await expect(as('streamer', channel('/overlay/settings'), { method: 'PUT', body: { width: 1280, height: 720 } }))
+      .resolves.toMatchObject({ status: 200, body: { width: 1280, height: 720 } });
+    await expect(as('streamer', channel('/overlay/settings'), { method: 'PUT', body: { width: 2, height: 720 } }))
+      .resolves.toMatchObject({ status: 400 });
+
+    const catalog = await as('streamer', channel('/overlay/catalog'));
+    expect(catalog.status).toBe(200);
+    expect(catalog.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'command', configured: false }),
+      expect.objectContaining({ source: 'eventsub', eventKey: 'onfollow', configured: false }),
+    ]));
+    await expect(as('streamer', channel('/overlay/events'), { method: 'PUT', body: {
+      source: 'eventsub', eventKey: 'ONFOLLOW', enabled: true,
+      actions: [{ position: 0, type: 'iframe', durationSeconds: 15, config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } }, assets: [] }],
+    } })).resolves.toMatchObject({ status: 200, body: { source: 'eventsub', eventKey: 'onfollow', actions: [expect.objectContaining({ config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } } })] } });
+    await expect(as('streamer', channel('/overlay/events'), { method: 'PUT', body: {
+      source: 'eventsub', eventKey: 'onfollow', enabled: true,
+      actions: [{ position: 0, type: 'iframe', durationSeconds: 15, config: { url: 'https://example.test', layout: { x: -1, y: 0, width: 640, height: 360 } }, assets: [] }],
+    } })).resolves.toMatchObject({ status: 400 });
+
+    const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
+    const publicConfig = await request(url, `/overlay/${token}/config`);
+    expect(publicConfig.status).toBe(200);
+    expect(publicConfig.headers['cache-control']).toBe('no-store');
+    expect(publicConfig.body).toMatchObject({ width: 1280, height: 720, events: [{
+      source: 'eventsub', eventKey: 'onfollow', actions: [{ durationSeconds: 15, config: { layout: { x: 150, y: 75, width: 640, height: 360 } } }],
+    }] });
+    await expect(as('streamer', channel('/overlay/events/remove'), { method: 'POST', body: { source: 'eventsub', eventKey: 'ONFOLLOW' } }))
+      .resolves.toMatchObject({ status: 204 });
+    await expect(request(url, `/overlay/${token}/config`)).resolves.toMatchObject({ body: { events: [] } });
+  });
+
+  it('uploads, serves with safe headers, and deletes overlay code assets', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-overlay-assets-'));
+    vi.stubEnv('DATA_DIR', dataDir);
+    try {
+      await start();
+      const uploaded = await as('streamer', channel('/overlay/assets'), {
+        method: 'POST', body: '<!doctype html><h1>alert</h1>',
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-File-Name': '..%2Falerts%2Falert.html' },
+      });
+      expect(uploaded.status).toBe(201);
+      expect(uploaded.body).toMatchObject({ originalName: 'alert.html', mediaType: 'text/html', sizeBytes: 29, url: expect.stringMatching(/^\/overlay-assets\/[0-9a-f-]{36}$/) });
+      const assetResponse = await request(url, uploaded.body.url);
+      expect(assetResponse.status).toBe(200);
+      expect(assetResponse.headers['content-security-policy']).toContain("sandbox allow-scripts");
+      expect(assetResponse.headers['x-content-type-options']).toBe('nosniff');
+      expect(assetResponse.headers['referrer-policy']).toBe('no-referrer');
+      await expect(as('streamer', channel('/overlay/assets'))).resolves.toMatchObject({ body: [expect.objectContaining({ id: uploaded.body.id, originalName: 'alert.html' })] });
+      await expect(as('streamer', channel(`/overlay/assets/${uploaded.body.id}`), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+      await expect(request(url, uploaded.body.url)).resolves.toMatchObject({ status: 404 });
+      await expect(as('streamer', channel('/overlay/assets'), { method: 'POST', body: 'not an allowed asset', headers: { 'Content-Type': 'text/plain' } }))
+        .resolves.toMatchObject({ status: 400 });
+    } finally {
+      await application?.stop();
+      application = undefined;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it('exports the channel and imports a file, reloading what the bot keeps in memory', async () => {

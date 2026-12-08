@@ -7,6 +7,7 @@ import { createEventService, type EventService } from './events';
 import { createListService, type ListService } from './lists';
 import { createTimerService, type TimerService } from './timers';
 import { createVariableService, type VariableService } from './variables';
+import { createOverlayService, type OverlayService } from './overlay';
 
 /**
  * The use cases of the bot: the chat built-ins, the CLI scripts, and the API call these
@@ -21,6 +22,7 @@ export interface Services {
   channelSettings: ChannelSettingsService;
   channels: ChannelService;
   accounts: AccountService;
+  overlay: OverlayService;
 }
 
 /** The part of a channel a write changed, for whoever shows it live (the panel). */
@@ -72,4 +74,5 @@ export const createServices = (repos: Repositories, { onChange }: ServicesOption
   ], onChange),
   channels: createChannelService(repos),
   accounts: createAccountService(repos),
+  overlay: createOverlayService(repos.overlay),
 });

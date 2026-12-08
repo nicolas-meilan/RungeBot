@@ -22,6 +22,10 @@ import { TimersController } from './channels/timersController';
 import { VariablesController } from './channels/variablesController';
 import { HealthController } from './healthController';
 import { OverlayController } from './overlayController';
+import { OverlayAssetController } from './overlayAssetController';
+import { OverlayPanelController } from './channels/overlayController';
+import { OverlayAssetStore } from '../../services/overlayAssetStore';
+import { OverlayAppPages } from './overlayAppPages';
 import { OverlayEventsGateway } from './overlayEventsGateway';
 import { PanelAccess } from './panelAccess';
 import { PanelEventsGateway } from './panelEventsGateway';
@@ -45,14 +49,17 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
  */
 @Module({
   controllers: [
-    HealthController, AuthController, SessionController, OverlayController,
+    HealthController, AuthController, SessionController, OverlayController, OverlayAssetController,
+    OverlayPanelController,
     CommandsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
     ChannelController, BotController,
   ],
   providers: [
     OverlayEventsGateway,
+    OverlayAssetStore,
     PanelEventsGateway,
     PanelPages,
+    OverlayAppPages,
     PanelGuard,
     AccountLoginGuard,
     ChannelChanges,

@@ -34,6 +34,10 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
   /** Creates the channel row of a broadcaster, without a bot, when it does not exist yet. */
   const ensureChannelSettings = async (broadcasterUserId: number): Promise<void> => {
     await kysely.insertInto('chat_channel_settings')
+      .values({ user_id: broadcasterUserId })
+      .onConflict((conflict) => conflict.column('user_id').doNothing())
+      .execute();
+    await kysely.insertInto('overlay')
       .values({ user_id: broadcasterUserId, overlay_token: createOverlayToken() })
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
@@ -113,12 +117,12 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
 
   const getChannelIdByOverlayToken = async (token: string): Promise<number | undefined> => {
     if (!isOverlayToken(token)) return undefined;
-    const row = await kysely.selectFrom('chat_channel_settings').select('user_id').where('overlay_token', '=', token).executeTakeFirst();
+    const row = await kysely.selectFrom('overlay').select('user_id').where('overlay_token', '=', token).executeTakeFirst();
     return row?.user_id;
   };
 
   const getOverlayToken = async (broadcasterUserId: number): Promise<string | undefined> => {
-    const row = await kysely.selectFrom('chat_channel_settings')
+    const row = await kysely.selectFrom('overlay')
       .select('overlay_token')
       .where('user_id', '=', broadcasterUserId)
       .executeTakeFirst();
@@ -127,7 +131,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
 
   const regenerateOverlayToken = async (broadcasterUserId: number): Promise<string> => {
     const token = createOverlayToken();
-    const { numUpdatedRows } = await kysely.updateTable('chat_channel_settings')
+    const { numUpdatedRows } = await kysely.updateTable('overlay')
       .set({ overlay_token: token })
       .where('user_id', '=', broadcasterUserId)
       .executeTakeFirst();

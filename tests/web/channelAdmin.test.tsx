@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,11 +54,49 @@ const mockOverlay = () => {
   const received: Received = [];
   network.use(
     http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay', () => HttpResponse.json({ url })),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json([])),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/assets', () => HttpResponse.json([])),
     http.post('/api/channels/00000000-0000-4000-8000-000000000001/overlay/token', () => {
       received.push({ method: 'POST', path: '/overlay/token' });
       url = NEW_OVERLAY_URL;
       return HttpResponse.json({ url });
     }),
+  );
+  return received;
+};
+
+const mockOverlayEditor = () => {
+  const received: Received = [];
+  let canvas = { width: 1920, height: 1080 };
+  let saved: { source: string; eventKey: string; enabled: boolean; actions: Array<Record<string, unknown>> } | undefined;
+  const channelApi = '/api/channels/00000000-0000-4000-8000-000000000001/overlay';
+  network.use(
+    http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
+    http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
+    http.get(`${channelApi}/settings`, () => HttpResponse.json(canvas)),
+    http.put(`${channelApi}/settings`, async ({ request }) => {
+      const body = await request.json() as typeof canvas;
+      canvas = body;
+      received.push({ method: 'PUT', path: '/overlay/settings', body });
+      return HttpResponse.json(body);
+    }),
+    http.get(`${channelApi}/catalog`, () => {
+      const configured = saved;
+      return HttpResponse.json([{
+        source: 'eventsub', eventKey: 'onfollow', label: 'onfollow', configured: !!configured,
+        ...(configured ? { enabled: configured.enabled, actions: configured.actions.map((action, id) => ({ ...action, id: id + 1, assets: [] })) } : {}),
+      }]);
+    }),
+    http.get(`${channelApi}/assets`, () => HttpResponse.json([])),
+    http.put(`${channelApi}/events`, async ({ request }) => {
+      const body = await request.json() as Exclude<typeof saved, undefined>;
+      saved = body;
+      received.push({ method: 'PUT', path: '/overlay/events', body });
+      return HttpResponse.json({ id: 1, ...body, actions: body.actions.map((action, id) => ({ ...action, id: id + 1, assets: [] })) });
+    }),
+    http.post(`${channelApi}/events/remove`, () => new HttpResponse(null, { status: 204 })),
+    http.delete(`${channelApi}/assets/:id`, () => new HttpResponse(null, { status: 204 })),
   );
   return received;
 };
@@ -217,6 +255,40 @@ describe('overlay', () => {
     expect((await screen.findByText('New URL ready: update it in OBS.'))).toBeTruthy();
     await waitFor(() => expect((screen.getByLabelText('Overlay URL') as HTMLInputElement).value).toBe(NEW_OVERLAY_URL));
     expect(received).toEqual([{ method: 'POST', path: '/overlay/token' }]);
+  });
+
+  it('saves the canvas and edits each alert action on the draggable, resizable layout', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.clear(await screen.findByLabelText('Width (px)'));
+    await userEvent.type(screen.getByLabelText('Width (px)'), '1280');
+    await userEvent.clear(screen.getByLabelText('Height (px)'));
+    await userEvent.type(screen.getByLabelText('Height (px)'), '720');
+    await userEvent.click(screen.getByRole('button', { name: 'Save resolution' }));
+    await waitFor(() => expect(received).toContainEqual({ method: 'PUT', path: '/overlay/settings', body: { width: 1280, height: 720 } }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'onfollow Not configured' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Action type' }), 'iframe');
+    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    fireEvent.change(screen.getByLabelText('X'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Y'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Width'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Height'), { target: { value: '300' } });
+    expect(screen.getByRole('button', { name: 'Action 1' }).getAttribute('style')).toContain('left: 7.8125%');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save actions' }));
+    await waitFor(() => expect(received).toContainEqual({
+      method: 'PUT', path: '/overlay/events', body: {
+        source: 'eventsub', eventKey: 'onfollow', enabled: true,
+        actions: [{ position: 0, type: 'iframe', durationSeconds: 10, config: {
+          url: 'https://alerts.example/valorant', layout: { x: 100, y: 50, width: 500, height: 300 },
+        }, assets: [] }],
+      },
+    }));
+    expect(await screen.findByText('Actions saved.')).toBeTruthy();
   });
 
   it('is only for the broadcaster', async () => {

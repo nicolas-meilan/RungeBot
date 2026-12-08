@@ -4,7 +4,7 @@ import WebSocket, { WebSocketServer } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
-import type { ChannelRepository } from '@runge-bot/core/domain/ports';
+import type { ChannelRepository, OverlayRepository } from '@runge-bot/core/domain/ports';
 
 const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
@@ -110,11 +110,22 @@ export class BotEventsServer implements ChannelOverlays {
   private readonly overlays = new Map<number, Map<WebSocket, string>>();
   private server: WebSocketServer | undefined;
   private detach: (() => void) | undefined;
+  private readonly overlay: Pick<OverlayRepository, 'getEvent'>;
+  private readonly options: BotEventsServerOptions;
 
   constructor(
     private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>,
-    private readonly options: BotEventsServerOptions = {},
-  ) {}
+    overlayOrOptions: Pick<OverlayRepository, 'getEvent'> | BotEventsServerOptions = {},
+    options: BotEventsServerOptions = {},
+  ) {
+    if ('getEvent' in overlayOrOptions) {
+      this.overlay = overlayOrOptions;
+      this.options = options;
+    } else {
+      this.overlay = { getEvent: async () => undefined };
+      this.options = overlayOrOptions;
+    }
+  }
 
   /** Accepts overlays through the upgrade requests of an HTTP server. Call stop() before closing it. */
   public attach(httpServer: Server): void {
@@ -174,6 +185,22 @@ export class BotEventsServer implements ChannelOverlays {
         return;
       }
       const payload = serializeCommandEvent(event);
+      const triggerKeys = [
+        ...(event.command ? [{ source: 'command' as const, eventKey: event.command.replace(/^!/, '').toLowerCase() }] : []),
+        ...(event.event ? [{ source: event.event.sourceType, eventKey: event.event.key.toLowerCase() }] : []),
+      ];
+      const overlayTriggers = (await Promise.all(triggerKeys.map(async ({ source, eventKey }) => {
+        const configured = await this.overlay.getEvent(channelId, source, eventKey);
+        return configured?.enabled ? { source, eventKey } : undefined;
+      }))).filter((trigger): trigger is { source: 'command' | 'eventsub' | 'powerup'; eventKey: string } => !!trigger);
+      const parsedPayload = JSON.parse(payload) as { value: Record<string, unknown> };
+      parsedPayload.value.overlayTriggers = overlayTriggers;
+      let outgoingPayload = JSON.stringify(parsedPayload);
+      if (Buffer.byteLength(outgoingPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
+        parsedPayload.value.data = { truncated: true };
+        parsedPayload.value.overlayTriggers = [];
+        outgoingPayload = JSON.stringify(parsedPayload);
+      }
       const currentToken = await this.channels.getOverlayToken(channelId);
       let sent = 0;
       for (const [ws, token] of overlays) {
@@ -182,13 +209,31 @@ export class BotEventsServer implements ChannelOverlays {
           this.forget(channelId, ws);
           ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
         } else if (ws.readyState === WebSocket.OPEN) {
-          ws.send(payload);
+          ws.send(outgoingPayload);
           sent++;
         }
       }
       if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
     } catch (error) {
       logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);
+    }
+  }
+
+  /** Tells connected overlays to refetch their bearer-token configuration after a panel change. */
+  public sendOverlayConfigChanged(channelId: number): void {
+    const overlays = this.overlays.get(channelId);
+    if (!overlays) return;
+    const payload = JSON.stringify({ type: 'OVERLAY_CONFIG_CHANGED' });
+    for (const ws of overlays.keys()) {
+      if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(payload, (error) => {
+            if (error) logger.error('Could not send the overlay configuration update:', error.message);
+          });
+        } catch (error) {
+          logger.error('Could not send the overlay configuration update:', error instanceof Error ? error.message : error);
+        }
+      }
     }
   }
 

@@ -13,6 +13,7 @@ import { NestLogger } from './modules/nestLogger';
 const HOSTNAME = '0.0.0.0';
 /** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
 const JSON_BODY_LIMIT = '5mb';
+const OVERLAY_FILE_LIMIT = '50mb';
 
 export interface RunningApplication {
   /** Logins of the channels the bot runs (none in `api` mode). */
@@ -26,6 +27,10 @@ export interface RunningApplication {
 /** Starts the HTTP server (API, overlay pages, overlay events) on PORT, after its bootstrap hooks. */
 const listen = async (app: NestExpressApplication, port: number): Promise<string> => {
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
+  app.useBodyParser('raw', {
+    type: ['application/octet-stream', 'image/png', 'image/gif', 'image/jpeg', 'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4', 'audio/webm', 'video/mp4', 'video/webm', 'text/html', 'text/css', 'text/javascript', 'application/javascript'],
+    limit: OVERLAY_FILE_LIMIT,
+  });
   await app.listen(port, HOSTNAME);
   const address = app.getHttpServer().address() as AddressInfo;
   return `http://localhost:${address.port}`;

@@ -11,6 +11,7 @@ import type { NewPanelSession, PanelModeration, StoredPanelSession } from './pan
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
+import type { NewOverlayAction, OverlayAssetRecord, OverlayEventConfiguration, OverlaySettings, OverlayTriggerSource } from './overlay';
 
 /*
  * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
@@ -182,6 +183,22 @@ export interface PanelSessionRepository {
   deleteExpired: (now: number) => Promise<number>;
 }
 
+/** Overlay configuration, triggers, ordered actions, and files owned by one broadcaster channel. */
+export interface OverlayRepository {
+  getSettings: (channelId: number) => Promise<OverlaySettings | undefined>;
+  saveSettings: (channelId: number, width: number, height: number) => Promise<OverlaySettings>;
+  listEvents: (channelId: number) => Promise<OverlayEventConfiguration[]>;
+  getEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string) => Promise<OverlayEventConfiguration | undefined>;
+  saveEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string, enabled: boolean, actions: NewOverlayAction[]) => Promise<OverlayEventConfiguration>;
+  removeEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string) => Promise<boolean>;
+  addAsset: (channelId: number, asset: Omit<OverlayAssetRecord, 'id' | 'overlayId'>) => Promise<OverlayAssetRecord>;
+  listAssets: (channelId: number) => Promise<OverlayAssetRecord[]>;
+  getAsset: (channelId: number, assetId: number) => Promise<OverlayAssetRecord | undefined>;
+  getAssetByKey: (storageKey: string) => Promise<OverlayAssetRecord | undefined>;
+  removeAsset: (channelId: number, assetId: number) => Promise<OverlayAssetRecord | undefined>;
+  getAssetUsage: (channelId: number) => Promise<{ count: number; bytes: number }>;
+}
+
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
 export interface DataTransfer {
   exportUserData: (channelId: number) => Promise<ExportedData>;
@@ -204,5 +221,6 @@ export interface Repositories {
   userVariables: UserVariableRepository;
   tokens: TokenRepository;
   panelSessions: PanelSessionRepository;
+  overlay: OverlayRepository;
   dataTransfer: DataTransfer;
 }

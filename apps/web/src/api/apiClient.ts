@@ -65,3 +65,20 @@ export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options
   if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
   return parsed.data;
 }
+
+/** Uploads a raw file without JSON encoding while keeping the panel session and answer validation. */
+export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T>): Promise<T> => {
+  const response = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  const parsed = schema.safeParse(await response.json().catch(() => undefined));
+  if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
+  return parsed.data;
+};

@@ -148,6 +148,7 @@ const UP_TO_005 = { ...UP_TO_004, '005_user_chosen_username': MIGRATIONS['005_us
 const UP_TO_006 = { ...UP_TO_005, '006_channel_command_prefix': MIGRATIONS['006_channel_command_prefix'] };
 const UP_TO_007 = { ...UP_TO_006, '007_panel_session': MIGRATIONS['007_panel_session'] };
 const UP_TO_008 = { ...UP_TO_007, '008_panel_session_account_tokens': MIGRATIONS['008_panel_session_account_tokens'] };
+const UP_TO_009 = { ...UP_TO_008, '009_public_user_id': MIGRATIONS['009_public_user_id'] };
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -344,13 +345,13 @@ describe('008_panel_session_account_tokens', () => {
     await sql.raw(`INSERT INTO panel_session (id_hash, user_id, refresh_token, moderated_twitch_ids, moderation_checked_at, last_seen_at, expires_at)
       VALUES ('hash', 5, 'r', '["3003"]', 1, 1, 2)`).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['008_panel_session_account_tokens', '009_public_user_id'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_009 })).resolves.toMatchObject({ applied: ['008_panel_session_account_tokens', '009_public_user_id'] });
     expect(await rows(db, 'SELECT * FROM panel_session')).toEqual([
       { id_hash: 'hash', user_id: 5, moderated_twitch_ids: '["3003"]', moderation_checked_at: 1, last_seen_at: 1, expires_at: 2 },
     ]);
 
     const fresh = await open();
-    await migrateDatabase(fresh, { backupDir });
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_009 });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
@@ -364,7 +365,7 @@ describe('009_public_user_id', () => {
     await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username) VALUES
       (5, '1001', 'streamer', 'streamer'), (9, '2002', 'botty', 'botty')`).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['009_public_user_id'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_009 })).resolves.toMatchObject({ applied: ['009_public_user_id'] });
     const ids = await rows<{ public_id: string }>(db, 'SELECT public_id FROM "user" ORDER BY id');
     expect(ids).toHaveLength(2);
     expect(ids.map(({ public_id }) => public_id)).toEqual([
@@ -376,5 +377,45 @@ describe('009_public_user_id', () => {
       .rejects.toThrow(/public_id is required/);
     await expect(sql`UPDATE "user" SET public_id = NULL WHERE id = 5`.execute(db.kysely))
       .rejects.toThrow(/public_id is required/);
+  });
+});
+
+describe('010_overlay_configuration', () => {
+  it('moves overlay tokens and rebuilds channel settings without losing values or constraints', async () => {
+    const db = await open();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_009 });
+    await sql.raw(`INSERT INTO "user" (id, twitch_id, username, twitch_username, public_id) VALUES
+      (5, '1001', 'streamer', 'streamer', 'public-streamer'),
+      (9, '2002', 'botty', 'botty', 'public-botty'),
+      (12, '3003', 'second', 'second', 'public-second')`).execute(db.kysely);
+    await sql`INSERT INTO bot (id, user_id) VALUES (3, 9)`.execute(db.kysely);
+    await sql.raw(`INSERT INTO chat_channel_settings (
+      user_id, bot_id, overlay_token, allow_mod_admin_commands, ai_url, ai_model,
+      ai_memory_messages, ai_trigger, allow_mod_panel, command_prefix
+    ) VALUES
+      (5, 3, 'overlay-streamer-token', 1, 'https://ai.example', 'test-model', 12, '@helper', 1, '$'),
+      (12, NULL, 'overlay-second-token', NULL, NULL, NULL, NULL, NULL, NULL, NULL)`).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['010_overlay_configuration'] });
+    expect(await rows(db, 'SELECT user_id, overlay_token, width, height FROM overlay ORDER BY user_id')).toEqual([
+      { user_id: 5, overlay_token: 'overlay-streamer-token', width: 1920, height: 1080 },
+      { user_id: 12, overlay_token: 'overlay-second-token', width: 1920, height: 1080 },
+    ]);
+    expect(await rows(db, `SELECT user_id, bot_id, allow_mod_admin_commands, ai_url, ai_model,
+      ai_memory_messages, ai_trigger, allow_mod_panel, command_prefix
+      FROM chat_channel_settings ORDER BY user_id`)).toEqual([
+      { user_id: 5, bot_id: 3, allow_mod_admin_commands: 1, ai_url: 'https://ai.example', ai_model: 'test-model', ai_memory_messages: 12, ai_trigger: '@helper', allow_mod_panel: 1, command_prefix: '$' },
+      { user_id: 12, bot_id: null, allow_mod_admin_commands: null, ai_url: null, ai_model: null, ai_memory_messages: null, ai_trigger: null, allow_mod_panel: null, command_prefix: null },
+    ]);
+    expect((await rows<{ name: string }>(db, 'PRAGMA table_info(chat_channel_settings)')).map(({ name }) => name)).not.toContain('overlay_token');
+    expect(await rows(db, 'PRAGMA index_list(chat_channel_settings)')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'idx_chat_channel_settings_bot_id' }),
+    ]));
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
   });
 });

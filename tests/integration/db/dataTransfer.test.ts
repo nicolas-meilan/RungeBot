@@ -286,7 +286,7 @@ describe('import and export', () => {
   });
 
   it('keeps the channel bot and overlay token, with and without force', async () => {
-    const channel = () => query('SELECT bot_id, overlay_token FROM chat_channel_settings WHERE user_id = ?', [userId]);
+    const channel = () => query('SELECT c.bot_id, o.overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id WHERE c.user_id = ?', [userId]);
     const before = await channel();
     expect(before).toEqual([{ bot_id: expect.any(Number), overlay_token: expect.any(String) }]);
 
@@ -298,7 +298,7 @@ describe('import and export', () => {
   it('creates the channel row with an overlay token when the account has none', async () => {
     await execute('DELETE FROM chat_channel_settings');
     await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
-    expect(await query('SELECT bot_id, overlay_token, allow_mod_admin_commands FROM chat_channel_settings'))
+    expect(await query('SELECT c.bot_id, o.overlay_token, c.allow_mod_admin_commands FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id'))
       .toEqual([{ bot_id: null, overlay_token: expect.stringMatching(/^[\w-]{43}$/), allow_mod_admin_commands: 1 }]);
   });
 

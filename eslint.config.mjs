@@ -87,6 +87,11 @@ export default [
     languageOptions: { ...jsxA11y.flatConfigs.recommended.languageOptions, globals: globals.browser },
   },
   {
+    // OBS overlay runtime is a browser app without React.
+    files: ["apps/overlay/src/**/*.ts"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.
     files: ["apps/web/**/*.{ts,tsx}"],
     rules: {

@@ -112,11 +112,12 @@ export interface TestRequest {
 /** An HTTP request with full control of its headers (fetch would not send another Host). */
 export const request = (baseUrl: string, path: string, { method = 'GET', body, cookie, headers = {} }: TestRequest = {}): Promise<TestResponse> => (
   new Promise((resolve, reject) => {
-    const payload = body === undefined ? undefined : JSON.stringify(body);
+    const rawPayload = typeof body === 'string' || Buffer.isBuffer(body);
+    const payload = body === undefined ? undefined : rawPayload ? body as string | Buffer : JSON.stringify(body);
     const req = http.request(`${baseUrl}${path}`, {
       method,
       headers: {
-        ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(payload === undefined || rawPayload ? {} : { 'Content-Type': 'application/json' }),
         ...(cookie ? { Cookie: cookie } : {}),
         ...headers,
       },
