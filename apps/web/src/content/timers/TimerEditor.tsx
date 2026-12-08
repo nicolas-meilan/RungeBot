@@ -5,7 +5,6 @@ import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { cn } from '../../ui/cn';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
@@ -80,7 +79,8 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const guide = <EditorGuide kind="timer" contexts={['timer']} target={actionTarget} compact={!isAdding} />;
 
   return (
-    <div className={cn(isAdding && 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]')}>
+    <div className="flex flex-col gap-5">
+      {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
         {!isAdding && guide}
         <Card>
@@ -114,7 +114,6 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           </FormActions>
         </Card>
       </form>
-      {isAdding && <div className="lg:sticky lg:top-6">{guide}</div>}
     </div>
   );
 };

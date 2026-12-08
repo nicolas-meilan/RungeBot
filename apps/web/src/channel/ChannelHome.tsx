@@ -55,7 +55,7 @@ const StatusCard = ({ channelId }: { channelId: string }) => {
       )}
       <ErrorMessage error={status.error} />
       {status.data && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2">
           <StatusTile icon={<Bot />} label={t('home.status.bot')} on={status.data.running}>
             <StatusPill on={status.data.running}>{status.data.running ? t('home.status.botRunning') : t('home.status.botStopped')}</StatusPill>
           </StatusTile>
@@ -151,7 +151,7 @@ const FinishSetupCard = ({ channel }: { channel: PanelChannel }) => {
   const { t } = useTranslation();
   const returnTo = `/channels/${channel.id}`;
   return (
-  <Card aria-labelledby="finish-setup-title" className="border-warn/30 lg:col-span-2">
+  <Card aria-labelledby="finish-setup-title" className="border-warn/30 xl:col-span-2">
     <CardHeader
       id="finish-setup-title"
       title={t('home.finish.title')}
@@ -185,7 +185,7 @@ export const ChannelHome = () => {
         description={channel.access === 'moderator' ? t('home.moderator') : t('home.broadcaster')}
         actions={<GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} />}
       />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}
         <StatusCard channelId={channel.id} />
         <SendMessageCard channelId={channel.id} channelName={channel.name} />
