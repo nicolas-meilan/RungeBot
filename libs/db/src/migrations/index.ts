@@ -9,6 +9,11 @@ import { panelSessionMigration } from './007_panel_session';
 import { panelSessionAccountTokensMigration } from './008_panel_session_account_tokens';
 import { publicUserIdMigration } from './009_public_user_id';
 import { overlayConfigurationMigration } from './010_overlay_configuration';
+import { overlayCommandIdsMigration } from './011_overlay_command_ids';
+import { overlayTextActionMigration } from './012_overlay_text_action';
+import { overlaySingleAssetMigration } from './013_overlay_single_asset';
+import { overlayTriggerElementsMigration } from './014_overlay_trigger_elements';
+import { overlayTypedTriggersMigration } from './015_overlay_typed_triggers';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -28,4 +33,9 @@ export const MIGRATIONS: Record<string, Migration> = {
   '008_panel_session_account_tokens': panelSessionAccountTokensMigration,
   '009_public_user_id': publicUserIdMigration,
   '010_overlay_configuration': overlayConfigurationMigration,
+  '011_overlay_command_ids': overlayCommandIdsMigration,
+  '012_overlay_text_action': overlayTextActionMigration,
+  '013_overlay_single_asset': overlaySingleAssetMigration,
+  '014_overlay_trigger_elements': overlayTriggerElementsMigration,
+  '015_overlay_typed_triggers': overlayTypedTriggersMigration,
 };

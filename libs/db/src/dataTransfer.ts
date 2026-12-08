@@ -2,8 +2,10 @@ import { UserRole } from '@runge-bot/core/actions/userRoles';
 import type { ChatEventSourceType } from '@runge-bot/core/configuration/chatEvents';
 import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type {
-  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedTimer, ImportSummary,
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedOverlay, ExportedOverlayTrigger,
+  ExportedTimer, ImportSummary,
 } from '@runge-bot/core/domain/dataTransfer';
+import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH, type OverlayMediaType } from '@runge-bot/core/domain/overlay';
 import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/domain/ports';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
 import { createOverlayToken } from './channels';
@@ -74,6 +76,65 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     return [...commands.values()];
   };
 
+  /** The overlay without its token; commands go by their first alias. Undefined when it is untouched. */
+  const exportOverlay = async (userId: number): Promise<ExportedOverlay | undefined> => {
+    const overlay = await kysely.selectFrom('overlay').select(['id', 'width', 'height']).where('user_id', '=', userId).executeTakeFirst();
+    if (!overlay) return undefined;
+    const assets = await kysely.selectFrom('overlay_asset')
+      .select(['id', 'sha256', 'original_name', 'media_type', 'size_bytes'])
+      .where('overlay_id', '=', overlay.id)
+      .orderBy('id')
+      .execute();
+    const shaByAssetId = new Map(assets.map(({ id, sha256 }) => [id, sha256]));
+    const triggerRows = await kysely.selectFrom('overlay_trigger')
+      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled'])
+      .where('overlay_id', '=', overlay.id)
+      .orderBy('id')
+      .execute();
+    const elementRows = await kysely.selectFrom('overlay_element')
+      .select(['overlay_trigger_id', 'type', 'duration_seconds', 'delay_seconds', 'config_json', 'asset_id'])
+      .where('overlay_trigger_id', 'in', triggerRows.length ? triggerRows.map(({ id }) => id) : [-1])
+      .orderBy('overlay_trigger_id').orderBy('position')
+      .execute();
+    const commandIds = triggerRows.flatMap(({ chat_command_value_id: id }) => id === null ? [] : [id]);
+    const firstAliases = new Map<number, string>();
+    if (commandIds.length > 0) {
+      const aliasRows = await kysely.selectFrom('chat_command_alias')
+        .select(['chat_command_value_id', 'alias'])
+        .where('chat_command_value_id', 'in', commandIds)
+        .orderBy(sql`rowid`)
+        .execute();
+      for (const { chat_command_value_id: id, alias } of aliasRows) if (!firstAliases.has(id)) firstAliases.set(id, alias);
+    }
+    const triggers: ExportedOverlayTrigger[] = triggerRows.map((row) => {
+      const elements = elementRows.filter(({ overlay_trigger_id: id }) => id === row.id).map((element) => ({
+        type: element.type,
+        durationSeconds: element.duration_seconds,
+        ...(element.delay_seconds ? { delaySeconds: element.delay_seconds } : {}),
+        config: JSON.parse(element.config_json) as Record<string, unknown>,
+        ...(element.asset_id === null ? {} : { asset: shaByAssetId.get(element.asset_id)! }),
+      }));
+      const enabled = row.enabled === 1;
+      if (row.source_type === 'command') return { sourceType: 'command', command: `!${firstAliases.get(row.chat_command_value_id!)}`, enabled, elements };
+      if (row.source_type === 'builtin') return { sourceType: 'builtin', command: `!${row.builtin_command}`, enabled, elements };
+      return { sourceType: row.source_type, eventKey: row.event_key!, enabled, elements };
+    });
+    if (triggers.length === 0 && assets.length === 0 && overlay.width === DEFAULT_OVERLAY_WIDTH && overlay.height === DEFAULT_OVERLAY_HEIGHT) {
+      return undefined;
+    }
+    return {
+      width: overlay.width,
+      height: overlay.height,
+      triggers,
+      assets: assets.map((asset) => ({
+        sha256: asset.sha256,
+        originalName: asset.original_name,
+        mediaType: asset.media_type as OverlayMediaType,
+        sizeBytes: asset.size_bytes,
+      })),
+    };
+  };
+
   const exportUserData = async (userId: number): Promise<ExportedData> => {
     const settingsRow = await kysely.selectFrom('chat_channel_settings')
       .select(Object.values(CHANNEL_SETTING_COLUMNS))
@@ -119,21 +180,26 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       });
     }
     const settings = settingsRow ? storedSettingsFromRow(settingsRow) : {};
+    const overlay = await exportOverlay(userId);
     return {
       ...(Object.keys(settings).length > 0 ? { settings } : {}),
       commands: await exportCommands(userId),
       events,
       timers,
       lists,
+      ...(overlay ? { overlay } : {}),
     };
   };
 
-  // The channel row stays because it holds the bot and the overlay token, which exports do not include.
-  // Only its settings go back to unset (NULL).
+  // The channel row stays because it holds the bot, and the overlay row because it holds the token:
+  // exports include neither. Settings go back to unset (NULL) and the overlay to its default canvas
+  // without triggers; its file library stays. Commands are replaced apart (replaceAllCommands), so
+  // the ones the file keeps also keep their ID and what points to it.
   const deleteUserData = async (trx: Kysely<Tables>, userId: number): Promise<void> => {
     await trx.updateTable('chat_channel_settings').set(DEFAULT_SETTING_COLUMNS).where('user_id', '=', userId).execute();
-    await trx.deleteFrom('chat_command_value')
-      .where('id', 'in', trx.selectFrom('chat_command_alias').select('chat_command_value_id').where('user_id', '=', userId))
+    await trx.updateTable('overlay').set({ width: DEFAULT_OVERLAY_WIDTH, height: DEFAULT_OVERLAY_HEIGHT }).where('user_id', '=', userId).execute();
+    await trx.deleteFrom('overlay_trigger')
+      .where('overlay_id', 'in', trx.selectFrom('overlay').select('id').where('user_id', '=', userId))
       .execute();
     await trx.deleteFrom('chat_event').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_timer').where('user_id', '=', userId).execute();
@@ -151,6 +217,34 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     }
   };
 
+  /** Writes a command over an existing ID (its aliases and defaults are replaced) or as a new one. */
+  const writeCommand = async (trx: Kysely<Tables>, userId: number, command: ExportedCommand, valueId?: number): Promise<number> => {
+    const values = {
+      value: JSON.stringify(command.definition),
+      description: command.description,
+      required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
+      is_subcommand: Number(command.isSubcommand === true),
+    };
+    let id: number;
+    if (valueId === undefined) {
+      id = Number((await trx.insertInto('chat_command_value').values(values).executeTakeFirstOrThrow()).insertId);
+    } else {
+      id = valueId;
+      await trx.updateTable('chat_command_value').set(values).where('id', '=', id).execute();
+      await trx.deleteFrom('chat_command_alias').where('chat_command_value_id', '=', id).execute();
+      await trx.deleteFrom('chat_command_default_value').where('chat_command_value_id', '=', id).execute();
+    }
+    for (const alias of command.aliases) {
+      await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: id }).execute();
+    }
+    await insertDefaults(trx, id, command.defaults);
+    return id;
+  };
+
+  /**
+   * Adds the commands of the file. With `replaceExisting`, a command whose aliases all belong to
+   * one stored command replaces it in place; otherwise existing commands only gain missing defaults.
+   */
   const importCommands = async (
     trx: Kysely<Tables>,
     userId: number,
@@ -165,50 +259,95 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         .where('user_id', '=', userId)
         .where('alias', 'in', command.aliases)
         .execute();
-      if (existing.length > 0) {
-        if (replaceExisting) {
-          if (existing.length !== 1) {
-            throw new Error(`Cannot replace command ${command.aliases.map((alias) => `!${alias}`).join(', ')} because its aliases belong to different commands.`);
-          }
-          const valueId = existing[0].chat_command_value_id;
-          await trx.updateTable('chat_command_value')
-            .set({
-              value: JSON.stringify(command.definition),
-              description: command.description,
-              required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
-              is_subcommand: Number(command.isSubcommand === true),
-            })
-            .where('id', '=', valueId)
-            .execute();
-          await trx.deleteFrom('chat_command_alias').where('chat_command_value_id', '=', valueId).execute();
-          for (const alias of command.aliases) {
-            await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: valueId }).execute();
-          }
-          await trx.deleteFrom('chat_command_default_value').where('chat_command_value_id', '=', valueId).execute();
-          await insertDefaults(trx, valueId, command.defaults);
-          summary.commands.replaced = (summary.commands.replaced ?? 0) + 1;
-          continue;
+      if (existing.length === 0) {
+        await writeCommand(trx, userId, command);
+        summary.commands.added += 1;
+      } else if (replaceExisting) {
+        if (existing.length !== 1) {
+          throw new Error(`Cannot replace command ${command.aliases.map((alias) => `!${alias}`).join(', ')} because its aliases belong to different commands.`);
         }
-        // The command already exists: only the default values it is missing are added.
+        await writeCommand(trx, userId, command, existing[0].chat_command_value_id);
+        summary.commands.replaced = (summary.commands.replaced ?? 0) + 1;
+      } else {
         if (existing.length === 1) await insertDefaults(trx, existing[0].chat_command_value_id, command.defaults);
         summary.commands.skipped += 1;
+      }
+    }
+  };
+
+  /**
+   * Leaves exactly the commands of the file. Each one keeps the ID of the stored command named by
+   * its first alias, so whatever points to that ID (its overlay triggers) stays with it; the
+   * commands the file does not have are deleted, and their triggers with them.
+   */
+  const replaceAllCommands = async (trx: Kysely<Tables>, userId: number, commands: ExportedCommand[], summary: ImportSummary) => {
+    const stored = await trx.selectFrom('chat_command_alias').select(['alias', 'chat_command_value_id']).where('user_id', '=', userId).execute();
+    const idByAlias = new Map(stored.map(({ alias, chat_command_value_id: id }) => [alias, id]));
+    const keptIds = commands.map((command) => idByAlias.get(command.aliases[0]));
+    const kept = new Set(keptIds.filter((id): id is number => id !== undefined));
+    const removed = [...new Set(stored.map(({ chat_command_value_id: id }) => id))].filter((id) => !kept.has(id));
+    await trx.deleteFrom('chat_command_alias').where('user_id', '=', userId).execute();
+    if (removed.length > 0) await trx.deleteFrom('chat_command_value').where('id', 'in', removed).execute();
+    for (const [index, command] of commands.entries()) {
+      const id = keptIds[index];
+      await writeCommand(trx, userId, command, id);
+      if (id === undefined) summary.commands.added += 1;
+      else summary.commands.replaced = (summary.commands.replaced ?? 0) + 1;
+    }
+  };
+
+  /**
+   * Adds the overlay of the file: its files must already be in the channel library (same SHA-256).
+   * Triggers the channel has are kept as they are (a forced import removed them all first).
+   */
+  const importOverlay = async (trx: Kysely<Tables>, userId: number, overlay: ExportedOverlay, force: boolean, summary: ImportSummary) => {
+    const stored = await trx.selectFrom('overlay').select(['id', 'width', 'height']).where('user_id', '=', userId).executeTakeFirstOrThrow();
+    if (force || (stored.width === DEFAULT_OVERLAY_WIDTH && stored.height === DEFAULT_OVERLAY_HEIGHT)) {
+      await trx.updateTable('overlay').set({ width: overlay.width, height: overlay.height }).where('id', '=', stored.id).execute();
+    }
+    const assetRows = await trx.selectFrom('overlay_asset').select(['id', 'sha256']).where('overlay_id', '=', stored.id).execute();
+    const assetIdBySha = new Map(assetRows.map(({ id, sha256 }) => [sha256, id]));
+    for (const trigger of overlay.triggers) {
+      let columns: { source_type: ExportedOverlayTrigger['sourceType']; chat_command_value_id: number | null; builtin_command: string | null; event_key: string | null };
+      if (!('command' in trigger)) {
+        columns = { source_type: trigger.sourceType, chat_command_value_id: null, builtin_command: null, event_key: trigger.eventKey };
+      } else if (trigger.sourceType === 'command') {
+        const alias = trigger.command.replace(/^!/, '');
+        const owner = await trx.selectFrom('chat_command_alias').select('chat_command_value_id')
+          .where('user_id', '=', userId).where('alias', '=', alias).executeTakeFirst();
+        if (!owner) throw new Error(`The overlay of ${trigger.command} needs that command, which the channel does not have.`);
+        columns = { source_type: 'command', chat_command_value_id: owner.chat_command_value_id, builtin_command: null, event_key: null };
+      } else {
+        columns = { source_type: 'builtin', chat_command_value_id: null, builtin_command: trigger.command.replace(/^!/, ''), event_key: null };
+      }
+      const existing = await trx.selectFrom('overlay_trigger').select('id')
+        .where('overlay_id', '=', stored.id)
+        .where('source_type', '=', columns.source_type)
+        .where('chat_command_value_id', 'is', columns.chat_command_value_id)
+        .where('builtin_command', 'is', columns.builtin_command)
+        .where('event_key', 'is', columns.event_key)
+        .executeTakeFirst();
+      if (existing) {
+        summary.overlay.skipped += 1;
         continue;
       }
-
-      const inserted = await trx.insertInto('chat_command_value')
-        .values({
-          value: JSON.stringify(command.definition),
-          description: command.description,
-          required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
-          is_subcommand: Number(command.isSubcommand === true),
-        })
+      const { insertId } = await trx.insertInto('overlay_trigger')
+        .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled) })
         .executeTakeFirstOrThrow();
-      const valueId = Number(inserted.insertId);
-      for (const alias of command.aliases) {
-        await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: valueId }).execute();
+      for (const [position, element] of trigger.elements.entries()) {
+        const assetId = element.asset === undefined ? null : assetIdBySha.get(element.asset);
+        if (assetId === undefined) throw new Error('An overlay element uses a file that is not in the channel library: import the export archive (.zip).');
+        await trx.insertInto('overlay_element').values({
+          overlay_trigger_id: Number(insertId),
+          position,
+          type: element.type,
+          duration_seconds: element.durationSeconds,
+          delay_seconds: element.delaySeconds ?? 0,
+          config_json: JSON.stringify(element.config),
+          asset_id: assetId,
+        }).execute();
       }
-      await insertDefaults(trx, valueId, command.defaults);
-      summary.commands.added += 1;
+      summary.overlay.added += 1;
     }
   };
 
@@ -266,19 +405,21 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       events: { added: 0, skipped: 0 },
       timers: { added: 0, skipped: 0 },
       lists: { added: 0, skipped: 0 },
+      overlay: { added: 0, skipped: 0 },
     };
     await db.transaction(async (trx) => {
+      // The channel rows (settings with the bot, and the overlay with its token) are never replaced.
+      await trx.insertInto('chat_channel_settings')
+        .values({ user_id: userId })
+        .onConflict((conflict) => conflict.column('user_id').doNothing())
+        .execute();
+      await trx.insertInto('overlay')
+        .values({ user_id: userId, token: createOverlayToken() })
+        .onConflict((conflict) => conflict.column('user_id').doNothing())
+        .execute();
       if (force && !replaceCommands) await deleteUserData(trx, userId);
       if (data.settings && Object.keys(data.settings).length > 0) {
         // Each setting is written only where the channel still uses the default.
-        await trx.insertInto('chat_channel_settings')
-          .values({ user_id: userId })
-          .onConflict((conflict) => conflict.column('user_id').doNothing())
-          .execute();
-        await trx.insertInto('overlay')
-          .values({ user_id: userId, overlay_token: createOverlayToken() })
-          .onConflict((conflict) => conflict.column('user_id').doNothing())
-          .execute();
         let changed = false;
         for (const [column, value] of Object.entries(settingsToColumns(data.settings))) {
           const settingColumn = column as keyof ChatChannelSettingsTable;
@@ -291,7 +432,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         }
         summary.settings[changed ? 'added' : 'skipped'] += 1;
       }
-      await importCommands(trx, userId, data.commands, summary, replaceCommands);
+      if (force && !replaceCommands) await replaceAllCommands(trx, userId, data.commands, summary);
+      else await importCommands(trx, userId, data.commands, summary, replaceCommands);
       for (const event of data.events) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
           .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })
@@ -307,6 +449,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         summary.timers[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
       await importLists(trx, userId, data.lists, summary);
+      if (data.overlay) await importOverlay(trx, userId, data.overlay, force && !replaceCommands, summary);
     });
     return summary;
   };

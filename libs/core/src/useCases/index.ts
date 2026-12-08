@@ -74,5 +74,5 @@ export const createServices = (repos: Repositories, { onChange }: ServicesOption
   ], onChange),
   channels: createChannelService(repos),
   accounts: createAccountService(repos),
-  overlay: createOverlayService(repos.overlay),
+  overlay: createOverlayService({ overlay: repos.overlay, chatCommands: repos.chatCommands }),
 });

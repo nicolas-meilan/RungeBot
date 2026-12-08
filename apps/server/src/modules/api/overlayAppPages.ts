@@ -15,7 +15,7 @@ export class OverlayAppPages implements OnModuleInit {
     const dir = getOverlayAppDir();
     const indexPath = path.join(dir, 'index.html');
     if (!existsSync(indexPath)) {
-      logger.warn('The OBS overlay client is not built: run `yarn build:overlay`.');
+      logger.warn('The OBS overlay runtime is not built: run `yarn build:overlay`.');
       return;
     }
     const files = express.static(dir, { index: false, setHeaders: (response, file) => {

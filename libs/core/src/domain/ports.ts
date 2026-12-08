@@ -11,7 +11,7 @@ import type { NewPanelSession, PanelModeration, StoredPanelSession } from './pan
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
-import type { NewOverlayAction, OverlayAssetRecord, OverlayEventConfiguration, OverlaySettings, OverlayTriggerSource } from './overlay';
+import type { NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlaySettings, OverlayTrigger, OverlayTriggerRef } from './overlay';
 
 /*
  * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
@@ -183,20 +183,26 @@ export interface PanelSessionRepository {
   deleteExpired: (now: number) => Promise<number>;
 }
 
-/** Overlay configuration, triggers, ordered actions, and files owned by one broadcaster channel. */
+/** The overlay of a broadcaster's channel: its canvas, triggers with their elements, and files. */
 export interface OverlayRepository {
   getSettings: (channelId: number) => Promise<OverlaySettings | undefined>;
-  saveSettings: (channelId: number, width: number, height: number) => Promise<OverlaySettings>;
-  listEvents: (channelId: number) => Promise<OverlayEventConfiguration[]>;
-  getEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string) => Promise<OverlayEventConfiguration | undefined>;
-  saveEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string, enabled: boolean, actions: NewOverlayAction[]) => Promise<OverlayEventConfiguration>;
-  removeEvent: (channelId: number, source: OverlayTriggerSource, eventKey: string) => Promise<boolean>;
-  addAsset: (channelId: number, asset: Omit<OverlayAssetRecord, 'id' | 'overlayId'>) => Promise<OverlayAssetRecord>;
-  listAssets: (channelId: number) => Promise<OverlayAssetRecord[]>;
-  getAsset: (channelId: number, assetId: number) => Promise<OverlayAssetRecord | undefined>;
-  getAssetByKey: (storageKey: string) => Promise<OverlayAssetRecord | undefined>;
-  removeAsset: (channelId: number, assetId: number) => Promise<OverlayAssetRecord | undefined>;
-  getAssetUsage: (channelId: number) => Promise<{ count: number; bytes: number }>;
+  /** False when the channel has no overlay. */
+  saveSettings: (channelId: number, settings: OverlaySettings) => Promise<boolean>;
+  listTriggers: (channelId: number) => Promise<OverlayTrigger[]>;
+  /** Which of these triggers the channel has enabled. */
+  findEnabledTriggers: (channelId: number, refs: OverlayTriggerRef[]) => Promise<OverlayTriggerRef[]>;
+  /** Stores the trigger with exactly these elements, in order. Files must belong to the channel. */
+  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: NewOverlayElement[]) => Promise<OverlayTrigger>;
+  removeTrigger: (channelId: number, ref: OverlayTriggerRef) => Promise<boolean>;
+  /** Adds a file within the channel quota (OverlayStorageLimitError otherwise). */
+  addAsset: (channelId: number, asset: NewOverlayAsset) => Promise<OverlayAsset>;
+  listAssets: (channelId: number) => Promise<OverlayAsset[]>;
+  findAssetBySha256: (channelId: number, sha256: string) => Promise<OverlayAsset | undefined>;
+  getAssetByStorageKey: (storageKey: string) => Promise<OverlayAsset | undefined>;
+  /** Removes a file no element uses (OverlayAssetInUseError otherwise); undefined when it does not exist. */
+  removeAsset: (channelId: number, assetId: number) => Promise<OverlayAsset | undefined>;
+  /** The storage keys of every channel's files: what is not here can go from the folder. */
+  listStorageKeys: () => Promise<string[]>;
 }
 
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */

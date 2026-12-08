@@ -5,6 +5,7 @@ import logger from '@runge-bot/core/utils/logger';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
 import type { ChannelRepository, OverlayRepository } from '@runge-bot/core/domain/ports';
+import { overlayTriggerKey } from '@runge-bot/contracts/overlay';
 
 const MAX_COMMAND_EVENT_BYTES = 16 * 1024;
 const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
@@ -56,11 +57,18 @@ const sanitizeDelayedResponses = (delayed: DelayedResponse[], maxLength: number)
   ({ delaySeconds, text }) => ({ delaySeconds, text: sanitizeCommandEventText(text, maxLength) }),
 );
 
-const serializeCommandEvent = (event: CommandExecutedEvent): string => {
+/**
+ * The COMMAND_EXECUTED message, with the keys of the overlay triggers it fires (overlayTriggerKey).
+ * Past the size limit the bulky fields are truncated; the triggers always go whole.
+ */
+const serializeCommandEvent = (event: CommandExecutedEvent, overlayTriggers: string[]): string => {
   const key = event.command ? sanitizeCommandEventText(event.command, 100) : null;
   const value: Record<string, unknown> = {
     source: event.source,
+    overlayTriggers,
     data: sanitizeCommandEventData(event.data),
+    ...(event.user ? { user: sanitizeCommandEventData(event.user) } : {}),
+    ...(event.commandValue === undefined ? {} : { commandValue: sanitizeCommandEventText(event.commandValue, 4_000) }),
     response: sanitizeCommandEventText(event.response, MAX_COMMAND_EVENT_TEXT_LENGTH),
     ...(event.silentResponse === undefined
       ? {}
@@ -81,6 +89,7 @@ const serializeCommandEvent = (event: CommandExecutedEvent): string => {
   if (Buffer.byteLength(serializedPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
     value.data = { truncated: true };
     value.response = sanitizeCommandEventText(event.response, 400);
+    if (event.commandValue !== undefined) value.commandValue = sanitizeCommandEventText(event.commandValue, 400);
     if (event.silentResponse !== undefined) value.silentResponse = sanitizeCommandEventText(event.silentResponse, 400);
     if (event.delayedResponses !== undefined) value.delayedResponses = sanitizeDelayedResponses(event.delayedResponses, 400);
     if (event.event !== undefined) value.event = { truncated: true };
@@ -110,22 +119,12 @@ export class BotEventsServer implements ChannelOverlays {
   private readonly overlays = new Map<number, Map<WebSocket, string>>();
   private server: WebSocketServer | undefined;
   private detach: (() => void) | undefined;
-  private readonly overlay: Pick<OverlayRepository, 'getEvent'>;
-  private readonly options: BotEventsServerOptions;
 
   constructor(
     private readonly channels: Pick<ChannelRepository, 'getChannelIdByOverlayToken' | 'getOverlayToken'>,
-    overlayOrOptions: Pick<OverlayRepository, 'getEvent'> | BotEventsServerOptions = {},
-    options: BotEventsServerOptions = {},
-  ) {
-    if ('getEvent' in overlayOrOptions) {
-      this.overlay = overlayOrOptions;
-      this.options = options;
-    } else {
-      this.overlay = { getEvent: async () => undefined };
-      this.options = overlayOrOptions;
-    }
-  }
+    private readonly overlay: Pick<OverlayRepository, 'findEnabledTriggers'>,
+    private readonly options: BotEventsServerOptions = {},
+  ) {}
 
   /** Accepts overlays through the upgrade requests of an HTTP server. Call stop() before closing it. */
   public attach(httpServer: Server): void {
@@ -184,23 +183,8 @@ export class BotEventsServer implements ChannelOverlays {
         logger.info('No overlay connected to the channel. Command event not sent.');
         return;
       }
-      const payload = serializeCommandEvent(event);
-      const triggerKeys = [
-        ...(event.command ? [{ source: 'command' as const, eventKey: event.command.replace(/^!/, '').toLowerCase() }] : []),
-        ...(event.event ? [{ source: event.event.sourceType, eventKey: event.event.key.toLowerCase() }] : []),
-      ];
-      const overlayTriggers = (await Promise.all(triggerKeys.map(async ({ source, eventKey }) => {
-        const configured = await this.overlay.getEvent(channelId, source, eventKey);
-        return configured?.enabled ? { source, eventKey } : undefined;
-      }))).filter((trigger): trigger is { source: 'command' | 'eventsub' | 'powerup'; eventKey: string } => !!trigger);
-      const parsedPayload = JSON.parse(payload) as { value: Record<string, unknown> };
-      parsedPayload.value.overlayTriggers = overlayTriggers;
-      let outgoingPayload = JSON.stringify(parsedPayload);
-      if (Buffer.byteLength(outgoingPayload, 'utf8') > MAX_COMMAND_EVENT_BYTES) {
-        parsedPayload.value.data = { truncated: true };
-        parsedPayload.value.overlayTriggers = [];
-        outgoingPayload = JSON.stringify(parsedPayload);
-      }
+      const enabled = await this.overlay.findEnabledTriggers(channelId, event.overlayTriggers);
+      const payload = serializeCommandEvent(event, enabled.map(overlayTriggerKey));
       const currentToken = await this.channels.getOverlayToken(channelId);
       let sent = 0;
       for (const [ws, token] of overlays) {
@@ -209,7 +193,7 @@ export class BotEventsServer implements ChannelOverlays {
           this.forget(channelId, ws);
           ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
         } else if (ws.readyState === WebSocket.OPEN) {
-          ws.send(outgoingPayload);
+          ws.send(payload);
           sent++;
         }
       }

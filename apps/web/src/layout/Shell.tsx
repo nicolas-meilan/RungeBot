@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
@@ -76,6 +76,7 @@ const ConnectionStatus = ({ connection }: { connection: Connection }) => {
  * Below 1024px of width the menu becomes a drawer.
  */
 export const Shell = ({ session, channel, children }: { session: Session; channel?: PanelChannel; children: ReactNode }) => {
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { connection } = usePanelEvents();
@@ -215,8 +216,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
           </Button>
         </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+        <main className={`relative min-h-0 flex-1 ${pathname.endsWith('/overlay') ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          <div className={`mx-auto w-full ${pathname.endsWith('/overlay') ? 'flex h-full min-h-0 max-w-none flex-col px-3 py-4 sm:px-4 lg:px-5 lg:py-6' : 'max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9'}`}>
             {children}
           </div>
         </main>

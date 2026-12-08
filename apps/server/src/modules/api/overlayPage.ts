@@ -1,8 +1,7 @@
-import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
-import { getAppConfig } from '@runge-bot/config/appConfig';
-import { getAssetPath, getOverlayAppDir } from '@runge-bot/config/paths';
 import path from 'path';
+import { getAppConfig } from '@runge-bot/config/appConfig';
+import { getOverlayAppDir } from '@runge-bot/config/paths';
 
 /** A Host header that is only a hostname (or bracketed IPv6) and an optional port. */
 const VALID_HOST = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
@@ -24,19 +23,16 @@ export const getOverlayPageUrlFor = (overlayToken: string, requestHost: string |
   return `http://${host}/overlay/${overlayToken}`;
 };
 
-/** The overlay page of one token, with its WebSocket and public config endpoint. */
+/**
+ * The overlay page of one token: the built overlay app (`yarn build:overlay`) with what it needs to
+ * start: its token, the events WebSocket, and its config URL.
+ */
 export const renderOverlayPage = async (overlayToken: string, requestHost: string | undefined): Promise<string> => {
-  const overlayIndex = path.join(getOverlayAppDir(), 'index.html');
-  if (existsSync(overlayIndex)) {
-    const html = await readFile(overlayIndex, 'utf8');
-    const runtime = JSON.stringify({
-      eventsUrl: getOverlayEventsUrl(overlayToken, requestHost),
-      configUrl: `/overlay/${overlayToken}/config`,
-    }).replace(/</g, '\\u003c');
-    return html.replace('</head>', `<script>window.RUNGE_OVERLAY=${runtime};</script></head>`);
-  }
-  const html = await readFile(getAssetPath('obsViews', 'botEventsHandler.html'), 'utf8');
-  return html
-    .replace('__WEBSOCKET_URL__', () => getOverlayEventsUrl(overlayToken, requestHost))
-    .replace('__PASSWORD__', () => getAppConfig().overlay.botEventsPassword);
+  const html = await readFile(path.join(getOverlayAppDir(), 'index.html'), 'utf8');
+  const runtime = JSON.stringify({
+    token: overlayToken,
+    eventsUrl: getOverlayEventsUrl(overlayToken, requestHost),
+    configUrl: `/overlay/${overlayToken}/config`,
+  }).replace(/</g, '\\u003c');
+  return html.replace('</head>', () => `<script>window.RUNGE_OVERLAY=${runtime};</script></head>`);
 };

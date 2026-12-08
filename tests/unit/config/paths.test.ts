@@ -41,10 +41,15 @@ describe('paths', () => {
   it('resolves the shipped assets from the package root, wherever the process runs', async () => {
     vi.spyOn(process, 'cwd').mockReturnValue(os.tmpdir());
     const paths = await loadPaths();
-    for (const asset of [['data', 'command-permissions.json'], ['obsViews', 'botEventsHandler.html']]) {
+    for (const asset of [['data', 'command-permissions.json'], ['package.json']]) {
       const file = paths.getAssetPath(...asset);
       expect(file).toBe(path.join(REPO_ROOT, ...asset));
       expect(fs.existsSync(file)).toBe(true);
     }
+  });
+
+  it('serves the OBS runtime from its own app build', async () => {
+    const paths = await loadPaths();
+    expect(paths.getOverlayAppDir()).toBe(path.join(REPO_ROOT, 'apps', 'overlay', 'dist'));
   });
 });

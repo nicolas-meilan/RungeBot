@@ -25,6 +25,9 @@ export default defineConfig(({ mode }) => {
         '/api': { ...proxy, ws: true },
         '/auth': proxy,
         '/overlay': proxy,
+        '/overlay-app': proxy,
+        '/overlay-assets': proxy,
+        '/events': { ...proxy, ws: true },
       },
     },
     build: {

@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 
-const webFiles = ["apps/web/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
+const webFiles = ["apps/web/src/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 
 
 /** @type {import('eslint').Linter.Config[]} */
@@ -87,7 +87,7 @@ export default [
     languageOptions: { ...jsxA11y.flatConfigs.recommended.languageOptions, globals: globals.browser },
   },
   {
-    // OBS overlay runtime is a browser app without React.
+    // OBS overlay is a standalone app and runs as plain browser TypeScript.
     files: ["apps/overlay/src/**/*.ts"],
     languageOptions: { globals: globals.browser },
   },

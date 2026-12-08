@@ -2,9 +2,11 @@ import type { ServerResponse } from 'http';
 import {
   Controller, Get, Headers, Inject, InternalServerErrorException, NotFoundException, Param, Res,
 } from '@nestjs/common';
+import type { OverlayPublicConfig } from '@runge-bot/contracts/overlay';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
 import { REPOSITORIES } from '../tokens';
+import { toTriggerAnswer } from './channels/overlayController';
 import { renderOverlayPage } from './overlayPage';
 
 /** Serves each channel's overlay page at /overlay/<overlay_token>. */
@@ -39,28 +41,22 @@ export class OverlayController {
     }
   }
 
-  /** Public read-only configuration endpoint. The random overlay token is its bearer credential. */
+  /** The overlay's canvas and triggers, read by its page: the random token is the credential. */
   @Get(':token/config')
-  async config(@Param('token') token: string, @Res({ passthrough: true }) response: ServerResponse) {
+  async config(@Param('token') token: string, @Res({ passthrough: true }) response: ServerResponse): Promise<OverlayPublicConfig> {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Referrer-Policy', 'no-referrer');
     const channelId = await this.repos.channels.getChannelIdByOverlayToken(token);
     if (channelId === undefined) throw new NotFoundException('Overlay not found.');
-    const [settings, events] = await Promise.all([
+    const [settings, triggers] = await Promise.all([
       this.repos.overlay.getSettings(channelId),
-      this.repos.overlay.listEvents(channelId),
+      this.repos.overlay.listTriggers(channelId),
     ]);
     if (!settings) throw new NotFoundException('Overlay not found.');
     return {
       width: settings.width,
       height: settings.height,
-      events: events.map((event) => ({
-        ...event,
-        actions: event.actions.map((action) => ({
-          ...action,
-          assets: action.assets.map(({ storageKey, ...asset }) => ({ ...asset, url: `/overlay-assets/${storageKey}` })),
-        })),
-      })),
+      triggers: triggers.map(toTriggerAnswer),
     };
   }
 }

@@ -66,14 +66,20 @@ export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options
   return parsed.data;
 }
 
-/** Uploads a raw file without JSON encoding while keeping the panel session and answer validation. */
-export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T>): Promise<T> => {
+/**
+ * Sends a file as the raw body (no JSON) with the panel session and validates the answer. A file
+ * upload names itself through `X-File-Name` and `X-File-Type`; an import sends only the bytes.
+ */
+export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T>, options: { named?: boolean } = {}): Promise<T> => {
   const response = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
-      'Content-Type': file.type || 'application/octet-stream',
-      'X-File-Name': encodeURIComponent(file.name),
+      'Content-Type': 'application/octet-stream',
+      ...(options.named === false ? {} : {
+        'X-File-Name': encodeURIComponent(file.name),
+        ...(file.type ? { 'X-File-Type': file.type } : {}),
+      }),
     },
     body: file,
   });
@@ -81,4 +87,11 @@ export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
   if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
   return parsed.data;
+};
+
+/** Downloads a file answer (an export archive) with the panel session. */
+export const apiDownload = async (path: string): Promise<Blob> => {
+  const response = await fetch(path, { credentials: 'same-origin' });
+  if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  return response.blob();
 };

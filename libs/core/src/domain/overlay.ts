@@ -1,16 +1,54 @@
-export type OverlayTriggerSource = 'command' | 'eventsub' | 'powerup';
-export type OverlayActionType = 'media' | 'html' | 'iframe';
-export type OverlayAssetRole = 'image' | 'audio' | 'video' | 'html' | 'css' | 'javascript' | 'resource';
+/** What can make an overlay show its elements. Builtins are named by their alias, without `!`. */
+export type OverlayTriggerSourceType = 'command' | 'builtin' | 'eventsub' | 'powerup';
 
-export class OverlayStorageLimitError extends Error {
+/**
+ * One trigger of a channel's overlay. A stored command is referenced by its ID (the database
+ * deletes its triggers with it), a built-in by its alias, and Twitch events and rewards by key.
+ */
+export type OverlayTriggerRef =
+  | { sourceType: 'command'; commandId: number }
+  | { sourceType: 'builtin'; command: string }
+  | { sourceType: 'eventsub' | 'powerup'; eventKey: string };
+
+export type OverlayElementType = 'media' | 'html' | 'iframe' | 'text';
+
+/** Media types an overlay file may have: images, audio, and video only. */
+export const OVERLAY_MEDIA_TYPES = [
+  'image/png', 'image/gif', 'image/jpeg',
+  'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4', 'audio/webm',
+  'video/mp4', 'video/webm',
+] as const;
+export type OverlayMediaType = typeof OVERLAY_MEDIA_TYPES[number];
+
+export const DEFAULT_OVERLAY_WIDTH = 1920;
+export const DEFAULT_OVERLAY_HEIGHT = 1080;
+export const MAX_OVERLAY_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_OVERLAY_CHANNEL_FILES = 500;
+export const MAX_OVERLAY_CHANNEL_BYTES = 250 * 1024 * 1024;
+
+/** A user-facing overlay error: the API answers it with 400 and its message. */
+export class OverlayError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OverlayError';
+  }
+}
+
+export class OverlayStorageLimitError extends OverlayError {
   constructor() {
-    super('The channel overlay storage quota is full (500 files or 250 MB).');
+    super(`The channel overlay storage quota is full (${MAX_OVERLAY_CHANNEL_FILES} files or ${MAX_OVERLAY_CHANNEL_BYTES / 1024 / 1024} MB).`);
     this.name = 'OverlayStorageLimitError';
   }
 }
 
+export class OverlayAssetInUseError extends OverlayError {
+  constructor() {
+    super('Remove this file from its overlay elements before deleting it.');
+    this.name = 'OverlayAssetInUseError';
+  }
+}
+
 export interface OverlaySettings {
-  userId: number;
   width: number;
   height: number;
 }
@@ -18,42 +56,36 @@ export interface OverlaySettings {
 export interface OverlayAsset {
   id: number;
   originalName: string;
-  mediaType: string;
+  mediaType: OverlayMediaType;
   sizeBytes: number;
-}
-
-export interface OverlayActionAsset extends OverlayAsset {
+  sha256: string;
   storageKey: string;
-  position: number;
-  role: OverlayAssetRole;
 }
 
-export interface OverlayAction {
+export interface OverlayElement {
   id: number;
   position: number;
-  type: OverlayActionType;
+  type: OverlayElementType;
   durationSeconds: number;
+  /** Seconds between the trigger and the element showing up. */
+  delaySeconds: number;
   config: Record<string, unknown>;
-  assets: OverlayActionAsset[];
+  asset?: OverlayAsset;
 }
 
-export interface OverlayEventConfiguration {
+export type OverlayTrigger = OverlayTriggerRef & {
   id: number;
-  source: OverlayTriggerSource;
-  eventKey: string;
   enabled: boolean;
-  actions: OverlayAction[];
-}
+  elements: OverlayElement[];
+};
 
-export interface NewOverlayAction {
-  position: number;
-  type: OverlayActionType;
+/** An element to store: the order of the list is its position. */
+export interface NewOverlayElement {
+  type: OverlayElementType;
   durationSeconds: number;
+  delaySeconds: number;
   config: Record<string, unknown>;
-  assets: Array<{ assetId: number; position: number; role: OverlayAssetRole }>;
+  assetId?: number;
 }
 
-export interface OverlayAssetRecord extends OverlayAsset {
-  overlayId: number;
-  storageKey: string;
-}
+export type NewOverlayAsset = Omit<OverlayAsset, 'id'>;

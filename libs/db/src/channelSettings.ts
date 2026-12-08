@@ -86,7 +86,7 @@ export const createChannelSettingsRepository = (db: Database, { permissions }: {
       .onConflict((conflict) => conflict.column('user_id').doUpdateSet(columns))
       .execute();
     await kysely.insertInto('overlay')
-      .values({ user_id: channelId, overlay_token: createOverlayToken() })
+      .values({ user_id: channelId, token: createOverlayToken() })
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
     const stored: Record<string, unknown> = { ...storedByChannelId.get(channelId) };

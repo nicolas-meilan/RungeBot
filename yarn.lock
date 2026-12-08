@@ -1483,7 +1483,18 @@ __metadata:
     "@runge-bot/config": "workspace:*"
     "@runge-bot/core": "workspace:*"
     better-sqlite3: "npm:^13.2.0"
+    fflate: "npm:^0.8.4"
     kysely: "npm:^0.29.9"
+  languageName: unknown
+  linkType: soft
+
+"@runge-bot/overlay@workspace:apps/overlay":
+  version: 0.0.0-use.local
+  resolution: "@runge-bot/overlay@workspace:apps/overlay"
+  dependencies:
+    "@tailwindcss/vite": "npm:^4.3.5"
+    tailwindcss: "npm:^4.3.5"
+    vite: "npm:^8.4.1"
   languageName: unknown
   linkType: soft
 
@@ -4000,6 +4011,13 @@ __metadata:
   version: 4.2.3
   resolution: "fecha@npm:4.2.3"
   checksum: 10c0/0e895965959cf6a22bb7b00f0bf546f2783836310f510ddf63f463e1518d4c96dec61ab33fdfd8e79a71b4856a7c865478ce2ee8498d560fe125947703c9b1cf
+  languageName: node
+  linkType: hard
+
+"fflate@npm:^0.8.4":
+  version: 0.8.4
+  resolution: "fflate@npm:0.8.4"
+  checksum: 10c0/3153e13bf21afc3456eead0e895d12d964bfd89e36e67e2be1fb4197835b0618ef4f606049b4b712cc88aaada1175806d9821d7853adfc9cc8e7bc5e6a24e815
   languageName: node
   linkType: hard
 

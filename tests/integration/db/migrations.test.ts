@@ -3,7 +3,8 @@ import os from 'os';
 import path from 'path';
 import { sql, type Kysely } from 'kysely';
 import type { Migration } from 'kysely/migration';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHash } from 'crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSqliteDatabase, type Database } from '@runge-bot/db/database';
 import { DatabaseMigrationError, migrateDatabase } from '@runge-bot/db/migrate';
 import { INITIAL_MIGRATION, MIGRATIONS } from '@runge-bot/db/migrations/index';
@@ -149,6 +150,14 @@ const UP_TO_006 = { ...UP_TO_005, '006_channel_command_prefix': MIGRATIONS['006_
 const UP_TO_007 = { ...UP_TO_006, '007_panel_session': MIGRATIONS['007_panel_session'] };
 const UP_TO_008 = { ...UP_TO_007, '008_panel_session_account_tokens': MIGRATIONS['008_panel_session_account_tokens'] };
 const UP_TO_009 = { ...UP_TO_008, '009_public_user_id': MIGRATIONS['009_public_user_id'] };
+const UP_TO_010 = { ...UP_TO_009, '010_overlay_configuration': MIGRATIONS['010_overlay_configuration'] };
+const UP_TO_011 = { ...UP_TO_010, '011_overlay_command_ids': MIGRATIONS['011_overlay_command_ids'] };
+const UP_TO_012 = { ...UP_TO_011, '012_overlay_text_action': MIGRATIONS['012_overlay_text_action'] };
+const UP_TO_014 = {
+  ...UP_TO_012,
+  '013_overlay_single_asset': MIGRATIONS['013_overlay_single_asset'],
+  '014_overlay_trigger_elements': MIGRATIONS['014_overlay_trigger_elements'],
+};
 
 describe('002_portable_schema', () => {
   const TABLES = [
@@ -396,7 +405,7 @@ describe('010_overlay_configuration', () => {
       (5, 3, 'overlay-streamer-token', 1, 'https://ai.example', 'test-model', 12, '@helper', 1, '$'),
       (12, NULL, 'overlay-second-token', NULL, NULL, NULL, NULL, NULL, NULL, NULL)`).execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['010_overlay_configuration'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_014 })).resolves.toMatchObject({ applied: ['010_overlay_configuration', '011_overlay_command_ids', '012_overlay_text_action', '013_overlay_single_asset', '014_overlay_trigger_elements'] });
     expect(await rows(db, 'SELECT user_id, overlay_token, width, height FROM overlay ORDER BY user_id')).toEqual([
       { user_id: 5, overlay_token: 'overlay-streamer-token', width: 1920, height: 1080 },
       { user_id: 12, overlay_token: 'overlay-second-token', width: 1920, height: 1080 },
@@ -415,7 +424,158 @@ describe('010_overlay_configuration', () => {
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
 
     const fresh = await open();
-    await migrateDatabase(fresh, { backupDir });
+    await migrateDatabase(fresh, { backupDir, migrations: UP_TO_014 });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('011_overlay_command_ids', () => {
+  it('moves alias-specific elements to one custom-command trigger and migrates built-ins', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_010 });
+    await sql`INSERT INTO chat_permission_role (id, role_key, description, sort_order) VALUES (1, 'basic', 'Basic', 1)`.execute(db.kysely);
+    await sql`INSERT INTO chat_command_value (id, value, description, required_role_id) VALUES (7, '{"response":"ok"}', '', 1)`.execute(db.kysely);
+    await sql`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, 'followage', 7), (1, 'followacho', 7)`.execute(db.kysely);
+    await sql`INSERT INTO overlay (id, user_id, overlay_token) VALUES (1, 1, 'legacy-overlay-token')`.execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_event (id, overlay_id, source, event_key, enabled) VALUES
+      (1, 1, 'command', 'followage', 1),
+      (2, 1, 'command', 'followacho', 1),
+      (3, 1, 'command', 'help', 1)`).execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_action (id, overlay_event_id, position, type, config_json) VALUES
+      (1, 1, 0, 'media', '{}'),
+      (2, 2, 0, 'media', '{}')`).execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir, migrations: UP_TO_014 })).resolves.toMatchObject({ applied: ['011_overlay_command_ids', '012_overlay_text_action', '013_overlay_single_asset', '014_overlay_trigger_elements'] });
+    expect(await rows(db, 'SELECT trigger_key FROM overlay_trigger ORDER BY trigger_key')).toEqual([
+      { trigger_key: 'builtin:help' },
+      { trigger_key: 'custom:7' },
+    ]);
+    expect(await rows(db, 'SELECT overlay_trigger_id, position FROM overlay_element ORDER BY position')).toEqual([
+      { overlay_trigger_id: 1, position: 0 },
+      { overlay_trigger_id: 1, position: 1 },
+    ]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+});
+
+describe('013_overlay_single_asset and 014_overlay_trigger_elements', () => {
+  it('keeps the first attached file, leaves extra files in the library, and renames the schema', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_012 });
+    await sql`INSERT INTO overlay (id, user_id, overlay_token) VALUES (1, 1, 'overlay-token')`.execute(db.kysely);
+    await sql`INSERT INTO overlay_event (id, overlay_id, source, event_key, enabled) VALUES (1, 1, 'eventsub', 'onfollow', 1)`.execute(db.kysely);
+    await sql`INSERT INTO overlay_action (id, overlay_event_id, position, type, config_json) VALUES (1, 1, 0, 'media', '{}')`.execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_asset (id, overlay_id, storage_key, original_name, media_type, size_bytes, created_at) VALUES
+      (1, 1, '00000000-0000-4000-8000-000000000001', 'first.png', 'image/png', 1, 1),
+      (2, 1, '00000000-0000-4000-8000-000000000002', 'second.png', 'image/png', 1, 2)`).execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_action_asset (overlay_action_id, overlay_asset_id, position, role) VALUES
+      (1, 2, 0, 'image'), (1, 1, 1, 'image')`).execute(db.kysely);
+
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_014 });
+    expect(await rows(db, 'SELECT trigger_key FROM overlay_trigger')).toEqual([{ trigger_key: 'onfollow' }]);
+    expect(await rows(db, 'SELECT overlay_trigger_id, asset_id FROM overlay_element')).toEqual([{ overlay_trigger_id: 1, asset_id: 2 }]);
+    expect(await rows(db, 'SELECT original_name FROM overlay_asset ORDER BY id')).toEqual([{ original_name: 'first.png' }, { original_name: 'second.png' }]);
+    expect(await rows(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'overlay_action_asset'")).toEqual([]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+});
+
+describe('015_overlay_typed_triggers', () => {
+  let dataDir: string;
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+
+  beforeEach(() => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-overlay-assets-'));
+    fs.mkdirSync(path.join(dataDir, 'overlay-assets'));
+    vi.stubEnv('DATA_DIR', dataDir);
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  /** The migrations as a module that reads the stubbed DATA_DIR. */
+  const migrateWithDataDir = async (db: Database) => {
+    const { migrateDatabase: migrate } = await import('@runge-bot/db/migrate');
+    return migrate(db, { backupDir });
+  };
+
+  it('types the triggers, keeps commands of the same channel only, and hashes the files, dropping missing and repeated ones', async () => {
+    const key = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    fs.writeFileSync(path.join(dataDir, 'overlay-assets', key(1)), 'same image');
+    fs.writeFileSync(path.join(dataDir, 'overlay-assets', key(2)), 'same image');
+    fs.writeFileSync(path.join(dataDir, 'overlay-assets', key(4)), 'other sound');
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_014 });
+    await sql`INSERT INTO "user" (id, twitch_id, username, twitch_username, public_id) VALUES (2, '2', 'other', 'other', 'public-other')`.execute(db.kysely);
+    await sql`INSERT INTO chat_permission_role (id, role_key, description, sort_order) VALUES (1, 'basic', 'Basic', 1)`.execute(db.kysely);
+    await sql`INSERT INTO chat_command_value (id, value, description, required_role_id) VALUES (7, '{}', '', 1), (8, '{}', '', 1)`.execute(db.kysely);
+    await sql`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, 'followage', 7), (2, 'ajeno', 8)`.execute(db.kysely);
+    await sql`INSERT INTO overlay (id, user_id, overlay_token) VALUES (1, 1, 'token-1'), (2, 2, 'token-2')`.execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_asset (id, overlay_id, storage_key, original_name, media_type, size_bytes, created_at) VALUES
+      (1, 1, '${key(1)}', 'first.png', 'image/png', 10, 1),
+      (2, 1, '${key(2)}', 'copy.png', 'image/png', 10, 2),
+      (3, 1, '${key(3)}', 'missing.png', 'image/png', 10, 3),
+      (4, 1, '${key(4)}', 'sound.mp3', 'audio/mpeg', 11, 4)`).execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_trigger (id, overlay_id, source, trigger_key, enabled) VALUES
+      (1, 1, 'command', 'custom:7', 1),
+      (2, 1, 'command', 'custom:8', 1),
+      (3, 1, 'command', 'custom:99', 1),
+      (4, 1, 'command', 'builtin:Help', 1),
+      (5, 1, 'eventsub', 'onfollow', 0),
+      (6, 1, 'powerup', 'Hidratate', 1)`).execute(db.kysely);
+    await sql.raw(`INSERT INTO overlay_element (id, overlay_trigger_id, position, type, duration_seconds, config_json, asset_id) VALUES
+      (1, 1, 0, 'media', 5, '{}', 2),
+      (2, 1, 1, 'media', 5, '{}', 3),
+      (3, 1, 2, 'text', 5, '{"text":"hola"}', NULL),
+      (4, 2, 0, 'text', 5, '{"text":"ajeno"}', NULL),
+      (5, 5, 0, 'media', 5, '{}', 4)`).execute(db.kysely);
+
+    await expect(migrateWithDataDir(db)).resolves.toMatchObject({ applied: ['015_overlay_typed_triggers'] });
+    expect(await rows(db, 'SELECT id, token FROM overlay ORDER BY id')).toEqual([{ id: 1, token: 'token-1' }, { id: 2, token: 'token-2' }]);
+    expect(await rows(db, 'SELECT id, storage_key, sha256 FROM overlay_asset ORDER BY id')).toEqual([
+      { id: 1, storage_key: key(1), sha256: sha('same image') },
+      { id: 4, storage_key: key(4), sha256: sha('other sound') },
+    ]);
+    expect(await rows(db, 'SELECT id, source_type, chat_command_value_id, builtin_command, event_key, enabled FROM overlay_trigger ORDER BY id')).toEqual([
+      { id: 1, source_type: 'command', chat_command_value_id: 7, builtin_command: null, event_key: null, enabled: 1 },
+      { id: 4, source_type: 'builtin', chat_command_value_id: null, builtin_command: 'help', event_key: null, enabled: 1 },
+      { id: 5, source_type: 'eventsub', chat_command_value_id: null, builtin_command: null, event_key: 'onfollow', enabled: 0 },
+      { id: 6, source_type: 'powerup', chat_command_value_id: null, builtin_command: null, event_key: 'hidratate', enabled: 1 },
+    ]);
+    expect(await rows(db, 'SELECT id, overlay_trigger_id, position, type, delay_seconds, asset_id FROM overlay_element ORDER BY id')).toEqual([
+      { id: 1, overlay_trigger_id: 1, position: 0, type: 'media', delay_seconds: 0, asset_id: 1 },
+      { id: 3, overlay_trigger_id: 1, position: 1, type: 'text', delay_seconds: 0, asset_id: null },
+      { id: 5, overlay_trigger_id: 5, position: 0, type: 'media', delay_seconds: 0, asset_id: 4 },
+    ]);
+    expect(fs.readdirSync(path.join(dataDir, 'overlay-assets')).sort()).toEqual([key(1), key(2), key(4)]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+
+    await sql`DELETE FROM chat_command_value WHERE id = 7`.execute(db.kysely);
+    expect(await rows(db, 'SELECT id FROM overlay_trigger ORDER BY id')).toEqual([{ id: 4 }, { id: 5 }, { id: 6 }]);
+    expect(await rows(db, 'SELECT id FROM overlay_element ORDER BY id')).toEqual([{ id: 5 }]);
+
+    const fresh = await open();
+    await migrateWithDataDir(fresh);
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+
+  it('deletes the overlay of an account with everything in it', async () => {
+    const db = await openLegacyDatabase();
+    await migrateWithDataDir(db);
+    await sql`INSERT INTO overlay (id, user_id, token) VALUES (1, 1, 'token-1')`.execute(db.kysely);
+    await sql`INSERT INTO overlay_asset (id, overlay_id, storage_key, sha256, original_name, media_type, size_bytes, created_at)
+      VALUES (1, 1, '00000000-0000-4000-8000-000000000001', ${'a'.repeat(64)}, 'a.png', 'image/png', 1, 1)`.execute(db.kysely);
+    await sql`INSERT INTO overlay_trigger (id, overlay_id, source_type, event_key) VALUES (1, 1, 'eventsub', 'onfollow')`.execute(db.kysely);
+    await sql`INSERT INTO overlay_element (overlay_trigger_id, position, type, asset_id) VALUES (1, 0, 'media', 1)`.execute(db.kysely);
+    await expect(sql`INSERT INTO overlay_element (overlay_trigger_id, position, type) VALUES (1, 1, 'media')`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+
+    await sql`DELETE FROM "user" WHERE id = 1`.execute(db.kysely);
+    for (const table of ['overlay', 'overlay_asset', 'overlay_trigger', 'overlay_element']) {
+      expect(await rows(db, `SELECT * FROM ${table}`)).toEqual([]);
+    }
   });
 });

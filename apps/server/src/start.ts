@@ -2,6 +2,7 @@ import { AppConfigError, getAppConfig } from '@runge-bot/config/appConfig';
 import { openDatabase } from '@runge-bot/db';
 import { migrateDatabase } from '@runge-bot/db/migrate';
 import { createRepositories } from '@runge-bot/db/repositories';
+import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
 import { RunningApplication, startApplication } from './index';
 import logger from '@runge-bot/core/utils/logger';
 
@@ -22,6 +23,9 @@ const start = async (): Promise<void> => {
     await migrateDatabase(db);
     const repos = createRepositories(db);
     await repos.chatCommands.initializeChatCommandPermissions();
+    // Files left by deleted accounts or interrupted uploads: rows go first, so they have no row.
+    const unusedFiles = await createOverlayAssetLibrary(repos.overlay).removeUnused();
+    if (unusedFiles) logger.info(`Removed ${unusedFiles} overlay file(s) that no channel uses.`);
     application = await startApplication(repos);
   } catch (error) {
     await db.close();

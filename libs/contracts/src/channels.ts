@@ -184,9 +184,12 @@ export const channelStatusSchema = z.object({
 });
 export type ChannelStatus = z.infer<typeof channelStatusSchema>;
 
-/** POST /import: an export file, optional full replacement (CLI), or matching-command replacement (panel). */
-export const importSchema = z.object({ data: z.unknown(), force: z.boolean().optional(), replaceCommands: z.boolean().optional() });
-export type Import = z.infer<typeof importSchema>;
+/**
+ * POST /import takes the export file as it is (the .zip archive, or the .json of older exports) with
+ * `?force=true` (replace everything) or `?replaceCommands=true` (replace the matching commands).
+ * GET /export answers the archive.
+ */
+export const EXPORT_ARCHIVE_TYPE = 'application/zip';
 
 /** The answer of POST /import: what it added or skipped, and optionally which commands it replaced. */
 export const importSummarySchema = z.record(z.string(), z.object({ added: z.number().int(), skipped: z.number().int(), replaced: z.number().int().optional() }));

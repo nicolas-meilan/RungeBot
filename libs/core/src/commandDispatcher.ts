@@ -41,6 +41,7 @@ import {
 } from './configuration/chatCommandVariables';
 
 import { BuiltinCommand, isBuiltinCommand, isChannelSettingsCommand, isInfoCommand } from './configuration/builtinCommands';
+import { commandOverlayTriggers } from './services/overlayTriggers';
 import { displayCommandsInText, INTERNAL_COMMAND_PREFIX } from './configuration/commandPrefix';
 
 export type ExecuteCommandParams = {
@@ -525,11 +526,14 @@ const notifyCommandExecuted = async (
   }
   await channel.overlay.commandExecuted({
     command: `!${command.replace(/^!/, '').toLowerCase()}`,
+    overlayTriggers: commandOverlayTriggers(channel, command),
     source,
     data: inputData ?? executionMetadata.commandArguments ?? executionMetadata.parameters ?? {
       input: value,
       username: user.username,
     },
+    user,
+    commandValue: value,
     response: responses.join(' | '),
     ...getSideOutputTelemetry(output),
     ...(await getRequestTelemetry(executionMetadata)),

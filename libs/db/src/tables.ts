@@ -80,43 +80,41 @@ export interface ChatChannelSettingsTable {
 export interface OverlayTable {
   id: Generated<number>;
   user_id: number;
-  overlay_token: string;
+  token: string;
   width: Generated<number>;
   height: Generated<number>;
 }
 
-export interface OverlayEventTable {
+export interface OverlayTriggerTable {
   id: Generated<number>;
   overlay_id: number;
-  source: string;
-  event_key: string;
+  source_type: 'command' | 'builtin' | 'eventsub' | 'powerup';
+  chat_command_value_id: number | null;
+  builtin_command: string | null;
+  event_key: string | null;
   enabled: Generated<number>;
 }
 
-export interface OverlayActionTable {
+export interface OverlayElementTable {
   id: Generated<number>;
-  overlay_event_id: number;
+  overlay_trigger_id: number;
   position: number;
-  type: string;
+  type: 'media' | 'html' | 'iframe' | 'text';
   duration_seconds: Generated<number>;
+  delay_seconds: Generated<number>;
   config_json: Generated<string>;
+  asset_id: number | null;
 }
 
 export interface OverlayAssetTable {
   id: Generated<number>;
   overlay_id: number;
   storage_key: string;
+  sha256: string;
   original_name: string;
   media_type: string;
   size_bytes: number;
   created_at: number;
-}
-
-export interface OverlayActionAssetTable {
-  overlay_action_id: number;
-  overlay_asset_id: number;
-  position: number;
-  role: string;
 }
 
 export interface UserVariableTable {
@@ -188,10 +186,9 @@ export interface Tables {
   chat_command_default_value: ChatCommandDefaultValueTable;
   chat_channel_settings: ChatChannelSettingsTable;
   overlay: OverlayTable;
-  overlay_event: OverlayEventTable;
-  overlay_action: OverlayActionTable;
+  overlay_trigger: OverlayTriggerTable;
+  overlay_element: OverlayElementTable;
   overlay_asset: OverlayAssetTable;
-  overlay_action_asset: OverlayActionAssetTable;
   user_variable: UserVariableTable;
   chat_event: ChatEventTable;
   chat_timer: ChatTimerTable;

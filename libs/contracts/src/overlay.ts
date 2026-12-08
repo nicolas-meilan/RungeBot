@@ -1,80 +1,66 @@
 import { z } from 'zod';
 
-export const overlayTriggerSourceSchema = z.enum(['command', 'eventsub', 'powerup']);
-export const overlayActionTypeSchema = z.enum(['media', 'html', 'iframe']);
-export const overlayAssetRoleSchema = z.enum(['image', 'audio', 'video', 'html', 'css', 'javascript', 'resource']);
+/*
+ * Overlay editor API (/api/channels/:channelId/overlay/...), its public config (/overlay/:token/config),
+ * and the triggers of its events. The server validates the element rules; these schemas check shapes.
+ */
 
+/** What makes the overlay show elements: a stored command by ID, a built-in, or a Twitch event or reward. */
+export const overlayTriggerRefSchema = z.discriminatedUnion('sourceType', [
+  z.object({ sourceType: z.literal('command'), commandId: z.number().int().positive() }).strict(),
+  z.object({ sourceType: z.literal('builtin'), command: z.string().trim().min(1).max(50) }).strict(),
+  z.object({ sourceType: z.enum(['eventsub', 'powerup']), eventKey: z.string().trim().min(1).max(120) }).strict(),
+]);
+export type OverlayTriggerRef = z.infer<typeof overlayTriggerRefSchema>;
+export type OverlayTriggerSourceType = OverlayTriggerRef['sourceType'];
+
+/** One string per trigger, the same in the config and in the events: `command:12`, `eventsub:onfollow`, ... */
+export const overlayTriggerKey = (ref: OverlayTriggerRef): string => {
+  switch (ref.sourceType) {
+  case 'command': return `command:${ref.commandId}`;
+  case 'builtin': return `builtin:${ref.command}`;
+  default: return `${ref.sourceType}:${ref.eventKey}`;
+  }
+};
+
+export const overlayElementTypeSchema = z.enum(['media', 'html', 'iframe', 'text']);
+export type OverlayElementType = z.infer<typeof overlayElementTypeSchema>;
+
+/** PUT /overlay/settings */
 export const overlaySettingsSchema = z.object({
-  width: z.number().int().min(320).max(7680),
-  height: z.number().int().min(240).max(4320),
-});
-export type OverlaySettingsInput = z.infer<typeof overlaySettingsSchema>;
+  width: z.number().int(),
+  height: z.number().int(),
+}).strict();
+export type OverlaySettings = z.infer<typeof overlaySettingsSchema>;
 
-export const overlayActionAssetInputSchema = z.object({
-  assetId: z.number().int().positive(),
-  position: z.number().int().min(0).max(49),
-  role: overlayAssetRoleSchema,
+export const overlayElementLayoutSchema = z.object({
+  x: z.number().int(),
+  y: z.number().int(),
+  width: z.number().int(),
+  height: z.number().int(),
 });
+export type OverlayElementLayout = z.infer<typeof overlayElementLayoutSchema>;
 
-export const overlayActionLayoutSchema = z.object({
-  x: z.number().int().min(0).max(7680),
-  y: z.number().int().min(0).max(4320),
-  width: z.number().int().min(48).max(7680),
-  height: z.number().int().min(48).max(4320),
-});
-
-export const overlayActionInputSchema = z.object({
-  position: z.number().int().min(0).max(19),
-  type: overlayActionTypeSchema,
-  durationSeconds: z.number().int().min(1).max(3600).default(10),
+/** An element to save: the order of the list is its position. */
+export const overlayElementInputSchema = z.object({
+  type: overlayElementTypeSchema,
+  durationSeconds: z.number().int(),
+  delaySeconds: z.number().int().default(0),
   config: z.record(z.string(), z.unknown()).default({}),
-  assets: z.array(overlayActionAssetInputSchema).max(50).default([]),
-}).superRefine((action, context) => {
-  if (action.type === 'iframe') {
-    const rawUrl = action.config.url;
-    let url: URL | undefined;
-    try { if (typeof rawUrl === 'string') url = new URL(rawUrl); } catch { /* invalid URL below */ }
-    if (!url || url.protocol !== 'https:' || url.username || url.password) {
-      context.addIssue({ code: 'custom', path: ['config', 'url'], message: 'Iframe URLs must use HTTPS and cannot include credentials.' });
-    }
-  }
-  if (action.type === 'html' && !action.assets.some(({ role }) => role === 'html')) {
-    context.addIssue({ code: 'custom', path: ['assets'], message: 'HTML actions require an HTML asset.' });
-  }
-  if (action.type === 'media' && action.assets.length === 0) {
-    context.addIssue({ code: 'custom', path: ['assets'], message: 'Media actions require at least one asset.' });
-  }
-  if (action.type === 'media' && action.assets.some(({ role }) => !['image', 'audio', 'video', 'resource'].includes(role))) {
-    context.addIssue({ code: 'custom', path: ['assets'], message: 'Media actions can only use image, audio, video, or resource files.' });
-  }
-  if (action.type === 'iframe' && action.assets.length > 0) {
-    context.addIssue({ code: 'custom', path: ['assets'], message: 'Iframe actions use their URL and do not accept uploaded files.' });
-  }
-  if (action.config.layout !== undefined && !overlayActionLayoutSchema.safeParse(action.config.layout).success) {
-    context.addIssue({ code: 'custom', path: ['config', 'layout'], message: 'Action layout must contain valid x, y, width, and height coordinates.' });
-  }
-});
+  assetId: z.number().int().positive().optional(),
+}).strict();
+export type OverlayElementInput = z.input<typeof overlayElementInputSchema>;
 
-export const overlayEventInputSchema = z.object({
-  source: overlayTriggerSourceSchema,
-  eventKey: z.string().trim().min(1).max(120),
+/** PUT /overlay/triggers */
+export const overlayTriggerInputSchema = z.object({
+  trigger: overlayTriggerRefSchema,
   enabled: z.boolean().default(true),
-  actions: z.array(overlayActionInputSchema).max(20),
-}).superRefine((value, context) => {
-  if (new Set(value.actions.map(({ position }) => position)).size !== value.actions.length) {
-    context.addIssue({ code: 'custom', path: ['actions'], message: 'Action positions must be unique.' });
-  }
-  for (const action of value.actions) {
-    if (JSON.stringify(action.config).length > 16_000) {
-      context.addIssue({ code: 'custom', path: ['actions', action.position, 'config'], message: 'Action configuration exceeds 16 KB.' });
-    }
-    if (new Set(action.assets.map(({ position }) => position)).size !== action.assets.length) {
-      context.addIssue({ code: 'custom', path: ['actions', action.position, 'assets'], message: 'Asset positions must be unique within an action.' });
-    }
-  }
-});
-export const overlayEventKeySchema = z.object({ source: overlayTriggerSourceSchema, eventKey: z.string().trim().min(1).max(120) });
-export type OverlayEventInput = z.infer<typeof overlayEventInputSchema>;
+  elements: z.array(overlayElementInputSchema),
+}).strict();
+export type OverlayTriggerInput = z.input<typeof overlayTriggerInputSchema>;
+
+/** POST /overlay/triggers/remove */
+export const overlayTriggerRemovalSchema = z.object({ trigger: overlayTriggerRefSchema }).strict();
 
 export const overlayAssetSchema = z.object({
   id: z.number().int(),
@@ -83,44 +69,45 @@ export const overlayAssetSchema = z.object({
   sizeBytes: z.number().int(),
   url: z.string(),
 });
+export type OverlayAsset = z.infer<typeof overlayAssetSchema>;
 
-export const overlayActionAssetSchema = overlayAssetSchema.extend({
-  position: z.number().int(),
-  role: overlayAssetRoleSchema,
-});
-
-export const overlayActionSchema = z.object({
+export const overlayElementSchema = z.object({
   id: z.number().int(),
   position: z.number().int(),
-  type: overlayActionTypeSchema,
+  type: overlayElementTypeSchema,
   durationSeconds: z.number().int(),
+  delaySeconds: z.number().int(),
   config: z.record(z.string(), z.unknown()),
-  assets: z.array(overlayActionAssetSchema),
+  asset: overlayAssetSchema.optional(),
 });
+export type OverlayElement = z.infer<typeof overlayElementSchema>;
 
-export const overlayEventSchema = z.object({
-  id: z.number().int(),
-  source: overlayTriggerSourceSchema,
-  eventKey: z.string(),
-  enabled: z.boolean(),
-  actions: z.array(overlayActionSchema),
-});
-
+/** A saved trigger with its elements; `key` is overlayTriggerKey of `trigger`. */
 export const overlayTriggerSchema = z.object({
-  source: overlayTriggerSourceSchema,
-  eventKey: z.string(),
-  label: z.string(),
-  description: z.string().optional(),
-  configured: z.boolean(),
-  enabled: z.boolean().optional(),
-  actions: z.array(overlayActionSchema).optional(),
+  key: z.string(),
+  trigger: overlayTriggerRefSchema,
+  enabled: z.boolean(),
+  elements: z.array(overlayElementSchema),
 });
+export type OverlayTrigger = z.infer<typeof overlayTriggerSchema>;
 
-export const overlayCatalogSchema = z.array(overlayTriggerSchema);
-export type OverlayCatalog = z.infer<typeof overlayCatalogSchema>;
+/** GET /overlay/catalog: every trigger the channel can configure, with its saved configuration. */
+export const overlayCatalogItemSchema = z.object({
+  key: z.string(),
+  trigger: overlayTriggerRefSchema,
+  label: z.string(),
+  aliases: z.array(z.string()).optional(),
+  description: z.string().optional(),
+  isSubcommand: z.boolean().optional(),
+  configured: overlayTriggerSchema.omit({ key: true, trigger: true }).optional(),
+});
+export type OverlayCatalogItem = z.infer<typeof overlayCatalogItemSchema>;
+export const overlayCatalogSchema = z.array(overlayCatalogItemSchema);
 
+/** GET /overlay/:token/config, read by the overlay page. */
 export const overlayPublicConfigSchema = z.object({
   width: z.number().int(),
   height: z.number().int(),
-  events: z.array(overlayEventSchema),
+  triggers: z.array(overlayTriggerSchema),
 });
+export type OverlayPublicConfig = z.infer<typeof overlayPublicConfigSchema>;

@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 class MockWebSocket {
-  static instance: MockWebSocket;
+  static instance: MockWebSocket | undefined;
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
   onclose: ((event: CloseEvent) => void) | null = null;
@@ -10,60 +12,209 @@ class MockWebSocket {
   constructor(public url: string) { MockWebSocket.instance = this; }
 }
 
-const sampleConfig = {
-  width: 1280,
-  height: 720,
-  events: [{ source: 'eventsub', eventKey: 'onfollow', enabled: true, actions: [{
-    id: 1, position: 0, type: 'iframe', durationSeconds: 10,
-    config: { url: 'https://alerts.example/follow', layout: { x: 100, y: 50, width: 500, height: 300 } }, assets: [],
-  }] }],
+class MockBroadcastChannel {
+  static instance: MockBroadcastChannel | undefined;
+  private listener: ((event: MessageEvent) => void) | undefined;
+  close = vi.fn();
+  constructor(public name: string) { MockBroadcastChannel.instance = this; }
+  addEventListener(_type: string, listener: (event: MessageEvent) => void): void { this.listener = listener; }
+  dispatch(data: unknown): void { this.listener?.(new MessageEvent('message', { data })); }
+}
+
+type Element = { id: number; position: number; type: string; durationSeconds: number; delaySeconds?: number; config: Record<string, unknown>; asset?: Record<string, unknown> };
+type Config = { width: number; height: number; triggers: Array<{ key: string; enabled: boolean; elements: Element[] }> };
+
+const RUNTIME = { token: 'token', eventsUrl: 'ws://localhost/events/token', configUrl: '/overlay/token/config' };
+
+const configWith = (elements: Element[], key = 'eventsub:onfollow'): Config => ({ width: 1280, height: 720, triggers: [{ key, enabled: true, elements }] });
+
+const followFrame: Element = {
+  id: 1, position: 0, type: 'iframe', durationSeconds: 10,
+  config: { url: 'https://alerts.example/follow', layout: { x: 100, y: 50, width: 500, height: 300 } },
+};
+
+const fired = (keys: string[], value: Record<string, unknown> = {}) => ({ data: JSON.stringify({ type: 'COMMAND_EXECUTED', value: { ...value, overlayTriggers: keys } }) }) as MessageEvent;
+
+/** Starts the runtime over a config and waits until it loaded. */
+const startOverlay = async (config: Config, { preview = false } = {}) => {
+  document.body.innerHTML = '<main id="overlay"></main>';
+  if (preview) window.history.replaceState({}, '', '/overlay/token?preview=1');
+  window.RUNGE_OVERLAY = RUNTIME;
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => config });
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('WebSocket', MockWebSocket);
+  await import('../../apps/overlay/src/main');
+  await vi.waitFor(() => expect(document.body.dataset.state).toBe('ready'));
+  return fetchMock;
 };
 
 describe('overlay browser runtime', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     delete window.RUNGE_OVERLAY;
+    MockWebSocket.instance = undefined;
+    MockBroadcastChannel.instance = undefined;
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+    window.history.replaceState({}, '', '/');
     vi.resetModules();
   });
 
-  it('loads config, runs matching triggers in positioned iframes, refreshes config, and stops on expired token', async () => {
-    document.body.innerHTML = '<main id="overlay"></main>';
-    window.RUNGE_OVERLAY = { eventsUrl: 'ws://localhost/events/token', configUrl: '/overlay/token/config' };
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => sampleConfig });
-    vi.stubGlobal('fetch', fetchMock);
-    vi.stubGlobal('WebSocket', MockWebSocket);
-    vi.stubGlobal('crypto', { randomUUID: () => 'action-id' });
+  it('keeps the browser-source document and canvas transparent', () => {
+    const documentHtml = readFileSync(path.resolve(process.cwd(), 'apps/overlay/index.html'), 'utf8');
+    const styles = readFileSync(path.resolve(process.cwd(), 'apps/overlay/src/tailwind.css'), 'utf8');
+    expect(documentHtml).toContain('bg-transparent');
+    expect(styles).toMatch(/html,\s*body,\s*#overlay\s*\{\s*background:\s*transparent\s*!important;/);
+  });
 
-    await import('../../apps/overlay/src/main');
-    await vi.waitFor(() => expect(document.body.dataset.state).toBe('ready'));
+  it('runs only the triggers an event names, refreshes the config, and stops on an expired token', async () => {
+    const fetchMock = await startOverlay(configWith([followFrame]));
     expect(document.documentElement.style.getPropertyValue('--overlay-width')).toBe('1280');
-    expect(MockWebSocket.instance.url).toBe('ws://localhost/events/token');
+    expect(MockWebSocket.instance!.url).toBe('ws://localhost/events/token');
 
-    MockWebSocket.instance.onmessage?.({ data: '{bad json' } as MessageEvent);
-    MockWebSocket.instance.onmessage?.({ data: JSON.stringify({ type: 'COMMAND_EXECUTED', value: { overlayTriggers: [{ source: 'eventsub', eventKey: 'ONFOLLOW' }] } }) } as MessageEvent);
-    const frame = await vi.waitFor(() => {
-      const node = document.querySelector<HTMLElement>('[data-action-id="action-id"]');
-      expect(node).toBeTruthy();
-      return node!.querySelector('iframe')!;
-    });
+    MockWebSocket.instance!.onmessage?.({ data: '{bad json' } as MessageEvent);
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onraid', 'command:7']));
+    expect(document.querySelector('#overlay')?.childElementCount).toBe(0);
+
+    MockWebSocket.instance!.onmessage?.(fired(['command:7', 'eventsub:onfollow']));
+    const frame = document.querySelector<HTMLIFrameElement>('#overlay iframe')!;
     expect(frame.src).toBe('https://alerts.example/follow');
+    expect(frame.allow).toBe('autoplay; fullscreen');
     expect(frame.hasAttribute('sandbox')).toBe(false);
     expect(frame.parentElement?.style.left).toBe('7.8125%');
 
-    MockWebSocket.instance.onmessage?.({ data: JSON.stringify({ type: 'OVERLAY_CONFIG_CHANGED' }) } as MessageEvent);
+    MockWebSocket.instance!.onmessage?.({ data: JSON.stringify({ type: 'OVERLAY_CONFIG_CHANGED' }) } as MessageEvent);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    MockWebSocket.instance.onclose?.({ code: 1008 } as CloseEvent);
+    MockWebSocket.instance!.onclose?.({ code: 1008 } as CloseEvent);
     expect(document.body.dataset.state).toBe('token-expired');
-    expect(MockWebSocket.instance.close).not.toHaveBeenCalled();
   });
 
   it('reports a config error when the public configuration cannot be loaded', async () => {
     document.body.innerHTML = '<main id="overlay"></main>';
-    window.RUNGE_OVERLAY = { eventsUrl: 'ws://localhost/events/token', configUrl: '/overlay/token/config' };
+    window.RUNGE_OVERLAY = RUNTIME;
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     vi.stubGlobal('WebSocket', MockWebSocket);
     await import('../../apps/overlay/src/main');
     await vi.waitFor(() => expect(document.body.dataset.state).toBe('config-error'));
+  });
+
+  it('shows an editor test of its own token over the saved config, and ignores other tokens', async () => {
+    vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+    await startOverlay(configWith([followFrame]));
+    expect(MockBroadcastChannel.instance!.name).toBe('runge-overlay-preview');
+    const previewConfig = configWith([{ id: 2, position: 0, type: 'text', durationSeconds: 10, config: { text: 'Test de overlay' } }]);
+    const event = { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['eventsub:onfollow'] } };
+
+    MockBroadcastChannel.instance!.dispatch({ type: 'RUNGE_OVERLAY_PREVIEW', token: 'other', config: previewConfig, event });
+    expect(document.querySelector('[aria-label="Overlay text"]')).toBeNull();
+    MockBroadcastChannel.instance!.dispatch({ type: 'RUNGE_OVERLAY_PREVIEW', token: 'token', config: previewConfig, event });
+    expect(document.querySelector('[aria-label="Overlay text"]')?.textContent).toBe('Test de overlay');
+
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow']));
+    expect(document.querySelector('#overlay iframe')?.getAttribute('src')).toBe('https://alerts.example/follow');
+  });
+
+  it('runs custom HTML sandboxed, with escaped variables and the event for its script', async () => {
+    await startOverlay(configWith([{
+      id: 1, position: 0, type: 'html', durationSeconds: 10,
+      config: {
+        html: '<div><h1>Hola {USER.displayName}</h1><p>{DATA.user_name}</p><script>const login = "{USER.username}";</script></div>',
+        css: 'h1 { color: red; }',
+        js: 'window.alertLoaded = true;',
+      },
+    }]));
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow'], {
+      source: 'event', data: { user_name: 'Ana' },
+      user: { username: 'ana', displayName: 'Ana <script>alert(1)</script>' },
+      event: { key: 'onfollow', sourceType: 'eventsub' },
+    }));
+
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Custom HTML"]')!;
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.srcdoc).toContain('h1 { color: red; }');
+    expect(frame.srcdoc).toContain('Hola Ana &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(frame.srcdoc).toContain('<p>Ana</p>');
+    expect(frame.srcdoc).toContain('const login = "{USER.username}";');
+    expect(frame.srcdoc).toContain('window.RUNGE_EVENT=');
+    expect(frame.srcdoc).not.toContain('<script>alert(1)');
+    expect(frame.srcdoc).toContain('window.alertLoaded = true;');
+  });
+
+  it('applies the element volume to its audio file', async () => {
+    await startOverlay(configWith([{
+      id: 1, position: 0, type: 'media', durationSeconds: 10, config: { volume: 42 },
+      asset: { id: 1, url: '/assets/sound', mediaType: 'audio/mpeg', originalName: 'sound.mp3' },
+    }]));
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow']));
+    const audio = document.querySelector('audio')!;
+    expect(audio.volume).toBe(0.42);
+    expect(audio.autoplay).toBe(true);
+  });
+
+  it('fills web page URLs from the event, encoding values after the query, and drops what is not https', async () => {
+    await startOverlay(configWith([
+      { id: 1, position: 0, type: 'iframe', durationSeconds: 60, config: { url: '{ENDPOINT_RESPONSE.data.0.embed_url}&parent={OVERLAY_HOST}&autoplay=true' } },
+      { id: 2, position: 1, type: 'iframe', durationSeconds: 20, config: { url: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}' } },
+      { id: 3, position: 2, type: 'iframe', durationSeconds: 20, config: { url: '{RESPONSE}' } },
+    ], 'command:22'));
+    MockWebSocket.instance!.onmessage?.(fired(['command:22'], {
+      response: 'javascript:alert(1)',
+      endpointResponse: { data: [{ id: 'Clip&x=1', embed_url: 'https://clips.twitch.tv/embed?clip=Top' }] },
+    }));
+    const sources = [...document.querySelectorAll('#overlay iframe')].map((frame) => frame.getAttribute('src'));
+    expect(sources).toEqual([
+      `https://clips.twitch.tv/embed?clip=Top&parent=${window.location.hostname}&autoplay=true`,
+      `https://clips.twitch.tv/embed?clip=Clip%26x%3D1&parent=${window.location.hostname}`,
+    ]);
+  });
+
+  it('shows each element after its delay and removes it when its time is up', async () => {
+    await startOverlay(configWith([
+      { id: 1, position: 0, type: 'text', durationSeconds: 5, config: { text: 'first' } },
+      { id: 2, position: 1, type: 'text', durationSeconds: 5, delaySeconds: 3, config: { text: 'second' } },
+    ]));
+    vi.useFakeTimers();
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow']));
+    const texts = () => [...document.querySelectorAll('[aria-label="Overlay text"]')].map((node) => node.textContent);
+    expect(texts()).toEqual(['first']);
+    vi.advanceTimersByTime(3000);
+    expect(texts()).toEqual(['first', 'second']);
+    vi.advanceTimersByTime(2000);
+    expect(texts()).toEqual(['second']);
+    vi.advanceTimersByTime(3000);
+    expect(texts()).toEqual([]);
+  });
+
+  it('takes same-origin editor tests in preview mode without the WebSocket, reading the text with its voice', async () => {
+    const speak = vi.fn();
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak, getVoices: () => [{ name: 'Microsoft Sabina - Spanish (Mexico)' }, { name: 'Google US English' }] });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { volume = 1; voice: unknown; constructor(readonly text: string) {} });
+    await startOverlay(configWith([followFrame]), { preview: true });
+    expect(MockWebSocket.instance).toBeUndefined();
+    const message = {
+      type: 'RUNGE_OVERLAY_PREVIEW',
+      token: 'token',
+      config: configWith([{
+        id: 1, position: 0, type: 'text', durationSeconds: 10,
+        config: { text: 'Gracias {USER.displayName}: {MESSAGE} / {DATA.user_name} ({EVENT_NAME})', tts: true, ttsVolume: 35, ttsVoice: 'sabina' },
+      }]),
+      event: {
+        type: 'COMMAND_EXECUTED', key: null,
+        value: {
+          data: { user_name: 'ana' }, user: { username: 'ana', displayName: 'Ana' },
+          event: { key: 'onfollow', sourceType: 'eventsub', username: 'ana', message: '¡te sigo!' },
+          overlayTriggers: ['eventsub:onfollow'],
+        },
+      },
+    };
+    window.dispatchEvent(new MessageEvent('message', { origin: 'https://elsewhere.example', source: window, data: message }));
+    expect(speak).not.toHaveBeenCalled();
+    window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: window, data: message }));
+
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak.mock.calls[0]![0]).toMatchObject({
+      text: 'Gracias Ana: ¡te sigo! / ana (onfollow)', volume: 0.35, voice: { name: 'Microsoft Sabina - Spanish (Mexico)' },
+    });
+    expect(document.querySelector('[aria-label="Overlay text"]')?.textContent).toBe('Gracias Ana: ¡te sigo! / ana (onfollow)');
   });
 });

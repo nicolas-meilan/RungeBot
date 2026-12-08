@@ -50,20 +50,32 @@ describe('apiRequest', () => {
 
 describe('apiUpload', () => {
   it('sends file bytes with their content type and encoded name, then validates the response', async () => {
-    let seen: { method: string; type: string | null; name: string | null; body: string; credentials: string } | undefined;
+    let seen: { method: string; type: string | null; name: string | null; fileType: string | null; body: string; credentials: string } | undefined;
     network.use(http.post('/api/overlay/assets', async ({ request }) => {
       seen = {
         method: request.method,
         type: request.headers.get('content-type'),
         name: request.headers.get('x-file-name'),
+        fileType: request.headers.get('x-file-type'),
         body: await request.text(),
         credentials: request.credentials,
       };
       return HttpResponse.json({ name: 'alert.html' });
     }));
-    const file = new File(['<h1>alert</h1>'], 'alerts/alert.html', { type: 'text/html' });
+    const file = new File(['<h1>alert</h1>'], 'alerts/alert.wav', { type: 'audio/x-wav' });
     await expect(apiUpload('/api/overlay/assets', file, schema)).resolves.toEqual({ name: 'alert.html' });
-    expect(seen).toEqual({ method: 'POST', type: 'text/html', name: 'alerts%2Falert.html', body: '<h1>alert</h1>', credentials: 'same-origin' });
+    expect(seen).toEqual({
+      method: 'POST', type: 'application/octet-stream', name: 'alerts%2Falert.wav', fileType: 'audio/x-wav', body: '<h1>alert</h1>', credentials: 'same-origin',
+    });
+  });
+
+  it('sends only the bytes when the file needs no name', async () => {
+    let headers: Headers | undefined;
+    network.use(http.post('/api/import', ({ request }) => { headers = request.headers; return HttpResponse.json({ name: 'ok' }); }));
+    await apiUpload('/api/import', new File(['zip'], 'streamer.zip', { type: 'application/zip' }), schema, { named: false });
+    expect(headers?.get('x-file-name')).toBeNull();
+    expect(headers?.get('x-file-type')).toBeNull();
+    expect(headers?.get('content-type')).toBe('application/octet-stream');
   });
 
   it('surfaces upload failures and rejects an invalid response contract', async () => {

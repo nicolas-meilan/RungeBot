@@ -1,221 +1,108 @@
-import './style.css';
+import './tailwind.css';
+import { createElementNode, type Canvas, type OverlayElement } from './elements';
+import { templateContext, type OverlayBotMessage } from './template';
 
-type AssetRole = 'image' | 'audio' | 'video' | 'html' | 'css' | 'javascript' | 'resource';
-type TriggerSource = 'command' | 'eventsub' | 'powerup';
-
-interface OverlayAsset {
-  id: number;
-  position: number;
-  role: AssetRole;
-  url: string;
-  mediaType: string;
-  originalName: string;
-}
-
-interface OverlayAction {
-  id: number;
-  position: number;
-  type: 'media' | 'html' | 'iframe';
-  durationSeconds: number;
-  config: Record<string, unknown>;
-  assets: OverlayAsset[];
-}
-
-interface ActionLayout {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
+/** A saved trigger: `key` is the same string the events list in `overlayTriggers`. */
 interface OverlayTrigger {
-  source: TriggerSource;
-  eventKey: string;
+  key: string;
   enabled: boolean;
-  actions: OverlayAction[];
+  elements: OverlayElement[];
 }
 
-interface OverlayConfig {
-  width: number;
-  height: number;
-  events: OverlayTrigger[];
+interface OverlayConfig extends Canvas {
+  triggers: OverlayTrigger[];
 }
 
-interface OverlayRuntimeConfig {
+/** Written into the page by the server (or by Vite in development). */
+interface OverlayRuntime {
+  token: string;
   eventsUrl: string;
   configUrl: string;
 }
 
+/** Sent by the panel's editor: to its preview iframe, and to the open overlays of the same token. */
+interface PreviewMessage {
+  type: 'RUNGE_OVERLAY_PREVIEW';
+  token: string;
+  config: OverlayConfig;
+  event: OverlayBotMessage;
+}
+
 declare global {
   interface Window {
-    RUNGE_OVERLAY?: OverlayRuntimeConfig;
+    RUNGE_OVERLAY?: OverlayRuntime;
   }
 }
 
-const root = document.querySelector<HTMLElement>('#overlay');
-const runtime = window.RUNGE_OVERLAY;
-const MAX_ACTIVE_ACTIONS = 40;
+export const PREVIEW_CHANNEL = 'runge-overlay-preview';
+const MAX_ACTIVE_ELEMENTS = 40;
+const POLICY_VIOLATION = 1008;
 
-if (!root || !runtime) {
-  document.body.dataset.state = 'unavailable';
-} else {
-  const active = new Map<string, HTMLElement>();
+const isConfig = (value: unknown): value is OverlayConfig => {
+  if (!value || typeof value !== 'object') return false;
+  const config = value as Partial<OverlayConfig>;
+  return Number.isInteger(config.width) && Number.isInteger(config.height) && Array.isArray(config.triggers);
+};
+
+const isPreview = (value: unknown, token: string): value is PreviewMessage => {
+  const message = value as Partial<PreviewMessage> | null;
+  return !!message && message.type === 'RUNGE_OVERLAY_PREVIEW' && message.token === token
+    && isConfig(message.config) && !!message.event && typeof message.event === 'object';
+};
+
+const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
+  const previewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+  const active = new Map<number, HTMLElement>();
+  let nextId = 0;
   let config: OverlayConfig | undefined;
   let socket: WebSocket | undefined;
   let reconnectDelay = 500;
   let stopped = false;
 
-  const validConfig = (value: unknown): value is OverlayConfig => {
-    if (!value || typeof value !== 'object') return false;
-    const configValue = value as Partial<OverlayConfig>;
-    return Number.isInteger(configValue.width) && Number.isInteger(configValue.height) && Array.isArray(configValue.events);
+  const applyCanvas = ({ width, height }: Canvas): void => {
+    document.documentElement.style.setProperty('--overlay-width', String(width));
+    document.documentElement.style.setProperty('--overlay-height', String(height));
   };
 
   const loadConfig = async (): Promise<void> => {
     const response = await fetch(runtime.configUrl, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!response.ok) throw new Error(`Overlay config returned ${response.status}`);
     const next: unknown = await response.json();
-    if (!validConfig(next)) throw new Error('Overlay config has an invalid shape.');
+    if (!isConfig(next)) throw new Error('Overlay config has an invalid shape.');
     config = next;
-    document.documentElement.style.setProperty('--overlay-width', String(next.width));
-    document.documentElement.style.setProperty('--overlay-height', String(next.height));
+    applyCanvas(next);
     document.body.dataset.state = 'ready';
   };
 
-  const removeAction = (id: string): void => {
-    active.get(id)?.remove();
-    active.delete(id);
-  };
-
-  const createActionNode = (action: OverlayAction): HTMLElement => {
-    const wrapper = document.createElement('section');
-    wrapper.className = 'overlay-action';
-    wrapper.setAttribute('aria-label', action.type);
-    const layout = layoutOf(action);
-    const canvasWidth = config?.width ?? 1920;
-    const canvasHeight = config?.height ?? 1080;
-    wrapper.style.left = `${(layout.x / canvasWidth) * 100}%`;
-    wrapper.style.top = `${(layout.y / canvasHeight) * 100}%`;
-    wrapper.style.width = `${(layout.width / canvasWidth) * 100}%`;
-    wrapper.style.height = `${(layout.height / canvasHeight) * 100}%`;
-
-    if (action.type === 'iframe') {
-      const url = typeof action.config.url === 'string' ? action.config.url : '';
-      if (isHttpsUrl(url)) {
-        const frame = document.createElement('iframe');
-        frame.src = url;
-        frame.title = 'Overlay web action';
-        frame.allow = 'autoplay; fullscreen; clipboard-read; clipboard-write';
-        frame.referrerPolicy = 'no-referrer';
-        wrapper.append(frame);
-      }
-      return wrapper;
+  const show = (element: OverlayElement, canvas: Canvas, message: OverlayBotMessage): void => {
+    if (active.size >= MAX_ACTIVE_ELEMENTS) {
+      const [oldest] = active.keys();
+      active.get(oldest)?.remove();
+      active.delete(oldest);
     }
-
-    if (action.type === 'html') {
-      const html = action.assets.find((asset) => asset.role === 'html');
-      if (html) {
-        const frame = document.createElement('iframe');
-        frame.title = 'Custom overlay action';
-        frame.setAttribute('sandbox', 'allow-scripts');
-        frame.referrerPolicy = 'no-referrer';
-        frame.srcdoc = '<!doctype html><meta charset="utf-8"><p>Loading overlay action…</p>';
-        wrapper.append(frame);
-        void loadCustomDocument(frame, html, action.assets);
-      }
-      return wrapper;
-    }
-
-    for (const asset of [...action.assets].sort((a, b) => a.position - b.position)) {
-      if (asset.role === 'image' && asset.mediaType.startsWith('image/')) {
-        const image = document.createElement('img');
-        image.src = asset.url;
-        image.alt = '';
-        image.draggable = false;
-        wrapper.append(image);
-      } else if (asset.role === 'video' && asset.mediaType.startsWith('video/')) {
-        const video = document.createElement('video');
-        video.src = asset.url;
-        video.autoplay = true;
-        video.muted = true;
-        video.playsInline = true;
-        video.controls = false;
-        wrapper.append(video);
-      } else if (asset.role === 'audio' && asset.mediaType.startsWith('audio/')) {
-        const audio = document.createElement('audio');
-        audio.src = asset.url;
-        audio.autoplay = true;
-        audio.controls = false;
-        wrapper.append(audio);
-      }
-    }
-    return wrapper;
-  };
-
-  const loadCustomDocument = async (frame: HTMLIFrameElement, htmlAsset: OverlayAsset, assets: OverlayAsset[]): Promise<void> => {
-    try {
-      const readText = async (asset: OverlayAsset): Promise<string> => {
-        const response = await fetch(asset.url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-        if (!response.ok) throw new Error('Could not load custom overlay code.');
-        return response.text();
-      };
-      const [html, styles, scripts] = await Promise.all([
-        readText(htmlAsset),
-        Promise.all(assets.filter((asset) => asset.role === 'css').map(readText)),
-        Promise.all(assets.filter((asset) => asset.role === 'javascript').map(readText)),
-      ]);
-      const styleTags = styles.map((style) => `<style>${style.replace(/<\/style/gi, '<\\/style')}</style>`).join('');
-      const scriptTags = scripts.map((script) => `<script>${script.replace(/<\/script/gi, '<\\/script')}</script>`).join('');
-      const security = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; object-src \'none\'; form-action \'none\';">';
-      let documentHtml = /<\/head\s*>/i.test(html)
-        ? html.replace(/<\/head\s*>/i, `${security}${styleTags}</head>`)
-        : `${security}${styleTags}${html}`;
-      documentHtml = /<\/body\s*>/i.test(documentHtml)
-        ? documentHtml.replace(/<\/body\s*>/i, `${scriptTags}</body>`)
-        : `${documentHtml}${scriptTags}`;
-      frame.srcdoc = documentHtml;
-    } catch {
-      frame.srcdoc = '<!doctype html><meta charset="utf-8"><p>Overlay action could not be loaded.</p>';
-    }
-  };
-
-  const activate = (action: OverlayAction): string => {
-    const id = crypto.randomUUID();
-    if (active.size >= MAX_ACTIVE_ACTIONS) {
-      const oldest = active.keys().next().value;
-      if (oldest) removeAction(oldest);
-    }
-    const node = createActionNode(action);
-    node.dataset.actionId = id;
+    const id = nextId++;
+    const node = createElementNode(element, canvas, templateContext(message, window.location.hostname));
+    node.dataset.elementId = String(id);
     active.set(id, node);
     root.append(node);
-    node.querySelectorAll('audio').forEach((audio) => { void audio.play().catch(() => undefined); });
-    return id;
+    node.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => { void media.play().catch(() => undefined); });
+    window.setTimeout(() => {
+      node.remove();
+      active.delete(id);
+    }, Math.min(3600, Math.max(1, element.durationSeconds)) * 1000);
   };
 
-  const runActions = async (actions: OverlayAction[]): Promise<void> => {
-    for (const action of [...actions].sort((a, b) => a.position - b.position)) {
-      const duration = Math.min(3600, Math.max(1, action.durationSeconds || 10));
-      const id = activate(action);
-      await new Promise((resolve) => window.setTimeout(resolve, duration * 1000));
-      removeAction(id);
-    }
-  };
-
-  const handleBotMessage = (raw: unknown): void => {
-    if (typeof raw !== 'string' || !config) return;
-    let message: { type?: unknown; value?: { overlayTriggers?: unknown } };
-    try { message = JSON.parse(raw) as typeof message; } catch { return; }
+  /** Shows the elements of every enabled trigger the event fired, each after its delay. */
+  const run = (triggers: OverlayTrigger[], canvas: Canvas, message: OverlayBotMessage): void => {
     if (message.type !== 'COMMAND_EXECUTED' || !Array.isArray(message.value?.overlayTriggers)) return;
-    for (const rawTrigger of message.value.overlayTriggers) {
-      if (!rawTrigger || typeof rawTrigger !== 'object') continue;
-      const trigger = rawTrigger as { source?: unknown; eventKey?: unknown };
-      const eventKey = trigger.eventKey;
-      if (typeof trigger.source !== 'string' || typeof eventKey !== 'string') continue;
-      const stored = config.events.find((event) => event.enabled
-        && event.source === trigger.source
-        && event.eventKey.toLowerCase() === eventKey.toLowerCase());
-      if (stored?.actions.length) void runActions(stored.actions);
+    const fired = new Set(message.value.overlayTriggers.filter((key): key is string => typeof key === 'string'));
+    for (const trigger of triggers) {
+      if (!trigger.enabled || !fired.has(trigger.key)) continue;
+      for (const element of [...trigger.elements].sort((a, b) => a.position - b.position)) {
+        const delay = Math.min(3600, Math.max(0, element.delaySeconds ?? 0)) * 1000;
+        if (delay) window.setTimeout(() => show(element, canvas, message), delay);
+        else show(element, canvas, message);
+      }
     }
   };
 
@@ -225,14 +112,13 @@ if (!root || !runtime) {
     socket.onopen = () => { reconnectDelay = 500; };
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string') return;
-      let message: { type?: unknown };
-      try { message = JSON.parse(event.data) as typeof message; } catch { return; }
-      if (message.type === 'OVERLAY_CONFIG_CHANGED') {
-        void loadConfig().catch(() => undefined);
-      } else handleBotMessage(event.data);
+      let message: OverlayBotMessage;
+      try { message = JSON.parse(event.data) as OverlayBotMessage; } catch { return; }
+      if (message.type === 'OVERLAY_CONFIG_CHANGED') void loadConfig().catch(() => undefined);
+      else if (config) run(config.triggers, config, message);
     };
     socket.onclose = (event) => {
-      if (event.code === 1008) {
+      if (event.code === POLICY_VIOLATION) {
         stopped = true;
         document.body.dataset.state = 'token-expired';
         return;
@@ -244,34 +130,37 @@ if (!root || !runtime) {
     socket.onerror = () => socket?.close();
   };
 
-  const isHttpsUrl = (value: string): boolean => {
-    try { return new URL(value).protocol === 'https:'; } catch { return false; }
-  };
-
-  const layoutOf = (action: OverlayAction): ActionLayout => {
-    const canvasWidth = config?.width ?? 1920;
-    const canvasHeight = config?.height ?? 1080;
-    const value = action.config.layout;
-    if (value && typeof value === 'object') {
-      const layout = value as Partial<ActionLayout>;
-      if ([layout.x, layout.y, layout.width, layout.height].every((part) => typeof part === 'number' && Number.isFinite(part))) {
-        const width = Math.round(Math.max(1, Math.min(canvasWidth, layout.width as number)));
-        const height = Math.round(Math.max(1, Math.min(canvasHeight, layout.height as number)));
-        return {
-          x: Math.round(Math.max(0, Math.min(canvasWidth - width, layout.x as number))),
-          y: Math.round(Math.max(0, Math.min(canvasHeight - height, layout.y as number))),
-          width,
-          height,
-        };
-      }
+  /** The editor's test: the preview iframe shows only it; the open overlays show it over what they have. */
+  const preview = ({ config: previewConfig, event }: PreviewMessage): void => {
+    if (previewMode) {
+      root.replaceChildren();
+      active.clear();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      config = previewConfig;
+      applyCanvas(previewConfig);
     }
-    return { x: 720, y: 405, width: 480, height: 270 };
+    run(previewConfig.triggers, config ?? previewConfig, event);
   };
 
   void loadConfig().catch(() => { document.body.dataset.state = 'config-error'; });
+  if (previewMode) {
+    window.addEventListener('message', (event: MessageEvent) => {
+      if (event.source === window.parent && event.origin === window.location.origin && isPreview(event.data, runtime.token)) preview(event.data);
+    });
+    return;
+  }
   connect();
+  const previews = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(PREVIEW_CHANNEL);
+  previews?.addEventListener('message', (event: MessageEvent) => {
+    if (isPreview(event.data, runtime.token)) preview(event.data);
+  });
   window.addEventListener('pagehide', () => {
     stopped = true;
     socket?.close();
+    previews?.close();
   }, { once: true });
-}
+};
+
+const root = document.querySelector<HTMLElement>('#overlay');
+if (root && window.RUNGE_OVERLAY) start(root, window.RUNGE_OVERLAY);
+else document.body.dataset.state = 'unavailable';

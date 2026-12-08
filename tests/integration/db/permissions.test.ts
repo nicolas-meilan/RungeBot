@@ -165,8 +165,8 @@ describe('channel settings', () => {
 
   it('keeps the channel bot and overlay token when the setting changes', async () => {
     const settings = getBootedRepos().channelSettings;
-    const before = await query('SELECT c.bot_id, o.overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id');
+    const before = await query('SELECT c.bot_id, o.token AS overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id');
     await settings.saveChannelSettings(OWNER_USER_ID, { allowModAdminCommands: true });
-    expect(await query('SELECT c.bot_id, o.overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id')).toEqual(before);
+    expect(await query('SELECT c.bot_id, o.token AS overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id')).toEqual(before);
   });
 });

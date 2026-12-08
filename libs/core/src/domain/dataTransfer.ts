@@ -1,6 +1,7 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { ChatCommandDefinition } from '../services/chatCommandExecutor';
+import type { OverlayElementType, OverlayMediaType } from './overlay';
 import type { StoredChannelSettings } from './settings';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -42,6 +43,40 @@ export type ExportedList = {
   items: Record<string, unknown>[];
 };
 
+/** A trigger in a file: commands by one of their aliases (IDs are internal to each database). */
+export type ExportedOverlayTriggerRef =
+  | { sourceType: 'command' | 'builtin'; command: string }
+  | { sourceType: 'eventsub' | 'powerup'; eventKey: string };
+
+export type ExportedOverlayElement = {
+  type: OverlayElementType;
+  durationSeconds: number;
+  delaySeconds?: number;
+  config: Record<string, unknown>;
+  /** SHA-256 of the file, listed in `overlay.assets`. */
+  asset?: string;
+};
+
+export type ExportedOverlayTrigger = ExportedOverlayTriggerRef & {
+  enabled: boolean;
+  elements: ExportedOverlayElement[];
+};
+
+export type ExportedOverlayAsset = {
+  sha256: string;
+  originalName: string;
+  mediaType: OverlayMediaType;
+  sizeBytes: number;
+};
+
+/** The overlay without its token. The files travel next to the data (export archives). */
+export type ExportedOverlay = {
+  width: number;
+  height: number;
+  triggers: ExportedOverlayTrigger[];
+  assets: ExportedOverlayAsset[];
+};
+
 /**
  * Everything a broadcaster configured: users, permission roles, tokens, and VIPs are not included.
  * Settings hold only what the channel changed; a forced import restores the defaults of the rest.
@@ -52,6 +87,7 @@ export type ExportedData = {
   events: ExportedEvent[];
   timers: ExportedTimer[];
   lists: ExportedList[];
+  overlay?: ExportedOverlay;
 };
 
 export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }> & {

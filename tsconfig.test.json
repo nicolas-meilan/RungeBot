@@ -38,8 +38,8 @@
     "vitest.config.mts"
   ],
   "exclude": [
-    "apps/overlay",
     "apps/web",
+    "apps/overlay",
     "tests/web"
   ]
 }

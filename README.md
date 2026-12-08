@@ -1,4 +1,4 @@
-﻿# RungeBot
+# RungeBot
 
 A chat bot written in TypeScript, for Twitch today and other platforms later. It runs one broadcaster's channel at a time and provides:
 
@@ -7,7 +7,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 - **Endpoint commands** that call an HTTPS API (Twitch, Valorant, or any other) and format the result.
 - **Twitch events** (follows, subs, gifts, raids, bits, channel-point rewards) and **timers** that run actions automatically.
 - **Lists** stored per channel, such as a queue of players.
-- An **OBS overlay** that reacts to commands and events (clips, text-to-speech, countdowns).
+- An **overlay** (an OBS browser source) that shows media, text with text-to-speech, HTML, or embedded pages when commands, built-ins, Twitch events, or rewards run.
 - An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
 - **Export and import** of the whole channel configuration as a single JSON file.
 
@@ -70,7 +70,7 @@ Optional, depending on the features you use:
 
 - An **OpenAI-compatible AI server** (for example LM Studio, Ollama, or vLLM) for the AI assistant.
 - A **Valorant API key** for the Valorant commands.
-- **OBS Studio** with **obs-websocket** enabled for the overlay.
+- **OBS Studio** (or any streaming software with a browser source) for the overlay.
 
 ## Quick start
 
@@ -136,14 +136,11 @@ These apply to every channel. The AI server, model, memory, and trigger of each 
 | `AI_TIMEOUT_MS` | Maximum time to wait for an answer, in milliseconds, e.g. `90000`. Default: `30000`. |
 | `AI_LOG_TOKEN_USAGE` | `true` to log the tokens used by each request. Default: `false`. |
 
-#### Bot events and OBS overlay
+#### Overlay events
 
 | Variable | Description |
 | --- | --- |
 | `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
-| `BOT_EVENTS_PASSWORD` | Password of obs-websocket: the overlay uses it to connect to OBS, so set the same password in OBS. |
-
-The obs-websocket URL, scene and font names, and the pages the overlay opens are constants at the top of [obsViews/botEventsHandler.html](obsViews/botEventsHandler.html).
 
 API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
@@ -162,7 +159,7 @@ The [panel](#panel) adds a channel the same way: its login connects the broadcas
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
-`yarn start` takes no arguments. At startup the bot:
+`yarn start` builds the backend, panel, and OBS overlay, then starts the server. The server serves the panel and the shared overlay runtime; each channel's `/overlay/<token>` page initializes it with that channel's configuration. At startup the bot:
 
 1. Migrates `database.db` to the latest schema (see [Database](#database)) and loads the permission roles from [`data/command-permissions.json`](data/command-permissions.json).
 2. Starts **every ready channel**: each channel whose broadcaster and bot have logged in. Each bot connects once to the chats of all its channels; each channel subscribes to its Twitch events and starts its timers. Meanwhile it starts the HTTP server on `PORT`, which serves the [panel](#panel), the Twitch logins, the [panel API](#panel-api) and its events, the overlay pages, the overlay events, and `/health`.
@@ -171,7 +168,7 @@ Without ready channels it starts anyway and says how to add one: a channel added
 
 When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
-> A new channel only has the [built-in commands](#built-in-commands). Create your own from the chat, or load an export with `yarn import <username> <file.json>` (see [Export and import](#export-and-import)).
+> A new channel only has the [built-in commands](#built-in-commands). Create your own from the chat, or load an export with `yarn import <username> <file.zip>` (see [Export and import](#export-and-import)).
 
 ### Available scripts
 
@@ -179,21 +176,21 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 
 | Script | Purpose |
 | --- | --- |
-| `yarn start` | Build (the panel and OBS overlay too) and start every ready channel. |
+| `yarn start` | Build the backend, panel, and OBS overlay, then start the server. It serves the panel and every channel's overlay on `PORT`. |
 | `yarn channel:add <broadcaster> <bot>` | Add a channel: log in the broadcaster and the bot when needed, and assign the bot. The bot may be the broadcaster. With the bot running, the channel starts right away. |
 | `yarn overlay:url <broadcaster> [--regenerate]` | Print the channel's [overlay URL](#obs-integration). `--regenerate` replaces its secret token first, so the old URL stops working. |
 | `yarn channel:config <broadcaster> [<setting> <value> \| <setting> --reset]` | List or change the [channel settings](#channel-settings). |
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
 | `yarn dev:web` | Serve the [panel](#panel) with hot reload (Vite), talking to the server on `PORT`. |
-| `yarn dev:overlay` | Serve the OBS overlay runtime with hot reload (Vite, port 6790). |
+| `yarn dev:overlay` | Serve the OBS overlay runtime from `apps/overlay` with hot reload (Vite, port 6790). For a live channel, add `?token=<overlay-token>` to its `/overlay-app/` URL. |
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
-| `yarn export <username> [file.json]` | Export the channel configuration (default file: `backup/<username>.json`). See [Export and import](#export-and-import). |
+| `yarn export <username> [file.zip]` | Export the channel configuration and its overlay files (default file: `backup/<username>.zip`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
-| `yarn import <username> <file.json>` | Import a configuration, adding only what is missing. |
-| `yarn import:force <username> <file.json>` | Import a configuration, replacing everything the channel had. |
+| `yarn import <username> <file>` | Import an export (`.zip`, or the `.json` of older exports), adding only what is missing. |
+| `yarn import:force <username> <file>` | Import an export, replacing the channel's data (commands matched by their first alias keep their ID). |
 | `yarn variable:set <username> <NAME> <value>` | Create or replace a [user variable](#user-variables). |
 | `yarn variable:list <username>` | List the names of the channel's user variables. |
 | `yarn variable:remove <username> <NAME>` | Remove a user variable. |
@@ -733,7 +730,13 @@ Details:
 
 Each channel has its own overlay page at `http://localhost:<PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the events of its channel. Messages only go from the bot to the overlay. What the page does with them is specific to this channel and not documented here.
+The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the events of its channel. Messages only go from the bot to the overlay. What the overlay shows is configured in the panel's **Overlay** page:
+
+- A **trigger** is what fires it: a stored command (by its ID, so renaming or adding aliases keeps it, and removing the command, from the chat or the panel, removes its trigger too), a built-in command (`!help`), a Twitch event (`onfollow`, `onraid`, ...), or a channel point reward by its title (a redemption also fires `onpowerup` and `onpowerupclaim`).
+- Each trigger runs ordered, independent **elements**, each with its own duration, delay, and position on the canvas: **media** (one image, audio, or video file from the channel's library), **text** (optionally read aloud with text-to-speech, with its volume and voice), **HTML/CSS/JS** (runs in a sandboxed frame), or an **iframe** (an `https` URL, or one that starts with a variable such as `{ENDPOINT_RESPONSE.data.0.embed_url}`). Texts and URLs can use the run's variables (`{RESPONSE}`, `{SILENT_RESPONSE}`, `{DATA.user_name}`, `{OVERLAY_HOST}`, ...); values inside a URL's query are encoded.
+- **Test** plays a trigger on the panel's preview and on the open overlays of the channel.
+
+The overlay reloads its configuration when it changes, so new commands and triggers need no rebuild.
 
 Every command or event execution sends a `COMMAND_EXECUTED` message with this shape:
 
@@ -749,32 +752,33 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
     "delayedResponses": [{ "delaySeconds": 20, "text": "message the chat receives later" }],
     "endpointResponse": {},
     "endpointError": {},
-    "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." }
+    "event": { "key": "...", "sourceType": "eventsub", "action": "...", "username": "...", "message": "..." },
+    "overlayTriggers": ["command:12", "eventsub:onfollow"]
   }
 }
 ```
 
-`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB.
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
 
 ## Export and import
 
-The whole configuration of a channel can be stored in one JSON file: commands (with their default values), events, timers, lists, and settings. Users, roles, tokens, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
+The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), events, timers, lists, settings, and overlay (canvas, triggers, and elements), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
 
 ```bash
-yarn export <username> [file.json]           # default file: backup/<username>.json
-yarn import <username> <file.json>           # add what is missing
-yarn import:force <username> <file.json>     # replace everything
+yarn export <username> [file.zip]            # default file: backup/<username>.zip
+yarn import <username> <file>                # add what is missing (.zip, or the .json of older exports)
+yarn import:force <username> <file>          # replace the channel's data
 ```
 
-- **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, events, timers, and lists stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, and list items with new keys.
-- **`import:force`** deletes the channel's settings, commands, defaults, events, timers, and lists (including their items) and loads the file, so the database ends equal to the file. User variables are kept.
-- The file is validated before anything is written, and the import runs in one transaction: an invalid file changes nothing.
+- **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, events, timers, lists, and overlay triggers stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, list items with new keys, and overlay triggers the channel does not have.
+- **`import:force`** replaces the channel's settings, commands, defaults, events, timers, lists (including their items), and overlay triggers with the file, so the database ends equal to the file. A command whose first alias in the file already exists keeps its ID; commands the file does not have are removed with their overlay triggers, so no trigger can end up on another command. The overlay goes back to its default canvas before loading the file. User variables, the overlay URL, and the overlay's file library are kept.
+- Overlay triggers point to commands by their first alias and to files by their SHA-256. The archive is validated before anything is written (each file must match its hash); its files are added to the library first, and the data is imported in one transaction: an invalid file changes nothing. A `.json` with overlay elements that use files can only be imported once those files are in the library.
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
 
 Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup.
 
-In the panel's **Commands** page, use the download button on a command to export just that command, including its defaults. Share the JSON file with someone else. During import, **Replace existing commands** updates commands with matching aliases; when it is off, existing commands stay as they are. Data missing from the JSON is always kept in the panel import.
+In the panel's **Commands** page, use the download button on a command to export just that command (a JSON file), including its defaults. Share it with someone else. During import, **Replace existing commands** updates commands with matching aliases; when it is off, existing commands stay as they are. Data missing from the JSON is always kept in the panel import.
 
 File format (every section and field marked optional can be left out):
 
@@ -843,8 +847,8 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
 - **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
-- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS.
-- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.json`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the JSON and reports added, replaced, and skipped items.
+- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test** it.
+- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
 
 Moderators do not see variables, settings, the overlay, or export/import.
 
@@ -852,7 +856,7 @@ Moderators do not see variables, settings, the overlay, or export/import.
 
 The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
 
-**Developing the panel.** With the server running (`yarn start` or `yarn dev`), `yarn dev:web` serves it with hot reload (Vite, port 5173) and forwards `/api` (its WebSocket too), `/auth`, and `/overlay` to the server on `PORT`. The Twitch login comes back to the server's own page (the redirect points there): the session cookie also works in Vite's tab, so open it again after logging in.
+**Developing the panel.** With the server running (`yarn start` or `yarn dev`), `yarn dev:web` serves it with hot reload (Vite, port 5173) and forwards `/api`, `/events` (both WebSockets), `/auth`, `/overlay`, `/overlay-app`, and `/overlay-assets` to the server on `PORT`. This lets the overlay URL work through the panel's Vite port, including its WebSocket and static files. The Twitch login comes back to the server's own page (the redirect points there): the session cookie also works in Vite's tab, so open it again after logging in.
 
 ## Panel API
 
@@ -885,13 +889,14 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
 | `GET /overlay/settings`, `PUT /overlay/settings` | broadcaster | Overlay canvas size; defaults to 1920×1080. |
-| `GET /overlay/catalog`, `GET /overlay/events`, `PUT /overlay/events`, `POST /overlay/events/remove` | broadcaster | Lists every built-in/channel command, supported Twitch event, and channel reward; reads or saves its ordered actions. Actions support media, custom HTML/CSS/JS, or HTTPS iframe URLs; each action defaults to 10 seconds and can attach multiple resources. |
+| `GET /overlay/catalog` | broadcaster | Lists available triggers (built-in/channel commands, supported Twitch events, and channel rewards) together with their configured elements, if any. |
+| `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. |
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/<assetId>` | broadcaster | Lists, uploads, and deletes assets. Uploads use a raw body with MIME type and `X-File-Name`; each file is limited to 50 MB, and each channel to 500 files / 250 MB total. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 
-**Overlay configuration.** The bearer token is stored in `overlay`, directly associated with `user.id` (the internal `channel.id`). The public read-only config is `GET /overlay/<token>/config`; referenced files use random UUID paths at `/overlay-assets/<uuid>`. Overlay WebSocket messages include configured trigger keys in `value.overlayTriggers`; `OVERLAY_CONFIG_CHANGED` tells connected overlays to reload their config. Uploaded files live under `DATA_DIR/overlay-assets`, outside SQLite. HTML responses use a restrictive CSP sandbox and block network connections; external iframe actions are client-rendered and must use a sandboxed iframe with no referrer.
+**Overlay configuration.** The bearer token is stored in `overlay`, directly associated with `user.id` (the internal `channel.id`). Stored rules are `overlay_trigger` rows and their ordered `overlay_element` rows. The public read-only config is `GET /overlay/<token>/config`; referenced files use random UUID paths at `/overlay-assets/<uuid>`. Overlay WebSocket messages include configured trigger keys in `value.overlayTriggers`; `OVERLAY_CONFIG_CHANGED` tells connected overlays to reload their config. Uploaded media files live under `DATA_DIR/overlay-assets`, outside SQLite. Each media element has at most one `asset_id`; deleting a referenced file is rejected until it is detached. HTML/CSS/JS is edited and stored in the element config, not uploaded. External iframe URLs must use HTTPS.
 
 **Adding channels.** `GET /auth/twitch/login?role=broadcaster&username=<login>` and `?role=bot&username=<bot>&channel=<broadcaster>` log in the accounts of a channel. With `returnTo` (a path of this server) the browser comes back there after Twitch; when the login failed, with `loginError=<reason>` added. The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
 
@@ -924,11 +929,11 @@ erDiagram
     chat_permission_role ||--o{ chat_builtin_command_permission : required_by
     user ||--o| chat_channel_settings : configures
     user ||--o| overlay : owns_overlay
-    overlay ||--o{ overlay_event : configures
+    overlay ||--o{ overlay_trigger : configures
     overlay ||--o{ overlay_asset : owns_files
-    overlay_event ||--o{ overlay_action : runs
-    overlay_action ||--o{ overlay_action_asset : uses
-    overlay_asset ||--o{ overlay_action_asset : attached_as
+    overlay_trigger ||--o{ overlay_element : runs
+    chat_command_value |o--o{ overlay_trigger : fires
+    overlay_asset |o--o{ overlay_element : attached_to
     user ||--o{ user_variable : defines
     user ||--o{ chat_event : configures
     user ||--o{ chat_timer : schedules
@@ -1014,38 +1019,38 @@ erDiagram
     overlay {
         int id PK
         int user_id FK, UK
-        string overlay_token UK
+        string token UK
         int width "default 1920"
         int height "default 1080"
     }
-    overlay_event {
+    overlay_trigger {
         int id PK
         int overlay_id FK
-        string source "command | eventsub | powerup"
-        string event_key
+        string source_type "command | builtin | eventsub | powerup"
+        int chat_command_value_id FK "nullable; command triggers"
+        string builtin_command "nullable; builtin triggers"
+        string event_key "nullable; eventsub and powerup triggers"
         boolean enabled
     }
-    overlay_action {
+    overlay_element {
         int id PK
-        int overlay_event_id FK
+        int overlay_trigger_id FK
         int position
-        string type "media | html | iframe"
+        string type "media | text | html | iframe"
         int duration_seconds "default 10"
-        string config_json
+        int delay_seconds "default 0"
+        string config_json "type-specific settings"
+        int asset_id FK "nullable; one media file"
     }
     overlay_asset {
         int id PK
         int overlay_id FK
         string storage_key UK
+        string sha256 "UK with overlay_id"
         string original_name
         string media_type
         int size_bytes
-    }
-    overlay_action_asset {
-        int overlay_action_id PK, FK
-        int overlay_asset_id FK
-        int position
-        string role
+        int created_at
     }
     user_variable {
         int user_id PK, FK
@@ -1088,7 +1093,7 @@ erDiagram
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
 - Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
-- `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Its event rules have ordered actions; actions can attach several files, and uploads are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite.
+- `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, text, and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
@@ -1103,7 +1108,6 @@ erDiagram
 data/
   command-permissions.json      Roles, their names, and the role of the info and admin commands
 backup/                         Database backups and exported channel data (generated, ignored by git; inside DATA_DIR when set)
-obsViews/                       OBS overlay page
 scripts/
   run-vitest.mjs                Test runner wrapper used by the test scripts
 libs/                           Libraries (Yarn workspaces, imported as @runge-bot/<name>)
@@ -1119,6 +1123,7 @@ apps/                           Programs that wire the libraries together
     modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the panel session and API under api/channels/, the panel events WebSocket, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store, overlay events, event bus)
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
+  overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
   web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/

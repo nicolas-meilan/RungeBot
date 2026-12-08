@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import logger from '@runge-bot/core/utils/logger';
@@ -82,13 +84,12 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/overlay/settings', undefined, true],
   ['PUT', '/overlay/settings', { width: 1280, height: 720 }, true],
   ['GET', '/overlay/catalog', undefined, true],
-  ['GET', '/overlay/events', undefined, true],
-  ['PUT', '/overlay/events', { source: 'command', eventKey: 'hola', enabled: true, actions: [] }, true],
-  ['POST', '/overlay/events/remove', { source: 'command', eventKey: 'hola' }, true],
+  ['PUT', '/overlay/triggers', { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [] }, true],
+  ['POST', '/overlay/triggers/remove', { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } }, true],
   ['GET', '/overlay/assets', undefined, true],
   ['DELETE', '/overlay/assets/1', undefined, true],
   ['GET', '/export', undefined, true],
-  ['POST', '/import', { data: {} }, true],
+  ['POST', '/import', Buffer.from(JSON.stringify({ commands: [] })), true],
 ];
 
 describe('channel API permissions', () => {
@@ -308,7 +309,10 @@ describe('channel API', () => {
     await expect(closed).resolves.toBe(1008);
   });
 
-  it('manages canvas and per-trigger layouts and exposes the public config to the overlay', async () => {
+  it('manages the canvas and typed triggers, and exposes the public config to the overlay', async () => {
+    const aliasesCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['followage', 'followacho'], definition: { response: 'follow age' } } });
+    const createdSubcommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['hiddenlevel', 'hiddenlevel2'], definition: { response: 'level' }, isSubcommand: true } });
+    expect(createdSubcommand).toMatchObject({ status: 201, body: { isSubcommand: true } });
     await expect(as('streamer', channel('/overlay/settings'))).resolves.toMatchObject({ status: 200, body: { width: 1920, height: 1080 } });
     await expect(as('streamer', channel('/overlay/settings'), { method: 'PUT', body: { width: 1280, height: 720 } }))
       .resolves.toMatchObject({ status: 200, body: { width: 1280, height: 720 } });
@@ -317,32 +321,56 @@ describe('channel API', () => {
 
     const catalog = await as('streamer', channel('/overlay/catalog'));
     expect(catalog.status).toBe(200);
+    const commandKey = `command:${aliasesCommand.body.id}`;
     expect(catalog.body).toEqual(expect.arrayContaining([
-      expect.objectContaining({ source: 'command', configured: false }),
-      expect.objectContaining({ source: 'eventsub', eventKey: 'onfollow', configured: false }),
+      expect.objectContaining({ key: commandKey, trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, label: '!followage, !followacho', aliases: ['!followage', '!followacho'], isSubcommand: false }),
+      expect.objectContaining({ key: `command:${createdSubcommand.body.id}`, isSubcommand: true }),
+      expect.objectContaining({ key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' } }),
+      expect.objectContaining({ key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } }),
+      expect.objectContaining({ key: 'eventsub:onpowerupclaim' }),
     ]));
-    await expect(as('streamer', channel('/overlay/events'), { method: 'PUT', body: {
-      source: 'eventsub', eventKey: 'ONFOLLOW', enabled: true,
-      actions: [{ position: 0, type: 'iframe', durationSeconds: 15, config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } }, assets: [] }],
-    } })).resolves.toMatchObject({ status: 200, body: { source: 'eventsub', eventKey: 'onfollow', actions: [expect.objectContaining({ config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } } })] } });
-    await expect(as('streamer', channel('/overlay/events'), { method: 'PUT', body: {
-      source: 'eventsub', eventKey: 'onfollow', enabled: true,
-      actions: [{ position: 0, type: 'iframe', durationSeconds: 15, config: { url: 'https://example.test', layout: { x: -1, y: 0, width: 640, height: 360 } }, assets: [] }],
-    } })).resolves.toMatchObject({ status: 400 });
+    expect(catalog.body.filter((item: { key: string }) => item.key === commandKey)).toHaveLength(1);
+    expect(catalog.body.some((item: { configured?: unknown }) => item.configured)).toBe(false);
+
+    const element = { type: 'iframe', durationSeconds: 15, delaySeconds: 3, config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } } };
+    await expect(as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: {
+      trigger: { sourceType: 'eventsub', eventKey: 'ONFOLLOW' }, enabled: true, elements: [element],
+    } })).resolves.toMatchObject({ status: 200, body: {
+      key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, elements: [expect.objectContaining({ position: 0, ...element })],
+    } });
+    await expect(as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: {
+      trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, enabled: true,
+      elements: [{ type: 'iframe', durationSeconds: 60, config: { url: '{ENDPOINT_RESPONSE.data.0.embed_url}&parent={OVERLAY_HOST}' } }],
+    } })).resolves.toMatchObject({ status: 200, body: { key: commandKey } });
+    for (const invalid of [
+      { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [{ ...element, config: { ...element.config, layout: { x: -1, y: 0, width: 640, height: 360 } } }] },
+      { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [{ ...element, config: { url: 'http://example.test' } }] },
+      { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [{ type: 'media', durationSeconds: 5, config: {} }] },
+      { trigger: { sourceType: 'command', commandId: 999 }, enabled: true, elements: [] },
+    ]) {
+      await expect(as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: invalid })).resolves.toMatchObject({ status: 400 });
+    }
 
     const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
     const publicConfig = await request(url, `/overlay/${token}/config`);
     expect(publicConfig.status).toBe(200);
     expect(publicConfig.headers['cache-control']).toBe('no-store');
-    expect(publicConfig.body).toMatchObject({ width: 1280, height: 720, events: [{
-      source: 'eventsub', eventKey: 'onfollow', actions: [{ durationSeconds: 15, config: { layout: { x: 150, y: 75, width: 640, height: 360 } } }],
-    }] });
-    await expect(as('streamer', channel('/overlay/events/remove'), { method: 'POST', body: { source: 'eventsub', eventKey: 'ONFOLLOW' } }))
+    expect(publicConfig.body).toMatchObject({ width: 1280, height: 720, triggers: expect.arrayContaining([
+      expect.objectContaining({ key: 'eventsub:onfollow', elements: [expect.objectContaining({ durationSeconds: 15, delaySeconds: 3 })] }),
+      expect.objectContaining({ key: commandKey }),
+    ]) });
+
+    // The trigger belongs to the command, not to an alias: it goes only with the last alias.
+    await expect(as('streamer', channel('/commands/followacho'), { method: 'DELETE' })).resolves.toMatchObject({ status: 200, body: { valueDeleted: false } });
+    expect((await request(url, `/overlay/${token}/config`)).body.triggers).toHaveLength(2);
+    await expect(as('streamer', channel('/commands/followage'), { method: 'DELETE' })).resolves.toMatchObject({ status: 200, body: { valueDeleted: true } });
+    await expect(request(url, `/overlay/${token}/config`)).resolves.toMatchObject({ body: { triggers: [expect.objectContaining({ key: 'eventsub:onfollow' })] } });
+    await expect(as('streamer', channel('/overlay/triggers/remove'), { method: 'POST', body: { trigger: { sourceType: 'eventsub', eventKey: 'ONFOLLOW' } } }))
       .resolves.toMatchObject({ status: 204 });
-    await expect(request(url, `/overlay/${token}/config`)).resolves.toMatchObject({ body: { events: [] } });
+    await expect(request(url, `/overlay/${token}/config`)).resolves.toMatchObject({ body: { triggers: [] } });
   });
 
-  it('uploads, serves with safe headers, and deletes overlay code assets', async () => {
+  it('rejects code uploads and serves and deletes supported media assets', async () => {
     const fs = await import('node:fs');
     const os = await import('node:os');
     const path = await import('node:path');
@@ -350,20 +378,22 @@ describe('channel API', () => {
     vi.stubEnv('DATA_DIR', dataDir);
     try {
       await start();
-      const uploaded = await as('streamer', channel('/overlay/assets'), {
+      await expect(as('streamer', channel('/overlay/assets'), {
         method: 'POST', body: '<!doctype html><h1>alert</h1>',
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-File-Name': '..%2Falerts%2Falert.html' },
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-File-Name': 'alert.html' },
+      })).resolves.toMatchObject({ status: 400 });
+      const image = await as('streamer', channel('/overlay/assets'), {
+        method: 'POST', body: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        headers: { 'Content-Type': 'image/png', 'X-File-Name': 'pixel.png' },
       });
-      expect(uploaded.status).toBe(201);
-      expect(uploaded.body).toMatchObject({ originalName: 'alert.html', mediaType: 'text/html', sizeBytes: 29, url: expect.stringMatching(/^\/overlay-assets\/[0-9a-f-]{36}$/) });
-      const assetResponse = await request(url, uploaded.body.url);
-      expect(assetResponse.status).toBe(200);
-      expect(assetResponse.headers['content-security-policy']).toContain("sandbox allow-scripts");
-      expect(assetResponse.headers['x-content-type-options']).toBe('nosniff');
-      expect(assetResponse.headers['referrer-policy']).toBe('no-referrer');
-      await expect(as('streamer', channel('/overlay/assets'))).resolves.toMatchObject({ body: [expect.objectContaining({ id: uploaded.body.id, originalName: 'alert.html' })] });
-      await expect(as('streamer', channel(`/overlay/assets/${uploaded.body.id}`), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
-      await expect(request(url, uploaded.body.url)).resolves.toMatchObject({ status: 404 });
+      expect(image.status).toBe(201);
+      expect(image.body).toMatchObject({ originalName: 'pixel.png', mediaType: 'image/png', sizeBytes: 8, url: expect.stringMatching(/^\/overlay-assets\/[0-9a-f-]{36}$/) });
+      const imageResponse = await request(url, image.body.url);
+      expect(imageResponse).toMatchObject({ status: 200, headers: { 'content-type': expect.stringMatching(/^image\/png/), 'x-content-type-options': 'nosniff' } });
+      expect(Buffer.from(await (await fetch(`${url}${image.body.url}`)).arrayBuffer())).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      await expect(as('streamer', channel('/overlay/assets'))).resolves.toMatchObject({ body: [expect.objectContaining({ id: image.body.id, originalName: 'pixel.png' })] });
+      await expect(as('streamer', channel(`/overlay/assets/${image.body.id}`), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+      await expect(request(url, image.body.url)).resolves.toMatchObject({ status: 404 });
       await expect(as('streamer', channel('/overlay/assets'), { method: 'POST', body: 'not an allowed asset', headers: { 'Content-Type': 'text/plain' } }))
         .resolves.toMatchObject({ status: 400 });
     } finally {
@@ -372,29 +402,91 @@ describe('channel API', () => {
       fs.rmSync(dataDir, { recursive: true, force: true });
     }
   });
+  /** The export as the panel downloads it: a ZIP with data.json and the overlay files. */
+  const downloadExport = async () => {
+    const response = await fetch(`${url}${channel('/export')}`, { headers: { Cookie: cookies.streamer! } });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(/^application\/zip/);
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    return { files, data: JSON.parse(strFromU8(files['data.json']!)) };
+  };
+  const importFile = (bytes: Buffer, query = '') => as('streamer', channel(`/import${query}`), {
+    method: 'POST', body: bytes, headers: { 'Content-Type': 'application/octet-stream' },
+  });
 
   it('exports the channel and imports a file, reloading what the bot keeps in memory', async () => {
     await as('streamer', channel('/commands'), { method: 'POST', body: COMMAND });
     await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['extra'], definition: { response: 'Keep me' } } });
-    const exported = await as('streamer', channel('/export'));
-    expect(exported.body).toMatchObject({ commands: expect.arrayContaining([expect.objectContaining({ aliases: ['!hola', '!hi'] })]) });
+    const exported = (await downloadExport()).data;
+    expect(exported).toMatchObject({ commands: expect.arrayContaining([expect.objectContaining({ aliases: ['!hola', '!hi'] })]) });
 
-    const commandFile = { commands: [{ ...exported.body.commands[0], definition: { response: 'Updated greeting' } }], events: [], timers: [], lists: [] };
-    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data: commandFile, force: true, replaceCommands: true } }))
+    const commandFile = { commands: [{ ...exported.commands[0], definition: { response: 'Updated greeting' } }], events: [], timers: [], lists: [] };
+    await expect(importFile(Buffer.from(JSON.stringify(commandFile)), '?replaceCommands=true'))
       .resolves.toMatchObject({ status: 200, body: { commands: { replaced: 1 } } });
     expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'hola')?.definition.response).toBe('Updated greeting');
     expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'extra')?.definition.response).toBe('Keep me');
 
-    const data = { ...exported.body, commands: [{ ...exported.body.commands[0], aliases: ['nuevo'] }], settings: { aiTrigger: '@ia' } };
-    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data, force: true } }))
-      .resolves.toMatchObject({ status: 200, body: { commands: { added: 1 } } });
+    const holaId = getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'hola')!.id;
+    const data = { ...exported, commands: [exported.commands[0], { aliases: ['nuevo'], definition: { response: 'Nuevo' } }], settings: { aiTrigger: '@ia' } };
+    await expect(importFile(Buffer.from(JSON.stringify(data)), '?force=true'))
+      .resolves.toMatchObject({ status: 200, body: { commands: { added: 1, replaced: 1 } } });
     expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'nuevo')).toBeDefined();
-    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'hola')).toBeUndefined();
+    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'hola')?.id).toBe(holaId);
+    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'extra')).toBeUndefined();
     expect(getBootedRepos().channelSettings.getChannelSettings(OWNER_USER_ID).aiTrigger).toBe('@ia');
     expect(supervisor.reloadTimers).toHaveBeenCalledWith(OWNER_USER_ID);
 
-    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data: { commands: 'x' } } }))
-      .resolves.toMatchObject({ status: 400 });
+    await expect(importFile(Buffer.from(JSON.stringify({ commands: 'x' })))).resolves.toMatchObject({ status: 400 });
+    await expect(importFile(Buffer.from('PK not a zip'))).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/import'), { method: 'POST', body: { commands: [] } }))
+      .resolves.toMatchObject({ status: 415, body: { message: 'Send the file as the raw body (application/octet-stream), not as JSON.' } });
+  });
+
+  it('carries the overlay and its files in the export archive, and imports them back', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-overlay-archive-'));
+    vi.stubEnv('DATA_DIR', dataDir);
+    try {
+      await start();
+      const command = await as('streamer', channel('/commands'), { method: 'POST', body: COMMAND });
+      const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+      const image = await as('streamer', channel('/overlay/assets'), {
+        method: 'POST', body: png, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'alerta.png' },
+      });
+      expect(image.status).toBe(201);
+      await as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: {
+        trigger: { sourceType: 'command', commandId: command.body.id }, enabled: true,
+        elements: [{ type: 'media', durationSeconds: 5, config: { volume: 30 }, assetId: image.body.id }],
+      } });
+
+      const { files, data } = await downloadExport();
+      const sha256 = createHash('sha256').update(png).digest('hex');
+      expect(Object.keys(files).sort()).toEqual(['data.json', `overlay-assets/${sha256}`]);
+      expect(data.overlay.triggers).toEqual([{ sourceType: 'command', command: '!hola', enabled: true, elements: [{ type: 'media', durationSeconds: 5, config: { volume: 30 }, asset: sha256 }] }]);
+
+      // The same archive, into a channel whose library and overlay were emptied.
+      await as('streamer', channel('/overlay/triggers/remove'), { method: 'POST', body: { trigger: { sourceType: 'command', commandId: command.body.id } } });
+      await expect(as('streamer', channel(`/overlay/assets/${image.body.id}`), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+      const archive = zipSync({ 'data.json': strToU8(JSON.stringify(data)), [`overlay-assets/${sha256}`]: new Uint8Array(png) });
+      await expect(importFile(Buffer.from(archive))).resolves.toMatchObject({ status: 200, body: { overlay: { added: 1 } } });
+      const assets = await as('streamer', channel('/overlay/assets'));
+      expect(assets.body).toEqual([expect.objectContaining({ originalName: 'alerta.png', mediaType: 'image/png', sizeBytes: png.length })]);
+      const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
+      await expect(request(url, `/overlay/${token}/config`)).resolves.toMatchObject({ body: { triggers: [
+        expect.objectContaining({ key: `command:${command.body.id}`, elements: [expect.objectContaining({ asset: expect.objectContaining({ id: assets.body[0].id }) })] }),
+      ] } });
+
+      // A file whose bytes do not match its name is refused before anything is written.
+      const tampered = zipSync({ 'data.json': strToU8(JSON.stringify(data)), [`overlay-assets/${sha256}`]: new Uint8Array([1, 2, 3]) });
+      await expect(importFile(Buffer.from(tampered), '?force=true')).resolves.toMatchObject({ status: 400 });
+      await expect(as('streamer', channel('/overlay/assets'))).resolves.toMatchObject({ body: [expect.objectContaining({ id: assets.body[0].id })] });
+    } finally {
+      await application?.stop();
+      application = undefined;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it('imports files larger than Express\'s default body limit', async () => {
@@ -403,7 +495,7 @@ describe('channel API', () => {
     }));
     const data = { commands, events: [], timers: [], lists: [] };
     expect(JSON.stringify(data).length).toBeGreaterThan(100 * 1024);
-    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data } }))
+    await expect(importFile(Buffer.from(JSON.stringify(data))))
       .resolves.toMatchObject({ status: 200, body: { commands: { added: 300, skipped: 0 } } });
   });
 
@@ -467,7 +559,7 @@ describe('panel events WebSocket', () => {
 
     message = nextMessage(panel);
     await (supervisor.options.overlays as BotEventsServer).sendCommandExecuted(OWNER_USER_ID, {
-      command: 'hola', source: 'chat', data: {}, response: 'Hola TWITCH_USER_ACCESS_TOKEN=abc',
+      command: 'hola', source: 'chat', data: {}, response: 'Hola TWITCH_USER_ACCESS_TOKEN=abc', overlayTriggers: [],
     });
     await expect(message).resolves.toEqual({
       type: 'command.executed', channelId: ownerPublicId, command: 'hola', source: 'chat', response: 'Hola TWITCH_USER_ACCESS_TOKEN=[redacted]',

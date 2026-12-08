@@ -7,6 +7,7 @@ import {
 } from '../configuration/chatEvents';
 import { ChatEventActionResult, executeChatEventAction } from '../commandDispatcher';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
+import { commandOverlayTriggers, twitchEventOverlayTriggers } from '../services/overlayTriggers';
 import { CHAT_COMMAND_DATA_KEY, TemplateRuntimeContext } from '../configuration/chatCommandVariables';
 import logger from '../utils/logger';
 import { TwitchEvent } from '../domain/twitchEvent';
@@ -152,18 +153,27 @@ const executeTwitchEvent = async (params: {
   }
 
   const eventCommandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+[\s\S]*?)?\s*\)\s*\}$/i.exec(action.trim());
+  const executedCommand = eventCommandMatch ? `!${eventCommandMatch[1]!.toLowerCase()}` : undefined;
   await channel.overlay.commandExecuted({
-    command: actionExecuted && eventCommandMatch
-      ? `!${eventCommandMatch[1].toLowerCase()}`
-      : null,
+    command: actionExecuted ? executedCommand ?? null : null,
+    overlayTriggers: [
+      ...(actionExecuted && executedCommand ? commandOverlayTriggers(channel, executedCommand) : []),
+      ...twitchEventOverlayTriggers(sourceType, requestedEventKey),
+    ],
     source: 'event',
     data: event,
+    user: {
+      id: typeof event.user_id === 'string' ? event.user_id : '',
+      username,
+      displayName: username,
+    },
+    commandValue: message || username,
     response: responses.join(' | '),
     ...(sideOutput.silentResponse === undefined ? {} : { silentResponse: sideOutput.silentResponse }),
     ...(sideOutput.delayedResponses === undefined ? {} : { delayedResponses: sideOutput.delayedResponses }),
     event: {
       key: requestedEventKey,
-      sourceType: isPowerUp ? 'powerup' : 'eventsub',
+      sourceType,
       twitchSource: source,
       action,
       username,

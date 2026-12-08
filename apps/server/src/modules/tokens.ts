@@ -9,3 +9,6 @@ export const SERVICES = Symbol('SERVICES');
 
 /** Injection token of the `BotControl` (only where the bot runs). */
 export const BOT_CONTROL = Symbol('BOT_CONTROL');
+
+/** Injection token of the `OverlayAssetLibrary`: the overlay files on disk and their rows. */
+export const OVERLAY_ASSETS = Symbol('OVERLAY_ASSETS');

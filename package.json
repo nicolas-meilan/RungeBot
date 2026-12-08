@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -b",
     "build:web": "tsc -p apps/web/tsconfig.json && vite build apps/web",
-    "build:overlay": "vite build apps/overlay",
+    "build:overlay": "vite build --config apps/overlay/vite.config.ts apps/overlay",
     "start": "yarn build && yarn build:web && yarn build:overlay && node apps/server/dist/start.js",
     "deleteUserTokens": "yarn build && node apps/cli/dist/deleteUserTokens.js",
     "channel:add": "yarn build && node apps/cli/dist/addChannel.js",
@@ -30,7 +30,7 @@
     "variable:list": "yarn build && node apps/cli/dist/variables.js list",
     "dev": "tsc -b && ts-node-dev --project apps/server/tsconfig.json apps/server/src/start.ts",
     "dev:web": "vite apps/web",
-    "dev:overlay": "vite apps/overlay",
+    "dev:overlay": "vite --config apps/overlay/vite.config.ts apps/overlay",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc -p tsconfig.test.json && tsc -p apps/web/tsconfig.json && tsc -p apps/overlay/tsconfig.json",

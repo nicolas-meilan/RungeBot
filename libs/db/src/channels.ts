@@ -38,7 +38,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
     await kysely.insertInto('overlay')
-      .values({ user_id: broadcasterUserId, overlay_token: createOverlayToken() })
+      .values({ user_id: broadcasterUserId, token: createOverlayToken() })
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
   };
@@ -117,22 +117,22 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
 
   const getChannelIdByOverlayToken = async (token: string): Promise<number | undefined> => {
     if (!isOverlayToken(token)) return undefined;
-    const row = await kysely.selectFrom('overlay').select('user_id').where('overlay_token', '=', token).executeTakeFirst();
+    const row = await kysely.selectFrom('overlay').select('user_id').where('token', '=', token).executeTakeFirst();
     return row?.user_id;
   };
 
   const getOverlayToken = async (broadcasterUserId: number): Promise<string | undefined> => {
     const row = await kysely.selectFrom('overlay')
-      .select('overlay_token')
+      .select('token')
       .where('user_id', '=', broadcasterUserId)
       .executeTakeFirst();
-    return row?.overlay_token;
+    return row?.token;
   };
 
   const regenerateOverlayToken = async (broadcasterUserId: number): Promise<string> => {
     const token = createOverlayToken();
     const { numUpdatedRows } = await kysely.updateTable('overlay')
-      .set({ overlay_token: token })
+      .set({ token })
       .where('user_id', '=', broadcasterUserId)
       .executeTakeFirst();
     if (!numUpdatedRows) throw new Error('The broadcaster has no channel.');

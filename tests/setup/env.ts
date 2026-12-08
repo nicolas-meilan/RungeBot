@@ -8,7 +8,6 @@ export const TEST_ENV = {
   LOGIN_REDIRECT_URI: '',
   PORT: '7788',
   SERVER_MODE: '',
-  BOT_EVENTS_PASSWORD: 'overlay-secret',
   BOT_EVENTS_URL: 'ws://localhost:1234',
   AI_TIMEOUT_MS: '1000',
   AI_LOG_TOKEN_USAGE: 'false',
