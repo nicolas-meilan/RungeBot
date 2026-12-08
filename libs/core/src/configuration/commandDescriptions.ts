@@ -38,7 +38,7 @@ export const COMMAND_DESCRIPTIONS: Record<BuiltinCommand, CommandDescription> = 
   [INFO_COMMANDS.COMMANDS]: noArguments('show the commands available to every user'),
   [INFO_COMMANDS.MOD_COMMANDS]: noArguments('show the commands available to moderators'),
   [INFO_COMMANDS.VIP_COMMANDS]: noArguments('show the commands available to VIPs'),
-  [INFO_COMMANDS.SUBCOMMANDS]: noArguments('show the internal subcommands that other commands, events, and timers call'),
+  [INFO_COMMANDS.HIDDEN_COMMANDS]: noArguments('show the hidden commands that other commands, events, and timers call'),
   [INFO_COMMANDS.ADMIN_COMMANDS]: noArguments(`show the built-in commands that manage the bot, such as ${ADMIN_COMMANDS.ADD_COMMAND} or ${ADMIN_COMMANDS.CLEAN_LIST}`),
   [ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS]: withArguments(
     'let moderators use the admin commands (on) or keep them for the broadcaster only (off); without an option, show the current state. Only the broadcaster can change it',

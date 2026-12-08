@@ -3,7 +3,7 @@ export const INFO_COMMANDS = {
   COMMANDS: '!commands',
   MOD_COMMANDS: '!modcommands',
   VIP_COMMANDS: '!vipcommands',
-  SUBCOMMANDS: '!subcommands',
+  HIDDEN_COMMANDS: '!hiddencommands',
   ADMIN_COMMANDS: '!admincommands',
 } as const;
 

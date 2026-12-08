@@ -282,7 +282,7 @@ Anyone can use them.
 | `!commands` | Lists the commands available to every user. |
 | `!vipcommands` | Lists the commands available to VIPs. |
 | `!modcommands` | Lists the commands available to moderators. |
-| `!subcommands` | Lists the internal subcommands. |
+| `!hiddencommands` | Lists the hidden commands that other commands, events, and timers call. |
 | `!admincommands` | Lists the built-in admin commands. |
 
 `!help` explains how to use any command, including stored ones: arguments appear as `<name>` in the order they are typed, optional ones as `[/ <name>]`, and `no arguments` means the command takes no arguments.

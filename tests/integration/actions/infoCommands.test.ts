@@ -38,7 +38,7 @@ describe('command lists', () => {
 
   it('!commands lists the public commands and the info commands, sorted', async () => {
     await expect(send('!commands')).resolves.toEqual([
-      'Commands: 💻 !admincommands 💻 !alfa 💻 !commands 💻 !help 💻 !modcommands 💻 !subcommands 💻 !vipcommands 💻 !zeta',
+      'Commands: 💻 !admincommands 💻 !alfa 💻 !commands 💻 !help 💻 !hiddencommands 💻 !modcommands 💻 !vipcommands 💻 !zeta',
     ]);
   });
 
@@ -59,8 +59,8 @@ describe('command lists', () => {
     expect(answer).not.toContain('!allowmodsadmincommands');
   });
 
-  it('!subcommands lists the internal subcommands', async () => {
-    await expect(send('!subcommands')).resolves.toEqual(['Subcommands: 💻 !inner']);
+  it('!hiddencommands lists the hidden subcommands', async () => {
+    await expect(send('!hiddencommands')).resolves.toEqual(['Hidden commands: 💻 !inner']);
   });
 
   it('!admincommands lists every admin command, split into several messages when needed', async () => {

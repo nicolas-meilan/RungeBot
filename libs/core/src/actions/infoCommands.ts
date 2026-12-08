@@ -41,8 +41,8 @@ const listVipCommands: BuiltinCommandHandler = ({ chat, channel }) => {
   sayCommandList(chat, channel, 'VIP commands', channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.VIP));
 };
 
-const listSubcommands: BuiltinCommandHandler = ({ chat, channel }) => {
-  sayCommandList(chat, channel, 'Subcommands', channel.repos.chatCommands.getChatSubcommandAliases(channel.id));
+const listHiddenCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+  sayCommandList(chat, channel, 'Hidden commands', channel.repos.chatCommands.getChatSubcommandAliases(channel.id));
 };
 
 const listAdminCommands: BuiltinCommandHandler = ({ chat, channel }) => {
@@ -54,7 +54,7 @@ const INFO_COMMAND_HANDLERS: Record<InfoCommand, BuiltinCommandHandler> = {
   [INFO_COMMANDS.COMMANDS]: listCommands,
   [INFO_COMMANDS.MOD_COMMANDS]: listModCommands,
   [INFO_COMMANDS.VIP_COMMANDS]: listVipCommands,
-  [INFO_COMMANDS.SUBCOMMANDS]: listSubcommands,
+  [INFO_COMMANDS.HIDDEN_COMMANDS]: listHiddenCommands,
   [INFO_COMMANDS.ADMIN_COMMANDS]: listAdminCommands,
 };
 

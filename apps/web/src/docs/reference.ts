@@ -509,7 +509,7 @@ export const INFO_BUILTINS: BuiltinReference[] = [
   { command: '!commands', usage: '', description: { es: 'Los comandos que puede usar cualquiera.', en: 'The commands anyone can use.' } },
   { command: '!vipcommands', usage: '', description: { es: 'Los comandos para VIPs.', en: 'The commands for VIPs.' } },
   { command: '!modcommands', usage: '', description: { es: 'Los comandos para moderadores.', en: 'The commands for moderators.' } },
-  { command: '!subcommands', usage: '', description: { es: 'Los subcomandos (los que solo llaman otros comandos, eventos y timers).', en: 'The subcommands (the ones only other commands, events, and timers call).' } },
+  { command: '!hiddencommands', usage: '', description: { es: 'Los comandos ocultos que solo llaman otros comandos, eventos y timers.', en: 'The hidden commands that only other commands, events, and timers call.' } },
   { command: '!admincommands', usage: '', description: { es: 'Los comandos integrados que manejan el bot.', en: 'The built-in commands that manage the bot.' } },
 ];
 
