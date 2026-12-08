@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, Pencil, Plus, SquareTerminal, X } from 'lucide-react';
+import { ChevronDown, Download, Pencil, Plus, SquareTerminal, X } from 'lucide-react';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -15,6 +15,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
+import { apiRequest } from '../../api/apiClient';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
 import { aliasLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
@@ -171,10 +172,12 @@ const CommandDetails = ({ command, request }: { command: Command; request?: Comm
 
 const COLUMNS = 5;
 
-const CommandRow = ({ channelId, command }: { channelId: string; command: Command }) => {
+const CommandRow = ({ channelId, canExport, command }: { channelId: string; canExport: boolean; command: Command }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'commands');
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<unknown>();
   const [alias] = command.aliases;
   const name = command.aliases.map(aliasLabel).join(', ');
   const request = readRequest(command);
@@ -182,6 +185,33 @@ const CommandRow = ({ channelId, command }: { channelId: string; command: Comman
   // Removing an alias keeps the command while it has others: delete them all, one after the other.
   const removeAll = async () => {
     for (const each of command.aliases) await remove.mutateAsync({ path: channelPath(channelId, 'commands', each), method: 'DELETE' });
+  };
+  const exportCommand = async () => {
+    setExporting(true);
+    setExportError(undefined);
+    try {
+      const data = await apiRequest(channelPath(channelId, 'export'), z.unknown());
+      if (!data || typeof data !== 'object' || !('commands' in data) || !Array.isArray(data.commands)) {
+        throw new Error('The channel export did not contain commands.');
+      }
+      const entry = data.commands.find((candidate) => (
+        candidate && typeof candidate === 'object' && 'aliases' in candidate
+        && Array.isArray(candidate.aliases)
+        && candidate.aliases.some((candidateAlias: unknown) => typeof candidateAlias === 'string' && candidateAlias.replace(/^!/, '').toLowerCase() === alias)
+      ));
+      if (!entry) throw new Error(`Command !${alias} was not found in the channel export.`);
+      const fileData = { commands: [entry], events: [], timers: [], lists: [] };
+      const file = URL.createObjectURL(new Blob([`${JSON.stringify(fileData, null, 2)}\n`], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = file;
+      link.download = `runge-bot-${alias}.json`;
+      link.click();
+      URL.revokeObjectURL(file);
+    } catch (failure) {
+      setExportError(failure);
+    } finally {
+      setExporting(false);
+    }
   };
   return (
     <>
@@ -210,6 +240,18 @@ const CommandRow = ({ channelId, command }: { channelId: string; command: Comman
         <td data-label={t('common.description')} className="[overflow-wrap:anywhere] text-fg-soft">{command.description || <span className="text-fg-muted">—</span>}</td>
         <td data-actions="">
           <div className="flex justify-end gap-1">
+            {canExport && (
+              <Button
+                variant="ghost"
+                size="iconSm"
+                aria-label={t('commands.exportLabel', { command: aliasLabel(alias) })}
+                title={t('commands.export')}
+                disabled={exporting}
+                onClick={() => void exportCommand()}
+              >
+                <Download aria-hidden />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="iconSm"
@@ -238,6 +280,7 @@ const CommandRow = ({ channelId, command }: { channelId: string; command: Comman
               onConfirm={() => void removeAll().catch(() => undefined)}
             />
           </div>
+          <ErrorMessage error={exportError} />
           <ErrorMessage error={remove.error} />
         </td>
       </tr>
@@ -297,13 +340,13 @@ export const CommandsPage = () => {
                 <col />
                 <col className="w-[13%]" />
                 <col className="w-[18%]" />
-                <col className="w-[124px]" />
+                <col className="w-[156px]" />
               </colgroup>
               <thead>
                 <tr><th>{t('commands.columns.command')}</th><th>{t('commands.columns.response')}</th><th>{t('commands.columns.role')}</th><th>{t('common.description')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr>
               </thead>
               <tbody>
-                {shown.map((command) => <CommandRow key={command.id} channelId={channel.id} command={command} />)}
+                {shown.map((command) => <CommandRow key={command.id} channelId={channel.id} canExport={channel.access === 'broadcaster'} command={command} />)}
               </tbody>
             </table>
           </div>

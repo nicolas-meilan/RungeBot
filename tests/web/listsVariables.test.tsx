@@ -82,6 +82,22 @@ const tableRows = (scope: HTMLElement = document.body) => within(within(scope).g
   .map((row) => [...(row as HTMLTableRowElement).cells].map((cell) => cell.textContent));
 
 describe('lists', () => {
+  it('shows the open or closed pill next to the name on the list detail page', async () => {
+    mockSession();
+    const received = mockLists();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists/cola');
+
+    await screen.findByRole('button', { name: 'cola open' });
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.textContent).toContain('cola');
+    expect(heading.textContent).toContain('Open');
+    const status = within(heading).getByRole('button', { name: 'cola open' });
+    expect(status).toBeTruthy();
+    await userEvent.click(status);
+    expect(await within(heading).findByText('Closed')).toBeTruthy();
+    expect(received).toEqual([{ method: 'PUT', path: '/lists/cola/availability', body: { available: false } }]);
+  });
+
   it('shows each list with its items, status, and expiration, and opens or closes it', async () => {
     mockSession();
     const received = mockLists();
@@ -114,7 +130,7 @@ describe('lists', () => {
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
     await userEvent.click(within(toastRegion).getByRole('link', { name: /List mi_cola added/ }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/lists/mi_cola'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'mi_cola' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /mi_cola/ })).toBeTruthy();
   });
 
   it('shows an error toast when creating a list fails', async () => {

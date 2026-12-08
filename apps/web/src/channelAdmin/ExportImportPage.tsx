@@ -9,7 +9,6 @@ import { channelPath, useChannelWrite } from '../content/resources';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { cn } from '../ui/cn';
-import { ConfirmButton } from '../ui/ConfirmButton';
 import { Checkbox, controlClass, Field, FormActions, Hint } from '../ui/form';
 import { PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, Success } from '../ui/messages';
@@ -59,15 +58,17 @@ const ExportCard = () => {
 
 const SummaryTable = ({ summary }: { summary: ImportSummary }) => {
   const { t } = useTranslation();
+  const hasReplaced = Object.values(summary).some(({ replaced }) => (replaced ?? 0) > 0);
   return (
   <div className="data-table-wrap">
     <table className="data-table" aria-label={t('data.summary.label')}>
-      <thead><tr><th>{t('data.summary.part')}</th><th>{t('data.summary.added')}</th><th>{t('data.summary.skipped')}</th></tr></thead>
+      <thead><tr><th>{t('data.summary.part')}</th><th>{t('data.summary.added')}</th>{hasReplaced && <th>{t('data.summary.replaced')}</th>}<th>{t('data.summary.skipped')}</th></tr></thead>
       <tbody>
         {Object.entries(summary).map(([part, { added, skipped }]) => (
           <tr key={part}>
             <td data-label={t('data.summary.part')} className="font-medium">{part[0]!.toUpperCase() + part.slice(1)}</td>
             <td data-label={t('data.summary.added')} className="text-ok tabular-nums">{added}</td>
+            {hasReplaced && <td data-label={t('data.summary.replaced')} className="text-ok tabular-nums">{summary[part as keyof ImportSummary].replaced ?? 0}</td>}
             <td data-label={t('data.summary.skipped')} className="text-fg-muted tabular-nums">{skipped}</td>
           </tr>
         ))}
@@ -77,14 +78,14 @@ const SummaryTable = ({ summary }: { summary: ImportSummary }) => {
   );
 };
 
-/** Loads an export file into the channel: it adds what is missing, or with force replaces everything. */
+/** Imports data without deleting sections that are absent from the file. */
 const ImportCard = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const id = useId();
   const importFile = useChannelWrite(channel.id, 'import', importSummarySchema);
   const [file, setFile] = useState<File>();
-  const [force, setForce] = useState(false);
+  const [replaceCommands, setReplaceCommands] = useState(false);
   const [fileError, setFileError] = useState<string>();
 
   const run = async () => {
@@ -101,12 +102,15 @@ const ImportCard = () => {
       return;
     }
     setFileError(undefined);
-    importFile.mutate({ path: channelPath(channel.id, 'import'), method: 'POST', body: { data, force } });
+    importFile.mutate({
+      path: channelPath(channel.id, 'import'),
+      method: 'POST',
+      body: { data, replaceCommands },
+    });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    // Replacing everything only runs from its confirmation.
-    if (!force) void run();
+    void run();
   };
 
   return (
@@ -123,17 +127,15 @@ const ImportCard = () => {
             )}
             type="file"
             accept=".json,application/json"
-            onChange={(event) => { setFile(event.target.files?.[0]); setFileError(undefined); importFile.reset(); }}
+            onChange={(event) => { setFile(event.target.files?.[0]); setReplaceCommands(false); setFileError(undefined); importFile.reset(); }}
           />
         </Field>
         <div className="flex flex-col gap-1">
-          <Checkbox checked={force} onChange={(event) => setForce(event.target.checked)} aria-describedby={`${id}-force`}>
-            {t('data.import.replace')}
+          <Checkbox checked={replaceCommands} onChange={(event) => setReplaceCommands(event.target.checked)} aria-describedby={`${id}-replace-commands`}>
+            {t('data.import.replaceCommands')}
           </Checkbox>
-          <Hint id={`${id}-force`} className={force ? 'text-warn' : undefined}>
-            {force
-              ? t('data.import.replaceHint')
-              : t('data.import.addHint')}
+          <Hint id={`${id}-replace-commands`}>
+            {replaceCommands ? t('data.import.replaceCommandsHint') : t('data.import.addHint')}
           </Hint>
         </div>
         {fileError && <Alert>{fileError}</Alert>}
@@ -145,23 +147,10 @@ const ImportCard = () => {
           </>
         )}
         <FormActions>
-          {force ? (
-            <ConfirmButton
-              size="md"
-              icon={false}
-              label={t('data.import.replaceLabel')}
-              question={t('data.import.replaceQuestion')}
-              pending={importFile.isPending}
-              onConfirm={() => void run()}
-            >
-              {t('data.import.replaceButton')}
-            </ConfirmButton>
-          ) : (
-            <Button type="submit" variant="primary" disabled={importFile.isPending}>
-              <Upload aria-hidden />
-              {t('data.import.button')}
-            </Button>
-          )}
+          <Button type="submit" variant="primary" disabled={importFile.isPending}>
+            <Upload aria-hidden />
+            {t('data.import.button')}
+          </Button>
         </FormActions>
       </form>
     </Card>

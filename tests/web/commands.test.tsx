@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
@@ -61,7 +61,36 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
 
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('commands', () => {
+  it('exports one command with its defaults as a partial import file', async () => {
+    mockSession();
+    mockCommands();
+    const exportedCommand = {
+      aliases: ['!hola', '!hi'],
+      description: 'Saluda',
+      definition: { response: 'Hola {user}' },
+      defaults: [{ targetField: '$result', lookupValues: ['ana'], values: { $result: 'Hola Ana' } }],
+    };
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => HttpResponse.json({
+      commands: [exportedCommand, { aliases: ['!rango'] }], events: [{ eventKey: 'follow' }], timers: [{ name: 'timer' }], lists: [{ name: 'queue' }],
+    })));
+    const clicked: HTMLAnchorElement[] = [];
+    const blobs: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:command'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Export !hola' }));
+
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(clicked[0]!.download).toBe('runge-bot-hola.json');
+    expect(JSON.parse(await blobs[0]!.text())).toEqual({ commands: [exportedCommand], events: [], timers: [], lists: [] });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:command');
+  });
+
   it('lists the commands, subcommands included, and filters them', async () => {
     mockSession();
     mockCommands();

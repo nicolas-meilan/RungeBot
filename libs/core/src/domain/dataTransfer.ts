@@ -54,4 +54,6 @@ export type ExportedData = {
   lists: ExportedList[];
 };
 
-export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }>;
+export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }> & {
+  commands: { added: number; skipped: number; replaced?: number };
+};

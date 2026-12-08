@@ -13,8 +13,8 @@ export interface ChannelService {
   exportData: (channelId: number) => Promise<ExportedData>;
   /** Validates a whole export file without writing anything. */
   parseExportedData: (raw: unknown) => ExportedData;
-  /** Without force, adds only what is missing; with force, replaces the channel data with the file. */
-  importData: (channelId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
+  /** Imports data, optionally replacing matching commands while preserving all other channel data. */
+  importData: (channelId: number, data: ExportedData, force: boolean, replaceCommands?: boolean) => Promise<ImportSummary>;
 }
 
 export const createChannelService = ({ users, channels, permissions, dataTransfer }: {
@@ -28,5 +28,5 @@ export const createChannelService = ({ users, channels, permissions, dataTransfe
   regenerateOverlayToken: (channelId) => channels.regenerateOverlayToken(channelId),
   exportData: (channelId) => dataTransfer.exportUserData(channelId),
   parseExportedData: (raw) => parseExportedData(raw, permissions),
-  importData: (channelId, data, force) => dataTransfer.importUserData(channelId, data, force),
+  importData: (channelId, data, force, replaceCommands) => dataTransfer.importUserData(channelId, data, force, replaceCommands),
 });

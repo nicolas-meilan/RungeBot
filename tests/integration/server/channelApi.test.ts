@@ -302,8 +302,15 @@ describe('channel API', () => {
 
   it('exports the channel and imports a file, reloading what the bot keeps in memory', async () => {
     await as('streamer', channel('/commands'), { method: 'POST', body: COMMAND });
+    await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['extra'], definition: { response: 'Keep me' } } });
     const exported = await as('streamer', channel('/export'));
-    expect(exported.body).toMatchObject({ commands: [{ aliases: ['!hola', '!hi'] }] });
+    expect(exported.body).toMatchObject({ commands: expect.arrayContaining([expect.objectContaining({ aliases: ['!hola', '!hi'] })]) });
+
+    const commandFile = { commands: [{ ...exported.body.commands[0], definition: { response: 'Updated greeting' } }], events: [], timers: [], lists: [] };
+    await expect(as('streamer', channel('/import'), { method: 'POST', body: { data: commandFile, force: true, replaceCommands: true } }))
+      .resolves.toMatchObject({ status: 200, body: { commands: { replaced: 1 } } });
+    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'hola')?.definition.response).toBe('Updated greeting');
+    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'extra')?.definition.response).toBe('Keep me');
 
     const data = { ...exported.body, commands: [{ ...exported.body.commands[0], aliases: ['nuevo'] }], settings: { aiTrigger: '@ia' } };
     await expect(as('streamer', channel('/import'), { method: 'POST', body: { data, force: true } }))

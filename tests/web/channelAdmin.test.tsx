@@ -264,22 +264,54 @@ describe('export and import', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     const summary = await screen.findByRole('table', { name: 'Import summary' });
     expect(within(summary).getByRole('row', { name: 'Commands 1 2' })).toBeTruthy();
-    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, force: false } }]);
+    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, replaceCommands: false } }]);
   });
 
-  it('replaces everything only after confirming', async () => {
+  it('replaces a matching command from a single-command file when requested', async () => {
     mockSession();
-    const received = mockImport();
+    const commandFile = { commands: [{ aliases: ['!hola'], definition: { response: 'Hola de nuevo' } }], events: [], timers: [], lists: [] };
+    const received = mockImport(() => HttpResponse.json({
+      settings: { added: 0, skipped: 0 },
+      commands: { added: 0, skipped: 0, replaced: 1 },
+      events: { added: 0, skipped: 0 },
+      timers: { added: 0, skipped: 0 },
+      lists: { added: 0, skipped: 0 },
+    }));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
+    const input = await screen.findByLabelText('Export file');
+    await userEvent.upload(input, jsonFile(JSON.stringify(commandFile), 'runge-bot-hola.json'));
+
+    const replaceCommands = screen.getByRole('checkbox', { name: 'Replace existing commands' }) as HTMLInputElement;
+    await waitFor(() => expect(replaceCommands.disabled).toBe(false));
+    expect(screen.getByText('Adds only what the channel does not have yet. Existing commands are kept.')).toBeTruthy();
+    await userEvent.click(replaceCommands);
+    expect(screen.getByText('Replaces commands with matching aliases. Other commands and channel data are kept.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    expect(await screen.findByRole('table', { name: 'Import summary' })).toBeTruthy();
+    expect(screen.getByRole('row', { name: 'Commands 0 1 0' })).toBeTruthy();
+    expect(received).toEqual([{
+      method: 'POST', path: '/import', body: { data: commandFile, replaceCommands: true },
+    }]);
+  });
+
+  it('replaces matching commands from a full export without a channel-wide confirmation', async () => {
+    mockSession();
+    const received = mockImport(() => HttpResponse.json({
+      settings: { added: 0, skipped: 1 },
+      commands: { added: 0, skipped: 2, replaced: 1 },
+      events: { added: 0, skipped: 0 },
+      timers: { added: 0, skipped: 0 },
+      lists: { added: 0, skipped: 0 },
+    }));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
     await userEvent.upload(await screen.findByLabelText('Export file'), jsonFile(JSON.stringify(EXPORTED)));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Replace everything' }));
-    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Replace existing commands' }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Import and replace everything' }));
-    expect(received).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByRole('table', { name: 'Import summary' })).toBeTruthy();
-    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, force: true } }]);
+    expect(screen.getByRole('row', { name: 'Commands 0 1 2' })).toBeTruthy();
+    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, replaceCommands: true } }]);
   });
 
   it('rejects a file that is not JSON and shows the server\'s error', async () => {

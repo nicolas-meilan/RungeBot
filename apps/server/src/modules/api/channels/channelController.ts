@@ -49,7 +49,12 @@ export class ChannelController {
   @HttpCode(200)
   async import(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(importSchema)) body: Import): Promise<ImportSummary> {
     const data = await runUseCase(() => this.services.channels.parseExportedData(body.data), { validation: true });
-    const summary = await runUseCase(() => this.services.channels.importData(channel.databaseId, data, body.force ?? false));
+    const summary = await runUseCase(() => this.services.channels.importData(
+      channel.databaseId,
+      data,
+      body.force ?? false,
+      body.replaceCommands ?? false,
+    ));
     // The import writes past the caches of the commands and the settings: load them again for the bot.
     await this.repos.chatCommands.refreshChatCommandCache();
     await this.repos.channelSettings.refreshChannelSettings();

@@ -151,7 +151,13 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     }
   };
 
-  const importCommands = async (trx: Kysely<Tables>, userId: number, commands: ExportedCommand[], summary: ImportSummary) => {
+  const importCommands = async (
+    trx: Kysely<Tables>,
+    userId: number,
+    commands: ExportedCommand[],
+    summary: ImportSummary,
+    replaceExisting: boolean,
+  ) => {
     for (const command of commands) {
       const existing = await trx.selectFrom('chat_command_alias')
         .select('chat_command_value_id')
@@ -160,6 +166,29 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         .where('alias', 'in', command.aliases)
         .execute();
       if (existing.length > 0) {
+        if (replaceExisting) {
+          if (existing.length !== 1) {
+            throw new Error(`Cannot replace command ${command.aliases.map((alias) => `!${alias}`).join(', ')} because its aliases belong to different commands.`);
+          }
+          const valueId = existing[0].chat_command_value_id;
+          await trx.updateTable('chat_command_value')
+            .set({
+              value: JSON.stringify(command.definition),
+              description: command.description,
+              required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
+              is_subcommand: Number(command.isSubcommand === true),
+            })
+            .where('id', '=', valueId)
+            .execute();
+          await trx.deleteFrom('chat_command_alias').where('chat_command_value_id', '=', valueId).execute();
+          for (const alias of command.aliases) {
+            await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: valueId }).execute();
+          }
+          await trx.deleteFrom('chat_command_default_value').where('chat_command_value_id', '=', valueId).execute();
+          await insertDefaults(trx, valueId, command.defaults);
+          summary.commands.replaced = (summary.commands.replaced ?? 0) + 1;
+          continue;
+        }
         // The command already exists: only the default values it is missing are added.
         if (existing.length === 1) await insertDefaults(trx, existing[0].chat_command_value_id, command.defaults);
         summary.commands.skipped += 1;
@@ -221,14 +250,15 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   };
 
   /**
-   * Imports parsed data for one user in a single transaction. Without force, existing settings, commands,
-   * events, timers, lists, and list items are kept and only missing ones are added. With force,
-   * the user's current data is deleted first, so the database ends up equal to the file.
+   * Imports parsed data for one user in a single transaction. By default, existing data is kept and
+   * only missing data is added. `replaceCommands` updates commands with matching aliases while
+   * keeping every other item. `force` replaces all data only when `replaceCommands` is false.
    */
   const importUserData = async (
     userId: number,
     data: ExportedData,
     force: boolean,
+    replaceCommands = false,
   ): Promise<ImportSummary> => {
     const summary: ImportSummary = {
       settings: { added: 0, skipped: 0 },
@@ -238,7 +268,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       lists: { added: 0, skipped: 0 },
     };
     await db.transaction(async (trx) => {
-      if (force) await deleteUserData(trx, userId);
+      if (force && !replaceCommands) await deleteUserData(trx, userId);
       if (data.settings && Object.keys(data.settings).length > 0) {
         // Each setting is written only where the channel still uses the default.
         await trx.insertInto('chat_channel_settings')
@@ -257,7 +287,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         }
         summary.settings[changed ? 'added' : 'skipped'] += 1;
       }
-      await importCommands(trx, userId, data.commands, summary);
+      await importCommands(trx, userId, data.commands, summary, replaceCommands);
       for (const event of data.events) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
           .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })

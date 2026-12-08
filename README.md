@@ -772,6 +772,8 @@ yarn import:force <username> <file.json>     # replace everything
 
 Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup.
 
+In the panel's **Commands** page, use the download button on a command to export just that command, including its defaults. Share the JSON file with someone else. During import, **Replace existing commands** updates commands with matching aliases; when it is off, existing commands stay as they are. Data missing from the JSON is always kept in the panel import.
+
 File format (every section and field marked optional can be left out):
 
 ```json
@@ -840,7 +842,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
 - **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS.
-- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.json`, the same one `yarn export` writes. **Import** loads one: by default it adds only what the channel does not have (`yarn import`); with **Replace everything**, after confirming, it replaces the channel's data with the file (`yarn import:force`). It then shows what it added and skipped of each part.
+- **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.json`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the JSON and reports added, replaced, and skipped items.
 
 Moderators do not see variables, settings, the overlay, or export/import.
 
@@ -880,7 +882,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
-| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force? }` and answers, per part, `{ added, skipped }`. JSON bodies may be up to 5 MB. |
+| `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 

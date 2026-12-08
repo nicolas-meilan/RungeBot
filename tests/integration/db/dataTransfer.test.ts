@@ -192,6 +192,7 @@ describe('import and export', () => {
 
     const second = sampleData();
     second.settings.allowModAdminCommands = false;
+    second.commands[0].definition.response = 'This change is not applied without replaceCommands.';
     second.commands[0].defaults.push({ targetField: '$result', lookupValues: ['nuevo'], values: { $result: 'Hierro' } });
     second.lists[0].items.push({ key: 'c', value: 'Caro' });
     const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(second), false);
@@ -205,9 +206,42 @@ describe('import and export', () => {
     });
     const exported = await transfer.exportUserData(userId);
     expect(exported.settings).toEqual({ allowModAdminCommands: true });
+    expect(exported.commands[0].definition.response).toBe('Rango de {player}: {region}');
     expect(exported.timers[0].action).toBe('edited locally');
     expect(exported.commands[0].defaults?.map(({ lookupValues }) => lookupValues)).toEqual([['runge'], ['nuevo']]);
     expect(exported.lists[0].items.map(({ key }) => key)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('replaces only matching commands and preserves all channel data omitted from a command export', async () => {
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    const commandFile = getBootedServices().channels.parseExportedData({
+      commands: [{
+        aliases: ['rango', 'rank'],
+        description: 'New range command',
+        requiredRole: 'VIP',
+        definition: { response: 'New: {player}' },
+        defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Legend' } }],
+      }],
+      events: [], timers: [], lists: [],
+    });
+
+    const summary = await transfer.importUserData(userId, commandFile, true, true);
+
+    expect(summary.commands).toEqual({ added: 0, skipped: 0, replaced: 1 });
+    const exported = await transfer.exportUserData(userId);
+    expect(exported.commands).toHaveLength(2);
+    expect(exported.commands[0]).toEqual({
+      aliases: ['!rango', '!rank'],
+      description: 'New range command',
+      requiredRole: UserRole.VIP,
+      definition: { response: 'New: {player}' },
+      defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Legend' } }],
+    });
+    expect(exported.commands[1].aliases).toEqual(['!dos']);
+    expect(exported.settings).toEqual({ allowModAdminCommands: true });
+    expect(exported.events).toHaveLength(1);
+    expect(exported.timers).toHaveLength(1);
+    expect(exported.lists).toHaveLength(1);
   });
 
   it('with force, replaces the account data with the file', async () => {

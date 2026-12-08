@@ -19,23 +19,29 @@ import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
-export const AvailabilityButton = ({ channelId, list }: { channelId: string; list: List }) => {
+export const AvailabilityButton = ({ channelId, list, onFailure }: { channelId: string; list: List; onFailure?: (error: unknown) => void }) => {
   const { t } = useTranslation();
   const write = useChannelWrite(channelId, 'lists');
   return (
     <>
       <button
         type="button"
-        className="cursor-pointer rounded-full border-0 bg-transparent p-0 transition-opacity hover:opacity-80 disabled:opacity-50"
+        className="cursor-pointer rounded-full border-0 bg-transparent p-0 transition-opacity hover:opacity-80 disabled:opacity-50 justify-center flex items-center"
         aria-pressed={list.isAvailable}
         aria-label={t('lists.openLabel', { name: list.name })}
         title={list.isAvailable ? t('lists.closeTitle') : t('lists.openTitle')}
         disabled={write.isPending}
-        onClick={() => write.mutate({ path: channelPath(channelId, 'lists', list.name, 'availability'), method: 'PUT', body: { available: !list.isAvailable } })}
+        onClick={() => {
+          onFailure?.(undefined);
+          write.mutate(
+            { path: channelPath(channelId, 'lists', list.name, 'availability'), method: 'PUT', body: { available: !list.isAvailable } },
+            { onError: (error) => onFailure?.(error) },
+          );
+        }}
       >
         <StatusPill on={list.isAvailable}>{list.isAvailable ? t('lists.open') : t('lists.closed')}</StatusPill>
       </button>
-      <ErrorMessage error={write.error} />
+      {!onFailure && <ErrorMessage error={write.error} />}
     </>
   );
 };

@@ -185,7 +185,7 @@ export interface PanelSessionRepository {
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
 export interface DataTransfer {
   exportUserData: (channelId: number) => Promise<ExportedData>;
-  importUserData: (channelId: number, data: ExportedData, force: boolean) => Promise<ImportSummary>;
+  importUserData: (channelId: number, data: ExportedData, force: boolean, replaceCommands?: boolean) => Promise<ImportSummary>;
 }
 
 /**

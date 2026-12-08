@@ -221,6 +221,7 @@ export const ListPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const navigate = useNavigate();
+  const [availabilityError, setAvailabilityError] = useState<unknown>();
   const { name } = useParams({ from: '/channels/$channelId/lists/$name' });
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
   const remove = useChannelWrite(channel.id, 'lists');
@@ -234,11 +235,15 @@ export const ListPage = () => {
             {t('list.back')}
           </Link>
         )}
-        title={name}
+        title={list ? (
+          <span className="inline-flex flex-wrap items-center gap-3">
+            <span>{name}</span>
+            <AvailabilityButton channelId={channel.id} list={list} onFailure={setAvailabilityError} />
+          </span>
+        ) : name}
         actions={list && (
           <>
             <GuideLink page="lists" />
-            <AvailabilityButton channelId={channel.id} list={list} />
             <ConfirmButton
               size="md"
               label={t('lists.deleteLabel', { name: list.name })}
@@ -255,7 +260,7 @@ export const ListPage = () => {
         )}
       />
       {lists.isPending && <TableSkeleton />}
-      <ErrorMessage error={lists.error ?? remove.error} />
+      <ErrorMessage error={lists.error ?? remove.error ?? availabilityError} />
       {lists.data && !list && !remove.isPending && <Alert>{t('list.notFound', { name })}</Alert>}
       {list && (
         <Stack>
