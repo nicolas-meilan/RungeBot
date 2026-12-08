@@ -2,7 +2,7 @@
   "name": "@runge-bot/web",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

@@ -3,7 +3,7 @@ import { BookOpen, ChevronDown, LogIn, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelect } from '../i18n/LanguageSelect';
-import { getLoginUrl, useSession } from '../session/session';
+import { useSession } from '../session/session';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
@@ -108,7 +108,7 @@ const PanelButton = () => {
   }
   return (
     <Button asChild size="sm" variant="primary">
-      <a href={getLoginUrl('/')}><LogIn aria-hidden />{t('docs.logIn')}</a>
+      <Link to="/"><LogIn aria-hidden />{t('docs.logIn')}</Link>
     </Button>
   );
 };

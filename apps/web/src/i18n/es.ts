@@ -78,6 +78,9 @@ export const es: Translation = {
     moderator: 'moderador',
     addChannel: 'Agregá tu canal',
     logOut: 'Cerrar sesión',
+    logoutConfirmationTitle: '¿Cerrar sesión?',
+    logoutConfirmationText: 'Vas a salir de RungeBot en este navegador.',
+    confirmLogOut: 'Cerrar sesión',
     connection: {
       connecting: 'Conectando las novedades en vivo…',
       open: 'Novedades en vivo activas',

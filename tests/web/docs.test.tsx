@@ -13,7 +13,10 @@ describe('documentation', () => {
     const { history } = renderApp('/docs');
     expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
     expect(history.location.pathname).toBe('/docs/start');
-    expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toContain('/auth/twitch/panel');
+    expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/');
+    await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
+    expect(await screen.findByRole('link', { name: 'Log in with Twitch' })).toBeTruthy();
+    expect(history.location.pathname).toBe('/');
   });
 
   it('moves between pages and recipes from its index', async () => {

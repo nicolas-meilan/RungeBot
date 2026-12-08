@@ -5,14 +5,14 @@ import { Button } from '../ui/Button';
 import { Field, Input } from '../ui/form';
 import { LOGO_URL } from '../ui/logo';
 import { ErrorMessage } from '../ui/messages';
-import { useLogout, useSetUsername } from './session';
+import { useSetUsername } from './session';
+import { LogoutButton } from './LogoutButton';
 
 /** New accounts get a generic name: they choose theirs before anything else. */
 export const UsernamePage = () => {
   const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const save = useSetUsername();
-  const logout = useLogout();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -46,7 +46,7 @@ export const UsernamePage = () => {
           <ErrorMessage error={save.error} />
           <div className="flex flex-col gap-2.5">
             <Button type="submit" variant="primary" size="lg" disabled={save.isPending}>{t('username.continue')}</Button>
-            <Button variant="ghost" onClick={() => logout.mutate()} disabled={logout.isPending}>{t('shell.logOut')}</Button>
+            <LogoutButton />
           </div>
         </form>
       </AuthCard>

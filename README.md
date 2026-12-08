@@ -55,6 +55,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 19. [Security notes](#security-notes)
 20. [Database](#database)
 21. [Project structure](#project-structure)
+22. [License](#license)
 
 ---
 
@@ -1076,3 +1077,11 @@ tests/
 database.db                     Local SQLite database (generated; inside DATA_DIR when set)
 libs/*/dist/, apps/*/dist/      Compiled JavaScript (generated)
 ```
+
+## License
+
+RungeBot is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, modify, and share it for noncommercial purposes as allowed by that license. It is not an open-source license because it does not permit commercial use.
+
+For this project, commercial use includes incorporating any part of RungeBot into, bundling or distributing it with, or using it to provide or support a product or service offered commercially. This applies even when RungeBot itself is free, the larger product adds substantial functionality, or the service is hosted. Commercial use requires a separate written license from the copyright holder.
+
+The license text governs. This project-specific statement clarifies the intended application of its noncommercial restriction; it does not grant additional permissions. Third-party components remain subject to their own licenses.

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "repository": "https://github.com/nicolas-meilan/RungeBot.git",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "node": ">=26"
   },

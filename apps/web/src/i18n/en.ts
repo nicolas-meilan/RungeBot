@@ -76,6 +76,9 @@ export const en = {
     moderator: 'moderator',
     addChannel: 'Add your channel',
     logOut: 'Log out',
+    logoutConfirmationTitle: 'Log out?',
+    logoutConfirmationText: 'You will leave RungeBot on this browser.',
+    confirmLogOut: 'Log out',
     connection: {
       connecting: 'Connecting to live updates…',
       open: 'Live updates on',

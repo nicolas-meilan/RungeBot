@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -66,8 +66,28 @@ describe('session', () => {
     }));
     renderApp();
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Log out?' });
+    expect(loggedOut).toBe(false);
+    await userEvent.click(within(confirmation).getByRole('button', { name: 'Log out' }));
     expect(await screen.findByRole('link', { name: 'Log in with Twitch' })).toBeTruthy();
     expect(loggedOut).toBe(true);
+  });
+
+  it('keeps the session when logout is cancelled', async () => {
+    mockSession();
+    mockStatus();
+    let loggedOut = false;
+    network.use(http.post('/api/session/logout', () => {
+      loggedOut = true;
+      return new HttpResponse(null, { status: 204 });
+    }));
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Log out?' });
+    await userEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(loggedOut).toBe(false);
+    expect(screen.getByRole('navigation', { name: 'Panel' })).toBeTruthy();
   });
 
   it('goes back to the login when a request finds the session ended', async () => {

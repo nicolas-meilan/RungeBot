@@ -2,7 +2,7 @@
   "name": "@runge-bot/config",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "exports": {
     "./*": {
       "types": "./dist/*.d.ts",

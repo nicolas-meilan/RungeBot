@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, LogOut, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
-import { useLogout } from '../session/session';
+import { LogoutButton } from '../session/LogoutButton';
 import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
@@ -78,7 +78,6 @@ const ConnectionStatus = ({ connection }: { connection: Connection }) => {
 export const Shell = ({ session, channel, children }: { session: Session; channel?: PanelChannel; children: ReactNode }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const logout = useLogout();
   const { connection } = usePanelEvents();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
@@ -193,16 +192,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
               <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('shell.logOut')}
-              title={t('shell.logOut')}
-              onClick={() => logout.mutate()}
-              disabled={logout.isPending}
-            >
-              <LogOut aria-hidden />
-            </Button>
+            <LogoutButton iconOnly />
           </div>
         </div>
       </nav>
