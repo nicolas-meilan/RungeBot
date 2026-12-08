@@ -366,6 +366,18 @@ export const FUNCTIONS: ReferenceEntry[] = [
     anchor: 'username',
   },
   {
+    name: 'compareDate',
+    insert: '{compareDate=(,)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Calcula la diferencia entre dos fechas. Acepta fechas ISO 8601 o timestamps Unix en segundos o milisegundos; también admite un `!` final opcional.',
+      en: 'Calculates the difference between two dates. Accepts ISO 8601 dates or Unix timestamps in seconds or milliseconds; it also accepts an optional trailing `!`.',
+    },
+    example: '{compareDate=({DATA.start_date}, {DATA.end_date})}',
+    page: 'functions',
+    anchor: 'compareDate',
+  },
+  {
     name: 'separator',
     insert: '{separator=(, ", ")}',
     contexts: EVERYWHERE,

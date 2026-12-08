@@ -13,7 +13,7 @@ import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VA
 const LANGUAGES: DocsLanguage[] = ['es', 'en'];
 
 /** The template functions the engine knows (chatCommandExecutor's function pattern). */
-const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'command', 'withevent', 'silent', 'delay'];
+const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate', 'command', 'withevent', 'silent', 'delay'];
 
 const headings = (language: DocsLanguage, page: DocsPageId) => DOCS_PAGES[language][page].blocks
   .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');

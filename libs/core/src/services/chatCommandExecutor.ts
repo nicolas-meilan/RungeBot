@@ -312,7 +312,7 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
     && (
       /^\{[a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)*\}$/i.test(value)
       || findChatCommandVariableReferences(value).length === 1
-      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist|username)\s*=/i.test(value)
+      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist|username|compareDate)\s*=/i.test(value)
     )
   ) return value;
   if (value.startsWith('{')) return parseDirectiveObject(value, field);
@@ -964,7 +964,7 @@ const evaluateCommandExpression = async (
   if (!expression) return '';
 
   const functionPrefixMatch = expression.match(
-    /^(math|random|if|join|separator|split|truncate|sortlist|username|command|withevent|silent|delay)\s*=\s*\(/i,
+    /^(math|random|if|join|separator|split|truncate|sortlist|username|compareDate|command|withevent|silent|delay)\s*=\s*\(/i,
   );
   if (
     functionPrefixMatch
@@ -1079,6 +1079,54 @@ const evaluateCommandExpression = async (
     if (normalizedFunctionName === 'username') {
       const value = await renderTemplateInternal(body.trim(), context, state, depth + 1, resolveTemplateCommand);
       return normalizeTwitchUsername(value) || '';
+    }
+    if (normalizedFunctionName === 'comparedate') {
+      const parameters = splitTopLevelValues(body);
+      if (parameters.length !== 2) throw new Error('compareDate requires two dates separated by a comma.');
+      const parseDate = async (parameter: string): Promise<Date | undefined> => {
+        const value = (await renderTemplateInternal(parameter, context, state, depth + 1, resolveTemplateCommand)).trim().replace(/!$/, '');
+        const numeric = /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+        const timestamp = numeric === undefined
+          ? Date.parse(value)
+          : numeric < 1_000_000_000_000 ? numeric * 1_000 : numeric;
+        const date = new Date(timestamp);
+        return Number.isFinite(date.getTime()) ? date : undefined;
+      };
+      const first = await parseDate(parameters[0]);
+      const second = await parseDate(parameters[1]);
+      if (!first || !second) return '';
+      const start = first.getTime() <= second.getTime() ? first : second;
+      const end = first.getTime() <= second.getTime() ? second : first;
+      let cursor = new Date(start);
+      const addMonths = (date: Date, count: number): Date => {
+        const result = new Date(date);
+        const day = result.getUTCDate();
+        result.setUTCDate(1);
+        result.setUTCMonth(result.getUTCMonth() + count);
+        const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
+        result.setUTCDate(Math.min(day, lastDay));
+        return result;
+      };
+      const addYears = (date: Date, count: number): Date => addMonths(date, count * 12);
+      let years = end.getUTCFullYear() - cursor.getUTCFullYear();
+      while (years > 0 && addYears(cursor, years).getTime() > end.getTime()) years -= 1;
+      cursor = addYears(cursor, years);
+      let months = (end.getUTCFullYear() - cursor.getUTCFullYear()) * 12 + end.getUTCMonth() - cursor.getUTCMonth();
+      while (months > 0 && addMonths(cursor, months).getTime() > end.getTime()) months -= 1;
+      cursor = addMonths(cursor, months);
+      let remainder = end.getTime() - cursor.getTime();
+      const days = Math.floor(remainder / 86_400_000); remainder %= 86_400_000;
+      const hours = Math.floor(remainder / 3_600_000); remainder %= 3_600_000;
+      const minutes = Math.floor(remainder / 60_000); remainder %= 60_000;
+      const seconds = Math.floor(remainder / 1_000);
+      const units: [number, string, string][] = [
+        [years, 'año', 'años'], [months, 'mes', 'meses'], [days, 'día', 'días'],
+        [hours, 'hora', 'horas'], [minutes, 'minuto', 'minutos'], [seconds, 'segundo', 'segundos'],
+      ];
+      const parts = units.filter(([amount]) => amount > 0).map(([amount, singular, plural]) => `${amount} ${amount === 1 ? singular : plural}`);
+      if (!parts.length) return 'menos de un segundo';
+      const duration = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+      return duration;
     }
     if (normalizedFunctionName === 'truncate') {
       const parameters = splitTopLevelCommandSections(body);

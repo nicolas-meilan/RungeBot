@@ -478,6 +478,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
+| `compareDate=(date1, date2)` | Shows the time between two dates in Spanish, regardless of which comes first. Accepts ISO 8601, Unix seconds or milliseconds, and an optional trailing `!`. Invalid dates render empty. | `{compareDate=({DATA.start_date}, {DATA.end_date})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
 | `split=(text, "sep")` | Splits text into an array, trimming each item and dropping the empty ones. Empty text gives no value, so a request body leaves the field out. | `{split=({VALUE}, ",")}` |
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |

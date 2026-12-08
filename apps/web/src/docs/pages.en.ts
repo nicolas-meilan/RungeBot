@@ -287,6 +287,10 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         steps: [{ kind: 'command', aliases: ['profile'], response: '👤 twitch.tv/{username=({user})}' }],
         conversation: [{ kind: 'chat', user: 'viewer', message: '!profile @Beto', replies: ['👤 twitch.tv/beto'] }],
       },
+      { type: 'heading', level: 3, id: 'compareDate', text: 'compareDate: difference between dates' },
+      { type: 'code', code: '{compareDate=(date1, date2)}' },
+      { type: 'paragraph', text: 'Calculates the time between two dates, regardless of which comes first. Accepts ISO 8601 dates, Unix timestamps in seconds or milliseconds, and an optional trailing `!`. Returns years, months, days, hours, minutes, and seconds in Spanish; invalid dates render empty.' },
+      { type: 'example', steps: [{ kind: 'command', aliases: ['age'], response: 'The account existed for {compareDate=(2025-06-03T00:18:34Z!, 2026-08-06T14:18:34Z)}' }], conversation: [{ kind: 'chat', user: 'viewer', message: '!age', replies: ['The account existed for 1 año, 2 meses, 3 días y 14 horas'] }] },
       { type: 'heading', level: 3, id: 'separator', text: 'separator: join values' },
       { type: 'paragraph', text: 'Joins a list of values (such as `{LIST.team.value}`) with the text you give it. Also written `join`.' },
       {
