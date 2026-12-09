@@ -579,6 +579,14 @@ export const OVERLAY_VARIABLES: OverlayVariable[] = [
   overlayVariable('EVENT.sourceType', ['event'], { es: '`eventsub` (eventos de Twitch) o `powerup` (recompensas).', en: '`eventsub` (Twitch events) or `powerup` (rewards).' }),
   overlayVariable('EVENT.username', ['event'], { es: 'El usuario que generó el evento.', en: 'The user who caused the event.' }),
   overlayVariable('EVENT.message', ['event'], { es: 'El mensaje del evento, si tiene.', en: 'The event\'s message, if it has one.' }),
+  overlayVariable('EVENT.<field>', ['event'], {
+    es: 'Otro campo del evento. Elegí la variable y escribí el nombre del campo.',
+    en: 'Another field of the event. Pick the variable and type the field name.',
+  }, { insert: '{EVENT.}' }),
+  overlayVariable('DATA.<field>', BOTH, {
+    es: 'Otro campo de los datos: los que Twitch manda y no están en la lista, o el JSON que recibió el comando. Elegí la variable y escribí la ruta, con puntos.',
+    en: 'Another field of the data: those Twitch sends that are not listed, or the JSON the command received. Pick the variable and type the path, with dots.',
+  }, { insert: '{DATA.}', example: '{DATA.reward.title}' }),
   overlayVariable('OVERLAY_HOST', BOTH, { es: 'El host del overlay, sin puerto (`localhost`): el `parent` que piden los clips embebidos de Twitch.', en: 'The overlay\'s host, without the port (`localhost`): the `parent` Twitch clip embeds ask for.' }, { example: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}' }),
 ];
 
@@ -591,13 +599,19 @@ const dataField = (field: string, description: Localized): OverlayVariable => ov
 export const overlayVariablesFor = (
   trigger: { sourceType: 'command' | 'builtin' } | { sourceType: 'eventsub' | 'powerup'; eventKey: string },
   commandArguments: string[] = [],
+  endpointFields: string[] = [],
 ): OverlayVariable[] => {
   if (trigger.sourceType === 'command' || trigger.sourceType === 'builtin') {
     const own = OVERLAY_VARIABLES.filter((entry) => entry.sources.includes('command'));
+    // The paths the command's templates already use come first, ready to insert.
+    const endpoint = endpointFields.map((path) => overlayVariable(`ENDPOINT_RESPONSE.${path}`, ['command'], {
+      es: 'Un campo de la respuesta de la request que ya usa este comando (o uno que llama).',
+      en: 'A field of the request\'s answer this command (or one it calls) already uses.',
+    }));
     const data = commandArguments.length
       ? commandArguments.map((name) => dataField(name, { es: `El argumento \`${name}\` del comando, con su valor por defecto si no se escribió.`, en: `The command's \`${name}\` argument, with its default value when it was not typed.` }))
       : [dataField('input', { es: 'El texto que recibió el comando (no tiene argumentos).', en: 'The text the command received (it has no arguments).' })];
-    return [...own, ...data];
+    return [...own, ...endpoint, ...data];
   }
   const own = OVERLAY_VARIABLES.filter((entry) => entry.sources.includes('event'));
   const eventKey = 'eventKey' in trigger && trigger.sourceType === 'eventsub' ? trigger.eventKey : 'onpowerup';

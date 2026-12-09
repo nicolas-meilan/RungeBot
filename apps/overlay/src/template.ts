@@ -79,6 +79,9 @@ const escapeHtml = (value: string): string => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+/** The text of one variable of rich text: empty when the run does not have it. */
+export const resolveVariable = (context: TemplateContext, name: string): string => variableText(valueAtPath(context, name));
+
 /** Plain text: unknown variables stay as they were written. */
 export const interpolateText = (template: string, context: TemplateContext): string => template.replace(
   PLACEHOLDER,

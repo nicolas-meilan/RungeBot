@@ -43,6 +43,12 @@ export default defineConfig(({ mode }) => {
               { name: 'radix', test: /node_modules[\\/]@radix-ui[\\/]/ },
               { name: 'i18n', test: /node_modules[\\/](i18next|i18next-browser-languagedetector|react-i18next)[\\/]/ },
               { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+              // The overlay's editors load on demand; each language gets its own file to stay under the size warning.
+              { name: 'codemirror-javascript', test: /node_modules[\\/](@codemirror[\\/]lang-javascript|@lezer[\\/]javascript)[\\/]/ },
+              { name: 'codemirror-html', test: /node_modules[\\/](@codemirror[\\/]lang-html|@lezer[\\/]html)[\\/]/ },
+              { name: 'codemirror-css', test: /node_modules[\\/](@codemirror[\\/]lang-css|@lezer[\\/]css)[\\/]/ },
+              { name: 'codemirror', test: /node_modules[\\/](codemirror|@codemirror|@lezer|crelt|style-mod|w3c-keyname)[\\/]/ },
+              { name: 'tiptap', test: /node_modules[\\/](@tiptap|prosemirror-[a-z-]+|orderedmap|rope-sequence|linkifyjs)[\\/]/ },
               { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
             ],
           },

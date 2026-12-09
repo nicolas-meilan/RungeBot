@@ -8,6 +8,7 @@ import {
 } from '@runge-bot/contracts/overlay';
 import { getBuiltinCommands } from '@runge-bot/core/configuration/builtinCommands';
 import { getChatCommandArgumentNames } from '@runge-bot/core/services/chatCommandExecutor';
+import { endpointResponsePaths } from '@runge-bot/core/useCases/overlay';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE, POWER_UP_CLAIM_EVENT_KEY } from '@runge-bot/core/configuration/chatEvents';
 import {
   MAX_OVERLAY_FILE_BYTES, OverlayAssetInUseError, OverlayError, type OverlayAsset, type OverlayElement, type OverlayTrigger,
@@ -103,6 +104,7 @@ export class OverlayPanelController {
         ...(command.description ? { description: command.description } : {}),
         isSubcommand: command.isSubcommand,
         arguments: getChatCommandArgumentNames(command.definition),
+        endpointFields: endpointResponsePaths(command, (alias) => this.repos.chatCommands.getChatCommand(channel.databaseId, alias)),
       });
     }
     for (const builtin of getBuiltinCommands()) {

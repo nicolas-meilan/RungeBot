@@ -3,8 +3,10 @@ import {
   OverlayError, type NewOverlayElement, type OverlayElementType, type OverlaySettings, type OverlayTrigger,
   type OverlayTriggerRef,
 } from '../domain/overlay';
+import type { ChatCommand } from '../domain/commands';
 import type { ChatCommandRepository, OverlayRepository } from '../domain/ports';
 import { isBuiltinChatCommandAlias } from './commands';
+import { normalizeRichText, normalizeTextStyle } from './overlayText';
 
 export const MIN_OVERLAY_WIDTH = 320;
 export const MAX_OVERLAY_WIDTH = 7680;
@@ -12,7 +14,6 @@ export const MIN_OVERLAY_HEIGHT = 240;
 export const MAX_OVERLAY_HEIGHT = 4320;
 export const MAX_OVERLAY_ELEMENTS = 400;
 export const MAX_OVERLAY_SECONDS = 3600;
-const MAX_TEXT_LENGTH = 2000;
 const MAX_CODE_LENGTH = 120_000;
 const MAX_EVENT_KEY_LENGTH = 120;
 
@@ -23,7 +24,7 @@ const CONFIG_KEYS: Record<OverlayElementType, readonly string[]> = {
   media: ['layout', 'volume'],
   html: ['layout', 'html', 'css', 'js'],
   iframe: ['layout', 'url'],
-  text: ['layout', 'text', 'visible', 'tts', 'ttsVolume', 'ttsVoice'],
+  text: ['layout', 'content', 'style', 'visible', 'tts', 'ttsVolume', 'ttsVoice'],
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -78,8 +79,9 @@ export const normalizeOverlayElementContent = (raw: unknown, hasFile: boolean): 
   if (!isIntegerBetween(delaySeconds, 0, MAX_OVERLAY_SECONDS)) {
     throw new OverlayError(`Element delay must be between 0 and ${MAX_OVERLAY_SECONDS} seconds.`);
   }
-  const config = raw.config ?? {};
-  if (!isRecord(config)) throw new OverlayError('Element configuration must be an object.');
+  const rawConfig = raw.config ?? {};
+  if (!isRecord(rawConfig)) throw new OverlayError('Element configuration must be an object.');
+  const config = { ...rawConfig };
   const unknownKey = Object.keys(config).find((key) => !CONFIG_KEYS[type].includes(key));
   if (unknownKey) throw new OverlayError(`${unknownKey} is not valid for ${type} elements.`);
   validateLayout(config.layout);
@@ -91,9 +93,8 @@ export const normalizeOverlayElementContent = (raw: unknown, hasFile: boolean): 
     throw new OverlayError('Volume must be an integer from 0 to 100.');
   }
   if (type === 'text') {
-    if (typeof config.text !== 'string' || !config.text.trim() || config.text.length > MAX_TEXT_LENGTH) {
-      throw new OverlayError(`Text elements require 1 to ${MAX_TEXT_LENGTH} characters.`);
-    }
+    config.content = normalizeRichText(config.content);
+    config.style = normalizeTextStyle(config.style);
     for (const key of ['visible', 'tts'] as const) {
       if (config[key] !== undefined && typeof config[key] !== 'boolean') throw new OverlayError(`Text ${key} must be true or false.`);
     }
@@ -206,3 +207,33 @@ export const createOverlayService = ({ overlay, chatCommands }: {
   },
   removeTrigger: (channelId, ref) => overlay.removeTrigger(channelId, normalizeOverlayTrigger(ref)),
 });
+
+const ENDPOINT_PATH = /\bENDPOINT_RESPONSE\.([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/g;
+const COMMAND_CALL = /\{command=\(\s*!?([a-z0-9]+)/gi;
+
+/**
+ * The {ENDPOINT_RESPONSE...} paths an overlay element of this command can use, as its templates use
+ * them: the overlay receives the answer of the command's own request or, when it has none, that of
+ * the commands it calls with {command=(...)} (as the dispatcher reports it), up to `depth` calls deep.
+ */
+export const endpointResponsePaths = (
+  command: Pick<ChatCommand, 'definition'>,
+  findCommand: (alias: string) => Pick<ChatCommand, 'definition'> | undefined,
+  depth = 3,
+): string[] => {
+  const paths = new Set<string>();
+  const visit = (current: Pick<ChatCommand, 'definition'>, left: number, seen: Set<Pick<ChatCommand, 'definition'>>) => {
+    const { response } = current.definition;
+    if (current.definition.request) {
+      for (const match of response.matchAll(ENDPOINT_PATH)) paths.add(match[1]!);
+      return;
+    }
+    if (left === 0) return;
+    for (const match of response.matchAll(COMMAND_CALL)) {
+      const called = findCommand(match[1]!.toLowerCase());
+      if (called && !seen.has(called)) visit(called, left - 1, new Set([...seen, called]));
+    }
+  };
+  visit(command, depth, new Set([command]));
+  return [...paths].sort();
+};

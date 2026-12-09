@@ -1,22 +1,31 @@
-import { Image, MonitorPlay, Trash2 } from 'lucide-react';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Image, MonitorPlay, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
+import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
 import { overlayVariablesFor } from '../../docs/reference';
-import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { pick, useDocsLanguage } from '../../docs/shared';
+import { TemplateHelp, useTemplateField, type TemplateTarget } from '../../docs/TemplateHelp';
 import { Button } from '../../ui/Button';
-import { Checkbox, Field, Input } from '../../ui/form';
+import { Checkbox, Field, Input, Label } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { cn } from '../../ui/cn';
 import {
-  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, MAX_TEXT_LENGTH,
+  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS,
   type ElementDraft, type Layout,
 } from './overlayModel';
 
 type CodeTab = 'html' | 'css' | 'js';
 
-const codeClass = 'w-full resize-y rounded-lg border border-line-strong bg-[#11141c] px-3 py-3 font-mono text-[13px] leading-relaxed text-fg focus-visible:border-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20';
-const rangeClass = 'h-2 w-full cursor-pointer appearance-none rounded-full bg-line-strong accent-accent focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30';
+// The editors are loaded when an element needs them: the rest of the panel does not download them.
+const CodeEditor = lazy(() => import('./CodeEditor'));
+const RichTextEditor = lazy(() => import('./RichTextEditor'));
+const editorFallback = <div className="min-h-40 animate-pulse rounded-lg border border-line bg-[#11141c]" />;
+const rangeClass = [
+  'h-3 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30',
+  '[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-accent',
+  '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-accent',
+].join(' ');
 
 /** The voices of the browser that edits; OBS has its own, so the name is a preference. */
 const subscribeVoices = (notify: () => void) => {
@@ -33,7 +42,8 @@ const readVoices = () => {
 
 const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => (
   <Field label={label} htmlFor={id}>
-    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className={rangeClass} />
+    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className={rangeClass}
+      style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
   </Field>
 );
 
@@ -43,21 +53,37 @@ const LayoutFields = ({ id, name, layout, width, height, onChange }: {
   const { t } = useTranslation();
   const limits = { x: width - layout.width, y: height - layout.height, width: width - layout.x, height: height - layout.y };
   return (
-    <div className="flex flex-col gap-3" aria-label={t('overlay.positionSize', { name })}>
-      {(['horizontal', 'vertical'] as const).map((axis) => (
-        <div key={axis} className="flex flex-wrap gap-1" aria-label={t(`overlay.layout.${axis}Alignment`, { name })}>
-          {(['start', 'center', 'end'] as const).map((place) => (
-            <Button key={place} size="sm" variant="ghost" onClick={() => onChange(alignLayout(layout, axis, place, width, height))}>{t(`overlay.layout.${axis}.${place}`)}</Button>
+    <div className="flex flex-col gap-4" aria-label={t('overlay.positionSize', { name })}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {(['height', 'width'] as const).map((key) => (
+          <div key={key} className="flex items-center justify-start gap-2">
+            <Label htmlFor={`${id}-${key}`}>{t(`overlay.layout.${key}`)}</Label>
+            <Input id={`${id}-${key}`} aria-label={`${name} ${t(`overlay.layout.${key}`)}`} type="number" min={48} max={Math.max(48, limits[key])}
+              className="h-8 w-24 px-2.5" value={layout[key]} onChange={(event) => onChange({ ...layout, [key]: Number(event.target.value) })} />
+          </div>
+        ))}
+      </div>
+      <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <div className="grid w-24 grid-cols-3 grid-rows-2 gap-1" aria-label={t('overlay.layout.verticalAlignment', { name })}>
+          <span />
+          <Button size="iconSm" aria-label={t('overlay.layout.vertical.start')} title={t('overlay.layout.vertical.start')} onClick={() => onChange(alignLayout(layout, 'vertical', 'start', width, height))}><ArrowUp aria-hidden /></Button>
+          <span />
+          <Button size="iconSm" aria-label={t('overlay.layout.horizontal.start')} title={t('overlay.layout.horizontal.start')} onClick={() => onChange(alignLayout(layout, 'horizontal', 'start', width, height))}><ArrowLeft aria-hidden /></Button>
+          <Button size="iconSm" aria-label={t('overlay.layout.vertical.end')} title={t('overlay.layout.vertical.end')} onClick={() => onChange(alignLayout(layout, 'vertical', 'end', width, height))}><ArrowDown aria-hidden /></Button>
+          <Button size="iconSm" aria-label={t('overlay.layout.horizontal.end')} title={t('overlay.layout.horizontal.end')} onClick={() => onChange(alignLayout(layout, 'horizontal', 'end', width, height))}><ArrowRight aria-hidden /></Button>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Button size="sm" onClick={() => onChange(alignLayout(layout, 'horizontal', 'center', width, height))}>{t('overlay.layout.centerHorizontal')}</Button>
+          <Button size="sm" onClick={() => onChange(alignLayout(layout, 'vertical', 'center', width, height))}>{t('overlay.layout.centerVertical')}</Button>
+        </div>
+        <div className="flex flex-col gap-2">
+          {(['x', 'y'] as const).map((key) => (
+            <Field key={key} label={t(`overlay.layout.${key}`)} htmlFor={`${id}-${key}`} className="flex-row items-center gap-2">
+              <Input id={`${id}-${key}`} aria-label={`${name} ${t(`overlay.layout.${key}`)}`} type="number" min={0} max={Math.max(0, limits[key])}
+                className="h-8 w-20 px-2.5" value={layout[key]} onChange={(event) => onChange({ ...layout, [key]: Number(event.target.value) })} />
+            </Field>
           ))}
         </div>
-      ))}
-      <div className="grid grid-cols-4 gap-2 sm:max-w-xl">
-        {(['x', 'y', 'width', 'height'] as const).map((key) => (
-          <Field key={key} label={t(`overlay.layout.${key}`)} htmlFor={`${id}-${key}`}>
-            <Input id={`${id}-${key}`} aria-label={`${name} ${t(`overlay.layout.${key}`)}`} type="number" min={key === 'width' || key === 'height' ? 48 : 0} max={Math.max(0, limits[key])}
-              className="w-20 px-2.5" value={layout[key]} onChange={(event) => onChange({ ...layout, [key]: Number(event.target.value) })} />
-          </Field>
-        ))}
       </div>
     </div>
   );
@@ -85,14 +111,17 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
   // The variables of this trigger, written out ({DATA...} of its event or its command's arguments).
   const variables = useMemo(() => overlayVariablesFor(item.trigger, item.arguments), [item.trigger, item.arguments]);
   const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(String(config.url ?? ''), (value) => setConfig({ url: value }));
-  const { attach: attachText, target: textTarget } = useTemplateField<HTMLTextAreaElement>(String(config.text ?? ''), (value) => setConfig({ text: value }));
-  const { attach: attachHtml, target: htmlTarget } = useTemplateField<HTMLTextAreaElement>(String(config.html ?? ''), (value) => setConfig({ html: value }));
+  const language = useDocsLanguage();
+  // The code editor's completions: every complete variable, with what it is.
+  const codeVariables = useMemo(() => variables.filter(({ name }) => !name.includes('<')).map((entry) => ({ name: entry.name, description: pick(entry.description, language) })), [variables, language]);
+  const code = useRef<{ insert: (text: string) => void; focus: () => void }>(null);
+  const htmlTarget: TemplateTarget = { insert: (text) => code.current?.insert(text), focus: () => code.current?.focus() };
 
   const name = element.type === 'media' ? asset?.originalName ?? t('overlay.types.media') : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
   return (
     <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 border-t border-line p-3 sm:p-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="w-56">
+      <div className="flex flex-nowrap items-end gap-2">
+        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-0 flex-1">
           <Select id={`${id}-type`} value={element.type} onValueChange={(value) => {
             const type = value as OverlayElementType;
             onTypeChange();
@@ -100,11 +129,11 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
             setCodeTab('html');
           }} options={(['media', 'html', 'iframe', 'text'] as const).map((type) => ({ value: type, label: t(`overlay.types.${type}`) }))} />
         </Field>
-        <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-28 shrink-0 [&_label]:whitespace-nowrap">
-          <Input id={`${id}-duration`} className="w-24 px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
+        <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+          <Input id={`${id}-duration`} className="w-full px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
         </Field>
-        <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-28 shrink-0 [&_label]:whitespace-nowrap">
-          <Input id={`${id}-delay`} className="w-24 px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
+        <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+          <Input id={`${id}-delay`} className="w-full px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
         </Field>
       </div>
 
@@ -113,14 +142,20 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
       </Field>}
 
       {element.type === 'text' && <>
-        <Field label={t('overlay.textContent')} labelAction={<TemplateHelp variables={variables} target={textTarget} />} htmlFor={`${id}-text`} hint={t('overlay.textHint')} className="w-full">
-          <textarea id={`${id}-text`} ref={attachText} maxLength={MAX_TEXT_LENGTH} rows={3} value={String(config.text ?? '')} onChange={(event) => setConfig({ text: event.target.value })} className={codeClass} />
+        <Field label={t('overlay.textContent')} htmlFor={`${id}-text`} hint={t('overlay.textHint')} className="w-full">
+          <Suspense fallback={editorFallback}>
+            <RichTextEditor
+              key={element.uid} id={`${id}-text`} lines={richTextOf(config.content)} style={textStyleOf(config.style)}
+              variables={variables} endpointFields={item.endpointFields ?? []}
+              onChange={(content) => setConfig({ content })} onStyleChange={(style) => setConfig({ style })}
+            />
+          </Suspense>
         </Field>
         <div className="flex flex-wrap gap-4">
           <Checkbox checked={config.visible !== false} onChange={(event) => setConfig({ visible: event.target.checked })}>{t('overlay.textVisible')}</Checkbox>
           <Checkbox checked={config.tts === true} onChange={(event) => setConfig({ tts: event.target.checked })}>{t('overlay.textTts')}</Checkbox>
         </div>
-        {config.tts === true && <div className="grid gap-3 sm:grid-cols-2">
+        {config.tts === true && <div className="flex flex-col gap-3">
           <Volume id={`${id}-tts-volume`} label={t('overlay.ttsVolume', { volume: Number(config.ttsVolume ?? 100) })} value={Number(config.ttsVolume ?? 100)} onChange={(ttsVolume) => setConfig({ ttsVolume })} />
           <Field label={t('overlay.ttsVoice')} htmlFor={`${id}-tts-voice`} hint={t('overlay.ttsVoiceHint')}>
             <Input id={`${id}-tts-voice`} list={`${id}-voices`} maxLength={100} value={String(config.ttsVoice ?? '')} onChange={(event) => setConfig({ ttsVoice: event.target.value })} />
@@ -142,8 +177,12 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
           htmlFor={`${id}-code`}
           hint={t(codeTab === 'html' ? 'overlay.htmlVariableHint' : 'overlay.codeEventHint')}
         >
-          <textarea id={`${id}-code`} ref={codeTab === 'html' ? attachHtml : undefined} aria-labelledby={`${id}-code-tab-${codeTab}`} rows={12} spellCheck={false} autoCapitalize="off" autoCorrect="off"
-            value={String(config[codeTab] ?? '')} onChange={(event) => setConfig({ [codeTab]: event.target.value })} className={codeClass} />
+          <Suspense fallback={editorFallback}>
+            <CodeEditor
+              key={`${element.uid}-${codeTab}`} ref={code} id={`${id}-code`} labelledBy={`${id}-code-tab-${codeTab}`} language={codeTab}
+              variables={codeVariables} value={String(config[codeTab] ?? '')} onChange={(value) => setConfig({ [codeTab]: value })}
+            />
+          </Suspense>
         </Field>
       </div>}
 

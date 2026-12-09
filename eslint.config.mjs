@@ -90,6 +90,15 @@ export default [
     // OBS overlay is a standalone app and runs as plain browser TypeScript.
     files: ["apps/overlay/src/**/*.ts"],
     languageOptions: { globals: globals.browser },
+    rules: {
+      // The overlay page stays small: of our workspaces it only uses the Zod-free text drawing of the contracts.
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "@runge-bot/contracts/*", "!@runge-bot/contracts/overlayText", "**/libs/**", "**/apps/**"],
+          message: "The overlay page imports only @runge-bot/contracts/overlayText of our workspaces.",
+        }],
+      }],
+    },
   },
   {
     // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.

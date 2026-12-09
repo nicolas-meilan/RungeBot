@@ -24,6 +24,9 @@ class MockBroadcastChannel {
 type Element = { id: number; position: number; type: string; durationSeconds: number; delaySeconds?: number; config: Record<string, unknown>; asset?: Record<string, unknown> };
 type Config = { width: number; height: number; triggers: Array<{ key: string; enabled: boolean; elements: Element[] }> };
 
+/** A text element's config with one plain line. */
+const plainText = (text: string) => ({ content: [[{ text }]], style: { preset: 'classic', font: 'sans', size: 48, align: 'center', color: '#ffffff', background: '#000000cc', outline: '#000000' } });
+
 const RUNTIME = { token: 'token', eventsUrl: 'ws://localhost/events/token', configUrl: '/overlay/token/config' };
 
 const configWith = (elements: Element[], key = 'eventsub:onfollow'): Config => ({ width: 1280, height: 720, triggers: [{ key, enabled: true, elements }] });
@@ -102,7 +105,7 @@ describe('overlay browser runtime', () => {
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
     await startOverlay(configWith([followFrame]));
     expect(MockBroadcastChannel.instance!.name).toBe('runge-overlay-preview');
-    const previewConfig = configWith([{ id: 2, position: 0, type: 'text', durationSeconds: 10, config: { text: 'Test de overlay' } }]);
+    const previewConfig = configWith([{ id: 2, position: 0, type: 'text', durationSeconds: 10, config: plainText('Test de overlay') }]);
     const event = { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['eventsub:onfollow'] } };
 
     MockBroadcastChannel.instance!.dispatch({ type: 'RUNGE_OVERLAY_PREVIEW', token: 'other', config: previewConfig, event });
@@ -140,6 +143,39 @@ describe('overlay browser runtime', () => {
     expect(frame.srcdoc).toContain('window.alertLoaded = true;');
   });
 
+  it('draws rich text with its style and marks, filling variables as text, never as HTML', async () => {
+    await startOverlay(configWith([{
+      id: 1, position: 0, type: 'text', durationSeconds: 10,
+      config: {
+        content: [
+          [{ text: 'Hola ', bold: true }, { variable: 'USER.displayName', color: '#ff0000', background: '#000000' }],
+          [],
+          [{ text: 'chau', italic: true, underline: true, strike: true }, { variable: 'DATA.missing' }],
+        ],
+        style: { preset: 'tiktok', font: 'mono', size: 64, align: 'left', color: '#00ff00', background: '#112233', outline: '#000000' },
+      },
+    }]));
+    MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow'], { user: { username: 'ana', displayName: '<b>Ana</b>' } }));
+
+    const box = document.querySelector<HTMLElement>('[aria-label="Overlay text"]')!;
+    const block = box.firstElementChild as HTMLElement;
+    expect(block.style.getPropertyValue('font-family')).toContain('monospace');
+    expect(block.style.getPropertyValue('text-align')).toBe('left');
+    expect(block.style.getPropertyValue('color')).toBe('#00ff00');
+    const rows = [...block.children] as HTMLElement[];
+    expect(rows.map((row) => row.textContent)).toEqual(['Hola <b>Ana</b>', '', 'chau']);
+    expect(box.querySelector('b')).toBeNull();
+    expect((rows[0]!.firstElementChild as HTMLElement).style.getPropertyValue('background-color')).toBe('#112233');
+    const [hello, name] = [...rows[0]!.querySelectorAll('span span')] as HTMLElement[];
+    expect(hello!.style.getPropertyValue('font-weight')).toBe('800');
+    expect(name!.style.getPropertyValue('color')).toBe('#ff0000');
+    expect(name!.style.getPropertyValue('background-color')).toBe('#000000');
+    expect(rows[1]!.querySelector('br')).not.toBeNull();
+    const bye = rows[2]!.querySelector<HTMLElement>('span span')!;
+    expect(bye.style.getPropertyValue('font-style')).toBe('italic');
+    expect(bye.style.getPropertyValue('text-decoration')).toBe('underline line-through');
+  });
+
   it('applies the element volume to its audio file', async () => {
     await startOverlay(configWith([{
       id: 1, position: 0, type: 'media', durationSeconds: 10, config: { volume: 42 },
@@ -170,8 +206,8 @@ describe('overlay browser runtime', () => {
 
   it('shows each element after its delay and removes it when its time is up', async () => {
     await startOverlay(configWith([
-      { id: 1, position: 0, type: 'text', durationSeconds: 5, config: { text: 'first' } },
-      { id: 2, position: 1, type: 'text', durationSeconds: 5, delaySeconds: 3, config: { text: 'second' } },
+      { id: 1, position: 0, type: 'text', durationSeconds: 5, config: plainText('first') },
+      { id: 2, position: 1, type: 'text', durationSeconds: 5, delaySeconds: 3, config: plainText('second') },
     ]));
     vi.useFakeTimers();
     MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow']));
@@ -196,7 +232,14 @@ describe('overlay browser runtime', () => {
       token: 'token',
       config: configWith([{
         id: 1, position: 0, type: 'text', durationSeconds: 10,
-        config: { text: 'Gracias {USER.displayName}: {MESSAGE} / {DATA.user_name} ({EVENT_NAME})', tts: true, ttsVolume: 35, ttsVoice: 'sabina' },
+        config: {
+          ...plainText(''),
+          content: [[
+            { text: 'Gracias ' }, { variable: 'USER.displayName' }, { text: ': ' }, { variable: 'MESSAGE' },
+            { text: ' / ' }, { variable: 'DATA.user_name' }, { text: ' (' }, { variable: 'EVENT_NAME' }, { text: ')' },
+          ]],
+          tts: true, ttsVolume: 35, ttsVoice: 'sabina',
+        },
       }]),
       event: {
         type: 'COMMAND_EXECUTED', key: null,

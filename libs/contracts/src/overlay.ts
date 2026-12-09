@@ -101,6 +101,8 @@ export const overlayCatalogItemSchema = z.object({
   isSubcommand: z.boolean().optional(),
   /** A command's argument names: the fields of {DATA...} its elements can use. */
   arguments: z.array(z.string()).optional(),
+  /** The {ENDPOINT_RESPONSE...} paths the command's templates use (or those of the commands it calls). */
+  endpointFields: z.array(z.string()).optional(),
   configured: overlayTriggerSchema.omit({ key: true, trigger: true }).optional(),
 });
 export type OverlayCatalogItem = z.infer<typeof overlayCatalogItemSchema>;

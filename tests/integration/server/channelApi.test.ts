@@ -313,6 +313,11 @@ describe('channel API', () => {
     const aliasesCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['followage', 'followacho'], definition: { response: 'follow age of {usuario} in {canal}', optionalArguments: ['canal'] } } });
     const createdSubcommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['hiddenlevel', 'hiddenlevel2'], definition: { response: 'level' }, isSubcommand: true } });
     expect(createdSubcommand).toMatchObject({ status: 201, body: { isSubcommand: true } });
+    const clipCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['clipapi'], definition: {
+      response: '{ENDPOINT_RESPONSE.data.0.url} ({ENDPOINT_RESPONSE.data.0.id})', request: { method: 'GET', url: 'https://api.example.com/clips', headers: {}, error: 'e' },
+    } } });
+    const wrapperCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['clip'], definition: { response: '{command=(!clipapi)}' } } });
+    expect([clipCommand.status, wrapperCommand.status]).toEqual([201, 201]);
     await expect(as('streamer', channel('/overlay/settings'))).resolves.toMatchObject({ status: 200, body: { width: 1920, height: 1080 } });
     await expect(as('streamer', channel('/overlay/settings'), { method: 'PUT', body: { width: 1280, height: 720 } }))
       .resolves.toMatchObject({ status: 200, body: { width: 1280, height: 720 } });
@@ -325,6 +330,9 @@ describe('channel API', () => {
     expect(catalog.body).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: commandKey, trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, label: '!followage, !followacho', aliases: ['!followage', '!followacho'], isSubcommand: false, arguments: ['usuario', 'canal'] }),
       expect.objectContaining({ key: `command:${createdSubcommand.body.id}`, isSubcommand: true }),
+      // The answer fields its templates use, also through the commands it calls.
+      expect.objectContaining({ key: `command:${clipCommand.body.id}`, endpointFields: ['data.0.id', 'data.0.url'] }),
+      expect.objectContaining({ key: `command:${wrapperCommand.body.id}`, endpointFields: ['data.0.id', 'data.0.url'] }),
       expect.objectContaining({ key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' } }),
       expect.objectContaining({ key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } }),
       expect.objectContaining({ key: 'eventsub:onpowerupclaim' }),

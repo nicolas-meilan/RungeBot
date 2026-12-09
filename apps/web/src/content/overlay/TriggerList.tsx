@@ -31,6 +31,7 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | OverlayTriggerSourceType>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'configured' | 'unconfigured'>('all');
   const [showSubcommands, setShowSubcommands] = useState(false);
 
   const groups = useMemo((): Group[] => {
@@ -38,6 +39,8 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
     const visible = (items ?? []).filter((item) => {
       if (item.isSubcommand && !showSubcommands) return false;
       if (sourceFilter !== 'all' && sourceOf(item) !== sourceFilter) return false;
+      if (statusFilter === 'configured' && !item.configured) return false;
+      if (statusFilter === 'unconfigured' && item.configured) return false;
       return `${triggerLabel(item)} ${item.label} ${item.description ?? ''}`.toLowerCase().includes(query);
     });
     const of = (source: OverlayTriggerSourceType, subcommands = false) => visible.filter((item) => sourceOf(item) === source && !!item.isSubcommand === subcommands);
@@ -48,7 +51,7 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
       { id: 'subcommand', label: t('overlay.subcommands'), items: of('command', true) },
       { id: 'builtin', label: t('overlay.builtins'), items: of('builtin') },
     ].filter((group) => group.items.length > 0);
-  }, [items, search, sourceFilter, showSubcommands, t]);
+  }, [items, search, sourceFilter, statusFilter, showSubcommands, t]);
 
   const button = (item: OverlayCatalogItem) => {
     const active = item.key === selectedKey;
@@ -86,7 +89,14 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
             { value: 'powerup', label: t('overlay.rewards') },
           ]} />
         </Field>
-        <div className="flex min-h-10 items-center">
+        <Field label={t('overlay.triggerStatus')} htmlFor={`${id}-status-filter`}>
+          <Select id={`${id}-status-filter`} value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)} options={[
+            { value: 'all', label: t('overlay.filterStatuses.all') },
+            { value: 'configured', label: t('overlay.filterStatuses.configured') },
+            { value: 'unconfigured', label: t('overlay.filterStatuses.unconfigured') },
+          ]} />
+        </Field>
+        <div className="flex min-h-10 items-center sm:col-span-2">
           <Checkbox checked={showSubcommands} onChange={(event) => setShowSubcommands(event.target.checked)}>{t('overlay.showSubcommands')}</Checkbox>
         </div>
       </div>

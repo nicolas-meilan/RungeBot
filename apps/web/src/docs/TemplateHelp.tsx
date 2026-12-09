@@ -65,7 +65,7 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <code className={cn(inlineCodeClass, 'text-[13px] font-semibold')}>{entry.insert.startsWith('{') ? entry.insert : entry.name}</code>
+        <code className={cn(inlineCodeClass, 'text-[13px] font-semibold')}>{entry.name.includes('<') ? `{${entry.name}}` : entry.insert.startsWith('{') ? entry.insert : entry.name}</code>
         {entry.secret && <Badge tone="warn" title={t('templateHelp.secretHint')}>{t('docs.secret')}</Badge>}
         <span className="ml-auto flex flex-wrap gap-1">{contextLabels(entry.contexts).map((label) => <Badge key={label}>{label}</Badge>)}</span>
       </div>

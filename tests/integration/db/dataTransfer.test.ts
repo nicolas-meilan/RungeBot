@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, execute, OWNER_ID, query, getBootedRepos, getBootedServices } from '../../helpers/app';
 import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { DEFAULT_TEXT_STYLE } from '@runge-bot/contracts/overlayText';
 
 type Transfer = import('@runge-bot/core/domain/ports').Repositories['dataTransfer'];
 let transfer: Transfer;
@@ -307,7 +308,7 @@ describe('import and export', () => {
   const commandIds = async () => Object.fromEntries((await query<{ alias: string; id: number }>(
     'SELECT alias, chat_command_value_id AS id FROM chat_command_alias WHERE user_id = ?', [userId],
   )).map(({ alias, id }) => [alias, id]));
-  const textElement = [{ type: 'text', durationSeconds: 5, config: { text: 'hola' } }];
+  const textElement = [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }];
 
   it('with force, keeps the ID of each command named by the first alias of the file, and drops the rest with their triggers', async () => {
     await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
@@ -358,7 +359,7 @@ describe('import and export', () => {
       assets: [{ sha256: 'a'.repeat(64), originalName: 'alerta.png', mediaType: 'image/png', sizeBytes: 10 }],
       triggers: [
         { sourceType: 'command', command: '!rango', enabled: true, elements: [{ type: 'media', durationSeconds: 8, delaySeconds: 2, config: { volume: 50 }, asset: 'a'.repeat(64) }] },
-        { sourceType: 'powerup', eventKey: 'hidratate', enabled: false, elements: [{ type: 'text', durationSeconds: 5, config: { text: 'hola' } }] },
+        { sourceType: 'powerup', eventKey: 'hidratate', enabled: false, elements: [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }] },
       ],
     });
 

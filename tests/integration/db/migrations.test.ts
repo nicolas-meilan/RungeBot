@@ -533,7 +533,7 @@ describe('015_overlay_typed_triggers', () => {
       (4, 2, 0, 'text', 5, '{"text":"ajeno"}', NULL),
       (5, 5, 0, 'media', 5, '{}', 4)`).execute(db.kysely);
 
-    await expect(migrateWithDataDir(db)).resolves.toMatchObject({ applied: ['015_overlay_typed_triggers'] });
+    await expect(migrateWithDataDir(db)).resolves.toMatchObject({ applied: ['015_overlay_typed_triggers', '016_overlay_rich_text'] });
     expect(await rows(db, 'SELECT id, token FROM overlay ORDER BY id')).toEqual([{ id: 1, token: 'token-1' }, { id: 2, token: 'token-2' }]);
     expect(await rows(db, 'SELECT id, storage_key, sha256 FROM overlay_asset ORDER BY id')).toEqual([
       { id: 1, storage_key: key(1), sha256: sha('same image') },
@@ -576,6 +576,44 @@ describe('015_overlay_typed_triggers', () => {
     await sql`DELETE FROM "user" WHERE id = 1`.execute(db.kysely);
     for (const table of ['overlay', 'overlay_asset', 'overlay_trigger', 'overlay_element']) {
       expect(await rows(db, `SELECT * FROM ${table}`)).toEqual([]);
+    }
+  });
+});
+
+describe('016_overlay_rich_text', () => {
+  const UP_TO_015 = { ...UP_TO_014, '015_overlay_typed_triggers': MIGRATIONS['015_overlay_typed_triggers'] };
+
+  it('turns plain texts into rich text lines with their variables as pieces, keeping the rest of the config', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: UP_TO_015 });
+    await sql`INSERT INTO overlay (id, user_id, token) VALUES (1, 1, 'token-1')`.execute(db.kysely);
+    await sql`INSERT INTO overlay_trigger (id, overlay_id, source_type, event_key) VALUES (1, 1, 'eventsub', 'onfollow')`.execute(db.kysely);
+    const config = (text: string, extra: Record<string, unknown> = {}) => JSON.stringify({ text, ...extra });
+    await sql`INSERT INTO overlay_element (id, overlay_trigger_id, position, type, config_json) VALUES
+      (1, 1, 0, 'text', ${config('{SILENT_RESPONSE}', { visible: false, tts: true, ttsVolume: 80 })}),
+      (2, 1, 1, 'text', ${config('¡Gracias {DATA.user_name}!\r\n\nvalor: {DATA} y {ENDPOINT_RESPONSE.data.0.id}', { layout: { x: 0, y: 0, width: 100, height: 100 } })}),
+      (3, 1, 2, 'iframe', ${JSON.stringify({ url: 'https://example.test/{DATA.x}' })})`.execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['016_overlay_rich_text'] });
+    const configs = (await rows<{ config_json: string }>(db, 'SELECT id, config_json FROM overlay_element ORDER BY id'))
+      .map(({ config_json: json }) => JSON.parse(json) as Record<string, unknown>);
+    const style = { preset: 'classic', font: 'sans', size: 32, align: 'center', color: '#ffffff', background: '#000000cc', outline: '#000000' };
+    expect(configs[0]).toEqual({ visible: false, tts: true, ttsVolume: 80, content: [[{ variable: 'SILENT_RESPONSE' }]], style });
+    expect(configs[1]).toEqual({
+      layout: { x: 0, y: 0, width: 100, height: 100 },
+      content: [
+        [{ text: '¡Gracias ' }, { variable: 'DATA.user_name' }, { text: '!' }],
+        [],
+        [{ text: 'valor: {DATA} y ' }, { variable: 'ENDPOINT_RESPONSE.data.0.id' }],
+      ],
+      style,
+    });
+    expect(configs[2]).toEqual({ url: 'https://example.test/{DATA.x}' });
+
+    // What the migration writes is what the core accepts.
+    const { normalizeOverlayElement } = await import('@runge-bot/core/useCases/overlay');
+    for (const migrated of configs.slice(0, 2)) {
+      expect(normalizeOverlayElement({ type: 'text', durationSeconds: 5, config: migrated }).config).toEqual(migrated);
     }
   });
 });

@@ -80,20 +80,22 @@ describe('documentation reference', () => {
       },
     }, 'localhost');
     const documented = OVERLAY_VARIABLES.map(({ name }) => name.split('.')[0]!);
-    expect([...new Set(documented)].sort()).toEqual(Object.keys(context).filter((key) => key !== 'DATA').sort());
-    for (const { name } of OVERLAY_VARIABLES.filter(({ name }) => name.startsWith('USER.') || name.startsWith('EVENT.'))) {
+    expect([...new Set(documented)].sort()).toEqual(Object.keys(context).sort());
+    for (const { name } of OVERLAY_VARIABLES.filter(({ name }) => (name.startsWith('USER.') || name.startsWith('EVENT.')) && !name.includes('<'))) {
       const [root, field] = name.split('.') as [string, string];
       expect(context[root], name).toHaveProperty(field);
     }
   });
 
   it('writes out the {DATA...} fields of each overlay trigger', () => {
-    const names = (entries: { name: string }[]) => entries.map(({ name }) => name).filter((name) => name.startsWith('DATA.'));
+    const names = (entries: { name: string }[]) => entries.map(({ name }) => name).filter((name) => name.startsWith('DATA.') && !name.includes('<'));
     expect(names(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onraid' }))).toEqual(EVENTS.find(({ key }) => key === 'onraid')!.fields.map((field) => `DATA.${field}`));
     expect(names(overlayVariablesFor({ sourceType: 'powerup', eventKey: 'my reward' }))).toContain('DATA.reward.title');
     expect(names(overlayVariablesFor({ sourceType: 'command' }, ['texto', 'voz']))).toEqual(['DATA.texto', 'DATA.voz']);
     expect(names(overlayVariablesFor({ sourceType: 'builtin' }))).toEqual(['DATA.input']);
     expect(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onfollow' }).map(({ name }) => name)).not.toContain('USER.isMod');
+    expect(overlayVariablesFor({ sourceType: 'command' }).map(({ name }) => name)).toContain('DATA.<field>');
+    expect(overlayVariablesFor({ sourceType: 'command' }, [], ['data.0.id']).map(({ name }) => name)).toContain('ENDPOINT_RESPONSE.data.0.id');
   });
 
   it('points every entry to a section of its page, in both languages', () => {

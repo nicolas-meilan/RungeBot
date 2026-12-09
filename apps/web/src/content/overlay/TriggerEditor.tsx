@@ -43,6 +43,7 @@ export const TriggerEditor = ({
     <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`}>
       <CardHeader
         id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />}
+        className="flex-nowrap"
         title={label ?? t('overlay.editorTitle')}
         description={label ? t('overlay.actionsForTrigger', { event: label }) : undefined}
         actions={<Button size="sm" variant="primary" disabled={!draft || draft.elements.length >= MAX_ELEMENTS} onClick={onAdd}><Plus aria-hidden />{t('overlay.addAction')}</Button>}

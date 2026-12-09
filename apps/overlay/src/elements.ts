@@ -1,4 +1,5 @@
-import { interpolateHtml, interpolateText, interpolateUrl, type TemplateContext } from './template';
+import { renderRichText, richTextOf, richTextPlain, textStyleOf } from '@runge-bot/contracts/overlayText';
+import { interpolateHtml, interpolateUrl, resolveVariable, type TemplateContext } from './template';
 
 export interface OverlayAsset {
   url: string;
@@ -101,13 +102,14 @@ export const createElementNode = (element: OverlayElement, canvas: Canvas, conte
   const { config } = element;
 
   if (element.type === 'text') {
-    const text = interpolateText(typeof config.text === 'string' ? config.text : '', context);
+    const lines = richTextOf(config.content);
+    const resolve = (name: string) => resolveVariable(context, name);
     if (config.visible !== false) {
-      const node = box('Overlay text');
-      node.className += ' whitespace-pre-wrap break-words bg-transparent text-center text-[32px] text-white';
-      node.textContent = text;
+      // Sizes are canvas pixels: the page may be shown smaller or bigger than the canvas.
+      const scale = typeof window === 'undefined' || !window.innerWidth ? 1 : window.innerWidth / canvas.width;
+      renderRichText(box('Overlay text'), lines, textStyleOf(config.style), resolve, scale);
     }
-    if (config.tts === true) speak(text, clampVolume(config.ttsVolume), typeof config.ttsVoice === 'string' ? config.ttsVoice : undefined);
+    if (config.tts === true) speak(richTextPlain(lines, resolve), clampVolume(config.ttsVolume), typeof config.ttsVoice === 'string' ? config.ttsVoice : undefined);
   }
 
   if (element.type === 'iframe') {

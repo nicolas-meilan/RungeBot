@@ -1,6 +1,9 @@
 import type {
   OverlayAsset, OverlayCatalogItem, OverlayElementType, OverlayTriggerInput, OverlayTriggerRef,
 } from '@runge-bot/contracts/overlay';
+import {
+  DEFAULT_TEXT_STYLE, isCompleteVariable, MAX_RICH_TEXT_LENGTH, richTextOf, richTextPlain,
+} from '@runge-bot/contracts/overlayText';
 import i18n from '../../i18n';
 import { eventLabel } from '../events/events';
 
@@ -27,7 +30,6 @@ export interface TriggerDraft {
 export const DEFAULT_CANVAS = { width: 1920, height: 1080 };
 export const MAX_ELEMENTS = 400;
 export const MAX_SECONDS = 3600;
-export const MAX_TEXT_LENGTH = 2000;
 const MIN_BOX = 48;
 
 let lastUid = 0;
@@ -92,7 +94,12 @@ export const isElementReady = (element: ElementDraft): boolean => {
   case 'media': return element.assetId !== undefined;
   case 'html': return ['html', 'css', 'js'].every((key) => typeof config[key] === 'string');
   case 'iframe': return isTemplateUrl(config.url);
-  case 'text': return typeof config.text === 'string' && config.text.trim().length > 0 && config.text.length <= MAX_TEXT_LENGTH;
+  case 'text': {
+    const lines = richTextOf(config.content);
+    const written = richTextPlain(lines);
+    return written.trim().length > 0 && written.length <= MAX_RICH_TEXT_LENGTH
+      && lines.flat().every((piece) => !('variable' in piece) || isCompleteVariable(piece.variable));
+  }
   }
 };
 
@@ -130,7 +137,7 @@ export const toTriggerInput = (draft: TriggerDraft): OverlayTriggerInput => ({
 /** The config a new element of that type starts with. */
 export const initialConfig = (type: OverlayElementType, width: number, height: number): Record<string, unknown> => {
   switch (type) {
-  case 'text': return { text: '', visible: true, tts: false, ttsVolume: 100, layout: centeredLayout(width, height, 240, 52) };
+  case 'text': return { content: [], style: { ...DEFAULT_TEXT_STYLE }, visible: true, tts: false, ttsVolume: 100, layout: centeredLayout(width, height, 640, 160) };
   case 'html': return {
     html: i18n.t('overlay.sample.html'),
     css: '.overlay-card {\n  padding: 24px 32px;\n  border-radius: 16px;\n  background: rgba(20, 20, 30, 0.9);\n  color: white;\n  font: 700 28px system-ui, sans-serif;\n  text-align: center;\n}\n.overlay-title { color: #c4b5fd; }\n.overlay-message { margin-top: 8px; }',

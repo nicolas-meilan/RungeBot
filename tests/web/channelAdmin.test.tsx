@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
+import type { Editor } from '@tiptap/core';
+import { EditorView } from '@codemirror/view';
 import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
@@ -108,6 +110,41 @@ const mockOverlayEditor = () => {
     http.delete(`${channelApi}/assets/:id`, () => new HttpResponse(null, { status: 204 })),
   );
   return received;
+};
+
+/** The rich text editor of the open text element (it loads lazily). */
+const richTextEditor = async (): Promise<Editor> => {
+  const box = await screen.findByRole('textbox', { name: 'Text of the element', hidden: true });
+  return (box as HTMLElement & { editor: Editor }).editor;
+};
+
+/** Types into the rich text editor one character at a time, through its input rules, as a keyboard would. */
+const typeRichText = async (text: string) => {
+  const editor = await richTextEditor();
+  act(() => {
+    editor.commands.focus('end');
+    for (const character of text) {
+      const { view } = editor;
+      const { from, to } = view.state.selection;
+      const handled = view.someProp('handleTextInput', (handle) => handle(view, from, to, character, () => view.state.tr.insertText(character, from, to)));
+      if (!handled) view.dispatch(view.state.tr.insertText(character, from, to));
+    }
+  });
+};
+
+/** The open code editor (it loads lazily). */
+const codeEditor = async (): Promise<EditorView> => {
+  const content = await waitFor(() => {
+    const node = document.querySelector<HTMLElement>('.cm-content');
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  return EditorView.findFromDOM(content)!;
+};
+
+const replaceCode = async (code: string) => {
+  const view = await codeEditor();
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }));
 };
 
 const EXPORTED = { settings: { aiTrigger: '@ia' }, commands: [{ aliases: ['!hola'], definition: { response: 'Hola' } }], events: [], timers: [], lists: [] };
@@ -481,7 +518,7 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
     await userEvent.click(screen.getByRole('option', { name: 'Text' }));
-    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Hi {USER.displayName}' } });
+    await typeRichText('Hi {USER.displayName}');
     await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
     await userEvent.click(screen.getByRole('button', { name: 'Test alert' }));
     expect(posted).toEqual([{ channel: 'runge-overlay-preview', message: expect.objectContaining({
@@ -508,7 +545,7 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
     await userEvent.click(screen.getByRole('option', { name: 'Text' }));
-    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Thanks for following!' } });
+    await typeRichText('Thanks for following!');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
     fireEvent.change(screen.getByRole('slider', { name: 'TTS volume: 100%' }), { target: { value: '35' } });
     fireEvent.change(screen.getByLabelText('Voice'), { target: { value: 'Sabina' } });
@@ -525,7 +562,8 @@ describe('overlay', () => {
       body: expect.objectContaining({ elements: [expect.objectContaining({
         type: 'text',
         config: expect.objectContaining({
-          text: 'Thanks for following!', visible: true, tts: true, ttsVolume: 35, ttsVoice: 'Sabina',
+          content: [[{ text: 'Thanks for following!' }]], style: expect.objectContaining({ preset: 'classic' }),
+          visible: true, tts: true, ttsVolume: 35, ttsVoice: 'Sabina',
           layout: expect.objectContaining({ x: 120 }),
         }),
       })] }),
@@ -541,9 +579,7 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
     await userEvent.click(screen.getByRole('option', { name: 'Text' }));
-    const text = document.querySelector('textarea')!;
-    fireEvent.change(text, { target: { value: 'Gracias ' } });
-    text.setSelectionRange(8, 8);
+    await typeRichText('Gracias ');
     await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
     const dialog = await screen.findByRole('dialog', { name: 'Variables' });
     // Every variable is written out: the event's own fields, never a bare {DATA.}.
@@ -552,11 +588,59 @@ describe('overlay', () => {
     }
     expect(within(dialog).queryByRole('button', { name: 'Insert USER.isMod' })).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Insert DATA.' })).toBeNull();
+    // An open variable is offered once, to write its own path.
+    expect(within(dialog).getByRole('button', { name: 'Insert DATA.<field>' })).toBeTruthy();
     // Only variables: the overlay runs no functions.
     expect(within(dialog).queryByRole('button', { name: 'Functions' })).toBeNull();
     expect(within(dialog).getByRole('link', { name: /Open the overlay guide/ }).getAttribute('href')).toBe('/docs/overlay');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Insert USER.displayName' }));
-    expect(text.value).toBe('Gracias {USER.displayName}');
+    expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Gracias ' }, { type: 'variable', attrs: { name: 'USER.displayName' } },
+    ]);
+  });
+
+  it('formats rich text, turns typed variables into chips, and asks for the field of an open variable', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    // Only the trigger's variables become chips.
+    await typeRichText('Hola {USER.displayName} y {NOPE} ');
+    expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Hola ' }, { type: 'variable', attrs: { name: 'USER.displayName' } }, { type: 'text', text: ' y {NOPE} ' },
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Variables' })).getByRole('button', { name: 'Insert DATA.<field>' }));
+    await userEvent.keyboard('{Escape}');
+    const path = await screen.findByLabelText('Field of DATA');
+    expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(path, 'user_name');
+    expect(screen.getByRole('group', { name: 'Variable DATA.user_name' })).toBeTruthy();
+
+    const editor = await richTextEditor();
+    act(() => { editor.commands.selectAll(); });
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    await userEvent.click(screen.getByRole('radio', { name: /TikTok/ }));
+    expect(screen.getByTestId('overlay-editing-canvas-viewport').textContent).toContain('Hola {USER.displayName}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({
+        type: 'text',
+        config: expect.objectContaining({
+          content: [[
+            { text: 'Hola ', bold: true }, { variable: 'USER.displayName', bold: true }, { text: ' y {NOPE} ', bold: true }, { variable: 'DATA.user_name', bold: true },
+          ]],
+          style: expect.objectContaining({ preset: 'tiktok' }),
+        }),
+      })] }),
+    })));
   });
 
   it('edits inline HTML, CSS, and JavaScript without uploading code files', async () => {
@@ -571,14 +655,16 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Insert USER.displayName' }));
     await userEvent.keyboard('{Escape}');
-    const html = document.querySelector('textarea') as HTMLTextAreaElement;
-    expect(html.value).toContain('{USER.displayName}');
+    expect((await codeEditor()).state.doc.toString()).toContain('{USER.displayName}');
+    expect(document.querySelector('textarea')).toBeNull();
     await userEvent.click(screen.getByRole('tab', { name: 'CSS' }));
-    const css = screen.getByLabelText('CSS') as HTMLTextAreaElement;
-    fireEvent.change(css, { target: { value: '.alert { color: red; }' } });
+    await waitFor(() => expect(document.querySelector('.cm-content')?.getAttribute('aria-labelledby')).toContain('code-tab-css'));
+    await replaceCode('.alert { color: red; }');
     await userEvent.click(screen.getByRole('tab', { name: 'JS' }));
-    const js = screen.getByLabelText('JS') as HTMLTextAreaElement;
-    fireEvent.change(js, { target: { value: 'window.ready = true;' } });
+    await waitFor(() => expect(document.querySelector('.cm-content')?.getAttribute('aria-labelledby')).toContain('code-tab-js'));
+    await replaceCode('window.ready = true;');
+    await userEvent.click(screen.getByRole('tab', { name: 'CSS' }));
+    await waitFor(async () => expect((await codeEditor()).state.doc.toString()).toBe('.alert { color: red; }'));
     await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
 
     await waitFor(() => expect(received).toContainEqual(expect.objectContaining({

@@ -75,7 +75,7 @@ export const OverlayPage = () => {
     const next = catalog.data?.find((candidate) => candidate.key === key);
     setSelectedKey(key);
     setDraft(next && draftFromCatalog(next));
-    setEditing(next?.configured?.elements.length ? 0 : undefined);
+    setEditing(undefined);
   };
 
   const patchElement = (index: number, changes: Partial<ElementDraft>) => setDraft((current) => current && ({

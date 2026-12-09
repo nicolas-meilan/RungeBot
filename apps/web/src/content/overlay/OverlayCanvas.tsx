@@ -2,6 +2,7 @@ import { MonitorPlay, Play } from 'lucide-react';
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlaySettings } from '@runge-bot/contracts/overlay';
+import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { Input, Label } from '../../ui/form';
@@ -9,6 +10,7 @@ import { cn } from '../../ui/cn';
 import {
   composeHtmlDocument, elementLayout, hasCanvasBox, moveLayout, resizeLayout, type ElementDraft, type Layout,
 } from './overlayModel';
+import { RichTextPreview } from './RichTextPreview';
 
 type Interaction = { index: number; mode: 'move' | 'resize'; startX: number; startY: number; layout: Layout };
 
@@ -113,7 +115,7 @@ export const OverlayCanvas = ({
     const measured = (w: number, h: number) => { if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) onMeasured(element.uid, w, h); };
     let content: ReactNode;
     if (element.type === 'text') {
-      content = <div className="grid size-full place-items-center overflow-hidden bg-black/30 p-2 text-center break-words whitespace-pre-wrap text-white">{String(element.config.text ?? '') || t('overlay.textPlaceholder')}</div>;
+      content = <RichTextPreview lines={richTextOf(element.config.content)} style={textStyleOf(element.config.style)} canvasWidth={width} placeholder={t('overlay.textPlaceholder')} />;
     } else if (element.type === 'html') {
       content = <iframe
         title={t('overlay.types.html')} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="size-full border-0 bg-transparent"
@@ -170,7 +172,7 @@ export const OverlayCanvas = ({
       </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="max-h-[min(70dvh,720px)] overflow-auto overscroll-contain rounded-xl">
-          <div ref={canvas} className="relative w-full touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={{ aspectRatio }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+          <div ref={canvas} data-overlay-canvas className="relative w-full touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={{ aspectRatio }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             {boxes}
             <span className="pointer-events-none absolute top-3 right-3 z-50 rounded-md border border-white/20 bg-black/60 px-2.5 py-1 text-xs font-medium text-white">{width} &times; {height} px</span>
             {boxes.length === 0 && <p className="absolute inset-0 m-auto flex items-center justify-center text-center text-xs text-white/60">{t('overlay.layout.empty')}</p>}

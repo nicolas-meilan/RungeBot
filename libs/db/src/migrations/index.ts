@@ -14,6 +14,7 @@ import { overlayTextActionMigration } from './012_overlay_text_action';
 import { overlaySingleAssetMigration } from './013_overlay_single_asset';
 import { overlayTriggerElementsMigration } from './014_overlay_trigger_elements';
 import { overlayTypedTriggersMigration } from './015_overlay_typed_triggers';
+import { overlayRichTextMigration } from './016_overlay_rich_text';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -38,4 +39,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '013_overlay_single_asset': overlaySingleAssetMigration,
   '014_overlay_trigger_elements': overlayTriggerElementsMigration,
   '015_overlay_typed_triggers': overlayTypedTriggersMigration,
+  '016_overlay_rich_text': overlayRichTextMigration,
 };
