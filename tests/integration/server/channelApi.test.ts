@@ -310,7 +310,7 @@ describe('channel API', () => {
   });
 
   it('manages the canvas and typed triggers, and exposes the public config to the overlay', async () => {
-    const aliasesCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['followage', 'followacho'], definition: { response: 'follow age' } } });
+    const aliasesCommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['followage', 'followacho'], definition: { response: 'follow age of {usuario} in {canal}', optionalArguments: ['canal'] } } });
     const createdSubcommand = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['hiddenlevel', 'hiddenlevel2'], definition: { response: 'level' }, isSubcommand: true } });
     expect(createdSubcommand).toMatchObject({ status: 201, body: { isSubcommand: true } });
     await expect(as('streamer', channel('/overlay/settings'))).resolves.toMatchObject({ status: 200, body: { width: 1920, height: 1080 } });
@@ -323,7 +323,7 @@ describe('channel API', () => {
     expect(catalog.status).toBe(200);
     const commandKey = `command:${aliasesCommand.body.id}`;
     expect(catalog.body).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: commandKey, trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, label: '!followage, !followacho', aliases: ['!followage', '!followacho'], isSubcommand: false }),
+      expect.objectContaining({ key: commandKey, trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, label: '!followage, !followacho', aliases: ['!followage', '!followacho'], isSubcommand: false, arguments: ['usuario', 'canal'] }),
       expect.objectContaining({ key: `command:${createdSubcommand.body.id}`, isSubcommand: true }),
       expect.objectContaining({ key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' } }),
       expect.objectContaining({ key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } }),

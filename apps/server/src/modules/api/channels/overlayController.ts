@@ -7,6 +7,7 @@ import {
   type OverlaySettings, type OverlayTrigger as OverlayTriggerAnswer, type OverlayTriggerRef,
 } from '@runge-bot/contracts/overlay';
 import { getBuiltinCommands } from '@runge-bot/core/configuration/builtinCommands';
+import { getChatCommandArgumentNames } from '@runge-bot/core/services/chatCommandExecutor';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE, POWER_UP_CLAIM_EVENT_KEY } from '@runge-bot/core/configuration/chatEvents';
 import {
   MAX_OVERLAY_FILE_BYTES, OverlayAssetInUseError, OverlayError, type OverlayAsset, type OverlayElement, type OverlayTrigger,
@@ -101,6 +102,7 @@ export class OverlayPanelController {
         aliases,
         ...(command.description ? { description: command.description } : {}),
         isSubcommand: command.isSubcommand,
+        arguments: getChatCommandArgumentNames(command.definition),
       });
     }
     for (const builtin of getBuiltinCommands()) {

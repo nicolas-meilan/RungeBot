@@ -544,11 +544,19 @@ describe('overlay', () => {
     const text = document.querySelector('textarea')!;
     fireEvent.change(text, { target: { value: 'Gracias ' } });
     text.setSelectionRange(8, 8);
-    await userEvent.click(screen.getByRole('button', { name: 'See variables and functions' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Insert {USER.displayName}' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Variables' });
+    // Every variable is written out: the event's own fields, never a bare {DATA.}.
+    for (const name of ['DATA.user_name', 'DATA.followed_at', 'EVENT.key', 'SILENT_RESPONSE']) {
+      expect(within(dialog).getByRole('button', { name: `Insert ${name}` })).toBeTruthy();
+    }
+    expect(within(dialog).queryByRole('button', { name: 'Insert USER.isMod' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Insert DATA.' })).toBeNull();
+    // Only variables: the overlay runs no functions.
+    expect(within(dialog).queryByRole('button', { name: 'Functions' })).toBeNull();
+    expect(within(dialog).getByRole('link', { name: /Open the overlay guide/ }).getAttribute('href')).toBe('/docs/overlay');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Insert USER.displayName' }));
     expect(text.value).toBe('Gracias {USER.displayName}');
-    expect(screen.getByLabelText('Variables available for Follow')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Insert {DATA.followed_at}' })).toBeTruthy();
   });
 
   it('edits inline HTML, CSS, and JavaScript without uploading code files', async () => {
@@ -559,9 +567,10 @@ describe('overlay', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'One HTML file' }));
-    await userEvent.click(screen.getByRole('button', { name: 'See variables and functions' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Insert {USER.displayName}' }));
+    await userEvent.click(screen.getByRole('option', { name: 'HTML/CSS/JS' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Insert USER.displayName' }));
+    await userEvent.keyboard('{Escape}');
     const html = document.querySelector('textarea') as HTMLTextAreaElement;
     expect(html.value).toContain('{USER.displayName}');
     await userEvent.click(screen.getByRole('tab', { name: 'CSS' }));

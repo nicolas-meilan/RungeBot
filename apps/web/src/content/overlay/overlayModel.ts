@@ -142,33 +142,6 @@ export const initialConfig = (type: OverlayElementType, width: number, height: n
   }
 };
 
-const EVENT_DATA_VARIABLES: Record<string, string[]> = {
-  onfollow: ['{DATA.user_name}', '{DATA.user_login}', '{DATA.followed_at}'],
-  onsub: ['{DATA.user_name}', '{DATA.tier}', '{DATA.is_gift}'],
-  ongift: ['{DATA.user_name}', '{DATA.total}', '{DATA.tier}', '{DATA.cumulative_total}'],
-  onbits: ['{DATA.user_name}', '{DATA.bits}', '{DATA.message}', '{DATA.is_anonymous}'],
-  onpowerup: ['{DATA.user_name}', '{DATA.user_input}', '{DATA.reward.title}', '{DATA.reward.cost}'],
-  onpowerupclaim: ['{DATA.user_name}', '{DATA.user_input}', '{DATA.reward.title}', '{DATA.reward.cost}'],
-  onraid: ['{DATA.from_broadcaster_user_name}', '{DATA.viewers}'],
-  onchannelupdate: ['{DATA.title}', '{DATA.language}', '{DATA.category_name}'],
-  onstreamonline: ['{DATA.type}', '{DATA.started_at}'],
-};
-const REWARD_VARIABLES = EVENT_DATA_VARIABLES.onpowerup!;
-
-/** The variables an element of that trigger can use (the overlay fills them when it runs). */
-export const variablesFor = (item: OverlayCatalogItem): string[] => {
-  const common = ['{USER.username}', '{USER.displayName}', '{VALUE}', '{OVERLAY_HOST}'];
-  const { trigger } = item;
-  if (trigger.sourceType === 'command' || trigger.sourceType === 'builtin') {
-    return [
-      ...common, '{USER.id}', '{USER.isMod}', '{USER.isVip}', '{USER.isSub}', '{USER.isBroadcaster}',
-      '{RESPONSE}', '{SILENT_RESPONSE}', '{ENDPOINT_RESPONSE.}', '{DATA.input}',
-    ];
-  }
-  const data = trigger.sourceType === 'powerup' ? REWARD_VARIABLES : EVENT_DATA_VARIABLES[trigger.eventKey.toLowerCase()] ?? ['{DATA.}'];
-  return [...common, '{MESSAGE}', '{EVENT_NAME}', '{EVENT_TYPE}', '{RESPONSE}', ...data];
-};
-
 /** The overlay token is the last segment of its URL (`/overlay/<token>`). */
 export const overlayTokenOf = (url: string): string => decodeURIComponent(new URL(url, window.location.href).pathname.split('/').filter(Boolean).at(-1) ?? '');
 

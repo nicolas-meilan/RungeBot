@@ -93,10 +93,13 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
 
 /**
  * The "Variables and functions" button of a template field: a side panel with what that field can
- * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one.
+ * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one. With
+ * `variables` it lists only those (the overlay's), without functions.
  */
-export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, className, linkStyle = false }: {
-  contexts: TemplateContext[];
+export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = false, label, className, linkStyle = false }: {
+  contexts?: TemplateContext[];
+  /** Only these variables, instead of what the contexts can use. */
+  variables?: ReferenceEntry[];
   target?: TemplateTarget;
   /** The field is a request header: secrets can go in it. */
   allowSecrets?: boolean;
@@ -114,12 +117,15 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
   const [query, setQuery] = useState('');
   const inserted = useRef(false);
 
+  const onlyVariables = variables !== undefined;
+  const docsHref = onlyVariables ? `/docs/${variables[0]?.page ?? ''}` : '/docs';
+
   const entries = useMemo(() => {
-    const all = tab === 'variables' ? entriesFor([...VARIABLES, ...REQUEST_VARIABLES], contexts) : entriesFor(FUNCTIONS, contexts);
+    const all = variables ?? (tab === 'variables' ? entriesFor([...VARIABLES, ...REQUEST_VARIABLES], contexts) : entriesFor(FUNCTIONS, contexts));
     const words = query.trim().toLowerCase();
     if (!words) return all;
     return all.filter((entry) => `${entry.name} ${pick(entry.description, language)}`.toLowerCase().includes(words));
-  }, [tab, contexts, query, language]);
+  }, [tab, contexts, variables, query, language]);
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) inserted.current = false; }}>
@@ -127,12 +133,12 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
         {linkStyle ? (
           <button type="button" className={cn('inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline', className)}>
             <Braces className="size-3.5" aria-hidden />
-            {label ?? t('templateHelp.open')}
+            {label ?? t(onlyVariables ? 'templateHelp.variables' : 'templateHelp.open')}
           </button>
         ) : (
           <Button size="sm" className={cn('h-7 border-accent/40 bg-accent-soft px-2.5 text-accent hover:border-accent/70 hover:bg-accent-soft hover:text-accent', className)}>
             <Braces aria-hidden />
-            {label ?? t('templateHelp.open')}
+            {label ?? t(onlyVariables ? 'templateHelp.variables' : 'templateHelp.open')}
           </Button>
         )}
       </Dialog.Trigger>
@@ -148,15 +154,15 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
         >
           <div className="flex items-start justify-between gap-3 border-b border-line p-4">
             <div className="min-w-0">
-              <Dialog.Title className="m-0 text-base font-semibold text-fg">{t('templateHelp.title')}</Dialog.Title>
-              <Dialog.Description className="mt-1 mb-0 text-[13px] text-fg-muted">{t('templateHelp.description')}</Dialog.Description>
+              <Dialog.Title className="m-0 text-base font-semibold text-fg">{t(onlyVariables ? 'templateHelp.variables' : 'templateHelp.title')}</Dialog.Title>
+              <Dialog.Description className="mt-1 mb-0 text-[13px] text-fg-muted">{t(onlyVariables ? 'templateHelp.variablesDescription' : 'templateHelp.description')}</Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <Button variant="ghost" size="icon" aria-label={t('templateHelp.close')}><X aria-hidden /></Button>
             </Dialog.Close>
           </div>
           <div className="flex flex-col gap-3 border-b border-line p-4">
-            <div className="flex gap-1 rounded-lg bg-bg p-1" role="group">
+            {!onlyVariables && <div className="flex gap-1 rounded-lg bg-bg p-1" role="group">
               {(['variables', 'functions'] as const).map((option) => (
                 <button
                   key={option}
@@ -168,7 +174,7 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
                   {t(`templateHelp.${option}`)}
                 </button>
               ))}
-            </div>
+            </div>}
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
               <Input id={searchId} type="search" className="pl-9" placeholder={t('templateHelp.search')} aria-label={t('templateHelp.search')} value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -181,8 +187,8 @@ export const TemplateHelp = ({ contexts, target, allowSecrets = false, label, cl
             {entries.length === 0 && <li className="text-sm text-fg-muted">{t('templateHelp.empty')}</li>}
           </ul>
           <div className="border-t border-line p-4">
-            <a className="inline-flex items-center gap-2 text-sm text-accent no-underline hover:underline" href="/docs" target="_blank" rel="noreferrer">
-              <BookOpen className="size-4" aria-hidden />{t('templateHelp.openDocs')}<ExternalLink className="size-3" aria-hidden />
+            <a className="inline-flex items-center gap-2 text-sm text-accent no-underline hover:underline" href={docsHref} target="_blank" rel="noreferrer">
+              <BookOpen className="size-4" aria-hidden />{t(onlyVariables ? 'templateHelp.openPageDocs' : 'templateHelp.openDocs')}<ExternalLink className="size-3" aria-hidden />
             </a>
           </div>
         </Dialog.Content>

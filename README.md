@@ -730,7 +730,7 @@ Details:
 
 Each channel has its own overlay page at `http://localhost:<PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the events of its channel. Messages only go from the bot to the overlay. What the overlay shows is configured in the panel's **Overlay** page:
+The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the runs of its channel that fire one of its enabled triggers. Messages only go from the bot to the overlay. What the overlay shows is configured in the panel's **Overlay** page:
 
 - A **trigger** is what fires it: a stored command (by its ID, so renaming or adding aliases keeps it, and removing the command, from the chat or the panel, removes its trigger too), a built-in command (`!help`), a Twitch event (`onfollow`, `onraid`, ...), or a channel point reward by its title (a redemption also fires `onpowerup` and `onpowerupclaim`).
 - Each trigger runs ordered, independent **elements**, each with its own duration, delay, and position on the canvas: **media** (one image, audio, or video file from the channel's library), **text** (optionally read aloud with text-to-speech, with its volume and voice), **HTML/CSS/JS** (runs in a sandboxed frame), or an **iframe** (an `https` URL, or one that starts with a variable such as `{ENDPOINT_RESPONSE.data.0.embed_url}`). Texts and URLs can use the run's variables (`{RESPONSE}`, `{SILENT_RESPONSE}`, `{DATA.user_name}`, `{OVERLAY_HOST}`, ...); values inside a URL's query are encoded.
@@ -738,7 +738,7 @@ The page connects to the bot through the WebSocket at `/events/<overlay token>`,
 
 The overlay reloads its configuration when it changes, so new commands and triggers need no rebuild.
 
-Every command or event execution sends a `COMMAND_EXECUTED` message with this shape:
+Every command or event execution that fires at least one enabled trigger sends a `COMMAND_EXECUTED` message with this shape (the rest never reach the overlay, whose custom HTML runs JavaScript):
 
 ```json
 {
@@ -758,7 +758,7 @@ Every command or event execution sends a `COMMAND_EXECUTED` message with this sh
 }
 ```
 
-`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed, endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed (tokens, user variables, and any field named like a token, secret, password, key, credential, email, or refresh), endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
 
 ## Export and import
 
@@ -847,12 +847,12 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
 - **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
-- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test** it.
+- **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test alert**. Each text, HTML, or URL field has **Variables**: the variables of that trigger written out (`{DATA.user_name}`, `{EVENT.key}`, the command's arguments), with a search, **Insert** (at the cursor), and links to the overlay page of the guide (`/docs/overlay`).
 - **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
 
 Moderators do not see variables, settings, the overlay, or export/import.
 
-**Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, connecting the channel and the bot (logins, moderators, settings, overlay, export), commands, variables, functions, subcommands, requests, default values, lists, events, timers, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. The menu links to it from every section, and every page has a **Guide** button to its part of it. New commands, events, timers, and list expirations open with a short explanation, an example, and **See variables and functions**; each template field of the editors also has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
+**Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, connecting the channel and the bot (logins, moderators, settings, overlay, export), commands, variables, functions, subcommands, requests, default values, lists, events, timers, the overlay, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. The menu links to it from every section, and every page has a **Guide** button to its part of it. New commands, events, timers, and list expirations open with a short explanation, an example, and **See variables and functions**; each template field of the editors also has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
 
 The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
 
@@ -944,66 +944,13 @@ erDiagram
     user ||--o{ panel_session : logs_in
     bot |o--o{ chat_channel_settings : chats_in
 
-    user {
-        int id PK
-        string public_id UK "random UUID exposed to the panel"
-        string twitch_id UK
-        string username UK "lowercase, name in the bot"
-        string twitch_username UK "lowercase, Twitch login"
-        int username_chosen "0 while generic"
-    }
     bot {
         int id PK
         int user_id FK, UK
     }
-    oauth_tokens {
-        int user_id PK, FK
-        string access_token "encrypted"
-        string refresh_token "encrypted"
-    }
-    panel_session {
-        string id_hash PK "SHA-256 of the cookie ID"
-        int user_id FK
-        string moderated_twitch_ids "JSON"
-        int moderation_checked_at
-        int last_seen_at
-        int expires_at
-    }
-    chat_permission_role {
-        int id PK
-        string role_key UK
-        string description
-        int sort_order UK
-    }
-    chat_permission_role_alias {
-        string alias PK
-        int role_id FK
-    }
-    chat_permission_access {
-        int required_role_id PK, FK
-        int viewer_role_id PK, FK
-    }
     chat_builtin_command_permission {
         string alias PK
         int required_role_id FK
-    }
-    chat_command_value {
-        int id PK
-        string value "JSON definition"
-        string description
-        int required_role_id FK
-        boolean is_subcommand
-    }
-    chat_command_alias {
-        int user_id PK, FK
-        string alias PK
-        int chat_command_value_id FK
-    }
-    chat_command_default_value {
-        int chat_command_value_id PK, FK
-        string lookup_value PK
-        string target_field PK
-        string values_json
     }
     chat_channel_settings {
         int user_id PK, FK
@@ -1016,76 +963,129 @@ erDiagram
         boolean allow_mod_panel "nullable"
         string command_prefix "nullable"
     }
-    overlay {
-        int id PK
-        int user_id FK, UK
-        string token UK
-        int width "default 1920"
-        int height "default 1080"
-    }
-    overlay_trigger {
-        int id PK
-        int overlay_id FK
-        string source_type "command | builtin | eventsub | powerup"
-        int chat_command_value_id FK "nullable; command triggers"
-        string builtin_command "nullable; builtin triggers"
-        string event_key "nullable; eventsub and powerup triggers"
-        boolean enabled
-    }
-    overlay_element {
-        int id PK
-        int overlay_trigger_id FK
-        int position
-        string type "media | text | html | iframe"
-        int duration_seconds "default 10"
-        int delay_seconds "default 0"
-        string config_json "type-specific settings"
-        int asset_id FK "nullable; one media file"
-    }
-    overlay_asset {
-        int id PK
-        int overlay_id FK
-        string storage_key UK
-        string sha256 "UK with overlay_id"
-        string original_name
-        string media_type
-        int size_bytes
-        int created_at
-    }
-    user_variable {
+    chat_command_alias {
         int user_id PK, FK
-        string name PK
-        string value "encrypted"
+        string alias PK
+        int chat_command_value_id FK
+    }
+    chat_command_default_value {
+        int chat_command_value_id PK, FK
+        string lookup_value PK
+        string target_field PK
+        string values_json "JSON"
+    }
+    chat_command_value {
+        int id PK
+        string value "definition JSON"
+        string description
+        int required_role_id FK
+        boolean is_subcommand "default false"
     }
     chat_event {
         int user_id PK, FK
         string source_type PK "eventsub | powerup"
         string event_key PK
         string action
+        string description "default empty"
+    }
+    chat_list {
+        int id PK
+        int user_id FK "UK with name"
+        string name "UK with user_id"
+        boolean is_available "default true"
+        int created_at
+        int expire_after_minutes "nullable"
+        string on_expire_action "nullable"
+    }
+    chat_list_item {
+        int id PK
+        int list_id FK "UK with position"
+        int position "UK with list_id"
+        string data_json "JSON"
+        int created_at
+    }
+    chat_permission_access {
+        int required_role_id PK, FK
+        int viewer_role_id PK, FK
+    }
+    chat_permission_role {
+        int id PK
+        string role_key UK
         string description
+        int sort_order UK
+    }
+    chat_permission_role_alias {
+        string alias PK
+        int role_id FK
     }
     chat_timer {
         int user_id PK, FK
         string name PK
         int interval_minutes "1 to 1440"
         string action
-        string description
+        string description "default empty"
     }
-    chat_list {
-        int id PK
-        int user_id FK "UK with name"
-        string name "UK with user_id"
-        boolean is_available
-        int created_at
-        int expire_after_minutes
-        string on_expire_action
+    oauth_tokens {
+        int user_id PK, FK
+        string access_token "encrypted"
+        string refresh_token "encrypted"
     }
-    chat_list_item {
+    overlay {
         int id PK
-        int list_id FK "UK with position"
-        int position "UK with list_id"
-        string data_json
+        int user_id FK, UK
+        string token UK "secret of the overlay URL"
+        int width "default 1920"
+        int height "default 1080"
+    }
+    overlay_asset {
+        int id PK
+        int overlay_id FK "UK with sha256"
+        string storage_key UK "file name on disk"
+        string sha256 "UK with overlay_id"
+        string original_name
+        string media_type
+        int size_bytes
         int created_at
+    }
+    overlay_element {
+        int id PK
+        int overlay_trigger_id FK "UK with position"
+        int position "UK with overlay_trigger_id"
+        string type "media | text | html | iframe"
+        int duration_seconds "default 10"
+        int delay_seconds "default 0"
+        string config_json "default {}; layout and type settings"
+        int asset_id FK "nullable; media elements"
+    }
+    overlay_trigger {
+        int id PK
+        int overlay_id FK "one trigger per command, built-in, or event"
+        string source_type "command | builtin | eventsub | powerup"
+        int chat_command_value_id FK "nullable; command triggers"
+        string builtin_command "nullable; builtin triggers"
+        string event_key "nullable; eventsub and powerup triggers"
+        boolean enabled "default true"
+    }
+    panel_session {
+        string id_hash PK "SHA-256 of the cookie"
+        int user_id FK
+        string moderated_twitch_ids "JSON"
+        int moderation_checked_at
+        int last_seen_at
+        int expires_at
+    }
+    user {
+        int id PK
+        string twitch_id UK
+        string username UK "name in the bot"
+        string twitch_username UK "Twitch login"
+        boolean username_chosen "default true"
+        string public_id UK "nullable; random; panel URLs"
+    }
+    user_variable {
+        int user_id PK, FK
+        string name PK
+        string value "encrypted"
     }
 ```
 

@@ -38,10 +38,11 @@ const channels = {
 };
 
 /** Attaches a new overlay events server to an HTTP server on a free port. */
-/** The enabled triggers of the overlay repository: by default, none. */
+/** The enabled triggers of the overlay repository: none, or by default every fired one. */
 const noTriggers = { findEnabledTriggers: async (): Promise<TriggerRef[]> => [] };
+const allTriggers = { findEnabledTriggers: async (_channelId: number, refs: TriggerRef[]): Promise<TriggerRef[]> => refs };
 
-const startServer = async (overlay: { findEnabledTriggers: (channelId: number, refs: TriggerRef[]) => Promise<TriggerRef[]> } = noTriggers) => {
+const startServer = async (overlay: { findEnabledTriggers: (channelId: number, refs: TriggerRef[]) => Promise<TriggerRef[]> } = allTriggers) => {
   vi.resetModules();
   const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
   server = new BotEventsServer(channels, overlay);
@@ -95,7 +96,7 @@ const commandEvent = (overrides: Partial<CommandEvent> = {}): CommandEvent => ({
   source: 'chat',
   data: { user: 'ana' },
   response: 'Hola ana',
-  overlayTriggers: [],
+  overlayTriggers: [{ sourceType: 'command', commandId: 1 }],
   ...overrides,
 });
 
@@ -134,6 +135,8 @@ describe('bot events server', () => {
       data: {
         user: '  ana  ',
         token: 'secret',
+        email: 'ana@example.com',
+        refresh: 'r',
         nested: { header: 'Authorization: abc', note: 'Bearer abc.def==' },
         values: Array.from({ length: 40 }, (_, index) => index),
         infinite: Number.NEGATIVE_INFINITY,
@@ -176,6 +179,17 @@ describe('bot events server', () => {
     expect(findEnabledTriggers).toHaveBeenCalledWith(1, fired);
     expect(messages()[0]!.value).toMatchObject({ overlayTriggers: ['command:42'] });
     expect(messages()[0]!.value).not.toHaveProperty('commandId');
+  });
+
+  it('sends nothing when the event fires no enabled trigger, but still closes overlays of a regenerated token', async () => {
+    await startServer(noTriggers);
+    const { messages, closed } = await connect(TOKEN_A);
+    await server.sendCommandExecuted(1, commandEvent());
+    expect(logger.info).toHaveBeenCalledWith('No overlay trigger for !hola. Command event not sent.');
+    channelTokens.set(1, 'regenerated-token');
+    await server.sendCommandExecuted(1, commandEvent());
+    expect(await closed).toBe(1008);
+    expect(messages()).toEqual([]);
   });
 
   it('sends events without a command, named by their event key', async () => {

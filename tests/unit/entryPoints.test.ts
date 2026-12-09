@@ -120,7 +120,7 @@ describe('index', () => {
     const application = await startApp();
     const overlay = await connectOverlay(application.url!);
     const botEvents = (app.loadSupervisor.mock.calls[0][1] as { overlays: ChannelOverlays }).overlays;
-    await botEvents.forChannel(1).commandExecuted({ command: '!hola', source: 'chat', data: {}, response: 'Hola', overlayTriggers: [] });
+    await botEvents.forChannel(1).commandExecuted({ command: '!hola', source: 'chat', data: {}, response: 'Hola', overlayTriggers: [{ sourceType: 'command', commandId: 7 }] });
     await vi.waitFor(() => expect(overlay.received).toEqual([expect.objectContaining({ key: '!hola' })]));
   });
 

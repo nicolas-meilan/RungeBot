@@ -6,7 +6,10 @@ import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from 
 import { DOCS_PAGE_IDS, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
 import { DOCS_PAGES } from '../../apps/web/src/docs/pages';
 import { RECIPES } from '../../apps/web/src/docs/recipes';
-import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VARIABLES } from '../../apps/web/src/docs/reference';
+import { templateContext } from '../../apps/overlay/src/template';
+import {
+  ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, overlayVariablesFor, REQUEST_VARIABLES, VARIABLES,
+} from '../../apps/web/src/docs/reference';
 
 // The documentation keeps up with the bot: whatever the core adds must be documented.
 
@@ -64,8 +67,37 @@ describe('documentation reference', () => {
     expect(ADMIN_BUILTINS.map(({ command }) => command).sort()).toEqual([...getAdminCommands()].sort());
   });
 
+  it('documents every variable the overlay fills, and only those', () => {
+    const context = templateContext({
+      type: 'COMMAND_EXECUTED',
+      key: '!clip',
+      value: {
+        source: 'chat',
+        data: {},
+        user: { id: '1', username: 'ana', displayName: 'Ana', isBroadcaster: false, isMod: false, isVip: false, isSubscriber: true },
+        event: { key: 'onfollow', sourceType: 'eventsub', username: 'ana', message: 'hola' },
+        endpointResponse: {},
+      },
+    }, 'localhost');
+    const documented = OVERLAY_VARIABLES.map(({ name }) => name.split('.')[0]!);
+    expect([...new Set(documented)].sort()).toEqual(Object.keys(context).filter((key) => key !== 'DATA').sort());
+    for (const { name } of OVERLAY_VARIABLES.filter(({ name }) => name.startsWith('USER.') || name.startsWith('EVENT.'))) {
+      const [root, field] = name.split('.') as [string, string];
+      expect(context[root], name).toHaveProperty(field);
+    }
+  });
+
+  it('writes out the {DATA...} fields of each overlay trigger', () => {
+    const names = (entries: { name: string }[]) => entries.map(({ name }) => name).filter((name) => name.startsWith('DATA.'));
+    expect(names(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onraid' }))).toEqual(EVENTS.find(({ key }) => key === 'onraid')!.fields.map((field) => `DATA.${field}`));
+    expect(names(overlayVariablesFor({ sourceType: 'powerup', eventKey: 'my reward' }))).toContain('DATA.reward.title');
+    expect(names(overlayVariablesFor({ sourceType: 'command' }, ['texto', 'voz']))).toEqual(['DATA.texto', 'DATA.voz']);
+    expect(names(overlayVariablesFor({ sourceType: 'builtin' }))).toEqual(['DATA.input']);
+    expect(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onfollow' }).map(({ name }) => name)).not.toContain('USER.isMod');
+  });
+
   it('points every entry to a section of its page, in both languages', () => {
-    for (const entry of [...VARIABLES, ...REQUEST_VARIABLES, ...FUNCTIONS]) {
+    for (const entry of [...VARIABLES, ...REQUEST_VARIABLES, ...FUNCTIONS, ...OVERLAY_VARIABLES]) {
       for (const language of LANGUAGES) {
         expect(headingIds(language, entry.page), `${entry.name} → ${language}/${entry.page}#${entry.anchor}`).toContain(entry.anchor);
       }

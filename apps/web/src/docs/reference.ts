@@ -538,3 +538,69 @@ export const ADMIN_BUILTINS: BuiltinReference[] = [
 export const entriesFor = (entries: ReferenceEntry[], contexts: TemplateContext[]): ReferenceEntry[] => (
   entries.filter((entry) => entry.contexts.some((context) => contexts.includes(context)))
 );
+
+/** What fired an overlay element: a command (stored or built-in), or a Twitch event or reward. */
+export type OverlaySource = 'command' | 'event';
+
+export interface OverlayVariable extends ReferenceEntry {
+  sources: OverlaySource[];
+}
+
+const overlayVariable = (name: string, sources: OverlaySource[], description: Localized, extra: Partial<OverlayVariable> = {}): OverlayVariable => ({
+  name, insert: `{${name}}`, contexts: [], sources, description, page: 'overlay', anchor: 'variables', ...extra,
+});
+
+const BOTH: OverlaySource[] = ['command', 'event'];
+
+/*
+ * What the overlay fills in its elements (apps/overlay/src/template.ts). The {DATA...} fields depend
+ * on the trigger: overlayVariablesFor adds them. tests/unit/docsReference.test.ts checks this list
+ * against the overlay runtime.
+ */
+export const OVERLAY_VARIABLES: OverlayVariable[] = [
+  overlayVariable('USER.username', BOTH, { es: 'El usuario de Twitch de quien usó el comando o generó el evento, en minúsculas.', en: 'The Twitch login of whoever used the command or caused the event, lowercase.' }),
+  overlayVariable('USER.displayName', BOTH, { es: 'Su nombre como se ve en el chat. En un raid, el canal que raideó.', en: 'Their name as the chat shows it. In a raid, the raiding channel.' }),
+  overlayVariable('USER.id', ['command'], { es: 'El ID de Twitch de quien usó el comando.', en: 'The Twitch ID of whoever used the command.' }),
+  overlayVariable('USER.isMod', ['command'], { es: '`true` si es moderador.', en: '`true` if they are a moderator.' }),
+  overlayVariable('USER.isVip', ['command'], { es: '`true` si es VIP.', en: '`true` if they are a VIP.' }),
+  overlayVariable('USER.isSub', ['command'], { es: '`true` si está suscripto.', en: '`true` if they are subscribed.' }),
+  overlayVariable('USER.isBroadcaster', ['command'], { es: '`true` si es el dueño del canal.', en: '`true` if they own the channel.' }),
+  overlayVariable('VALUE', BOTH, { es: 'Todo lo que se escribió después del comando. En eventos, el mensaje o, si no hay, el usuario.', en: 'Everything typed after the command. In events, the message or, without one, the user.' }),
+  overlayVariable('MESSAGE', BOTH, { es: 'El mensaje del evento: el texto de un canje, de los bits o de la suscripción.', en: 'The event\'s message: the text of a redemption, the bits, or the subscription.' }),
+  overlayVariable('RESPONSE', BOTH, { es: 'Lo que el bot respondió en el chat.', en: 'What the bot answered in the chat.' }),
+  overlayVariable('SILENT_RESPONSE', BOTH, { es: 'El texto de `{silent=(...)}`: lo que la respuesta calculó sin mandarlo al chat. Ideal para texto a voz.', en: 'The text of `{silent=(...)}`: what the response worked out without sending it to the chat. Handy for text-to-speech.' }, { example: { es: '{silent=({USER.displayName} dijo: {VALUE})}', en: '{silent=({USER.displayName} said: {VALUE})}' } }),
+  overlayVariable('ENDPOINT_RESPONSE.<field>', ['command'], {
+    es: 'La respuesta de la request del comando (o de un comando que llamó). Los campos dependen de la API; se escriben con puntos, y los índices de listas con números.',
+    en: 'The answer of the command\'s request (or of a command it called). The fields depend on the API; write them with dots, and list indexes as numbers.',
+  }, { insert: '{ENDPOINT_RESPONSE.}', example: '{ENDPOINT_RESPONSE.data.0.id}' }),
+  overlayVariable('EVENT_NAME', BOTH, { es: 'El comando o el evento que corrió: `!clip`, `onfollow`, o el título de la recompensa.', en: 'The command or event that ran: `!clip`, `onfollow`, or the reward title.' }),
+  overlayVariable('EVENT_TYPE', BOTH, { es: '`eventsub` o `powerup` en eventos; `chat` o `command` en comandos.', en: '`eventsub` or `powerup` for events; `chat` or `command` for commands.' }),
+  overlayVariable('EVENT.key', ['event'], { es: 'La clave del evento: `onfollow`, o el título de la recompensa en minúsculas.', en: 'The event key: `onfollow`, or the reward title in lowercase.' }),
+  overlayVariable('EVENT.sourceType', ['event'], { es: '`eventsub` (eventos de Twitch) o `powerup` (recompensas).', en: '`eventsub` (Twitch events) or `powerup` (rewards).' }),
+  overlayVariable('EVENT.username', ['event'], { es: 'El usuario que generó el evento.', en: 'The user who caused the event.' }),
+  overlayVariable('EVENT.message', ['event'], { es: 'El mensaje del evento, si tiene.', en: 'The event\'s message, if it has one.' }),
+  overlayVariable('OVERLAY_HOST', BOTH, { es: 'El host del overlay, sin puerto (`localhost`): el `parent` que piden los clips embebidos de Twitch.', en: 'The overlay\'s host, without the port (`localhost`): the `parent` Twitch clip embeds ask for.' }, { example: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}' }),
+];
+
+const dataField = (field: string, description: Localized): OverlayVariable => overlayVariable(`DATA.${field}`, BOTH, description);
+
+/**
+ * The variables of one overlay trigger, written out: the fields of {DATA...} of its event or the
+ * arguments of its command.
+ */
+export const overlayVariablesFor = (
+  trigger: { sourceType: 'command' | 'builtin' } | { sourceType: 'eventsub' | 'powerup'; eventKey: string },
+  commandArguments: string[] = [],
+): OverlayVariable[] => {
+  if (trigger.sourceType === 'command' || trigger.sourceType === 'builtin') {
+    const own = OVERLAY_VARIABLES.filter((entry) => entry.sources.includes('command'));
+    const data = commandArguments.length
+      ? commandArguments.map((name) => dataField(name, { es: `El argumento \`${name}\` del comando, con su valor por defecto si no se escribió.`, en: `The command's \`${name}\` argument, with its default value when it was not typed.` }))
+      : [dataField('input', { es: 'El texto que recibió el comando (no tiene argumentos).', en: 'The text the command received (it has no arguments).' })];
+    return [...own, ...data];
+  }
+  const own = OVERLAY_VARIABLES.filter((entry) => entry.sources.includes('event'));
+  const eventKey = 'eventKey' in trigger && trigger.sourceType === 'eventsub' ? trigger.eventKey : 'onpowerup';
+  const fields = EVENTS.find(({ key }) => key === eventKey)?.fields ?? [];
+  return [...own, ...fields.map((field) => dataField(field, { es: `El campo \`${field}\` que manda Twitch.`, en: `The \`${field}\` field Twitch sends.` }))];
+};

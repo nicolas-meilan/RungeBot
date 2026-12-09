@@ -42,7 +42,7 @@ const sanitizeCommandEventData = (value: unknown, depth = 0): unknown => {
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>)
       .filter(([name]) => (
-        !/(?:token|secret|password|authorization|credential|api[_-]?key)/i.test(name)
+        !/(?:token|secret|password|authorization|credential|api[_-]?key|e-?mail|refresh)/i.test(name)
         && !['__proto__', 'prototype', 'constructor'].includes(name)
       ))
       .slice(0, 50)
@@ -167,8 +167,9 @@ export class BotEventsServer implements ChannelOverlays {
   }
 
   /**
-   * Sends a COMMAND_EXECUTED message to every overlay of the channel. Overlays that connected with
-   * a token the channel no longer has are closed instead. Never rejects.
+   * Sends a COMMAND_EXECUTED message to every overlay of the channel, only when it fires an enabled
+   * trigger: what fires nothing never reaches the overlay (its custom HTML runs JavaScript). Overlays
+   * that connected with a token the channel no longer has are closed instead. Never rejects.
    */
   public async sendCommandExecuted(channelId: number, event: CommandExecutedEvent): Promise<void> {
     const name = event.command ?? event.event?.key ?? 'unknown';
@@ -184,7 +185,7 @@ export class BotEventsServer implements ChannelOverlays {
         return;
       }
       const enabled = await this.overlay.findEnabledTriggers(channelId, event.overlayTriggers);
-      const payload = serializeCommandEvent(event, enabled.map(overlayTriggerKey));
+      const payload = enabled.length ? serializeCommandEvent(event, enabled.map(overlayTriggerKey)) : undefined;
       const currentToken = await this.channels.getOverlayToken(channelId);
       let sent = 0;
       for (const [ws, token] of overlays) {
@@ -192,11 +193,12 @@ export class BotEventsServer implements ChannelOverlays {
           logger.info('Closing an overlay whose token was regenerated.');
           this.forget(channelId, ws);
           ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
-        } else if (ws.readyState === WebSocket.OPEN) {
+        } else if (payload && ws.readyState === WebSocket.OPEN) {
           ws.send(payload);
           sent++;
         }
       }
+      if (!payload) logger.info(`No overlay trigger for ${sanitizeCommandEventText(name, 100)}. Command event not sent.`);
       if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
     } catch (error) {
       logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);
