@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decideLoginNavigation, decideNavigation, decideNewWindow, isAppUrl, isExternalUrl,
+  decideDocsNavigation, decideLoginNavigation, decideNavigation, decideNewWindow, isAppUrl, isDocsUrl, isExternalUrl,
 } from '../../../apps/desktop/src/navigation';
 
 const APP = 'http://localhost:6789';
@@ -53,10 +53,24 @@ describe('decideLoginNavigation (login window)', () => {
 });
 
 describe('decideNewWindow', () => {
-  it('never opens a window inside the app', () => {
-    expect(decideNewWindow('http://localhost:6789/overlay/abc')).toBe('external');
-    expect(decideNewWindow('https://id.twitch.tv/')).toBe('external');
-    expect(decideNewWindow('file:///etc/passwd')).toBe('block');
+  it('opens the guide in its window and nothing else inside the app', () => {
+    expect(decideNewWindow('http://localhost:6789/docs', APP)).toBe('docs');
+    expect(decideNewWindow('http://localhost:6789/docs/commands#aliases', APP)).toBe('docs');
+    expect(decideNewWindow('http://localhost:6789/docsx', APP)).toBe('external');
+    expect(decideNewWindow('http://localhost:6789/overlay/abc', APP)).toBe('external');
+    expect(decideNewWindow('http://localhost:6790/docs', APP)).toBe('external');
+    expect(decideNewWindow('https://id.twitch.tv/', APP)).toBe('external');
+    expect(decideNewWindow('file:///etc/passwd', APP)).toBe('block');
+  });
+});
+
+describe('decideDocsNavigation (guide window)', () => {
+  it('stays on the guide, sends web links out, and keeps the panel out of it', () => {
+    expect(decideDocsNavigation('http://localhost:6789/docs/recipes/x', APP)).toBe('allow');
+    expect(decideDocsNavigation('https://dev.twitch.tv/docs/api', APP)).toBe('external');
+    expect(decideDocsNavigation('http://localhost:6789/channels/1', APP)).toBe('block');
+    expect(decideDocsNavigation('http://localhost:6789/auth/twitch/panel', APP)).toBe('block');
+    expect(decideDocsNavigation('javascript:alert(1)', APP)).toBe('block');
   });
 });
 
@@ -65,6 +79,8 @@ describe('isAppUrl and isExternalUrl', () => {
     expect(isAppUrl('http://localhost:6789/x', APP)).toBe(true);
     expect(isAppUrl('http://localhost:6790/x', APP)).toBe(false);
     expect(isAppUrl('garbage', APP)).toBe(false);
+    expect(isDocsUrl('http://localhost:6789/docs?x=1', APP)).toBe(true);
+    expect(isDocsUrl('http://localhost:6789/', APP)).toBe(false);
     expect(isExternalUrl('https://paypal.com')).toBe(true);
     expect(isExternalUrl('ms-settings:privacy')).toBe(false);
   });

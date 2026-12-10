@@ -37,6 +37,7 @@ import {
   parseRecoveryKey,
   replaceEncryptionKey,
 } from './encryptionKey';
+import { openDocsWindow } from './docsWindow';
 import { openLoginWindow } from './loginWindow';
 import { buildAppMenu, buildTrayMenu, trayTooltip, type HelpActions, type TrayState } from './menus';
 import { getMessages } from './messages';
@@ -569,7 +570,9 @@ const createWindow = (showWhenReady: boolean): BrowserWindow => {
     if (event.isMainFrame) guard(event);
   });
   contents.setWindowOpenHandler(({ url }) => {
-    if (decideNewWindow(url) === 'external') openExternal(url);
+    const decision = decideNewWindow(url, APP_ORIGIN);
+    if (decision === 'docs') openDocsWindow(url, { appOrigin: APP_ORIGIN, backgroundColor: BACKGROUND_COLOR, icon: appIcon(), openExternal });
+    else if (decision === 'external') openExternal(url);
     return { action: 'deny' };
   });
   return window;

@@ -66,7 +66,8 @@ export const openLoginWindow = (url: string, options: LoginWindowOptions): void 
     if (event.isMainFrame) guard(event);
   });
   contents.setWindowOpenHandler(({ url: target }) => {
-    if (decideNewWindow(target) === 'external') options.openExternal(target);
+    // The guide too: the login window is modal, so it goes to the system browser.
+    if (decideNewWindow(target, options.appOrigin) !== 'block') options.openExternal(target);
     return { action: 'deny' };
   });
   contents.on('before-input-event', (event, input) => {
