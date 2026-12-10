@@ -73,6 +73,12 @@ const mockOverlayEditor = () => {
   let canvas = { width: 1920, height: 1080 };
   let saved: { trigger: Record<string, unknown>; enabled: boolean; elements: Array<Record<string, unknown>> } | undefined;
   const channelApi = '/api/channels/00000000-0000-4000-8000-000000000001/overlay';
+  // Newest first, as the server sends them.
+  let assets = [
+    { id: 16, originalName: 'pixel.png', mediaType: 'image/png', sizeBytes: 68, url: '/overlay-assets/pixel' },
+    { id: 15, originalName: 'alert.webm', mediaType: 'video/webm', sizeBytes: 300, url: '/overlay-assets/video' },
+    { id: 14, originalName: 'alert.mp3', mediaType: 'audio/mpeg', sizeBytes: 200, url: '/overlay-assets/audio' },
+  ];
   network.use(
     http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
     http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
@@ -91,11 +97,15 @@ const mockOverlayEditor = () => {
       }]);
     }),
     http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json([])),
-    http.get(`${channelApi}/assets`, () => HttpResponse.json([
-      { id: 14, originalName: 'alert.mp3', mediaType: 'audio/mpeg', sizeBytes: 200, url: '/overlay-assets/audio' },
-      { id: 15, originalName: 'alert.webm', mediaType: 'video/webm', sizeBytes: 300, url: '/overlay-assets/video' },
-      { id: 16, originalName: 'pixel.png', mediaType: 'image/png', sizeBytes: 68, url: '/overlay-assets/pixel' },
-    ])),
+    http.get(`${channelApi}/assets`, () => HttpResponse.json(assets)),
+    http.post(`${channelApi}/assets`, async ({ request }) => {
+      const name = decodeURIComponent(request.headers.get('X-File-Name') ?? '');
+      received.push({ method: 'POST', path: '/overlay/assets', body: name });
+      if (name === 'broken.png') return HttpResponse.json({ statusCode: 400, message: 'Unsupported overlay file.' }, { status: 400 });
+      const asset = { id: 17, originalName: name, mediaType: 'image/png', sizeBytes: 1024 * 1024, url: '/overlay-assets/new' };
+      assets = [asset, ...assets];
+      return HttpResponse.json(asset);
+    }),
     http.put(`${channelApi}/triggers`, async ({ request }) => {
       const body = await request.json() as Exclude<typeof saved, undefined>;
       saved = body;
@@ -286,31 +296,29 @@ describe('overlay', () => {
     expect(overlayPageFrame?.className).toContain('max-w-none');
     expect(overlayPageFrame?.className).toContain('lg:px-5');
     expect(screen.getByRole('main').className).toContain('overflow-hidden');
-    const columns = ['overlay-trigger-column', 'overlay-canvas-column', 'overlay-elements-column'].map((testId) => screen.getByTestId(testId));
+    // The overlay editor starts with the menu collapsed to its icons.
+    expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');
+    // The list, the elements, and last the canvas; the layout follows the page's own width, never a forced minimum.
+    const columns = ['overlay-trigger-column', 'overlay-elements-column', 'overlay-canvas-column'].map((testId) => screen.getByTestId(testId));
     expect(columns[0]!.compareDocumentPosition(columns[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(columns[1]!.compareDocumentPosition(columns[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(columns[2]!.className).toContain('overflow-y-auto');
-    expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(11.2rem,0.54fr)');
-    expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(14.4rem,0.7fr)');
-    expect(screen.getByTestId('overlay-assets-library').className).toContain('order-first');
-    expect(screen.getByTestId('overlay-browser-source').className).toContain('w-full');
-    expect(screen.getByTestId('overlay-browser-source').className).toContain('items-center');
-    expect(screen.getByTestId('overlay-browser-source').className).toContain('rounded-2xl');
-    expect(screen.getByTestId('overlay-browser-source').className).toContain('px-4');
-    expect(screen.getByTestId('overlay-page').style.minWidth).toContain('0.9');
-    expect(await screen.findByText('For safety, set this source\'s Page permissions to "No access to OBS".')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show files' }).getAttribute('aria-expanded')).toBe('false');
-    await userEvent.click(screen.getByRole('button', { name: 'Show files' }));
-    expect(await screen.findByLabelText('Upload files')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Hide files' }));
-    expect(screen.getByLabelText('Upload files')).toBeTruthy();
+    expect(screen.getByTestId('overlay-page').className).toContain('@container');
+    expect(screen.getByTestId('overlay-page').style.minWidth).toBe('');
+    expect(screen.getByTestId('overlay-layout').className).toContain('@3xl:grid-cols-');
+    expect(screen.getByTestId('overlay-workspace').className).toContain('@6xl:grid-cols-');
+    // Narrow: the selected trigger hides the list and offers a way back to it.
+    expect(columns[0]!.className).toContain('@max-3xl:hidden');
+    expect(screen.getByRole('button', { name: 'Commands and events' }).className).toContain('@3xl:hidden');
+    // The files live in the element's file dialog, and the OBS URL in the header's dialog.
+    expect(screen.queryByTestId('overlay-assets-library')).toBeNull();
+    expect(screen.queryByTestId('overlay-browser-source')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Browser source' })).toBeTruthy();
     const triggerList = await screen.findByTestId('overlay-trigger-list');
     expect(triggerList.className).toContain('overflow-y-auto');
     expect(triggerList.className).toContain('-mr-5');
     expect(triggerList.className).toContain('pr-5');
     // The canvas shrinks to fit instead of scrolling.
     expect((await screen.findByTestId('overlay-editing-canvas-viewport')).className).not.toContain('overflow-auto');
-    expect(list.compareDocumentPosition(screen.getByRole('heading', { name: 'Browser source' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const canvasTabs = screen.getByRole('tablist', { name: 'Canvas view' });
     expect(screen.queryByRole('button', { name: 'Test alert' })).toBeNull();
     const previewFrame = screen.getByTitle('Preview');
@@ -355,6 +363,8 @@ describe('overlay', () => {
     expect(sourceButtons()[2]!.className).toContain('bg-warn-soft');
     expect(sourceButtons()[2]!.className).toContain('border-l-warn');
 
+    expect(screen.queryByRole('checkbox', { name: 'Show subcommands' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Filter triggers' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Show subcommands' }));
     await waitFor(() => expect(getVisibleTriggerNames().join(' ')).toContain('!sub'));
     expect(getVisibleTriggerNames().join(' ')).toMatch(/Follow.*Every redemption.*First reward.*!hello.*!sub/);
@@ -371,7 +381,10 @@ describe('overlay', () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText } as unknown as Clipboard);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
-    const url = await screen.findByLabelText('Overlay URL') as HTMLInputElement;
+    await userEvent.click(await screen.findByRole('button', { name: 'Browser source' }));
+    const source = await screen.findByRole('dialog', { name: 'Browser source' });
+    expect(within(source).getByText('For safety, set this source\'s Page permissions to "No access to OBS".')).toBeTruthy();
+    const url = await within(source).findByLabelText('Overlay URL') as HTMLInputElement;
     expect(url.value).toBe(OVERLAY_URL);
     expect(url.type).toBe('password');
 
@@ -382,7 +395,7 @@ describe('overlay', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(writeText).toHaveBeenCalledWith(OVERLAY_URL);
-    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    const notifications = await screen.findByRole('region', { name: 'Notifications', hidden: true });
     expect(await within(notifications).findByText('Overlay URL copied.')).toBeTruthy();
   });
 
@@ -443,8 +456,9 @@ describe('overlay', () => {
     mockOverlay();
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText: () => Promise.reject(new Error('denied')) } as unknown as Clipboard);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+    await userEvent.click(await screen.findByRole('button', { name: 'Browser source' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
-    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    const notifications = await screen.findByRole('region', { name: 'Notifications', hidden: true });
     expect(await within(notifications).findByText('Could not copy the overlay URL.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -483,6 +497,7 @@ describe('overlay', () => {
     mockSession();
     const received = mockOverlay();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+    await userEvent.click(await screen.findByRole('button', { name: 'Browser source' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Regenerate the overlay URL' }));
     const question = screen.getByRole('group', { name: /Regenerate the URL\?/ });
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
@@ -518,8 +533,11 @@ describe('overlay', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.click(screen.getByRole('combobox', { name: 'Library file' }));
-    await userEvent.click(screen.getByRole('option', { name: 'pixel.png / image/png' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
+    const library = await screen.findByRole('dialog', { name: 'File library' });
+    await userEvent.click(within(library).getByRole('button', { name: 'pixel.png' }));
+    await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'File library' })).toBeNull());
     expect(screen.getByAltText('pixel.png')).toBeTruthy();
     expect(screen.getAllByLabelText('External page')).toHaveLength(1);
 
@@ -740,6 +758,107 @@ describe('overlay', () => {
       })] }),
     })));
   });
+  it('picks a file from the library, newest first, and shows an upload first and selected', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
+    const library = await screen.findByRole('dialog', { name: 'File library' });
+    const files = () => within(within(library).getByRole('list', { name: 'File library' })).getAllByRole('listitem')
+      .map((item) => item.querySelector('button[aria-pressed]')?.getAttribute('aria-label'));
+    expect(files()).toEqual(['pixel.png', 'alert.webm', 'alert.mp3']);
+    expect(within(library).getByText('0.0 MB of 250.0 MB · 3 of 500 files')).toBeTruthy();
+    expect((within(library).getByRole('button', { name: 'Use file' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(within(library).getByRole('button', { name: 'Audio' }));
+    expect(files()).toEqual(['alert.mp3']);
+
+    await userEvent.upload(within(library).getByLabelText('Upload files'), new File(['png'], 'new.png', { type: 'image/png' }));
+    const notifications = await screen.findByRole('region', { name: 'Notifications', hidden: true });
+    expect(await within(notifications).findByText('Overlay file uploaded.')).toBeTruthy();
+    await waitFor(() => expect(files()).toEqual(['new.png', 'pixel.png', 'alert.webm', 'alert.mp3']));
+    expect(within(library).getByRole('button', { name: 'new.png' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(library).getByText('1.0 MB of 250.0 MB · 4 of 500 files')).toBeTruthy();
+
+    await userEvent.upload(within(library).getByLabelText('Upload files'), new File(['png'], 'broken.png', { type: 'image/png' }));
+    expect(await within(notifications).findByText('Overlay action failed: Unsupported overlay file.')).toBeTruthy();
+    expect(files()).toHaveLength(4);
+
+    await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'File library' })).toBeNull());
+    expect(screen.getByAltText('new.png')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change file' })).toBeTruthy();
+    expect(received.filter((request) => request.path === '/overlay/assets').map((request) => request.body)).toEqual(['new.png', 'broken.png']);
+  });
+
+  it('mutes and unmutes a volume, bringing back the last one', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
+    const library = await screen.findByRole('dialog', { name: 'File library' });
+    await userEvent.click(within(library).getByRole('button', { name: 'alert.mp3' }));
+    await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
+
+    fireEvent.change(await screen.findByRole('slider', { name: 'Volume: 100%' }), { target: { value: '40' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect((screen.getByRole('slider', { name: 'Volume: 0%' }) as HTMLInputElement).value).toBe('0');
+    expect(screen.getByRole('button', { name: 'Unmute' }).getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    expect((screen.getByRole('slider', { name: 'Volume: 40%' }) as HTMLInputElement).value).toBe('40');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({ assetId: 14, config: expect.objectContaining({ volume: 0 }) })] }),
+    })));
+
+    // Speech has its own mute.
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(screen.getByRole('slider', { name: 'TTS volume: 0%' })).toBeTruthy();
+  });
+
+  it('asks before leaving a trigger with unsaved changes', async () => {
+    mockSession();
+    mockOverlayEditor();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json([
+      { key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, label: 'onfollow' },
+      { key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' }, label: '!help', aliases: ['!help'] },
+    ])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: '!help' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Discard the unsaved changes?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByRole('button', { name: 'Follow' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' })).toBeTruthy();
+
+    // The way back to the list (narrow windows) asks too.
+    await userEvent.click(screen.getByRole('button', { name: 'Commands and events' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Keep editing' }));
+
+    await userEvent.click(screen.getByRole('button', { name: '!help' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '!help' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('is only for the broadcaster', async () => {
     mockSession();
     renderApp('/channels/00000000-0000-4000-8000-000000000007/overlay');

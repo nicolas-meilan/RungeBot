@@ -1,0 +1,292 @@
+import { ABOUT } from '@panel/about';
+import type { Messages } from './types';
+
+export const en: Messages = {
+  meta: {
+    title: 'RungeBot: a free Twitch chat bot and OBS overlay',
+    description: 'Commands, events, timers, lists, AI answers, and OBS alerts with voice for your Twitch channel. Free, and it runs on your own computer.',
+    imageAlt: 'RungeBot: your Twitch chat, on autopilot',
+  },
+  header: {
+    home: 'RungeBot home',
+    language: 'Language',
+    github: 'RungeBot on GitHub',
+    sections: 'Sections',
+  },
+  footer: {
+    license: 'License',
+    contact: 'Contact',
+    privacy: 'Privacy',
+    terms: 'Terms',
+    notAffiliated: 'RungeBot is not affiliated with or endorsed by Twitch.',
+    madeIn: 'Made in Argentina for streamers everywhere.',
+  },
+  home: {
+    nav: {
+      features: 'Features',
+      upcoming: 'What\'s next',
+      data: 'Your data',
+      faq: 'FAQ',
+      donate: 'Donate',
+      download: 'Download',
+      guide: 'Guide',
+    },
+    soon: 'Coming soon',
+    soonShort: 'soon',
+    download: {
+      macLabel: 'Download for macOS',
+      linuxLabel: 'Download for Linux',
+      version: 'Version {version} · {date}',
+      portable: 'Portable',
+      deb: '.deb package',
+      all: 'All downloads',
+      unsupported: 'There is no version for {system} yet: it is coming soon.',
+      mobile: 'RungeBot runs on a computer: open this page on your PC to download it.',
+      smartScreen: 'Windows may warn you because the app is not signed yet.',
+      smartScreenLink: 'What to do',
+    },
+    hero: {
+      title: 'Your Twitch chat, on autopilot.',
+      lead: 'RungeBot answers commands, thanks every follow and raid, runs your timers and giveaways, and puts alerts with voice on your OBS overlay. It runs on your own computer: free, private, and set up in minutes.',
+      download: 'Download for Windows',
+      requirements: 'Windows 10 / 11 · 64-bit',
+      web: 'Web panel',
+      webText: 'From any browser, no install',
+      guide: 'Read the guide',
+      stageLabel: 'The RungeBot panel, the stream chat with the bot answering, and an alert on the OBS overlay',
+      panelMenu: ['Commands', 'Events', 'Timers', 'Lists', 'Overlay', 'Settings'],
+      running: 'Bot running in #streamer',
+      chat: 'Stream chat',
+      newFollower: 'New follower',
+    },
+    features: {
+      title: 'Everything your stream needs, in one app',
+      lead: 'No subscriptions, no code. Edit it all from a panel built for streamers and their mods.',
+      commands: {
+        title: 'Commands that do more than reply',
+        text: 'Write answers with variables, random picks, conditions, and calls to any API. Cooldowns, mod-only commands, and aliases are one click away.',
+        ticks: ['Templates with {USER.displayName}, {random}, {if}, and lists', 'Call external APIs and use the answer in chat'],
+      },
+      events: {
+        title: 'Every follow, sub, and raid gets noticed',
+        text: 'React to follows, subscriptions, cheers, raids, and channel point rewards with chat messages, overlay alerts, and text to speech.',
+        ticks: ['Twitch events and channel point redemptions', 'Timers that only run while you are live'],
+        follow: 'followed',
+        sub: 'subscribed for 6 months',
+        raid: 'raided with 42 viewers',
+      },
+      lists: {
+        title: 'Queues and giveaways without spreadsheets',
+        text: 'Lists keep who plays with you next, who entered a giveaway, or anything you need, and clean themselves up when entries expire.',
+        playing: 'playing',
+      },
+      overlay: {
+        title: 'Alerts with voice, straight into OBS',
+        text: 'Design your overlay with images, videos, rich text, and text to speech, then paste one URL into OBS as a browser source. Test it from the panel before going live.',
+        newSub: 'New sub',
+      },
+      ai: {
+        title: 'Bring your own AI to the chat',
+        text: 'Plug in any AI that speaks the OpenAI API, like LM Studio, Ollama, or vLLM running on your own PC. Mention the bot and it answers in chat, or runs the right command for you.',
+        ticks: ['Your model: pick it and how many messages it remembers', 'Runs locally: free, private, and without usage limits', 'Choose what wakes it up: a mention or your own trigger'],
+        connected: 'Connected',
+        url: 'Server URL',
+        model: 'Model',
+      },
+    },
+    upcoming: {
+      kicker: 'On the way',
+      title: 'RungeBot is just getting started',
+      lead: 'Windows is out today. This is what we are building next.',
+      web: 'Web panel',
+      webText: 'Your bot in the cloud: it keeps running with your PC turned off, and you manage it from any browser, on your phone or your mod\'s laptop. Same panel, nothing to install.',
+      webBar: 'RungeBot · web panel',
+      webPoints: ['Your PC, off', 'Edit from your phone', 'Your mods, anywhere'],
+      linux: 'AppImage and .deb, with the same automatic updates as Windows.',
+      mac: 'Native builds for Apple Silicon and Intel Macs.',
+      star: 'Star the repo to hear first',
+    },
+    data: {
+      title: 'Your data, under your control',
+      lead: 'Your channel\'s commands, overlays, and Twitch logins are yours. Wherever RungeBot runs, they are kept safe.',
+      desktop: 'Desktop app',
+      available: 'Available',
+      desktopPoints: [
+        { lead: 'Everything stays on your PC.', text: 'Commands, overlays, files, and logins live in the app\'s own folder. Nothing goes to our servers.' },
+        { lead: 'Encrypted logins.', text: 'Twitch tokens are encrypted with AES-256, and the key is guarded by your operating system.' },
+        { lead: 'Automatic backups.', text: 'One a day, the last seven kept, plus a one-click backup and a recovery key you can save.' },
+        { lead: 'Take it with you.', text: 'Export your whole channel to one file and import it anywhere.' },
+      ],
+      web: 'Web panel',
+      webPoints: [
+        { lead: 'Log in with Twitch.', text: 'No new passwords to create or leak.' },
+        { lead: 'Encrypted at rest.', text: 'Tokens and secret variables are stored encrypted, never in plain text.' },
+        { lead: 'You decide who gets in.', text: 'Only you, and the mods you allow, can open your panel. Secure sessions, no third-party cookies.' },
+        { lead: 'No lock-in.', text: 'Download your channel whenever you want and move it to the desktop app.' },
+      ],
+    },
+    steps: {
+      title: 'Live in three steps',
+      items: [
+        { title: 'Install', text: 'Download the installer for Windows and open RungeBot. No Node, no terminal, no config files.' },
+        { title: 'Log in with Twitch', text: 'Connect your channel and choose the bot account: a second account or your own.' },
+        { title: 'Add the overlay to OBS', text: 'Copy your overlay URL from the tray and add it as a browser source. Done.' },
+      ],
+    },
+    faq: {
+      title: 'Questions',
+      items: [
+        { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: 'RungeBot is not signed yet, so SmartScreen warns about it as it does with any new app. Click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.' },
+        { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
+        { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray. The web panel will run it in the cloud, so you won\'t need to.' },
+        { question: 'Does the AI cost money?', answer: 'Not if you run it yourself: LM Studio and Ollama are free and run on your PC. RungeBot works with any server that speaks the OpenAI API.' },
+      ],
+    },
+    cta: {
+      title: 'Ready for your next stream?',
+      text: 'Free, in English and Spanish, set up in five minutes.',
+    },
+    donate: {
+      title: 'Like it? Buy it a coffee',
+      text: 'RungeBot is built in spare time. Any donation helps pay for the next features.',
+      payPalText: 'From anywhere in the world.',
+      payPalButton: 'Donate with PayPal',
+      mercadoPagoText: 'Argentina only. Send to this alias:',
+      copy: 'Copy',
+      copied: 'Copied',
+    },
+  },
+  privacy: {
+    title: 'Privacy policy',
+    description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
+    updated: 'Last updated: December 10, 2026',
+    intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer, and the RungeBot project receives none of it.',
+    sections: [
+      {
+        title: 'What the app stores, on your computer',
+        paragraphs: [
+          'Everything lives in the app\'s data folder (%APPDATA%\\RungeBot on Windows):',
+        ],
+        items: [
+          'Your Twitch accounts (the broadcaster and the bot): ID, login, and their access tokens. Tokens are encrypted with AES-256-GCM, and the key is protected by your operating system.',
+          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it.',
+          'Panel sessions, a log file, and a daily backup of the database (the last 7 are kept).',
+        ],
+      },
+      {
+        title: 'What the app does not do',
+        paragraphs: [
+          'It does not keep chat messages: it reads them to answer commands and forgets them. It has no analytics, no telemetry, and no ads, and it sends nothing to the RungeBot project.',
+        ],
+      },
+      {
+        title: 'Who the app connects to',
+        paragraphs: [],
+        items: [
+          'Twitch: to log in, read and send chat, receive channel events, and use the Twitch API.',
+          'GitHub: at startup, to check for a newer version.',
+          'The addresses you put in your commands, events, and timers, and the AI server you set up, if any. They get what you configure, and their own policies apply.',
+          'OBS, on your own computer, to show the overlay.',
+        ],
+      },
+      {
+        title: 'Twitch data the app uses',
+        paragraphs: [
+          'The IDs and logins of the broadcaster and the bot; chat messages and who sent them, to run commands; the channel events you turn on (follows, subscriptions, cheers, raids, channel point redemptions, and the like); and the stream status. The app uses them only for what you set up, and stores them only when you ask it to (for example, adding a viewer to a list).',
+        ],
+      },
+      {
+        title: 'Deleting your data',
+        paragraphs: [
+          'Since everything is on your computer, you delete it yourself:',
+        ],
+        items: [
+          'To delete everything, uninstall RungeBot and delete its data folder (%APPDATA%\\RungeBot). If you want to keep a copy, export your channel from the panel first.',
+          'To revoke the app\'s access to your Twitch accounts, disconnect RungeBot in your Twitch settings, under Connections.',
+        ],
+      },
+      {
+        title: 'This website',
+        paragraphs: [
+          'This is a static site hosted on GitHub Pages, with no cookies and no analytics. As the host, GitHub may keep technical logs (such as IP addresses) under the GitHub Privacy Statement. Downloads come from GitHub Releases.',
+        ],
+      },
+      {
+        title: 'Donations',
+        paragraphs: [
+          'If you donate, PayPal or Mercado Pago process the payment under their own policies. The project receives only what they show about the transfer, and uses it for nothing else.',
+        ],
+      },
+      {
+        title: 'Age',
+        paragraphs: [
+          'RungeBot is made for Twitch streamers, and Twitch requires its users to be at least 13 years old (or older where local law says so).',
+        ],
+      },
+      {
+        title: 'Changes and contact',
+        paragraphs: [
+          'This page changes when the app changes what it stores or sends (for example, when usage measurement or the web panel arrive). The date at the top shows the last change.',
+          `Questions about this policy: ${ABOUT.contactEmail}.`,
+        ],
+      },
+    ],
+  },
+  terms: {
+    title: 'Terms of use',
+    description: 'The terms under which RungeBot is offered.',
+    updated: 'Last updated: December 10, 2026',
+    intro: 'These terms cover the RungeBot app and this website. By using them, you accept these terms.',
+    sections: [
+      {
+        title: 'License',
+        paragraphs: [
+          'RungeBot is free. Its code and app are offered under the PolyForm Noncommercial License 1.0.0, which sets what you may do with them.',
+        ],
+      },
+      {
+        title: 'No warranty',
+        paragraphs: [
+          'RungeBot is provided "as is", without warranty of any kind. Its authors are not liable for any damage or loss that comes from using it, including lost data, interrupted streams, or actions taken by your bot.',
+        ],
+      },
+      {
+        title: 'Your responsibility',
+        paragraphs: [
+          'The bot acts with your Twitch accounts and does what you configure. You are responsible for:',
+        ],
+        items: [
+          'The commands, events, timers, lists, overlays, and messages you set up, and what they send to other services.',
+          'The AI server you connect and the answers it gives in your chat.',
+          'Following the Twitch Terms of Service and Community Guidelines, and the laws that apply to you.',
+          'Keeping your computer and the app\'s data folder safe.',
+        ],
+      },
+      {
+        title: 'Other services',
+        paragraphs: [
+          'Twitch, GitHub, AI servers, and any address you call have their own terms, which apply when RungeBot uses them for you.',
+        ],
+      },
+      {
+        title: 'Donations',
+        paragraphs: [
+          'Donations are voluntary gifts to support the project. They do not buy features, support, priority, or any other right.',
+        ],
+      },
+      {
+        title: 'Twitch',
+        paragraphs: [
+          'RungeBot is not affiliated with, sponsored by, or endorsed by Twitch. Twitch is a trademark of Twitch Interactive, Inc.',
+        ],
+      },
+      {
+        title: 'Changes and contact',
+        paragraphs: [
+          'These terms may change. The date at the top shows the last change.',
+          `Questions about these terms: ${ABOUT.contactEmail}.`,
+        ],
+      },
+    ],
+  },
+};

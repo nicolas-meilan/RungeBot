@@ -1,8 +1,9 @@
-import { Check } from 'lucide-react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayCatalogItem, OverlayTriggerSourceType } from '@runge-bot/contracts/overlay';
 import { Badge } from '../../ui/Badge';
+import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { Checkbox, Field } from '../../ui/form';
 import { Select } from '../../ui/Select';
@@ -33,6 +34,8 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
   const [sourceFilter, setSourceFilter] = useState<'all' | OverlayTriggerSourceType>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'configured' | 'unconfigured'>('all');
   const [showSubcommands, setShowSubcommands] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = Number(sourceFilter !== 'all') + Number(statusFilter !== 'all') + Number(showSubcommands);
 
   const groups = useMemo((): Group[] => {
     const query = search.trim().toLowerCase();
@@ -77,9 +80,20 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
 
   return (
     <Card aria-labelledby={`${id}-triggers-title`} className="min-h-0 min-w-0 flex-1 overflow-hidden">
-      <CardHeader id={`${id}-triggers-title`} title={t('overlay.triggersTitle')} icon={<Check aria-hidden />} description={t('overlay.triggersDescription')} />
-      <SearchField id={`${id}-search`} label={t('overlay.search')} placeholder={t('overlay.searchPlaceholder')} value={search} onChange={setSearch} />
-      <div className="grid items-end gap-3 sm:grid-cols-2">
+      <CardHeader id={`${id}-triggers-title`} title={t('overlay.triggersTitle')} icon={<Check aria-hidden />} />
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <SearchField id={`${id}-search`} label={t('overlay.search')} placeholder={t('overlay.searchPlaceholder')} value={search} onChange={setSearch} />
+        </div>
+        <Button
+          variant="secondary" size="icon" className="relative size-10" aria-label={t('overlay.filter')} title={t('overlay.filter')}
+          aria-expanded={filtersOpen} aria-controls={`${id}-trigger-filters`} onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal aria-hidden />
+          {activeFilters > 0 && <span aria-hidden className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-bold text-on-accent">{activeFilters}</span>}
+        </Button>
+      </div>
+      {filtersOpen && <div id={`${id}-trigger-filters`} className="grid items-end gap-3 rounded-xl border border-line bg-bg/40 p-3">
         <Field label={t('overlay.sourceFilter')} htmlFor={`${id}-source-filter`}>
           <Select id={`${id}-source-filter`} value={sourceFilter} onValueChange={(value) => setSourceFilter(value as typeof sourceFilter)} options={[
             { value: 'all', label: t('overlay.filterSources.all') },
@@ -96,10 +110,10 @@ export const TriggerList = ({ id, items, pending, selectedKey, onSelect }: {
             { value: 'unconfigured', label: t('overlay.filterStatuses.unconfigured') },
           ]} />
         </Field>
-        <div className="flex min-h-10 items-center sm:col-span-2">
+        <div className="flex min-h-10 items-center">
           <Checkbox checked={showSubcommands} onChange={(event) => setShowSubcommands(event.target.checked)}>{t('overlay.showSubcommands')}</Checkbox>
         </div>
-      </div>
+      </div>}
       {pending && <FormSkeleton fields={4} />}
       {items && <div className="-mr-5 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-5 sm:-mr-6 sm:pr-6" data-testid="overlay-trigger-list">
         {groups.map((group) => (

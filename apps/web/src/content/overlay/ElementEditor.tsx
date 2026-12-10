@@ -1,6 +1,6 @@
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
-  Image, MonitorPlay, Trash2,
+  FolderOpen, Image, MonitorPlay, Trash2, Volume2, VolumeX,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button';
 import { Checkbox, Field, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { cn } from '../../ui/cn';
+import { AssetPicker } from './AssetPicker';
 import {
   alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, setLayoutField,
   type ElementDraft, type Layout,
@@ -43,12 +44,30 @@ const readVoices = () => {
   return voiceNames;
 };
 
-const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => (
-  <Field label={label} htmlFor={id}>
-    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className={rangeClass}
-      style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
-  </Field>
-);
+/** A volume from 0 to 100 with a mute button beside it: muting sets 0, and unmuting brings back the last volume above 0 (100 if there was none). */
+const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => {
+  const { t } = useTranslation();
+  const [restore, setRestore] = useState(value > 0 ? value : 100);
+  const muted = value === 0;
+  const change = (next: number) => {
+    if (next > 0) setRestore(next);
+    onChange(next);
+  };
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="flex items-center gap-2">
+        <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
+          style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
+        <Button
+          size="iconSm" variant="ghost" aria-pressed={muted} aria-label={t(muted ? 'overlay.unmute' : 'overlay.mute')} title={t(muted ? 'overlay.unmute' : 'overlay.mute')}
+          className={cn(muted && 'text-warn')} onClick={() => onChange(muted ? restore : 0)}
+        >
+          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+        </Button>
+      </div>
+    </Field>
+  );
+};
 
 const ALIGN_ICONS = {
   horizontal: { start: AlignStartVertical, center: AlignCenterVertical, end: AlignEndVertical },
@@ -140,8 +159,8 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
   const name = element.type === 'media' ? asset?.originalName ?? t('overlay.types.media') : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
   return (
     <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 border-t border-line p-3 sm:p-4">
-      <div className="flex flex-nowrap items-end gap-2">
-        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-40 flex-1">
           <Select id={`${id}-type`} value={element.type} onValueChange={(value) => {
             const type = value as OverlayElementType;
             onTypeChange();
@@ -207,15 +226,19 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
       </div>}
 
       {element.type === 'media' && <>
-        <Field label={t('overlay.attachAsset')} htmlFor={`${id}-asset`} hint={asset ? undefined : t('overlay.mediaNeedsFile')} className="min-w-0 sm:max-w-xl">
-          <Select id={`${id}-asset`} value={asset ? String(asset.id) : undefined} placeholder={t('overlay.chooseAsset')}
-            onValueChange={(value) => { const chosen = assets.find((candidate) => String(candidate.id) === value); if (chosen) onAttach(chosen); }}
-            options={assets.map((candidate) => ({ value: String(candidate.id), label: `${candidate.originalName} / ${candidate.mediaType}` }))} />
-        </Field>
+        {!asset && <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
+          <p className="m-0 text-xs text-fg-muted">{t('overlay.mediaNeedsFile')}</p>
+          <AssetPicker assets={assets} currentId={undefined} assetUrl={assetUrl} onChoose={onAttach}>
+            <Button size="sm" variant="primary"><FolderOpen aria-hidden />{t('overlay.chooseAsset')}</Button>
+          </AssetPicker>
+        </div>}
         {asset && <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-2 text-xs">
           <div className="flex items-center gap-2">
             {asset.mediaType.startsWith('audio/') ? <span aria-hidden>♫</span> : asset.mediaType.startsWith('video/') ? <MonitorPlay aria-hidden /> : <Image aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{asset.originalName}</span>
+            <AssetPicker assets={assets} currentId={asset.id} assetUrl={assetUrl} onChoose={onAttach}>
+              <Button size="sm"><FolderOpen aria-hidden />{t('overlay.changeAsset')}</Button>
+            </AssetPicker>
             <Button size="iconSm" variant="ghost" aria-label={t('overlay.removeAsset')} onClick={() => onChange({ assetId: undefined })}><Trash2 aria-hidden /></Button>
           </div>
           {asset.mediaType.startsWith('audio/') && <audio aria-label={t('overlay.playAudio', { name: asset.originalName })} src={assetUrl(asset)} controls preload="metadata" className="w-full">

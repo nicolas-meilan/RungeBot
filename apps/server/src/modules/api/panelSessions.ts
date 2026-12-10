@@ -97,10 +97,14 @@ export class PanelSessions {
   async get(id: string): Promise<PanelSession | undefined> {
     const idHash = hashId(id);
     let stored = await this.repository.find(idHash);
-    if (!stored) return undefined;
+    if (!stored) {
+      logger.info('A panel session cookie matched no session (it was logged out or replaced): the panel asks to log in again.');
+      return undefined;
+    }
     const now = this.now();
     if (stored.expiresAt <= now) {
       await this.repository.delete(idHash);
+      logger.info(`The panel session of ${stored.login} expired.`);
       return undefined;
     }
     if (now - stored.moderationCheckedAt >= PANEL_MODERATION_REFRESH_MS && (this.retryAt.get(idHash) ?? 0) <= now) {

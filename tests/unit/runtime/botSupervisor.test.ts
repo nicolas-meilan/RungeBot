@@ -137,6 +137,15 @@ describe('BotSupervisor', () => {
     expect(logger.error).toHaveBeenCalledWith('Channel uno failed to start:', new Error('timers down'));
   });
 
+  it('tells onChannelFailed which channel did not start', async () => {
+    fakes.contexts = [channelWithBot('uno', '10', 'botty'), channelWithBot('dos', '20', 'otherbot')];
+    fakes.failRuntime = 'uno';
+    const onChannelFailed = vi.fn();
+    await (await BotSupervisor.load(repos, { onChannelFailed })).start();
+    expect(onChannelFailed).toHaveBeenCalledOnce();
+    expect(onChannelFailed).toHaveBeenCalledWith(expect.objectContaining({ name: 'uno' }));
+  });
+
   it('stops every runtime and disconnects every bot', async () => {
     fakes.contexts = [channelWithBot('uno', '10', 'botty'), channelWithBot('dos', '20', 'otherbot')];
     const supervisor = await BotSupervisor.load(repos);

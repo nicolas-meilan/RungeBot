@@ -4,12 +4,15 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 > Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
 >
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`, **próximo paso E1**.
+> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel), D (overlay) y E (app de escritorio para Windows: server embebido en Electron, tray, instalador NSIS y portable, release en GitHub Actions y actualización al iniciar; rama `feat/desktop`, PR #11 a `main`). `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan G** ([ROADMAP-G.md](ROADMAP-G.md)), la landing, en `feat/desktop` junto con E: G1 hecho (falta el primer deploy, al mergear el PR #11 a `main`); G2 hecho (contenido del mockup, privacidad y términos completos, SEO; falta la revisión del usuario); G3 hecho (el botón descarga el instalador del sistema del visitante desde el último release, con versión, fecha y ayuda de SmartScreen; falta probarlo en un celular con la página publicada); G4 hecho (Acerca de, el menú Ayuda de la app, el README y cada release llevan a la home; falta un release con esa versión); G6 hecho (la guía del panel, prerenderizada con sus propios componentes en `/docs/` y `/es/docs/` de la landing). G5 hecho (`rungebot.app`, con `rungebot.com` redirigiendo, HTTPS forzado). Después H (medición) y F (servidor); Linux, macOS y la firma quedan en "Escritorio: lo que sigue".
 
-## Pendientes de prueba manual (de C y D)
+## Pendientes de prueba manual (de C, D y E)
 
 - Con Twitch de verdad: login del panel, alta de canal y bot, edición de contenido, settings y export/import desde el panel.
 - Overlay en OBS con eventos reales. Confirmar que los overlays viejos (`!tts`, `!eventtts`, `!clip`, `!topclip`, `!agenterandom`) están recreados como elementos y que `backup/<broadcaster>.zip` está al día (`yarn export`).
+- Escritorio en dev o empaquetado: tray (cada ítem), esconder y reabrir la ventana, primera notificación, reiniciar bot, copiar URL del overlay, backup ahora, guardar e importar la clave de recuperación, iniciar con el sistema, Acerca de desde el menú, y las notificaciones de avisos (por ejemplo, revocar la app de un bot en Twitch).
+- Instalador en una máquina o VM Windows sin Node ni el repo: instalar, login, alta, overlay en OBS, instalar una versión mayor encima con los datos intactos, y desinstalar conservando y borrando datos.
+- Releases: publicar el pre-release `v0.1.0-beta.1` (setup, portable, checksums y `latest.yml`), instalarlo, publicar `v0.1.0-beta.2` y probar el diálogo de actualización: "Ahora no" y volver a abrir, el aviso en el tray y el panel, cancelar la descarga y aceptar (reinicia en la versión nueva con los datos intactos).
 
 ## Reglas para cada paso
 
@@ -33,23 +36,37 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 | Tema | Decisión | Motivo |
 |---|---|---|
-| Orden | **Local primero**: escritorio (E) antes que servidor (F). | El caso principal es el streamer que instala la app; el servidor reusa lo mismo. |
+| Orden | **Local primero**: escritorio (E), después la landing (G) y la medición de uso y errores (H), y por último el servidor (F). Las letras no siguen el orden: F ya estaba planeado. | El caso principal es el streamer que instala la app; la landing es donde la descarga, la medición necesita la política de privacidad de la landing, y el servidor reusa todo lo anterior. |
 | Arquitectura | Core en TypeScript puro + adapters (Twitch, DB, HTTP, IA) mediante ports. El chat, la CLI y la API llaman a los mismos servicios. | El core se testea sin I/O y no se duplican validaciones. |
 | Framework | Nest 12 solo en `apps/server`, con `@Inject(token)` explícito y sin `emitDecoratorMetadata`. | Vitest compila los decorators sin SWC nativo. Nest 12 es ESM y el server CommonJS: lo carga `require(esm)` (Node ≥ 22.12, también en Electron). |
 | Procesos | Modos `all`, `api` y `bot` del mismo server. `EventBus` / `BotControl` en memoria en `all`; Postgres o Redis en modo separado. | Deployar la API sin cortar el chat; el bot no se replica. |
 | Un puerto | API, WS, overlay, callback de OAuth y panel por un solo puerto HTTP. | Un ejecutable no puede pedir que se abran varios puertos. |
 | Base de datos | SQLite en local, escritorio y servidor simple; Postgres en servidor separado. Kysely, schema portable, migraciones versionadas con backup previo. | Electron necesita SQLite; procesos separados no comparten un archivo. |
 | Config | La del deploy (env validada con Zod; en Electron la arma la app) separada de la del canal (en la base, editable desde el panel y la CLI). | Un streamer no edita un `.env`. |
-| Ejecutable | **Solo Electron**, con un instalador por sistema (Windows, macOS, Linux), releases en GitHub y aviso de versión nueva en el panel. Detalle en [ROADMAP-E.md](ROADMAP-E.md). | El server ya es Node + Nest + `better-sqlite3`, que Electron corre tal cual, y trae ventana, tray e instalador. |
+| Ejecutable | **Solo Electron**, con un instalador por sistema (Windows hoy; macOS y Linux después), releases en GitHub (`release.yml`, al publicar un release) y actualización al iniciar con electron-updater (solo el setup NSIS instala; el portable y los demás abren la página de descarga). | El server ya es Node + Nest + `better-sqlite3`, que Electron corre tal cual, y trae ventana, tray e instalador. |
 | App de Twitch | `DISTRIBUTION=desktop` usa la app **Public** (`PUBLIC_CLIENT_ID`, sin secret); `server` la **Confidential**. Authorization Code + PKCE en las dos. | Un ejecutable no puede guardar un secret. Los refresh tokens de la Public son de un solo uso: un solo refresher por proceso. |
 | Auth del panel | Login con Twitch; sesión en cookie `HttpOnly` + `SameSite=Strict`, sin CORS. Entran el broadcaster y, con `allowModPanel`, sus mods. | Un solo mecanismo para el ejecutable y el servidor. |
-| Driver de SQLite | `better-sqlite3` (binarios precompilados N-API); en Electron se recompila con `@electron/rebuild`. | Kysely no trae dialecto para `sqlite3`. |
+| Driver de SQLite | `better-sqlite3` (binarios precompilados N-API); Electron carga el mismo prebuild, sin recompilar (va en `app.asar.unpacked`). | Kysely no trae dialecto para `sqlite3`. |
 
 Decisión abierta: **cuándo sumar Postgres a CI** (F2); se adelanta si aparece SQL no portable.
 
-## Plan E: app de escritorio (en curso)
+## Plan E: app de escritorio (hecho para Windows)
 
-Ver [ROADMAP-E.md](ROADMAP-E.md): E1 server embebible, E2 bundle del server, E3 `apps/desktop` mínimo, E4 comodidades y "Acerca de", E5 instaladores, E6 build en GitHub Releases, E7 aviso de actualización, E8 firma y auto-update.
+Server embebible y bundleado con esbuild, `apps/desktop` (Electron 45: `utilityProcess`, tray, menús, notificaciones, iniciar con el sistema, backup diario, clave en `safeStorage`), Acerca de en el panel, instalador NSIS y portable con electron-builder, `release.yml` y actualización al iniciar. La arquitectura está en [CLAUDE.md](../CLAUDE.md); el detalle de cada paso, en el historial de git (`docs/ROADMAP-E.md`).
+
+### Escritorio: lo que sigue
+
+- **Linux x64**: AppImage y `.deb` (ya configurados en electron-builder), job en `release.yml`, validación en Ubuntu (instalar, usar, actualizar; el AppImage se actualiza con electron-updater, el `.deb` abre la página del release). `safeStorage` sin keyring guarda la clave casi en claro (avisar) y el tray depende del escritorio (GNOME necesita AppIndicator).
+- **macOS**: DMG arm64 y x64 (firma ad-hoc), empezando por Apple Silicon; si el build x64 falla en un runner ARM, runner Intel. Sin notarizar, Gatekeeper pide "Abrir igualmente" y el Llavero puede volver a pedir permiso después de cada actualización.
+- **Firma y extras (ex E8, opcional)**: certificado Authenticode en Windows y Developer ID + notarización en macOS (con costo; SmartScreen puede seguir avisando hasta ganar reputación), y release notes dentro de la app después de actualizar.
+
+## Plan G: landing page
+
+Ver [ROADMAP-G.md](ROADMAP-G.md): `apps/landing` con Astro + Tailwind en GitHub Pages con el dominio `rungebot.app`. G1 esqueleto, deploy y política de privacidad (✅), G2 contenido (funciones, cómo empezar, FAQ, donaciones con Mercado Pago solo para Argentina) (✅), G3 botón de descarga según el sistema desde el último release (✅), G4 link a la home desde Acerca de, el menú Ayuda, el README y los releases (✅), G5 dominio `rungebot.app` (✅), G6 guía del panel publicada en la landing (✅).
+
+## Plan H: medición de uso y errores
+
+Ver [ROADMAP-H.md](ROADMAP-H.md): PostHog Cloud UE (free tier, límites de facturación en cero) detrás de un port `Telemetry` del core, igual en escritorio, web, servidor y landing; anónimo (ID de instalación aleatorio, sin datos de Twitch ni IP), contadores agregados en un heartbeat diario; apagado por defecto en `yarn start` y servidores, y en el escritorio con aviso y switch (opt-out u opt-in, a confirmar). H1 base y privacidad, H2 errores de server y escritorio, H3 uso, H4 panel y overlay, H5 landing, H6 crashes nativos con Sentry (opcional).
 
 ## Plan F: Servidor
 

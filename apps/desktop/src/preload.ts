@@ -1,0 +1,46 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import {
+  DESKTOP_BRIDGE_KEY,
+  DESKTOP_IPC,
+  desktopInfoSchema,
+  updateStateSchema,
+  type DesktopBridge,
+  type UpdateState,
+} from '@runge-bot/contracts/desktop';
+
+/**
+ * Runs in every page of the window (sandboxed). The bridge goes only into the panel: the Twitch login pages that
+ * open in the same window never see it. The main process passes what it knows as `--runge-*` arguments.
+ */
+const argument = (name: string) => {
+  const prefix = `--runge-${name}=`;
+  return process.argv.find((value) => value.startsWith(prefix))?.slice(prefix.length) ?? '';
+};
+
+const NO_UPDATE: UpdateState = { status: 'none' };
+
+/** An update state from the main process, or none if it does not match the contract. */
+const parseUpdate = (value: unknown): UpdateState => {
+  const parsed = updateStateSchema.safeParse(value);
+  return parsed.success ? parsed.data : NO_UPDATE;
+};
+
+const info = desktopInfoSchema.safeParse({ version: argument('version'), platform: process.platform });
+
+if (info.success && window.location.origin === argument('app-origin')) {
+  const bridge: DesktopBridge = {
+    ...info.data,
+    openExternal: async (url) => { await ipcRenderer.invoke(DESKTOP_IPC.openExternal, url); },
+    getStartWithSystem: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getStartWithSystem)) === true,
+    setStartWithSystem: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setStartWithSystem, enabled === true)) === true,
+    getUpdate: async () => parseUpdate(await ipcRenderer.invoke(DESKTOP_IPC.getUpdate)),
+    onUpdate: (listener) => {
+      const handler = (_event: unknown, state: unknown) => listener(parseUpdate(state));
+      ipcRenderer.on(DESKTOP_IPC.updateChanged, handler);
+      return () => { ipcRenderer.removeListener(DESKTOP_IPC.updateChanged, handler); };
+    },
+    installUpdate: async () => { await ipcRenderer.invoke(DESKTOP_IPC.installUpdate); },
+    cancelUpdate: async () => { await ipcRenderer.invoke(DESKTOP_IPC.cancelUpdate); },
+  };
+  contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
+}

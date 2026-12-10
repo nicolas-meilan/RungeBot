@@ -46,3 +46,7 @@ export type SetUsername = z.infer<typeof setUsernameSchema>;
 /** The answer of PUT /api/session/username. */
 export const accountProfileSchema = sessionUserSchema.pick({ username: true, usernameChosen: true });
 export type AccountProfile = z.infer<typeof accountProfileSchema>;
+
+/** GET /health: the server answers, and the version it runs (public: the About page shows it in a browser). */
+export const healthSchema = z.object({ status: z.literal('ok'), version: z.string() });
+export type Health = z.infer<typeof healthSchema>;

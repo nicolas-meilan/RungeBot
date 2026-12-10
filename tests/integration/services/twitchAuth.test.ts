@@ -466,6 +466,19 @@ describe('getAccountTokens', () => {
     expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
   });
 
+  it('tells onLoginExpired when the refresh token expired, but not for other errors', async () => {
+    const onLoginExpired = vi.fn();
+    validTokens({});
+    tokenEndpoint({ error: 'invalid_grant', status: 400 });
+    const store = auth.createAccountTokenStore(getBootedRepos(), { onLoginExpired });
+    await expect(store.load(BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+    expect(onLoginExpired).toHaveBeenCalledWith(BROADCASTER_ACCOUNT);
+    onLoginExpired.mockClear();
+    tokenEndpoint({ error: 'Internal Server Error', status: 500 });
+    await expect(store.load(BROADCASTER_ACCOUNT)).rejects.toThrow();
+    expect(onLoginExpired).not.toHaveBeenCalled();
+  });
+
   it('returns nothing when Twitch rejects the refresh token the way it does (400, Invalid refresh token)', async () => {
     validTokens({});
     tokenEndpoint({ error: 'Bad Request', status: 400, message: 'Invalid refresh token' });

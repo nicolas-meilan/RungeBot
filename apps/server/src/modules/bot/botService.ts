@@ -6,7 +6,8 @@ import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
 import { EventBus } from '../../services/eventBus';
-import { ACCOUNT_TOKENS, REPOSITORIES } from '../tokens';
+import type { ServerNotices } from '../../services/serverNotices';
+import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES } from '../tokens';
 import type { BotControl } from './botControl';
 
 /**
@@ -23,6 +24,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     @Inject(BotEventsServer) private readonly botEvents: BotEventsServer,
     @Inject(ACCOUNT_TOKENS) private readonly tokens: AccountTokenStore,
     @Inject(EventBus) private readonly events: EventBus,
+    @Inject(SERVER_NOTICES) private readonly notices: ServerNotices,
   ) {}
 
   /** Logins of the channels the bot runs. */
@@ -37,6 +39,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       tokens: this.tokens,
       onStatusChange: (channelId, status) => this.events.publish({ type: 'channel.status', channelId, status }),
       onChannelChange: (channelId, resource) => this.events.publish({ type: 'channel.changed', channelId, resource }),
+      onChannelFailed: (channel) => this.notices({ kind: 'channel-failed', channel: channel.name }),
     });
     this.supervisor = supervisor;
     supervisor.start().catch((error: unknown) => {

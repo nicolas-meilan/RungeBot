@@ -1,0 +1,39 @@
+---
+import type { Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+import SoonBadge from './SoonBadge.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const d = t.data;
+---
+
+<section class="wrap band" id="data" aria-labelledby="data-title">
+  <h2 id="data-title" class="reveal">{d.title}</h2>
+  <p class="lead reveal">{d.lead}</p>
+  <div class="data">
+    <div class="data-card reveal">
+      <div class="card-head">
+        <div class="data-icon"><Icon name="monitor" /></div>
+        <h3>{d.desktop}</h3>
+        <span class="available">{d.available}</span>
+      </div>
+      <ul class="ticks">
+        {d.desktopPoints.map((point) => <li><span><b>{point.lead}</b> {point.text}</span></li>)}
+      </ul>
+    </div>
+    <div class="data-card hype reveal delay-1">
+      <div class="card-head">
+        <div class="data-icon data-icon-web"><Icon name="shield" /></div>
+        <h3>{d.web}</h3>
+        <SoonBadge label={t.soon} />
+      </div>
+      <ul class="ticks">
+        {d.webPoints.map((point) => <li><span><b>{point.lead}</b> {point.text}</span></li>)}
+      </ul>
+    </div>
+  </div>
+</section>

@@ -23,6 +23,9 @@ describe('parseAppConfig', () => {
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
       dataDir: '',
+      assetsDir: '',
+      logFile: '',
+      appVersion: '',
       encryptionKey: 'test-encryption-key-of-32-characters',
       distribution: 'server',
       twitch: {
@@ -50,6 +53,8 @@ describe('parseAppConfig', () => {
     expect(config.twitch).toMatchObject({ clientId: 'client', clientSecret: 'secret' });
     expect(config.twitch.loginRedirectUri).toBe('http://localhost:6789/auth/twitch/callback');
     expect(config.dataDir).toBe('');
+    expect(config.assetsDir).toBe('');
+    expect(config.logFile).toBe('');
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
     expect(config.overlay).toEqual({ botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
@@ -134,6 +139,16 @@ describe('getAppConfig', () => {
     expect(dotenv.default.config).toHaveBeenCalledOnce();
     expect(dotenv.default.config).toHaveBeenCalledWith({ path: path.resolve(__dirname, '../../../.env') });
     expect(Object.isFrozen(first)).toBe(true);
+  });
+
+  it('reads only the process environment after skipEnvFile()', async () => {
+    const dotenv = await import('dotenv');
+    vi.mocked(dotenv.default.config).mockClear();
+    vi.resetModules();
+    const fresh = await import('@runge-bot/config/appConfig');
+    fresh.skipEnvFile();
+    expect(fresh.getAppConfig().twitch.clientId).toBe('test-client-id');
+    expect(dotenv.default.config).not.toHaveBeenCalled();
   });
 
   it('throws on every call while the environment is invalid', async () => {

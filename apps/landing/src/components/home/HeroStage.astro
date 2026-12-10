@@ -1,0 +1,59 @@
+---
+import type { Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+
+// Stored command texts are in Spanish in every language, as in the bot.
+const COMMANDS = [
+  { alias: '!discord', text: 'Sumate al server: discord.gg/…', tag: '5s' },
+  { alias: '!so', text: 'Pasen a ver a {usuario} 💜', tag: 'mods' },
+  { alias: '!abrazo', text: '🤗 {USER.displayName} le da un abrazo a {persona}', tag: '10s' },
+  { alias: '!cola', text: '📋 Cola: {separator=({LIST.cola.value}, ", ")}', tag: '0s' },
+];
+
+const CHAT = [
+  { user: 'sofi.exe', color: '#7ee2a8', text: '!abrazo @lunaplays' },
+  { user: 'RungeBot', bot: true, text: '🤗 sofi.exe le da un abrazo a lunaplays' },
+  { user: 'MateoGG', color: '#fbbf77', text: '!sumarme' },
+  { user: 'RungeBot', bot: true, text: 'MateoGG, estás 3° en la cola' },
+  { user: 'lunaplays', color: '#7cc4ff', text: '@rungebot ¿a qué hora arranca?' },
+  { user: 'RungeBot', bot: true, text: 'Hoy a las 21, ¡no faltes! 💜' },
+];
+
+const FOLLOWERS = ['lunaplays', 'gonza_tv', 'sofi.exe', 'MateoGG'];
+---
+
+<div class="stage" role="img" aria-label={t.hero.stageLabel}>
+  <div class="win win-panel" aria-hidden="true">
+    <div class="win-top"><i></i><i></i><i></i><span>RungeBot</span></div>
+    <div class="win-body">
+      <div class="win-side">{t.hero.panelMenu.map((item) => <span>{item}</span>)}</div>
+      <div class="win-main">
+        <div class="row"><span class="dot"></span><span class="text-fg-soft">{t.hero.running}</span><span class="tag">live</span></div>
+        {COMMANDS.map((command) => (
+          <div class="row"><code>{command.alias}</code><em>{command.text}</em><span class="tag">{command.tag}</span></div>
+        ))}
+      </div>
+    </div>
+  </div>
+  <div class="win win-chat" aria-hidden="true">
+    <div class="win-top"><i></i><i></i><i></i><span>{t.hero.chat}</span></div>
+    <ul class="msgs" data-chat>
+      {CHAT.map((line) => (
+        <li class:list={['msg', { 'msg-bot': line.bot }]}>
+          <b style={`color:${line.bot ? 'var(--color-accent)' : line.color}`}>{line.user}:</b> {line.text}
+        </li>
+      ))}
+    </ul>
+  </div>
+  <div class="alert live" aria-hidden="true" data-alert data-names={FOLLOWERS.join(',')}>
+    <div class="alert-icon"><Icon name="heart" size={22} /></div>
+    <div><small>{t.hero.newFollower}</small><strong data-alert-name>{FOLLOWERS[0]}</strong></div>
+    <div class="wave"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>

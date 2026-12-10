@@ -2,6 +2,7 @@ import type { ServerResponse } from 'http';
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Res, UseGuards } from '@nestjs/common';
 import { setUsernameSchema, type AccountProfile, type Session, type SetUsername } from '@runge-bot/contracts/session';
 import type { Services } from '@runge-bot/core/useCases/index';
+import logger from '@runge-bot/core/utils/logger';
 import { SERVICES } from '../tokens';
 import { runUseCase, ZodBody } from './channels/validation';
 import { PanelAccess } from './panelAccess';
@@ -44,5 +45,6 @@ export class SessionController {
   async logout(@CurrentSession() session: PanelSession, @Res({ passthrough: true }) res: ServerResponse): Promise<void> {
     await this.sessions.delete(session.id);
     res.setHeader('Set-Cookie', this.sessions.cookie());
+    logger.info(`${session.login} logged out of the panel.`);
   }
 }

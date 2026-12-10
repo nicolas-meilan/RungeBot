@@ -1,0 +1,39 @@
+---
+import type { Messages } from '../../i18n/types';
+import { guideUrl, toLocale } from '../../i18n';
+import Icon from '../Icon.astro';
+import DownloadButton from './DownloadButton.astro';
+import HeroStage from './HeroStage.astro';
+import SoonBadge from './SoonBadge.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const guide = guideUrl(toLocale(Astro.currentLocale));
+---
+
+<section class="wrap hero" aria-labelledby="hero-title">
+  <div>
+    <h1 id="hero-title">{t.hero.title}</h1>
+    <p class="lead mt-5">{t.hero.lead}</p>
+    <div class="mt-8 grid max-w-[440px] gap-3">
+      <DownloadButton t={t} />
+      <a class="btn btn-big hype" href="#upcoming">
+        <Icon name="globe" color="var(--sky)" />
+        <span>{t.hero.web}<small>{t.hero.webText}</small></span>
+        <SoonBadge label={t.soon} />
+      </a>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="plat"><span class="pulse"></span>Ubuntu · {t.soonShort}</span>
+        <span class="plat"><span class="pulse"></span>macOS · {t.soonShort}</span>
+        <a href={guide} class="ml-1 inline-flex items-center gap-1.5 text-sm text-fg-soft hover:text-fg">
+          <Icon name="book" size={16} />
+          {t.hero.guide}
+        </a>
+      </div>
+    </div>
+  </div>
+  <HeroStage t={t} />
+</section>

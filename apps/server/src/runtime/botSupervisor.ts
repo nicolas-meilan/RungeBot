@@ -18,6 +18,8 @@ export interface BotSupervisorOptions {
   onStatusChange?: (channelId: number, status: ChannelStatus) => void;
   /** Called after the chat (built-ins) or the runtime (expired list items) changes a channel's content. */
   onChannelChange?: ChannelChangeListener;
+  /** Called when a ready channel fails to start. */
+  onChannelFailed?: (channel: ChannelContext) => void;
 }
 
 /**
@@ -143,6 +145,7 @@ export class BotSupervisor {
       this.notifyStatus(runtime.channel.id);
     } catch (error) {
       logger.error(`Channel ${runtime.channel.name} failed to start:`, error);
+      this.options.onChannelFailed?.(runtime.channel);
     }
   }
 

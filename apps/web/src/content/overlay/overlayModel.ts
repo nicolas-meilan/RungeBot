@@ -33,6 +33,9 @@ export const DEFAULT_CANVAS = { width: 1920, height: 1080 };
 export const MAX_ELEMENTS = 400;
 export const MAX_SECONDS = 3600;
 export const MAX_COOLDOWN_SECONDS = 86400;
+/** The channel's file quotas (libs/core/src/domain/overlay.ts), shown in the file library. */
+export const MAX_CHANNEL_FILES = 500;
+export const MAX_CHANNEL_BYTES = 250 * 1024 * 1024;
 const MIN_BOX = 1;
 
 let lastUid = 0;
@@ -150,6 +153,16 @@ export const toTriggerInput = (draft: TriggerDraft): OverlayTriggerInput => ({
     ...(element.assetId === undefined ? {} : { assetId: element.assetId }),
   })),
 });
+
+/** JSON with sorted keys, so two equal drafts compare equal whatever order their fields were set in. */
+const stableJson = (value: unknown): string => JSON.stringify(value, (key, inner: unknown) => (
+  inner && typeof inner === 'object' && !Array.isArray(inner)
+    ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
+    : inner
+));
+
+/** What a draft saves, comparable: equal snapshots mean nothing changed. */
+export const draftSnapshot = (draft: TriggerDraft | undefined): string => (draft ? stableJson(toTriggerInput(draft)) : '');
 
 /** The config a new element of that type starts with. */
 export const initialConfig = (type: OverlayElementType, width: number, height: number): Record<string, unknown> => {

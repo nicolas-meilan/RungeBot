@@ -1,5 +1,7 @@
 # RungeBot
 
+**Website: [rungebot.app](https://rungebot.app/)** (download the desktop app, see what it does, read the [guide](https://rungebot.app/docs/start/), privacy and terms).
+
 A chat bot written in TypeScript, for Twitch today and other platforms later. It runs one broadcaster's channel at a time and provides:
 
 - **Chat commands** that are stored in a database and can be created, edited, and removed from the chat, without restarting the bot.
@@ -56,12 +58,13 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 20. [Database](#database)
 21. [Project structure](#project-structure)
 22. [License](#license)
+23. [Desktop app](#desktop-app)
 
 ---
 
 ## Requirements
 
-- **Node.js 26** or newer (see [`.nvmrc`](.nvmrc)).
+- **Node.js 24.12** or newer; development uses Node 26 (see [`.nvmrc`](.nvmrc)). The desktop app runs the server on the Node inside Electron (24).
 - **Yarn 4** (the project pins `yarn@4.5.3`). Node 25 and newer no longer ship Corepack: if Yarn is not installed, run `npm install -g corepack` and then `corepack enable`.
 - A **Twitch application** (client ID and secret) and a **Twitch account for the bot**.
 - SQLite is bundled through the `better-sqlite3` package (prebuilt binaries, nothing to compile); no separate database server is needed.
@@ -122,6 +125,8 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `LOGIN_REDIRECT_URI` | No | OAuth redirect URL registered in the Twitch application (every login uses the authorization code flow with PKCE, so it works with both applications). Default: the server's own callback, `http://localhost:<PORT>/auth/twitch/callback`. A different URL must send the browser on to that callback with the same `code` and `state`. |
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
+| `ASSETS_DIR` | No | Folder with the files shipped with the bot: `data/`, `apps/web/dist` (the panel), and `apps/overlay/dist` (the overlay page), with that same layout. Packaged builds (the desktop app) set it; a relative path counts from the project folder. Default: the project folder. |
+| `LOG_FILE` | No | File the server also writes its log to, besides the console. It rotates at 5 MB and keeps 5 files. A relative path counts from `DATA_DIR`. Default: none (console only). |
 | `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 
@@ -183,9 +188,11 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
 | `yarn dev:web` | Serve the [panel](#panel) with hot reload (Vite), talking to the server on `PORT`. |
 | `yarn dev:overlay` | Serve the OBS overlay runtime from `apps/overlay` with hot reload (Vite, port 6790). For a live channel, add `?token=<overlay-token>` to its `/overlay-app/` URL. |
+| `yarn dev:landing` | Serve the public site from `apps/landing` with hot reload (Astro). |
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
+| `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.zip]` | Export the channel configuration and its overlay files (default file: `backup/<username>.zip`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -221,6 +228,54 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
+
+## Desktop app
+
+RungeBot is also packaged as a desktop app. A packaged build includes its server, panel, overlay, SQLite module, and Node runtime; people installing it do not need Node, Yarn, the repository, or an `.env` file. Installers are attached to each [GitHub release](https://github.com/nicolas-meilan/RungeBot/releases) (Windows today; Linux and macOS later).
+
+To build an installer locally, install the development requirements above and run `yarn dist:desktop` on the target operating system:
+
+- **Windows x64:** `apps/desktop/release/RungeBot-Setup-<version>.exe`. The assisted installer is per-user and does not need administrator access. If SmartScreen warns about the unsigned installer, choose **More info → Run anyway**.
+- **macOS:** `RungeBot-<version>-arm64.dmg` and `RungeBot-<version>-x64.dmg`. Open the DMG and drag RungeBot to Applications. Because the app is not notarized, macOS may require **System Settings → Privacy & Security → Open Anyway** on first launch.
+- **Linux x64:** `RungeBot-<version>.AppImage` or `rungebot_<version>_amd64.deb` for Ubuntu/Debian. The deb declares the `libsecret` runtime dependency used by secure storage.
+
+On Windows, the build commands can be run separately:
+
+```powershell
+yarn dist:desktop:setup      # RungeBot-Setup-<version>.exe (NSIS installer)
+yarn dist:desktop:portable  # RungeBot-Portable-<version>.exe (no installer)
+yarn dist:desktop:windows   # both, from a single bundle (what the release workflow runs)
+```
+
+Both are x64 and are written to `apps/desktop/release/`. Portable means the app itself is not installed and creates no shortcuts or uninstaller entry; its database and settings still go in the normal per-user data folder, so copying or deleting the portable EXE does not move or erase them. The setup build is the default for `yarn dist:desktop` on Windows. SQLite's native module is not rebuilt for Electron: `better-sqlite3` ships N-API binaries, and the package keeps only the one for its platform and architecture.
+
+### Publishing a release
+
+Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both with `SHA256SUMS-windows.txt` to that release, then `latest.yml` (the update file) last. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
+
+The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
+
+### Updates
+
+At every start, the installed app (Windows setup) looks for a newer stable release on GitHub. If there is one whose update file is already published, it asks **Update and restart** or **Not now**. Updating downloads the installer (its SHA-512 is checked), stops the bot cleanly, installs the new version silently in the same folder, and opens RungeBot again; the data folder is kept. **Not now** is not remembered: the tray menu and the panel's menu keep offering the update until the app closes, and the next start asks again. Without a network connection, or without a newer release, nothing is shown. An installed pre-release (`-beta`) is offered newer pre-releases too; a stable version never is. The portable EXE does not update itself: it says that a new version exists and opens its release page. Started hidden with the system, the app shows a notification instead of the question.
+
+### Moving from `yarn start`
+
+1. Stop the server and close RungeBot if it is already open.
+2. Copy `database.db` and the `overlay-assets/` folder from the repository's data folder into the desktop app's data folder above. Do not copy the old `backup/` folder unless you also want those historical backups.
+3. Open the desktop app and choose **Help → Import recovery key**. Select the old `.env` file (or a recovery-key file containing the same `ENCRYPTION_KEY`). The app saves the key in the operating system's secure storage and restarts its server.
+
+Keep a separate copy of the old database and key until confirming that the panel, Twitch logins, and OBS overlays work in the desktop app. OBS overlay URLs continue to use `http://localhost:6789`.
+
+### Code signing
+
+Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store. See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
+For public Windows downloads outside the Store, buy an **OV Authenticode code-signing certificate** from a trusted certificate authority, complete its identity checks, then sign every release with the same publisher identity. Microsoft's current guidance puts OV certificates around **USD 150–300/year**; the authority, key storage, taxes, and Argentina-specific availability affect the quote. Public keys are commonly held in a hardware token or HSM. If the CA provides a PFX file instead, electron-builder can use it during `yarn dist:desktop:setup` or `yarn dist:desktop:portable` when `CSC_LINK` points to that file and `CSC_KEY_PASSWORD` is set in the build environment. Keep the password out of committed files and shell history. Hardware-backed certificates need the CA's signing tool or a signing integration instead of a PFX path.
+
+Microsoft's managed **Artifact Signing** service (formerly Trusted Signing) is USD 9.99/month for its Basic plan, but its current public-trust enrollment does not cover an individual developer in Argentina; individual enrollment is limited to the United States and Canada, and organization enrollment to the US, Canada, EU, and UK. See Microsoft's [availability and enrollment](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) and [pricing](https://azure.microsoft.com/en-us/products/artifact-signing).
+
+For macOS, a **Developer ID Application** certificate plus notarization is a separate Apple setup. The Apple Developer Program costs **USD 99/year** (or local pricing); signing and notarizing the DMG/app removes the first-run “Open Anyway” flow for typical downloads. See [Apple's membership fees](https://developer.apple.com/help/account/membership/program-enrollment/). Windows signing does not sign the macOS app, and neither is needed for Linux packages.
 
 ## Core concepts
 
@@ -1116,11 +1171,13 @@ libs/                           Libraries (Yarn workspaces, imported as @runge-b
   core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
   config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
-  contracts/src/                Zod schemas and types of the panel API and its events, shared with the front (only Zod)
+  contracts/src/                Zod schemas and types of the panel API and its events, shared with the front, and of the messages between the embedded server and its parent process (only Zod)
   twitch/src/                   Twitch tokens (auth.ts), logins (loginFlow.ts, loginPages.ts, panelLogin.ts), chat connection, EventSub, stream status
 apps/                           Programs that wire the libraries together
   server/src/
-    start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
+    runServer.ts                runServer(): configuration, log file, database, permissions, startApplication(); stop() closes it all once. Startup failures are a ServerStartError with a reason (config, port-in-use, database, unknown)
+    start.ts                    Command line entry point (yarn start): runServer() and shutdown on SIGTERM/SIGINT
+    embedded.ts                 Entry point as a child process (the desktop app): runServer(), then ready/failed/stopped messages to the parent (contracts/serverProcess.ts)
     index.ts                    startApplication(): command runtime, then the Nest app of SERVER_MODE, listening on PORT
     modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the panel session and API under api/channels/, the panel events WebSocket, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store, overlay events, event bus)
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)

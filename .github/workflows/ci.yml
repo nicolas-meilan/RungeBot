@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Node 25 and later do not ship Corepack.
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - run: yarn verify
+      - run: yarn build:overlay
+
+  bundle:
+    # The desktop app runs the bundled server on the Node that Electron ships (Electron 45: Node 24). The app's own
+    # bundle (main process, preload) is built too; Electron itself is not started.
+    name: Desktop bundle on Node 24
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - run: yarn build:desktop
+      - run: yarn smoke:bundle

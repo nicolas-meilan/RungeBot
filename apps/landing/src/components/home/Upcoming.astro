@@ -1,0 +1,62 @@
+---
+import { ABOUT } from '@panel/about';
+import type { Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+import SoonBadge from './SoonBadge.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const u = t.upcoming;
+const devices = ['laptop', 'phone', 'people'] as const;
+---
+
+<section class="band band-alt" id="upcoming" aria-labelledby="upcoming-title">
+  <div class="wrap">
+    <div class="reveal"><SoonBadge label={u.kicker} /></div>
+    <h2 id="upcoming-title" class="reveal mt-3.5">{u.title}</h2>
+    <p class="lead reveal">{u.lead}</p>
+    <div class="upcoming">
+      <div class="up-card up-web hype reveal">
+        <div class="card-head">
+          <Icon name="globe" size={30} color="var(--sky)" />
+          <h3>{u.web}</h3>
+          <SoonBadge label={t.soon} />
+        </div>
+        <p>{u.webText}</p>
+        <div class="browser">
+          <div class="browser-bar"><Icon name="lock" size={12} /><span>{u.webBar}</span></div>
+          <ul class="devices">
+            {devices.map((device, index) => (
+              <li><Icon name={device} size={26} />{u.webPoints[index]}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div class="up-card hype reveal delay-1">
+        <div class="card-head">
+          <Icon name="linux" size={30} color="var(--color-warn)" />
+          <h3>Ubuntu / Linux</h3>
+          <SoonBadge label={t.soon} />
+        </div>
+        <p>{u.linux}</p>
+      </div>
+      <div class="up-card hype reveal delay-2">
+        <div class="card-head">
+          <Icon name="apple" size={30} color="var(--color-fg-soft)" />
+          <h3>macOS</h3>
+          <SoonBadge label={t.soon} />
+        </div>
+        <p>{u.mac}</p>
+      </div>
+    </div>
+    <div class="reveal mt-7">
+      <a class="btn btn-ghost" href={ABOUT.repositoryUrl}>
+        <Icon name="star" size={18} color="var(--color-warn)" />
+        {u.star}
+      </a>
+    </div>
+  </div>
+</section>

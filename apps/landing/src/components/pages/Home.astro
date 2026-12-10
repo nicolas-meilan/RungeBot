@@ -1,0 +1,26 @@
+---
+import '../../styles/home.css';
+import Base from '../../layouts/Base.astro';
+import { getMessages, toLocale } from '../../i18n';
+import Hero from '../home/Hero.astro';
+import Features from '../home/Features.astro';
+import Upcoming from '../home/Upcoming.astro';
+import YourData from '../home/YourData.astro';
+import Closing from '../home/Closing.astro';
+
+const t = getMessages(toLocale(Astro.currentLocale)).home;
+---
+
+<Base>
+  <div class="home">
+    <Hero t={t} />
+    <Features t={t} />
+    <Upcoming t={t} />
+    <YourData t={t} />
+    <Closing t={t} />
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/home';
+</script>

@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getMessages, toLocale } from '../../i18n';
+
+interface Props {
+  page: 'privacy' | 'terms';
+}
+
+const content = getMessages(toLocale(Astro.currentLocale))[Astro.props.page];
+---
+
+<Base title={content.title} description={content.description}>
+  <article class="wrap py-16 md:py-24">
+    <div class="prose-page">
+      <h1>{content.title}</h1>
+      <p class="text-sm text-fg-muted">{content.updated}</p>
+      <p>{content.intro}</p>
+      {content.sections.map((section) => (
+        <section>
+          <h2>{section.title}</h2>
+          {section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+          {section.items && <ul>{section.items.map((item) => <li>{item}</li>)}</ul>}
+        </section>
+      ))}
+    </div>
+  </article>
+</Base>

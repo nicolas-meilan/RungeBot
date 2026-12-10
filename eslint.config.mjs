@@ -10,7 +10,7 @@ const webFiles = ["apps/web/src/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
-    ignores: ["**/dist/**", "coverage/**"],
+    ignores: ["**/dist/**", "coverage/**", "apps/desktop/build/**", "**/.astro/**"],
   },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
@@ -101,6 +101,24 @@ export default [
     },
   },
   {
+    // The desktop app starts the bundled server as a child process and talks with it through messages: of our
+    // workspaces it imports only the contracts, never the server's code.
+    files: ["apps/desktop/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "**/libs/**", "**/apps/**"],
+          message: "The desktop app imports only @runge-bot/contracts of our workspaces.",
+        }],
+      }],
+    },
+  },
+  {
+    // The preload script and the loading screen run in the window.
+    files: ["apps/desktop/src/preload.ts", "apps/desktop/static/**/*.js"],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  {
     // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.
     files: ["apps/web/**/*.{ts,tsx}"],
     rules: {
@@ -109,6 +127,17 @@ export default [
           group: ["@runge-bot/*", "!@runge-bot/contracts", "**/libs/**", "**/apps/**", "**/tests/**"],
           message: "The panel imports only @runge-bot/contracts of our workspaces.",
         }],
+      }],
+    },
+  },
+  {
+    // The landing is a static site: of our code it reads only the panel's theme and About data (through the
+    // @panel/about alias), never the panel's components or the other workspaces.
+    files: ["apps/landing/**/*.{ts,mjs}"],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@runge-bot/*", "**/libs/**", "**/apps/**", "**/web/**"], message: "The landing imports only @panel/about of our code." }],
       }],
     },
   },

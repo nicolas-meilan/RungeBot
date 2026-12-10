@@ -1,11 +1,14 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, Info, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
+import { useOpenPanelDialog } from '../about/PanelDialogs';
+import { UpdateNotice } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { LogoutButton } from '../session/LogoutButton';
@@ -47,6 +50,28 @@ const activeNavItemClass = cn(
   "before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-accent before:content-['']",
 );
 
+/** Where this browser keeps whether the menu is collapsed (wide windows only). */
+const MENU_COLLAPSED_KEY = 'runge-bot-menu-collapsed';
+
+const readMenuCollapsed = (): boolean => {
+  try {
+    return localStorage.getItem(MENU_COLLAPSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const storeMenuCollapsed = (collapsed: boolean) => {
+  try {
+    localStorage.setItem(MENU_COLLAPSED_KEY, String(collapsed));
+  } catch {
+    // Storage off (private mode): the choice lasts until the page closes.
+  }
+};
+
+/** The overlay editor needs the width: there the menu starts collapsed, whatever the stored choice. */
+const startsCollapsed = (pathname: string) => pathname.endsWith('/overlay');
+
 const Brand = ({ className }: { className?: string }) => (
   <div className={cn('flex items-center gap-2', className)}>
     <img className="-my-1 size-16 shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]" src={LOGO_URL} alt="" />
@@ -54,10 +79,10 @@ const Brand = ({ className }: { className?: string }) => (
   </div>
 );
 
-const ConnectionStatus = ({ connection }: { connection: Connection }) => {
+const ConnectionStatus = ({ connection, collapsed }: { connection: Connection; collapsed: boolean }) => {
   const { t } = useTranslation();
   return (
-    <span role="status" className="flex items-center gap-2 px-1 text-xs text-fg-muted">
+    <span role="status" title={collapsed ? t(CONNECTION_KEYS[connection]) : undefined} className={cn('flex items-center gap-2 px-1 text-xs text-fg-muted', collapsed && 'lg:justify-center')}>
       <span
         className={cn(
           'size-2 shrink-0 rounded-full',
@@ -65,7 +90,7 @@ const ConnectionStatus = ({ connection }: { connection: Connection }) => {
         )}
         aria-hidden
       />
-      {t(CONNECTION_KEYS[connection])}
+      <span className={cn(collapsed && 'lg:sr-only')}>{t(CONNECTION_KEYS[connection])}</span>
     </span>
   );
 };
@@ -73,15 +98,32 @@ const ConnectionStatus = ({ connection }: { connection: Connection }) => {
 /**
  * The frame of the panel: the menu (channel picker, the sections the person can use there, the
  * language, and the account) and the page. It fills the window at any size; only the page scrolls.
- * Below 1024px of width the menu becomes a drawer.
+ * Below 1024px of width the menu becomes a drawer; wider, it can collapse to its icons (the choice is
+ * kept in this browser, and the overlay editor starts collapsed).
  */
 export const Shell = ({ session, channel, children }: { session: Session; channel?: PanelChannel; children: ReactNode }) => {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { connection } = usePanelEvents();
+  const openDialog = useOpenPanelDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
+  const [storedCollapsed, setStoredCollapsed] = useState(readMenuCollapsed);
+  const [expandedHere, setExpandedHere] = useState(false);
+  const collapsed = startsCollapsed(pathname) ? !expandedHere : storedCollapsed;
+  const toggleCollapsed = () => {
+    if (startsCollapsed(pathname)) {
+      setExpandedHere(collapsed);
+      return;
+    }
+    storeMenuCollapsed(!collapsed);
+    setStoredCollapsed(!collapsed);
+  };
+  /** Only on wide windows: the drawer always shows everything. */
+  const whenCollapsed = (className: string) => (collapsed ? className : undefined);
+  const itemClass = cn(navItemClass, whenCollapsed('lg:justify-center lg:px-0'));
+  const activeItemClass = cn(activeNavItemClass, whenCollapsed('lg:justify-center lg:px-0 lg:before:-left-2'));
 
   // Escape closes the open drawer.
   useEffect(() => {
@@ -108,17 +150,24 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           'z-40 flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
           'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
           menuOpen ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:-translate-x-full',
-          'lg:w-64',
+          collapsed ? 'lg:w-16 lg:gap-4 lg:px-2' : 'lg:w-64',
         )}
       >
-        <div className="flex items-center justify-between">
-          <Brand className="px-1" />
+        <div className={cn('flex items-center justify-between', whenCollapsed('lg:flex-col lg:gap-2'))}>
+          <Brand className={cn('px-1', whenCollapsed('lg:px-0 lg:[&>img]:size-11 lg:[&>span]:hidden'))} />
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('shell.closeMenu')} onClick={closeMenu}>
             <X aria-hidden />
           </Button>
+          <Button
+            variant="ghost" size="icon" className="max-lg:hidden" aria-controls="panel-menu" aria-expanded={!collapsed}
+            aria-label={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')} title={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')}
+            onClick={toggleCollapsed}
+          >
+            {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+          </Button>
         </div>
         {session.channels.length > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div className={cn('flex flex-col gap-1.5', whenCollapsed('lg:hidden'))}>
             <label className="px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase" htmlFor="channel-picker">
               {t('shell.channel')}
             </label>
@@ -142,12 +191,13 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           {!ownChannel(session) && (
             <Link
               to="/setup"
-              className={navItemClass}
-              activeProps={{ className: activeNavItemClass, 'aria-current': 'page' }}
+              className={itemClass}
+              activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
+              title={collapsed ? t('shell.addChannel') : undefined}
               onClick={closeMenu}
             >
               <Plus aria-hidden />
-              {t('shell.addChannel')}
+              <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.addChannel')}</span>
             </Link>
           )}
           {channel && (
@@ -159,13 +209,14 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                     <Link
                       to={`/channels/$channelId${section.path}`}
                       params={{ channelId: String(channel.id) }}
-                      className={navItemClass}
-                      activeProps={{ className: activeNavItemClass, 'aria-current': 'page' }}
+                      className={itemClass}
+                      activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
                       activeOptions={{ exact: section.path === '' }}
+                      title={collapsed ? t(section.labelKey) : undefined}
                       onClick={closeMenu}
                     >
                       <Icon aria-hidden />
-                      {t(section.labelKey)}
+                      <span className={cn(whenCollapsed('lg:sr-only'))}>{t(section.labelKey)}</span>
                     </Link>
                   </li>
                 );
@@ -173,28 +224,39 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             </ul>
           )}
           <a
-            className={cn(navItemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
+            className={cn(itemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
             href="/docs"
             target="_blank"
             rel="noreferrer"
+            title={collapsed ? t('docs.open') : undefined}
             onClick={closeMenu}
           >
             <BookOpen aria-hidden />
-            {t('docs.open')}
-            <ExternalLink className="ml-auto size-3.5!" aria-hidden />
+            <span className={cn(whenCollapsed('lg:sr-only'))}>{t('docs.open')}</span>
+            <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
           </a>
         </div>
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-          <ConnectionStatus connection={connection} />
-          <LanguageSelect />
-          <div className="flex items-center gap-3 rounded-xl bg-surface p-2.5">
+          <div className={cn('contents', whenCollapsed('lg:hidden'))}><UpdateNotice /></div>
+          <ConnectionStatus connection={connection} collapsed={collapsed} />
+          <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
+          <div className={cn('flex items-center gap-3 rounded-xl bg-surface p-2.5', whenCollapsed('lg:flex-col lg:gap-2 lg:p-1.5'))}>
             <Avatar name={session.user.username} />
-            <div className="flex min-w-0 flex-1 flex-col leading-tight">
+            <div className={cn('flex min-w-0 flex-1 flex-col leading-tight', whenCollapsed('lg:hidden'))}>
               <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
               <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
             </div>
             <LogoutButton iconOnly />
           </div>
+          <button
+            type="button"
+            className={cn('mt-2 flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
+            title={collapsed ? t('shell.about') : undefined}
+            onClick={() => { closeMenu(); openDialog('about'); }}
+          >
+            <Info className="size-3.5" aria-hidden />
+            <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.about')}</span>
+          </button>
         </div>
       </nav>
       <div className="relative flex min-w-0 flex-1 flex-col">

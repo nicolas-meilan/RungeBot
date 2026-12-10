@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
@@ -187,6 +188,7 @@ describe('panel login', () => {
     const logout = await request(url, '/api/session/logout', { method: 'POST', cookie });
     expect(logout.status).toBe(204);
     expect(String(logout.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=; .*Max-Age=0/);
+    expect(logger.info).toHaveBeenCalledWith('streamer logged out of the panel.');
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 401 });
   });
 

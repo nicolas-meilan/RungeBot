@@ -1,0 +1,98 @@
+name: Release
+
+# Publishing a GitHub release builds the desktop app and attaches its packages to that release. The version comes from
+# the tag (v1.4.0 → 1.4.0); a tag with a pre-release part (v0.1.0-beta.1) must be published as a pre-release.
+# Platforms go in separate jobs so a later one (Linux, then macOS) never holds back or removes the Windows packages.
+# The installed app updates itself from the update file of its platform (latest.yml for the Windows installer): it is
+# uploaded last, so a release offers an update only once all its packages are there.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    name: Link the website in the release notes
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      HOME_URL: https://rungebot.app/
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The website (the landing, aboutInfo.ts homeUrl) explains how to install and the SmartScreen warning.
+      - name: Put the website first in the release notes
+        run: |
+          body="$(gh release view "$TAG" --json body --jq .body --repo "$GITHUB_REPOSITORY")"
+          if grep -qF "$HOME_URL" <<< "$body"; then exit 0; fi
+          printf '**Download, guide, and help: [RungeBot website](%s)**\n\n%s\n' "$HOME_URL" "$body" > notes.md
+          gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+
+  windows:
+    name: Windows x64 (setup and portable)
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+      PUBLIC_CLIENT_ID: ${{ vars.PUBLIC_CLIENT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the tag and the build variables
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The tag must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-<pre-release> (got $TAG)."
+            exit 1
+          fi
+          if [[ "$TAG" == *-* && "$PRERELEASE" != "true" ]]; then
+            echo "::error::$TAG has a pre-release part: publish the release as a pre-release."
+            exit 1
+          fi
+          if [[ -z "$PUBLIC_CLIENT_ID" ]]; then
+            echo "::error::Set the repository variable PUBLIC_CLIENT_ID (the public Twitch app's client ID)."
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Node 25 and later do not ship Corepack.
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+
+      - name: Set the app version from the tag
+        run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+
+      - run: yarn dist:desktop:windows
+
+      # The packaged app (not the dev build) must start its server: SQLite's native module, the bundle, and the assets.
+      - name: Smoke test the packaged app
+        run: yarn smoke:desktop "$VERSION"
+
+      - name: Upload the packages and their checksums
+        working-directory: apps/desktop/release
+        run: |
+          files=("RungeBot-Setup-$VERSION.exe" "RungeBot-Portable-$VERSION.exe")
+          if ! grep -qx "version: $VERSION" latest.yml; then
+            echo "::error::latest.yml is not for $VERSION."
+            cat latest.yml
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS-windows.txt
+          cat SHA256SUMS-windows.txt
+          gh release upload "$TAG" "${files[@]}" "RungeBot-Setup-$VERSION.exe.blockmap" SHA256SUMS-windows.txt --clobber --repo "$GITHUB_REPOSITORY"
+
+      # Last: with it, the installed apps start offering this version.
+      - name: Upload the update file
+        working-directory: apps/desktop/release
+        run: gh release upload "$TAG" latest.yml --clobber --repo "$GITHUB_REPOSITORY"

@@ -195,7 +195,7 @@ export const ToastViewport = () => {
   return (
     <RadixToast.Viewport
       label={t('toast.notifications')}
-      className="pointer-events-none fixed bottom-4 left-1/2 z-50 m-0 flex w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 list-none flex-col gap-2.5 p-0 outline-none sm:bottom-6"
+      className="pointer-events-none fixed bottom-4 left-1/2 z-[60] m-0 flex w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 list-none flex-col gap-2.5 p-0 outline-none sm:bottom-6"
     />
   );
 };

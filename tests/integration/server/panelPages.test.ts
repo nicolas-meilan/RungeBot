@@ -71,7 +71,7 @@ describe('panel pages', () => {
 
   it('leaves the server paths to the server', async () => {
     const url = await start();
-    expect(await (await fetch(`${url}/health`)).json()).toEqual({ status: 'ok' });
+    expect(await (await fetch(`${url}/health`)).json()).toEqual({ status: 'ok', version: expect.any(String) });
     const api = await fetch(`${url}/api/session`);
     expect(api.status).toBe(401);
     expect(api.headers.get('content-type')).toMatch(/json/);

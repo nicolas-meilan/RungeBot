@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { PanelSessionRepository } from '@runge-bot/core/domain/ports';
 import { createAccountTokenStore } from '@runge-bot/twitch/auth';
 import { readModeratedChannels } from '@runge-bot/twitch/panelLogin';
+import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import {
   PANEL_MODERATION_REFRESH_MS, PANEL_SESSION_RENEW_MS, PANEL_SESSION_TTL_MS, PanelSessions, type ReadModeratedChannels,
@@ -62,6 +63,7 @@ describe('PanelSessions', () => {
 
     now += PANEL_SESSION_TTL_MS;
     await expect(panel.get(id)).resolves.toBeUndefined();
+    expect(logger.info).toHaveBeenCalledWith('The panel session of streamer expired.');
     const { rows } = await sql<{ count: number }>`SELECT COUNT(*) AS count FROM panel_session`.execute(db.kysely);
     expect(rows[0].count).toBe(0);
   });
@@ -113,6 +115,7 @@ describe('PanelSessions', () => {
     const first = await panel.create(STREAMER, await userIdOf('streamer'));
     await panel.delete(first.id);
     await expect(panel.get(first.id)).resolves.toBeUndefined();
+    expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('A panel session cookie matched no session'));
 
     const second = await panel.create(STREAMER, await userIdOf('streamer'));
     await sql`DELETE FROM "user" WHERE twitch_username = 'streamer'`.execute(db.kysely);
