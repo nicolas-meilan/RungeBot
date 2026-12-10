@@ -4,12 +4,15 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 > Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
 >
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`: E1, E2 y E3 hechos; E4 implementado con su prueba manual pendiente (se decidió avanzar sin ella); E5 prioriza Windows y se cierra con su validación completa; Linux va después y macOS al final. Hay setup y portable generados y probados empaquetados (`yarn smoke:desktop`), pendientes de instalación en máquina limpia. E6 implementado para Windows (`release.yml`): la variable `PUBLIC_CLIENT_ID` ya está en el repo; falta publicar un pre-release de prueba. E7 (actualización al iniciar con electron-updater, Windows NSIS) implementado: falta probarlo de punta a punta con dos pre-releases. Siguiente: las validaciones pendientes de E4 a E7; después, Linux (E5 a E7) o E8. Planeados después de E: G (landing), H (medición) y F (servidor).
+> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel), D (overlay) y E (app de escritorio para Windows: server embebido en Electron, tray, instalador NSIS y portable, release en GitHub Actions y actualización al iniciar; rama `feat/desktop`, falta mergearla a `main`). `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **Siguiente: Plan G** ([ROADMAP-G.md](ROADMAP-G.md)), la landing. Después H (medición) y F (servidor); Linux, macOS y la firma quedan en "Escritorio: lo que sigue".
 
-## Pendientes de prueba manual (de C y D)
+## Pendientes de prueba manual (de C, D y E)
 
 - Con Twitch de verdad: login del panel, alta de canal y bot, edición de contenido, settings y export/import desde el panel.
 - Overlay en OBS con eventos reales. Confirmar que los overlays viejos (`!tts`, `!eventtts`, `!clip`, `!topclip`, `!agenterandom`) están recreados como elementos y que `backup/<broadcaster>.zip` está al día (`yarn export`).
+- Escritorio en dev o empaquetado: tray (cada ítem), esconder y reabrir la ventana, primera notificación, reiniciar bot, copiar URL del overlay, backup ahora, guardar e importar la clave de recuperación, iniciar con el sistema, Acerca de desde el menú, y las notificaciones de avisos (por ejemplo, revocar la app de un bot en Twitch).
+- Instalador en una máquina o VM Windows sin Node ni el repo: instalar, login, alta, overlay en OBS, instalar una versión mayor encima con los datos intactos, y desinstalar conservando y borrando datos.
+- Releases: publicar el pre-release `v0.1.0-beta.1` (setup, portable, checksums y `latest.yml`), instalarlo, publicar `v0.1.0-beta.2` y probar el diálogo de actualización: "Ahora no" y volver a abrir, el aviso en el tray y el panel, cancelar la descarga y aceptar (reinicia en la versión nueva con los datos intactos).
 
 ## Reglas para cada paso
 
@@ -40,16 +43,22 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 | Un puerto | API, WS, overlay, callback de OAuth y panel por un solo puerto HTTP. | Un ejecutable no puede pedir que se abran varios puertos. |
 | Base de datos | SQLite en local, escritorio y servidor simple; Postgres en servidor separado. Kysely, schema portable, migraciones versionadas con backup previo. | Electron necesita SQLite; procesos separados no comparten un archivo. |
 | Config | La del deploy (env validada con Zod; en Electron la arma la app) separada de la del canal (en la base, editable desde el panel y la CLI). | Un streamer no edita un `.env`. |
-| Ejecutable | **Solo Electron**, con un instalador por sistema (Windows, macOS, Linux), releases en GitHub y aviso de versión nueva en el panel. Detalle en [ROADMAP-E.md](ROADMAP-E.md). | El server ya es Node + Nest + `better-sqlite3`, que Electron corre tal cual, y trae ventana, tray e instalador. |
+| Ejecutable | **Solo Electron**, con un instalador por sistema (Windows hoy; macOS y Linux después), releases en GitHub (`release.yml`, al publicar un release) y actualización al iniciar con electron-updater (solo el setup NSIS instala; el portable y los demás abren la página de descarga). | El server ya es Node + Nest + `better-sqlite3`, que Electron corre tal cual, y trae ventana, tray e instalador. |
 | App de Twitch | `DISTRIBUTION=desktop` usa la app **Public** (`PUBLIC_CLIENT_ID`, sin secret); `server` la **Confidential**. Authorization Code + PKCE en las dos. | Un ejecutable no puede guardar un secret. Los refresh tokens de la Public son de un solo uso: un solo refresher por proceso. |
 | Auth del panel | Login con Twitch; sesión en cookie `HttpOnly` + `SameSite=Strict`, sin CORS. Entran el broadcaster y, con `allowModPanel`, sus mods. | Un solo mecanismo para el ejecutable y el servidor. |
-| Driver de SQLite | `better-sqlite3` (binarios precompilados N-API); en Electron se recompila con `@electron/rebuild`. | Kysely no trae dialecto para `sqlite3`. |
+| Driver de SQLite | `better-sqlite3` (binarios precompilados N-API); Electron carga el mismo prebuild, sin recompilar (va en `app.asar.unpacked`). | Kysely no trae dialecto para `sqlite3`. |
 
 Decisión abierta: **cuándo sumar Postgres a CI** (F2); se adelanta si aparece SQL no portable.
 
-## Plan E: app de escritorio (en curso)
+## Plan E: app de escritorio (hecho para Windows)
 
-Ver [ROADMAP-E.md](ROADMAP-E.md): E1 server embebible, E2 bundle del server, E3 `apps/desktop` mínimo, E4 comodidades y "Acerca de", E5 instaladores, E6 build en GitHub Releases, E7 actualización al iniciar, E8 firma y mejoras opcionales.
+Server embebible y bundleado con esbuild, `apps/desktop` (Electron 45: `utilityProcess`, tray, menús, notificaciones, iniciar con el sistema, backup diario, clave en `safeStorage`), Acerca de en el panel, instalador NSIS y portable con electron-builder, `release.yml` y actualización al iniciar. La arquitectura está en [CLAUDE.md](../CLAUDE.md); el detalle de cada paso, en el historial de git (`docs/ROADMAP-E.md`).
+
+### Escritorio: lo que sigue
+
+- **Linux x64**: AppImage y `.deb` (ya configurados en electron-builder), job en `release.yml`, validación en Ubuntu (instalar, usar, actualizar; el AppImage se actualiza con electron-updater, el `.deb` abre la página del release). `safeStorage` sin keyring guarda la clave casi en claro (avisar) y el tray depende del escritorio (GNOME necesita AppIndicator).
+- **macOS**: DMG arm64 y x64 (firma ad-hoc), empezando por Apple Silicon; si el build x64 falla en un runner ARM, runner Intel. Sin notarizar, Gatekeeper pide "Abrir igualmente" y el Llavero puede volver a pedir permiso después de cada actualización.
+- **Firma y extras (ex E8, opcional)**: certificado Authenticode en Windows y Developer ID + notarización en macOS (con costo; SmartScreen puede seguir avisando hasta ganar reputación), y release notes dentro de la app después de actualizar.
 
 ## Plan G: landing page
 

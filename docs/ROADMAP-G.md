@@ -16,20 +16,26 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 | Descarga | El botón principal detecta el sistema (`navigator.userAgentData` / `userAgent`) y apunta al asset del **último release estable** (GitHub API desde el navegador, sin auth; si falla, link a la página de Releases). Debajo, "Otras descargas": portable, y Linux/macOS cuando existan. | La versión no se hardcodea; un release nuevo aparece solo. |
 | Guía | La guía pública (`/docs` del panel) se enlaza; publicarla también en la landing (build estático de las mismas páginas) es un paso aparte y opcional (G6). | Evita duplicar el contenido; la guía ya tiene tests que corren cada ejemplo. |
 | Donaciones | PayPal (internacional) y Mercado Pago **solo para Argentina**, aclarado en el texto. Mismos datos que `aboutInfo.ts` (una sola fuente si es práctico). | Mercado Pago no sirve fuera de Argentina. |
-| Privacidad | Página `/privacy` desde G1, aunque todavía no haya analítica: dice qué guarda la app (todo local), qué no se manda a ningún lado, y se actualiza en H con lo que se mida. | La medición del Plan H la necesita, y genera confianza para descargar un ejecutable sin firma. |
+| Privacidad y términos | Páginas `/privacy` y `/terms` (y sus versiones en `/es/`) desde G1, enlazadas en el pie. Privacidad: qué guarda la app (todo local), qué no se manda a ningún lado, qué datos de Twitch usa y para qué; se actualiza en H con lo que se mida y en F con el panel web. Términos: uso bajo la licencia PolyForm Noncommercial, software "tal cual" sin garantía, responsabilidad del streamer por lo que configura (comandos, endpoints, IA) y por cumplir las reglas de Twitch, sin afiliación con Twitch. Redactados por nosotros, sin asesoría legal: revisarlos antes de cobrar algo o de lanzar el panel web. | La medición del Plan H la necesita, genera confianza para descargar un ejecutable sin firma, y Twitch pide URLs de privacidad y términos para una app pública. |
+| Diseño | Mockup aprobado en la conversación del 10/12/2026 (publicado como artifact "RungeBot landing mockup"): paleta Midnight y logo del panel, Inter, hero con escena animada en HTML (panel, chat con el bot respondiendo, alerta del overlay) y aparición de secciones al scrollear (apagada con `prefers-reduced-motion`). Secciones: hero, funciones (comandos, eventos, listas, overlay, IA), "Lo que viene", "Tus datos", tres pasos, preguntas (dos columnas independientes, abrir una no estira la otra), CTA final de descarga, donaciones y pie. Sin sección de lista de releases. | El usuario lo revisó y pidió estos cambios sobre la primera versión. |
+| Botones | El de descarga es grande y bien visible (arriba, en el header y en el CTA final) con versión, fecha y link a la portable debajo. Al lado, "Panel web" con borde animado y etiqueta "Próximamente" que lleva a "Lo que viene". Ubuntu y macOS aparecen como "Muy pronto" con el mismo estilo. | El panel web, Linux y macOS tienen que generar expectativa, no parecer deshabilitados. |
+| IA | El texto dice que acepta cualquier servidor compatible con la API de OpenAI (LM Studio, Ollama, vLLM) corriendo en la compu, no la nube de OpenAI: hoy el cliente no manda clave (`aiApiKey` sigue pendiente). | No prometer algo que el bot no hace. |
+| Tus datos | Dos tarjetas: escritorio (todo local, tokens AES-256 con la clave en `safeStorage`, backup diario con los últimos 7, clave de recuperación, export) y panel web, "Próximamente" (login con Twitch sin contraseñas, cifrado en reposo, solo el broadcaster y los mods habilitados, export para pasarse al escritorio). Si F cambia algo de esto, se actualiza la tarjeta. | Explicar la diferencia entre las dos formas de correr sin sonar a letra chica. |
 
 ## Pasos
 
 ### G1. Esqueleto y deploy
 
-- `apps/landing` con Astro + Tailwind, layout base (header con logo, idioma, link a GitHub; footer con licencia, contacto y privacidad), página vacía en inglés y español, `/privacy` inicial.
+- `apps/landing` con Astro + Tailwind, layout base (header con logo, idioma, link a GitHub; footer con licencia, contacto, privacidad y términos), página vacía en inglés y español, `/privacy` y `/terms` iniciales en los dos idiomas.
 - Workflow `landing.yml`: build y deploy a GitHub Pages. `yarn dev:landing`, `yarn build:landing`; build y typecheck en `yarn verify`.
 - **Hecho cuando**: la URL pública sirve la página en los dos idiomas y un push a `main` la vuelve a publicar.
 
 ### G2. Contenido
 
-- Hero: qué es (bot de chat + overlay para OBS, todo en tu compu, gratis), captura o GIF del panel y del overlay, botón de descarga (G3) y link a la guía.
-- Secciones: funciones (comandos, eventos, timers, listas, IA, overlay con TTS), "cómo empezar" en 3 pasos (instalar, loguearse con Twitch, agregar el overlay en OBS), FAQ (aviso de SmartScreen, dónde quedan los datos, requisitos, es gratis, licencia no comercial), donaciones (PayPal; Mercado Pago solo Argentina), contacto.
+- Pasar el mockup (ver "Diseño" en Decisiones) a componentes de Astro, con los textos en inglés y español.
+- Hero: qué es (bot de chat + overlay para OBS, todo en tu compu, gratis), escena animada, botón de descarga (G3), "Panel web: Próximamente" y Ubuntu/macOS "Muy pronto", y link a la guía.
+- Secciones: funciones (comandos, eventos, timers, listas, IA compatible con OpenAI, overlay con TTS) con capturas reales del panel y del overlay, "Lo que viene" (panel web, Linux, macOS; link a darle estrella al repo), "Tus datos" (escritorio y panel web), "cómo empezar" en 3 pasos, FAQ (SmartScreen, compu prendida, es gratis, costo de la IA), CTA final, donaciones (PayPal; Mercado Pago solo Argentina), contacto.
+- Textos completos de `/privacy` y `/terms`.
 - Imágenes optimizadas (Astro `<Image>`), Open Graph y Twitter cards, favicon desde el logo, `sitemap.xml` y `robots.txt`.
 - **Hecho cuando**: Lighthouse ≥ 95 en performance, accesibilidad, buenas prácticas y SEO en móvil, y el contenido revisado por el usuario.
 
