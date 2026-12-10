@@ -41,6 +41,8 @@ import {
 } from './configuration/chatCommandVariables';
 
 import { BuiltinCommand, isBuiltinCommand, isChannelSettingsCommand, isInfoCommand } from './configuration/builtinCommands';
+import { commandOverlayTriggers } from './services/overlayTriggers';
+import { isCommandCoolingDown, startCommandCooldown } from './services/commandCooldowns';
 import { displayCommandsInText, INTERNAL_COMMAND_PREFIX } from './configuration/commandPrefix';
 
 export type ExecuteCommandParams = {
@@ -486,6 +488,13 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
   if (!command.startsWith(INTERNAL_COMMAND_PREFIX)) return [];
   const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (!isBuiltinCommand(command) && !storedCommand) return [];
+  // During its cooldown a command does nothing, not even answer; mods and the broadcaster skip it.
+  const cooldownCommand = isBuiltinCommand(command) ? undefined : storedCommand;
+  const skipsCooldown = params.user.isMod || getUserRole(params.user, channel) === UserRole.BROADCASTER;
+  if (cooldownCommand && !skipsCooldown && isCommandCoolingDown(channel, cooldownCommand)) {
+    logger.info(`Command ${command} is in its cooldown.`);
+    return [];
+  }
 
   const responses: string[] = [];
   const observedChat: ChatPort = {
@@ -504,6 +513,7 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
       chat: observedChat,
     }, executionMetadata, output);
   } finally {
+    if (executed && cooldownCommand) startCommandCooldown(channel, cooldownCommand);
     if (executed) await notifyCommandExecuted(params, responses, executionMetadata, output);
   }
   return responses;
@@ -525,11 +535,14 @@ const notifyCommandExecuted = async (
   }
   await channel.overlay.commandExecuted({
     command: `!${command.replace(/^!/, '').toLowerCase()}`,
+    overlayTriggers: commandOverlayTriggers(channel, command),
     source,
     data: inputData ?? executionMetadata.commandArguments ?? executionMetadata.parameters ?? {
       input: value,
       username: user.username,
     },
+    user,
+    commandValue: value,
     response: responses.join(' | '),
     ...getSideOutputTelemetry(output),
     ...(await getRequestTelemetry(executionMetadata)),

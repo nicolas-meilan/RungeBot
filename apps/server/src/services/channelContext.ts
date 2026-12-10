@@ -6,6 +6,7 @@ import { AccountTokenStore, createAccountTokenStore } from '@runge-bot/twitch/au
 import { createAxiosHttpClient } from './httpClient';
 import { createServices, type ChannelChangeListener } from '@runge-bot/core/useCases/index';
 import { getAppConfig } from '@runge-bot/config/appConfig';
+import logger from '@runge-bot/core/utils/logger';
 
 /** Timers of a channel without a running runtime: nothing to reschedule, the runtime loads them when it starts. */
 export const IDLE_CHANNEL_TIMERS: ChannelTimers = { reload: async () => undefined };
@@ -18,6 +19,58 @@ const NO_OVERLAYS: ChannelOverlays = { forChannel: () => IDLE_CHANNEL_OVERLAY };
 /** Access tokens from the process' token store, refreshed with Twitch when needed. */
 export const createAccessTokens = (tokens: AccountTokenStore): AccessTokens => ({
   get: async (account) => (await tokens.get(account))?.access_token,
+});
+
+/** Shorter values are too common to be told apart from ordinary text. */
+const MIN_SECRET_LENGTH = 8;
+const REDACTED = '[redacted]';
+
+/** Every string of a value (keys too) with the secrets replaced. */
+const redactValue = (value: unknown, secrets: string[], depth = 0): unknown => {
+  if (typeof value === 'string') return secrets.reduce((text, secret) => text.split(secret).join(REDACTED), value);
+  if (!value || typeof value !== 'object' || depth > 32) return value;
+  if (Array.isArray(value)) return value.map((child) => redactValue(child, secrets, depth + 1));
+  return Object.fromEntries(Object.entries(value).map(([name, child]) => [
+    redactValue(name, secrets, depth + 1) as string,
+    redactValue(child, secrets, depth + 1),
+  ]));
+};
+
+/**
+ * The values no overlay (nor the panel's command feed) may receive: the tokens of the channel's
+ * accounts, its user variables, and the deploy's secrets. Longest first, so none is cut by a shorter one.
+ */
+const channelSecrets = async (repos: Repositories, channelId: number, accounts: TwitchAccount[]): Promise<string[]> => {
+  const { encryptionKey, twitch } = getAppConfig();
+  // The stored tokens: the store keeps them current, and reading them asks nothing of Twitch.
+  const accountTokens = await Promise.all(accounts.map(({ twitchId }) => repos.tokens.loadAccountTokens(twitchId)));
+  const names = await repos.userVariables.getUserVariableNames(channelId);
+  const variables = await Promise.all(names.map((name) => repos.userVariables.getUserVariableValue(channelId, name)));
+  return [...new Set([
+    encryptionKey,
+    twitch.clientSecret,
+    ...accountTokens.flatMap((pair) => (pair ? [pair.access_token, pair.refresh_token] : [])),
+    ...variables,
+  ].filter((secret): secret is string => typeof secret === 'string' && secret.length >= MIN_SECRET_LENGTH))]
+    .sort((a, b) => b.length - a.length);
+};
+
+/**
+ * The overlay of a channel with its secrets taken out of every event, whatever brought them (an
+ * endpoint that echoes a header, a response that prints one). Without the secrets, nothing is sent.
+ */
+export const withoutSecrets = (overlay: ChannelOverlay, secrets: () => Promise<string[]>): ChannelOverlay => ({
+  commandExecuted: async (event) => {
+    let values: string[];
+    try {
+      values = await secrets();
+    } catch (error) {
+      logger.error('Could not load the channel secrets; overlay event not sent:', error instanceof Error ? error.message : error);
+      return;
+    }
+    const { overlayTriggers, ...rest } = event;
+    await overlay.commandExecuted({ ...(redactValue(rest, values) as typeof rest), overlayTriggers });
+  },
 });
 
 const toAccount = ({ twitchId, twitchUsername }: TwitchAccount): TwitchAccount => ({ twitchId, twitchUsername });
@@ -50,6 +103,9 @@ export const loadReadyChannelContexts = async (
     accessTokens,
     http,
     timers: IDLE_CHANNEL_TIMERS,
-    overlay: overlays.forChannel(broadcaster.id),
+    overlay: overlays === NO_OVERLAYS
+      ? IDLE_CHANNEL_OVERLAY
+      : withoutSecrets(overlays.forChannel(broadcaster.id), () => channelSecrets(repos, broadcaster.id, [broadcaster, bot])),
+    commandCooldowns: new Map(),
   }));
 };

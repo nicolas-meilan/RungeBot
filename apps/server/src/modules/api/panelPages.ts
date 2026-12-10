@@ -7,7 +7,7 @@ import { getPanelDir } from '@runge-bot/config/paths';
 import logger from '@runge-bot/core/utils/logger';
 
 /** Paths the server answers itself: the panel never takes them, not even as its fallback. */
-const SERVER_PATHS = ['/api', '/auth', '/overlay', '/events', '/health'];
+const SERVER_PATHS = ['/api', '/auth', '/overlay', '/overlay-app', '/overlay-assets', '/events', '/health'];
 
 export const isServerPath = (pathname: string): boolean => SERVER_PATHS.some((prefix) => (
   pathname === prefix || pathname.startsWith(`${prefix}/`)

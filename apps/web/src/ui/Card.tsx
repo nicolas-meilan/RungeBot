@@ -6,14 +6,15 @@ export const Card = ({ className, ...props }: ComponentProps<'section'>) => (
 );
 
 /** The head of a card: its title (an h2 with `id`, for aria-labelledby), a line under it, and actions on the right. */
-export const CardHeader = ({ id, title, description, actions, icon }: {
+export const CardHeader = ({ id, title, description, actions, icon, className }: {
   id?: string;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   icon?: ReactNode;
+  className?: string;
 }) => (
-  <div className="flex flex-wrap items-start justify-between gap-3 pb-1">
+  <div className={cn('flex flex-wrap items-start justify-between gap-3 pb-1', className)}>
     <div className="flex min-w-0 items-start gap-3">
       {icon && <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent [&_svg]:size-[18px]">{icon}</span>}
       <div className="min-w-0">

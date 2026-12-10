@@ -12,6 +12,7 @@ import { createUserVariableRepository } from './userVariables';
 import { createTokenRepository } from './tokensdb';
 import { createPanelSessionRepository } from './panelSessions';
 import { createDataTransfer } from './dataTransfer';
+import { createOverlayRepository } from './overlays';
 
 /**
  * Builds the repositories (the storage ports of @runge-bot/core/domain/ports) over an open connection.
@@ -35,6 +36,7 @@ export const createRepositories = (db: Database): Repositories => {
     userVariables: createUserVariableRepository(db),
     tokens: createTokenRepository(db, { users }),
     panelSessions: createPanelSessionRepository(db),
+    overlay: createOverlayRepository(db),
     dataTransfer: createDataTransfer(db, { permissions }),
   };
 };

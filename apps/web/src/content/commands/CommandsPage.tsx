@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { COMMAND_ROLES, commandSchema, type Command } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Badge, MethodBadge } from '../../ui/Badge';
+import { CommandAliasBadge } from '../../ui/CommandAliasBadge';
 import { Button, buttonVariants } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { cn } from '../../ui/cn';
@@ -211,7 +212,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
             {command.aliases.map((each, index) => (
               <Fragment key={each}>
                 {index > 0 && <span className="sr-only">, </span>}
-                <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[13px] font-semibold text-accent">{aliasLabel(each)}</span>
+                <CommandAliasBadge>{aliasLabel(each)}</CommandAliasBadge>
               </Fragment>
             ))}
             {command.isSubcommand && <> <Badge>{t('commands.subcommand')}</Badge></>}

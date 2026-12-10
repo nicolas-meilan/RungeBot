@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { ApiError, apiRequest } from '../../apps/web/src/api/apiClient';
+import { ApiError, apiRequest, apiUpload } from '../../apps/web/src/api/apiClient';
 import { network } from './helpers';
 
 const schema = z.object({ name: z.string() });
@@ -45,5 +45,46 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/thing', schema)).rejects.toMatchObject({
       message: 'The server answered something this panel does not understand.',
     });
+  });
+});
+
+describe('apiUpload', () => {
+  it('sends file bytes with their content type and encoded name, then validates the response', async () => {
+    let seen: { method: string; type: string | null; name: string | null; fileType: string | null; body: string; credentials: string } | undefined;
+    network.use(http.post('/api/overlay/assets', async ({ request }) => {
+      seen = {
+        method: request.method,
+        type: request.headers.get('content-type'),
+        name: request.headers.get('x-file-name'),
+        fileType: request.headers.get('x-file-type'),
+        body: await request.text(),
+        credentials: request.credentials,
+      };
+      return HttpResponse.json({ name: 'alert.html' });
+    }));
+    const file = new File(['<h1>alert</h1>'], 'alerts/alert.wav', { type: 'audio/x-wav' });
+    await expect(apiUpload('/api/overlay/assets', file, schema)).resolves.toEqual({ name: 'alert.html' });
+    expect(seen).toEqual({
+      method: 'POST', type: 'application/octet-stream', name: 'alerts%2Falert.wav', fileType: 'audio/x-wav', body: '<h1>alert</h1>', credentials: 'same-origin',
+    });
+  });
+
+  it('sends only the bytes when the file needs no name', async () => {
+    let headers: Headers | undefined;
+    network.use(http.post('/api/import', ({ request }) => { headers = request.headers; return HttpResponse.json({ name: 'ok' }); }));
+    await apiUpload('/api/import', new File(['zip'], 'streamer.zip', { type: 'application/zip' }), schema, { named: false });
+    expect(headers?.get('x-file-name')).toBeNull();
+    expect(headers?.get('x-file-type')).toBeNull();
+    expect(headers?.get('content-type')).toBe('application/octet-stream');
+  });
+
+  it('surfaces upload failures and rejects an invalid response contract', async () => {
+    network.use(
+      http.post('/api/upload/error', () => HttpResponse.json({ message: 'Unsupported file.' }, { status: 400 })),
+      http.post('/api/upload/invalid', () => HttpResponse.json({ name: 3 })),
+    );
+    const file = new File(['content'], 'test.html', { type: 'text/html' });
+    await expect(apiUpload('/api/upload/error', file, schema)).rejects.toMatchObject({ status: 400, message: 'Unsupported file.' });
+    await expect(apiUpload('/api/upload/invalid', file, schema)).rejects.toMatchObject({ message: 'The server answered something this panel does not understand.' });
   });
 });

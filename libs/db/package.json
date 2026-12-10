@@ -17,6 +17,7 @@
     "@runge-bot/config": "workspace:*",
     "@runge-bot/core": "workspace:*",
     "better-sqlite3": "^13.2.0",
+    "fflate": "^0.8.4",
     "kysely": "^0.29.9"
   }
 }

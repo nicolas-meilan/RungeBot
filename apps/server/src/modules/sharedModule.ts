@@ -18,7 +18,7 @@ export class SharedModule {
         { provide: EventBus, useFactory: () => new EventBus() },
         {
           provide: BotEventsServer,
-          useFactory: (events: EventBus) => new BotEventsServer(repos.channels, {
+          useFactory: (events: EventBus) => new BotEventsServer(repos.channels, repos.overlay, {
             onCommandExecuted: (channelId, { command, source, response }) => events.publish({
               type: 'command.executed', channelId, command, source, response,
             }),

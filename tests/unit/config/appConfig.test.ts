@@ -35,7 +35,6 @@ describe('parseAppConfig', () => {
         mode: 'all',
       },
       overlay: {
-        botEventsPassword: 'overlay-secret',
         botEventsUrl: 'ws://localhost:1234',
       },
       ai: {
@@ -52,7 +51,7 @@ describe('parseAppConfig', () => {
     expect(config.twitch.loginRedirectUri).toBe('http://localhost:6789/auth/twitch/callback');
     expect(config.dataDir).toBe('');
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
-    expect(config.overlay).toEqual({ botEventsPassword: '', botEventsUrl: '' });
+    expect(config.overlay).toEqual({ botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
   });
 

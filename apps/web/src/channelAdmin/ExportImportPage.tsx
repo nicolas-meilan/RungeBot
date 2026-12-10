@@ -1,11 +1,12 @@
 import { Download, Upload } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { importSummarySchema, type ImportSummary } from '@runge-bot/contracts/channels';
-import { apiRequest } from '../api/apiClient';
+import { apiDownload, apiUpload } from '../api/apiClient';
+import { changedQueriesKey } from '../api/keys';
 import { useCurrentChannel } from '../channel/currentChannel';
-import { channelPath, useChannelWrite } from '../content/resources';
+import { channelPath } from '../content/resources';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { cn } from '../ui/cn';
@@ -14,7 +15,7 @@ import { PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, Success } from '../ui/messages';
 import { GuideLink } from '../docs/GuideLink';
 
-/** Saves the channel's export file, the same one `yarn export` writes. */
+/** Saves the channel's export archive, the same one `yarn export` writes. */
 const ExportCard = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
@@ -24,11 +25,10 @@ const ExportCard = () => {
     setPending(true);
     setError(undefined);
     try {
-      const data = await apiRequest(channelPath(channel.id, 'export'), z.unknown());
-      const file = URL.createObjectURL(new Blob([`${JSON.stringify(data, null, 2)}\n`], { type: 'application/json' }));
+      const file = URL.createObjectURL(await apiDownload(channelPath(channel.id, 'export')));
       const link = document.createElement('a');
       link.href = file;
-      link.download = `${channel.name}.json`;
+      link.download = `${channel.name}.zip`;
       link.click();
       URL.revokeObjectURL(file);
     } catch (failure) {
@@ -83,34 +83,26 @@ const ImportCard = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const id = useId();
-  const importFile = useChannelWrite(channel.id, 'import', importSummarySchema);
+  const queryClient = useQueryClient();
+  const importFile = useMutation({
+    mutationFn: ({ file, replace }: { file: File; replace: boolean }) => apiUpload(
+      `${channelPath(channel.id, 'import')}${replace ? '?replaceCommands=true' : ''}`, file, importSummarySchema, { named: false },
+    ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: changedQueriesKey(channel.id, 'import') }),
+  });
   const [file, setFile] = useState<File>();
   const [replaceCommands, setReplaceCommands] = useState(false);
   const [fileError, setFileError] = useState<string>();
 
-  const run = async () => {
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     importFile.reset();
     if (!file) {
       setFileError(t('data.import.chooseFile'));
       return;
     }
-    let data: unknown;
-    try {
-      data = JSON.parse(await file.text());
-    } catch {
-      setFileError(t('data.import.invalidJson'));
-      return;
-    }
     setFileError(undefined);
-    importFile.mutate({
-      path: channelPath(channel.id, 'import'),
-      method: 'POST',
-      body: { data, replaceCommands },
-    });
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void run();
+    importFile.mutate({ file, replace: replaceCommands });
   };
 
   return (
@@ -126,7 +118,7 @@ const ImportCard = () => {
               'file:text-sm file:font-semibold file:text-fg hover:file:bg-line-strong',
             )}
             type="file"
-            accept=".json,application/json"
+            accept=".zip,application/zip,.json,application/json"
             onChange={(event) => { setFile(event.target.files?.[0]); setReplaceCommands(false); setFileError(undefined); importFile.reset(); }}
           />
         </Field>

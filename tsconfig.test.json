@@ -39,6 +39,7 @@
   ],
   "exclude": [
     "apps/web",
+    "apps/overlay",
     "tests/web"
   ]
 }

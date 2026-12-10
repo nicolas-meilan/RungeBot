@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'http';
+import { PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import type { PanelSession } from './panelSessions';
 
 /** A request as the API guards see it: Node's request, plus what Express parsed and the guards found. */
@@ -60,3 +61,34 @@ export const readCookie = (request: IncomingMessage, name: string): string | und
   }
   return undefined;
 };
+
+/**
+ * Reads a raw request body up to `limit` bytes. Controllers call it after the guards, so a request
+ * without a session never gets its body buffered; past the limit it fails with 413.
+ */
+export const readRequestBody = (request: IncomingMessage, limit: number): Promise<Buffer> => new Promise((resolve, reject) => {
+  // The JSON parser of the app already read a body sent as application/json.
+  if (request.readableEnded) {
+    reject(new UnsupportedMediaTypeException('Send the file as the raw body (application/octet-stream), not as JSON.'));
+    return;
+  }
+  const declared = Number(request.headers['content-length']);
+  if (Number.isFinite(declared) && declared > limit) {
+    reject(new PayloadTooLargeException());
+    return;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  request.on('data', (chunk: Buffer) => {
+    size += chunk.length;
+    if (size > limit) {
+      request.removeAllListeners('data');
+      request.resume();
+      reject(new PayloadTooLargeException());
+      return;
+    }
+    chunks.push(chunk);
+  });
+  request.on('end', () => resolve(Buffer.concat(chunks)));
+  request.on('error', reject);
+});

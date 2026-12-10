@@ -21,6 +21,8 @@ const { WebSocket } = await vi.importActual<typeof import('ws')>('ws');
 
 type BotEventsModule = typeof import('../../../apps/server/src/services/botEvents');
 type CommandEvent = import('@runge-bot/core/domain/channel').CommandExecutedEvent;
+type TriggerRef = import('@runge-bot/core/domain/overlay').OverlayTriggerRef;
+type FiredTrigger = import('@runge-bot/core/domain/overlay').OverlayFiredTrigger;
 let server: InstanceType<BotEventsModule['BotEventsServer']>;
 let httpServer: http.Server | undefined;
 const clients: WsClient[] = [];
@@ -37,10 +39,16 @@ const channels = {
 };
 
 /** Attaches a new overlay events server to an HTTP server on a free port. */
-const startServer = async () => {
+/** The enabled triggers of the overlay repository: none, or by default every fired one. */
+/** Stored triggers as the repository returns them: an ID each and, unless given, no cooldown. */
+const stored = (refs: TriggerRef[], cooldownSeconds = 0): FiredTrigger[] => refs.map((ref, index) => ({ ...ref, id: index + 1, cooldownSeconds }));
+const noTriggers = { findEnabledTriggers: async (): Promise<FiredTrigger[]> => [] };
+const allTriggers = { findEnabledTriggers: async (_channelId: number, refs: TriggerRef[]): Promise<FiredTrigger[]> => stored(refs) };
+
+const startServer = async (overlay: { findEnabledTriggers: (channelId: number, refs: TriggerRef[]) => Promise<FiredTrigger[]> } = allTriggers) => {
   vi.resetModules();
   const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
-  server = new BotEventsServer(channels);
+  server = new BotEventsServer(channels, overlay);
   httpServer = http.createServer((_req, res) => { res.statusCode = 404; res.end(); });
   await new Promise<void>((resolve) => { httpServer!.listen(0, '127.0.0.1', resolve); });
   server.attach(httpServer);
@@ -91,6 +99,7 @@ const commandEvent = (overrides: Partial<CommandEvent> = {}): CommandEvent => ({
   source: 'chat',
   data: { user: 'ana' },
   response: 'Hola ana',
+  overlayTriggers: [{ sourceType: 'command', commandId: 1 }],
   ...overrides,
 });
 
@@ -98,7 +107,7 @@ describe('bot events server', () => {
   it('starts nothing until asked', async () => {
     vi.resetModules();
     const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
-    new BotEventsServer(channels);
+    new BotEventsServer(channels, noTriggers);
     expect(servers.list).toEqual([]);
   });
 
@@ -129,6 +138,8 @@ describe('bot events server', () => {
       data: {
         user: '  ana  ',
         token: 'secret',
+        email: 'ana@example.com',
+        refresh: 'r',
         nested: { header: 'Authorization: abc', note: 'Bearer abc.def==' },
         values: Array.from({ length: 40 }, (_, index) => index),
         infinite: Number.NEGATIVE_INFINITY,
@@ -161,6 +172,48 @@ describe('bot events server', () => {
     expect(logger.info).toHaveBeenCalledWith('Overlay event sent: !hola (chat) to 1 overlay(s).');
   });
 
+  it('names only the enabled triggers of the channel, by their keys', async () => {
+    const findEnabledTriggers = vi.fn(async (_channelId: number, refs: TriggerRef[]) => stored(refs.filter((ref) => ref.sourceType === 'command')));
+    await startServer({ findEnabledTriggers });
+    const { messages } = await connect(TOKEN_A);
+    const fired: TriggerRef[] = [{ sourceType: 'command', commandId: 42 }, { sourceType: 'eventsub', eventKey: 'onraid' }];
+    await server.sendCommandExecuted(1, commandEvent({ command: '!followacho', overlayTriggers: fired }));
+    await vi.waitFor(() => expect(messages()).toHaveLength(1));
+    expect(findEnabledTriggers).toHaveBeenCalledWith(1, fired);
+    expect(messages()[0]!.value).toMatchObject({ overlayTriggers: ['command:42'] });
+    expect(messages()[0]!.value).not.toHaveProperty('commandId');
+  });
+
+  it('sends nothing when the event fires no enabled trigger, but still closes overlays of a regenerated token', async () => {
+    await startServer(noTriggers);
+    const { messages, closed } = await connect(TOKEN_A);
+    await server.sendCommandExecuted(1, commandEvent());
+    expect(logger.info).toHaveBeenCalledWith('No overlay trigger for !hola. Command event not sent.');
+    channelTokens.set(1, 'regenerated-token');
+    await server.sendCommandExecuted(1, commandEvent());
+    expect(await closed).toBe(1008);
+    expect(messages()).toEqual([]);
+  });
+
+  it('holds back the alerts of a trigger during its cooldown, whoever fires it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await startServer({ findEnabledTriggers: async (_channelId, refs) => stored(refs, 30) });
+      const { messages } = await connect(TOKEN_A);
+      const fired: TriggerRef[] = [{ sourceType: 'command', commandId: 42 }];
+      await server.sendCommandExecuted(1, commandEvent({ overlayTriggers: fired }));
+      await vi.waitFor(() => expect(messages()).toHaveLength(1));
+      vi.advanceTimersByTime(29_000);
+      await server.sendCommandExecuted(1, commandEvent({ overlayTriggers: fired, user: { id: '9', username: 'otra', displayName: 'Otra', isBroadcaster: false, isMod: false, isVip: false, isSubscriber: false } }));
+      expect(logger.info).toHaveBeenCalledWith('Overlay trigger in cooldown for !hola. Command event not sent.');
+      vi.advanceTimersByTime(1_000);
+      await server.sendCommandExecuted(1, commandEvent({ overlayTriggers: fired }));
+      await vi.waitFor(() => expect(messages()).toHaveLength(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sends events without a command, named by their event key', async () => {
     await startServer();
     const { messages } = await connect(TOKEN_A);
@@ -175,13 +228,34 @@ describe('bot events server', () => {
     expect(logger.info).toHaveBeenCalledWith('Overlay event sent: onraid (event) to 1 overlay(s).');
   });
 
-  it('truncates large payloads to stay under the size limit', async () => {
+  it('includes only the safe command user and input context used by overlay templates', async () => {
     await startServer();
+    const { messages } = await connect(TOKEN_A);
+    await server.sendCommandExecuted(1, commandEvent({
+      user: {
+        id: '123', username: 'ana', displayName: 'Ana', isBroadcaster: false,
+        isMod: true, isVip: false, isSubscriber: true,
+      },
+      commandValue: 'hola Runge',
+    }));
+    await vi.waitFor(() => expect(messages()).toHaveLength(1));
+    expect(messages()[0]!.value).toMatchObject({
+      user: {
+        id: '123', username: 'ana', displayName: 'Ana', isMod: true, isSubscriber: true,
+      },
+      commandValue: 'hola Runge',
+    });
+  });
+
+  it('truncates large payloads to stay under the size limit, keeping the triggers whole', async () => {
+    const triggers: TriggerRef[] = [{ sourceType: 'powerup', eventKey: 'k' }, { sourceType: 'eventsub', eventKey: 'onpowerup' }];
+    await startServer({ findEnabledTriggers: async () => stored(triggers) });
     const { messages } = await connect(TOKEN_A);
     const big = Object.fromEntries(Array.from({ length: 50 }, (_, index) => [`field${index}`, 'y'.repeat(400)]));
     await server.sendCommandExecuted(1, commandEvent({
       data: big,
       response: 'r'.repeat(1000),
+      commandValue: 'v'.repeat(3000),
       endpointResponse: big,
       endpointError: 'e',
       event: { key: 'k', sourceType: 'powerup', twitchSource: 't', action: 'a', username: 'u', message: 'm' },
@@ -191,9 +265,11 @@ describe('bot events server', () => {
       source: 'chat',
       data: { truncated: true },
       response: 'r'.repeat(400),
+      commandValue: 'v'.repeat(400),
       event: { truncated: true },
       endpointResponse: { truncated: true },
       endpointError: { truncated: true },
+      overlayTriggers: ['powerup:k', 'eventsub:onpowerup'],
     });
   });
 

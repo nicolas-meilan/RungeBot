@@ -2,12 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { createServices } from '@runge-bot/core/useCases/index';
+import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
 import logger from '@runge-bot/core/utils/logger';
 import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import { PanelLoginFlow, readModeratedChannels } from '@runge-bot/twitch/panelLogin';
 import type { BotControl } from '../bot/botControl';
-import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../tokens';
+import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { AuthController } from './authController';
 import { ChannelChanges } from './channelChanges';
@@ -22,6 +23,9 @@ import { TimersController } from './channels/timersController';
 import { VariablesController } from './channels/variablesController';
 import { HealthController } from './healthController';
 import { OverlayController } from './overlayController';
+import { OverlayAssetController } from './overlayAssetController';
+import { OverlayPanelController } from './channels/overlayController';
+import { OverlayAppPages } from './overlayAppPages';
 import { OverlayEventsGateway } from './overlayEventsGateway';
 import { PanelAccess } from './panelAccess';
 import { PanelEventsGateway } from './panelEventsGateway';
@@ -45,14 +49,17 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
  */
 @Module({
   controllers: [
-    HealthController, AuthController, SessionController, OverlayController,
+    HealthController, AuthController, SessionController, OverlayController, OverlayAssetController,
+    OverlayPanelController,
     CommandsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
     ChannelController, BotController,
   ],
   providers: [
     OverlayEventsGateway,
+    { provide: OVERLAY_ASSETS, useFactory: (repos: Repositories) => createOverlayAssetLibrary(repos.overlay), inject: [REPOSITORIES] },
     PanelEventsGateway,
     PanelPages,
+    OverlayAppPages,
     PanelGuard,
     AccountLoginGuard,
     ChannelChanges,

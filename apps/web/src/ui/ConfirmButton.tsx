@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,7 @@ const Confirmation = ({ question, onConfirm, onCancel, className }: {
  * A destructive action in two steps: the button asks, and only "Confirm" runs it. `label` names
  * the action for screen readers (for example "Delete !hola").
  */
-export const ConfirmButton = ({ children, label, question, onConfirm, pending = false, size = 'sm', icon = true, iconOnly = false }: {
+export const ConfirmButton = ({ children, label, question, onConfirm, pending = false, size = 'sm', icon = true, iconOnly = false, modal = false }: {
   children?: string;
   label: string;
   question: string;
@@ -40,6 +41,8 @@ export const ConfirmButton = ({ children, label, question, onConfirm, pending = 
   icon?: boolean;
   /** Only the trash icon, named by `label`; the question opens under it (rows of a table). */
   iconOnly?: boolean;
+  /** Show icon-only confirmation in a centered dialog instead of an inline popover. */
+  modal?: boolean;
 }) => {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -50,6 +53,27 @@ export const ConfirmButton = ({ children, label, question, onConfirm, pending = 
   const cancel = () => setAsking(false);
 
   if (iconOnly) {
+    if (modal) {
+      return (
+        <Dialog.Root>
+          <Dialog.Trigger asChild>
+            <Button variant="danger" size="iconSm" aria-label={label} title={label} disabled={pending}>
+              <Trash2 aria-hidden />
+            </Button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
+            <Dialog.Content role="alertdialog" className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none">
+              <Dialog.Title className="m-0 text-base font-semibold text-fg">{question}</Dialog.Title>
+              <div className="mt-6 flex justify-end gap-2">
+                <Dialog.Close asChild><Button variant="secondary">{t('common.cancel')}</Button></Dialog.Close>
+                <Dialog.Close asChild><Button variant="dangerSolid" onClick={onConfirm} disabled={pending}>{t('common.confirm')}</Button></Dialog.Close>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
     return (
       <span className="relative inline-flex">
         <Button

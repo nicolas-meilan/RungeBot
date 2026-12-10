@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (06/12/2026)**: los Planes A y B están en `main` (el B entró con el PR #4). **El Plan C se hace en la rama `feat/panel-ui`**, en el repo principal (nada de worktrees), con su propio roadmap: [ROADMAP-C.md](ROADMAP-C.md). `database.db` está en `003_channel_ai_settings`: el próximo `yarn start` (o cualquier script) le aplica la `004_channel_mod_panel` de B9, con su backup `pre-migration` (se ensayó sobre una copia). Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Al actualizar a B8/B9**: en el `.env`, borrar `LOGIN_PORT` (y `BOT_EVENTS_PORT`, `OBS_VIEWS_PORT` si siguen), vaciar `BOT_EVENTS_URL` y, o bien vaciar `LOGIN_REDIRECT_URI` y registrar `http://localhost:6789/auth/twitch/callback` en la app de Twitch, o bien hacer que la página de `LOGIN_REDIRECT_URI` reenvíe `code` **y `state`** a ese callback (lo usan también los logins del panel). **El Plan C está completo** (C0 a C4: estilo, username propio, `apps/web`, alta del canal en `/setup`, contenido, y settings, overlay y export/import); falta probar con Twitch de verdad el login del panel, el alta, la edición de contenido y las páginas de C4 antes de mergear `feat/panel-ui`. **Paso siguiente: D1** (password de OBS del lado del cliente). `database.db` está en `004`: el próximo `yarn start` le aplica la `005_user_chosen_username`, y desde C1b también compila el panel y lo sirve en `http://localhost:<PORT>/`.
+> **Estado (08/12/2026)**: los Planes A y B están en `main` (el B entró con el PR #4). **El Plan C se hace en la rama `feat/panel-ui`**, en el repo principal (nada de worktrees), con su propio roadmap: [ROADMAP-C.md](ROADMAP-C.md). `database.db` está en `004`: el próximo `yarn start` aplica las migraciones pendientes, incluida `010_overlay_configuration`, que mueve el token desde `chat_channel_settings` a `overlay` preservando las URLs; el runner genera su backup antes de migrar. Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. Al actualizar a B8/B9, revisar las instrucciones de callback OAuth de arriba. **El Plan C está completo** (C0 a C4); falta probar con Twitch de verdad el login del panel, el alta, la edición de contenido y las páginas de C4 antes de mergear `feat/panel-ui`. **El Plan D está implementado en `chore/overlay`** (ver [ROADMAP-OVERLAY.md](ROADMAP-OVERLAY.md)): el overlay ya no llama a OBS (D1 se resolvió borrando obsViews y `BOT_EVENTS_PASSWORD`), los triggers son tipados (comando por ID con FK en cascada), y el export es un ZIP con los archivos del overlay. Falta aplicar las migraciones `010`–`015` a `database.db` (con backup y el bot parado), recrear como elementos los overlays viejos (`!tts`, `!eventtts`, `!clip`, `!topclip`, `!agenterandom`), correr `yarn export` y probar en OBS con eventos reales.
 
 ## Reglas para cada paso
 
@@ -56,24 +56,24 @@ flowchart LR
 | [apps/cli](../apps/cli/src/) | Los scripts (`accountLogin.ts`: login delegado al server o con callback propio): `channel:add`, `channel:config`, `export`, `import`, `backup`, `variable:*`, `overlay:url`, `chat-text`, `deleteUserTokens`. Corren desde `apps/cli/dist/`. | core, config, db, twitch |
 | [apps/web](../apps/web/src/) | El panel (C1b): React + Vite + TanStack Query y Router, `apiClient`, sesión y login, layout, inicio del canal y el WS de eventos. Fuera de `tsc -b`: `yarn build:web` lo deja en `apps/web/dist`, que el server sirve en `/`. | contracts |
 
-Fuera de los workspaces: [obsViews/](../obsViews/) (el overlay para OBS), [data/](../data/) (`command-permissions.json`, seed de roles y permisos), [tests/](../tests/) (Vitest con proyectos `unit` e `integration`, base en memoria, MSW; importan las libs como `@runge-bot/...` resueltas a `src/`), `.env`, `database.db` y `backup/`.
+Fuera de los workspaces: [data/](../data/) (`command-permissions.json`, seed de roles y permisos), [tests/](../tests/) (Vitest con proyectos `unit` e `integration`, base en memoria, MSW; importan las libs como `@runge-bot/...` resueltas a `src/`), `.env`, `database.db` y `backup/`.
 
 ### Base de datos
 
-Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (una fila por canal: `bot_id`, `overlay_token`, settings `NULL` = default: `allow_mod_admin_commands`, los `ai_*` y `allow_mod_panel`), `chat_permission_role`, `chat_permission_role_alias`, `chat_permission_access`, `chat_builtin_command_permission`, `chat_command_value`, `chat_command_alias`, `chat_command_default_value`, `chat_event`, `chat_timer`, `chat_list`, `chat_list_item` y `user_variable`. Diagrama ER en el [README](../README.md).
+Tablas: `user`, `bot`, `oauth_tokens`, `chat_channel_settings` (settings por canal y `bot_id`), `overlay` (uno por canal: token y lienzo), `overlay_trigger`, `overlay_element`, `overlay_asset`, `chat_permission_role`, `chat_permission_role_alias`, `chat_permission_access`, `chat_builtin_command_permission`, `chat_command_value`, `chat_command_alias`, `chat_command_default_value`, `chat_event`, `chat_timer`, `chat_list`, `chat_list_item` y `user_variable`. Diagrama ER en el [README](../README.md).
 
 ### Config (`.env`)
 
 - **Del deploy**: `DATA_DIR`, `ENCRYPTION_KEY`, `DISTRIBUTION` (`server` | `desktop`, default `server`), `PRIVATE_CLIENT_ID` + `PRIVATE_CLIENT_SECRET` (con `server`), `PUBLIC_CLIENT_ID` (con `desktop`), `LOGIN_REDIRECT_URI` (opcional; default `http://localhost:<PORT>/auth/twitch/callback`), `PORT` (default 6789), `SERVER_MODE` (`all` | `api` | `bot`, default `all`), `AI_TIMEOUT_MS`, `AI_LOG_TOKEN_USAGE`.
-- **Del canal, pero todavía en el env** (se van en D1): `BOT_EVENTS_PASSWORD`, `BOT_EVENTS_URL` (opcional desde B7: vacía, el overlay se conecta al mismo host y puerto del que cargó).
+- **Del deploy, opcional**: `BOT_EVENTS_URL` (vacía, el overlay se conecta al mismo host y puerto del que cargó).
 - **Settings del canal** (en la base, con `yarn channel:config` o `PUT /api/channels/:id/settings/:key`): `allowModAdminCommands`, `aiUrl`, `aiModel`, `aiMemoryMessages`, `aiTrigger`, `allowModPanel`.
-- **Valores fijos del overlay**: la URL de obs-websocket, los nombres de escenas y fuente, la deny list de Aitum y las páginas del countdown y del picker de Valorant están escritos en `obsViews/botEventsHandler.html` (el handler se reestructura en D2/D3).
+- **Overlay**: todo lo que muestra vive en la base (`overlay*`), editado desde el panel.
 
 ### Lo que hoy impide empaquetar o deployar
 
 | Problema | Dónde | Se resuelve en |
 |---|---|---|
-| El HTML del overlay recibe el password de OBS desde el servidor. | `obsViews/botEventsHandler.html` | D1 |
+| (nada pendiente del overlay: el password de OBS se fue con D1) | | |
 
 ## A dónde vamos
 
@@ -136,8 +136,8 @@ flowchart TB
 | Base de datos | **SQLite** en local, Electron y servidor simple; **Postgres** en servidor separado. Queries con **Kysely** y schema portable. | Electron necesita SQLite; con procesos separados no se puede compartir un archivo. |
 | Migraciones | Versionadas con el `Migrator` de Kysely desde B3 (la `001` es el schema actual). Hasta entonces, los cambios en `database.db` se hacen con un script único fuera del repo. | Tienen que estar antes del primer release o deploy. Un runner propio sobre `sqlite3` se iba a tirar. |
 | Bot ↔ canal | Tabla **`bot (id, user_id UNIQUE → user)`**. `chat_channel_settings.bot_id → bot`, nullable y sin UNIQUE: cada canal tiene 1 bot y un bot sirve N canales. La FK no tiene `ON DELETE`. El bot puede ser la cuenta del broadcaster. | Un bot es una cuenta más: comparte `user` y `oauth_tokens`. El token de una cuenta lleva los scopes de todos sus roles. |
-| Settings del canal | Columnas `NULL` hasta que el broadcaster las cambia (`NULL` = default). El import nunca borra la fila del canal (tiene `bot_id` y `overlay_token`). | Sin esto, el import sin `--force` nunca aplicaría los settings del archivo. |
-| WS de eventos | Ruta **`/events/<overlay_token>`**; token aleatorio de 32 bytes (base64url) en `chat_channel_settings.overlay_token UNIQUE`, regenerable (corta las conexiones). Varios clientes por canal, solo del servidor al cliente. | El `id` es autoincremental y el repo es público: un hash del `id` se puede adivinar. |
+| Settings del canal | Columnas `NULL` hasta que el broadcaster las cambia (`NULL` = default). El import nunca borra la fila del canal, que contiene `bot_id`; el token del overlay vive en su propia tabla. | Sin esto, el import sin `--force` nunca aplicaría los settings del archivo. |
+| WS de eventos | Ruta **`/events/<overlay_token>`**; token aleatorio de 32 bytes (base64url) en `overlay.overlay_token UNIQUE`, regenerable (corta las conexiones). Varios clientes por canal, solo del servidor al cliente. | El `id` es autoincremental y el repo es público: un hash del `id` se puede adivinar. |
 | Config | **Del deploy** (env validada con Zod; en Electron la arma la app) separada de **la del canal** (en la base, editable desde la CLI y el front). | Un streamer que instala la app no edita un `.env`. |
 | Distribución | Electron. `DISTRIBUTION` elige la app de Twitch: **pública** (sin secret) en el ejecutable, **privada** en el servidor. Login con Authorization Code + **PKCE** en las dos (sin Device Code Flow). | Un ejecutable no puede guardar un secret; PKCE mantiene el mismo callback y las mismas pantallas. |
 | Auth del panel | **Login con Twitch** en local y en el servidor (`GET /auth/twitch/panel`, scope `user:read:moderated_channels`, mismo callback que los logins de cuentas). Sesión en memoria en una cookie `HttpOnly` + `SameSite=Strict`, sin CORS, y las escrituras con un `Origin` ajeno dan 403. Entran el broadcaster y, si el canal activa `allowModPanel`, sus mods de Twitch (sin settings, variables, overlay ni export/import). | Un solo mecanismo para el ejecutable y el servidor; los mods se leen de Twitch al loguearse, así que no hay que mantener una lista. |
@@ -262,9 +262,11 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 
 ## Plan D: Overlay
 
-1. **D1. Password de OBS del lado del cliente**: el server deja de inyectarlo; el overlay lo toma de la URL (fragmento `#`, que no viaja al servidor) o de un formulario guardado en el browser source. Se borran `BOT_EVENTS_PASSWORD` y `BOT_EVENTS_URL`.
-2. **D2. Overlay como app**: `apps/overlay` con los tipos de eventos de `libs/contracts`, servido por el server en `/overlay/<overlay_token>`.
-3. **D3. Configuración desde la UI**: qué eventos muestra y cómo, por canal.
+1. **D1. Password de OBS del lado del cliente**: ✅ resuelto por eliminación: el overlay no llama a OBS (ni a obs-websocket); todo son elementos que aparecen y desaparecen. Se borraron `obsViews/` y `BOT_EVENTS_PASSWORD`.
+2. **D2. Overlay como app**: ✅ `apps/overlay` se sirve en `/overlay-app/` y la URL compatible `/overlay/<overlay_token>` lo inicializa; runtime con WebSocket, reconexión, layout por acción y ejecución. Falta verificación manual en OBS.
+3. **D3. Configuración desde la UI**: ✅ según [ROADMAP-OVERLAY.md](ROADMAP-OVERLAY.md). Triggers tipados (`015_overlay_typed_triggers`: comando por `chat_command_value_id` con `ON DELETE CASCADE`, built-ins, eventos y recompensas), así que un comando nuevo no requiere rebuild y ningún comando puede heredar el trigger de otro. Elementos con delay y TTS con voz. Las páginas externas se cargan sin sandbox para que funcionen normalmente.
+4. **D4. Export/import del overlay**: ✅ el export es un ZIP (`data.json` + `overlay-assets/<sha256>`); el import acepta `.zip` o `.json`, valida hashes y agrega los archivos antes de la transacción. `import:force` conserva el ID de cada comando por su primer alias (sus triggers siguen con él) y resetea el overlay (la biblioteca queda).
+5. **Pendiente (datos)**: aplicar `010`–`015` a `database.db`, recrear los overlays viejos como elementos y `yarn export`; probar en OBS con eventos reales de Twitch.
 
 ## Plan E: Ejecutable local
 
@@ -287,11 +289,10 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 - **Settings cambiados desde la CLI**: el bot los lee en una caché al arrancar, así que se aplican al reiniciar. Por la API (B9) se aplican al instante en modo `all` (misma caché); con procesos separados hace falta el bus de F3.
 - **Transacciones en una conexión compartida** (resuelto en B2): con `sqlite3`, una query de otro canal podía correr dentro de un `BEGIN IMMEDIATE` ajeno, y dos transacciones a la vez fallaban con "cannot start a transaction within a transaction". `Database.transaction` retiene la conexión. Dentro de una transacción, todo pasa por `trx`.
 - **Doble refresh** (resuelto en B8 dentro de un proceso): el server comparte una carga en vuelo por cuenta. Un script (`chat-text`, o `channel:add` sin server) que refresca mientras el bot corre todavía puede usar el refresh token a la vez; con la app Public de E3 (refresh tokens de un solo uso) hay que delegarlo al server.
-- **Overlay**: hoy `BOT_EVENTS_PASSWORD` se usa como password de obs-websocket y se inyecta en el HTML, que se sirve sin autenticación. En un servidor nunca debe servirse (D1).
 - **Token regenerado desde la CLI**: el bot cierra los overlays viejos recién con el siguiente evento del canal, porque el script corre en otro proceso. Por la API (B9) se cortan en el momento.
 
 ## Backups
 
 - `yarn backup [file.db]` deja un snapshot consistente (`VACUUM INTO`) en `backup/database-<fecha>-<hora>.db`. Se puede correr con el bot andando.
-- `yarn export <username>` escribe en `backup/<username>.json`.
+- `yarn export <username>` escribe en `backup/<username>.zip` (datos y archivos del overlay).
 - `backup/` está ignorado por git. Un backup solo se puede leer con la misma `ENCRYPTION_KEY`.

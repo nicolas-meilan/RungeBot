@@ -176,12 +176,12 @@ export type Block =
   /** The steps of a recipe, as the panel's fields, without its conversation. */
   | { type: 'steps'; steps: SetupStep[] }
   /** Tables built from the reference. */
-  | { type: 'reference'; of: 'variables' | 'requestVariables' | 'functions' | 'events' | 'infoBuiltins' | 'adminBuiltins' }
+  | { type: 'reference'; of: 'variables' | 'requestVariables' | 'functions' | 'events' | 'infoBuiltins' | 'adminBuiltins' | 'overlayVariables' }
   /** Links to the recipes of this page (on the recipes page, those of one group). */
   | { type: 'recipes'; group?: RecipeGroup };
 
 export const DOCS_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'builtins', 'recipes',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'builtins', 'recipes',
 ] as const;
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];

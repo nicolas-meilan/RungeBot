@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
+import type { Editor } from '@tiptap/core';
+import { EditorView } from '@codemirror/view';
 import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
@@ -54,6 +56,9 @@ const mockOverlay = () => {
   const received: Received = [];
   network.use(
     http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay', () => HttpResponse.json({ url })),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json([])),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/assets', () => HttpResponse.json([])),
     http.post('/api/channels/00000000-0000-4000-8000-000000000001/overlay/token', () => {
       received.push({ method: 'POST', path: '/overlay/token' });
       url = NEW_OVERLAY_URL;
@@ -61,6 +66,85 @@ const mockOverlay = () => {
     }),
   );
   return received;
+};
+
+const mockOverlayEditor = () => {
+  const received: Received = [];
+  let canvas = { width: 1920, height: 1080 };
+  let saved: { trigger: Record<string, unknown>; enabled: boolean; elements: Array<Record<string, unknown>> } | undefined;
+  const channelApi = '/api/channels/00000000-0000-4000-8000-000000000001/overlay';
+  network.use(
+    http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
+    http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
+    http.get(`${channelApi}/settings`, () => HttpResponse.json(canvas)),
+    http.put(`${channelApi}/settings`, async ({ request }) => {
+      const body = await request.json() as typeof canvas;
+      canvas = body;
+      received.push({ method: 'PUT', path: '/overlay/settings', body });
+      return HttpResponse.json(body);
+    }),
+    http.get(`${channelApi}/catalog`, () => {
+      const configured = saved;
+      return HttpResponse.json([{
+        key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, label: 'onfollow',
+        ...(configured ? { configured: { enabled: configured.enabled, elements: configured.elements.map((element, id) => ({ ...element, id: id + 1, position: id })) } } : {}),
+      }]);
+    }),
+    http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json([])),
+    http.get(`${channelApi}/assets`, () => HttpResponse.json([
+      { id: 14, originalName: 'alert.mp3', mediaType: 'audio/mpeg', sizeBytes: 200, url: '/overlay-assets/audio' },
+      { id: 15, originalName: 'alert.webm', mediaType: 'video/webm', sizeBytes: 300, url: '/overlay-assets/video' },
+      { id: 16, originalName: 'pixel.png', mediaType: 'image/png', sizeBytes: 68, url: '/overlay-assets/pixel' },
+    ])),
+    http.put(`${channelApi}/triggers`, async ({ request }) => {
+      const body = await request.json() as Exclude<typeof saved, undefined>;
+      saved = body;
+      received.push({ method: 'PUT', path: '/overlay/triggers', body });
+      return HttpResponse.json({ key: 'eventsub:onfollow', ...body, elements: body.elements.map((element, id) => ({ ...element, id: id + 1, position: id })) });
+    }),
+    http.post(`${channelApi}/triggers/remove`, async ({ request }) => {
+      received.push({ method: 'POST', path: '/overlay/triggers/remove', body: await request.json() });
+      saved = undefined;
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.delete(`${channelApi}/assets/:id`, () => new HttpResponse(null, { status: 204 })),
+  );
+  return received;
+};
+
+/** The rich text editor of the open text element (it loads lazily). */
+const richTextEditor = async (): Promise<Editor> => {
+  const box = await screen.findByRole('textbox', { name: 'Text of the element', hidden: true });
+  return (box as HTMLElement & { editor: Editor }).editor;
+};
+
+/** Types into the rich text editor one character at a time, through its input rules, as a keyboard would. */
+const typeRichText = async (text: string) => {
+  const editor = await richTextEditor();
+  act(() => {
+    editor.commands.focus('end');
+    for (const character of text) {
+      const { view } = editor;
+      const { from, to } = view.state.selection;
+      const handled = view.someProp('handleTextInput', (handle) => handle(view, from, to, character, () => view.state.tr.insertText(character, from, to)));
+      if (!handled) view.dispatch(view.state.tr.insertText(character, from, to));
+    }
+  });
+};
+
+/** The open code editor (it loads lazily). */
+const codeEditor = async (): Promise<EditorView> => {
+  const content = await waitFor(() => {
+    const node = document.querySelector<HTMLElement>('.cm-content');
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  return EditorView.findFromDOM(content)!;
+};
+
+const replaceCode = async (code: string) => {
+  const view = await codeEditor();
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }));
 };
 
 const EXPORTED = { settings: { aiTrigger: '@ia' }, commands: [{ aliases: ['!hola'], definition: { response: 'Hola' } }], events: [], timers: [], lists: [] };
@@ -75,7 +159,10 @@ const SUMMARY = {
 const mockImport = (answer: () => Response = () => HttpResponse.json(SUMMARY)) => {
   const received: Received = [];
   network.use(http.post('/api/channels/00000000-0000-4000-8000-000000000001/import', async ({ request }) => {
-    received.push({ method: 'POST', path: '/import', body: await request.json() });
+    received.push({
+      method: 'POST', path: `/import${new URL(request.url).search}`,
+      body: { type: request.headers.get('content-type'), text: await request.text() },
+    });
     return answer();
   }));
   return received;
@@ -174,6 +261,110 @@ describe('settings', () => {
 });
 
 describe('overlay', () => {
+  it('groups aliases into one trigger, orders the catalog, and puts opt-in subcommands last', async () => {
+    mockSession();
+    mockOverlay();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json([
+      { key: 'command:1', trigger: { sourceType: 'command', commandId: 1 }, label: '!sub, !sub-alias', aliases: ['!sub', '!sub-alias'], isSubcommand: true },
+      { key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, label: 'onfollow' },
+      { key: 'eventsub:onpowerupclaim', trigger: { sourceType: 'eventsub', eventKey: 'onpowerupclaim' }, label: 'Channel point redemption' },
+      { key: 'command:2', trigger: { sourceType: 'command', commandId: 2 }, label: '!hello, !helloalias', aliases: ['!hello', '!helloalias'], configured: { enabled: true, elements: [] } },
+      { key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' }, label: '!help', aliases: ['!help'] },
+      { key: 'powerup:reward-1', trigger: { sourceType: 'powerup', eventKey: 'reward-1' }, label: 'First reward', configured: { enabled: true, elements: [] } },
+    ])));
+    const commandRequest = vi.fn(() => HttpResponse.json([]));
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', commandRequest));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    const list = await screen.findByRole('region', { name: 'Commands and events' });
+    expect(await screen.findByTestId('overlay-empty-selection')).toBeTruthy();
+    expect(list.querySelector('button[aria-pressed="true"]')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Add element' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
+    expect(screen.queryByTestId('overlay-empty-selection')).toBeNull();
+    const overlayPageFrame = screen.getByRole('main').firstElementChild;
+    expect(overlayPageFrame?.className).toContain('max-w-none');
+    expect(overlayPageFrame?.className).toContain('lg:px-5');
+    expect(screen.getByRole('main').className).toContain('overflow-hidden');
+    const columns = ['overlay-trigger-column', 'overlay-canvas-column', 'overlay-elements-column'].map((testId) => screen.getByTestId(testId));
+    expect(columns[0]!.compareDocumentPosition(columns[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(columns[1]!.compareDocumentPosition(columns[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(columns[2]!.className).toContain('overflow-y-auto');
+    expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(11.2rem,0.54fr)');
+    expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(14.4rem,0.7fr)');
+    expect(screen.getByTestId('overlay-assets-library').className).toContain('order-first');
+    expect(screen.getByTestId('overlay-browser-source').className).toContain('w-full');
+    expect(screen.getByTestId('overlay-browser-source').className).toContain('items-center');
+    expect(screen.getByTestId('overlay-browser-source').className).toContain('rounded-2xl');
+    expect(screen.getByTestId('overlay-browser-source').className).toContain('px-4');
+    expect(screen.getByTestId('overlay-page').style.minWidth).toContain('0.9');
+    expect(await screen.findByText('For safety, set this source\'s Page permissions to "No access to OBS".')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show files' }).getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Show files' }));
+    expect(await screen.findByLabelText('Upload files')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide files' }));
+    expect(screen.getByLabelText('Upload files')).toBeTruthy();
+    const triggerList = await screen.findByTestId('overlay-trigger-list');
+    expect(triggerList.className).toContain('overflow-y-auto');
+    expect(triggerList.className).toContain('-mr-5');
+    expect(triggerList.className).toContain('pr-5');
+    // The canvas shrinks to fit instead of scrolling.
+    expect((await screen.findByTestId('overlay-editing-canvas-viewport')).className).not.toContain('overflow-auto');
+    expect(list.compareDocumentPosition(screen.getByRole('heading', { name: 'Browser source' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const canvasTabs = screen.getByRole('tablist', { name: 'Canvas view' });
+    expect(screen.queryByRole('button', { name: 'Test alert' })).toBeNull();
+    const previewFrame = screen.getByTitle('Preview');
+    await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByRole('tablist', { name: 'Canvas view' })).toBe(canvasTabs);
+    expect(screen.getByRole('button', { name: 'Test alert' })).toBeTruthy();
+    expect(screen.getByTitle('Preview')).toBe(previewFrame);
+    expect((await screen.findByTestId('overlay-preview-canvas-viewport')).className).not.toContain('overflow-auto');
+    await userEvent.click(screen.getByRole('tab', { name: 'Editing canvas' }));
+    expect(screen.getByTitle('Preview')).toBe(previewFrame);
+    const getVisibleTriggerNames = () => Array.from(list.querySelectorAll('button[aria-pressed]')).map((button) => button.textContent);
+    await waitFor(() => expect(getVisibleTriggerNames().join(' ')).toContain('!hello'));
+    expect(getVisibleTriggerNames().join(' ')).toContain('Follow');
+    expect(getVisibleTriggerNames().join(' ')).toContain('Every redemption');
+    expect(getVisibleTriggerNames().join(' ')).not.toContain('Channel point redemption');
+    expect(getVisibleTriggerNames().join(' ')).not.toContain('!sub');
+    const sourceButtons = () => Array.from(list.querySelectorAll<HTMLButtonElement>('button[data-source]'));
+    expect(sourceButtons().map((button) => button.dataset.source)).toEqual(['eventsub', 'eventsub', 'powerup', 'command', 'builtin']);
+    expect(sourceButtons().filter((button) => button.dataset.triggerKey === 'command:2')).toHaveLength(1);
+    expect(sourceButtons()[3]!.textContent).toContain('!hello, !helloalias');
+    expect(sourceButtons()[3]!.querySelector('[title="!hello, !helloalias"]')?.className).toContain('truncate');
+    expect(commandRequest).not.toHaveBeenCalled();
+    expect(sourceButtons()[0]!.querySelector('.text-sky-400')).toBeTruthy();
+    expect(sourceButtons()[1]!.querySelector('.text-sky-400')).toBeTruthy();
+    expect(sourceButtons()[2]!.querySelector('.text-warn')).toBeTruthy();
+    expect(sourceButtons()[3]!.querySelector('.text-accent')).toBeTruthy();
+    expect(sourceButtons()[4]!.textContent).toBe('!help');
+    expect(sourceButtons()[3]!.querySelector('.bg-accent-soft')).toBeNull();
+    expect(sourceButtons()[3]!.querySelector('[title="!hello, !helloalias"]')?.className).toContain('whitespace-nowrap');
+    expect(sourceButtons()[3]!.querySelector('.bg-ok-soft svg')).toBeTruthy();
+    expect(sourceButtons()[0]!.textContent).not.toContain('Twitch event');
+    expect(sourceButtons()[3]!.textContent).not.toContain('Command');
+    expect(sourceButtons()[0]!.textContent).not.toContain('Not configured');
+    expect(getVisibleTriggerNames().join(' ')).toContain('First reward');
+    expect(screen.queryByRole('combobox', { name: 'Configuration' })).toBeNull();
+
+    await userEvent.click(sourceButtons()[0]!);
+    expect(sourceButtons()[0]!.className).toContain('bg-sky-400/10');
+    expect(sourceButtons()[0]!.className).toContain('border-l-sky-400');
+    expect(screen.getByText('Elements configured for Follow.')).toBeTruthy();
+    await userEvent.click(sourceButtons()[2]!);
+    expect(sourceButtons()[2]!.className).toContain('bg-warn-soft');
+    expect(sourceButtons()[2]!.className).toContain('border-l-warn');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show subcommands' }));
+    await waitFor(() => expect(getVisibleTriggerNames().join(' ')).toContain('!sub'));
+    expect(getVisibleTriggerNames().join(' ')).toMatch(/Follow.*Every redemption.*First reward.*!hello.*!sub/);
+    expect(screen.getByText('Subcommand')).toBeTruthy();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trigger type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Commands' }));
+    await waitFor(() => expect(getVisibleTriggerNames().join(' ')).toContain('!hello'));
+    expect(getVisibleTriggerNames().join(' ')).not.toContain('Follow');
+  });
+
   it('shows the URL only when asked and copies it', async () => {
     mockSession();
     mockOverlay();
@@ -191,16 +382,101 @@ describe('overlay', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
     expect(writeText).toHaveBeenCalledWith(OVERLAY_URL);
-    expect(await screen.findByText('URL copied.')).toBeTruthy();
+    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    expect(await within(notifications).findByText('Overlay URL copied.')).toBeTruthy();
   });
 
-  it('says how to copy the URL when the browser does not let it', async () => {
+  it('expands one element editor at a time and keeps the duration label on one line', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    const list = await screen.findByRole('region', { name: 'Commands and events' });
+    await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
+    const durationLabel = screen.getByText('Duration (secs)');
+    expect(durationLabel.parentElement?.className).toContain('whitespace-nowrap');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 2' }).getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Expand or collapse element 1' }));
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Expand or collapse element 2' }).getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
+  });
+
+  it('shows the editor guide with the trigger\'s variables, and only its links once the trigger is saved', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    const guide = screen.getByRole('complementary', { name: 'Help' });
+    expect(within(guide).getByRole('heading', { name: 'What does the overlay show?' })).toBeTruthy();
+    expect(within(guide).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/overlay#elements');
+
+    await userEvent.click(within(guide).getByRole('button', { name: 'See variables' }));
+    const help = await screen.findByRole('dialog', { name: 'Variables' });
+    expect(within(help).getByText('{DATA.user_name}')).toBeTruthy();
+    expect(within(help).queryByRole('button', { name: 'Functions' })).toBeNull();
+    await userEvent.click(within(help).getByRole('button', { name: 'Close' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await typeRichText('Hi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'What does the overlay show?' })).toBeNull());
+    const compact = screen.getByRole('complementary', { name: 'Help' });
+    expect(within(compact).getByText('Not sure what to write?')).toBeTruthy();
+    expect(within(compact).getByRole('button', { name: 'See variables' })).toBeTruthy();
+  });
+
+  it('shows a toast when the browser does not let it copy the URL', async () => {
     mockSession();
     mockOverlay();
     vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({ writeText: () => Promise.reject(new Error('denied')) } as unknown as Clipboard);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
     await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Could not copy. Show the URL, select it, and copy it.');
+    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    expect(await within(notifications).findByText('Could not copy the overlay URL.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows operation errors as toasts instead of inline alerts', async () => {
+    mockSession();
+    mockOverlayEditor();
+    network.use(http.put('/api/channels/00000000-0000-4000-8000-000000000001/overlay/settings', () => HttpResponse.json(
+      { message: 'Could not save the overlay resolution.' }, { status: 500 },
+    )));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await screen.findByRole('button', { name: 'Follow' });
+    const saveResolution = screen.getByRole('button', { name: 'Save resolution' });
+    await waitFor(() => expect((saveResolution as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(saveResolution);
+    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    expect(await within(notifications).findByText('Overlay action failed: Could not save the overlay resolution.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows overlay data loading errors as toasts instead of inline alerts', async () => {
+    mockSession();
+    mockOverlayEditor();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json(
+      { message: 'Could not load overlay triggers.' }, { status: 503 },
+    )));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    const notifications = await screen.findByRole('region', { name: 'Notifications' });
+    expect(await within(notifications).findByText('Overlay action failed: Could not load overlay triggers.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('regenerates the URL after confirming', async () => {
@@ -219,6 +495,251 @@ describe('overlay', () => {
     expect(received).toEqual([{ method: 'POST', path: '/overlay/token' }]);
   });
 
+  it('saves a trigger with independent, movable elements on the canvas', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    const canvasSize = await screen.findByLabelText('Canvas resolution (width x height)') as HTMLInputElement;
+    await waitFor(() => expect(canvasSize.disabled).toBe(false));
+    fireEvent.change(canvasSize, { target: { value: '1280x720' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save resolution' }));
+    await waitFor(() => expect(received).toContainEqual({ method: 'PUT', path: '/overlay/settings', body: { width: 1280, height: 720 } }));
+
+    const followTrigger = await screen.findByRole('button', { name: 'Follow' });
+    await userEvent.click(followTrigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Website (iframe)' }));
+    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Delay (secs)'), { target: { value: '2' } });
+    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Library file' }));
+    await userEvent.click(screen.getByRole('option', { name: 'pixel.png / image/png' }));
+    expect(screen.getByAltText('pixel.png')).toBeTruthy();
+    expect(screen.getAllByLabelText('External page')).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await waitFor(() => expect(received).toContainEqual({
+      method: 'PUT', path: '/overlay/triggers', body: {
+        trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, cooldownSeconds: 30,
+        elements: [
+          { type: 'iframe', durationSeconds: 10, delaySeconds: 2, config: { url: 'https://alerts.example/valorant', layout: { x: 100, y: 270, width: 320, height: 180 } } },
+          { type: 'media', durationSeconds: 10, delaySeconds: 0, config: { layout: { x: 480, y: 270, width: 320, height: 180 } }, assetId: 16 },
+        ],
+      },
+    }));
+  });
+
+  it('keeps a typed size while writing it and fits the box in the canvas', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Website (iframe)' }));
+    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+
+    // Each key is applied, but the field keeps 9 and 90 instead of jumping to a minimum.
+    const boxWidth = screen.getByLabelText('External page Width') as HTMLInputElement;
+    await userEvent.clear(boxWidth);
+    await userEvent.type(boxWidth, '900');
+    expect(boxWidth.value).toBe('900');
+    await userEvent.tab();
+    expect(boxWidth.value).toBe('900');
+
+    // X past the canvas stops where the box still fits (1920 - 900).
+    const boxX = screen.getByLabelText('External page X') as HTMLInputElement;
+    await userEvent.clear(boxX);
+    await userEvent.type(boxX, '1500{Enter}');
+    expect(boxX.value).toBe('1020');
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Vertical alignment of External page' })).getByRole('button', { name: 'Align top' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({ config: expect.objectContaining({ layout: { x: 1020, y: 0, width: 900, height: 270 } }) })] }),
+    })));
+  });
+
+  it('tests the draft in the preview and in the open overlays of its token, and removes a saved trigger', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    const posted: unknown[] = [];
+    vi.stubGlobal('BroadcastChannel', class {
+      constructor(readonly name: string) {}
+      postMessage(message: unknown) { posted.push({ channel: this.name, message }); }
+      close() {}
+    });
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await typeRichText('Hi {USER.displayName}');
+    await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Test alert' }));
+    expect(posted).toEqual([{ channel: 'runge-overlay-preview', message: expect.objectContaining({
+      type: 'RUNGE_OVERLAY_PREVIEW',
+      token: 'first-token',
+      config: expect.objectContaining({ triggers: [expect.objectContaining({ key: 'eventsub:onfollow', elements: [expect.objectContaining({ type: 'text', position: 0 })] })] }),
+      event: expect.objectContaining({ value: expect.objectContaining({ overlayTriggers: ['eventsub:onfollow'] }) }),
+    }) }]);
+    vi.unstubAllGlobals();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove configuration' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(received).toContainEqual({ method: 'POST', path: '/overlay/triggers/remove', body: { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } } }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove configuration' })).toBeNull());
+    expect(screen.getByText('This trigger has no elements yet. Add elements to start building its alert.')).toBeTruthy();
+  });
+  it('edits movable text, visibility, TTS volume, and persists the text configuration', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await typeRichText('Thanks for following!');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'TTS volume: 100%' }), { target: { value: '35' } });
+    fireEvent.change(screen.getByLabelText('Voice'), { target: { value: 'Sabina' } });
+    expect(screen.getByTestId('overlay-editing-canvas-viewport').textContent).toContain('Thanks for following!');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visible on the overlay' }));
+    expect(screen.getByTestId('overlay-editing-canvas-viewport').textContent).not.toContain('Thanks for following!');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visible on the overlay' }));
+    expect(screen.getByTestId('overlay-editing-canvas-viewport').textContent).toContain('Thanks for following!');
+    fireEvent.change(screen.getByLabelText('Text X'), { target: { value: '120' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({
+        type: 'text',
+        config: expect.objectContaining({
+          content: [[{ text: 'Thanks for following!' }]], style: expect.objectContaining({ preset: 'classic' }),
+          visible: true, tts: true, ttsVolume: 35, ttsVoice: 'Sabina',
+          layout: expect.objectContaining({ x: 120 }),
+        }),
+      })] }),
+    })));
+  });
+
+  it('inserts variables for the selected event at the text cursor', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await typeRichText('Gracias ');
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Variables' });
+    // Every variable is written out: the event's own fields, never a bare {DATA.}.
+    for (const name of ['DATA.user_name', 'DATA.followed_at', 'EVENT.key', 'SILENT_RESPONSE']) {
+      expect(within(dialog).getByRole('button', { name: `Insert ${name}` })).toBeTruthy();
+    }
+    expect(within(dialog).queryByRole('button', { name: 'Insert USER.isMod' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Insert DATA.' })).toBeNull();
+    // An open variable is offered once, to write its own path.
+    expect(within(dialog).getByRole('button', { name: 'Insert DATA.<field>' })).toBeTruthy();
+    // Only variables: the overlay runs no functions.
+    expect(within(dialog).queryByRole('button', { name: 'Functions' })).toBeNull();
+    expect(within(dialog).getByRole('link', { name: /Open the overlay guide/ }).getAttribute('href')).toBe('/docs/overlay');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Insert USER.displayName' }));
+    expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Gracias ' }, { type: 'variable', attrs: { name: 'USER.displayName' } },
+    ]);
+  });
+
+  it('formats rich text, turns typed variables into chips, and asks for the field of an open variable', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    // Only the trigger's variables become chips.
+    await typeRichText('Hola {USER.displayName} y {NOPE} ');
+    expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
+      { type: 'text', text: 'Hola ' }, { type: 'variable', attrs: { name: 'USER.displayName' } }, { type: 'text', text: ' y {NOPE} ' },
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Variables' })).getByRole('button', { name: 'Insert DATA.<field>' }));
+    await userEvent.keyboard('{Escape}');
+    const path = await screen.findByLabelText('Field of DATA');
+    expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.type(path, 'user_name');
+    expect(screen.getByRole('group', { name: 'Variable DATA.user_name' })).toBeTruthy();
+
+    const editor = await richTextEditor();
+    act(() => { editor.commands.selectAll(); });
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    await userEvent.click(screen.getByRole('radio', { name: /TikTok/ }));
+    expect(screen.getByTestId('overlay-editing-canvas-viewport').textContent).toContain('Hola {USER.displayName}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({
+        type: 'text',
+        config: expect.objectContaining({
+          content: [[
+            { text: 'Hola ', bold: true }, { variable: 'USER.displayName', bold: true }, { text: ' y {NOPE} ', bold: true }, { variable: 'DATA.user_name', bold: true },
+          ]],
+          style: expect.objectContaining({ preset: 'tiktok' }),
+        }),
+      })] }),
+    })));
+  });
+
+  it('edits inline HTML, CSS, and JavaScript without uploading code files', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'HTML/CSS/JS' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Insert USER.displayName' }));
+    await userEvent.keyboard('{Escape}');
+    expect((await codeEditor()).state.doc.toString()).toContain('{USER.displayName}');
+    expect(document.querySelector('textarea')).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'CSS' }));
+    await waitFor(() => expect(document.querySelector('.cm-content')?.getAttribute('aria-labelledby')).toContain('code-tab-css'));
+    await replaceCode('.alert { color: red; }');
+    await userEvent.click(screen.getByRole('tab', { name: 'JS' }));
+    await waitFor(() => expect(document.querySelector('.cm-content')?.getAttribute('aria-labelledby')).toContain('code-tab-js'));
+    await replaceCode('window.ready = true;');
+    await userEvent.click(screen.getByRole('tab', { name: 'CSS' }));
+    await waitFor(async () => expect((await codeEditor()).state.doc.toString()).toBe('.alert { color: red; }'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({
+        type: 'html',
+        config: expect.objectContaining({ html: expect.stringContaining('{USER.displayName}'), css: '.alert { color: red; }', js: 'window.ready = true;' }),
+      })] }),
+    })));
+  });
   it('is only for the broadcaster', async () => {
     mockSession();
     renderApp('/channels/00000000-0000-4000-8000-000000000007/overlay');
@@ -229,7 +750,9 @@ describe('overlay', () => {
 describe('export and import', () => {
   it('downloads the export as a file named after the channel', async () => {
     mockSession();
-    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => HttpResponse.json(EXPORTED)));
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export', () => new HttpResponse('PK-archive', {
+      headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="streamer.zip"' },
+    })));
     const blobs: Blob[] = [];
     vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:export'; });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -239,9 +762,9 @@ describe('export and import', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Download export' }));
     await waitFor(() => expect(clicked).toHaveLength(1));
-    expect(clicked[0]!.download).toBe('streamer.json');
+    expect(clicked[0]!.download).toBe('streamer.zip');
     expect(clicked[0]!.href).toBe('blob:export');
-    expect(JSON.parse(await blobs[0]!.text())).toEqual(EXPORTED);
+    expect(await blobs[0]!.text()).toBe('PK-archive');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:export');
   });
 
@@ -264,7 +787,7 @@ describe('export and import', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     const summary = await screen.findByRole('table', { name: 'Import summary' });
     expect(within(summary).getByRole('row', { name: 'Commands 1 2' })).toBeTruthy();
-    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, replaceCommands: false } }]);
+    expect(received).toEqual([{ method: 'POST', path: '/import', body: { type: 'application/octet-stream', text: JSON.stringify(EXPORTED) } }]);
   });
 
   it('replaces a matching command from a single-command file when requested', async () => {
@@ -291,7 +814,7 @@ describe('export and import', () => {
     expect(await screen.findByRole('table', { name: 'Import summary' })).toBeTruthy();
     expect(screen.getByRole('row', { name: 'Commands 0 1 0' })).toBeTruthy();
     expect(received).toEqual([{
-      method: 'POST', path: '/import', body: { data: commandFile, replaceCommands: true },
+      method: 'POST', path: '/import?replaceCommands=true', body: { type: 'application/octet-stream', text: JSON.stringify(commandFile) },
     }]);
   });
 
@@ -311,21 +834,17 @@ describe('export and import', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(await screen.findByRole('table', { name: 'Import summary' })).toBeTruthy();
     expect(screen.getByRole('row', { name: 'Commands 0 1 2' })).toBeTruthy();
-    expect(received).toEqual([{ method: 'POST', path: '/import', body: { data: EXPORTED, replaceCommands: true } }]);
+    expect(received).toEqual([{ method: 'POST', path: '/import?replaceCommands=true', body: { type: 'application/octet-stream', text: JSON.stringify(EXPORTED) } }]);
   });
 
-  it('rejects a file that is not JSON and shows the server\'s error', async () => {
+  it('sends a ZIP archive as it is and shows the server\'s error', async () => {
     mockSession();
     const received = mockImport(() => HttpResponse.json({ statusCode: 400, message: 'commands must be a list.' }, { status: 400 }));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/data');
-    await userEvent.upload(await screen.findByLabelText('Export file'), jsonFile('{ not json'));
-    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The file is not valid JSON.');
-    expect(received).toEqual([]);
-
-    await userEvent.upload(screen.getByLabelText('Export file'), jsonFile('{ "commands": "x" }'));
+    await userEvent.upload(await screen.findByLabelText('Export file'), new File(['PK-archive'], 'streamer.zip', { type: 'application/zip' }));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect((await screen.findByRole('alert')).textContent).toBe('commands must be a list.');
+    expect(received).toEqual([{ method: 'POST', path: '/import', body: { type: 'application/octet-stream', text: 'PK-archive' } }]);
   });
 
   it('is only for the broadcaster', async () => {

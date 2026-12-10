@@ -8,8 +8,10 @@ import { createServices } from '@runge-bot/core/useCases/index';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 import { openLoginSession } from './accountLogin';
+import { importChannelExport, readChannelExport } from '@runge-bot/db/channelArchive';
+import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
 
-const USAGE = "Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file.";
+const USAGE = "Usage: yarn import <twitch-username> <file.zip|file.json>, or yarn import:force <twitch-username> <file> to replace all of the user's data with the file.";
 
 /** Logs a new broadcaster in and creates their channel. */
 const loginBroadcaster = async (repos: Repositories, username: string): Promise<TwitchUser> => {
@@ -36,15 +38,22 @@ const importData = async () => {
     const { channels } = createServices(repos);
     await repos.chatCommands.initializeChatCommandPermissions();
     // The whole file is validated before the database is touched.
-    const data = channels.parseExportedData(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+    const contents = readChannelExport(fs.readFileSync(filePath), channels);
 
     // A new user needs a Twitch login to resolve the account ID.
     const user = await channels.findAccount(username) ?? await loginBroadcaster(repos, username);
 
-    const summary = await channels.importData(user.id, data, force);
+    const summary = await importChannelExport(
+      { channels, overlay: repos.overlay, library: createOverlayAssetLibrary(repos.overlay) },
+      user.id,
+      contents,
+      { force },
+    );
     console.log(`${force ? 'Forced import' : 'Import'} for ${username} finished:`);
-    for (const [section, { added, skipped }] of Object.entries(summary)) {
-      console.log(`  ${section}: ${added} added${skipped ? `, ${skipped} already existed` : ''}`);
+    for (const [section, counts] of Object.entries(summary)) {
+      const { added, skipped } = counts;
+      const replaced = 'replaced' in counts && counts.replaced ? `, ${counts.replaced} replaced` : '';
+      console.log(`  ${section}: ${added} added${replaced}${skipped ? `, ${skipped} already existed` : ''}`);
     }
   } finally {
     await db.close();

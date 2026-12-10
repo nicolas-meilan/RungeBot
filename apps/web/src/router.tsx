@@ -33,7 +33,7 @@ const ListsPage = lazyRouteComponent(() => import('./content/lists/ListsPage'), 
 const ListPage = lazyRouteComponent(() => import('./content/lists/ListPage'), 'ListPage');
 const VariablesPage = lazyRouteComponent(() => import('./content/variables/VariablesPage'), 'VariablesPage');
 const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
-const OverlayPage = lazyRouteComponent(() => import('./channelAdmin/OverlayPage'), 'OverlayPage');
+const OverlayPage = lazyRouteComponent(() => import('./content/overlay/OverlayPage'), 'OverlayPage');
 const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
 const BotPage = lazyRouteComponent(() => import('./channel/BotPage'), 'BotPage');
 // The documentation is public (no session) and loads apart from the panel.

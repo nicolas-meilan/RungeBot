@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { bootApp, execute, OWNER_ID, query, getBootedRepos, getBootedServices } from '../../helpers/app';
 import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { DEFAULT_TEXT_STYLE } from '@runge-bot/contracts/overlayText';
 
 type Transfer = import('@runge-bot/core/domain/ports').Repositories['dataTransfer'];
 let transfer: Transfer;
@@ -133,6 +134,7 @@ describe('import and export', () => {
       events: { added: 1, skipped: 0 },
       timers: { added: 1, skipped: 0 },
       lists: { added: 1, skipped: 0 },
+      overlay: { added: 0, skipped: 0 },
     });
 
     const exported = await transfer.exportUserData(userId);
@@ -210,6 +212,7 @@ describe('import and export', () => {
       events: { added: 0, skipped: 1 },
       timers: { added: 0, skipped: 1 },
       lists: { added: 0, skipped: 1 },
+      overlay: { added: 0, skipped: 0 },
     });
     const exported = await transfer.exportUserData(userId);
     expect(exported.settings).toEqual({ allowModAdminCommands: true });
@@ -286,7 +289,7 @@ describe('import and export', () => {
   });
 
   it('keeps the channel bot and overlay token, with and without force', async () => {
-    const channel = () => query('SELECT bot_id, overlay_token FROM chat_channel_settings WHERE user_id = ?', [userId]);
+    const channel = () => query('SELECT c.bot_id, o.token AS overlay_token FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id WHERE c.user_id = ?', [userId]);
     const before = await channel();
     expect(before).toEqual([{ bot_id: expect.any(Number), overlay_token: expect.any(String) }]);
 
@@ -298,8 +301,84 @@ describe('import and export', () => {
   it('creates the channel row with an overlay token when the account has none', async () => {
     await execute('DELETE FROM chat_channel_settings');
     await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
-    expect(await query('SELECT bot_id, overlay_token, allow_mod_admin_commands FROM chat_channel_settings'))
+    expect(await query('SELECT c.bot_id, o.token AS overlay_token, c.allow_mod_admin_commands FROM chat_channel_settings c JOIN overlay o ON o.user_id = c.user_id'))
       .toEqual([{ bot_id: null, overlay_token: expect.stringMatching(/^[\w-]{43}$/), allow_mod_admin_commands: 1 }]);
+  });
+
+  const commandIds = async () => Object.fromEntries((await query<{ alias: string; id: number }>(
+    'SELECT alias, chat_command_value_id AS id FROM chat_command_alias WHERE user_id = ?', [userId],
+  )).map(({ alias, id }) => [alias, id]));
+  const textElement = [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }];
+
+  it('with force, keeps the ID of each command named by the first alias of the file, and drops the rest with their triggers', async () => {
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    await getBootedRepos().chatCommands.refreshChatCommandCache();
+    const before = await commandIds();
+    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'command', commandId: before.dos! }, true, textElement);
+
+    const next = sampleData();
+    next.commands = [{ ...next.commands[0]!, aliases: ['rango', 'nuevoalias'] }, { aliases: ['otro'], definition: { response: 'Otro' }, defaults: [] } as never];
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(next), true);
+
+    const after = await commandIds();
+    expect(after).toEqual({ rango: before.rango, nuevoalias: before.rango, otro: expect.any(Number) });
+    expect(summary.commands).toMatchObject({ replaced: 1, added: 1 });
+    expect(await query('SELECT * FROM overlay_trigger')).toEqual([]);
+  });
+
+  it('removes the overlay trigger of a command with the command, so a later command inherits nothing', async () => {
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    await getBootedRepos().chatCommands.refreshChatCommandCache();
+    const { dos } = await commandIds();
+    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'command', commandId: dos! }, true, textElement);
+    await getBootedServices().commands.removeCommand(userId, '!dos');
+    expect(await query('SELECT * FROM overlay_trigger')).toEqual([]);
+    expect(await query('SELECT * FROM overlay_element')).toEqual([]);
+
+    await getBootedServices().commands.addCommand(userId, ['tres'], { response: 'tres' });
+    expect(await getBootedServices().overlay.listTriggers(userId)).toEqual([]);
+  });
+
+  it('exports the overlay by command alias and file hash, and imports it back', async () => {
+    await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(sampleData()), false);
+    await getBootedRepos().chatCommands.refreshChatCommandCache();
+    const { rango } = await commandIds();
+    const asset = await getBootedRepos().overlay.addAsset(userId, {
+      originalName: 'alerta.png', mediaType: 'image/png', sizeBytes: 10, sha256: 'a'.repeat(64), storageKey: '00000000-0000-4000-8000-000000000001',
+    });
+    await getBootedServices().overlay.saveSettings(userId, { width: 1280, height: 720 });
+    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'command', commandId: rango! }, true, [
+      { type: 'media', durationSeconds: 8, delaySeconds: 2, config: { volume: 50 }, assetId: asset.id },
+    ]);
+    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'powerup', eventKey: 'hidratate' }, false, textElement, 45);
+
+    const exported = await transfer.exportUserData(userId);
+    expect(exported.overlay).toEqual({
+      width: 1280,
+      height: 720,
+      assets: [{ sha256: 'a'.repeat(64), originalName: 'alerta.png', mediaType: 'image/png', sizeBytes: 10 }],
+      triggers: [
+        { sourceType: 'command', command: '!rango', enabled: true, elements: [{ type: 'media', durationSeconds: 8, delaySeconds: 2, config: { volume: 50 }, asset: 'a'.repeat(64) }] },
+        { sourceType: 'powerup', eventKey: 'hidratate', enabled: false, cooldownSeconds: 45, elements: [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }] },
+      ],
+    });
+
+    const summary = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(JSON.parse(JSON.stringify(exported))), true);
+    expect(summary.overlay).toEqual({ added: 2, skipped: 0 });
+    expect(await transfer.exportUserData(userId)).toEqual(exported);
+    expect((await commandIds()).rango).toBe(rango);
+
+    const again = await transfer.importUserData(userId, getBootedServices().channels.parseExportedData(JSON.parse(JSON.stringify(exported))), false);
+    expect(again.overlay).toEqual({ added: 0, skipped: 2 });
+  });
+
+  it('refuses an overlay whose files are not in the library, changing nothing', async () => {
+    const data = { ...sampleData(), overlay: {
+      width: 1920, height: 1080, assets: [{ sha256: 'b'.repeat(64), originalName: 'x.png', mediaType: 'image/png', sizeBytes: 1 }],
+      triggers: [{ sourceType: 'eventsub', eventKey: 'onfollow', enabled: true, elements: [{ type: 'media', durationSeconds: 5, config: {}, asset: 'b'.repeat(64) }] }],
+    } };
+    await expect(transfer.importUserData(userId, getBootedServices().channels.parseExportedData(data), false)).rejects.toThrow('not in the channel library');
+    expect(await query('SELECT * FROM chat_command_value')).toEqual([]);
   });
 
   it('rolls everything back when a write fails', async () => {

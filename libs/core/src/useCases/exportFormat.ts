@@ -6,8 +6,10 @@ import {
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
 } from '../domain/commands';
 import type {
-  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedTimer,
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedOverlay, ExportedOverlayAsset,
+  ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
 } from '../domain/dataTransfer';
+import { MAX_OVERLAY_CHANNEL_FILES, MAX_OVERLAY_FILE_BYTES, OVERLAY_MEDIA_TYPES, type OverlayMediaType } from '../domain/overlay';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
 import type { CommandPermissionRepository } from '../domain/ports';
 import { isChannelSettingKey, StoredChannelSettings } from '../domain/settings';
@@ -18,6 +20,7 @@ import {
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { normalizeChannelSetting } from './channelSettings';
+import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -252,9 +255,75 @@ const parseSettings = (value: unknown): StoredChannelSettings | undefined => {
  * Validates a whole export file before anything is written, and normalizes it like the use cases
  * normalize what the chat sends.
  */
+const SHA256 = /^[0-9a-f]{64}$/;
+
+const parseOverlayAsset = (entry: unknown, seen: Set<string>): ExportedOverlayAsset => {
+  if (!isRecord(entry)) throw new Error('Invalid overlay file.');
+  const { sha256, originalName, mediaType, sizeBytes } = entry;
+  if (typeof sha256 !== 'string' || !SHA256.test(sha256)) throw new Error('Overlay files need their SHA-256.');
+  if (seen.has(sha256)) throw new Error(`Overlay file ${sha256} is listed twice.`);
+  seen.add(sha256);
+  if (typeof originalName !== 'string' || !originalName.trim() || originalName.length > 200) throw new Error('Overlay files need a name of up to 200 characters.');
+  if (!OVERLAY_MEDIA_TYPES.includes(mediaType as OverlayMediaType)) throw new Error(`Overlay file ${originalName} has an unsupported type.`);
+  if (typeof sizeBytes !== 'number' || !Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_OVERLAY_FILE_BYTES) {
+    throw new Error(`Overlay file ${originalName} has an invalid size.`);
+  }
+  return { sha256, originalName, mediaType: mediaType as OverlayMediaType, sizeBytes };
+};
+
+const parseOverlayTrigger = (entry: unknown, assets: Set<string>, seen: Set<string>): ExportedOverlayTrigger => {
+  if (!isRecord(entry)) throw new Error('Invalid overlay trigger.');
+  const { sourceType, enabled, cooldownSeconds } = entry;
+  let ref: ExportedOverlayTriggerRef;
+  if (sourceType === 'command') {
+    ref = { sourceType, command: `!${normalizeAlias(entry.command)}` };
+  } else if (sourceType === 'builtin') {
+    const builtin = normalizeOverlayTrigger({ sourceType, command: String(entry.command ?? '') }) as { command: string };
+    ref = { sourceType, command: `!${builtin.command}` };
+  } else if (sourceType === 'eventsub' || sourceType === 'powerup') {
+    const event = normalizeOverlayTrigger({ sourceType, eventKey: String(entry.eventKey ?? '') }) as { eventKey: string };
+    ref = { sourceType, eventKey: event.eventKey };
+  } else {
+    throw new Error('Overlay triggers are command, builtin, eventsub, or powerup.');
+  }
+  const key = `${ref.sourceType}:${'command' in ref ? ref.command : ref.eventKey}`;
+  if (seen.has(key)) throw new Error(`Overlay trigger ${key} is listed twice.`);
+  seen.add(key);
+  if (enabled !== undefined && typeof enabled !== 'boolean') throw new Error('Overlay trigger "enabled" must be true or false.');
+  const elements = asArray(entry.elements, 'overlay elements').map((raw) => {
+    if (!isRecord(raw)) throw new Error('Invalid overlay element.');
+    const { asset, ...rest } = raw;
+    if (asset !== undefined && (typeof asset !== 'string' || !assets.has(asset))) throw new Error('An overlay element uses a file that is not in the export.');
+    const element = normalizeOverlayElementContent(rest, asset !== undefined);
+    return {
+      type: element.type,
+      durationSeconds: element.durationSeconds,
+      ...(element.delaySeconds ? { delaySeconds: element.delaySeconds } : {}),
+      config: element.config,
+      ...(asset === undefined ? {} : { asset: asset as string }),
+    };
+  });
+  const cooldown = cooldownSeconds === undefined ? 0 : normalizeOverlayCooldown(cooldownSeconds);
+  return { ...ref, enabled: enabled !== false, ...(cooldown ? { cooldownSeconds: cooldown } : {}), elements };
+};
+
+const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) throw new Error('"overlay" must be an object.');
+  const width = raw.width ?? 1920;
+  const height = raw.height ?? 1080;
+  validateOverlaySettings({ width: width as number, height: height as number });
+  const seenAssets = new Set<string>();
+  const assets = asArray(raw.assets, 'overlay assets').map((entry) => parseOverlayAsset(entry, seenAssets));
+  if (assets.length > MAX_OVERLAY_CHANNEL_FILES) throw new Error(`An overlay has at most ${MAX_OVERLAY_CHANNEL_FILES} files.`);
+  const seenTriggers = new Set<string>();
+  const triggers = asArray(raw.triggers, 'overlay triggers').map((entry) => parseOverlayTrigger(entry, seenAssets, seenTriggers));
+  return { width: width as number, height: height as number, triggers, assets };
+};
+
 export const parseExportedData = (raw: unknown, permissions: CommandPermissionRepository): ExportedData => {
   if (!isRecord(raw)) throw new Error('The file must contain a JSON object.');
-  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'events', 'timers', 'lists'].includes(key));
+  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'events', 'timers', 'lists', 'overlay'].includes(key));
   if (unknownSection) throw new Error(`Unknown section "${unknownSection}".`);
 
   const seenAliases = new Set<string>();
@@ -267,5 +336,6 @@ export const parseExportedData = (raw: unknown, permissions: CommandPermissionRe
     events: asArray(raw.events, 'events').map((entry) => parseEvent(entry, seenEvents)),
     timers: asArray(raw.timers, 'timers').map((entry) => parseTimer(entry, seenTimers)),
     lists: asArray(raw.lists, 'lists').map((entry) => parseList(entry, seenLists)),
+    ...(raw.overlay === undefined ? {} : { overlay: parseOverlay(raw.overlay) }),
   };
 };

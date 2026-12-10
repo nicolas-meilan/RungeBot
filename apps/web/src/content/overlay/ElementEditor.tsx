@@ -1,0 +1,231 @@
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
+  Image, MonitorPlay, Trash2,
+} from 'lucide-react';
+import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
+import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
+import { overlayVariablesFor } from '../../docs/reference';
+import { pick, useDocsLanguage } from '../../docs/shared';
+import { TemplateHelp, useTemplateField, type TemplateTarget } from '../../docs/TemplateHelp';
+import { Button } from '../../ui/Button';
+import { Checkbox, Field, Input } from '../../ui/form';
+import { Select } from '../../ui/Select';
+import { cn } from '../../ui/cn';
+import {
+  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, setLayoutField,
+  type ElementDraft, type Layout,
+} from './overlayModel';
+
+type CodeTab = 'html' | 'css' | 'js';
+
+// The editors are loaded when an element needs them: the rest of the panel does not download them.
+const CodeEditor = lazy(() => import('./CodeEditor'));
+const RichTextEditor = lazy(() => import('./RichTextEditor'));
+const editorFallback = <div className="min-h-40 animate-pulse rounded-lg border border-line bg-[#11141c]" />;
+const rangeClass = [
+  'h-3 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30',
+  '[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-accent',
+  '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-accent',
+].join(' ');
+
+/** The voices of the browser that edits; OBS has its own, so the name is a preference. */
+const subscribeVoices = (notify: () => void) => {
+  if (typeof speechSynthesis === 'undefined') return () => undefined;
+  speechSynthesis.addEventListener('voiceschanged', notify);
+  return () => speechSynthesis.removeEventListener('voiceschanged', notify);
+};
+let voiceNames: string[] = [];
+const readVoices = () => {
+  const names = typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices().map((voice) => voice.name);
+  if (names.join('\n') !== voiceNames.join('\n')) voiceNames = names;
+  return voiceNames;
+};
+
+const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => (
+  <Field label={label} htmlFor={id}>
+    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className={rangeClass}
+      style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
+  </Field>
+);
+
+const ALIGN_ICONS = {
+  horizontal: { start: AlignStartVertical, center: AlignCenterVertical, end: AlignEndVertical },
+  vertical: { start: AlignStartHorizontal, center: AlignCenterHorizontal, end: AlignEndHorizontal },
+} as const;
+
+/** A number that keeps its typed text while editing (so 9 is not replaced before 900); blur or Enter shows the fitted value. */
+const LayoutNumber = ({ id, label, ariaLabel, value, min, max, onCommit }: {
+  id: string; label: string; ariaLabel: string; value: number; min: number; max: number; onCommit: (value: number) => void;
+}) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <Field label={label} htmlFor={id} className="flex-row items-center gap-2">
+      <Input id={id} aria-label={ariaLabel} type="number" min={min} max={max} step={1}
+        className="h-8 w-24 px-2.5" value={typed ?? String(value)}
+        onChange={(event) => {
+          const text = event.target.value;
+          setTyped(text);
+          const number = Number(text);
+          if (text.trim() !== '' && Number.isInteger(number)) onCommit(number);
+        }}
+        onBlur={() => setTyped(null)}
+        onKeyDown={(event) => { if (event.key === 'Enter') setTyped(null); }} />
+    </Field>
+  );
+};
+
+const LayoutFields = ({ id, name, layout, width, height, onChange }: {
+  id: string; name: string; layout: Layout; width: number; height: number; onChange: (layout: Layout) => void;
+}) => {
+  const { t } = useTranslation();
+  const limits = { x: [0, width - layout.width], y: [0, height - layout.height], width: [1, width], height: [1, height] } as const;
+  return (
+    <div className="flex flex-col gap-3" aria-label={t('overlay.positionSize', { name })}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {(['x', 'y', 'width', 'height'] as const).map((key) => (
+          <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
+            value={layout[key]} min={limits[key][0]} max={limits[key][1]} onCommit={(value) => onChange(setLayoutField(layout, key, value, width, height))} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {(['horizontal', 'vertical'] as const).map((axis) => (
+          <div key={axis} role="group" aria-label={t(`overlay.layout.${axis}Alignment`, { name })} className="flex h-10 items-center gap-1 rounded-lg border border-line bg-bg px-1">
+            {(['start', 'center', 'end'] as const).map((place) => {
+              const Icon = ALIGN_ICONS[axis][place];
+              const label = t(`overlay.layout.${axis}.${place}`);
+              return (
+                <button key={place} type="button" aria-label={label} title={label} onClick={() => onChange(alignLayout(layout, axis, place, width, height))}
+                  className="grid size-8 place-items-center rounded-md text-fg-muted transition-colors hover:bg-active hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+                  <Icon className="size-4" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** The settings of one element: its type, timing, content, and box. */
+export const ElementEditor = ({ id, element, item, assets, assetUrl, width, height, onChange, onTypeChange, onAttach }: {
+  id: string;
+  element: ElementDraft;
+  item: OverlayCatalogItem;
+  assets: OverlayAsset[];
+  assetUrl: (asset: OverlayAsset) => string;
+  width: number;
+  height: number;
+  onChange: (changes: Partial<ElementDraft>) => void;
+  onTypeChange: () => void;
+  onAttach: (asset: OverlayAsset) => void;
+}) => {
+  const { t } = useTranslation();
+  const [codeTab, setCodeTab] = useState<CodeTab>('html');
+  const voices = useSyncExternalStore(subscribeVoices, readVoices, () => voiceNames);
+  const { config } = element;
+  const asset = element.assetId === undefined ? undefined : assets.find((candidate) => candidate.id === element.assetId);
+  const setConfig = (changes: Record<string, unknown>) => onChange({ config: { ...config, ...changes } });
+  // The variables of this trigger, written out ({DATA...} of its event or its command's arguments).
+  const variables = useMemo(() => overlayVariablesFor(item.trigger, item.arguments), [item.trigger, item.arguments]);
+  const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(String(config.url ?? ''), (value) => setConfig({ url: value }));
+  const language = useDocsLanguage();
+  // The code editor's completions: every complete variable, with what it is.
+  const codeVariables = useMemo(() => variables.filter(({ name }) => !name.includes('<')).map((entry) => ({ name: entry.name, description: pick(entry.description, language) })), [variables, language]);
+  const code = useRef<{ insert: (text: string) => void; focus: () => void }>(null);
+  const htmlTarget: TemplateTarget = { insert: (text) => code.current?.insert(text), focus: () => code.current?.focus() };
+
+  const name = element.type === 'media' ? asset?.originalName ?? t('overlay.types.media') : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
+  return (
+    <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 border-t border-line p-3 sm:p-4">
+      <div className="flex flex-nowrap items-end gap-2">
+        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-0 flex-1">
+          <Select id={`${id}-type`} value={element.type} onValueChange={(value) => {
+            const type = value as OverlayElementType;
+            onTypeChange();
+            onChange({ type, assetId: undefined, config: initialConfig(type, width, height) });
+            setCodeTab('html');
+          }} options={(['media', 'html', 'iframe', 'text'] as const).map((type) => ({ value: type, label: t(`overlay.types.${type}`) }))} />
+        </Field>
+        <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+          <Input id={`${id}-duration`} className="w-full px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
+        </Field>
+        <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+          <Input id={`${id}-delay`} className="w-full px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
+        </Field>
+      </div>
+
+      {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} hint={t('overlay.iframeHint')} className="w-full">
+        <Input id={`${id}-url`} ref={attachUrl} type="text" inputMode="url" placeholder="https://example.com/overlay" value={String(config.url ?? '')} onChange={(event) => setConfig({ url: event.target.value })} />
+      </Field>}
+
+      {element.type === 'text' && <>
+        <Field label={t('overlay.textContent')} htmlFor={`${id}-text`} hint={t('overlay.textHint')} className="w-full">
+          <Suspense fallback={editorFallback}>
+            <RichTextEditor
+              key={element.uid} id={`${id}-text`} lines={richTextOf(config.content)} style={textStyleOf(config.style)}
+              variables={variables} endpointFields={item.endpointFields ?? []}
+              onChange={(content) => setConfig({ content })} onStyleChange={(style) => setConfig({ style })}
+            />
+          </Suspense>
+        </Field>
+        <div className="flex flex-wrap gap-4">
+          <Checkbox checked={config.visible !== false} onChange={(event) => setConfig({ visible: event.target.checked })}>{t('overlay.textVisible')}</Checkbox>
+          <Checkbox checked={config.tts === true} onChange={(event) => setConfig({ tts: event.target.checked })}>{t('overlay.textTts')}</Checkbox>
+        </div>
+        {config.tts === true && <div className="flex flex-col gap-3">
+          <Volume id={`${id}-tts-volume`} label={t('overlay.ttsVolume', { volume: Number(config.ttsVolume ?? 100) })} value={Number(config.ttsVolume ?? 100)} onChange={(ttsVolume) => setConfig({ ttsVolume })} />
+          <Field label={t('overlay.ttsVoice')} htmlFor={`${id}-tts-voice`} hint={t('overlay.ttsVoiceHint')}>
+            <Input id={`${id}-tts-voice`} list={`${id}-voices`} maxLength={100} value={String(config.ttsVoice ?? '')} onChange={(event) => setConfig({ ttsVoice: event.target.value })} />
+            <datalist id={`${id}-voices`}>{voices.map((voice) => <option key={voice} value={voice} />)}</datalist>
+          </Field>
+        </div>}
+      </>}
+
+      {element.type === 'html' && <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-bg/50 p-3">
+        <div role="tablist" aria-label={t('overlay.htmlEditorTabs')} className="flex gap-1 rounded-lg border border-line bg-bg p-1">
+          {(['html', 'css', 'js'] as const).map((tab) => (
+            <button key={tab} id={`${id}-code-tab-${tab}`} type="button" role="tab" aria-selected={codeTab === tab} aria-controls={`${id}-code`} onClick={() => setCodeTab(tab)}
+              className={cn('rounded-md px-3 py-1.5 text-sm', codeTab === tab ? 'bg-active font-medium text-fg shadow-card' : 'text-fg-muted hover:text-fg')}>{t(`overlay.htmlTabs.${tab}`)}</button>
+          ))}
+        </div>
+        <Field
+          label={t(`overlay.htmlTabs.${codeTab}`)}
+          labelAction={codeTab === 'html' ? <TemplateHelp variables={variables} target={htmlTarget} /> : undefined}
+          htmlFor={`${id}-code`}
+          hint={t(codeTab === 'html' ? 'overlay.htmlVariableHint' : 'overlay.codeEventHint')}
+        >
+          <Suspense fallback={editorFallback}>
+            <CodeEditor
+              key={`${element.uid}-${codeTab}`} ref={code} id={`${id}-code`} labelledBy={`${id}-code-tab-${codeTab}`} language={codeTab}
+              variables={codeVariables} value={String(config[codeTab] ?? '')} onChange={(value) => setConfig({ [codeTab]: value })}
+            />
+          </Suspense>
+        </Field>
+      </div>}
+
+      {element.type === 'media' && <>
+        <Field label={t('overlay.attachAsset')} htmlFor={`${id}-asset`} hint={asset ? undefined : t('overlay.mediaNeedsFile')} className="min-w-0 sm:max-w-xl">
+          <Select id={`${id}-asset`} value={asset ? String(asset.id) : undefined} placeholder={t('overlay.chooseAsset')}
+            onValueChange={(value) => { const chosen = assets.find((candidate) => String(candidate.id) === value); if (chosen) onAttach(chosen); }}
+            options={assets.map((candidate) => ({ value: String(candidate.id), label: `${candidate.originalName} / ${candidate.mediaType}` }))} />
+        </Field>
+        {asset && <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-2 text-xs">
+          <div className="flex items-center gap-2">
+            {asset.mediaType.startsWith('audio/') ? <span aria-hidden>♫</span> : asset.mediaType.startsWith('video/') ? <MonitorPlay aria-hidden /> : <Image aria-hidden />}
+            <span className="min-w-0 flex-1 truncate">{asset.originalName}</span>
+            <Button size="iconSm" variant="ghost" aria-label={t('overlay.removeAsset')} onClick={() => onChange({ assetId: undefined })}><Trash2 aria-hidden /></Button>
+          </div>
+          {asset.mediaType.startsWith('audio/') && <audio aria-label={t('overlay.playAudio', { name: asset.originalName })} src={assetUrl(asset)} controls preload="metadata" className="w-full">
+            <track kind="captions" src="data:text/vtt,WEBVTT" srcLang="en" label="Captions" />
+          </audio>}
+          {isAudibleAsset(asset) && <Volume id={`${id}-volume`} label={t('overlay.assetVolume', { volume: Number(config.volume ?? 100) })} value={Number(config.volume ?? 100)} onChange={(volume) => setConfig({ volume })} />}
+        </div>}
+      </>}
+
+      {hasCanvasBox(element, asset) && <LayoutFields id={`${id}-layout`} name={name} layout={elementLayout(config, width, height)} width={width} height={height} onChange={(layout) => setConfig({ layout })} />}
+    </section>
+  );
+};

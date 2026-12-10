@@ -54,14 +54,58 @@ describe('stored commands', () => {
 
   it('answers with the rendered response and notifies the overlay', async () => {
     await addCommand(['saludo'], 'Hola {USER.displayName} ({USER.isSub}), dijiste: {VALUE}');
+    const commandId = channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'saludo')!.id;
     await expect(send('!SALUDO que tal', CHAT_USERS.subscriber)).resolves.toEqual(['Hola Subby (true), dijiste: que tal']);
     expect(chat.say).toHaveBeenCalledWith('streamer', 'Hola Subby (true), dijiste: que tal');
     expect(notifications()).toEqual([{
       command: '!saludo',
+      overlayTriggers: [{ sourceType: 'command', commandId }],
       source: 'chat',
       data: { input: 'que tal', username: 'subby' },
+      user: CHAT_USERS.subscriber,
+      commandValue: 'que tal',
       response: 'Hola Subby (true), dijiste: que tal',
     }]);
+  });
+
+  it('does nothing during its cooldown, whoever writes it, except mods and the broadcaster', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await getBootedServices().commands.addCommand(OWNER_USER_ID, ['clipcito'], { response: 'Clip!', cooldownSeconds: 30 }, '');
+      await expect(send('!clipcito', CHAT_USERS.viewer)).resolves.toEqual(['Clip!']);
+      vi.advanceTimersByTime(29_000);
+      await expect(send('!clipcito', CHAT_USERS.subscriber)).resolves.toEqual([]);
+      expect(notifications()).toHaveLength(1);
+      await expect(send('!clipcito', CHAT_USERS.mod)).resolves.toEqual(['Clip!']);
+      vi.advanceTimersByTime(30_000);
+      await expect(send('!clipcito', CHAT_USERS.viewer)).resolves.toEqual(['Clip!']);
+      expect(chat.messages()).toEqual(['Clip!', 'Clip!', 'Clip!']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stores a cooldown of whole seconds up to a day, and none for 0', async () => {
+    const { commands } = getBootedServices();
+    await expect(commands.addCommand(OWNER_USER_ID, ['lento'], { response: 'ok', cooldownSeconds: 0 }, '')).resolves.toMatchObject({ definition: { response: 'ok' } });
+    expect(channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'lento')!.definition).not.toHaveProperty('cooldownSeconds');
+    await expect(commands.addCommand(OWNER_USER_ID, ['raro'], { response: 'ok', cooldownSeconds: 1.5 }, '')).rejects.toThrow('Command cooldown must be whole seconds');
+    await expect(commands.addCommand(OWNER_USER_ID, ['largo'], { response: 'ok', cooldownSeconds: 86401 }, '')).rejects.toThrow('Command cooldown must be whole seconds');
+  });
+
+  it('uses the same stable overlay ID for every command alias', async () => {
+    const command = await addCommand(['followage', 'followacho'], 'Antigüedad del follow');
+    await send('!followage');
+    await send('!followacho');
+    expect(notifications().map(({ overlayTriggers }) => overlayTriggers)).toEqual([
+      [{ sourceType: 'command', commandId: command.id }],
+      [{ sourceType: 'command', commandId: command.id }],
+    ]);
+  });
+
+  it('names a built-in command as its overlay trigger', async () => {
+    await send('!help');
+    expect(notifications()).toEqual([expect.objectContaining({ command: '!help', overlayTriggers: [{ sourceType: 'builtin', command: 'help' }] })]);
   });
 
   it('exposes the broadcaster, the stream state, and a timestamp', async () => {
@@ -211,8 +255,8 @@ describe('commands calling commands', () => {
     await addCommand(['onbits'], 'Gracias!{withevent=(!tts {USER.username} mandó bits)}');
     await expect(send('!onbits')).resolves.toEqual(['Gracias!']);
     expect(notifications()).toEqual([
-      { command: '!tts', source: 'command', data: { texto: 'viewer mandó bits' }, response: '', silentResponse: 'viewer mandó bits' },
-      { command: '!onbits', source: 'chat', data: { input: '', username: 'viewer' }, response: 'Gracias!' },
+      { command: '!tts', overlayTriggers: [{ sourceType: 'command', commandId: expect.any(Number) }], source: 'command', data: { texto: 'viewer mandó bits' }, user: CHAT_USERS.viewer, commandValue: 'viewer mandó bits', response: '', silentResponse: 'viewer mandó bits' },
+      { command: '!onbits', overlayTriggers: [{ sourceType: 'command', commandId: expect.any(Number) }], source: 'chat', data: { input: '', username: 'viewer' }, user: CHAT_USERS.viewer, commandValue: '', response: 'Gracias!' },
     ]);
   });
 });
@@ -224,7 +268,7 @@ describe('silent and delayed responses', () => {
     await addCommand(['tts'], '{silent=({USER.displayName} dijo: {texto})}');
     await expect(send('!tts hola')).resolves.toEqual([]);
     expect(notifications()).toEqual([
-      { command: '!tts', source: 'chat', data: { texto: 'hola' }, response: '', silentResponse: 'Viewer dijo: hola' },
+      { command: '!tts', overlayTriggers: [{ sourceType: 'command', commandId: expect.any(Number) }], source: 'chat', data: { texto: 'hola' }, user: CHAT_USERS.viewer, commandValue: 'hola', response: '', silentResponse: 'Viewer dijo: hola' },
     ]);
   });
 
@@ -292,14 +336,18 @@ describe('endpoint commands', () => {
   it('reports the endpoint response to the overlay', async () => {
     network.use(http.get('https://api.example.com/rank/:player', ({ params }) => HttpResponse.json({ tier: `Oro de ${params.player}` })));
     await send('!addcommand !rank / url=(https://api.example.com/rank/{player} GET response="{ENDPOINT_RESPONSE.tier}")', CHAT_USERS.broadcaster);
+    const commandId = channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'rank')!.id;
     chat.clear();
     overlay.commandExecuted.mockClear();
 
     await expect(send('!rank runge')).resolves.toEqual(['Oro de runge']);
     expect(notifications()).toEqual([{
       command: '!rank',
+      overlayTriggers: [{ sourceType: 'command', commandId }],
       source: 'chat',
       data: { player: 'runge' },
+      user: CHAT_USERS.viewer,
+      commandValue: 'runge',
       response: 'Oro de runge',
       endpointResponse: { tier: 'Oro de runge' },
     }]);

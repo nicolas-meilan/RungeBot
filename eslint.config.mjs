@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 
-const webFiles = ["apps/web/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
+const webFiles = ["apps/web/src/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 
 
 /** @type {import('eslint').Linter.Config[]} */
@@ -85,6 +85,20 @@ export default [
     },
     files: webFiles,
     languageOptions: { ...jsxA11y.flatConfigs.recommended.languageOptions, globals: globals.browser },
+  },
+  {
+    // OBS overlay is a standalone app and runs as plain browser TypeScript.
+    files: ["apps/overlay/src/**/*.ts"],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      // The overlay page stays small: of our workspaces it only uses the Zod-free text drawing of the contracts.
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "@runge-bot/contracts/*", "!@runge-bot/contracts/overlayText", "**/libs/**", "**/apps/**"],
+          message: "The overlay page imports only @runge-bot/contracts/overlayText of our workspaces.",
+        }],
+      }],
+    },
   },
   {
     // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.

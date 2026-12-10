@@ -1,3 +1,4 @@
+import { MAX_COMMAND_COOLDOWN_SECONDS } from './commandCooldowns';
 import { randomInt } from 'crypto';
 import { HttpClient, HttpResponse, isHttpRequestError } from '../domain/http';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
@@ -29,6 +30,8 @@ export type ChatCommandDefinition = {
   argumentSeparator?: string;
   optionalArguments?: string[];
   request?: ChatCommandRequest;
+  /** Seconds after a run from the chat during which the command does not run again (mods and the broadcaster skip it). */
+  cooldownSeconds?: number;
 };
 export type ChatCommandArguments = Record<string, string | string[]>;
 export type ChatCommandRequestResult = {
@@ -397,7 +400,7 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
 );
 
 const ARGUMENT_PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;
-const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request']);
+const DEFINITION_KEYS = new Set(['response', 'argumentSeparator', 'optionalArguments', 'request', 'cooldownSeconds']);
 const REQUEST_KEYS = new Set(['method', 'url', 'headers', 'body', 'error']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
@@ -509,7 +512,7 @@ export const validateChatCommandDefinition = (definition: ChatCommandDefinition)
     || Object.keys(definition).some((key) => !DEFINITION_KEYS.has(key))
     || typeof definition.response !== 'string'
   ) {
-    throw new Error('Command definition requires a response and only accepts response, argumentSeparator, optionalArguments, and request.');
+    throw new Error('Command definition requires a response and only accepts response, argumentSeparator, optionalArguments, request, and cooldownSeconds.');
   }
   if (definition.response.length > MAX_TEMPLATE_LENGTH) throw new Error('Command template is too long.');
   if (definition.argumentSeparator !== undefined && !isValidArgumentSeparator(definition.argumentSeparator)) {
@@ -523,6 +526,11 @@ export const validateChatCommandDefinition = (definition: ChatCommandDefinition)
     throw new Error('Command optional arguments must be unique lowercase argument names.');
   }
   if (definition.request !== undefined) validateChatCommandRequest(definition.request);
+  if (definition.cooldownSeconds !== undefined && !(
+    Number.isInteger(definition.cooldownSeconds) && definition.cooldownSeconds >= 1 && definition.cooldownSeconds <= MAX_COMMAND_COOLDOWN_SECONDS
+  )) {
+    throw new Error(`Command cooldown must be whole seconds from 1 to ${MAX_COMMAND_COOLDOWN_SECONDS}.`);
+  }
   if (definition.argumentSeparator !== undefined && getChatCommandArgumentNames(definition).length < 2) {
     throw new Error('Command argument separators require at least two arguments.');
   }

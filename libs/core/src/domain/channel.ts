@@ -1,6 +1,8 @@
 import type { HttpClient } from './http';
 import type { Repositories } from './ports';
 import type { Services } from '../useCases';
+import type { ChatUser } from './chat';
+import type { OverlayTriggerRef } from './overlay';
 
 /** A Twitch account as the core sees it: the broadcaster of a channel or the bot that chats in it. */
 export interface TwitchAccount {
@@ -35,8 +37,14 @@ export interface DelayedResponse {
 /** What ran after a command or an event action: the overlay of the channel receives it. */
 export interface CommandExecutedEvent {
   command: string | null;
+  /** The overlay triggers this run matches: the overlay shows the ones the channel enabled. */
+  overlayTriggers: OverlayTriggerRef[];
   source: 'chat' | 'event' | 'command';
   data: unknown;
+  /** The non-secret chat user context available to command templates. */
+  user?: Partial<ChatUser>;
+  /** Text typed after a command, if this event came from chat. */
+  commandValue?: string;
   response: string;
   silentResponse?: string;
   delayedResponses?: DelayedResponse[];
@@ -94,4 +102,6 @@ export interface ChannelContext {
   timers: ChannelTimers;
   /** The overlays of the channel; without an overlay server, events go nowhere. */
   overlay: ChannelOverlay;
+  /** When each command with a cooldown last ran from this channel's chat, by command ID (in memory). */
+  commandCooldowns: Map<number, number>;
 }

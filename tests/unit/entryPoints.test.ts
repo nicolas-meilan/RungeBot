@@ -19,6 +19,7 @@ const app = vi.hoisted(() => ({
   openDatabase: vi.fn(),
   closeDatabase: vi.fn(),
   createRepositories: vi.fn(),
+  removeUnusedOverlayFiles: vi.fn(),
 }));
 
 const OVERLAY_TOKEN = 'o'.repeat(43);
@@ -30,6 +31,9 @@ const repos = {
   channels: {
     getChannelIdByOverlayToken: async (token: string) => (token === OVERLAY_TOKEN ? 1 : undefined),
     getOverlayToken: async () => OVERLAY_TOKEN,
+  },
+  overlay: {
+    findEnabledTriggers: async (_channelId: number, refs: unknown[]) => refs,
   },
 } as unknown as Repositories;
 const db = { close: app.closeDatabase };
@@ -116,7 +120,7 @@ describe('index', () => {
     const application = await startApp();
     const overlay = await connectOverlay(application.url!);
     const botEvents = (app.loadSupervisor.mock.calls[0][1] as { overlays: ChannelOverlays }).overlays;
-    await botEvents.forChannel(1).commandExecuted({ command: '!hola', source: 'chat', data: {}, response: 'Hola' });
+    await botEvents.forChannel(1).commandExecuted({ command: '!hola', source: 'chat', data: {}, response: 'Hola', overlayTriggers: [{ sourceType: 'command', commandId: 7 }] });
     await vi.waitFor(() => expect(overlay.received).toEqual([expect.objectContaining({ key: '!hola' })]));
   });
 
@@ -202,6 +206,9 @@ describe('start', () => {
     vi.doMock('@runge-bot/db/migrate', () => ({ migrateDatabase: app.migrateDatabase }));
     vi.doMock('@runge-bot/db/repositories', () => ({ createRepositories: app.createRepositories }));
     vi.doMock('../../apps/server/src/index', () => ({ startApplication: app.startApplication }));
+    // The real library would sweep DATA_DIR/overlay-assets, the developer's own files.
+    vi.doMock('@runge-bot/db/overlayAssets', () => ({ createOverlayAssetLibrary: () => ({ removeUnused: app.removeUnusedOverlayFiles }) }));
+    app.removeUnusedOverlayFiles.mockResolvedValue(0);
     app.openDatabase.mockResolvedValue(db);
     app.createRepositories.mockReturnValue(repos);
     app.startApplication.mockResolvedValue({ channels: ['streamer'], stop: app.stopApplication });
@@ -221,6 +228,7 @@ describe('start', () => {
     vi.doUnmock('@runge-bot/db/migrate');
     vi.doUnmock('@runge-bot/db/repositories');
     vi.doUnmock('../../apps/server/src/index');
+    vi.doUnmock('@runge-bot/db/overlayAssets');
   });
 
   const runStart = async (...args: string[]) => {
@@ -237,6 +245,7 @@ describe('start', () => {
     expect(app.createRepositories).toHaveBeenCalledWith(db);
     expect(app.startApplication).toHaveBeenCalledWith(repos);
     expect(app.closeDatabase).not.toHaveBeenCalled();
+    expect(app.removeUnusedOverlayFiles.mock.invocationCallOrder[0]).toBeLessThan(app.startApplication.mock.invocationCallOrder[0]!);
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
     const order = [app.openDatabase, app.migrateDatabase, app.initializeChatCommandPermissions, app.startApplication]
       .map((mock) => mock.mock.invocationCallOrder[0]);

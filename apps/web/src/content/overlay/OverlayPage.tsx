@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  overlayAssetSchema, overlayCatalogSchema, overlaySettingsSchema, overlayTriggerSchema,
+  type OverlayAsset, type OverlaySettings,
+} from '@runge-bot/contracts/overlay';
+import { overlaySchema } from '@runge-bot/contracts/channels';
+import { useCurrentChannel } from '../../channel/currentChannel';
+import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { PageHeader } from '../../ui/layout';
+import { explainError } from '../../ui/messages';
+import { useToast } from '../../ui/Toast';
+import { GuideLink } from '../../docs/GuideLink';
+import { AssetLibrary } from './AssetLibrary';
+import { BrowserSource } from './BrowserSource';
+import { OverlayCanvas } from './OverlayCanvas';
+import { TriggerEditor } from './TriggerEditor';
+import { TriggerList } from './TriggerList';
+import {
+  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, isAudibleAsset, isVisualAsset,
+  MAX_ELEMENTS, newUid, toTriggerInput, type ElementDraft, type Layout, type TriggerDraft,
+} from './overlayModel';
+
+/** The BroadcastChannel the open overlays of this browser listen to (apps/overlay/src/main.ts). */
+const PREVIEW_CHANNEL = 'runge-overlay-preview';
+
+/** The same-origin overlay page in preview mode, or nothing when the overlay lives elsewhere. */
+const previewUrlOf = (url: string | undefined): string | undefined => {
+  if (!url) return undefined;
+  try {
+    const target = new URL(url, window.location.href);
+    if (target.origin !== window.location.origin) return undefined;
+    target.searchParams.set('preview', '1');
+    return target.toString();
+  } catch {
+    return undefined;
+  }
+};
+
+/** Broadcaster-only overlay editor: the triggers, the canvas, and each trigger's elements. */
+export const OverlayPage = () => {
+  const { t } = useTranslation();
+  const { showToast } = useToast();
+  const channel = useCurrentChannel();
+  const id = useId();
+  const basePath = channelPath(channel.id, 'overlay');
+  const overlay = useChannelQuery(channel.id, 'overlay', basePath, overlaySchema);
+  const settings = useChannelQuery(channel.id, 'overlay', `${basePath}/settings`, overlaySettingsSchema);
+  const catalog = useChannelQuery(channel.id, 'overlay', `${basePath}/catalog`, overlayCatalogSchema);
+  const assets = useChannelQuery(channel.id, 'overlay', `${basePath}/assets`, overlayAssetSchema.array());
+  const saveSettings = useChannelWrite(channel.id, 'overlay', overlaySettingsSchema);
+  const saveTrigger = useChannelWrite(channel.id, 'overlay', overlayTriggerSchema);
+  const removeTrigger = useChannelWrite(channel.id, 'overlay');
+  const [selectedKey, setSelectedKey] = useState('');
+  const [draft, setDraft] = useState<TriggerDraft>();
+  const [editing, setEditing] = useState<number>();
+  const [typedSize, setTypedSize] = useState<OverlaySettings>();
+  const previewFrame = useRef<HTMLIFrameElement>(null);
+  /** Elements whose box takes the natural size of their content the first time it loads. */
+  const sizing = useRef(new Set<string>());
+
+  const saved = settings.data ?? DEFAULT_CANVAS;
+  const { width, height } = typedSize ?? saved;
+  const url = overlay.data?.url;
+  const assetList = assets.data ?? [];
+  const item = catalog.data?.find((candidate) => candidate.key === selectedKey);
+  const assetUrl = useCallback((asset: OverlayAsset) => new URL(asset.url, url ?? window.location.href).toString(), [url]);
+  const failed = useCallback((error: unknown) => showToast({ tone: 'error', title: t('overlay.toast.operationError', { reason: explainError(error) }) }), [showToast, t]);
+
+  useEffect(() => {
+    for (const error of [overlay.error, settings.error, catalog.error, assets.error]) if (error) failed(error);
+  }, [overlay.error, settings.error, catalog.error, assets.error, failed]);
+
+  const select = (key: string) => {
+    const next = catalog.data?.find((candidate) => candidate.key === key);
+    setSelectedKey(key);
+    setDraft(next && draftFromCatalog(next));
+    setEditing(undefined);
+  };
+
+  const patchElement = (index: number, changes: Partial<ElementDraft>) => setDraft((current) => current && ({
+    ...current,
+    elements: current.elements.map((element, position) => (position === index ? { ...element, ...changes } : element)),
+  }));
+  const setLayout = (index: number, layout: Layout) => setDraft((current) => current && ({
+    ...current,
+    elements: current.elements.map((element, position) => (position === index ? { ...element, config: { ...element.config, layout } } : element)),
+  }));
+
+  const addElement = () => {
+    if (!draft || draft.elements.length >= MAX_ELEMENTS) return;
+    setDraft({ ...draft, elements: [...draft.elements, { uid: newUid(), type: 'media', durationSeconds: 10, delaySeconds: 0, config: {} }] });
+    setEditing(draft.elements.length);
+  };
+  const moveElement = (index: number, offset: number) => {
+    const target = index + offset;
+    if (!draft || target < 0 || target >= draft.elements.length) return;
+    const elements = [...draft.elements];
+    [elements[index], elements[target]] = [elements[target]!, elements[index]!];
+    setDraft({ ...draft, elements });
+    setEditing((current) => (current === index ? target : current === target ? index : current));
+  };
+  const removeElement = (index: number) => {
+    if (!draft) return;
+    setDraft({ ...draft, elements: draft.elements.filter((_, position) => position !== index) });
+    setEditing((current) => (current === index ? undefined : current !== undefined && current > index ? current - 1 : current));
+  };
+  const attach = (index: number, asset: OverlayAsset) => {
+    const element = draft?.elements[index];
+    if (!element) return;
+    if (isVisualAsset(asset)) sizing.current.add(element.uid);
+    patchElement(index, {
+      assetId: asset.id,
+      config: {
+        ...element.config,
+        ...(isVisualAsset(asset) ? { layout: element.config.layout ?? defaultLayout(width, height) } : {}),
+        ...(isAudibleAsset(asset) ? { volume: Number(element.config.volume ?? 100) } : {}),
+      },
+    });
+  };
+  const measured = (uid: string, naturalWidth: number, naturalHeight: number) => {
+    if (!sizing.current.delete(uid)) return;
+    const index = draft?.elements.findIndex((element) => element.uid === uid) ?? -1;
+    if (index >= 0) setLayout(index, centeredLayout(width, height, naturalWidth, naturalHeight));
+  };
+
+  const save = () => draft && saveTrigger.mutate({ path: `${basePath}/triggers`, method: 'PUT', body: toTriggerInput(draft) }, {
+    onSuccess: () => { setEditing(undefined); showToast({ tone: 'success', title: t('overlay.toast.elementsSaved') }); },
+    onError: failed,
+  });
+  const remove = () => draft && item && removeTrigger.mutate({ path: `${basePath}/triggers/remove`, method: 'POST', body: { trigger: draft.trigger } }, {
+    onSuccess: () => {
+      setDraft(draftFromCatalog({ ...item, configured: undefined }));
+      setEditing(undefined);
+      showToast({ tone: 'success', title: t('overlay.toast.configurationRemoved') });
+    },
+    onError: failed,
+  });
+  const saveSize = (size: OverlaySettings) => saveSettings.mutate({ path: `${basePath}/settings`, method: 'PUT', body: size }, {
+    onSuccess: () => { setTypedSize(undefined); showToast({ tone: 'success', title: t('overlay.toast.settingsSaved') }); },
+    onError: failed,
+  });
+
+  /** Shows the draft in the preview iframe and in every overlay of this token open in this browser. */
+  const preview = () => {
+    if (!draft || !item || !url) return;
+    const message = buildPreviewMessage({ overlayUrl: url, width, height, item, draft, assets: assetList });
+    previewFrame.current?.contentWindow?.postMessage(message, new URL(url, window.location.href).origin);
+    if (typeof BroadcastChannel !== 'undefined') {
+      const overlays = new BroadcastChannel(PREVIEW_CHANNEL);
+      overlays.postMessage(message);
+      overlays.close();
+    }
+  };
+
+  return (
+    // Narrower than 90% of its width in a maximized window (the screen minus the menu), the page scrolls sideways.
+    <div className="h-full overflow-x-auto overflow-y-hidden overscroll-x-contain">
+    <div data-testid="overlay-page" className="flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0" style={{ minWidth: `calc(0.9 * (${window.screen.availWidth}px - 16rem))` }}>
+      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<GuideLink page="channel" section="overlay" />} />
+      <div data-testid="overlay-three-column-layout" className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(11.2rem,0.54fr)_minmax(20rem,1.5fr)_minmax(14.4rem,0.7fr)] gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain">
+        <div data-testid="overlay-trigger-column" className="flex min-h-0 flex-col gap-3">
+          <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={select} />
+        </div>
+        <div data-testid="overlay-canvas-column" className="min-h-0 overflow-y-auto overscroll-contain">
+          <OverlayCanvas
+            id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
+            elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing}
+            previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame}
+            onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
+            onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
+            onPreviewUnavailable={() => showToast({ tone: 'error', title: t('overlay.toast.previewUnavailable') })}
+          />
+        </div>
+        <div data-testid="overlay-elements-column" className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain">
+          <TriggerEditor
+            id={id} item={item} draft={draft} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
+            savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
+            onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
+            onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
+            onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
+          />
+          <AssetLibrary id={id} channelId={channel.id} assets={assets.data} pending={assets.isPending} />
+        </div>
+      </div>
+      <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
+    </div>
+    </div>
+  );
+};

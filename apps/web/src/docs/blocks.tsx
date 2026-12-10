@@ -9,7 +9,7 @@ import { Badge, MethodBadge } from '../ui/Badge';
 import { cn } from '../ui/cn';
 import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
 import { RECIPES } from './recipes';
-import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
+import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
 import { CodeValue, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
 
 const STEP_ICONS: Record<SetupStep['kind'], LucideIcon> = {
@@ -306,6 +306,24 @@ const ReferenceEntries = ({ entries, first }: { entries: ReferenceEntry[]; first
   );
 };
 
+const OverlayVariableTable = () => {
+  const { t } = useTranslation();
+  const language = useDocsLanguage();
+  return (
+    <TableView
+      head={[t('docs.reference.variable'), t('docs.reference.where'), t('docs.reference.what')]}
+      rows={OVERLAY_VARIABLES.map((entry) => [
+        <code key="name" className={inlineCodeClass}>{`{${entry.name}}`}</code>,
+        <span key="where" className="flex flex-wrap gap-1">{entry.sources.map((source) => <Badge key={source}>{t(`docs.reference.overlaySources.${source}`)}</Badge>)}</span>,
+        <span key="what" className="flex flex-col gap-1.5">
+          <span><InlineText text={pick(entry.description, language)} /></span>
+          {entry.example && <code className={cn(inlineCodeClass, 'w-fit')}>{pick(entry.example, language)}</code>}
+        </span>,
+      ])}
+    />
+  );
+};
+
 const BuiltinTable = ({ builtins }: { builtins: BuiltinReference[] }) => {
   const { t } = useTranslation();
   const language = useDocsLanguage();
@@ -330,6 +348,7 @@ const ReferenceView = ({ of }: { of: Extract<Block, { type: 'reference' }>['of']
   case 'functions': return <ReferenceEntries entries={FUNCTIONS} first={t('docs.reference.function')} />;
   case 'infoBuiltins': return <BuiltinTable builtins={INFO_BUILTINS} />;
   case 'adminBuiltins': return <BuiltinTable builtins={ADMIN_BUILTINS} />;
+  case 'overlayVariables': return <OverlayVariableTable />;
   case 'events':
     return (
         <TableView

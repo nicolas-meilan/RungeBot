@@ -68,7 +68,6 @@ export interface ChatCommandDefaultValueTable {
 export interface ChatChannelSettingsTable {
   user_id: number;
   bot_id: number | null;
-  overlay_token: string;
   allow_mod_admin_commands: number | null;
   ai_url: string | null;
   ai_model: string | null;
@@ -76,6 +75,48 @@ export interface ChatChannelSettingsTable {
   ai_trigger: string | null;
   allow_mod_panel: number | null;
   command_prefix: string | null;
+}
+
+export interface OverlayTable {
+  id: Generated<number>;
+  user_id: number;
+  token: string;
+  width: Generated<number>;
+  height: Generated<number>;
+}
+
+export interface OverlayTriggerTable {
+  id: Generated<number>;
+  overlay_id: number;
+  source_type: 'command' | 'builtin' | 'eventsub' | 'powerup';
+  chat_command_value_id: number | null;
+  builtin_command: string | null;
+  event_key: string | null;
+  enabled: Generated<number>;
+  /** NULL: no cooldown. */
+  cooldown_seconds: number | null;
+}
+
+export interface OverlayElementTable {
+  id: Generated<number>;
+  overlay_trigger_id: number;
+  position: number;
+  type: 'media' | 'html' | 'iframe' | 'text';
+  duration_seconds: Generated<number>;
+  delay_seconds: Generated<number>;
+  config_json: Generated<string>;
+  asset_id: number | null;
+}
+
+export interface OverlayAssetTable {
+  id: Generated<number>;
+  overlay_id: number;
+  storage_key: string;
+  sha256: string;
+  original_name: string;
+  media_type: string;
+  size_bytes: number;
+  created_at: number;
 }
 
 export interface UserVariableTable {
@@ -146,6 +187,10 @@ export interface Tables {
   chat_command_alias: ChatCommandAliasTable;
   chat_command_default_value: ChatCommandDefaultValueTable;
   chat_channel_settings: ChatChannelSettingsTable;
+  overlay: OverlayTable;
+  overlay_trigger: OverlayTriggerTable;
+  overlay_element: OverlayElementTable;
+  overlay_asset: OverlayAssetTable;
   user_variable: UserVariableTable;
   chat_event: ChatEventTable;
   chat_timer: ChatTimerTable;

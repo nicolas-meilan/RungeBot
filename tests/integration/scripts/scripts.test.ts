@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { strFromU8, unzipSync } from 'fflate';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,38 +118,40 @@ describe('export and import scripts', () => {
     await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'aiModel', 'Modelo');
   };
 
-  it('exports a user to the given file, relative to where yarn was run', async () => {
+  it('exports a user to the given archive, relative to where yarn was run', async () => {
     await seed();
-    const result = await runScript('exportData', ['@streamer', 'backup.json']);
-    const file = path.join(temporaryDirectory, 'backup.json');
-    expect(result.output).toEqual([`Exported 1 commands, 1 events, 1 timers, and 1 lists to ${file}.`]);
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const result = await runScript('exportData', ['@streamer', 'backup.zip']);
+    const file = path.join(temporaryDirectory, 'backup.zip');
+    expect(result.output).toEqual([`Exported 1 commands, 1 events, 1 timers, 1 lists to ${file}.`]);
+    const archive = unzipSync(fs.readFileSync(file));
+    expect(Object.keys(archive)).toEqual(['data.json']);
+    const data = JSON.parse(strFromU8(archive['data.json']!));
     expect(data.commands[0]).toMatchObject({ aliases: ['!hola', '!hi'], description: 'saluda', definition: { response: 'Hola!' } });
     expect(data.lists[0]).toMatchObject({ name: 'cola', items: [{ key: 'a', value: 'A' }] });
   });
 
-  it('exports to backup/<username>.json by default', async () => {
+  it('exports to backup/<username>.zip by default', async () => {
     const mkdir = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
     const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => undefined);
     await runScript('exportData', ['streamer']);
-    const expected = path.resolve(__dirname, '../../../backup/streamer.json');
+    const expected = path.resolve(__dirname, '../../../backup/streamer.zip');
     expect(mkdir).toHaveBeenCalledWith(path.dirname(expected), { recursive: true });
-    expect(write).toHaveBeenCalledWith(expected, expect.stringMatching(/\n$/));
+    expect(write).toHaveBeenCalledWith(expected, expect.any(Uint8Array));
   });
 
-  it('exports to <DATA_DIR>/backup/<username>.json when DATA_DIR is set', async () => {
+  it('exports to <DATA_DIR>/backup/<username>.zip when DATA_DIR is set', async () => {
     const dataDir = path.join(temporaryDirectory, 'data');
     vi.stubEnv('DATA_DIR', dataDir);
     vi.stubEnv('INIT_CWD', os.tmpdir());
     const result = await runScript('exportData', ['streamer']);
-    const file = path.join(dataDir, 'backup', 'streamer.json');
-    expect(result.output).toEqual([`Exported 0 commands, 0 events, 0 timers, and 0 lists to ${file}.`]);
+    const file = path.join(dataDir, 'backup', 'streamer.zip');
+    expect(result.output).toEqual([`Exported 0 commands, 0 events, 0 timers, 0 lists to ${file}.`]);
     expect(fs.existsSync(file)).toBe(true);
   });
 
   it.each([
-    [[], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
-    [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.json]. Without a file, backup/<twitch-username>.json is written.'],
+    [[], 'Export failed: Usage: yarn export <twitch-username> [file.zip]. Without a file, backup/<twitch-username>.zip is written: the channel data and its overlay files.'],
+    [['streamer', 'a.json', 'extra'], 'Export failed: Usage: yarn export <twitch-username> [file.zip]. Without a file, backup/<twitch-username>.zip is written: the channel data and its overlay files.'],
     [['nadie', 'a.json'], 'Export failed: User "nadie" is not in the database.'],
   ])('export fails for %j', async (args, message) => {
     const result = await runScript('exportData', args);
@@ -157,13 +160,13 @@ describe('export and import scripts', () => {
 
   it('imports a file into an existing user, adding only what is missing, or replacing everything with --force', async () => {
     await seed();
-    await runScript('exportData', ['streamer', 'backup.json']);
+    await runScript('exportData', ['streamer', 'backup.zip']);
     await reboot();
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola'], { response: 'Otro saludo' }, '');
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
     log.mockClear();
 
-    const result = await runScript('importData', ['streamer', 'backup.json']);
+    const result = await runScript('importData', ['streamer', 'backup.zip']);
     expect(result.output).toEqual([
       'Import for streamer finished:',
       '  settings: 1 added',
@@ -171,13 +174,14 @@ describe('export and import scripts', () => {
       '  events: 1 added',
       '  timers: 1 added',
       '  lists: 1 added',
+      '  overlay: 0 added',
     ]);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'extra' }, { alias: 'hola' }]);
 
     await reboot();
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['extra'], { response: 'Extra' }, '');
     log.mockClear();
-    const forced = await runScript('importData', ['--force', 'streamer', path.join(temporaryDirectory, 'backup.json')]);
+    const forced = await runScript('importData', ['--force', 'streamer', path.join(temporaryDirectory, 'backup.zip')]);
     expect(forced.output[0]).toBe('Forced import for streamer finished:');
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'hi' }, { alias: 'hola' }]);
   });
@@ -208,9 +212,9 @@ describe('export and import scripts', () => {
   });
 
   it.each([
-    [[], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
-    [['streamer'], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
-    [['streamer', 'a.json', 'b.json'], "Import failed: Usage: yarn import <twitch-username> <file.json>, or yarn import:force <twitch-username> <file.json> to replace all of the user's data with the file."],
+    [[], "Import failed: Usage: yarn import <twitch-username> <file.zip|file.json>, or yarn import:force <twitch-username> <file> to replace all of the user's data with the file."],
+    [['streamer'], "Import failed: Usage: yarn import <twitch-username> <file.zip|file.json>, or yarn import:force <twitch-username> <file> to replace all of the user's data with the file."],
+    [['streamer', 'a.json', 'b.json'], "Import failed: Usage: yarn import <twitch-username> <file.zip|file.json>, or yarn import:force <twitch-username> <file> to replace all of the user's data with the file."],
   ])('import fails for %j', async (args, message) => {
     await expect(runScript('importData', args)).resolves.toMatchObject({ exitCode: 1, errors: [message] });
   });
@@ -388,7 +392,7 @@ describe('channel:config script', () => {
 });
 
 describe('overlay:url script', () => {
-  const tokenOf = async () => (await query<{ overlay_token: string }>('SELECT overlay_token FROM chat_channel_settings'))[0].overlay_token;
+  const tokenOf = async () => (await query<{ overlay_token: string }>('SELECT token AS overlay_token FROM overlay'))[0].overlay_token;
   const urlLine = (token: string) => `Overlay of streamer (OBS browser source, keep it secret): http://localhost:7788/overlay/${token}`;
 
   it('prints the overlay URL of a channel', async () => {

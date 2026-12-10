@@ -66,12 +66,36 @@ describe('loadReadyChannelContexts', () => {
     await seedTwitchAccounts();
     await storeTokens(OWNER_ID, OWNER_USERNAME);
     await storeTokens(BOT_ID, BOT_USERNAME);
-    const overlay = { commandExecuted: async () => undefined };
+    const overlay = { commandExecuted: vi.fn(async () => undefined) };
     const overlays = { forChannel: vi.fn(() => overlay) };
     const [channel] = await loadReadyChannelContexts(getBootedRepos(), overlays);
     expect(channel.id).toBe(1);
     expect(overlays.forChannel).toHaveBeenCalledWith(1);
-    expect(channel.overlay).toBe(overlay);
+    const event = { command: '!hola', overlayTriggers: [], source: 'chat' as const, data: { input: 'hola' }, response: 'Hola!' };
+    await channel.overlay.commandExecuted(event);
+    expect(overlay.commandExecuted).toHaveBeenCalledWith(event);
+  });
+
+  it('takes the tokens of its accounts and its user variables out of every overlay event', async () => {
+    await seedTwitchAccounts();
+    const repos = getBootedRepos();
+    await repos.tokens.saveAccountTokens({ user_id: OWNER_ID, login: OWNER_USERNAME }, { access_token: 'owner-access-1234', refresh_token: 'owner-refresh-1234' });
+    await repos.tokens.saveAccountTokens({ user_id: BOT_ID, login: BOT_USERNAME }, { access_token: 'bot-access-1234', refresh_token: 'bot-refresh-1234' });
+    await repos.userVariables.setUserVariable(1, 'API_KEY', 'secret-api-key-1234');
+    await repos.userVariables.setUserVariable(1, 'SHORT', 'abc');
+    const overlay = { commandExecuted: vi.fn(async () => undefined) };
+    const [channel] = await loadReadyChannelContexts(repos, { forChannel: () => overlay });
+    const overlayTriggers = [{ sourceType: 'command' as const, commandId: 1 }];
+    await channel.overlay.commandExecuted({
+      command: '!clip', overlayTriggers, source: 'chat', data: { abc: 'abc' },
+      response: 'token owner-access-1234 and bot-refresh-1234',
+      endpointResponse: { headers: { authorization: 'Bearer bot-access-1234' }, list: ['x secret-api-key-1234 y'], 'owner-refresh-1234': 1 },
+    });
+    expect(overlay.commandExecuted).toHaveBeenCalledWith({
+      command: '!clip', overlayTriggers, source: 'chat', data: { abc: 'abc' },
+      response: 'token [redacted] and [redacted]',
+      endpointResponse: { headers: { authorization: 'Bearer [redacted]' }, list: ['x [redacted] y'], '[redacted]': 1 },
+    });
   });
 
   it('gives every channel its own stream state', async () => {

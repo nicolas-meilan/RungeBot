@@ -43,8 +43,11 @@ describe('Twitch events', () => {
     expect(chat.messages()).toEqual(['Gracias Ana por el sub de 1000 (onsub / channel.subscribe)!']);
     expect(lastNotification()).toEqual({
       command: null,
+      overlayTriggers: [{ sourceType: 'eventsub', eventKey: 'onsub' }],
       source: 'event',
       data: { user_name: 'Ana', tier: '1000' },
+      user: { id: '', username: 'Ana', displayName: 'Ana' },
+      commandValue: 'Ana',
       response: 'Gracias Ana por el sub de 1000 (onsub / channel.subscribe)!',
       event: {
         key: 'onsub',
@@ -66,11 +69,27 @@ describe('Twitch events', () => {
     expect(chat.messages()).toEqual(['Raider trae gente: Raider', 'Cheer100 hola|Cheer100 hola|100']);
   });
 
-  it('reports the command when the action calls one', async () => {
+  it('reports the command when the action calls one, without firing its overlay trigger', async () => {
     await addEvent('eventsub', 'onfollow', '{command=(!GRACIAS {DATA})}');
     await runEvent('channel.follow', { user_name: 'Beto' });
     expect(chat.messages()).toEqual(['Gracias Beto!']);
-    expect(lastNotification()).toMatchObject({ command: '!gracias', response: 'Gracias Beto!' });
+    expect(overlay.commandExecuted).toHaveBeenCalledTimes(1);
+    expect(lastNotification()).toMatchObject({
+      command: '!gracias',
+      overlayTriggers: [{ sourceType: 'eventsub', eventKey: 'onfollow' }],
+      response: 'Gracias Beto!',
+    });
+  });
+
+  it('fires the command trigger once, as its own run, when the action uses withevent', async () => {
+    await addEvent('eventsub', 'onfollow', '{withevent=(!gracias {DATA})}');
+    await runEvent('channel.follow', { user_name: 'Beto' });
+    expect(chat.messages()).toEqual(['Gracias Beto!']);
+    const commandId = channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'gracias')!.id;
+    const notifications = overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
+    expect(notifications).toHaveLength(2);
+    expect(notifications[0]).toMatchObject({ command: '!gracias', source: 'command', overlayTriggers: [{ sourceType: 'command', commandId }], response: 'Gracias Beto!' });
+    expect(notifications[1]).toMatchObject({ command: null, source: 'event', overlayTriggers: [{ sourceType: 'eventsub', eventKey: 'onfollow' }] });
   });
 
   it('updates the stream state on online and offline events, even without an action', async () => {
@@ -145,6 +164,17 @@ describe('Power Ups', () => {
     expect(chat.messages()).toEqual(['Eva pidió agua: texto']);
     expect(lastNotification()).toMatchObject({
       event: { key: 'hidratate', sourceType: 'powerup', twitchSource: 'channel.channel_points_custom_reward_redemption.add', message: 'texto' },
+    });
+  });
+
+  it('fires the overlay triggers of the reward and of every redemption', async () => {
+    await redeem('Hidratate');
+    expect(lastNotification()).toMatchObject({
+      overlayTriggers: [
+        { sourceType: 'powerup', eventKey: 'hidratate' },
+        { sourceType: 'eventsub', eventKey: 'onpowerup' },
+        { sourceType: 'eventsub', eventKey: 'onpowerupclaim' },
+      ],
     });
   });
 

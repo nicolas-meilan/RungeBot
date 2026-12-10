@@ -53,7 +53,6 @@ const envSchema = z.object({
     blankToUndefined,
     z.enum(SERVER_MODES, { error: `must be one of ${SERVER_MODES.join(', ')}` }).default('all'),
   ),
-  BOT_EVENTS_PASSWORD: optionalText,
   BOT_EVENTS_URL: optionalText,
   AI_TIMEOUT_MS: positiveInteger(DEFAULT_AI_TIMEOUT_MS),
   AI_LOG_TOKEN_USAGE: z.preprocess(
@@ -97,7 +96,6 @@ export type AppConfig = {
     mode: ServerMode;
   };
   overlay: {
-    botEventsPassword: string;
     /** Base URL of the events WebSocket written into the overlay page. Empty means the host the page was requested from. */
     botEventsUrl: string;
   };
@@ -141,7 +139,6 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
       mode: values.SERVER_MODE,
     },
     overlay: {
-      botEventsPassword: values.BOT_EVENTS_PASSWORD,
       botEventsUrl: values.BOT_EVENTS_URL,
     },
     ai: {
