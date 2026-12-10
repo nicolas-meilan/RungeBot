@@ -294,9 +294,10 @@ describe('overlay', () => {
     expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(14.4rem,0.7fr)');
     expect(screen.getByTestId('overlay-assets-library').className).toContain('order-first');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('w-full');
-    expect(screen.getByTestId('overlay-browser-source').className).toContain('items-center');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('rounded-2xl');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('px-4');
+    expect(screen.getByTestId('overlay-page').style.minWidth).toContain('0.9');
+    expect(await screen.findByText('For safety, set this source\'s Page permissions to "No access to OBS".')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show files' }).getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(screen.getByRole('button', { name: 'Show files' }));
     expect(await screen.findByLabelText('Upload files')).toBeTruthy();

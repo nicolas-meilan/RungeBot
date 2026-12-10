@@ -511,6 +511,7 @@ export const en = {
     sourceTitle: 'Browser source',
     sourceDescription: 'Add this URL in OBS as a browser source: it shows what the bot sends to the overlay. Keep it private, because anyone with it sees the overlay.',
     url: 'Overlay URL',
+    obsPermissionsWarning: 'For safety, set this source\'s Page permissions to "No access to OBS".',
     show: 'Show',
     hide: 'Hide',
     copy: 'Copy',

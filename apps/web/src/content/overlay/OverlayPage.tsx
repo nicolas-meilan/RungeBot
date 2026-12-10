@@ -154,7 +154,9 @@ export const OverlayPage = () => {
   };
 
   return (
-    <div data-testid="overlay-page" className="flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0">
+    // Narrower than 90% of its width in a maximized window (the screen minus the menu), the page scrolls sideways.
+    <div className="h-full overflow-x-auto overflow-y-hidden overscroll-x-contain">
+    <div data-testid="overlay-page" className="flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0" style={{ minWidth: `calc(0.9 * (${window.screen.availWidth}px - 16rem))` }}>
       <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<GuideLink page="channel" section="overlay" />} />
       <div data-testid="overlay-three-column-layout" className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(11.2rem,0.54fr)_minmax(20rem,1.5fr)_minmax(14.4rem,0.7fr)] gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain">
         <div data-testid="overlay-trigger-column" className="flex min-h-0 flex-col gap-3">
@@ -182,6 +184,7 @@ export const OverlayPage = () => {
         </div>
       </div>
       <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
+    </div>
     </div>
   );
 };
