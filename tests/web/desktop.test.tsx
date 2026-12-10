@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -70,14 +70,42 @@ describe('about', () => {
     expect(await screen.findByText('Version 9.9.9')).toBeTruthy();
   });
 
-  it('is linked from the menu of the panel', async () => {
+  it('opens as a dialog from the menu of the panel, which stays on the same page', async () => {
     mockSession();
     mockSettings();
     network.use(http.get('/health', () => HttpResponse.json({ status: 'ok', version: '1.2.3' })));
     const { history } = renderApp(SETTINGS_PATH);
-    await userEvent.click(await screen.findByRole('link', { name: 'About RungeBot' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/about'));
-    expect((await screen.findByRole('link', { name: 'Back to the panel' })).getAttribute('href')).toBe('/');
+    await userEvent.click(await screen.findByRole('button', { name: 'About RungeBot' }));
+    const dialog = await screen.findByRole('dialog', { name: 'RungeBot' });
+    expect(await within(dialog).findByText('Version 1.2.3')).toBeTruthy();
+    expect(history.location.pathname).toBe(SETTINGS_PATH);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows the panel with the dialog over it when /about opens with a session', async () => {
+    mockSession();
+    network.use(http.get('/health', () => HttpResponse.json({ status: 'ok', version: '1.2.3' })));
+    const { history } = renderApp('/about');
+    expect(await screen.findByRole('dialog', { name: 'RungeBot' })).toBeTruthy();
+    await waitFor(() => expect(history.location.pathname).not.toBe('/about'));
+    // The panel stays behind the dialog (hidden from assistive technology while it is open).
+    expect(screen.getByRole('navigation', { name: 'Panel', hidden: true })).toBeTruthy();
+  });
+});
+
+describe('donations', () => {
+  it('opens from the heart next to the guide, with PayPal first and the Mercado Pago alias to copy', async () => {
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    await userEvent.click(await screen.findByRole('button', { name: 'Support RungeBot' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Support RungeBot' });
+    const payPal = within(dialog).getByRole('link', { name: /PayPal/ });
+    expect(payPal.getAttribute('href')).toBe('https://www.paypal.com/donate/?hosted_button_id=83U8QE9H5UFMS');
+    const alias = within(dialog).getByText('rungekutta');
+    expect(payPal.compareDocumentPosition(alias) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Copy the Mercado Pago alias' })).toBeTruthy();
   });
 });
 

@@ -4,6 +4,7 @@ import type { Translation } from './en';
 export const es: Translation = {
   common: {
     delete: 'Borrar',
+    close: 'Cerrar',
     confirm: 'Confirmar',
     cancel: 'Cancelar',
     save: 'Guardar',
@@ -202,6 +203,12 @@ export const es: Translation = {
     mercadoPago: 'Alias de Mercado Pago (solo Argentina)',
     mercadoPagoAlias: 'el alias de Mercado Pago',
     license: 'Licencia',
+  },
+  donations: {
+    open: 'Apoyá a RungeBot',
+    title: 'Apoyá a RungeBot',
+    text: 'RungeBot es gratis y de código abierto. Le ponemos tiempo y ganas para mantenerlo andando, arreglar lo que se rompe y sumar lo que nos piden, y sostenerlo tiene costos reales: infraestructura, herramientas y muchas horas de trabajo detrás de cada versión.',
+    thanks: 'Si RungeBot te sirve, cualquier aporte nos ayuda a seguir. ¡Gracias!',
   },
   update: {
     available: 'Está disponible RungeBot {{version}}',

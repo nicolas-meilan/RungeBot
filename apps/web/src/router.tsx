@@ -2,6 +2,8 @@ import {
   createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet, useRouterState, type RouterHistory,
 } from '@tanstack/react-router';
 import type { Session } from '@runge-bot/contracts/session';
+import { AboutPage } from './about/AboutPage';
+import { PanelDialogsProvider, useOpenPanelDialog } from './about/PanelDialogs';
 import { ChannelHome } from './channel/ChannelHome';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,13 +43,19 @@ const DocsLayout = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsLay
 const DocsIndexPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsIndexRoute');
 const DocsPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsPageRoute');
 const DocsRecipePage = lazyRouteComponent(() => import('./docs/DocsPages'), 'RecipeRoute');
-const AboutPage = lazyRouteComponent(() => import('./about/AboutPage'), 'AboutPage');
 
 /** The public pages, which need no session: the documentation and About. */
 const isPublicPath = (pathname: string): boolean => pathname === '/docs' || pathname.startsWith('/docs/') || pathname === '/about';
 
+/** With a session, /about (the desktop app's menus open it) shows the panel with About over it. */
+const AboutOverPanel = () => {
+  const openDialog = useOpenPanelDialog();
+  useEffect(() => openDialog('about'), [openDialog]);
+  return <Navigate to="/" replace />;
+};
+
 /** Nothing of the panel shows without a session, and a new account chooses its username first. The documentation and About are public. */
-const SessionGate = () => {
+const GatedPage = () => {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const session = useSession();
   const userId = session.data?.user.id;
@@ -55,6 +63,10 @@ const SessionGate = () => {
   useEffect(() => {
     if (userId !== undefined) applyAccountLanguage(userId);
   }, [userId]);
+  if (pathname === '/about') {
+    if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
+    if (session.data?.user.usernameChosen) return <AboutOverPanel />;
+  }
   if (isPublicPath(pathname)) return <Outlet />;
   if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
   if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
@@ -68,6 +80,9 @@ const SessionGate = () => {
     </PanelEventsProvider>
   );
 };
+
+/** The gate, with the About and Donations dialogs around every page. */
+const SessionGate = () => <PanelDialogsProvider><GatedPage /></PanelDialogsProvider>;
 
 /** Below the gate there is always a session. */
 const useLoggedInSession = (): Session => useSession().data!;

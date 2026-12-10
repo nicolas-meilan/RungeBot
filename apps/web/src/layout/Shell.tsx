@@ -6,6 +6,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
+import { useOpenPanelDialog } from '../about/PanelDialogs';
 import { UpdateNotice } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -81,6 +82,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { connection } = usePanelEvents();
+  const openDialog = useOpenPanelDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -189,10 +191,6 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           <UpdateNotice />
           <ConnectionStatus connection={connection} />
           <LanguageSelect />
-          <Link to="/about" className="flex items-center gap-2 px-1 text-xs text-fg-muted no-underline hover:text-fg" onClick={closeMenu}>
-            <Info className="size-3.5" aria-hidden />
-            {t('shell.about')}
-          </Link>
           <div className="flex items-center gap-3 rounded-xl bg-surface p-2.5">
             <Avatar name={session.user.username} />
             <div className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -201,6 +199,14 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             </div>
             <LogoutButton iconOnly />
           </div>
+          <button
+            type="button"
+            className="mt-2 flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg"
+            onClick={() => { closeMenu(); openDialog('about'); }}
+          >
+            <Info className="size-3.5" aria-hidden />
+            {t('shell.about')}
+          </button>
         </div>
       </nav>
       <div className="relative flex min-w-0 flex-1 flex-col">

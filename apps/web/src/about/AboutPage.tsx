@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, CodeXml, ExternalLink, HandHeart, Mail, Scale } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { healthSchema } from '@runge-bot/contracts/session';
 import { CopyButton } from '../docs/shared';
@@ -42,10 +42,58 @@ const Row = ({ icon, label, children }: { icon: ReactNode; label: string; childr
   </div>
 );
 
-/** Name, version, contact, repository, donations, and license. Public: it opens without a session too. */
-export const AboutPage = () => {
+/** The ways to donate: PayPal, then the Mercado Pago alias (with a copy button). */
+export const DonationOptions = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-2">
+      <ExternalAnchor href={ABOUT.payPalUrl}>PayPal</ExternalAnchor>
+      <span className="flex flex-wrap items-center gap-1 text-accent">
+        {t('about.mercadoPago')}: <code className="font-mono text-accent">{ABOUT.mercadoPagoAlias}</code>
+        <CopyButton text={ABOUT.mercadoPagoAlias} what={t('about.mercadoPagoAlias')} />
+      </span>
+    </div>
+  );
+};
+
+/** Name, version, contact, repository, donations, and license: the page and the panel's dialog show it. */
+export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
+  titleId: string;
+  /** Wraps the heading, as a dialog does to name itself after it. */
+  wrapTitle?: (title: ReactElement) => ReactNode;
+}) => {
   const { t } = useTranslation();
   const version = useVersion();
+  return (
+    <>
+      <div className="flex flex-col items-center gap-2 text-center">
+        <img className="size-24 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]" src={LOGO_URL} alt="" />
+        {wrapTitle(<h1 id={titleId} className="m-0 text-2xl font-bold tracking-tight">{ABOUT.name}</h1>)}
+        <p className="m-0 text-sm text-fg-muted">
+          {version ? t('about.version', { version }) : t('about.versionUnknown')}
+        </p>
+      </div>
+      <div className="flex flex-col gap-4">
+        <Row icon={<Mail aria-hidden />} label={t('about.contact')}>
+          <a href={`mailto:${ABOUT.contactEmail}`} className="break-all">{ABOUT.contactEmail}</a>
+        </Row>
+        <Row icon={<CodeXml aria-hidden />} label={t('about.repository')}>
+          <ExternalAnchor href={ABOUT.repositoryUrl}>{ABOUT.repositoryUrl.replace('https://', '')}</ExternalAnchor>
+        </Row>
+        <Row icon={<HandHeart aria-hidden />} label={t('about.donations')}>
+          <DonationOptions />
+        </Row>
+        <Row icon={<Scale aria-hidden />} label={t('about.license')}>
+          <ExternalAnchor href={ABOUT.licenseUrl}>{ABOUT.license}</ExternalAnchor>
+        </Row>
+      </div>
+    </>
+  );
+};
+
+/** About as a page: public, so it opens without a session too (with one, the panel shows it as a dialog). */
+export const AboutPage = () => {
+  const { t } = useTranslation();
   return (
     <AuthLayout>
       <AuthCard aria-labelledby="about-title">
@@ -53,33 +101,7 @@ export const AboutPage = () => {
           <ArrowLeft className="size-4" aria-hidden />
           {t('about.back')}
         </Link>
-        <div className="flex flex-col items-center gap-2 text-center">
-          <img className="size-24 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]" src={LOGO_URL} alt="" />
-          <h1 id="about-title" className="m-0 text-2xl font-bold tracking-tight">{ABOUT.name}</h1>
-          <p className="m-0 text-sm text-fg-muted">
-            {version ? t('about.version', { version }) : t('about.versionUnknown')}
-          </p>
-        </div>
-        <div className="flex flex-col gap-4">
-          <Row icon={<Mail aria-hidden />} label={t('about.contact')}>
-            <a href={`mailto:${ABOUT.contactEmail}`} className="break-all">{ABOUT.contactEmail}</a>
-          </Row>
-          <Row icon={<CodeXml aria-hidden />} label={t('about.repository')}>
-            <ExternalAnchor href={ABOUT.repositoryUrl}>{ABOUT.repositoryUrl.replace('https://', '')}</ExternalAnchor>
-          </Row>
-          <Row icon={<HandHeart aria-hidden />} label={t('about.donations')}>
-            <div className="flex flex-col gap-2">
-              <span className="flex flex-wrap items-center gap-1">
-                {t('about.mercadoPago')}: <code className="font-mono">{ABOUT.mercadoPagoAlias}</code>
-                <CopyButton text={ABOUT.mercadoPagoAlias} what={t('about.mercadoPagoAlias')} />
-              </span>
-              <ExternalAnchor href={ABOUT.payPalUrl}>PayPal</ExternalAnchor>
-            </div>
-          </Row>
-          <Row icon={<Scale aria-hidden />} label={t('about.license')}>
-            <ExternalAnchor href={ABOUT.licenseUrl}>{ABOUT.license}</ExternalAnchor>
-          </Row>
-        </div>
+        <AboutContent titleId="about-title" />
       </AuthCard>
     </AuthLayout>
   );

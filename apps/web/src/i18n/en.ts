@@ -2,6 +2,7 @@
 export const en = {
   common: {
     delete: 'Delete',
+    close: 'Close',
     confirm: 'Confirm',
     cancel: 'Cancel',
     save: 'Save',
@@ -200,6 +201,12 @@ export const en = {
     mercadoPago: 'Mercado Pago alias (Argentina only)',
     mercadoPagoAlias: 'the Mercado Pago alias',
     license: 'License',
+  },
+  donations: {
+    open: 'Support RungeBot',
+    title: 'Support RungeBot',
+    text: 'RungeBot is free and open source. We put time and care into keeping it working, fixing what breaks, and adding what you ask for, and keeping it alive has real costs: infrastructure, tools, and many hours of work behind every release.',
+    thanks: 'If RungeBot is useful to you, any donation helps us keep it going. Thank you!',
   },
   update: {
     available: 'RungeBot {{version}} is available',
