@@ -140,5 +140,7 @@ overlay-assets/
 # Desktop app builds (yarn bundle:server)
 apps/desktop/build/
 apps/desktop/release/
+# Astro generated types (apps/landing)
+.astro/
 
 .claude

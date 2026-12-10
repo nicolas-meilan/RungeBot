@@ -1,0 +1,47 @@
+---
+import { ABOUT } from '@panel/about';
+import { LOCALES, LOCALE_NAMES, getMessages, pageUrl, type Locale } from '../i18n';
+import GitHubIcon from './GitHubIcon.astro';
+
+interface Props {
+  locale: Locale;
+  page: string;
+}
+
+const { locale, page } = Astro.props;
+const t = getMessages(locale);
+const logo = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}logo.png`;
+---
+
+<header class="sticky top-0 z-10 border-b border-line bg-bg/80 backdrop-blur-md">
+  <div class="wrap flex h-16 items-center gap-5">
+    <a href={pageUrl(locale, '')} class="flex items-center gap-2.5 text-[17px] font-bold text-fg hover:text-fg" aria-label={t.header.home}>
+      <img src={logo} alt="" width="32" height="32" class="size-8 rounded-lg" />
+      RungeBot
+    </a>
+    <nav class="ml-auto flex items-center gap-4" aria-label={t.header.language}>
+      <ul class="flex rounded-full border border-line-strong p-[3px] text-[13px] font-semibold">
+        {LOCALES.map((other) => (
+          <li>
+            <a
+              href={pageUrl(other, page)}
+              hreflang={other}
+              lang={other}
+              aria-current={other === locale ? 'true' : undefined}
+              title={LOCALE_NAMES[other]}
+              class:list={[
+                'flex min-h-8 items-center rounded-full px-3 uppercase',
+                other === locale ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg',
+              ]}
+            >
+              {other}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <a href={ABOUT.repositoryUrl} class="flex text-fg-soft hover:text-fg" aria-label={t.header.github}>
+        <GitHubIcon />
+      </a>
+    </nav>
+  </div>
+</header>

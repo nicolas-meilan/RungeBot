@@ -40,6 +40,7 @@
   "exclude": [
     "apps/web",
     "apps/overlay",
+    "apps/landing",
     "apps/desktop/src/preload.ts",
     "apps/desktop/src/main.ts",
     "tests/web"

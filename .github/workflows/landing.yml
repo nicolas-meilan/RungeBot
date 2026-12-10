@@ -1,0 +1,57 @@
+name: Landing
+
+# Builds apps/landing and publishes it to GitHub Pages. The site reads the panel's theme and About data, so a change
+# to either publishes it again.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/landing/**
+      - apps/web/src/styles/theme.css
+      - apps/web/src/about/aboutInfo.ts
+      - .github/workflows/landing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits instead of cancelling one that is publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Node 25 and later do not ship Corepack.
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - id: pages
+        uses: actions/configure-pages@v5
+      # The Pages URL decides where the site lives: github.io/<repo> today, a custom domain later.
+      - run: yarn build:landing
+        env:
+          LANDING_SITE: ${{ steps.pages.outputs.origin }}
+          LANDING_BASE: ${{ steps.pages.outputs.base_path || '/' }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/landing/dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

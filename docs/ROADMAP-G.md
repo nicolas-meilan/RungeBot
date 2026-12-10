@@ -2,7 +2,7 @@
 
 Objetivo: una página pública de RungeBot donde un streamer entiende en un minuto qué hace el bot, lo descarga para su sistema con un botón, encuentra la guía, y puede contactar o donar. Es la "home" a la que apuntan la app (Acerca de), el README y los releases. Va después del Plan E (necesita releases publicados) y antes del Plan H (medición), que suma la analítica de la landing y necesita su política de privacidad.
 
-> Cada paso se hace en una conversación nueva y en la rama del plan (a definir al empezar, salida de `main` cuando entre `feat/desktop`). Al terminar un paso: ✅, "Cómo quedó" y actualizar el estado del [ROADMAP](ROADMAP.md).
+> Cada paso se hace en una conversación nueva y en la rama `feat/desktop` (PR #11 a `main`): la app de escritorio necesita la landing (privacidad, términos, home) para cerrarse, así que E y G van juntos. Al terminar un paso: ✅, "Cómo quedó" y actualizar el estado del [ROADMAP](ROADMAP.md).
 
 ## Decisiones
 
@@ -24,11 +24,22 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 
 ## Pasos
 
-### G1. Esqueleto y deploy
+### G1. Esqueleto y deploy ✅
 
 - `apps/landing` con Astro + Tailwind, layout base (header con logo, idioma, link a GitHub; footer con licencia, contacto, privacidad y términos), página vacía en inglés y español, `/privacy` y `/terms` iniciales en los dos idiomas.
 - Workflow `landing.yml`: build y deploy a GitHub Pages. `yarn dev:landing`, `yarn build:landing`; build y typecheck en `yarn verify`.
 - **Hecho cuando**: la URL pública sirve la página en los dos idiomas y un push a `main` la vuelve a publicar.
+
+**Cómo quedó**
+
+- `apps/landing`: Astro 7 estático + Tailwind v4 (`@tailwindcss/vite`), Inter de `@fontsource`. i18n de Astro: `en` en `/`, `es` en `/es/`, sin redirección automática (link EN/ES en el header que lleva a la misma página en el otro idioma, `hreflang` y `x-default`). Textos en `src/i18n/en.ts` y `es.ts` con el tipo `Messages` (`types.ts`); `pageUrl` y `currentPage` en `src/i18n/index.ts`.
+- Una sola fuente con el panel: el `@theme` Midnight pasó a `apps/web/src/styles/theme.css` (lo importan el panel y la landing) y los datos de contacto, repo, licencia y donaciones salen de `aboutInfo.ts` por el alias `@panel/about`. ESLint no deja que la landing importe otra cosa nuestra.
+- `Base.astro` (head con canonical, alternates, favicon y sitemap), `Header`, `Footer` (privacidad, términos, contacto, licencia, GitHub, "no afiliado a Twitch"). Las páginas en `src/pages` y `src/pages/es` solo montan `components/pages/Home` y `TextPage` (privacidad y términos salen de secciones en los textos). Home provisoria: título, bajada y link al último release.
+- Privacidad y términos: primera versión en los dos idiomas con lo que fija la tabla de Decisiones (incluye qué tablas guarda la app: sin mensajes del chat). Revisarlas en G2.
+- `site` y `base` salen de `LANDING_SITE`/`LANDING_BASE` (por defecto `https://nicolas-meilan.github.io` y `/RungeBot`); el workflow los toma de `configure-pages`, así que con dominio propio no hay que tocar nada. `@astrojs/sitemap` genera `sitemap-index.xml`; `robots.txt` todavía sin la línea `Sitemap` (G2). Telemetría de Astro apagada en los scripts.
+- `.github/workflows/landing.yml`: push a `main` con cambios en `apps/landing/**`, `theme.css`, `aboutInfo.ts` o el workflow, más manual; build (`configure-pages`, `yarn build:landing`, `upload-pages-artifact`) y deploy (`deploy-pages`). Pages está habilitado en el repo con `build_type=workflow`.
+- Raíz: `yarn dev:landing`, `yarn build:landing`; `verify` suma `build:landing` y `typecheck` suma `astro check`. Los `.astro` no se lintean (sin `eslint-plugin-astro`); `astro check` los tipa.
+- **Falta**: el primer deploy real, que sale cuando se mergee `feat/desktop` (PR #11) a `main` (el environment `github-pages` solo acepta la rama por defecto).
 
 ### G2. Contenido
 

@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-800.css';
+
+/* The panel's Midnight palette: one source for both. */
+@import '../../../web/src/styles/theme.css';
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans text-base leading-relaxed;
+  }
+
+  a {
+    @apply text-accent transition-colors hover:text-fg;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent rounded-md;
+  }
+
+  ::selection {
+    @apply bg-accent/35 text-fg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1180px] px-[max(5vw,16px)];
+  }
+
+  /* Long texts (privacy, terms). */
+  .prose-page {
+    @apply max-w-[720px] text-fg-soft;
+  }
+
+  .prose-page h1 {
+    @apply text-fg text-4xl font-extrabold tracking-tight mb-2;
+  }
+
+  .prose-page h2 {
+    @apply text-fg text-xl font-bold mt-10 mb-3;
+  }
+
+  .prose-page p,
+  .prose-page ul {
+    @apply mb-4;
+  }
+
+  .prose-page ul {
+    @apply list-disc pl-6 space-y-1;
+  }
+
+  .prose-page a {
+    @apply underline underline-offset-3 decoration-line-strong;
+  }
+}

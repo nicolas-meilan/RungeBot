@@ -186,9 +186,11 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn dev` | Start in development mode, restarting automatically when the source changes. |
 | `yarn dev:web` | Serve the [panel](#panel) with hot reload (Vite), talking to the server on `PORT`. |
 | `yarn dev:overlay` | Serve the OBS overlay runtime from `apps/overlay` with hot reload (Vite, port 6790). For a live channel, add `?token=<overlay-token>` to its `/overlay-app/` URL. |
+| `yarn dev:landing` | Serve the public site from `apps/landing` with hot reload (Astro). |
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
+| `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.zip]` | Export the channel configuration and its overlay files (default file: `backup/<username>.zip`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |

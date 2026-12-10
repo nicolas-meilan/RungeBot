@@ -1,0 +1,22 @@
+---
+import { ABOUT } from '@panel/about';
+import Base from '../../layouts/Base.astro';
+import { getMessages, toLocale } from '../../i18n';
+
+const t = getMessages(toLocale(Astro.currentLocale));
+---
+
+<Base>
+  <section class="wrap py-24 md:py-32">
+    <h1 class="m-0 max-w-[14ch] text-[clamp(38px,6vw,68px)] leading-[1.03] font-extrabold tracking-[-0.035em] text-balance">
+      {t.home.title}
+    </h1>
+    <p class="mt-5 max-w-[600px] text-[clamp(17px,1.6vw,20px)] text-fg-soft">{t.home.lead}</p>
+    <a
+      href={`${ABOUT.repositoryUrl}/releases/latest`}
+      class="mt-8 inline-flex min-h-13 items-center rounded-2xl bg-accent px-6 text-lg font-semibold text-on-accent hover:bg-[#bca4ff] hover:text-on-accent"
+    >
+      {t.home.releases}
+    </a>
+  </section>
+</Base>

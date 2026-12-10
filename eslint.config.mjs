@@ -10,7 +10,7 @@ const webFiles = ["apps/web/src/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
-    ignores: ["**/dist/**", "coverage/**", "apps/desktop/build/**"],
+    ignores: ["**/dist/**", "coverage/**", "apps/desktop/build/**", "**/.astro/**"],
   },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
@@ -127,6 +127,17 @@ export default [
           group: ["@runge-bot/*", "!@runge-bot/contracts", "**/libs/**", "**/apps/**", "**/tests/**"],
           message: "The panel imports only @runge-bot/contracts of our workspaces.",
         }],
+      }],
+    },
+  },
+  {
+    // The landing is a static site: of our code it reads only the panel's theme and About data (through the
+    // @panel/about alias), never the panel's components or the other workspaces.
+    files: ["apps/landing/**/*.{ts,mjs}"],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["@runge-bot/*", "**/libs/**", "**/apps/**", "**/web/**"], message: "The landing imports only @panel/about of our code." }],
       }],
     },
   },

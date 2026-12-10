@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 > Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
 >
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel), D (overlay) y E (app de escritorio para Windows: server embebido en Electron, tray, instalador NSIS y portable, release en GitHub Actions y actualización al iniciar; rama `feat/desktop`, falta mergearla a `main`). `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **Siguiente: Plan G** ([ROADMAP-G.md](ROADMAP-G.md)), la landing. Después H (medición) y F (servidor); Linux, macOS y la firma quedan en "Escritorio: lo que sigue".
+> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel), D (overlay) y E (app de escritorio para Windows: server embebido en Electron, tray, instalador NSIS y portable, release en GitHub Actions y actualización al iniciar; rama `feat/desktop`, PR #11 a `main`). `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan G** ([ROADMAP-G.md](ROADMAP-G.md)), la landing, en `feat/desktop` junto con E: G1 hecho (falta el primer deploy, al mergear el PR #11 a `main`); sigue G2, el contenido del mockup. Después H (medición) y F (servidor); Linux, macOS y la firma quedan en "Escritorio: lo que sigue".
 
 ## Pendientes de prueba manual (de C, D y E)
 
@@ -62,7 +62,7 @@ Server embebible y bundleado con esbuild, `apps/desktop` (Electron 45: `utilityP
 
 ## Plan G: landing page
 
-Ver [ROADMAP-G.md](ROADMAP-G.md): `apps/landing` con Astro + Tailwind en GitHub Pages (dominio propio opcional). G1 esqueleto, deploy y política de privacidad, G2 contenido (funciones, cómo empezar, FAQ, donaciones con Mercado Pago solo para Argentina), G3 botón de descarga según el sistema desde el último release, G4 link a la home desde Acerca de, el menú Ayuda, el README y los releases, G5 dominio (opcional), G6 guía publicada en la landing (opcional).
+Ver [ROADMAP-G.md](ROADMAP-G.md): `apps/landing` con Astro + Tailwind en GitHub Pages (dominio propio opcional). G1 esqueleto, deploy y política de privacidad (✅), G2 contenido (funciones, cómo empezar, FAQ, donaciones con Mercado Pago solo para Argentina), G3 botón de descarga según el sistema desde el último release, G4 link a la home desde Acerca de, el menú Ayuda, el README y los releases, G5 dominio (opcional), G6 guía publicada en la landing (opcional).
 
 ## Plan H: medición de uso y errores
 

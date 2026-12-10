@@ -14,12 +14,13 @@ RungeBot: a chat bot (Twitch today, other platforms later) that runs every ready
 ## Commands
 
 ```sh
-yarn verify                      # lint + build + build:web + typecheck (src, tests, panel, overlay) + all tests
+yarn verify                      # lint + build + build:web + build:landing + typecheck (src, tests, panel, overlay, desktop, landing) + all tests
 yarn test [file]                 # Vitest via scripts/run-vitest.mjs (never call vitest directly on Windows)
 yarn test:unit | test:integration | test:web | test:coverage
 yarn lint | lint:fix | build | typecheck   # build = tsc -b over every workspace but apps/web and apps/overlay
 yarn build:web | dev:web         # panel; Vite on 5173 proxies /api (WS too), /auth, /overlay to PORT
 yarn build:overlay | dev:overlay # overlay page (apps/overlay/dist)
+yarn build:landing | dev:landing # public site (apps/landing/dist; LANDING_SITE/LANDING_BASE, default github.io/RungeBot)
 yarn start                       # build everything and run apps/server/dist/start.js
 yarn bundle:server | smoke:bundle # apps/desktop/build (server.js + assets/) for Electron; run it with plain Node outside the repo
 yarn build:desktop | dev:desktop  # + the Electron main/preload bundle; dev:desktop opens the app (userData: %APPDATA%\RungeBot-dev)
@@ -49,6 +50,7 @@ yarn chat-text <user> "message" | yarn deleteUserTokens <user> | yarn backup
 | [apps/web](apps/web/src/) | the panel (React, TanStack Query/Router, Tailwind v4, Radix, i18next) | contracts only |
 | [apps/overlay](apps/overlay/src/) | the OBS browser source page (plain TS + Tailwind) | `contracts/overlayText` only |
 | [apps/desktop](apps/desktop/src/) | the Electron app: main process (key, server utility process, window, navigation policy, tray, menus, notifications, autostart), preload bridge | contracts only |
+| [apps/landing](apps/landing/src/) | the public site (Astro, static, Tailwind v4; en at `/`, es at `/es/`; privacy and terms), published to GitHub Pages by `landing.yml` | the panel's `theme.css` and `aboutInfo.ts` (`@panel/about`) only |
 
 Libraries export subpaths (`@runge-bot/core/domain/channel`); inside a workspace imports are relative. `no-restricted-imports` ([eslint.config.mjs](eslint.config.mjs)) keeps core, config, and contracts free of other workspaces, the core free of I/O libraries, libraries free of apps, the panel on contracts only, and the overlay page on `contracts/overlayText` only. `.env`, `database.db`, `backup/`, `data/`, and `overlay-assets/` live in the data folder (the repo root by default).
 
