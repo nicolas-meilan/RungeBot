@@ -52,7 +52,7 @@ import {
   type ServerChild,
   type ServerHost,
 } from './serverHost';
-import { createUpdateController, type UpdateController } from './updates';
+import { createUpdateController, HOME_URL, type UpdateController } from './updates';
 import { forgetBrowsingData, forgetTwitchSession, isBotLoginUrl, isLogoutRequest } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
 
@@ -416,6 +416,7 @@ const helpActions: HelpActions = {
   backupNow: guarded(backupNow),
   saveRecoveryKey: guarded(saveRecoveryKey),
   importRecoveryKey: guarded(importRecoveryKey),
+  openWebsite: () => openExternal(HOME_URL),
   openAbout: () => showPanel('/about'),
 };
 

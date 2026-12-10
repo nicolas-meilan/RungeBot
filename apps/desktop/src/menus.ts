@@ -22,6 +22,8 @@ export interface HelpActions {
   backupNow: () => void;
   saveRecoveryKey: () => void;
   importRecoveryKey: () => void;
+  /** Opens the public site in the system's browser. */
+  openWebsite: () => void;
   openAbout: () => void;
 }
 
@@ -55,7 +57,9 @@ const helpItems = (texts: DesktopMessages, actions: HelpActions, withAbout: bool
   { label: texts.menu.backupNow, click: actions.backupNow },
   { label: texts.menu.saveRecoveryKey, click: actions.saveRecoveryKey },
   { label: texts.menu.importRecoveryKey, click: actions.importRecoveryKey },
-  ...(withAbout ? [{ type: 'separator' as const }, { label: texts.menu.about, click: actions.openAbout }] : []),
+  { type: 'separator' },
+  { label: texts.menu.website, click: actions.openWebsite },
+  ...(withAbout ? [{ label: texts.menu.about, click: actions.openAbout }] : []),
 ];
 
 const overlayItem = (urls: OverlayUrl[], texts: DesktopMessages, copy: (url: string) => void): MenuItemConstructorOptions => {

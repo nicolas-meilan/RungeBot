@@ -35,6 +35,7 @@ export interface DesktopMessages {
     backupNow: string;
     saveRecoveryKey: string;
     importRecoveryKey: string;
+    website: string;
     about: string;
   };
   backupDone: (file: string) => string;
@@ -117,6 +118,7 @@ const en: DesktopMessages = {
     backupNow: 'Back up now',
     saveRecoveryKey: 'Save recovery key…',
     importRecoveryKey: 'Import recovery key…',
+    website: 'RungeBot website',
     about: 'About RungeBot',
   },
   backupDone: (file) => `Database backed up to ${file}.`,
@@ -196,6 +198,7 @@ const es: DesktopMessages = {
     backupNow: 'Hacer backup ahora',
     saveRecoveryKey: 'Guardar clave de recuperación…',
     importRecoveryKey: 'Importar clave de recuperación…',
+    website: 'Sitio web de RungeBot',
     about: 'Acerca de RungeBot',
   },
   backupDone: (file) => `Backup de la base guardado en ${file}.`,

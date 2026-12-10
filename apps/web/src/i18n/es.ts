@@ -199,6 +199,7 @@ export const es: Translation = {
     back: 'Volver al panel',
     version: 'Versión {{version}}',
     versionUnknown: 'Versión desconocida',
+    website: 'Sitio web',
     contact: 'Contacto',
     repository: 'Código fuente',
     donations: 'Donaciones',

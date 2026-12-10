@@ -3,6 +3,9 @@ import type { UpdateState } from '@runge-bot/contracts/desktop';
 /** The GitHub repository whose releases carry the app's packages (release.yml uploads them). */
 export const RELEASES_REPOSITORY = 'nicolas-meilan/RungeBot';
 
+/** The public site (the landing); the panel's About page has it too (aboutInfo.ts). */
+export const HOME_URL = 'https://nicolas-meilan.github.io/RungeBot/';
+
 /** The page of a release: the download for the packages the app cannot install by itself. */
 export const releaseUrl = (version: string) => `https://github.com/${RELEASES_REPOSITORY}/releases/tag/v${version}`;
 

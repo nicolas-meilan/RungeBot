@@ -18,6 +18,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  notes:
+    name: Link the website in the release notes
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      HOME_URL: https://nicolas-meilan.github.io/RungeBot/
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The website (the landing, aboutInfo.ts homeUrl) explains how to install and the SmartScreen warning.
+      - name: Put the website first in the release notes
+        run: |
+          body="$(gh release view "$TAG" --json body --jq .body --repo "$GITHUB_REPOSITORY")"
+          if grep -qF "$HOME_URL" <<< "$body"; then exit 0; fi
+          printf '**Download, guide, and help: [RungeBot website](%s)**\n\n%s\n' "$HOME_URL" "$body" > notes.md
+          gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+
   windows:
     name: Windows x64 (setup and portable)
     runs-on: windows-latest

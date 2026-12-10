@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { UpdateState } from '@runge-bot/contracts/desktop';
-import { createUpdateController, releaseUrl, type Updater } from '../../../apps/desktop/src/updates';
+import { ABOUT } from '../../../apps/web/src/about/aboutInfo';
+import { createUpdateController, HOME_URL, RELEASES_REPOSITORY, releaseUrl, type Updater } from '../../../apps/desktop/src/updates';
 
 const RELEASE = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.2.0';
 
@@ -127,5 +128,12 @@ describe('createUpdateController', () => {
     expect(updater.check).toHaveBeenCalledTimes(1);
     control.finish();
     await installing;
+  });
+});
+
+describe('project links', () => {
+  it('match the About page of the panel', () => {
+    expect(HOME_URL).toBe(ABOUT.homeUrl);
+    expect(`https://github.com/${RELEASES_REPOSITORY}`).toBe(ABOUT.repositoryUrl);
   });
 });

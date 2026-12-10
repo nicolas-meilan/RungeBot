@@ -19,6 +19,7 @@ const actions = (): TrayActions => ({
     backupNow: vi.fn(),
     saveRecoveryKey: vi.fn(),
     importRecoveryKey: vi.fn(),
+    openWebsite: vi.fn(),
     openAbout: vi.fn(),
   },
 });
@@ -97,7 +98,7 @@ describe('buildTrayMenu', () => {
     click(autoStart, false);
     click(item(menu, 'Salir'));
     const help = item(menu, 'Ayuda').submenu as MenuItemConstructorOptions[];
-    for (const label of ['Abrir carpeta de datos', 'Abrir logs', 'Hacer backup ahora', 'Guardar clave de recuperación…', 'Importar clave de recuperación…', 'Acerca de RungeBot']) {
+    for (const label of ['Abrir carpeta de datos', 'Abrir logs', 'Hacer backup ahora', 'Guardar clave de recuperación…', 'Importar clave de recuperación…', 'Sitio web de RungeBot', 'Acerca de RungeBot']) {
       click(item(help, label));
     }
     expect(wired.openPanel).toHaveBeenCalledOnce();
@@ -119,12 +120,14 @@ describe('buildAppMenu', () => {
     expect(appItems).toContainEqual({ role: 'quit', label: 'Salir' });
     const helpMenu = menu.at(-1)!.submenu as MenuItemConstructorOptions[];
     expect(helpMenu.some((entry) => entry.label === 'Acerca de RungeBot')).toBe(false);
+    click(item(helpMenu, 'Sitio web de RungeBot'));
+    expect(help.openWebsite).toHaveBeenCalledOnce();
   });
 
   it('puts About in Help on Windows and Linux', () => {
     const menu = buildAppMenu('win32', getMessages('en-US'), actions().help);
     expect(menu.map((entry) => entry.role ?? entry.label)).toEqual(['editMenu', 'viewMenu', 'windowMenu', 'help']);
     const helpMenu = menu.at(-1)!.submenu as MenuItemConstructorOptions[];
-    expect(helpMenu.at(-1)!.label).toBe('About RungeBot');
+    expect(helpMenu.slice(-2).map(({ label }) => label)).toEqual(['RungeBot website', 'About RungeBot']);
   });
 });

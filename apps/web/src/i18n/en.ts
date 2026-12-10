@@ -197,6 +197,7 @@ export const en = {
     back: 'Back to the panel',
     version: 'Version {{version}}',
     versionUnknown: 'Version unknown',
+    website: 'Website',
     contact: 'Contact',
     repository: 'Source code',
     donations: 'Donations',

@@ -76,11 +76,20 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - Tests en `tests/web/landing/download.test.ts` (proyecto `web`, happy-dom, GitHub mockeado con MSW y CORS).
 - Prueba manual (10/12/2026, `astro preview` + Chrome headless con un release falso en la caché): Windows en y es, macOS sin DMG, Android y sin release (la API real da 404 porque todavía no hay releases: queda Releases). Falta probarlo en un celular de verdad cuando la página esté publicada. Lighthouse no se volvió a correr: el script es chico, no bloquea y corre después de la carga.
 
-### G4. Links desde la app y el repo
+### G4. Links desde la app y el repo ✅ (falta publicar un release con esta versión)
 
 - `aboutInfo.ts` suma `homeUrl`; la página Acerca de (panel y app) muestra "Sitio web"; la política de navegación de la ventana ya lo abre en el navegador del sistema. El menú Ayuda de la app suma "Sitio web de RungeBot".
 - README (arriba de todo) y el cuerpo de los releases (plantilla en `release.yml` o en la descripción) enlazan la home.
 - **Hecho cuando**: tests de Acerca de con el link; versión de la app con el link publicada en un release.
+
+**Cómo quedó**
+
+- `aboutInfo.ts` suma `homeUrl` (`https://nicolas-meilan.github.io/RungeBot/`). Acerca de (página y diálogo, en el navegador y en la app) muestra "Sitio web" primero, con `ExternalAnchor`: en la app lo abre la política de navegación en el navegador del sistema.
+- App de escritorio: `HelpActions.openWebsite` y el ítem "Sitio web de RungeBot" en Ayuda (menú de la app y de la bandeja), antes de "Acerca de". El escritorio no puede importar `aboutInfo.ts` (ESLint), así que `HOME_URL` vive en `updates.ts` junto a `RELEASES_REPOSITORY`, y un test en `updates.test.ts` las compara con `ABOUT`.
+- README: línea con el sitio arriba de todo.
+- `release.yml` suma el job `notes`: al publicarse un release, pone "Download, guide, and help: RungeBot website" al principio de las notas (si el link ya está, no hace nada). Se prueba en el primer release real.
+- Con dominio propio (G5) hay que cambiar `homeUrl`, `HOME_URL`, el README y `HOME_URL` de `release.yml`.
+- **Falta**: que la URL responda (primer deploy, al mergear el PR #11) y publicar un release con esta versión.
 
 ### G5. Dominio propio (opcional, decide el usuario)
 
