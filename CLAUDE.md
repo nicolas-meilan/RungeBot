@@ -23,6 +23,7 @@ yarn build:overlay | dev:overlay # overlay page (apps/overlay/dist)
 yarn start                       # build everything and run apps/server/dist/start.js
 yarn bundle:server | smoke:bundle # apps/desktop/build (server.js + assets/) for Electron; run it with plain Node outside the repo
 yarn build:desktop | dev:desktop  # + the Electron main/preload bundle; dev:desktop opens the app (userData: %APPDATA%\RungeBot-dev)
+yarn dist:desktop[:setup|:portable|:windows] | smoke:desktop [version]  # electron-builder into apps/desktop/release; start the packaged app and check it
 yarn channel:add <broadcaster> <bot>       # log both accounts in and assign the bot (may be the broadcaster)
 yarn export <user> [file.zip]              # backup/<user>.zip: data.json + overlay-assets/<sha256>
 yarn import <user> <file> | import:force   # .zip, or the .json of older exports

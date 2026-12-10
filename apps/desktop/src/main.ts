@@ -77,9 +77,12 @@ const userData = app.getPath('userData');
 const logsDir = path.join(userData, 'logs');
 const messages = () => getMessages(app.getLocale());
 
-/** What the system runs to start the app: the AppImage, the installed program, or Electron with this folder (development). */
+/**
+ * What the system runs to start the app: the portable .exe (it runs from a temporary folder that changes on every
+ * start, so the file itself), the AppImage, the installed program, or Electron with this folder (development).
+ */
 const launchCommand: LaunchCommand = app.isPackaged
-  ? { executable: process.env.APPIMAGE || process.execPath, args: [] }
+  ? { executable: process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE || process.execPath, args: [] }
   : { executable: process.execPath, args: [app.getAppPath()] };
 
 /** Started by the system at login: the app stays in the tray. */

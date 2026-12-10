@@ -227,7 +227,7 @@ A running bot applies the changes after a restart.
 
 ## Desktop app
 
-RungeBot is also packaged as a desktop app. A packaged build includes its server, panel, overlay, SQLite module, and Node runtime; people installing it do not need Node, Yarn, the repository, or an `.env` file. Published installers will be attached to [GitHub Releases](https://github.com/nicolas-meilan/RungeBot/releases) when release automation is set up.
+RungeBot is also packaged as a desktop app. A packaged build includes its server, panel, overlay, SQLite module, and Node runtime; people installing it do not need Node, Yarn, the repository, or an `.env` file. Installers are attached to each [GitHub release](https://github.com/nicolas-meilan/RungeBot/releases) (Windows today; Linux and macOS later).
 
 To build an installer locally, install the development requirements above and run `yarn dist:desktop` on the target operating system:
 
@@ -240,9 +240,14 @@ On Windows, the build commands can be run separately:
 ```powershell
 yarn dist:desktop:setup      # RungeBot-Setup-<version>.exe (NSIS installer)
 yarn dist:desktop:portable  # RungeBot-Portable-<version>.exe (no installer)
+yarn dist:desktop:windows   # both, from a single bundle (what the release workflow runs)
 ```
 
-Both are x64 and are written to `apps/desktop/release/`. Portable means the app itself does not install into Program Files or create shortcuts; its database and settings still go in the normal per-user data folder, so copying or deleting the portable EXE does not move or erase them. The setup build is the default for `yarn dist:desktop` on Windows.
+Both are x64 and are written to `apps/desktop/release/`. Portable means the app itself is not installed and creates no shortcuts or uninstaller entry; its database and settings still go in the normal per-user data folder, so copying or deleting the portable EXE does not move or erase them. The setup build is the default for `yarn dist:desktop` on Windows. SQLite's native module is not rebuilt for Electron: `better-sqlite3` ships N-API binaries, and the package keeps only the one for its platform and architecture.
+
+### Publishing a release
+
+Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both with `SHA256SUMS-windows.txt` to that release. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
 
 The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
 
