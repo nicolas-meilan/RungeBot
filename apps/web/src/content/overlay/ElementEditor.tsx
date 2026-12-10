@@ -1,6 +1,6 @@
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
-  FolderOpen, Image, MonitorPlay, Trash2,
+  FolderOpen, Image, MonitorPlay, Trash2, Volume2, VolumeX,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,12 +44,30 @@ const readVoices = () => {
   return voiceNames;
 };
 
-const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => (
-  <Field label={label} htmlFor={id}>
-    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => onChange(Number(event.target.value))} className={rangeClass}
-      style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
-  </Field>
-);
+/** A volume from 0 to 100 with a mute button beside it: muting sets 0, and unmuting brings back the last volume above 0 (100 if there was none). */
+const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => {
+  const { t } = useTranslation();
+  const [restore, setRestore] = useState(value > 0 ? value : 100);
+  const muted = value === 0;
+  const change = (next: number) => {
+    if (next > 0) setRestore(next);
+    onChange(next);
+  };
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="flex items-center gap-2">
+        <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
+          style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
+        <Button
+          size="iconSm" variant="ghost" aria-pressed={muted} aria-label={t(muted ? 'overlay.unmute' : 'overlay.mute')} title={t(muted ? 'overlay.unmute' : 'overlay.mute')}
+          className={cn(muted && 'text-warn')} onClick={() => onChange(muted ? restore : 0)}
+        >
+          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+        </Button>
+      </div>
+    </Field>
+  );
+};
 
 const ALIGN_ICONS = {
   horizontal: { start: AlignStartVertical, center: AlignCenterVertical, end: AlignEndVertical },
@@ -141,8 +159,8 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
   const name = element.type === 'media' ? asset?.originalName ?? t('overlay.types.media') : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
   return (
     <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 border-t border-line p-3 sm:p-4">
-      <div className="flex flex-nowrap items-end gap-2">
-        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-40 flex-1">
           <Select id={`${id}-type`} value={element.type} onValueChange={(value) => {
             const type = value as OverlayElementType;
             onTypeChange();

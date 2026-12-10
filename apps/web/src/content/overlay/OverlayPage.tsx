@@ -185,7 +185,7 @@ export const OverlayPage = () => {
         <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
         <GuideLink page="channel" section="overlay" />
       </>} />
-      <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)]">
+      <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(15.6rem,19.2rem)_minmax(0,1fr)]">
         <div data-testid="overlay-trigger-column" className={cn('flex min-h-0 min-w-0 flex-col', item && '@max-3xl:hidden')}>
           <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={requestSelect} />
         </div>
@@ -193,7 +193,7 @@ export const OverlayPage = () => {
           data-testid="overlay-workspace"
           className={cn(
             'flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain',
-            '@6xl:grid @6xl:grid-cols-[minmax(22rem,1fr)_minmax(24rem,1.1fr)] @6xl:grid-rows-[minmax(0,1fr)] @6xl:overflow-hidden',
+            '@6xl:grid @6xl:grid-cols-[minmax(20rem,0.75fr)_minmax(24rem,1.25fr)] @6xl:grid-rows-[minmax(0,1fr)] @6xl:overflow-hidden',
             !item && '@max-3xl:hidden',
           )}
         >

@@ -793,6 +793,41 @@ describe('overlay', () => {
     expect(received.filter((request) => request.path === '/overlay/assets').map((request) => request.body)).toEqual(['new.png', 'broken.png']);
   });
 
+  it('mutes and unmutes a volume, bringing back the last one', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
+    const library = await screen.findByRole('dialog', { name: 'File library' });
+    await userEvent.click(within(library).getByRole('button', { name: 'alert.mp3' }));
+    await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
+
+    fireEvent.change(await screen.findByRole('slider', { name: 'Volume: 100%' }), { target: { value: '40' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect((screen.getByRole('slider', { name: 'Volume: 0%' }) as HTMLInputElement).value).toBe('0');
+    expect(screen.getByRole('button', { name: 'Unmute' }).getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    expect((screen.getByRole('slider', { name: 'Volume: 40%' }) as HTMLInputElement).value).toBe('40');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({ assetId: 14, config: expect.objectContaining({ volume: 0 }) })] }),
+    })));
+
+    // Speech has its own mute.
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(screen.getByRole('slider', { name: 'TTS volume: 0%' })).toBeTruthy();
+  });
+
   it('asks before leaving a trigger with unsaved changes', async () => {
     mockSession();
     mockOverlayEditor();

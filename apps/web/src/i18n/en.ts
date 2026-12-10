@@ -727,6 +727,8 @@ export const en = {
     assetVolume: 'Volume: {{volume}}%',
     ttsVolume: 'TTS volume: {{volume}}%',
     playAudio: 'Play {{name}}',
+    mute: 'Mute',
+    unmute: 'Unmute',
     previewAction: 'Test element {{number}}',
     previewEmpty: 'Select an element and test it to see the alert here.',
     previewDuration: 'Displayed for {{duration}} seconds.',

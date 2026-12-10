@@ -77,7 +77,7 @@ export const TriggerEditor = ({
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg hover:bg-raised">
                       <Icon aria-hidden />
                       <span className="truncate font-medium">{t('overlay.actionNumber', { number: index + 1 })}</span>
-                      <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] text-fg-muted">{t(`overlay.types.${element.type}`)}</span>
+                      <span className="min-w-0 truncate rounded-full bg-raised px-2 py-0.5 text-[11px] text-fg-muted">{t(`overlay.types.${element.type}`)}</span>
                       <span className="shrink-0 text-xs text-fg-muted">{element.delaySeconds ? `+${element.delaySeconds}s · ` : ''}{element.durationSeconds}s</span>
                       <ChevronDown aria-hidden className={cn('ml-auto size-4 shrink-0 transition-transform', active && 'rotate-180')} />
                     </button>

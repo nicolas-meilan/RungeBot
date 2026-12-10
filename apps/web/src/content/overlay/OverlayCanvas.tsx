@@ -1,4 +1,4 @@
-import { MonitorPlay, Play } from 'lucide-react';
+import { Check, MonitorPlay, Play } from 'lucide-react';
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlaySettings } from '@runge-bot/contracts/overlay';
@@ -57,7 +57,9 @@ const CanvasSizeForm = ({ id, saved, pending, onChange, onSave }: {
           if (parsed) onChange(parsed);
         }}
       />
-      <Button size="sm" variant="primary" disabled={pending || !size} onClick={() => size && onSave(size)}>{t('overlay.saveCanvas')}</Button>
+      <Button size="iconSm" variant="primary" aria-label={t('overlay.saveCanvas')} title={t('overlay.saveCanvas')} disabled={pending || !size} onClick={() => size && onSave(size)}>
+        <Check aria-hidden />
+      </Button>
     </div>
   );
 };

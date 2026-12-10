@@ -729,6 +729,8 @@ export const es: Translation = {
     assetVolume: 'Volumen: {{volume}}%',
     ttsVolume: 'Volumen de TTS: {{volume}}%',
     playAudio: 'Reproducir {{name}}',
+    mute: 'Silenciar',
+    unmute: 'Activar sonido',
     previewAction: 'Probar elemento {{number}}',
     previewEmpty: 'Seleccioná un elemento y probalo para verlo acá.',
     previewDuration: 'Se muestra durante {{duration}} segundos.',
