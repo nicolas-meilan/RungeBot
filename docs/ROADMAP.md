@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **ejecutable local
 
 > Para retomar en un chat nuevo: leer este archivo y [CLAUDE.md](../CLAUDE.md). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza este archivo (✅, "Cómo quedó" y esta línea).
 >
-> **Estado (08/12/2026)**: los Planes A y B están en `main` (el B entró con el PR #4). **El Plan C se hace en la rama `feat/panel-ui`**, en el repo principal (nada de worktrees), con su propio roadmap: [ROADMAP-C.md](ROADMAP-C.md). `database.db` está en `004`: el próximo `yarn start` aplica las migraciones pendientes, incluida `010_overlay_configuration`, que mueve el token desde `chat_channel_settings` a `overlay` preservando las URLs; el runner genera su backup antes de migrar. Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. Al actualizar a B8/B9, revisar las instrucciones de callback OAuth de arriba. **El Plan C está completo** (C0 a C4); falta probar con Twitch de verdad el login del panel, el alta, la edición de contenido y las páginas de C4 antes de mergear `feat/panel-ui`. **El Plan D está implementado en `chore/overlay`** (ver [ROADMAP-OVERLAY.md](ROADMAP-OVERLAY.md)): el overlay ya no llama a OBS (D1 se resolvió borrando obsViews y `BOT_EVENTS_PASSWORD`), los triggers son tipados (comando por ID con FK en cascada), y el export es un ZIP con los archivos del overlay. Falta aplicar las migraciones `010`–`015` a `database.db` (con backup y el bot parado), recrear como elementos los overlays viejos (`!tts`, `!eventtts`, `!clip`, `!topclip`, `!agenterandom`), correr `yarn export` y probar en OBS con eventos reales. **El Plan E (app de escritorio, solo Electron) está planificado** en [ROADMAP-E.md](ROADMAP-E.md), en la rama `feat/desktop` (sale de `main` cuando entre `chore/overlay`); el próximo paso es E1.
+> **Estado (10/12/2026)**: los Planes A, B, C (panel) y D (overlay) están en `main` (C y D entraron con el PR #10 de `chore/overlay`). `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS (`.nvmrc`); Node 25+ no trae Corepack, así que Yarn se instala con `npm install -g corepack` + `corepack enable`. **Sigue el Plan E (app de escritorio, solo Electron)**: el detalle está en [ROADMAP-E.md](ROADMAP-E.md), se trabaja en la rama `feat/desktop` (salida de `main`) y **el próximo paso es E1**. Pendientes de prueba manual de C y D: el login del panel, el alta y la edición con Twitch de verdad, y el overlay en OBS con eventos reales (confirmar que los overlays viejos `!tts`, `!eventtts`, `!clip`, `!topclip` y `!agenterandom` están recreados como elementos y que `backup/<broadcaster>.zip` está al día).
 
 ## Reglas para cada paso
 
@@ -253,9 +253,9 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 
 ## Plan C: UI
 
-`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto. **El detalle (decisiones, pasos y riesgos) está en [ROADMAP-C.md](ROADMAP-C.md)**; acá queda el resumen.
+`apps/web`: React + Vite + TanStack Query, con los tipos de `libs/contracts`. En modo `all` el server sirve el build como estáticos, en el mismo puerto. El roadmap propio del plan (`ROADMAP-C.md`) se borró al terminarlo; acá queda el resumen.
 
-0. **C0. Estilo visual** ✅: estilo A (Midnight), tokens en ROADMAP-C.
+0. **C0. Estilo visual** ✅: estilo A (Midnight).
 1. **C1. Base** ✅ (falta probar con Twitch de verdad): username propio (genérico al crear la cuenta, se elige en el panel), proyecto, login del panel, layout, estado del bot por canal.
 2. **C2. Onboarding** ✅ (falta probar con Twitch de verdad): alta del canal y del bot desde la UI (reemplaza a `yarn channel:add` para el usuario final; la CLI queda).
 3. **C3. Contenido** ✅ (falta probar con Twitch de verdad): comandos (con defaults y requests), eventos, timers, listas e ítems y variables, con la validación del core (los errores del servidor se muestran en el formulario). La API suma el reemplazo de comandos, sus defaults y el estado de las listas; lo que cambia el chat se publica en el bus.
@@ -267,7 +267,7 @@ Partido en tres commits en la rama, cada uno con `yarn verify` en verde.
 2. **D2. Overlay como app**: ✅ `apps/overlay` se sirve en `/overlay-app/` y la URL compatible `/overlay/<overlay_token>` lo inicializa; runtime con WebSocket, reconexión, layout por acción y ejecución. Falta verificación manual en OBS.
 3. **D3. Configuración desde la UI**: ✅ según [ROADMAP-OVERLAY.md](ROADMAP-OVERLAY.md). Triggers tipados (`015_overlay_typed_triggers`: comando por `chat_command_value_id` con `ON DELETE CASCADE`, built-ins, eventos y recompensas), así que un comando nuevo no requiere rebuild y ningún comando puede heredar el trigger de otro. Elementos con delay y TTS con voz. Las páginas externas se cargan sin sandbox para que funcionen normalmente.
 4. **D4. Export/import del overlay**: ✅ el export es un ZIP (`data.json` + `overlay-assets/<sha256>`); el import acepta `.zip` o `.json`, valida hashes y agrega los archivos antes de la transacción. `import:force` conserva el ID de cada comando por su primer alias (sus triggers siguen con él) y resetea el overlay (la biblioteca queda).
-5. **Pendiente (datos)**: aplicar `010`–`015` a `database.db`, recrear los overlays viejos como elementos y `yarn export`; probar en OBS con eventos reales de Twitch.
+5. **Pendiente (datos)**: las migraciones ya están aplicadas (`database.db` en `017`); falta confirmar que los overlays viejos están recreados como elementos, correr `yarn export` y probar en OBS con eventos reales de Twitch.
 
 ## Plan E: Ejecutable local
 
