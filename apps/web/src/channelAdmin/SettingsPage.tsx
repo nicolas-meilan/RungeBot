@@ -118,6 +118,7 @@ export const SettingsPage = () => {
       <ErrorMessage error={settings.error} />
       {data && (
         <div className="grid items-stretch gap-5 xl:grid-cols-2">
+          <DesktopSettings />
           <Card aria-labelledby="commands-title">
             <CardHeader id="commands-title" title={t('settings.commandsTitle')} icon={<SquareTerminal aria-hidden />} />
             <ValueSettingForm
@@ -167,7 +168,6 @@ export const SettingsPage = () => {
               />
             </div>
           </Card>
-          <DesktopSettings />
         </div>
       )}
     </>
