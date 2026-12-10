@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@runge-bot/contracts/session';
-import { mockSession, mockStatus, renderApp, SESSION } from './helpers';
+import { http, HttpResponse } from 'msw';
+import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
 
 const loginParams = (link: HTMLElement) => Object.fromEntries(new URL(link.getAttribute('href')!, 'http://localhost').searchParams);
 const withOwnChannel = (changes: Partial<Session['channels'][number]>): Session => ({
@@ -13,7 +14,7 @@ const withOwnChannel = (changes: Partial<Session['channels'][number]>): Session 
 describe('bot page', () => {
   it('shows the bot of the channel and changes it with a Twitch login that comes back here', async () => {
     mockSession();
-    mockStatus({ running: true, online: false });
+    mockStatus({ running: true, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('botty')).toBeTruthy();
@@ -33,7 +34,7 @@ describe('bot page', () => {
 
   it('says when the bot is the broadcaster\'s own account or has to log in again', async () => {
     mockSession(withOwnChannel({ bot: 'streamer', ready: false }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot?loginError=The+login+of+streamer+did+not+grant%3A+chat%3Aread.');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('Your own account')).toBeTruthy();
@@ -45,7 +46,7 @@ describe('bot page', () => {
 
   it('says the bot waits for the channel when the broadcaster is not connected', async () => {
     mockSession(withOwnChannel({ broadcasterConnected: false, ready: false }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     const account = await screen.findByRole('region', { name: 'Bot account' });
     expect(within(account).getByText('Waiting for your channel to connect')).toBeTruthy();
@@ -54,7 +55,7 @@ describe('bot page', () => {
 
   it('asks a channel without a bot to choose one', async () => {
     mockSession(withOwnChannel({ bot: null, ready: false }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     expect(await screen.findByText('This channel has no bot yet.')).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Choose the bot' })).toBeTruthy();
@@ -66,5 +67,51 @@ describe('bot page', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000007/bot');
     expect(await screen.findByRole('heading', { name: 'Only the broadcaster' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Bot' })).toBeNull();
+  });
+
+  it('pauses the bot and resumes it', async () => {
+    mockSession();
+    mockStatus({ running: true, online: false, paused: null });
+    const actions: string[] = [];
+    network.use(http.post('/api/channels/:channelId/status/:action', ({ params }) => {
+      actions.push(String(params.action));
+      return HttpResponse.json({ running: params.action === 'resume', online: false, paused: params.action === 'pause' ? 'manual' : null });
+    }));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
+    const pause = await screen.findByRole('region', { name: 'Pause the bot' });
+    await userEvent.click(await within(pause).findByRole('button', { name: 'Pause the bot' }));
+    expect(await within(pause).findByText(/It stays paused, even after a restart/)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Bot account' })).getByText('Bot paused')).toBeTruthy();
+
+    await userEvent.click(within(pause).getByRole('button', { name: 'Resume the bot' }));
+    await waitFor(() => expect(within(pause).getByRole('button', { name: 'Pause the bot' })).toBeTruthy());
+    expect(actions).toEqual(['pause', 'resume']);
+  });
+
+  it('explains a pause for inactivity', async () => {
+    mockSession();
+    mockStatus({ running: false, online: false, paused: 'inactive' });
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
+    const pause = await screen.findByRole('region', { name: 'Pause the bot' });
+    expect(await within(pause).findByText(/comes back on its own when you go live/)).toBeTruthy();
+    expect(within(pause).getByRole('button', { name: 'Resume the bot' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Bot account' })).getByText('Paused for inactivity')).toBeTruthy();
+  });
+
+  it('disconnects the account after asking, and goes back to the login', async () => {
+    mockSession();
+    mockStatus();
+    let disconnected = false;
+    network.use(http.post('/api/session/disconnect', () => {
+      disconnected = true;
+      return new HttpResponse(null, { status: 204 });
+    }));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
+    const card = await screen.findByRole('region', { name: 'Disconnect your account' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Disconnect my account' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(disconnected).toBe(true));
+    expect(await screen.findByRole('link', { name: /Log in with Twitch/ })).toBeTruthy();
   });
 });

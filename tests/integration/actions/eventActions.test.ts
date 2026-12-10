@@ -93,8 +93,12 @@ describe('Twitch events', () => {
   });
 
   it('updates the stream state on online and offline events, even without an action', async () => {
+    const { lastActiveAt: before } = await getBootedServices().channels.getState(OWNER_USER_ID);
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await runEvent('stream.online', {});
     expect(channel.stream.isOnline).toBe(true);
+    // A stream keeps the channel active.
+    expect((await getBootedServices().channels.getState(OWNER_USER_ID)).lastActiveAt).toBeGreaterThan(before);
     expect(lastNotification()).toMatchObject({ command: null, response: '', event: { key: 'onstreamonline', action: '' } });
 
     await addEvent('eventsub', 'onstreamoffline', 'Online: {STREAM_IS_ONLINE}');

@@ -77,6 +77,16 @@ export interface ChatChannelSettingsTable {
   command_prefix: string | null;
 }
 
+/** Whether the bot runs a channel (one row per channel, created with it). */
+export interface ChannelStateTable {
+  user_id: number;
+  /** The last stream.online or panel use of the channel (ms). */
+  last_active_at: number;
+  /** When the channel was paused; NULL while it runs. */
+  paused_at: number | null;
+  pause_reason: 'manual' | 'inactive' | null;
+}
+
 export interface OverlayTable {
   id: Generated<number>;
   user_id: number;
@@ -187,6 +197,7 @@ export interface Tables {
   chat_command_alias: ChatCommandAliasTable;
   chat_command_default_value: ChatCommandDefaultValueTable;
   chat_channel_settings: ChatChannelSettingsTable;
+  channel_state: ChannelStateTable;
   overlay: OverlayTable;
   overlay_trigger: OverlayTriggerTable;
   overlay_element: OverlayElementTable;

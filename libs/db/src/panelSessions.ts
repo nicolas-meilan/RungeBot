@@ -71,5 +71,10 @@ export const createPanelSessionRepository = (db: Database): PanelSessionReposito
     return Number(numDeletedRows);
   };
 
-  return { create, find, updateModeration, touch, delete: remove, deleteExpired };
+  const deleteForUser = async (userId: number): Promise<number> => {
+    const { numDeletedRows } = await kysely.deleteFrom('panel_session').where('user_id', '=', userId).executeTakeFirst();
+    return Number(numDeletedRows);
+  };
+
+  return { create, find, updateModeration, touch, delete: remove, deleteExpired, deleteForUser };
 };

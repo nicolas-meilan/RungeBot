@@ -4,6 +4,8 @@ import type { SetupServer } from 'msw/node';
 import { expect, vi } from 'vitest';
 import type { RunningApplication } from '../../apps/server/src/index';
 import type { BotSupervisorOptions } from '../../apps/server/src/runtime/botSupervisor';
+import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import type { ChannelPauseReason } from '@runge-bot/core/domain/accounts';
 import { getBootedRepos } from './app';
 
 /** A Twitch account as the mocked Twitch sees it: who a login code belongs to and what it moderates. */
@@ -26,7 +28,10 @@ export const createSupervisorMock = () => ({
   startChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
   reloadTimers: vi.fn<(channelId: number) => Promise<boolean>>(async () => true),
   say: vi.fn<(channelId: number, message: string) => Promise<boolean>>(async () => true),
-  getChannelStatus: vi.fn<(channelId: number) => { running: boolean; online: boolean }>(() => ({ running: true, online: false })),
+  getChannelStatus: vi.fn<(channelId: number) => ChannelStatus>(() => ({ running: true, online: false, paused: null })),
+  pauseChannel: vi.fn<(channelId: number, reason?: ChannelPauseReason) => Promise<void>>(async () => undefined),
+  resumeChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
+  stopAccountChannels: vi.fn<(twitchId: string) => Promise<void>>(async () => undefined),
 });
 
 export type SupervisorMock = ReturnType<typeof createSupervisorMock>;

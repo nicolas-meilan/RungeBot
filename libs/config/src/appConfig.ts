@@ -6,6 +6,7 @@ import { PACKAGE_ROOT } from './packageRoot';
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_PORT = 6789;
+const DEFAULT_CHANNEL_INACTIVITY_DAYS = 30;
 
 /** Path of the server route that receives the Twitch login redirect. */
 export const LOGIN_CALLBACK_PATH = '/auth/twitch/callback';
@@ -62,6 +63,10 @@ const envSchema = z.object({
     blankToUndefined,
     z.stringbool({ error: 'must be true or false' }).default(false),
   ),
+  CHANNEL_INACTIVITY_DAYS: z.preprocess(
+    blankToUndefined,
+    z.coerce.number({ error: 'must be a number' }).int().min(0, 'must be 0 or more').default(DEFAULT_CHANNEL_INACTIVITY_DAYS),
+  ),
 });
 
 /**
@@ -113,6 +118,13 @@ export type AppConfig = {
     timeoutMs: number;
     logTokenUsage: boolean;
   };
+  channels: {
+    /**
+     * Days without activity (no stream and no panel use) after which the bot pauses a channel until it
+     * goes live again, from CHANNEL_INACTIVITY_DAYS. 0 never pauses.
+     */
+    inactivityDays: number;
+  };
 };
 
 /** Thrown when the environment is invalid. The message names the variables, never their values. */
@@ -156,6 +168,9 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
     ai: {
       timeoutMs: values.AI_TIMEOUT_MS,
       logTokenUsage: values.AI_LOG_TOKEN_USAGE,
+    },
+    channels: {
+      inactivityDays: values.CHANNEL_INACTIVITY_DAYS,
     },
   };
 };

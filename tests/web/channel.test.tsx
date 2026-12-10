@@ -14,7 +14,7 @@ const activity = () => within(screen.getByRole('list', { name: 'Live activity' }
 describe('channel layout', () => {
   it('opens the first channel of the session with its status', async () => {
     mockSession();
-    mockStatus({ running: true, online: false });
+    mockStatus({ running: true, online: false, paused: null });
     const { history } = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'streamer' })).toBeTruthy();
     expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001');
@@ -73,7 +73,7 @@ describe('send a message', () => {
 
   it('explains that the bot does not run the channel (503) and shows other errors as the server says', async () => {
     mockSession();
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     network.use(http.post('/api/channels/00000000-0000-4000-8000-000000000001/messages', async ({ request }) => {
       const { text } = await request.json() as { text: string };
       return text === 'down'
@@ -129,14 +129,14 @@ describe('live events', () => {
 
   it('updates the status and reloads what changed', async () => {
     mockSession();
-    mockStatus({ running: true, online: false });
+    mockStatus({ running: true, online: false, paused: null });
     const events = mockPanelEvents();
     const { queryClient } = renderApp('/channels/00000000-0000-4000-8000-000000000001');
     await screen.findByText('Live updates on');
     await screen.findByText('Stream offline');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    events.send({ type: 'channel.status', channelId: '00000000-0000-4000-8000-000000000001', status: { running: true, online: true } });
+    events.send({ type: 'channel.status', channelId: '00000000-0000-4000-8000-000000000001', status: { running: true, online: true, paused: null } });
     expect(await screen.findByText('Stream live')).toBeTruthy();
 
     events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'commands' });

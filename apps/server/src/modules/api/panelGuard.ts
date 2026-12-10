@@ -4,6 +4,8 @@ import {
 import type { ServerResponse } from 'http';
 import { Reflector } from '@nestjs/core';
 import type { ChannelAccess } from '@runge-bot/contracts/session';
+import logger from '@runge-bot/core/utils/logger';
+import { ChannelActivity } from './channelActivity';
 import { PanelAccess } from './panelAccess';
 import type { AuthorizedPanelChannel } from './panelAccess';
 import { PanelSession, PanelSessions } from './panelSessions';
@@ -26,6 +28,7 @@ export class PanelGuard implements CanActivate {
     @Inject(PanelSessions) private readonly sessions: PanelSessions,
     @Inject(PanelAccess) private readonly access: PanelAccess,
     @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(ChannelActivity) private readonly activity: ChannelActivity,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -46,6 +49,8 @@ export class PanelGuard implements CanActivate {
       throw new ForbiddenException('Only the broadcaster can do this');
     }
     request.panelChannel = channel;
+    // Panel use keeps the channel active; it never delays or fails the request.
+    this.activity.record(channel.databaseId).catch((error: unknown) => logger.error(`Could not record the activity of ${channel.name}:`, error));
     return true;
   }
 }

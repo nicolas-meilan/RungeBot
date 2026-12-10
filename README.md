@@ -129,6 +129,7 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `LOG_FILE` | No | File the server also writes its log to, besides the console. It rotates at 5 MB and keeps 5 files. A relative path counts from `DATA_DIR`. Default: none (console only). |
 | `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
+| `CHANNEL_INACTIVITY_DAYS` | No | Days a channel may go without a stream and without panel use before the bot [pauses it](#pausing-channels) until it goes live again. `0` never pauses. Default: `30`. The desktop app always uses the default. |
 
 `.env` is always read from the project folder, so the bot and the scripts work from any directory.
 
@@ -162,7 +163,7 @@ For each account it opens (or prints) a Twitch login URL. Twitch sends the brows
 
 The [panel](#panel) adds a channel the same way: its login connects the broadcaster, and **Add your channel** logs in the bot. A browser on the same machine can also do it by hand while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
 
-Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), that channel loses access until you run `yarn channel:add` again. Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
+Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), the bot deletes that account's tokens and stops every channel where it is the broadcaster or the bot, until it logs in again (from the panel or with `yarn channel:add`). Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
 `yarn start` builds the backend, panel, and OBS overlay, then starts the server. The server serves the panel and the shared overlay runtime; each channel's `/overlay/<token>` page initializes it with that channel's configuration. At startup the bot:
 
@@ -174,6 +175,17 @@ Without ready channels it starts anyway and says how to add one: a channel added
 When the bot is the broadcaster's own account, the broadcaster's chat messages still run commands, and mentions of `@<broadcaster>` go to the [AI assistant](#ai-assistant).
 
 > A new channel only has the [built-in commands](#built-in-commands). Create your own from the chat, or load an export with `yarn import <username> <file.zip>` (see [Export and import](#export-and-import)).
+
+### Pausing channels
+
+A channel can be paused: the bot loads it but does not join its chat or subscribe to its events, and the pause survives restarts. Its state lives in `channel_state`.
+
+- **Manual**: the broadcaster pauses and resumes it from the panel (`POST /status/pause`, `POST /status/resume`). Only a resume ends it.
+- **Inactivity**: every hour the bot pauses each running channel that is not live and had no stream and no panel use for `CHANNEL_INACTIVITY_DAYS` (`stream.online`, a live stream at startup, and any panel request of its broadcaster or moderators count, stored at most once an hour). Every 5 minutes it asks Twitch whether each channel paused this way went live, and runs it again if so. Panel use and a new login of the channel also end it.
+
+With the public Twitch app (the desktop distribution), refresh tokens expire after 30 days without use, so a channel paused manually for longer may need its accounts to log in again when it resumes.
+
+**Disconnecting an account.** `POST /api/session/disconnect` revokes the account's access token at Twitch, deletes its tokens and every panel session of it, and stops the channels where it is the broadcaster or the bot. Their data stays; logging in again connects them back.
 
 ### Available scripts
 
@@ -918,7 +930,7 @@ The server checks every change with the same rules as the chat and, when it refu
 
 The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
 
-**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in. The panel login is also the broadcaster login: Twitch asks for the broadcaster scopes (which include `user:read:moderated_channels`), the server stores the account's tokens, creates its channel (it still needs a bot), reads which channels that account moderates, and opens a session. An account that is also a bot (of its own channel or another) is sent to Twitch a second time for the scopes of every role, so storing its tokens never takes a scope away from its bot (when Twitch already has them authorized, that second page passes on its own). A browser that already has a session goes straight to `returnTo` without Twitch. The session is kept in an `HttpOnly`, `SameSite=Strict` cookie. Sessions are stored in the database (only a hash of the cookie's ID), so restarting the server keeps them. A session lasts as long as it is used: it ends after 400 days without use (the most a browser keeps a cookie; using the panel moves that forward and sends the cookie again, at most once a day), on logout, or when the account's stored tokens no longer work (the account disconnected the app or changed its password). Every hour the session reads again, with the account's tokens, which channels it moderates; if Twitch does not answer, it keeps the channels it had. `GET /api/session` returns the account and manageable channels with stable random UUIDs as their public `id`s, plus the Twitch identity, username, channel `access`, bot login, and `ready` state. These UUIDs appear in dashboard URLs and panel API requests; sequential database IDs stay inside the server. `POST /api/session/logout` ends the session.
+**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in. The panel login is also the broadcaster login: Twitch asks for the broadcaster scopes (which include `user:read:moderated_channels`), the server stores the account's tokens, creates its channel (it still needs a bot), reads which channels that account moderates, and opens a session. An account that is also a bot (of its own channel or another) is sent to Twitch a second time for the scopes of every role, so storing its tokens never takes a scope away from its bot (when Twitch already has them authorized, that second page passes on its own). A browser that already has a session goes straight to `returnTo` without Twitch. The session is kept in an `HttpOnly`, `SameSite=Strict` cookie. Sessions are stored in the database (only a hash of the cookie's ID), so restarting the server keeps them. A session lasts as long as it is used: it ends after 400 days without use (the most a browser keeps a cookie; using the panel moves that forward and sends the cookie again, at most once a day), on logout, or when the account's stored tokens no longer work (the account disconnected the app or changed its password). Every hour the session reads again, with the account's tokens, which channels it moderates; if Twitch does not answer, it keeps the channels it had. `GET /api/session` returns the account and manageable channels with stable random UUIDs as their public `id`s, plus the Twitch identity, username, channel `access`, bot login, and `ready` state. These UUIDs appear in dashboard URLs and panel API requests; sequential database IDs stay inside the server. `POST /api/session/logout` ends the session. `POST /api/session/disconnect` [disconnects the account](#pausing-channels) from the bot and ends all its sessions.
 
 **Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
 
@@ -939,7 +951,8 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /lists`, `PUT /lists/<name>`, `DELETE /lists/<name>` | broadcaster, mods | [Lists](#lists): `GET` gives each list with `isAvailable`, `expiration` (`{ minutes, action }` or `null`), and its items; `PUT` creates the list or changes `{ initialItem?, expiration?: { minutes, action? } \| null }`. |
 | `POST /lists/<name>/items`, `PATCH /lists/<name>/items/<key>`, `DELETE /lists/<name>/items/<key>` | broadcaster, mods | Items: `{ item }` (`409` when its key is already there), `{ changes }`. |
 | `POST /lists/<name>/clean`, `PUT /lists/<name>/availability` | broadcaster, mods | Removes every item; opens or closes the list (`{ available }`). |
-| `GET /status` | broadcaster, mods | `{ running, online }`: whether the bot runs the channel and whether the stream is live. |
+| `GET /status` | broadcaster, mods | `{ running, online, paused }`: whether the bot runs the channel, whether the stream is live, and why it is [paused](#pausing-channels) (`manual`, `inactive`, or `null`). |
+| `POST /status/pause`, `POST /status/resume` | broadcaster | [Pauses](#pausing-channels) the bot in the channel, or resumes it; both answer the new status. |
 | `POST /messages` | broadcaster, mods | The bot says `{ text }` in the chat (`503` when the bot does not run the channel). |
 | `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
@@ -950,13 +963,13 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/<assetId>` | broadcaster | Lists, uploads, and deletes assets. Uploads use a raw body with MIME type and `X-File-Name`; each file is limited to 50 MB, and each channel to 500 files / 250 MB total. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
-**Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started or stopped the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
+**Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started, stopped, paused, or resumed the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
 
 **Overlay configuration.** The bearer token is stored in `overlay`, directly associated with `user.id` (the internal `channel.id`). Stored rules are `overlay_trigger` rows and their ordered `overlay_element` rows. The public read-only config is `GET /overlay/<token>/config`; referenced files use random UUID paths at `/overlay-assets/<uuid>`. Overlay WebSocket messages include configured trigger keys in `value.overlayTriggers`; `OVERLAY_CONFIG_CHANGED` tells connected overlays to reload their config. Uploaded media files live under `DATA_DIR/overlay-assets`, outside SQLite. Each media element has at most one `asset_id`; deleting a referenced file is rejected until it is detached. HTML/CSS/JS is edited and stored in the element config, not uploaded. External iframe URLs must use HTTPS.
 
 **Adding channels.** `GET /auth/twitch/login?role=broadcaster&username=<login>` and `?role=bot&username=<bot>&channel=<broadcaster>` log in the accounts of a channel. With `returnTo` (a path of this server) the browser comes back there after Twitch; when the login failed, with `loginError=<reason>` added. The account logins (`/auth/twitch/login`, `/auth/twitch/logins`) answer requests from this machine, or from a panel session of that same broadcaster (their own account, or the bot of their channel).
 
-With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it does not run, `POST /messages` answers `503`, and timer changes apply when the bot restarts.
+With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it does not run, `POST /messages` answers `503`, and timer changes and pauses apply when the bot restarts.
 
 ## Security notes
 
@@ -984,6 +997,7 @@ erDiagram
     chat_permission_role ||--o{ chat_permission_access : viewer_role
     chat_permission_role ||--o{ chat_builtin_command_permission : required_by
     user ||--o| chat_channel_settings : configures
+    user ||--o| channel_state : runs
     user ||--o| overlay : owns_overlay
     overlay ||--o{ overlay_trigger : configures
     overlay ||--o{ overlay_asset : owns_files
@@ -1007,6 +1021,12 @@ erDiagram
     chat_builtin_command_permission {
         string alias PK
         int required_role_id FK
+    }
+    channel_state {
+        int user_id PK, FK
+        int last_active_at
+        int paused_at "nullable"
+        string pause_reason "nullable: manual, inactive"
     }
     chat_channel_settings {
         int user_id PK, FK

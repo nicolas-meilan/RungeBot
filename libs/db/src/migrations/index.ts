@@ -16,6 +16,7 @@ import { overlayTriggerElementsMigration } from './014_overlay_trigger_elements'
 import { overlayTypedTriggersMigration } from './015_overlay_typed_triggers';
 import { overlayRichTextMigration } from './016_overlay_rich_text';
 import { overlayTriggerCooldownMigration } from './017_overlay_trigger_cooldown';
+import { channelStateMigration } from './018_channel_state';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -42,4 +43,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '015_overlay_typed_triggers': overlayTypedTriggersMigration,
   '016_overlay_rich_text': overlayRichTextMigration,
   '017_overlay_trigger_cooldown': overlayTriggerCooldownMigration,
+  '018_channel_state': channelStateMigration,
 };

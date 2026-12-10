@@ -40,8 +40,20 @@ export type TwitchIdentity = {
   login: string;
 };
 
-/** A channel the bot can run: its broadcaster and its bot, both with stored tokens. */
+/** Why the bot does not run a channel: the broadcaster paused it, or it had no activity for too long. */
+export type ChannelPauseReason = 'manual' | 'inactive';
+
+/** Whether the bot runs a channel, and its last activity (a stream or panel use). */
+export interface ChannelState {
+  /** Milliseconds since the epoch. */
+  lastActiveAt: number;
+  /** Null while the bot runs the channel. */
+  pause: { reason: ChannelPauseReason; at: number } | null;
+}
+
+/** A channel the bot can run: its broadcaster and its bot, both with stored tokens, and whether it is paused. */
 export interface ReadyChannel {
   broadcaster: TwitchUser;
   bot: TwitchUser;
+  state: ChannelState;
 }

@@ -12,4 +12,10 @@ export interface BotControl {
   /** The bot says a message in the channel's chat. False when the channel does not run. */
   say: (channelId: number, message: string) => Promise<boolean>;
   getChannelStatus: (channelId: number) => ChannelStatus;
+  /** Pauses the channel from the panel and stops it; it stays paused until resumed. */
+  pauseChannel: (channelId: number) => Promise<void>;
+  /** Ends the channel's pause and starts it if it is ready. */
+  resumeChannel: (channelId: number) => Promise<void>;
+  /** Stops the channels where the account is the broadcaster or the bot (it disconnected). */
+  stopAccountChannels: (twitchId: string) => Promise<void>;
 }

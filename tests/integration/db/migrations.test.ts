@@ -624,9 +624,34 @@ describe('016_overlay_rich_text', () => {
     await sql`INSERT INTO overlay (id, user_id, token) VALUES (1, 1, 'token-1')`.execute(db.kysely);
     await sql`INSERT INTO overlay_trigger (id, overlay_id, source_type, event_key, enabled) VALUES (1, 1, 'eventsub', 'onfollow', 0)`.execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['017_overlay_trigger_cooldown'] });
+    const upTo017 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '018'));
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo017 })).resolves.toMatchObject({ applied: ['017_overlay_trigger_cooldown'] });
     expect(await rows(db, 'SELECT id, event_key, enabled, cooldown_seconds FROM overlay_trigger')).toEqual([
       { id: 1, event_key: 'onfollow', enabled: 0, cooldown_seconds: null },
     ]);
+  });
+});
+
+describe('018_channel_state', () => {
+  it('gives every existing channel a running state, active from the migration', async () => {
+    const db = await openLegacyDatabase();
+    const upTo017 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '018'));
+    await migrateDatabase(db, { backupDir, migrations: upTo017 });
+    await sql`INSERT INTO "user" (id, public_id, twitch_id, username, twitch_username)
+      VALUES (6, '00000000-0000-4000-8000-000000000006', '1002', 'otro', 'otro')`.execute(db.kysely);
+    await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1), (6)`.execute(db.kysely);
+    const before = Date.now();
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['018_channel_state'] });
+    const states = await rows<{ user_id: number; last_active_at: number; paused_at: number | null; pause_reason: string | null }>(
+      db, 'SELECT user_id, last_active_at, paused_at, pause_reason FROM channel_state ORDER BY user_id',
+    );
+    expect(states.map(({ user_id: id, paused_at: at, pause_reason: reason }) => [id, at, reason])).toEqual([[1, null, null], [6, null, null]]);
+    for (const { last_active_at: at } of states) expect(at).toBeGreaterThanOrEqual(before);
+
+    // A pause has its time and its reason, both or neither, and only the known reasons.
+    await expect(sql`UPDATE channel_state SET pause_reason = 'manual' WHERE user_id = 1`.execute(db.kysely)).rejects.toThrow();
+    await expect(sql`UPDATE channel_state SET paused_at = 1, pause_reason = 'other' WHERE user_id = 1`.execute(db.kysely)).rejects.toThrow();
+    await sql`UPDATE channel_state SET paused_at = 1, pause_reason = 'inactive' WHERE user_id = 1`.execute(db.kysely);
   });
 });

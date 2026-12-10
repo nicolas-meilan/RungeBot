@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountError } from '@runge-bot/core/domain/accounts';
-import type { UserRepository } from '@runge-bot/core/domain/ports';
+import type { PanelSessionRepository, TokenRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import { createAccountService, normalizeUsername } from '@runge-bot/core/useCases/accounts';
 
 const setup = (result: 'updated' | 'taken' | 'missing' = 'updated') => {
   const users = {
     getProfile: vi.fn(async (userId: number) => (userId === 1 ? { username: 'user_0a1b2c3d', usernameChosen: false } : undefined)),
     setUsername: vi.fn(async () => result),
+    getUserByTwitchId: vi.fn(async (twitchId: string) => (twitchId === '1001' ? { id: 1, twitchId } : undefined)),
   } as unknown as UserRepository;
-  return { users, service: createAccountService({ users }) };
+  const tokens = { deleteAccountTokens: vi.fn(async () => true) } as unknown as TokenRepository;
+  const panelSessions = { deleteForUser: vi.fn(async () => 2) } as unknown as PanelSessionRepository;
+  return { users, tokens, panelSessions, service: createAccountService({ users, tokens, panelSessions }) };
 };
 
 describe('normalizeUsername', () => {
@@ -38,6 +41,14 @@ describe('AccountService', () => {
   it('says when the username is taken or the account is gone', async () => {
     await expect(setup('taken').service.setUsername(1, 'nico')).rejects.toThrow('The username nico is taken.');
     await expect(setup('missing').service.setUsername(1, 'nico')).rejects.toThrow('This account does not exist.');
+  });
+
+  it('disconnects an account: its tokens and every panel session go', async () => {
+    const { tokens, panelSessions, service } = setup();
+    await service.disconnect('1001');
+    expect(tokens.deleteAccountTokens).toHaveBeenCalledWith('1001');
+    expect(panelSessions.deleteForUser).toHaveBeenCalledWith(1);
+    await expect(service.disconnect('9999')).rejects.toThrow('This account does not exist.');
   });
 
   it('does not store an invalid username', async () => {

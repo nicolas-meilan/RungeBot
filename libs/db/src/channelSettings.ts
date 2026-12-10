@@ -9,7 +9,7 @@ import {
   DEFAULT_CHANNEL_SETTINGS,
   StoredChannelSettings,
 } from '@runge-bot/core/domain/settings';
-import { createOverlayToken } from './channels';
+import { createOverlayToken, ensureChannelStateRow } from './channels';
 import type { Database } from './database';
 import type { ChatChannelSettingsTable } from './tables';
 
@@ -89,6 +89,7 @@ export const createChannelSettingsRepository = (db: Database, { permissions }: {
       .values({ user_id: channelId, token: createOverlayToken() })
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
+    await ensureChannelStateRow(kysely, channelId);
     const stored: Record<string, unknown> = { ...storedByChannelId.get(channelId) };
     for (const key of CHANNEL_SETTING_KEYS) {
       if (!(key in changes)) continue;

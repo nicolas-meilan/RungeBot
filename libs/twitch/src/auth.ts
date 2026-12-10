@@ -20,6 +20,7 @@ export type ValidTokens = { tokens: Tokens; identity: ValidIdentity };
 
 const TOKENS_GENERATION_ENDPOINT = '/oauth2/token';
 const TOKEN_VALIDATION_ENDPOINT = '/oauth2/validate';
+const TOKEN_REVOCATION_ENDPOINT = '/oauth2/revoke';
 
 /** Lets the panel read which channels the account moderates (its panel login is the broadcaster login). */
 export const MODERATED_CHANNELS_SCOPE = 'user:read:moderated_channels';
@@ -131,6 +132,24 @@ export const validateAccessToken = async (accessToken: string): Promise<ValidIde
 };
 
 /**
+ * Asks Twitch to revoke an access token of this app (POST /oauth2/revoke, client ID and token, no
+ * secret). False when Twitch did not accept it (already invalid, or Twitch failed): the caller deletes
+ * the stored tokens anyway. Twitch documents only access tokens for this endpoint.
+ */
+export const revokeAccessToken = async (accessToken: string): Promise<boolean> => {
+  try {
+    await axios.post(`${BASE_AUTH_URL}${TOKEN_REVOCATION_ENDPOINT}`, new URLSearchParams({
+      client_id: getAppConfig().twitch.clientId,
+      token: accessToken,
+    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    return true;
+  } catch {
+    logger.info('Twitch did not revoke the access token (it may be invalid already).');
+    return false;
+  }
+};
+
+/**
  * New tokens for a refresh token. The private app may hand back the same refresh token; the public
  * app's refresh tokens work once (and expire after 30 days), so the new one must be stored.
  */
@@ -215,7 +234,9 @@ const loadValidTokens = async (
     if (isRejectedRefresh(error)) {
       const refreshedElsewhere = await loadTokensRefreshedElsewhere(repos, account, tokens);
       if (refreshedElsewhere) return refreshedElsewhere;
-      logger.error(`Tokens expired for ${account.twitchUsername}. Log in again with yarn channel:add <broadcaster> <bot>.`);
+      // Useless tokens go, so the channels of the account stop counting as ready until it logs in again.
+      await repos.tokens.deleteAccountTokens(account.twitchId, tokens.refresh_token);
+      logger.error(`Tokens expired for ${account.twitchUsername}. Log in again from the panel or with yarn channel:add <broadcaster> <bot>.`);
       onLoginExpired?.(account);
       return undefined;
     }
@@ -241,6 +262,8 @@ export interface AccountTokenStore {
   /** Valid tokens and their identity, refreshed when they expired; undefined without usable tokens. */
   load: (account: TwitchAccount) => Promise<ValidTokens | undefined>;
   get: (account: TwitchAccount) => Promise<Tokens | undefined>;
+  /** Also calls `listener` when Twitch rejects an account's refresh token (its tokens were deleted). Returns the unsubscribe. */
+  onLoginExpired: (listener: (account: TwitchAccount) => void) => () => void;
 }
 
 export interface AccountTokenStoreOptions {
@@ -250,15 +273,24 @@ export interface AccountTokenStoreOptions {
 
 export const createAccountTokenStore = (repos: Repositories, options: AccountTokenStoreOptions = {}): AccountTokenStore => {
   const inFlight = new Map<string, Promise<ValidTokens | undefined>>();
+  const listeners = new Set<(account: TwitchAccount) => void>();
+  const loginExpired = (account: TwitchAccount): void => {
+    options.onLoginExpired?.(account);
+    for (const listener of listeners) listener(account);
+  };
   const load = (account: TwitchAccount): Promise<ValidTokens | undefined> => {
     const running = inFlight.get(account.twitchId);
     if (running) return running;
-    const loading = loadValidTokens(repos, account, options.onLoginExpired).finally(() => inFlight.delete(account.twitchId));
+    const loading = loadValidTokens(repos, account, loginExpired).finally(() => inFlight.delete(account.twitchId));
     inFlight.set(account.twitchId, loading);
     return loading;
   };
   return {
     load,
     get: async (account) => (await load(account))?.tokens,
+    onLoginExpired: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 };

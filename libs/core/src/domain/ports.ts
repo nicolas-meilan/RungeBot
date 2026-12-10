@@ -1,6 +1,6 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
-import type { AccountProfile, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
+import type { AccountProfile, ChannelState, ReadyChannel, SetUsernameResult, Tokens, TwitchIdentity, TwitchUser } from './accounts';
 import type {
   ChatCommand, ChatCommandDefaultValueEntry, ChatCommandDefaultValues, NewChatCommand, RemoveChatCommandResult,
 } from './commands';
@@ -55,6 +55,12 @@ export interface ChannelRepository {
   getOverlayToken: (broadcasterUserId: number) => Promise<string | undefined>;
   /** Replaces the overlay token of a broadcaster's channel and returns the new one. */
   regenerateOverlayToken: (broadcasterUserId: number) => Promise<string>;
+  /** Whether the bot runs a channel; undefined for a channel that does not exist. */
+  getChannelState: (broadcasterUserId: number) => Promise<ChannelState | undefined>;
+  /** Moves the channel's last activity to `at` (never back). */
+  recordChannelActivity: (broadcasterUserId: number, at: number) => Promise<void>;
+  /** Pauses the channel, or with null lets the bot run it again. */
+  setChannelPause: (broadcasterUserId: number, pause: ChannelState['pause']) => Promise<void>;
 }
 
 /** Permission roles and built-in command roles, kept in memory after initializeCommandPermissions. */
@@ -168,8 +174,11 @@ export interface TokenRepository {
   loadAccountTokens: (twitchId: string) => Promise<Tokens | undefined>;
   /** Stores the account the identity belongs to (updating its login if it changed) and replaces its tokens. */
   saveAccountTokens: (identity: TwitchIdentity, tokens: Tokens) => Promise<TwitchUser>;
-  /** Deletes the tokens of an account. Returns whether it had any. */
-  deleteAccountTokens: (twitchId: string) => Promise<boolean>;
+  /**
+   * Deletes the tokens of an account. With `onlyIfRefreshToken`, only while the stored refresh token is
+   * still that one (a login that stored new tokens meanwhile keeps them). Returns whether it deleted any.
+   */
+  deleteAccountTokens: (twitchId: string, onlyIfRefreshToken?: string) => Promise<boolean>;
 }
 
 /** The panel sessions, by the hash of their ID. Times are ms since the epoch. */
@@ -183,6 +192,8 @@ export interface PanelSessionRepository {
   delete: (idHash: string) => Promise<void>;
   /** Deletes the sessions that expired by `now`; returns how many. */
   deleteExpired: (now: number) => Promise<number>;
+  /** Deletes every session of an account (it disconnected); returns how many. */
+  deleteForUser: (userId: number) => Promise<number>;
 }
 
 /** The overlay of a broadcaster's channel: its canvas, triggers with their elements, and files. */

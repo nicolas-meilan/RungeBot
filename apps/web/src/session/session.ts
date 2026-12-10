@@ -42,6 +42,21 @@ export const useSetUsername = () => {
   });
 };
 
+/**
+ * Disconnects the account from the bot (its Twitch login is revoked and its channels stop) and ends
+ * every panel session of it, this one included.
+ */
+export const useDisconnectAccount = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest('/api/session/disconnect', undefined, { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
+      queryClient.setQueryData(SESSION_KEY, null);
+    },
+  });
+};
+
 export const useLogout = () => {
   const queryClient = useQueryClient();
   return useMutation({

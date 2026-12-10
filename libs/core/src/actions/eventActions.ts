@@ -73,7 +73,12 @@ const executeTwitchEvent = async (params: {
   const event = asEventData(params.event.data);
   const username = sanitizeEventString(params.event.username);
   const message = sanitizeEventString(params.event.message);
-  if (source === 'stream.online') channel.stream.isOnline = true;
+  if (source === 'stream.online') {
+    channel.stream.isOnline = true;
+    // A stream keeps the channel active, so the bot does not pause it for inactivity.
+    await channel.services.channels.recordActivity(channel.id)
+      .catch((error: unknown) => logger.error(`Could not record the activity of ${channel.name}:`, error));
+  }
   if (source === 'stream.offline') channel.stream.isOnline = false;
 
   const isPowerUp = source === 'channel.channel_points_custom_reward_redemption.add';

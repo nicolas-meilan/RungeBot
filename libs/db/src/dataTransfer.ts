@@ -8,7 +8,7 @@ import type {
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH, type OverlayMediaType } from '@runge-bot/core/domain/overlay';
 import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/domain/ports';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
-import { createOverlayToken } from './channels';
+import { createOverlayToken, ensureChannelStateRow } from './channels';
 import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
@@ -417,6 +417,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         .values({ user_id: userId, token: createOverlayToken() })
         .onConflict((conflict) => conflict.column('user_id').doNothing())
         .execute();
+      await ensureChannelStateRow(trx, userId);
       if (force && !replaceCommands) await deleteUserData(trx, userId);
       if (data.settings && Object.keys(data.settings).length > 0) {
         // Each setting is written only where the channel still uses the default.

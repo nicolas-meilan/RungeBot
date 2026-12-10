@@ -27,6 +27,7 @@ import { OverlayAssetController } from './overlayAssetController';
 import { OverlayPanelController } from './channels/overlayController';
 import { OverlayAppPages } from './overlayAppPages';
 import { OverlayEventsGateway } from './overlayEventsGateway';
+import { ChannelActivity } from './channelActivity';
 import { PanelAccess } from './panelAccess';
 import { PanelEventsGateway } from './panelEventsGateway';
 import { PanelGuard } from './panelGuard';
@@ -61,6 +62,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     PanelPages,
     OverlayAppPages,
     PanelGuard,
+    ChannelActivity,
     AccountLoginGuard,
     ChannelChanges,
     { provide: APP_INTERCEPTOR, useClass: ChannelChangesInterceptor },

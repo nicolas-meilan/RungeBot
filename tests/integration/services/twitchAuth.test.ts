@@ -463,7 +463,23 @@ describe('getAccountTokens', () => {
     validTokens({});
     tokenEndpoint({ error: 'invalid_grant', status: 400 });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
-    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
+    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again from the panel or with yarn channel:add <broadcaster> <bot>.');
+  });
+
+  it('deletes the rejected tokens and tells every listener, so the account stops counting as ready', async () => {
+    const listener = vi.fn();
+    validTokens({});
+    tokenEndpoint({ error: 'invalid_grant', status: 400 });
+    const store = auth.createAccountTokenStore(getBootedRepos());
+    const unsubscribe = store.onLoginExpired(listener);
+    await expect(store.load(BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+    expect(listener).toHaveBeenCalledWith(BROADCASTER_ACCOUNT);
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toBeUndefined();
+
+    unsubscribe();
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'user-a', refresh_token: 'user-a-r' });
+    await expect(store.load(BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
+    expect(listener).toHaveBeenCalledOnce();
   });
 
   it('tells onLoginExpired when the refresh token expired, but not for other errors', async () => {
@@ -474,16 +490,19 @@ describe('getAccountTokens', () => {
     await expect(store.load(BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
     expect(onLoginExpired).toHaveBeenCalledWith(BROADCASTER_ACCOUNT);
     onLoginExpired.mockClear();
+    // The rejected tokens were deleted: store them again to see a Twitch failure keep them.
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '1001', login: 'streamer' }, { access_token: 'user-a', refresh_token: 'user-a-r' });
     tokenEndpoint({ error: 'Internal Server Error', status: 500 });
     await expect(store.load(BROADCASTER_ACCOUNT)).rejects.toThrow();
     expect(onLoginExpired).not.toHaveBeenCalled();
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toMatchObject({ refresh_token: 'user-a-r' });
   });
 
   it('returns nothing when Twitch rejects the refresh token the way it does (400, Invalid refresh token)', async () => {
     validTokens({});
     tokenEndpoint({ error: 'Bad Request', status: 400, message: 'Invalid refresh token' });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
-    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again with yarn channel:add <broadcaster> <bot>.');
+    expect(logger.error).toHaveBeenCalledWith('Tokens expired for streamer. Log in again from the panel or with yarn channel:add <broadcaster> <bot>.');
     tokenEndpoint({ error: 'Unauthorized', status: 401 });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).resolves.toBeUndefined();
   });
@@ -527,5 +546,20 @@ describe('getAccountTokens', () => {
     validTokens({});
     tokenEndpoint({ error: 'server_error', status: 500 });
     await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).rejects.toThrow();
+  });
+});
+
+describe('revokeAccessToken', () => {
+  it('posts the client ID and the token as a form, and says whether Twitch revoked it', async () => {
+    const bodies: string[] = [];
+    network.use(http.post('https://id.twitch.tv/oauth2/revoke', async ({ request }) => {
+      bodies.push(`${request.headers.get('content-type')} ${await request.text()}`);
+      return new HttpResponse(null, { status: 200 });
+    }));
+    await expect(auth.revokeAccessToken('user-a')).resolves.toBe(true);
+    expect(bodies).toEqual(['application/x-www-form-urlencoded client_id=test-client-id&token=user-a']);
+
+    network.use(http.post('https://id.twitch.tv/oauth2/revoke', () => HttpResponse.json({ status: 400, message: 'Invalid token' }, { status: 400 })));
+    await expect(auth.revokeAccessToken('old')).resolves.toBe(false);
   });
 });

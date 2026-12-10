@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestChannel } from '../../helpers/app';
+import type { ChannelState } from '@runge-bot/core/domain/accounts';
 import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
@@ -10,6 +11,7 @@ const fakes = vi.hoisted(() => ({
   runtimes: [] as { channel: { name: string }; chat: unknown }[],
   contexts: [] as unknown[],
   failRuntime: undefined as string | undefined,
+  live: new Set<string>(),
   onConnect: async () => undefined as void,
 }));
 
@@ -62,6 +64,10 @@ vi.mock('../../../apps/server/src/runtime/channelRuntime', () => ({
 }));
 vi.mock('@runge-bot/twitch/streamStatus', () => ({
   initializeStreamStatus: vi.fn(async (channel: { name: string }) => { fakes.calls.push(`stream ${channel.name}`); }),
+  fetchStreamOnline: vi.fn(async (channel: { name: string }) => {
+    fakes.calls.push(`live? ${channel.name}`);
+    return fakes.live.has(channel.name);
+  }),
 }));
 vi.mock('../../../apps/server/src/services/channelContext', () => ({
   IDLE_CHANNEL_TIMERS: { reload: async () => undefined },
@@ -72,7 +78,22 @@ vi.mock('../../../apps/server/src/services/channelContext', () => ({
 import { BotSupervisor } from '../../../apps/server/src/runtime/botSupervisor';
 import { loadReadyChannelContexts } from '../../../apps/server/src/services/channelContext';
 
-const repos = {} as Repositories;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The channel_state rows, by channel ID; a channel without one is active now. */
+const states = new Map<number, ChannelState>();
+const stateOf = (channelId: number): ChannelState => states.get(channelId) ?? { lastActiveAt: Date.now(), pause: null };
+const repos = {
+  channels: {
+    getChannelState: async (channelId: number) => stateOf(channelId),
+    recordChannelActivity: async (channelId: number, at: number) => {
+      const state = stateOf(channelId);
+      states.set(channelId, { ...state, lastActiveAt: Math.max(state.lastActiveAt, at) });
+    },
+    setChannelPause: async (channelId: number, pause: ChannelState['pause']) => {
+      states.set(channelId, { ...stateOf(channelId), pause });
+    },
+  },
+} as unknown as Repositories;
 let nextId = 1;
 const channelWithBot = (name: string, botId: string, botUsername: string): ChannelContext => createTestChannel({
   id: nextId++,
@@ -88,6 +109,8 @@ beforeEach(() => {
   fakes.runtimes.splice(0);
   fakes.contexts = [];
   fakes.failRuntime = undefined;
+  fakes.live.clear();
+  states.clear();
   fakes.onConnect = async () => undefined;
   vi.mocked(logger.error).mockClear();
 });
@@ -103,7 +126,7 @@ describe('BotSupervisor', () => {
   it('loads the channels with the overlays, the token store, and the change listener it is given', async () => {
     fakes.contexts = [channelWithBot('uno', '10', 'botty')];
     const overlays = { forChannel: () => ({ commandExecuted: async () => undefined }) };
-    const tokens = { load: vi.fn(), get: vi.fn() };
+    const tokens = { load: vi.fn(), get: vi.fn(), onLoginExpired: vi.fn() };
     const onChannelChange = vi.fn();
     await BotSupervisor.load(repos, { overlays, tokens, onChannelChange });
     expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays, tokens, onChannelChange);
@@ -258,12 +281,122 @@ describe('BotSupervisor control of running channels', () => {
     fakes.contexts = [uno];
     const onStatusChange = vi.fn();
     const supervisor = await BotSupervisor.load(repos, { onStatusChange });
-    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: false, online: false });
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: false, online: false, paused: null });
     await supervisor.start();
-    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: true, online: true });
-    expect(onStatusChange).toHaveBeenCalledWith(uno.id, { running: true, online: true });
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: true, online: true, paused: null });
+    expect(onStatusChange).toHaveBeenCalledWith(uno.id, { running: true, online: true, paused: null });
 
     await supervisor.startChannel(uno.id);
     expect(onStatusChange.mock.calls.map(([, status]) => status.running)).toEqual([true, false, true]);
+  });
+});
+
+describe('BotSupervisor pauses', () => {
+  const load = async (...channels: ChannelContext[]) => {
+    fakes.contexts = channels;
+    const onStatusChange = vi.fn();
+    const supervisor = await BotSupervisor.load(repos, { onStatusChange });
+    return { supervisor, onStatusChange };
+  };
+
+  it('loads a paused channel without running it', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    states.set(uno.id, { lastActiveAt: 0, pause: { reason: 'manual', at: 1 } });
+    const { supervisor } = await load(uno, channelWithBot('dos', '10', 'botty'));
+    await supervisor.start();
+    expect(fakes.calls).toEqual(['stream dos', 'connect botty', 'start dos']);
+    expect(supervisor.getChannelStatus(uno.id)).toEqual({ running: false, online: false, paused: 'manual' });
+    await supervisor.stop();
+  });
+
+  it('pauses a running channel until it is resumed, also across a new login', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const { supervisor, onStatusChange } = await load(uno);
+    await supervisor.start();
+    fakes.calls.splice(0);
+
+    await supervisor.pauseChannel(uno.id);
+    expect(fakes.calls).toEqual(['stop uno', 'part uno', 'disconnect botty']);
+    expect(states.get(uno.id)?.pause).toEqual({ reason: 'manual', at: expect.any(Number) });
+    expect(onStatusChange).toHaveBeenLastCalledWith(uno.id, { running: false, online: false, paused: 'manual' });
+
+    fakes.calls.splice(0);
+    await supervisor.startChannel(uno.id);
+    expect(fakes.calls).toEqual([]);
+
+    await supervisor.resumeChannel(uno.id);
+    expect(fakes.calls).toEqual(['stream uno', 'connect botty', 'start uno']);
+    expect(states.get(uno.id)?.pause).toBeNull();
+    expect(supervisor.getChannelStatus(uno.id)).toMatchObject({ running: true, paused: null });
+    await supervisor.stop();
+  });
+
+  it('pauses the channels without activity for the configured days, never one that is live', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const dos = channelWithBot('dos', '10', 'botty');
+    const tres = channelWithBot('tres', '10', 'botty');
+    const { supervisor } = await load(uno, dos, tres);
+    await supervisor.start();
+    const now = Date.now();
+    states.set(uno.id, { lastActiveAt: now - 31 * DAY_MS, pause: null });
+    states.set(dos.id, { lastActiveAt: now - 31 * DAY_MS, pause: null });
+    states.set(tres.id, { lastActiveAt: now - 29 * DAY_MS, pause: null });
+    dos.stream.isOnline = true;
+    fakes.calls.splice(0);
+
+    await supervisor.checkInactivity(now);
+    expect(fakes.calls).toEqual(['stop uno', 'part uno']);
+    expect(supervisor.getChannelStatus(uno.id)).toMatchObject({ running: false, paused: 'inactive' });
+    expect(supervisor.getChannelStatus(dos.id)).toMatchObject({ running: true, paused: null });
+    expect(supervisor.getChannelStatus(tres.id)).toMatchObject({ running: true, paused: null });
+    await supervisor.stop();
+  });
+
+  it('runs again a channel paused for inactivity when it goes live, but not a manual pause', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const dos = channelWithBot('dos', '20', 'otherbot');
+    states.set(uno.id, { lastActiveAt: 0, pause: { reason: 'inactive', at: 1 } });
+    states.set(dos.id, { lastActiveAt: 0, pause: { reason: 'manual', at: 1 } });
+    const { supervisor } = await load(uno, dos);
+    await supervisor.start();
+    fakes.live.add('dos');
+
+    await supervisor.wakeOnStream();
+    expect(fakes.calls).toEqual(['live? uno']);
+
+    fakes.live.add('uno');
+    fakes.calls.splice(0);
+    await supervisor.wakeOnStream();
+    expect(fakes.calls).toEqual(['live? uno', 'stream uno', 'connect botty', 'start uno']);
+    expect(states.get(uno.id)).toEqual({ lastActiveAt: expect.any(Number), pause: null });
+    expect(states.get(uno.id)!.lastActiveAt).toBeGreaterThan(0);
+    expect(supervisor.getChannelStatus(dos.id)).toMatchObject({ running: false, paused: 'manual' });
+    await supervisor.stop();
+  });
+
+  it('ends an inactivity pause when the channel logs in again', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    states.set(uno.id, { lastActiveAt: 0, pause: { reason: 'inactive', at: 1 } });
+    const { supervisor } = await load(uno);
+    await supervisor.start();
+    await supervisor.startChannel(uno.id);
+    expect(fakes.calls).toEqual(['stream uno', 'connect botty', 'start uno']);
+    expect(states.get(uno.id)?.pause).toBeNull();
+    await supervisor.stop();
+  });
+
+  it('stops every channel of an account that has to log in again', async () => {
+    const uno = channelWithBot('uno', '10', 'botty');
+    const dos = channelWithBot('dos', '10', 'botty');
+    const tres = channelWithBot('tres', '20', 'otherbot');
+    const { supervisor } = await load(uno, dos, tres);
+    await supervisor.start();
+    fakes.calls.splice(0);
+
+    await supervisor.stopAccountChannels('10');
+    expect(fakes.calls).toEqual(['stop uno', 'part uno', 'stop dos', 'part dos', 'disconnect botty']);
+    await supervisor.stopAccountChannels('tres-id');
+    expect(supervisor.channelNames).toEqual([]);
+    await supervisor.stop();
   });
 });

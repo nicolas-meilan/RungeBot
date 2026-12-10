@@ -34,7 +34,7 @@ describe('onboarding', () => {
 
   it('only asks for the bot\'s Twitch login once the panel login connected the channel: another account or the own one', async () => {
     mockSession(withChannels(NEW_CHANNEL));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/setup');
     expect(await screen.findByRole('heading', { name: 'Choose the bot' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Connect with Twitch' })).toBeNull();
@@ -74,7 +74,7 @@ describe('onboarding', () => {
 
   it('asks the broadcaster to finish the setup of a channel whose bot cannot run it', async () => {
     mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty' }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001?loginError=The+login+of+botty+did+not+grant%3A+chat%3Aread.');
     const card = await screen.findByRole('region', { name: 'Finish setup' });
     expect(within(card).getByRole('alert').textContent).toBe('The login of botty did not grant: chat:read.');
@@ -86,7 +86,7 @@ describe('onboarding', () => {
 
   it('asks the broadcaster to connect the channel before the bot when its tokens are missing', async () => {
     mockSession(withChannels({ ...NEW_CHANNEL, bot: 'botty', broadcasterConnected: false }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001');
     const card = await screen.findByRole('region', { name: 'Finish setup' });
     expect(within(card).getByText(/Your channel is not connected: log in to Twitch as streamer/)).toBeTruthy();
@@ -97,7 +97,7 @@ describe('onboarding', () => {
 
   it('does not ask moderators to finish the setup', async () => {
     mockSession(withChannels(NEW_CHANNEL, { ...MOD_CHANNEL, ready: false }));
-    mockStatus({ running: false, online: false });
+    mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000007');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Finish setup' })).toBeNull();

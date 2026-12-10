@@ -28,11 +28,20 @@ export const createTokenRepository = (db: Database, { users }: { users: UserRepo
     return user;
   };
 
-  const deleteAccountTokens = async (twitchId: string): Promise<boolean> => {
+  const deleteAccountTokens = async (twitchId: string, onlyIfRefreshToken?: string): Promise<boolean> => {
     const user = await users.getUserByTwitchId(twitchId);
     if (!user) return false;
-    const { numDeletedRows } = await kysely.deleteFrom('oauth_tokens').where('user_id', '=', user.id).executeTakeFirst();
-    return numDeletedRows > 0;
+    if (onlyIfRefreshToken === undefined) {
+      const { numDeletedRows } = await kysely.deleteFrom('oauth_tokens').where('user_id', '=', user.id).executeTakeFirst();
+      return numDeletedRows > 0;
+    }
+    // Read and delete in one transaction, so tokens a login stores in between are never deleted.
+    return db.transaction(async (trx) => {
+      const row = await trx.selectFrom('oauth_tokens').select('refresh_token').where('user_id', '=', user.id).executeTakeFirst();
+      if (!row || decrypt(row.refresh_token) !== onlyIfRefreshToken) return false;
+      await trx.deleteFrom('oauth_tokens').where('user_id', '=', user.id).execute();
+      return true;
+    });
   };
 
   return {

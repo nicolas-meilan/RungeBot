@@ -20,6 +20,7 @@ import { EmptyState, PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, errorMessage, Success } from '../ui/messages';
 import { Skeleton } from '../ui/Skeleton';
 import { TwitchLoginLink } from '../ui/TwitchButton';
+import { BotStatusPill } from './BotStatusPill';
 import { useCurrentChannel } from './currentChannel';
 import { GuideLink } from '../docs/GuideLink';
 
@@ -57,7 +58,7 @@ const StatusCard = ({ channelId }: { channelId: string }) => {
       {status.data && (
         <div className="grid gap-3 xl:grid-cols-2">
           <StatusTile icon={<Bot />} label={t('home.status.bot')} on={status.data.running}>
-            <StatusPill on={status.data.running}>{status.data.running ? t('home.status.botRunning') : t('home.status.botStopped')}</StatusPill>
+            <BotStatusPill status={status.data} />
           </StatusTile>
           <StatusTile icon={<Radio />} label={t('home.status.stream')} on={status.data.online}>
             <StatusPill on={status.data.online}>{status.data.online ? t('home.status.live') : t('home.status.offline')}</StatusPill>

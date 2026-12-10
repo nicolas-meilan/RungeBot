@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
 import type { PanelEvent } from '@runge-bot/contracts/events';
+import type { ChannelStatus } from '@runge-bot/contracts/channels';
 import type { Session } from '@runge-bot/contracts/session';
 import { createQueryClient } from '../../apps/web/src/api/queryClient';
 import { App } from '../../apps/web/src/app';
@@ -29,7 +30,7 @@ export const mockPanelEvents = () => {
 };
 
 /** GET /api/channels/:id/status of every channel. */
-export const mockStatus = (status = { running: true, online: false }) => network.use(
+export const mockStatus = (status: ChannelStatus = { running: true, online: false, paused: null }) => network.use(
   http.get('/api/channels/:channelId/status', () => HttpResponse.json(status)),
 );
 

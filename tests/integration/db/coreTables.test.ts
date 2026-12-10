@@ -12,6 +12,7 @@ describe('schema', () => {
     )).map(({ name }) => name);
     expect(tables).toEqual([
       'bot',
+      'channel_state',
       'chat_builtin_command_permission',
       'chat_channel_settings',
       'chat_command_alias',

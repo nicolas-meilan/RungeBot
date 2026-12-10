@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { Kysely } from 'kysely';
-import type { ReadyChannel, TwitchUser } from '@runge-bot/core/domain/accounts';
+import type { ChannelState, ReadyChannel, TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { ChannelRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 import type { Tables } from './tables';
@@ -20,10 +20,25 @@ const toTwitchUser = (row: UserRow): TwitchUser => ({
   twitchUsername: row.twitch_username,
 });
 
+type StateRow = { last_active_at: number; paused_at: number | null; pause_reason: 'manual' | 'inactive' | null };
+
+const toChannelState = (row: StateRow): ChannelState => ({
+  lastActiveAt: row.last_active_at,
+  pause: row.paused_at !== null && row.pause_reason ? { reason: row.pause_reason, at: row.paused_at } : null,
+});
+
 const OVERLAY_TOKEN_BYTES = 32;
 
 /** Random secret that identifies a channel's overlay connection. It cannot be guessed from the channel. */
 export const createOverlayToken = (): string => crypto.randomBytes(OVERLAY_TOKEN_BYTES).toString('base64url');
+
+/** Creates the state row of a new channel (active from now); keeps an existing one. */
+export const ensureChannelStateRow = async (kysely: Kysely<Tables>, broadcasterUserId: number): Promise<void> => {
+  await kysely.insertInto('channel_state')
+    .values({ user_id: broadcasterUserId, last_active_at: Date.now() })
+    .onConflict((conflict) => conflict.column('user_id').doNothing())
+    .execute();
+};
 
 /** Whether a value has the shape of an overlay token, before looking it up. */
 export const isOverlayToken = (value: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(value);
@@ -41,6 +56,7 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
       .values({ user_id: broadcasterUserId, token: createOverlayToken() })
       .onConflict((conflict) => conflict.column('user_id').doNothing())
       .execute();
+    await ensureChannelStateRow(kysely, broadcasterUserId);
   };
 
   /** Marks a user as a bot account and returns the bot ID. */
@@ -85,7 +101,9 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
   const getReadyChannels = async (): Promise<ReadyChannel[]> => {
     const rows = await channelsWithBots(kysely)
       .innerJoin('user as broadcaster', 'broadcaster.id', 'settings.user_id')
+      .innerJoin('channel_state as state', 'state.user_id', 'settings.user_id')
       .select([
+        'state.last_active_at', 'state.paused_at', 'state.pause_reason',
         'broadcaster.id as b_id', 'broadcaster.twitch_id as b_twitch_id',
         'broadcaster.public_id as b_public_id',
         'broadcaster.username as b_username', 'broadcaster.twitch_username as b_twitch_username',
@@ -104,7 +122,32 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     return rows.map((row) => ({
       broadcaster: toTwitchUser({ id: row.b_id, public_id: row.b_public_id, twitch_id: row.b_twitch_id, username: row.b_username, twitch_username: row.b_twitch_username }),
       bot: toTwitchUser({ id: row.bot_id, public_id: row.bot_public_id, twitch_id: row.bot_twitch_id, username: row.bot_username, twitch_username: row.bot_twitch_username }),
+      state: toChannelState(row),
     }));
+  };
+
+  const getChannelState = async (broadcasterUserId: number): Promise<ChannelState | undefined> => {
+    const row = await kysely.selectFrom('channel_state')
+      .select(['last_active_at', 'paused_at', 'pause_reason'])
+      .where('user_id', '=', broadcasterUserId)
+      .executeTakeFirst();
+    return row && toChannelState(row);
+  };
+
+  const recordChannelActivity = async (broadcasterUserId: number, at: number): Promise<void> => {
+    await kysely.updateTable('channel_state')
+      .set({ last_active_at: at })
+      .where('user_id', '=', broadcasterUserId)
+      .where('last_active_at', '<', at)
+      .execute();
+  };
+
+  const setChannelPause = async (broadcasterUserId: number, pause: ChannelState['pause']): Promise<void> => {
+    const { numUpdatedRows } = await kysely.updateTable('channel_state')
+      .set({ paused_at: pause?.at ?? null, pause_reason: pause?.reason ?? null })
+      .where('user_id', '=', broadcasterUserId)
+      .executeTakeFirst();
+    if (!numUpdatedRows) throw new Error('The broadcaster has no channel.');
   };
 
   const getAccountRoles = async (userId: number): Promise<{ broadcaster: boolean; bot: boolean }> => {
@@ -150,5 +193,8 @@ export const createChannelRepository = (db: Database, { users }: { users: UserRe
     getChannelIdByOverlayToken,
     getOverlayToken,
     regenerateOverlayToken,
+    getChannelState,
+    recordChannelActivity,
+    setChannelPause,
   };
 };

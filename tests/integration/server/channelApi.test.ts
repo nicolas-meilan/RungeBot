@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import type { BotEventsServer } from '../../../apps/server/src/services/botEvents';
-import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';
+import { bootApp, execute, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import {
   createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, TestRequest,
@@ -45,7 +45,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   supervisor.say.mockResolvedValue(true);
   supervisor.reloadTimers.mockResolvedValue(true);
-  supervisor.getChannelStatus.mockImplementation(() => ({ running: true, online: false }));
+  supervisor.getChannelStatus.mockImplementation(() => ({ running: true, online: false, paused: null }));
   mockTwitchAccounts(network, ACCOUNTS);
 });
 
@@ -74,6 +74,8 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/lists'],
   ['PUT', '/lists/cola', {}],
   ['GET', '/status'],
+  ['POST', '/status/pause', undefined, true],
+  ['POST', '/status/resume', undefined, true],
   ['POST', '/messages', { text: 'Hola chat' }],
   ['GET', '/variables', undefined, true],
   ['PUT', '/variables/API_KEY', { value: 'secreto' }, true],
@@ -508,7 +510,7 @@ describe('channel API', () => {
   });
 
   it('shows the status of the bot and sends messages as the bot', async () => {
-    await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ status: 200, body: { running: true, online: false } });
+    await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ status: 200, body: { running: true, online: false, paused: null } });
     await expect(as('streamer', channel('/messages'), { method: 'POST', body: { text: ' Hola chat ' } })).resolves.toMatchObject({ status: 204 });
     expect(supervisor.say).toHaveBeenCalledWith(OWNER_USER_ID, 'Hola chat');
     supervisor.say.mockResolvedValue(false);
@@ -518,15 +520,58 @@ describe('channel API', () => {
   });
 });
 
+describe('bot pause', () => {
+  beforeEach(() => start());
+
+  it('lets the broadcaster pause and resume the bot, showing the stored pause', async () => {
+    supervisor.pauseChannel.mockImplementation(async (channelId) => { await getBootedServices().channels.pause(channelId, 'manual'); });
+    supervisor.resumeChannel.mockImplementation(async (channelId) => { await getBootedServices().channels.resume(channelId); });
+    await expect(as('streamer', channel('/status/pause'), { method: 'POST' })).resolves.toMatchObject({ status: 201, body: { paused: 'manual' } });
+    expect(supervisor.pauseChannel).toHaveBeenCalledWith(OWNER_USER_ID, 'manual');
+    await getBootedRepos().channelSettings.saveChannelSettings(OWNER_USER_ID, { allowModPanel: true });
+    await expect(as('mod', channel('/status'))).resolves.toMatchObject({ body: { paused: 'manual' } });
+    await expect(as('mod', channel('/status/resume'), { method: 'POST' })).resolves.toMatchObject({ status: 403 });
+    await expect(as('streamer', channel('/status/resume'), { method: 'POST' })).resolves.toMatchObject({ status: 201, body: { paused: null } });
+    expect(supervisor.resumeChannel).toHaveBeenCalledWith(OWNER_USER_ID);
+  });
+
+  it('counts panel use as activity, waking a channel paused for inactivity but not a manual pause', async () => {
+    const { channels } = getBootedServices();
+    await channels.pause(OWNER_USER_ID, 'inactive', 1000);
+    await execute('UPDATE channel_state SET last_active_at = 0');
+    await as('streamer', channel('/commands'));
+    await vi.waitFor(() => expect(supervisor.resumeChannel).toHaveBeenCalledWith(OWNER_USER_ID));
+
+    const [{ last_active_at: before }] = await query<{ last_active_at: number }>('SELECT last_active_at FROM channel_state WHERE user_id = ?', [OWNER_USER_ID]);
+    await as('streamer', channel('/commands'));
+    // Stored at most once an hour per channel.
+    await expect(query('SELECT last_active_at FROM channel_state WHERE user_id = ?', [OWNER_USER_ID])).resolves.toEqual([{ last_active_at: before }]);
+
+    await as('other', `/api/channels/${otherPublicId}/commands`);
+    await vi.waitFor(async () => {
+      const [{ last_active_at: at }] = await query<{ last_active_at: number }>('SELECT last_active_at FROM channel_state WHERE user_id != ?', [OWNER_USER_ID]);
+      expect(at).toBeGreaterThan(Date.now() - 60_000);
+    });
+    expect(supervisor.resumeChannel).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('channel API without the bot (mode api)', () => {
   beforeEach(() => start('api'));
+
+  it('stores a pause for the next start, and a panel request ends an inactivity pause', async () => {
+    await expect(as('streamer', channel('/status/pause'), { method: 'POST' })).resolves.toMatchObject({ status: 201, body: { running: false, paused: 'manual' } });
+    await expect(getBootedServices().channels.getState(OWNER_USER_ID)).resolves.toMatchObject({ pause: { reason: 'manual' } });
+    await expect(as('streamer', channel('/status/resume'), { method: 'POST' })).resolves.toMatchObject({ body: { paused: null } });
+    expect(supervisor.pauseChannel).not.toHaveBeenCalled();
+  });
 
   it('stores timers for the next start, and cannot send messages', async () => {
     await expect(as('streamer', channel('/timers/redes'), { method: 'PUT', body: { intervalMinutes: 15, action: 'Seguime' } }))
       .resolves.toMatchObject({ status: 200 });
     expect(logger.warn).toHaveBeenCalledWith('The bot does not run in this process: the timers change after it restarts.');
     expect(await query('SELECT name FROM chat_timer')).toEqual([{ name: 'redes' }]);
-    await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ body: { running: false, online: false } });
+    await expect(as('streamer', channel('/status'))).resolves.toMatchObject({ body: { running: false, online: false, paused: null } });
     await expect(as('streamer', channel('/messages'), { method: 'POST', body: { text: 'Hola' } })).resolves.toMatchObject({ status: 503 });
     expect(supervisor.say).not.toHaveBeenCalled();
   });
@@ -558,8 +603,8 @@ describe('panel events WebSocket', () => {
     await expect(message).resolves.toEqual({ type: 'channel.changed', channelId: ownerPublicId, resource: 'timers' });
 
     message = nextMessage(panel);
-    supervisor.options.onStatusChange!(OWNER_USER_ID, { running: true, online: true });
-    await expect(message).resolves.toEqual({ type: 'channel.status', channelId: ownerPublicId, status: { running: true, online: true } });
+    supervisor.options.onStatusChange!(OWNER_USER_ID, { running: true, online: true, paused: null });
+    await expect(message).resolves.toEqual({ type: 'channel.status', channelId: ownerPublicId, status: { running: true, online: true, paused: null } });
 
     message = nextMessage(panel);
     supervisor.options.onChannelChange!(OWNER_USER_ID, 'commands');

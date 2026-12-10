@@ -44,6 +44,9 @@ describe('parseAppConfig', () => {
         timeoutMs: 1000,
         logTokenUsage: false,
       },
+      channels: {
+        inactivityDays: 30,
+      },
     });
   });
 
@@ -58,6 +61,14 @@ describe('parseAppConfig', () => {
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
     expect(config.overlay).toEqual({ botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
+    expect(config.channels).toEqual({ inactivityDays: 30 });
+  });
+
+  it('reads the channel inactivity days, where 0 turns the pause off', () => {
+    expect(parseAppConfig({ ...REQUIRED_ENV, CHANNEL_INACTIVITY_DAYS: ' 45 ' }).channels.inactivityDays).toBe(45);
+    expect(parseAppConfig({ ...REQUIRED_ENV, CHANNEL_INACTIVITY_DAYS: '0' }).channels.inactivityDays).toBe(0);
+    expect(parseError({ ...REQUIRED_ENV, CHANNEL_INACTIVITY_DAYS: '-1' }).message).toContain('CHANNEL_INACTIVITY_DAYS');
+    expect(parseError({ ...REQUIRED_ENV, CHANNEL_INACTIVITY_DAYS: '1.5' }).message).toContain('CHANNEL_INACTIVITY_DAYS');
   });
 
   it('converts ports, numbers, and booleans', () => {

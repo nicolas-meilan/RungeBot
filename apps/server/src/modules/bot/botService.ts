@@ -18,6 +18,7 @@ import type { BotControl } from './botControl';
 @Injectable()
 export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
   private supervisor: BotSupervisor | undefined;
+  private stopListening: (() => void) | undefined;
 
   constructor(
     @Inject(REPOSITORIES) private readonly repos: Repositories,
@@ -42,6 +43,10 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       onChannelFailed: (channel) => this.notices({ kind: 'channel-failed', channel: channel.name }),
     });
     this.supervisor = supervisor;
+    // Twitch rejected an account's tokens (they were deleted): its channels stop until it logs in again.
+    this.stopListening = this.tokens.onLoginExpired((account) => {
+      supervisor.stopAccountChannels(account.twitchId).catch((error: unknown) => logger.error('Could not stop the channels of an expired login:', error));
+    });
     supervisor.start().catch((error: unknown) => {
       logger.error('Bot startup failed:', error);
       process.exitCode = 1;
@@ -61,12 +66,26 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
   }
 
   getChannelStatus(channelId: number): ChannelStatus {
-    return this.supervisor?.getChannelStatus(channelId) ?? { running: false, online: false };
+    return this.supervisor?.getChannelStatus(channelId) ?? { running: false, online: false, paused: null };
+  }
+
+  async pauseChannel(channelId: number): Promise<void> {
+    await this.supervisor?.pauseChannel(channelId, 'manual');
+  }
+
+  async resumeChannel(channelId: number): Promise<void> {
+    await this.supervisor?.resumeChannel(channelId);
+  }
+
+  async stopAccountChannels(twitchId: string): Promise<void> {
+    await this.supervisor?.stopAccountChannels(twitchId);
   }
 
   async beforeApplicationShutdown(): Promise<void> {
     const supervisor = this.supervisor;
     this.supervisor = undefined;
+    this.stopListening?.();
+    this.stopListening = undefined;
     await supervisor?.stop();
   }
 }

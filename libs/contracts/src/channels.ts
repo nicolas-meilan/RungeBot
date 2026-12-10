@@ -183,6 +183,11 @@ export const channelStatusSchema = z.object({
   /** Whether the bot runs the channel (false while it is not ready, or in `api` mode). */
   running: z.boolean(),
   online: z.boolean(),
+  /**
+   * Why the bot does not run the channel: 'manual' (the broadcaster paused it) or 'inactive' (no stream
+   * or panel use for a while; it runs again when the stream starts or the panel is used). Null otherwise.
+   */
+  paused: z.enum(['manual', 'inactive']).nullable(),
 });
 export type ChannelStatus = z.infer<typeof channelStatusSchema>;
 

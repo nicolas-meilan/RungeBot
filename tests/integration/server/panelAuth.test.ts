@@ -1,3 +1,4 @@
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
@@ -190,6 +191,26 @@ describe('panel login', () => {
     expect(String(logout.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=; .*Max-Age=0/);
     expect(logger.info).toHaveBeenCalledWith('streamer logged out of the panel.');
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 401 });
+  });
+
+  it('disconnects the account: revokes its token, deletes its tokens and sessions, and stops its channels', async () => {
+    const revoked: string[] = [];
+    network.use(http.post('https://id.twitch.tv/oauth2/revoke', async ({ request: revoke }) => {
+      revoked.push(await revoke.text());
+      return new HttpResponse(null, { status: 200 });
+    }));
+    const cookie = await panelLogin(url, 'streamer');
+    const otherBrowser = await panelLogin(url, 'streamer');
+    const { access_token: accessToken } = (await getBootedRepos().tokens.loadAccountTokens(STREAMER.user_id))!;
+
+    const disconnect = await request(url, '/api/session/disconnect', { method: 'POST', cookie });
+    expect(disconnect.status).toBe(204);
+    expect(String(disconnect.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=; .*Max-Age=0/);
+    expect(revoked).toEqual([`client_id=test-client-id&token=${accessToken}`]);
+    await expect(getBootedRepos().tokens.loadAccountTokens(STREAMER.user_id)).resolves.toBeUndefined();
+    expect(supervisor.stopAccountChannels).toHaveBeenCalledWith(STREAMER.user_id);
+    await expect(request(url, '/api/session', { cookie: otherBrowser })).resolves.toMatchObject({ status: 401 });
+    expect(logger.info).toHaveBeenCalledWith('streamer disconnected their account from the bot.');
   });
 
   it('refuses writes from pages of other sites', async () => {
