@@ -1,10 +1,13 @@
 import { ArrowDown, ArrowUp, ChevronDown, FileCode2, Image, MonitorPlay, Plus, Trash2, Type } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
+import { EditorGuide } from '../../docs/EditorGuide';
+import { overlayVariablesFor } from '../../docs/reference';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Checkbox, Field, Input } from '../../ui/form';
+import { Checkbox, Input, Label } from '../../ui/form';
 import { cn } from '../../ui/cn';
 import { ElementEditor } from './ElementEditor';
 import {
@@ -41,6 +44,7 @@ export const TriggerEditor = ({
 }) => {
   const { t } = useTranslation();
   const label = item ? triggerLabel(item) : undefined;
+  const variables = useMemo(() => (item ? overlayVariablesFor(item.trigger, item.arguments) : []), [item]);
   return (
     <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`}>
       <CardHeader
@@ -56,13 +60,8 @@ export const TriggerEditor = ({
         <p className="m-0 max-w-sm text-sm text-fg-muted">{t('overlay.editorDescription')}</p>
       </div>}
       {item && draft && <>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
-          <Field label={t('overlay.cooldown')} htmlFor={`${id}-cooldown`} hint={t('overlay.cooldownHint')} className="w-full sm:w-64">
-            <Input id={`${id}-cooldown`} type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1} value={draft.cooldownSeconds}
-              onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
-          </Field>
-        </div>
+        <EditorGuide kind="overlay" variables={variables} compact={item.configured !== undefined} />
+        <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
         {draft.elements.length === 0
           ? <p className="m-0 rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-muted">{t('overlay.noActions')}</p>
           : <div className="flex flex-col gap-2">
@@ -93,12 +92,19 @@ export const TriggerEditor = ({
             })}
           </div>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+            <Label htmlFor={`${id}-cooldown`} className="shrink-0 whitespace-nowrap">{t('overlay.cooldown')}</Label>
+            <Input id={`${id}-cooldown`} className="h-8 w-20 shrink-0 px-2.5" type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1}
+              aria-describedby={`${id}-cooldown-hint`} value={draft.cooldownSeconds}
+              onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
+            <span id={`${id}-cooldown-hint`} title={t('overlay.cooldownHint')} className="min-w-0 truncate text-xs text-fg-muted">{t('overlay.cooldownHint')}</span>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {item.configured && <ConfirmButton size="sm" icon={false} label={t('overlay.removeConfiguration')} question={t('overlay.removeQuestion', { event: label })} pending={removePending} onConfirm={onRemove}>
               {t('overlay.removeConfiguration')}
             </ConfirmButton>}
+            <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
           </div>
-          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
         </div>
       </>}
     </Card>

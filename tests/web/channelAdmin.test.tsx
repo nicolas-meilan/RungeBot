@@ -408,6 +408,34 @@ describe('overlay', () => {
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
   });
 
+  it('shows the editor guide with the trigger\'s variables, and only its links once the trigger is saved', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    const guide = screen.getByRole('complementary', { name: 'Help' });
+    expect(within(guide).getByRole('heading', { name: 'What does the overlay show?' })).toBeTruthy();
+    expect(within(guide).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/overlay#elements');
+
+    await userEvent.click(within(guide).getByRole('button', { name: 'See variables' }));
+    const help = await screen.findByRole('dialog', { name: 'Variables' });
+    expect(within(help).getByText('{DATA.user_name}')).toBeTruthy();
+    expect(within(help).queryByRole('button', { name: 'Functions' })).toBeNull();
+    await userEvent.click(within(help).getByRole('button', { name: 'Close' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await typeRichText('Hi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'What does the overlay show?' })).toBeNull());
+    const compact = screen.getByRole('complementary', { name: 'Help' });
+    expect(within(compact).getByText('Not sure what to write?')).toBeTruthy();
+    expect(within(compact).getByRole('button', { name: 'See variables' })).toBeTruthy();
+  });
+
   it('shows a toast when the browser does not let it copy the URL', async () => {
     mockSession();
     mockOverlay();
@@ -484,7 +512,7 @@ describe('overlay', () => {
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('Delay (secs)'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
+    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
 
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);

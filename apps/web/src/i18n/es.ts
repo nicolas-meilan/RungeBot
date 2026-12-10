@@ -562,7 +562,7 @@ export const es: Translation = {
     actionSettings: 'Ajustes de los elementos',
     enabled: 'Activar elementos para este disparador',
     cooldown: 'Cooldown (segs)',
-    cooldownHint: 'Después de una alerta, el overlay ignora este disparador durante esos segundos, lo dispare quien lo dispare. El comando o evento igual corre. 0: sin cooldown.',
+    cooldownHint: 'Ignora el disparador tras una alerta.',
     actionNumber: 'Elemento {{number}}',
     toggleAction: 'Expandir o contraer elemento {{number}}',
     actionType: 'Tipo de elemento',
@@ -841,6 +841,7 @@ export const es: Translation = {
     label: 'Ayuda',
     needHelp: '¿No sabés qué poner?',
     helpButton: 'Ver variables y funciones',
+    variablesButton: 'Ver variables',
     guide: 'Leer la guía',
     recipes: 'Ver recetas',
     example: 'Por ejemplo',
@@ -863,6 +864,11 @@ export const es: Translation = {
       title: '¿Qué pasa cuando vence un elemento?',
       text: 'La acción corre una vez por cada elemento vencido: {ITEM.key}, {ITEM.value} y sus otros campos dicen cuál es. El elemento se borra cuando la acción sale bien.',
       example: '⏰ {ITEM.value} salió de la lista',
+    },
+    overlay: {
+      title: '¿Qué muestra el overlay?',
+      text: 'Cuando corre este trigger, el overlay muestra sus elementos en orden: una imagen, audio o video de la biblioteca, un texto (que también se puede leer en voz alta), tu propio HTML o una página web. Los textos, el HTML y las URLs pueden usar las variables del trigger, como {USER.displayName} o {DATA...}.',
+      example: '🎉 ¡{USER.displayName} se sumó al canal!',
     },
   },
   templateHelp: {

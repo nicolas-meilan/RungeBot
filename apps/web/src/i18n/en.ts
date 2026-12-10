@@ -560,7 +560,7 @@ export const en = {
     actionSettings: 'Element settings',
     enabled: 'Enable elements for this trigger',
     cooldown: 'Cooldown (secs)',
-    cooldownHint: 'After an alert, the overlay ignores this trigger for these seconds, whoever fires it. The command or event still runs. 0: no cooldown.',
+    cooldownHint: 'Ignores this trigger after an alert.',
     actionNumber: 'Element {{number}}',
     toggleAction: 'Expand or collapse element {{number}}',
     actionType: 'Element type',
@@ -839,6 +839,7 @@ export const en = {
     label: 'Help',
     needHelp: 'Not sure what to write?',
     helpButton: 'See variables and functions',
+    variablesButton: 'See variables',
     guide: 'Read the guide',
     recipes: 'See recipes',
     example: 'For example',
@@ -861,6 +862,11 @@ export const en = {
       title: 'What happens when an item expires?',
       text: 'The action runs once for each expired item: {ITEM.key}, {ITEM.value}, and its other fields say which one. The item is removed when the action works.',
       example: '⏰ {ITEM.value} left the list',
+    },
+    overlay: {
+      title: 'What does the overlay show?',
+      text: 'When this trigger runs, the overlay shows its elements in order: an image, audio, or video from the library, a text (it can also be read aloud), your own HTML, or a website. Texts, HTML, and URLs can use the trigger\'s variables, like {USER.displayName} or {DATA...}.',
+      example: '🎉 {USER.displayName} joined the channel!',
     },
   },
   templateHelp: {
