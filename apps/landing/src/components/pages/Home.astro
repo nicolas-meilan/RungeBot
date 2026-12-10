@@ -1,22 +1,26 @@
 ---
-import { ABOUT } from '@panel/about';
+import '../../styles/home.css';
 import Base from '../../layouts/Base.astro';
 import { getMessages, toLocale } from '../../i18n';
+import Hero from '../home/Hero.astro';
+import Features from '../home/Features.astro';
+import Upcoming from '../home/Upcoming.astro';
+import YourData from '../home/YourData.astro';
+import Closing from '../home/Closing.astro';
 
-const t = getMessages(toLocale(Astro.currentLocale));
+const t = getMessages(toLocale(Astro.currentLocale)).home;
 ---
 
 <Base>
-  <section class="wrap py-24 md:py-32">
-    <h1 class="m-0 max-w-[14ch] text-[clamp(38px,6vw,68px)] leading-[1.03] font-extrabold tracking-[-0.035em] text-balance">
-      {t.home.title}
-    </h1>
-    <p class="mt-5 max-w-[600px] text-[clamp(17px,1.6vw,20px)] text-fg-soft">{t.home.lead}</p>
-    <a
-      href={`${ABOUT.repositoryUrl}/releases/latest`}
-      class="mt-8 inline-flex min-h-13 items-center rounded-2xl bg-accent px-6 text-lg font-semibold text-on-accent hover:bg-[#bca4ff] hover:text-on-accent"
-    >
-      {t.home.releases}
-    </a>
-  </section>
+  <div class="home">
+    <Hero t={t} />
+    <Features t={t} />
+    <Upcoming t={t} />
+    <YourData t={t} />
+    <Closing t={t} />
+  </div>
 </Base>
+
+<script>
+  import '../../scripts/home';
+</script>

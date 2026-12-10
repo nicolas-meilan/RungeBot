@@ -1,0 +1,17 @@
+---
+import Icon from '../Icon.astro';
+import { RELEASES_URL } from '../../links';
+
+interface Props {
+  label: string;
+  requirements: string;
+}
+
+const { label, requirements } = Astro.props;
+---
+
+<a class="btn btn-big btn-primary" href={RELEASES_URL} data-download>
+  <Icon name="windows" size={26} />
+  <span>{label}<small>{requirements}</small></span>
+  <Icon name="download" size={20} class="arrow" />
+</a>

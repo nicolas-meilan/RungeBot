@@ -13,16 +13,31 @@ export interface TextPage {
   sections: readonly TextSection[];
 }
 
+/** A feature of the home: title, text, and optional bullet points. */
+export interface Feature {
+  title: string;
+  text: string;
+  ticks?: readonly string[];
+}
+
+/** A point with a bold lead-in ("Encrypted logins.") and the rest of the sentence. */
+export interface Point {
+  lead: string;
+  text: string;
+}
+
 /** Every text of the site; es.ts has the same shape as en.ts. */
 export interface Messages {
   meta: {
     title: string;
     description: string;
+    imageAlt: string;
   };
   header: {
     home: string;
     language: string;
     github: string;
+    sections: string;
   };
   footer: {
     license: string;
@@ -30,11 +45,84 @@ export interface Messages {
     privacy: string;
     terms: string;
     notAffiliated: string;
+    madeIn: string;
   };
   home: {
-    title: string;
-    lead: string;
-    releases: string;
+    nav: {
+      features: string;
+      upcoming: string;
+      data: string;
+      faq: string;
+      donate: string;
+      download: string;
+    };
+    soon: string;
+    soonShort: string;
+    hero: {
+      title: string;
+      lead: string;
+      download: string;
+      requirements: string;
+      web: string;
+      webText: string;
+      guide: string;
+      stageLabel: string;
+      panelMenu: readonly string[];
+      running: string;
+      chat: string;
+      newFollower: string;
+    };
+    features: {
+      title: string;
+      lead: string;
+      commands: Feature;
+      events: Feature & { follow: string; sub: string; raid: string };
+      lists: Feature & { playing: string };
+      overlay: Feature & { newSub: string };
+      ai: Feature & { connected: string; url: string; model: string };
+    };
+    upcoming: {
+      kicker: string;
+      title: string;
+      lead: string;
+      web: string;
+      webText: string;
+      webBar: string;
+      webPoints: readonly string[];
+      linux: string;
+      mac: string;
+      star: string;
+    };
+    data: {
+      title: string;
+      lead: string;
+      desktop: string;
+      available: string;
+      desktopPoints: readonly Point[];
+      web: string;
+      webPoints: readonly Point[];
+    };
+    steps: {
+      title: string;
+      items: readonly Feature[];
+    };
+    faq: {
+      title: string;
+      items: readonly { question: string; answer: string }[];
+    };
+    cta: {
+      title: string;
+      text: string;
+    };
+    donate: {
+      title: string;
+      text: string;
+      payPalText: string;
+      payPalButton: string;
+      mercadoPagoText: string;
+      copy: string;
+      copied: string;
+    };
   };
   privacy: TextPage;
   terms: TextPage;

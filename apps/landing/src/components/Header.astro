@@ -1,6 +1,9 @@
 ---
+import { Image } from 'astro:assets';
 import { ABOUT } from '@panel/about';
+import logo from '../assets/logo.png';
 import { LOCALES, LOCALE_NAMES, getMessages, pageUrl, type Locale } from '../i18n';
+import { RELEASES_URL } from '../links';
 import GitHubIcon from './GitHubIcon.astro';
 
 interface Props {
@@ -10,16 +13,37 @@ interface Props {
 
 const { locale, page } = Astro.props;
 const t = getMessages(locale);
-const logo = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}logo.png`;
+const home = pageUrl(locale, '');
+const sections = [
+  { id: 'features', label: t.home.nav.features },
+  { id: 'upcoming', label: t.home.nav.upcoming },
+  { id: 'data', label: t.home.nav.data },
+  { id: 'faq', label: t.home.nav.faq },
+  { id: 'donate', label: t.home.nav.donate },
+];
 ---
 
 <header class="sticky top-0 z-10 border-b border-line bg-bg/80 backdrop-blur-md">
   <div class="wrap flex h-16 items-center gap-5">
-    <a href={pageUrl(locale, '')} class="flex items-center gap-2.5 text-[17px] font-bold text-fg hover:text-fg" aria-label={t.header.home}>
-      <img src={logo} alt="" width="32" height="32" class="size-8 rounded-lg" />
+    <a href={home} class="flex items-center gap-2.5 text-[17px] font-bold text-fg hover:text-fg" aria-label={t.header.home}>
+      <Image src={logo} alt="" width={32} height={32} densities={[1, 2]} loading="eager" class="size-8 rounded-lg" />
       RungeBot
     </a>
-    <nav class="ml-auto flex items-center gap-4" aria-label={t.header.language}>
+    <nav class="ml-auto hidden lg:block" aria-label={t.header.sections}>
+      <ul class="flex gap-5.5 text-sm">
+        {sections.map((section) => (
+          <li><a href={`${home}#${section.id}`} class="text-fg-soft hover:text-fg">{section.label}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <a
+      href={RELEASES_URL}
+      class="hidden rounded-[10px] bg-accent px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-on-accent hover:bg-[#bca4ff] hover:text-on-accent sm:block max-lg:ml-auto"
+      data-download
+    >
+      {t.home.nav.download}
+    </a>
+    <nav class="flex items-center gap-4 max-sm:ml-auto" aria-label={t.header.language}>
       <ul class="flex rounded-full border border-line-strong p-[3px] text-[13px] font-semibold">
         {LOCALES.map((other) => (
           <li>

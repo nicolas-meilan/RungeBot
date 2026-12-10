@@ -1,0 +1,43 @@
+---
+/** The site's icons, as inline SVG (decorative: the text next to them says what they mean). */
+const ICONS = {
+  windows: { fill: true, path: 'M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z' },
+  download: { fill: false, path: 'M12 4v13m0 0-5-5m5 5 5-5M5 20h14' },
+  globe: { fill: false, path: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' },
+  linux: { fill: true, path: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4M5.5 10.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2M15.3 4.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2M15.3 16a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2' },
+  apple: { fill: true, path: 'M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.6M14.1 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.7-1 2.8 1 .1 2.1-.5 2.7-1.3' },
+  star: { fill: true, path: 'm12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z' },
+  heart: { fill: true, path: 'M12 21s-7-4.4-9.3-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z' },
+  monitor: { fill: false, path: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M8 20h8M12 16v4' },
+  laptop: { fill: false, path: 'M5 4h14a2 2 0 0 1 2 2v10H3V6a2 2 0 0 1 2-2M2 20h20' },
+  phone: { fill: false, path: 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18h2' },
+  people: { fill: false, path: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M17 6.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 5.5 2 6 5.5' },
+  shield: { fill: false, path: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM9 12l2 2 4-4' },
+  lock: { fill: true, path: 'M6 10V8a6 6 0 1 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 1 0-8 0z' },
+  book: { fill: false, path: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13v-4' },
+} as const;
+
+interface Props {
+  name: keyof typeof ICONS;
+  size?: number;
+  class?: string;
+  color?: string;
+}
+
+const { name, size = 24, class: className, color } = Astro.props;
+const icon = ICONS[name];
+---
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  aria-hidden="true"
+  class={className}
+  style={color ? `color:${color}` : undefined}
+  fill={icon.fill ? 'currentColor' : 'none'}
+  stroke={icon.fill ? undefined : 'currentColor'}
+  stroke-width={icon.fill ? undefined : 2}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+><path d={icon.path} /></svg>

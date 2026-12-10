@@ -1,0 +1,80 @@
+---
+/* The end of the home: three steps, FAQ, the final call to action, and donations. */
+import { ABOUT } from '@panel/about';
+import type { Messages } from '../../i18n/types';
+import DownloadButton from './DownloadButton.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+// Two independent columns, so opening a question never stretches the one beside it.
+const half = Math.ceil(t.faq.items.length / 2);
+const faqColumns = [t.faq.items.slice(0, half), t.faq.items.slice(half)];
+---
+
+<section class="band band-alt" id="start" aria-labelledby="start-title">
+  <div class="wrap">
+    <h2 id="start-title" class="reveal">{t.steps.title}</h2>
+    <ol class="steps">
+      {t.steps.items.map((step, index) => (
+        <li class:list={['step reveal', { 'delay-1': index === 1, 'delay-2': index === 2 }]}>
+          <div class="step-number" aria-hidden="true">{index + 1}</div>
+          <h3>{step.title}</h3>
+          <p>{step.text}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<section class="wrap band" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="reveal">{t.faq.title}</h2>
+  <div class="faq">
+    {faqColumns.map((column, index) => (
+      <div class="faq-column">
+        {column.map((item) => (
+          <details class:list={['reveal', { 'delay-1': index === 1 }]}>
+            <summary>{item.question}</summary>
+            <p>{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    ))}
+  </div>
+</section>
+
+<section class="wrap pb-[clamp(56px,8vw,112px)]" aria-labelledby="cta-title">
+  <div class="final reveal">
+    <div>
+      <h2 id="cta-title">{t.cta.title}</h2>
+      <p class="m-0 mt-2 text-fg-muted">{t.cta.text}</p>
+    </div>
+    <DownloadButton label={t.hero.download} requirements={t.hero.requirements} />
+  </div>
+</section>
+
+<section class="band band-alt border-b-0" id="donate" aria-labelledby="donate-title">
+  <div class="wrap donate">
+    <div class="reveal">
+      <h2 id="donate-title">{t.donate.title}</h2>
+      <p class="m-0 text-fg-muted">{t.donate.text}</p>
+    </div>
+    <div class="donate-card reveal delay-1">
+      <h3>PayPal</h3>
+      <p>{t.donate.payPalText}</p>
+      <a class="btn btn-primary justify-self-start" href={ABOUT.payPalUrl}>{t.donate.payPalButton}</a>
+    </div>
+    <div class="donate-card reveal delay-2">
+      <h3>Mercado Pago</h3>
+      <p>{t.donate.mercadoPagoText}</p>
+      <div class="alias">
+        <code>{ABOUT.mercadoPagoAlias}</code>
+        <button class="copy" type="button" data-copy={ABOUT.mercadoPagoAlias} data-copied={t.donate.copied} hidden>
+          {t.donate.copy}
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

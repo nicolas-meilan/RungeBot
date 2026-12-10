@@ -41,14 +41,25 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - Raíz: `yarn dev:landing`, `yarn build:landing`; `verify` suma `build:landing` y `typecheck` suma `astro check`. Los `.astro` no se lintean (sin `eslint-plugin-astro`); `astro check` los tipa.
 - **Falta**: el primer deploy real, que sale cuando se mergee `feat/desktop` (PR #11) a `main` (el environment `github-pages` solo acepta la rama por defecto).
 
-### G2. Contenido
+### G2. Contenido ✅ (falta la revisión del usuario)
 
 - Pasar el mockup (ver "Diseño" en Decisiones) a componentes de Astro, con los textos en inglés y español.
 - Hero: qué es (bot de chat + overlay para OBS, todo en tu compu, gratis), escena animada, botón de descarga (G3), "Panel web: Próximamente" y Ubuntu/macOS "Muy pronto", y link a la guía.
-- Secciones: funciones (comandos, eventos, timers, listas, IA compatible con OpenAI, overlay con TTS) con capturas reales del panel y del overlay, "Lo que viene" (panel web, Linux, macOS; link a darle estrella al repo), "Tus datos" (escritorio y panel web), "cómo empezar" en 3 pasos, FAQ (SmartScreen, compu prendida, es gratis, costo de la IA), CTA final, donaciones (PayPal; Mercado Pago solo Argentina), contacto.
+- Secciones: funciones (comandos, eventos, timers, listas, IA compatible con OpenAI, overlay con TTS) con maquetas en HTML del panel y del overlay (no capturas: se traducen, pesan poco y no se desactualizan), "Lo que viene" (panel web, Linux, macOS; link a darle estrella al repo), "Tus datos" (escritorio y panel web), "cómo empezar" en 3 pasos, FAQ (SmartScreen, compu prendida, es gratis, costo de la IA), CTA final, donaciones (PayPal; Mercado Pago solo Argentina), contacto.
 - Textos completos de `/privacy` y `/terms`.
 - Imágenes optimizadas (Astro `<Image>`), Open Graph y Twitter cards, favicon desde el logo, `sitemap.xml` y `robots.txt`.
 - **Hecho cuando**: Lighthouse ≥ 95 en performance, accesibilidad, buenas prácticas y SEO en móvil, y el contenido revisado por el usuario.
+
+**Cómo quedó**
+
+- Home en `components/home/`: `Hero` (+ `HeroStage`, la escena del panel, el chat y la alerta), `Features`, `Upcoming`, `YourData` y `Closing` (tres pasos, preguntas en dos columnas independientes, CTA final y donaciones); piezas comunes `DownloadButton`, `SoonBadge` e `Icon`. Estilos del mockup en `styles/home.css` con los tokens de `theme.css` (declara el orden de capas de Tailwind porque puede cargar antes que `global.css`). Textos en `home.*` de `en.ts`/`es.ts`; los ejemplos de comandos y del chat, en español en los dos idiomas y con la sintaxis real de las plantillas.
+- Idioma por ruta (sin el selector por JS del mockup). El header suma los links a las secciones (apuntan a la home desde privacidad y términos) y "Descargar"; se esconden en pantallas chicas.
+- `scripts/home.ts`: aparición al scrollear, chat que escribe de a un mensaje, alerta que rota y "Copiar" del alias (solo si hay portapapeles). Sin JS todo se ve quieto; `prefers-reduced-motion` apaga las animaciones. El `.js` del `<html>` lo pone un script inline en el head; el hero no usa aparición, para no demorar el LCP.
+- Descarga: por ahora `releases/latest` (`RELEASES_URL` en `src/links.ts`, con `data-download` en cada botón para G3). "Guía" apunta al README (`GUIDE_URL`) hasta G6.
+- Ajustes al mockup: la IA no tiene "personalidad" configurable, así que dice "elegí el modelo y cuántos mensajes recuerda"; el panel web no muestra un dominio que no tenemos.
+- Privacidad y términos completos: suman cómo borrar los datos, donaciones, edad mínima (la de Twitch) y contacto.
+- SEO: logo con `<Image>` (webp 1x/2x), Open Graph y Twitter cards con `public/og.png` (1200×630, se regenera con `yarn workspace @runge-bot/landing og-image`, que renderiza `scripts/og-image.html` con Chrome o Edge headless), `robots.txt` generado con la línea `Sitemap` según `site` y `base`.
+- Lighthouse móvil (10/12/2026, `astro preview`): home en y es 97/100/100/100, privacidad 98/100/100/100. Lo que queda en performance es el CSS bloqueante (fuentes y estilos).
 
 ### G3. Descarga según el sistema
 
@@ -73,5 +84,5 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 ## Riesgos
 
 - **Rate limit de la API de GitHub** (60 pedidos/hora por IP sin auth) en G3: la caché y el link de respaldo a Releases lo cubren.
-- **Capturas desactualizadas** cuando cambia el panel: tenerlas en una carpeta y anotarlas en el checklist de release.
+- **Maquetas desactualizadas** cuando cambia el panel: son HTML aproximado, no capturas; revisarlas si cambia mucho el aspecto del panel o lo que hace el bot.
 - **Ejecutable sin firma**: la landing tiene que explicar el aviso de SmartScreen sin que parezca algo raro; la firma sigue siendo E8.

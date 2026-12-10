@@ -1,0 +1,98 @@
+---
+import type { Feature, Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const f = t.features;
+
+// Stored command texts are in Spanish in every language, as in the bot.
+const COMMANDS = [
+  { alias: '!clima', text: '🌡️ {ENDPOINT_RESPONSE.temp}° en {ciudad}', tag: 'API' },
+  { alias: '!muertes', text: '💀 Muertes: {LIST.contadores.find(muertes).value}', tag: '5s' },
+  { alias: '!8ball', text: '🎱 {random=(Sí,No,Ni a palos)}', tag: '3s' },
+];
+
+const QUEUE = ['gonza_tv', 'lunaplays', 'MateoGG', 'sofi.exe'];
+
+const items: { key: string; feature: Feature }[] = [
+  { key: 'commands', feature: f.commands },
+  { key: 'events', feature: f.events },
+  { key: 'lists', feature: f.lists },
+  { key: 'overlay', feature: f.overlay },
+  { key: 'ai', feature: f.ai },
+];
+---
+
+<section class="wrap band" id="features" aria-labelledby="features-title">
+  <h2 id="features-title" class="reveal">{f.title}</h2>
+  <p class="lead reveal">{f.lead}</p>
+  <div class="mt-10">
+    {items.map(({ key, feature }) => (
+      <div class="feat">
+        <div class="reveal">
+          <h3>{feature.title}</h3>
+          <p>{feature.text}</p>
+          {feature.ticks && <ul class="ticks">{feature.ticks.map((tick) => <li>{tick}</li>)}</ul>}
+        </div>
+        {key === 'commands' && (
+          <div class="mock reveal delay-1" aria-hidden="true">
+            {COMMANDS.map((command) => (
+              <div class="row"><code>{command.alias}</code><em>{command.text}</em><span class="tag">{command.tag}</span></div>
+            ))}
+          </div>
+        )}
+        {key === 'events' && (
+          <div class="mock reveal delay-1" aria-hidden="true">
+            <div class="entry"><span>❤</span><span><b>lunaplays</b> <span class="text-fg-muted">{f.events.follow}</span></span></div>
+            <div class="entry"><span>★</span><span><b>gonza_tv</b> <span class="text-fg-muted">{f.events.sub}</span></span></div>
+            <div class="entry"><span>⚑</span><span><b>MateoGG</b> <span class="text-fg-muted">{f.events.raid}</span></span></div>
+          </div>
+        )}
+        {key === 'lists' && (
+          <div class="mock reveal delay-1" aria-hidden="true">
+            {QUEUE.map((name, index) => (
+              <div class="entry">
+                <span>{index + 1}</span><span>{name}</span>
+                {index === 0 && <span class="tag ml-auto">{f.lists.playing}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+        {key === 'overlay' && (
+          <div class="mock reveal delay-1" aria-hidden="true">
+            <div class="canvas">
+              <div class="alert">
+                <div class="alert-icon"><Icon name="star" size={22} /></div>
+                <div><small>{f.overlay.newSub}</small><strong>gonza_tv</strong></div>
+                <div class="wave"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+            <span class="text-[13px] text-fg-muted">OBS · Browser source · localhost:6789/overlay/…</span>
+          </div>
+        )}
+        {key === 'ai' && (
+          <div class="mock mock-ai hype reveal delay-1" aria-hidden="true">
+            <div class="chips">
+              <span class="chip chip-on">LM Studio</span><span class="chip">Ollama</span><span class="chip">vLLM</span>
+              <span class="connected"><span class="dot"></span>{f.ai.connected}</span>
+            </div>
+            <div class="fields">
+              <div class="field"><span>{f.ai.url}</span><b>http://localhost:1234</b></div>
+              <div class="field"><span>{f.ai.model}</span><b>llama-3.1-8b</b></div>
+            </div>
+            <div class="entry"><span>s</span><span><b>sofi.exe</b>: @rungebot ¿qué juego viene mañana?</span></div>
+            <div class="entry entry-bot"><span>R</span><span><b>RungeBot</b>: Mañana arranca un metroidvania, traé paciencia 🪲</span></div>
+            <div class="entry">
+              <span>m</span>
+              <span><b>MateoGG</b>: @rungebot sumame a la cola <span class="typing"><i></i><i></i><i></i></span></span>
+            </div>
+          </div>
+        )}
+      </div>
+    ))}
+  </div>
+</section>

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- The Open Graph image (public/og.png, 1200x630): yarn workspace @runge-bot/landing og-image -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Inter; font-weight: 800; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2'); }
+  @font-face { font-family: Inter; font-weight: 500; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2'); }
+  @font-face { font-family: Inter; font-weight: 700; src: url('../../../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2'); }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    font-family: Inter, sans-serif; color: #ecebf3; box-sizing: border-box; padding: 72px 80px;
+    background: radial-gradient(70% 90% at 100% 0, #a98bff33, transparent 60%), radial-gradient(60% 80% at 0 100%, #7cc4ff1a, transparent 60%), #0b0b12;
+    display: grid; grid-template-rows: auto 1fr auto;
+  }
+  .brand { display: flex; align-items: center; gap: 18px; font-weight: 700; font-size: 34px; }
+  .brand img { width: 64px; height: 64px; border-radius: 14px; }
+  h1 { margin: 0; align-self: center; font-weight: 800; font-size: 84px; line-height: 1.02; letter-spacing: -0.035em; max-width: 900px; }
+  .foot { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 500; color: #c8c6d7; }
+  .pill { padding: 8px 18px; border-radius: 999px; border: 2px solid #31313f; }
+  .alert { position: absolute; right: 80px; bottom: 150px; display: flex; gap: 16px; align-items: center; padding: 18px 22px; border-radius: 18px;
+    background: linear-gradient(#1b1b28, #14141e); border: 2px solid #a98bff; box-shadow: 0 20px 50px -20px #a98bff88; }
+  .icon { width: 52px; height: 52px; border-radius: 12px; background: #a98bff; display: grid; place-items: center; }
+  .alert small { display: block; color: #9c9aae; font-size: 18px; font-weight: 500; }
+  .alert strong { font-size: 24px; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="brand"><img src="../public/logo.png" alt="">RungeBot</div>
+  <h1>Your Twitch chat, on autopilot.</h1>
+  <div class="foot"><span class="pill">Chat bot</span><span class="pill">OBS overlay</span><span class="pill">Free</span></div>
+  <div class="alert">
+    <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="#0e0e14"><path d="M12 21s-7-4.4-9.3-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/></svg></div>
+    <div><small>New follower</small><strong>lunaplays</strong></div>
+  </div>
+</body>
+</html>
