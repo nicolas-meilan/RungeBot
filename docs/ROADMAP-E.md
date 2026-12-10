@@ -172,7 +172,7 @@ Cada paso deja `yarn start`, los scripts y `yarn verify` andando (reglas del ROA
   - `PUBLIC_CLIENT_ID` sale de `vars.PUBLIC_CLIENT_ID` del repo; no hay secretos en el build.
 - **Hecho para el primer cierre**: un release de prueba (`v0.1.0-beta.1`, pre-release) publica instalador, portable y checksum Windows. Linux y macOS se agregan en las fases posteriores, en ese orden.
 
-**Implementación actual (10/12/2026)**: [release.yml](../.github/workflows/release.yml), job `windows` en `windows-latest`. Valida el tag (`vX.Y.Z[-pre]`; si tiene `-`, el release tiene que ser pre-release) y que exista `vars.PUBLIC_CLIENT_ID`, si no falla antes de buildear. Después: Node del `.nvmrc`, Corepack, `yarn install --immutable`, versión del tag en `apps/desktop/package.json`, `yarn dist:desktop:windows`, `yarn smoke:desktop <versión>` sobre el paquete y `gh release upload --clobber` del setup, el portable y `SHA256SUMS-windows.txt`. `concurrency` por tag. Linux y macOS van a ser jobs aparte e independientes. **Falta**: crear la variable `PUBLIC_CLIENT_ID` en el repo (hoy no existe) y publicar el pre-release `v0.1.0-beta.1` para probarlo de punta a punta.
+**Implementación actual (10/12/2026)**: [release.yml](../.github/workflows/release.yml), job `windows` en `windows-latest`. Valida el tag (`vX.Y.Z[-pre]`; si tiene `-`, el release tiene que ser pre-release) y que exista `vars.PUBLIC_CLIENT_ID`, si no falla antes de buildear. Después: Node del `.nvmrc`, Corepack, `yarn install --immutable`, versión del tag en `apps/desktop/package.json`, `yarn dist:desktop:windows`, `yarn smoke:desktop <versión>` sobre el paquete y `gh release upload --clobber` del setup, el portable y `SHA256SUMS-windows.txt`. `concurrency` por tag. Linux y macOS van a ser jobs aparte e independientes. **Falta**: publicar (la variable `PUBLIC_CLIENT_ID` ya está en el repo) el pre-release `v0.1.0-beta.1` para probarlo de punta a punta.
 - `.github/workflows/ci.yml` (si todavía no existe): `yarn verify` en cada PR, más el test de humo del bundle de E2.
 - Convención: tags `vMAJOR.MINOR.PATCH`; un tag con `-beta` se publica como *pre-release* y la app estable no lo ofrece.
 
@@ -192,14 +192,14 @@ Cada paso deja `yarn start`, los scripts y `yarn verify` andando (reglas del ROA
 - Bridge: `getUpdate`, `onUpdate` (evento `updateChanged` del main, validado con el schema en el preload), `installUpdate` y `cancelUpdate`. Panel: [UpdateNotice.tsx](../apps/web/src/desktop/UpdateNotice.tsx) al pie del menú (rojo, con "Novedades" → página del release), solo con bridge.
 - [release.yml](../.github/workflows/release.yml): sube setup, portable, `.blockmap` y checksums; chequea que `latest.yml` sea de la versión del tag y lo sube **al final**.
 - Probado: tests (controlador, tray, aviso del panel), `yarn dist:desktop:windows` + `smoke:desktop`, y la app empaquetada corriendo: chequea GitHub y, sin releases publicados ("No published versions on GitHub"), sigue sin diálogo.
-- **Falta (lo hace el usuario)**: crear `vars.PUBLIC_CLIENT_ID`, publicar `v0.1.0-beta.1`, instalarla, publicar `v0.1.0-beta.2` y comprobar el diálogo al iniciar; "Ahora no" y volver a abrir (tiene que preguntar otra vez); el aviso en el tray y en el panel; cancelar la descarga; y aceptar (instala, reabre en la versión nueva, con los datos intactos). Mientras `beta.2` no tenga su `latest.yml` (el job sigue corriendo), no se ofrece.
+- **Falta (lo hace el usuario)**: publicar `v0.1.0-beta.1`, instalarla, publicar `v0.1.0-beta.2` y comprobar el diálogo al iniciar; "Ahora no" y volver a abrir (tiene que preguntar otra vez); el aviso en el tray y en el panel; cancelar la descarga; y aceptar (instala, reabre en la versión nueva, con los datos intactos). Mientras `beta.2` no tenga su `latest.yml` (el job sigue corriendo), no se ofrece.
 
 ### E8. Firma y mejoras opcionales
 
 - **Firma de código** (opcional y con costo): un certificado Authenticode confiable en Windows identifica al editor; SmartScreen puede seguir advirtiendo hasta que el editor/archivo acumulen reputación. En macOS, Apple Developer ID y notarización eliminan el paso habitual de "Abrir igualmente"; la disponibilidad de esos builds se aborda después de Windows y Linux.
 - La firma no es requisito técnico para el actualizador de Windows, pero sí mejora la confianza y la distribución; macOS requiere Developer ID/notarización para una experiencia distribuible. No prometer que firmar por sí solo elimine todo aviso de reputación.
 - Release notes dentro de la app (el `body` del release en un modal "Novedades" después de actualizar).
-- Reporte de errores opt-in (Sentry o similar), apagado por defecto.
+- El reporte de errores y la medición de uso pasaron al [Plan H](ROADMAP-H.md) (iguales para todos los modos). El link a la home en Acerca de es G4 del [Plan G](ROADMAP-G.md).
 
 ## Riesgos
 

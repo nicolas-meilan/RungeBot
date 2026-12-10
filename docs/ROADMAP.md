@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 > Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
 >
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`: E1, E2 y E3 hechos; E4 implementado con su prueba manual pendiente (se decidió avanzar sin ella); E5 prioriza Windows y se cierra con su validación completa; Linux va después y macOS al final. Hay setup y portable generados y probados empaquetados (`yarn smoke:desktop`), pendientes de instalación en máquina limpia. E6 implementado para Windows (`release.yml`): falta la variable `PUBLIC_CLIENT_ID` del repo y un pre-release de prueba. E7 (actualización al iniciar con electron-updater, Windows NSIS) implementado: falta probarlo de punta a punta con dos pre-releases. Siguiente: las validaciones pendientes de E4 a E7; después, Linux (E5 a E7) o E8.
+> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`: E1, E2 y E3 hechos; E4 implementado con su prueba manual pendiente (se decidió avanzar sin ella); E5 prioriza Windows y se cierra con su validación completa; Linux va después y macOS al final. Hay setup y portable generados y probados empaquetados (`yarn smoke:desktop`), pendientes de instalación en máquina limpia. E6 implementado para Windows (`release.yml`): la variable `PUBLIC_CLIENT_ID` ya está en el repo; falta publicar un pre-release de prueba. E7 (actualización al iniciar con electron-updater, Windows NSIS) implementado: falta probarlo de punta a punta con dos pre-releases. Siguiente: las validaciones pendientes de E4 a E7; después, Linux (E5 a E7) o E8. Planeados después de E: G (landing), H (medición) y F (servidor).
 
 ## Pendientes de prueba manual (de C y D)
 
@@ -33,7 +33,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 | Tema | Decisión | Motivo |
 |---|---|---|
-| Orden | **Local primero**: escritorio (E) antes que servidor (F). | El caso principal es el streamer que instala la app; el servidor reusa lo mismo. |
+| Orden | **Local primero**: escritorio (E), después la landing (G) y la medición de uso y errores (H), y por último el servidor (F). Las letras no siguen el orden: F ya estaba planeado. | El caso principal es el streamer que instala la app; la landing es donde la descarga, la medición necesita la política de privacidad de la landing, y el servidor reusa todo lo anterior. |
 | Arquitectura | Core en TypeScript puro + adapters (Twitch, DB, HTTP, IA) mediante ports. El chat, la CLI y la API llaman a los mismos servicios. | El core se testea sin I/O y no se duplican validaciones. |
 | Framework | Nest 12 solo en `apps/server`, con `@Inject(token)` explícito y sin `emitDecoratorMetadata`. | Vitest compila los decorators sin SWC nativo. Nest 12 es ESM y el server CommonJS: lo carga `require(esm)` (Node ≥ 22.12, también en Electron). |
 | Procesos | Modos `all`, `api` y `bot` del mismo server. `EventBus` / `BotControl` en memoria en `all`; Postgres o Redis en modo separado. | Deployar la API sin cortar el chat; el bot no se replica. |
@@ -50,6 +50,14 @@ Decisión abierta: **cuándo sumar Postgres a CI** (F2); se adelanta si aparece 
 ## Plan E: app de escritorio (en curso)
 
 Ver [ROADMAP-E.md](ROADMAP-E.md): E1 server embebible, E2 bundle del server, E3 `apps/desktop` mínimo, E4 comodidades y "Acerca de", E5 instaladores, E6 build en GitHub Releases, E7 actualización al iniciar, E8 firma y mejoras opcionales.
+
+## Plan G: landing page
+
+Ver [ROADMAP-G.md](ROADMAP-G.md): `apps/landing` con Astro + Tailwind en GitHub Pages (dominio propio opcional). G1 esqueleto, deploy y política de privacidad, G2 contenido (funciones, cómo empezar, FAQ, donaciones con Mercado Pago solo para Argentina), G3 botón de descarga según el sistema desde el último release, G4 link a la home desde Acerca de, el menú Ayuda, el README y los releases, G5 dominio (opcional), G6 guía publicada en la landing (opcional).
+
+## Plan H: medición de uso y errores
+
+Ver [ROADMAP-H.md](ROADMAP-H.md): PostHog Cloud UE (free tier, límites de facturación en cero) detrás de un port `Telemetry` del core, igual en escritorio, web, servidor y landing; anónimo (ID de instalación aleatorio, sin datos de Twitch ni IP), contadores agregados en un heartbeat diario; apagado por defecto en `yarn start` y servidores, y en el escritorio con aviso y switch (opt-out u opt-in, a confirmar). H1 base y privacidad, H2 errores de server y escritorio, H3 uso, H4 panel y overlay, H5 landing, H6 crashes nativos con Sentry (opcional).
 
 ## Plan F: Servidor
 
