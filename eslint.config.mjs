@@ -101,6 +101,24 @@ export default [
     },
   },
   {
+    // The desktop app starts the bundled server as a child process and talks with it through messages: of our
+    // workspaces it imports only the contracts, never the server's code.
+    files: ["apps/desktop/src/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "**/libs/**", "**/apps/**"],
+          message: "The desktop app imports only @runge-bot/contracts of our workspaces.",
+        }],
+      }],
+    },
+  },
+  {
+    // The preload script and the loading screen run in the window.
+    files: ["apps/desktop/src/preload.ts", "apps/desktop/static/**/*.js"],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  {
     // The front reaches the server only over HTTP: of our workspaces it imports only the contracts.
     files: ["apps/web/**/*.{ts,tsx}"],
     rules: {

@@ -29,8 +29,9 @@ jobs:
       - run: yarn build:overlay
 
   bundle:
-    # The desktop app runs the bundled server on the Node that Electron ships (Electron 45: Node 24).
-    name: Bundled server on Node 24
+    # The desktop app runs the bundled server on the Node that Electron ships (Electron 45: Node 24). The app's own
+    # bundle (main process, preload) is built too; Electron itself is not started.
+    name: Desktop bundle on Node 24
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,5 +40,5 @@ jobs:
           node-version: 24
       - run: npm install --global corepack && corepack enable
       - run: yarn install --immutable
-      - run: yarn bundle:server
+      - run: yarn build:desktop
       - run: yarn smoke:bundle
