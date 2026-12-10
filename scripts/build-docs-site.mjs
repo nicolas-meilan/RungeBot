@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
+import { languageScript } from '../apps/landing/language.mjs';
 import { LANDING_BASE, LANDING_SITE } from '../apps/landing/site.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,6 +68,8 @@ const headOf = (language, page, title, description) => {
     `<link rel="alternate" hreflang="${other}" href="${absolute(pageAddress(other, page.path))}" />`
   ));
   return [
+    // A visitor whose browser prefers Spanish goes from an English page to the same one in Spanish (language.mjs).
+    `<script>${languageScript(language === 'en' ? pageAddress('es', page.path) : null)}</script>`,
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<link rel="canonical" href="${absolute(pageAddress(language, page.path))}" />`,
