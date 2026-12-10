@@ -1,6 +1,6 @@
 # RungeBot
 
-**Website: [nicolas-meilan.github.io/RungeBot](https://nicolas-meilan.github.io/RungeBot/)** (download the desktop app, see what it does, privacy and terms).
+**Website: [nicolas-meilan.github.io/RungeBot](https://nicolas-meilan.github.io/RungeBot/)** (download the desktop app, see what it does, read the [guide](https://nicolas-meilan.github.io/RungeBot/docs/start/), privacy and terms).
 
 A chat bot written in TypeScript, for Twitch today and other platforms later. It runs one broadcaster's channel at a time and provides:
 

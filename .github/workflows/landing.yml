@@ -1,14 +1,16 @@
 name: Landing
 
-# Builds apps/landing and publishes it to GitHub Pages. The site reads the panel's theme and About data, so a change
-# to either publishes it again.
+# Builds apps/landing, with the panel's documentation prerendered into it (scripts/build-docs-site.mjs), and publishes
+# it to GitHub Pages. The site reads the panel's theme, About data, and documentation (its pages and components, with
+# the contracts they use), so a change to any of them publishes it again.
 on:
   push:
     branches: [main]
     paths:
       - apps/landing/**
-      - apps/web/src/styles/theme.css
-      - apps/web/src/about/aboutInfo.ts
+      - apps/web/**
+      - libs/contracts/**
+      - scripts/build-docs-site.mjs
       - .github/workflows/landing.yml
   workflow_dispatch:
 

@@ -1,6 +1,6 @@
 ---
 import type { Messages } from '../../i18n/types';
-import { GUIDE_URL } from '../../links';
+import { guideUrl, toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
 import DownloadButton from './DownloadButton.astro';
 import HeroStage from './HeroStage.astro';
@@ -11,6 +11,7 @@ interface Props {
 }
 
 const { t } = Astro.props;
+const guide = guideUrl(toLocale(Astro.currentLocale));
 ---
 
 <section class="wrap hero" aria-labelledby="hero-title">
@@ -27,7 +28,7 @@ const { t } = Astro.props;
       <div class="flex flex-wrap items-center gap-2">
         <span class="plat"><span class="pulse"></span>Ubuntu · {t.soonShort}</span>
         <span class="plat"><span class="pulse"></span>macOS · {t.soonShort}</span>
-        <a href={GUIDE_URL} class="ml-1 inline-flex items-center gap-1.5 text-sm text-fg-soft hover:text-fg">
+        <a href={guide} class="ml-1 inline-flex items-center gap-1.5 text-sm text-fg-soft hover:text-fg">
           <Icon name="book" size={16} />
           {t.hero.guide}
         </a>

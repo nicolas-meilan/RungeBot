@@ -1,6 +1,6 @@
 ---
 import { ABOUT } from '@panel/about';
-import { getMessages, pageUrl, type Locale } from '../i18n';
+import { getMessages, guideUrl, pageUrl, type Locale } from '../i18n';
 import GitHubIcon from './GitHubIcon.astro';
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
 const { locale } = Astro.props;
 const t = getMessages(locale);
 const links = [
+  { href: guideUrl(locale), label: t.home.nav.guide },
   { href: pageUrl(locale, 'privacy'), label: t.footer.privacy },
   { href: pageUrl(locale, 'terms'), label: t.footer.terms },
   { href: `mailto:${ABOUT.contactEmail}`, label: t.footer.contact },

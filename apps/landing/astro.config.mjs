@@ -2,14 +2,11 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
-
-// Where the site is served. GitHub Pages by default; a custom domain sets LANDING_SITE (and LANDING_BASE=/).
-const site = process.env.LANDING_SITE ?? 'https://nicolas-meilan.github.io';
-const base = process.env.LANDING_BASE ?? '/RungeBot';
+import { LANDING_BASE, LANDING_SITE } from './site.mjs';
 
 export default defineConfig({
-  site,
-  base,
+  site: LANDING_SITE,
+  base: LANDING_BASE,
   trailingSlash: 'ignore',
   i18n: {
     locales: ['en', 'es'],

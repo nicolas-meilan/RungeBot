@@ -795,6 +795,8 @@ export const en = {
     onThisPage: 'On this page',
     openPanel: 'Open the panel',
     logIn: 'Log in',
+    download: 'Download',
+    siteHome: 'RungeBot home',
     open: 'Documentation',
     guide: 'Guide',
     pageNotFound: 'That page of the documentation does not exist.',

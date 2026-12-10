@@ -797,6 +797,8 @@ export const es: Translation = {
     onThisPage: 'En esta página',
     openPanel: 'Ir al panel',
     logIn: 'Iniciar sesión',
+    download: 'Descargar',
+    siteHome: 'Inicio de RungeBot',
     open: 'Documentación',
     guide: 'Guía',
     pageNotFound: 'Esa página de la documentación no existe.',

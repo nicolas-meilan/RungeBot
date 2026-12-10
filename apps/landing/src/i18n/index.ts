@@ -23,6 +23,14 @@ export function pageUrl(locale: Locale, page: string): string {
   return getRelativeLocaleUrl(locale, page);
 }
 
+/**
+ * The user guide in a language: the panel's documentation, prerendered into <base>/docs/ and <base>/es/docs/ by
+ * scripts/build-docs-site.mjs after the Astro build (not served by `astro dev`).
+ */
+export function guideUrl(locale: Locale): string {
+  return `${pageUrl(locale, '').replace(/\/?$/, '/')}docs/start/`;
+}
+
 /** The page of the current URL, without the base and the language prefix: '', 'privacy', 'terms'. */
 export function currentPage(url: URL): string {
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');

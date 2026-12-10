@@ -1,0 +1,99 @@
+import { createMemoryHistory } from '@tanstack/react-router';
+import { within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { act } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { describe, expect, it } from 'vitest';
+import i18n from '../../apps/web/src/i18n';
+import { DOCS_PAGE_IDS } from '../../apps/web/src/docs/model';
+import { RECIPES } from '../../apps/web/src/docs/recipes';
+import { DocsSiteApp } from '../../apps/web/src/docs/site/DocsSiteApp';
+import { createDocsSiteRouter, prepareDocsSiteHydration } from '../../apps/web/src/docs/site/router';
+import { renderDocsPage } from '../../apps/web/src/docs/site/server';
+import { docsSite, docsSitePage, docsSitePages, siteBaseFromAssets, siteLanguageOf } from '../../apps/web/src/docs/site/site';
+
+const SITE_BASE = '/RungeBot/';
+
+/** Puts a prerendered page in the document, at its address, as the browser gets it. */
+const loadPrerendered = (address: string, html: string) => {
+  window.history.replaceState(null, '', address);
+  const root = document.createElement('div');
+  root.id = 'root';
+  root.innerHTML = html;
+  document.body.replaceChildren(root);
+  return root;
+};
+
+describe('documentation on the public site', () => {
+  it('has a page per documentation page and recipe, in each language', () => {
+    for (const language of ['en', 'es'] as const) {
+      const paths = docsSitePages(language).map(({ path }) => path);
+      expect(paths).toEqual([
+        ...DOCS_PAGE_IDS.map((page) => `/docs/${page}/`),
+        ...RECIPES.map(({ id }) => `/docs/recipes/${id}/`),
+      ]);
+    }
+    expect(docsSitePage('es', '/docs/lists')?.title).toBe('Listas');
+    expect(docsSitePage('en', '/docs/nothing/')).toBeUndefined();
+    expect(docsSitePage('en', '/docs/recipes/nothing/')).toBeUndefined();
+  });
+
+  it('finds its addresses from the base of the landing', () => {
+    expect(siteBaseFromAssets('/RungeBot/docs/')).toBe('/RungeBot/');
+    expect(siteBaseFromAssets('/docs/')).toBe('/');
+    expect(siteLanguageOf('/RungeBot/es/docs/lists/', '/RungeBot/')).toBe('es');
+    expect(siteLanguageOf('/RungeBot/docs/lists/', '/RungeBot/')).toBe('en');
+    expect(siteLanguageOf('/es/docs/lists/', '/')).toBe('es');
+    expect(docsSite('es', '/RungeBot/')).toEqual({
+      language: 'es',
+      basepaths: { en: '/RungeBot', es: '/RungeBot/es' },
+      homes: { en: '/RungeBot/', es: '/RungeBot/es/' },
+    });
+    expect(docsSite('en', '/')).toEqual({
+      language: 'en',
+      basepaths: { en: '/', es: '/es' },
+      homes: { en: '/', es: '/es/' },
+    });
+  });
+
+  it('prerenders a page in its language, with the landing instead of the panel', async () => {
+    const page = docsSitePage('es', '/docs/functions/')!;
+    const { html, title, description } = await renderDocsPage('es', SITE_BASE, page);
+    expect(title).toBe('Funciones · Documentación · RungeBot');
+    expect(description).toBe(page.description);
+    const root = loadPrerendered('/RungeBot/es/docs/functions/', html);
+    expect(root.querySelector('h1')?.textContent).toBe('Funciones');
+    const links = [...root.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(links).toContain('/RungeBot/es/docs/lists/');
+    expect(links).toContain('/RungeBot/es/docs/functions/#if');
+    expect(links).toContain('/RungeBot/docs/functions/');
+    expect(links).toContain('/RungeBot/es/');
+    expect(links).toContain('/RungeBot/es/#donate');
+    expect(links.some((href) => href?.startsWith('/docs'))).toBe(false);
+    expect(root.textContent).toContain('Descargar');
+    expect(root.textContent).not.toContain('Iniciar sesión');
+  });
+
+  it('hydrates a prerendered page without differences, then moves between pages in the browser', async () => {
+    const page = docsSitePage('en', '/docs/recipes/dice/')!;
+    const { html } = await renderDocsPage('en', SITE_BASE, page);
+    const root = loadPrerendered('/RungeBot/docs/recipes/dice/', html);
+    await i18n.changeLanguage('en');
+    const site = docsSite('en', SITE_BASE);
+    const router = createDocsSiteRouter(site, { history: createMemoryHistory({ initialEntries: ['/RungeBot/docs/recipes/dice/'] }) });
+    await prepareDocsSiteHydration(router);
+    const errors: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(root, <DocsSiteApp site={site} router={router} />, { onRecoverableError: (error) => errors.push(error) });
+    });
+    expect(errors).toEqual([]);
+    expect(root.querySelector('h1')?.textContent).toBe(page.title);
+    expect(document.title).toBe('A die with any number of sides · Documentation · RungeBot');
+
+    const menu = within(root).getAllByRole('navigation', { name: 'Documentation' })[0];
+    await userEvent.click(within(menu).getByRole('link', { name: 'Lists' }));
+    expect(await within(root).findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/docs/lists/');
+    expect(document.title).toBe('Lists · Documentation · RungeBot');
+  });
+});

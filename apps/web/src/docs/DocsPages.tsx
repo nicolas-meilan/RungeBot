@@ -1,5 +1,5 @@
-import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/react-router';
-import { BookOpen, ChevronDown, LogIn, PanelsTopLeft } from 'lucide-react';
+import { Link, Navigate, Outlet, useLocation, useParams, useRouterState } from '@tanstack/react-router';
+import { BookOpen, ChevronDown, Download, Heart, LogIn, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DonateButton } from '../about/PanelDialogs';
@@ -15,6 +15,7 @@ import { DOCS_PAGE_IDS, isDocsPageId, RECIPE_GROUPS, type Block, type DocsLangua
 import { DOCS_PAGES } from './pages';
 import { findRecipe, RECIPES } from './recipes';
 import { InlineText, useDocsLanguage } from './shared';
+import { DOCS_SITE_LANGUAGES, useDocsSite, type DocsSite } from './site/site';
 
 const navLinkClass = 'block rounded-lg px-3 py-1.5 text-sm text-fg-muted no-underline transition-colors hover:bg-raised hover:text-fg';
 const activeNavLinkClass = cn(navLinkClass, 'bg-active font-medium text-fg hover:bg-active');
@@ -114,27 +115,84 @@ const PanelButton = () => {
   );
 };
 
+const siteLanguageClass = 'flex h-8 items-center rounded-full px-3 text-[13px] font-semibold uppercase no-underline';
+
+/**
+ * The header's actions on the public site: the same page in the other language, the landing's
+ * download, and its donations.
+ */
+const SiteActions = ({ site }: { site: DocsSite }) => {
+  const { t } = useTranslation();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const current = site.basepaths[site.language].replace(/\/$/, '');
+  const page = pathname.startsWith(`${current}/`) ? pathname.slice(current.length) : pathname;
+  return (
+    <>
+      <nav aria-label={t('language.label')}>
+        <ul className="m-0 flex list-none rounded-full border border-line-strong p-[3px]">
+          {DOCS_SITE_LANGUAGES.map((language) => (
+            <li key={language}>
+              <a
+                href={`${site.basepaths[language].replace(/\/$/, '')}${page}`}
+                hrefLang={language}
+                lang={language}
+                aria-current={language === site.language ? 'true' : undefined}
+                className={cn(siteLanguageClass, language === site.language ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg')}
+              >
+                {language}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">
+        <a href={site.homes[site.language]}><Download aria-hidden /><span className="max-sm:sr-only">{t('docs.download')}</span></a>
+      </Button>
+      <Button
+        asChild
+        variant="secondary"
+        className="size-8 border-red-500/40 bg-red-500/10 px-0 text-red-500 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500"
+      >
+        <a href={`${site.homes[site.language]}#donate`} aria-label={t('donations.open')} title={t('donations.open')}>
+          <Heart className="fill-current" aria-hidden />
+        </a>
+      </Button>
+    </>
+  );
+};
+
 /**
  * The public documentation (/docs): no session needed. A header with the language and the way into
- * the panel, the index on the side (a disclosure on small screens), and the page.
+ * the panel (on the public site, the landing's download instead), the index on the side (a
+ * disclosure on small screens), and the page.
  */
 export const DocsLayout = () => {
   const { t } = useTranslation();
+  const site = useDocsSite();
   const index = useRef<HTMLDetailsElement>(null);
+  const brand = (
+    <>
+      <img className="size-11 object-contain" src={LOGO_URL} alt="" />
+      <span className="text-lg font-bold tracking-tight text-fg">RungeBot</span>
+      <span className="hidden text-sm text-fg-muted sm:inline">{t('docs.title')}</span>
+    </>
+  );
   return (
     <div className="relative min-h-dvh bg-bg">
       <Backdrop className="fixed" />
       <header className="sticky top-0 z-30 border-b border-line bg-nav/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:px-6">
-          <Link to="/docs/$page" params={{ page: 'start' }} className="flex items-center gap-2 no-underline">
-            <img className="size-11 object-contain" src={LOGO_URL} alt="" />
-            <span className="text-lg font-bold tracking-tight text-fg">RungeBot</span>
-            <span className="hidden text-sm text-fg-muted sm:inline">{t('docs.title')}</span>
-          </Link>
+          {site
+            ? <a href={site.homes[site.language]} className="flex items-center gap-2 no-underline" aria-label={t('docs.siteHome')}>{brand}</a>
+            : <Link to="/docs/$page" params={{ page: 'start' }} className="flex items-center gap-2 no-underline">{brand}</Link>}
           <div className="ml-auto flex items-center gap-2">
-            <LanguageSelect className="w-36" />
-            <PanelButton />
-            <DonateButton size="sm" />
+            {site ? <SiteActions site={site} /> : (
+              <>
+                <LanguageSelect className="w-36" />
+                <PanelButton />
+                <DonateButton size="sm" />
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -185,7 +243,11 @@ const OnThisPage = ({ blocks }: { blocks: Block[] }) => {
 /** Scrolls to the #section of the address once the page is on screen, and to the top without one. */
 const useScrollToHash = (key: string) => {
   const hash = useRouterState({ select: (state) => state.location.hash });
+  // On the public site, the page a visitor landed on: the browser placed it before it hydrated, and they may have scrolled.
+  const landed = useRef<string | null>(useDocsSite() ? `${key}${hash}` : null);
   useEffect(() => {
+    if (landed.current === `${key}${hash}`) return;
+    landed.current = null;
     const id = decodeURIComponent(hash.replace(/^#/, ''));
     if (id) document.getElementById(id)?.scrollIntoView();
     else window.scrollTo?.(0, 0);

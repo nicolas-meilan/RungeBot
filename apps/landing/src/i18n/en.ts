@@ -29,6 +29,7 @@ export const en: Messages = {
       faq: 'FAQ',
       donate: 'Donate',
       download: 'Download',
+      guide: 'Guide',
     },
     soon: 'Coming soon',
     soonShort: 'soon',

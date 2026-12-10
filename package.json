@@ -15,7 +15,7 @@
     "build": "tsc -b",
     "build:web": "tsc -p apps/web/tsconfig.json && vite build apps/web",
     "build:overlay": "vite build --config apps/overlay/vite.config.ts apps/overlay",
-    "build:landing": "yarn workspace @runge-bot/landing build",
+    "build:landing": "yarn workspace @runge-bot/landing build && node scripts/build-docs-site.mjs",
     "bundle:server": "yarn build && yarn build:web && yarn build:overlay && node scripts/bundle-server.mjs",
     "smoke:bundle": "node scripts/smoke-bundle.mjs",
     "build:desktop": "yarn bundle:server && node scripts/bundle-desktop.mjs",

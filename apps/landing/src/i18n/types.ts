@@ -55,6 +55,7 @@ export interface Messages {
       faq: string;
       donate: string;
       download: string;
+      guide: string;
     };
     soon: string;
     soonShort: string;

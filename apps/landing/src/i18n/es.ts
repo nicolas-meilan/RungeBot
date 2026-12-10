@@ -29,6 +29,7 @@ export const es: Messages = {
       faq: 'Preguntas',
       donate: 'Donar',
       download: 'Descargar',
+      guide: 'Guía',
     },
     soon: 'Próximamente',
     soonShort: 'muy pronto',
