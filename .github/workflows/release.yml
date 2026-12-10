@@ -3,6 +3,8 @@ name: Release
 # Publishing a GitHub release builds the desktop app and attaches its packages to that release. The version comes from
 # the tag (v1.4.0 → 1.4.0); a tag with a pre-release part (v0.1.0-beta.1) must be published as a pre-release.
 # Platforms go in separate jobs so a later one (Linux, then macOS) never holds back or removes the Windows packages.
+# The installed app updates itself from the update file of its platform (latest.yml for the Windows installer): it is
+# uploaded last, so a release offers an update only once all its packages are there.
 
 on:
   release:
@@ -65,6 +67,16 @@ jobs:
         working-directory: apps/desktop/release
         run: |
           files=("RungeBot-Setup-$VERSION.exe" "RungeBot-Portable-$VERSION.exe")
+          if ! grep -qx "version: $VERSION" latest.yml; then
+            echo "::error::latest.yml is not for $VERSION."
+            cat latest.yml
+            exit 1
+          fi
           sha256sum "${files[@]}" > SHA256SUMS-windows.txt
           cat SHA256SUMS-windows.txt
-          gh release upload "$TAG" "${files[@]}" SHA256SUMS-windows.txt --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "${files[@]}" "RungeBot-Setup-$VERSION.exe.blockmap" SHA256SUMS-windows.txt --clobber --repo "$GITHUB_REPOSITORY"
+
+      # Last: with it, the installed apps start offering this version.
+      - name: Upload the update file
+        working-directory: apps/desktop/release
+        run: gh release upload "$TAG" latest.yml --clobber --repo "$GITHUB_REPOSITORY"

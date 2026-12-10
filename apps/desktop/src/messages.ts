@@ -51,6 +51,25 @@ export interface DesktopMessages {
   importKeyInvalid: string;
   keyImported: (previousFile: string | undefined) => string;
   actionFailed: string;
+  update: {
+    /** The dialog at startup. */
+    availableTitle: (version: string) => string;
+    available: (current: string) => string;
+    availableManual: (current: string) => string;
+    installAndRestart: string;
+    openDownload: string;
+    notNow: string;
+    /** A notification when the app started hidden in the tray. */
+    notification: (version: string) => { title: string; body: string };
+    failedTitle: string;
+    /** Tray items. */
+    trayInstall: (version: string) => string;
+    trayDownload: (version: string) => string;
+    trayDownloading: (version: string, percent: number) => string;
+    trayCancel: string;
+    trayInstalling: (version: string) => string;
+    trayRetry: (version: string) => string;
+  };
 }
 
 const en: DesktopMessages = {
@@ -114,6 +133,22 @@ const en: DesktopMessages = {
   importKeyInvalid: 'The file has no valid key: it must be a recovery key saved by RungeBot, or a .env file with ENCRYPTION_KEY (at least 32 characters).',
   keyImported: (previousFile) => `Key imported. The server restarts with it.${previousFile ? ` The previous key was kept in ${previousFile}.` : ''}`,
   actionFailed: 'Something went wrong',
+  update: {
+    availableTitle: (version) => `RungeBot ${version} is available`,
+    available: (current) => `You have ${current}. Update now? The bot stops for a moment, the new version is installed, and RungeBot opens again. Your channels and settings are kept.`,
+    availableManual: (current) => `You have ${current}. This copy of RungeBot cannot update itself: download the new version from its release page.`,
+    installAndRestart: 'Update and restart',
+    openDownload: 'Open the download page',
+    notNow: 'Not now',
+    notification: (version) => ({ title: `RungeBot ${version} is available`, body: 'Open RungeBot to update it.' }),
+    failedTitle: 'The update failed',
+    trayInstall: (version) => `Update to ${version} and restart`,
+    trayDownload: (version) => `Download ${version}…`,
+    trayDownloading: (version, percent) => `Downloading ${version}… ${percent}%`,
+    trayCancel: 'Cancel the download',
+    trayInstalling: (version) => `Installing ${version}…`,
+    trayRetry: (version) => `Retry the update to ${version}`,
+  },
 };
 
 const es: DesktopMessages = {
@@ -177,6 +212,22 @@ const es: DesktopMessages = {
   importKeyInvalid: 'El archivo no tiene una clave válida: tiene que ser una clave de recuperación guardada por RungeBot, o un .env con ENCRYPTION_KEY (de al menos 32 caracteres).',
   keyImported: (previousFile) => `Clave importada. El servidor se reinicia con ella.${previousFile ? ` La clave anterior quedó en ${previousFile}.` : ''}`,
   actionFailed: 'Algo salió mal',
+  update: {
+    availableTitle: (version) => `Está disponible RungeBot ${version}`,
+    available: (current) => `Tenés la ${current}. ¿Actualizar ahora? El bot se detiene un momento, se instala la versión nueva y RungeBot se vuelve a abrir. Tus canales y ajustes se conservan.`,
+    availableManual: (current) => `Tenés la ${current}. Esta copia de RungeBot no se puede actualizar sola: descargá la versión nueva desde su página.`,
+    installAndRestart: 'Actualizar y reiniciar',
+    openDownload: 'Abrir la página de descarga',
+    notNow: 'Ahora no',
+    notification: (version) => ({ title: `Está disponible RungeBot ${version}`, body: 'Abrí RungeBot para actualizarlo.' }),
+    failedTitle: 'No se pudo actualizar',
+    trayInstall: (version) => `Actualizar a ${version} y reiniciar`,
+    trayDownload: (version) => `Descargar ${version}…`,
+    trayDownloading: (version, percent) => `Descargando ${version}… ${percent}%`,
+    trayCancel: 'Cancelar la descarga',
+    trayInstalling: (version) => `Instalando ${version}…`,
+    trayRetry: (version) => `Reintentar la actualización a ${version}`,
+  },
 };
 
 /** The texts for a locale such as `es-AR` or `en-US`. */

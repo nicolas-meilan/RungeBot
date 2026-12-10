@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DESKTOP_BRIDGE_KEY, type DesktopBridge } from '@runge-bot/contracts/desktop';
+import { DESKTOP_BRIDGE_KEY, type DesktopBridge, type UpdateState } from '@runge-bot/contracts/desktop';
 import { mockSession, network, renderApp } from './helpers';
 
 const SETTINGS_PATH = '/channels/00000000-0000-4000-8000-000000000001/settings';
@@ -14,15 +14,26 @@ const mockSettings = () => network.use(
   })),
 );
 
-/** Puts a desktop bridge in the window, as the app's preload script does. */
-const installBridge = (startWithSystem = false) => {
+const RELEASE_URL = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.2.0';
+
+/** Puts a desktop bridge in the window, as the app's preload script does. `emitUpdate` plays the main process. */
+const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }) => {
   let enabled = startWithSystem;
-  const bridge: DesktopBridge = {
+  const listeners = new Set<(state: UpdateState) => void>();
+  const bridge: DesktopBridge & { emitUpdate: (state: UpdateState) => void } = {
     version: '9.9.9',
     platform: 'win32',
     openExternal: vi.fn(async () => undefined),
     getStartWithSystem: vi.fn(async () => enabled),
     setStartWithSystem: vi.fn(async (value: boolean) => { enabled = value; return enabled; }),
+    getUpdate: vi.fn(async () => update),
+    onUpdate: (listener) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    installUpdate: vi.fn(async () => undefined),
+    cancelUpdate: vi.fn(async () => undefined),
+    emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
   return bridge;
@@ -90,5 +101,49 @@ describe('desktop settings', () => {
     expect(await screen.findByRole('switch', { name: 'Moderators can use this panel' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Desktop app' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Start with the system' })).toBeNull();
+  });
+});
+
+describe('desktop update', () => {
+  it('offers a newer release in the menu and follows its download', async () => {
+    const bridge = installBridge(false, { status: 'available', version: '1.2.0', releaseUrl: RELEASE_URL, canInstall: true });
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    expect(await screen.findByText('RungeBot 1.2.0 is available')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /What's new/ }).getAttribute('href')).toBe(RELEASE_URL);
+    await userEvent.click(screen.getByRole('button', { name: 'Update and restart' }));
+    expect(bridge.installUpdate).toHaveBeenCalled();
+
+    act(() => bridge.emitUpdate({ status: 'downloading', version: '1.2.0', releaseUrl: RELEASE_URL, percent: 40 }));
+    expect(await screen.findByText('Downloading 1.2.0… 40%')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(bridge.cancelUpdate).toHaveBeenCalled();
+
+    act(() => bridge.emitUpdate({ status: 'failed', version: '1.2.0', releaseUrl: RELEASE_URL, message: 'connection reset' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The update to 1.2.0 failed: connection reset');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('offers only the download when the app cannot install it, and nothing without a newer release', async () => {
+    installBridge(false, { status: 'available', version: '1.2.0', releaseUrl: RELEASE_URL, canInstall: false });
+    mockSession();
+    mockSettings();
+    const { unmount } = renderApp(SETTINGS_PATH);
+    expect(await screen.findByRole('button', { name: 'Download' })).toBeTruthy();
+    unmount();
+
+    installBridge();
+    renderApp(SETTINGS_PATH);
+    expect(await screen.findByRole('switch', { name: 'Start with the system' })).toBeTruthy();
+    expect(screen.queryByText(/is available/)).toBeNull();
+  });
+
+  it('does not show in a browser', async () => {
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    expect(await screen.findByRole('switch', { name: 'Moderators can use this panel' })).toBeTruthy();
+    expect(screen.queryByText(/is available/)).toBeNull();
   });
 });

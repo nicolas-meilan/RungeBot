@@ -16,8 +16,9 @@ import {
   Tray,
   utilityProcess,
   type IpcMainInvokeEvent,
+  type MessageBoxOptions,
 } from 'electron';
-import { DESKTOP_IPC } from '@runge-bot/contracts/desktop';
+import { DESKTOP_IPC, type UpdateState } from '@runge-bot/contracts/desktop';
 import type { OverlayUrl, ServerNotice } from '@runge-bot/contracts/serverProcess';
 import {
   createLinuxAutoStart,
@@ -28,6 +29,7 @@ import {
   type LaunchCommand,
 } from './autoStart';
 import { DAILY_BACKUP_CHECK_MS, isDailyBackupDue } from './dailyBackup';
+import { createElectronUpdater } from './electronUpdater';
 import {
   EncryptionKeyError,
   formatRecoveryKey,
@@ -50,6 +52,7 @@ import {
   type ServerChild,
   type ServerHost,
 } from './serverHost';
+import { createUpdateController, type UpdateController } from './updates';
 import { forgetBrowsingData, forgetTwitchSession, isBotLoginUrl, isLogoutRequest } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
 
@@ -85,6 +88,12 @@ const launchCommand: LaunchCommand = app.isPackaged
   ? { executable: process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE || process.execPath, args: [] }
   : { executable: process.execPath, args: [app.getAppPath()] };
 
+/**
+ * The app installs a newer release by itself only from the Windows installer. The portable .exe (and, for now, the
+ * other systems) only says there is one and opens its page.
+ */
+const canInstallUpdates = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE;
+
 /** Started by the system at login: the app stays in the tray. */
 const startedHidden = process.argv.includes(HIDDEN_ARGUMENT)
   || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
@@ -99,8 +108,10 @@ let quitting = false;
 let readyToQuit = false;
 /** A restart asked from the menu (or a key import) is running. */
 let restarting = false;
+/** Looks for newer releases; only in the packaged app (a development run has nothing to update). */
+let updates: UpdateController | undefined;
 
-const trayState: TrayState = { status: 'starting', notices: [], overlayUrls: [], autoStart: false };
+const trayState: TrayState = { status: 'starting', notices: [], overlayUrls: [], autoStart: false, update: { status: 'none' } };
 
 const logError = (what: string) => (error: unknown) => console.error(`${what}:`, error);
 
@@ -166,6 +177,8 @@ const refreshTray = () => {
     restartBot: () => { void restartServer(); },
     setAutoStart,
     quit: () => app.quit(),
+    installUpdate,
+    cancelUpdate: () => updates?.cancel(),
     help: helpActions,
   })));
 };
@@ -406,6 +419,73 @@ const helpActions: HelpActions = {
   openAbout: () => showPanel('/about'),
 };
 
+// ---- Updates ----
+
+/** Installs the available release, or opens its page when this copy of the app cannot install it. */
+function installUpdate() {
+  const state = updates?.state();
+  if (!updates || !state || (state.status !== 'available' && state.status !== 'failed')) return;
+  if (canInstallUpdates) void updates.install();
+  else openExternal(state.releaseUrl);
+}
+
+/**
+ * Before the installer runs: the server stops (nothing uses the database while the app is replaced), and the app is
+ * marked as quitting so the window closes and before-quit lets electron-updater's quit through.
+ */
+const stopForUpdate = async () => {
+  quitting = true;
+  setStatus('stopped');
+  await server?.stop(SHUTDOWN_TIMEOUT_MS);
+  readyToQuit = true;
+  tray?.destroy();
+  tray = undefined;
+};
+
+const onUpdateChange = (state: UpdateState) => {
+  trayState.update = state;
+  refreshTray();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    // The taskbar shows the download; 2 is the indeterminate bar while the installer starts.
+    mainWindow.setProgressBar(state.status === 'downloading' ? state.percent / 100 : state.status === 'installing' ? 2 : -1);
+    mainWindow.webContents.send(DESKTOP_IPC.updateChanged, state);
+  }
+  if (state.status === 'failed') {
+    void dialog.showMessageBox({ type: 'error', title: 'RungeBot', message: messages().update.failedTitle, detail: state.message });
+  }
+};
+
+/**
+ * At every start: if a newer release is out, asks whether to install it now. "Not now" is not remembered: the tray
+ * and the panel keep offering it during this session, and the next start asks again. Started hidden at login, the
+ * app only notifies.
+ */
+const offerUpdate = async (showDialog: boolean) => {
+  if (!updates) return;
+  const state = await updates.check();
+  if (state.status !== 'available' || quitting) return;
+  const texts = messages();
+  if (!showDialog) {
+    const { title, body } = texts.update.notification(state.version);
+    notify(title, body);
+    return;
+  }
+  const options: MessageBoxOptions = {
+    type: 'info',
+    title: 'RungeBot',
+    message: texts.update.availableTitle(state.version),
+    detail: state.canInstall ? texts.update.available(app.getVersion()) : texts.update.availableManual(app.getVersion()),
+    buttons: [state.canInstall ? texts.update.installAndRestart : texts.update.openDownload, texts.update.notNow],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  };
+  const { response } = mainWindow && !mainWindow.isDestroyed()
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options);
+  if (response === 0) installUpdate();
+};
+
 // ---- Window ----
 
 /** Opens a Twitch login over the panel; when Twitch comes back to the app, the panel loads that URL (the callback). */
@@ -555,6 +635,11 @@ const start = async () => {
   ipcMain.handle(DESKTOP_IPC.setStartWithSystem, (event, enabled: unknown) => (
     fromPanel(event) && typeof enabled === 'boolean' ? setAutoStart(enabled) : readAutoStart()
   ));
+  ipcMain.handle(DESKTOP_IPC.getUpdate, (event): UpdateState => (
+    fromPanel(event) && updates ? updates.state() : { status: 'none' }
+  ));
+  ipcMain.handle(DESKTOP_IPC.installUpdate, (event) => { if (fromPanel(event)) installUpdate(); });
+  ipcMain.handle(DESKTOP_IPC.cancelUpdate, (event) => { if (fromPanel(event)) updates?.cancel(); });
 
   serverEnv = buildServerEnv(process.env, {
     dataDir: userData,
@@ -594,7 +679,19 @@ const start = async () => {
   setInterval(() => { void refreshOverlayUrls(); }, OVERLAY_URLS_REFRESH_MS).unref();
   setInterval(() => { void runDailyBackup(); }, DAILY_BACKUP_CHECK_MS).unref();
 
-  mainWindow = createWindow(!startedHidden || !tray);
+  const showWindow = !startedHidden || !tray;
+  mainWindow = createWindow(showWindow);
+  if (app.isPackaged) {
+    updates = createUpdateController({
+      updater: createElectronUpdater((line) => console.log(line)),
+      canInstall: canInstallUpdates,
+      beforeInstall: stopForUpdate,
+      onChange: onUpdateChange,
+      log: (message, error) => logError(message)(error),
+    });
+    // In parallel with the server's start: the bot runs while the user decides.
+    void offerUpdate(showWindow).catch(logError('Could not offer the update'));
+  }
   await launch(host, false);
 };
 

@@ -20,11 +20,33 @@ export const desktopInfoSchema = z.object({
 });
 export type DesktopInfo = z.infer<typeof desktopInfoSchema>;
 
+/**
+ * A newer release of the app, as the panel shows it. `canInstall`: the app can download and install it by itself (the
+ * Windows installer); otherwise (the portable .exe, other systems for now) the release page has the download.
+ */
+export const updateStateSchema = z.discriminatedUnion('status', [
+  /** No newer release (or it could not be checked). */
+  z.object({ status: z.literal('none') }),
+  z.object({ status: z.literal('available'), version: z.string(), releaseUrl: z.string(), canInstall: z.boolean() }),
+  /** `percent`: 0 to 100. */
+  z.object({ status: z.literal('downloading'), version: z.string(), releaseUrl: z.string(), percent: z.number().min(0).max(100) }),
+  /** Downloaded: the server is stopping and the installer starts; the app opens again when it ends. */
+  z.object({ status: z.literal('installing'), version: z.string(), releaseUrl: z.string() }),
+  /** The download or the installation failed: it can be retried. */
+  z.object({ status: z.literal('failed'), version: z.string(), releaseUrl: z.string(), message: z.string() }),
+]);
+export type UpdateState = z.infer<typeof updateStateSchema>;
+
 /** IPC channels between the preload script and the main process. */
 export const DESKTOP_IPC = {
   openExternal: 'runge-desktop:open-external',
   getStartWithSystem: 'runge-desktop:get-start-with-system',
   setStartWithSystem: 'runge-desktop:set-start-with-system',
+  getUpdate: 'runge-desktop:get-update',
+  installUpdate: 'runge-desktop:install-update',
+  cancelUpdate: 'runge-desktop:cancel-update',
+  /** From the main process: the new UpdateState. */
+  updateChanged: 'runge-desktop:update-changed',
 } as const;
 
 export interface DesktopBridge extends DesktopInfo {
@@ -34,4 +56,12 @@ export interface DesktopBridge extends DesktopInfo {
   getStartWithSystem: () => Promise<boolean>;
   /** Turns starting with the system on or off; resolves with the new value. */
   setStartWithSystem: (enabled: boolean) => Promise<boolean>;
+  /** Whether a newer release is available, and how its download or installation goes. */
+  getUpdate: () => Promise<UpdateState>;
+  /** Calls `listener` with every change of the update state; returns the function that stops it. */
+  onUpdate: (listener: (state: UpdateState) => void) => () => void;
+  /** Downloads the available release, stops the server, installs it, and opens the app again. */
+  installUpdate: () => Promise<void>;
+  /** Cancels a download in progress. */
+  cancelUpdate: () => Promise<void>;
 }

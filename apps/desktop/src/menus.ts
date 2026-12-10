@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron';
+import type { UpdateState } from '@runge-bot/contracts/desktop';
 import type { OverlayUrl, ServerNotice } from '@runge-bot/contracts/serverProcess';
 import type { DesktopMessages } from './messages';
 
@@ -11,6 +12,7 @@ export interface TrayState {
   notices: ServerNotice[];
   overlayUrls: OverlayUrl[];
   autoStart: boolean;
+  update: UpdateState;
 }
 
 /** What the items of the Help menu do (the app menu and the tray share it). */
@@ -29,6 +31,9 @@ export interface TrayActions {
   restartBot: () => void;
   setAutoStart: (enabled: boolean) => void;
   quit: () => void;
+  /** Installs the available release (or opens its page when the app cannot install it). */
+  installUpdate: () => void;
+  cancelUpdate: () => void;
   help: HelpActions;
 }
 
@@ -62,9 +67,32 @@ const overlayItem = (urls: OverlayUrl[], texts: DesktopMessages, copy: (url: str
   };
 };
 
+/** The update items: what to do with a newer release, or how its download goes. */
+const updateItems = (update: UpdateState, texts: DesktopMessages, actions: TrayActions): MenuItemConstructorOptions[] => {
+  switch (update.status) {
+  case 'none':
+    return [];
+  case 'available':
+    return [{
+      label: update.canInstall ? texts.update.trayInstall(update.version) : texts.update.trayDownload(update.version),
+      click: actions.installUpdate,
+    }];
+  case 'downloading':
+    return [
+      { label: texts.update.trayDownloading(update.version, update.percent), enabled: false },
+      { label: texts.update.trayCancel, click: actions.cancelUpdate },
+    ];
+  case 'installing':
+    return [{ label: texts.update.trayInstalling(update.version), enabled: false }];
+  case 'failed':
+    return [{ label: texts.update.trayRetry(update.version), click: actions.installUpdate }];
+  }
+};
+
 export const buildTrayMenu = (state: TrayState, texts: DesktopMessages, actions: TrayActions): MenuItemConstructorOptions[] => [
   { label: trayStatusLabel(state, texts), enabled: false },
   ...state.notices.map((notice) => ({ label: texts.noticeLine(notice), enabled: false })),
+  ...updateItems(state.update, texts, actions),
   { type: 'separator' },
   { label: texts.menu.openPanel, click: actions.openPanel },
   overlayItem(state.status === 'running' ? state.overlayUrls : [], texts, actions.copyOverlayUrl),

@@ -4,7 +4,7 @@ Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritori
 
 > Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
 >
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`: E1, E2 y E3 hechos; E4 implementado con su prueba manual pendiente (se decidió avanzar sin ella); E5 prioriza Windows y se cierra con su validación completa; Linux va después y macOS al final. Hay setup y portable generados y probados empaquetados (`yarn smoke:desktop`), pendientes de instalación en máquina limpia. E6 implementado para Windows (`release.yml`): falta la variable `PUBLIC_CLIENT_ID` del repo y un pre-release de prueba.
+> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel) y D (overlay), todos en `main`. `database.db` está en la migración `017_overlay_trigger_cooldown`. Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **En curso: Plan E** ([ROADMAP-E.md](ROADMAP-E.md)), rama `feat/desktop`: E1, E2 y E3 hechos; E4 implementado con su prueba manual pendiente (se decidió avanzar sin ella); E5 prioriza Windows y se cierra con su validación completa; Linux va después y macOS al final. Hay setup y portable generados y probados empaquetados (`yarn smoke:desktop`), pendientes de instalación en máquina limpia. E6 implementado para Windows (`release.yml`): falta la variable `PUBLIC_CLIENT_ID` del repo y un pre-release de prueba. E7 (actualización al iniciar con electron-updater, Windows NSIS) implementado: falta probarlo de punta a punta con dos pre-releases. Siguiente: las validaciones pendientes de E4 a E7; después, Linux (E5 a E7) o E8.
 
 ## Pendientes de prueba manual (de C y D)
 
@@ -49,7 +49,7 @@ Decisión abierta: **cuándo sumar Postgres a CI** (F2); se adelanta si aparece 
 
 ## Plan E: app de escritorio (en curso)
 
-Ver [ROADMAP-E.md](ROADMAP-E.md): E1 server embebible, E2 bundle del server, E3 `apps/desktop` mínimo, E4 comodidades y "Acerca de", E5 instaladores, E6 build en GitHub Releases, E7 aviso de actualización, E8 firma y auto-update.
+Ver [ROADMAP-E.md](ROADMAP-E.md): E1 server embebible, E2 bundle del server, E3 `apps/desktop` mínimo, E4 comodidades y "Acerca de", E5 instaladores, E6 build en GitHub Releases, E7 actualización al iniciar, E8 firma y mejoras opcionales.
 
 ## Plan F: Servidor
 

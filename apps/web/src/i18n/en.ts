@@ -201,6 +201,17 @@ export const en = {
     mercadoPagoAlias: 'the Mercado Pago alias',
     license: 'License',
   },
+  update: {
+    available: 'RungeBot {{version}} is available',
+    install: 'Update and restart',
+    download: 'Download',
+    releaseNotes: 'What\'s new',
+    downloading: 'Downloading {{version}}… {{percent}}%',
+    cancel: 'Cancel',
+    installing: 'Installing {{version}}. RungeBot opens again in a moment.',
+    failed: 'The update to {{version}} failed: {{message}}',
+    retry: 'Retry',
+  },
   notFound: {
     channelTitle: 'Channel not found',
     channelText: 'This channel does not exist or you cannot manage it. Pick one of yours.',

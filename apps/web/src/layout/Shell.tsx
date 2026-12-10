@@ -6,6 +6,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
+import { UpdateNotice } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { LogoutButton } from '../session/LogoutButton';
@@ -185,6 +186,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           </a>
         </div>
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          <UpdateNotice />
           <ConnectionStatus connection={connection} />
           <LanguageSelect />
           <Link to="/about" className="flex items-center gap-2 px-1 text-xs text-fg-muted no-underline hover:text-fg" onClick={closeMenu}>

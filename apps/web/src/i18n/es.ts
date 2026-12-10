@@ -203,6 +203,17 @@ export const es: Translation = {
     mercadoPagoAlias: 'el alias de Mercado Pago',
     license: 'Licencia',
   },
+  update: {
+    available: 'Está disponible RungeBot {{version}}',
+    install: 'Actualizar y reiniciar',
+    download: 'Descargar',
+    releaseNotes: 'Novedades',
+    downloading: 'Descargando {{version}}… {{percent}}%',
+    cancel: 'Cancelar',
+    installing: 'Instalando {{version}}. RungeBot se vuelve a abrir en un momento.',
+    failed: 'No se pudo actualizar a {{version}}: {{message}}',
+    retry: 'Reintentar',
+  },
   notFound: {
     channelTitle: 'Canal no encontrado',
     channelText: 'Este canal no existe o no podés administrarlo. Elegí uno de los tuyos.',

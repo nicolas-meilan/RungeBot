@@ -11,6 +11,8 @@ const actions = (): TrayActions => ({
   restartBot: vi.fn(),
   setAutoStart: vi.fn(),
   quit: vi.fn(),
+  installUpdate: vi.fn(),
+  cancelUpdate: vi.fn(),
   help: {
     openDataFolder: vi.fn(),
     openLogs: vi.fn(),
@@ -22,7 +24,7 @@ const actions = (): TrayActions => ({
 });
 
 const state = (changes: Partial<TrayState> = {}): TrayState => ({
-  status: 'running', notices: [], overlayUrls: [], autoStart: false, ...changes,
+  status: 'running', notices: [], overlayUrls: [], autoStart: false, update: { status: 'none' }, ...changes,
 });
 
 const item = (menu: MenuItemConstructorOptions[], label: string) => {
@@ -36,6 +38,26 @@ const click = (entry: MenuItemConstructorOptions, checked = false) => {
 };
 
 describe('buildTrayMenu', () => {
+  it('offers a newer release after the status, and follows its download', () => {
+    const releaseUrl = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.2.0';
+    const labels = (update: TrayState['update']) => buildTrayMenu(state({ update }), texts, actions()).slice(1, 3).map(({ label }) => label);
+    expect(buildTrayMenu(state(), texts, actions())[1]).toEqual({ type: 'separator' });
+
+    const available = actions();
+    click(item(buildTrayMenu(state({ update: { status: 'available', version: '1.2.0', releaseUrl, canInstall: true } }), texts, available), 'Actualizar a 1.2.0 y reiniciar'));
+    expect(available.installUpdate).toHaveBeenCalled();
+    expect(labels({ status: 'available', version: '1.2.0', releaseUrl, canInstall: false })[0]).toBe('Descargar 1.2.0…');
+
+    const downloading = actions();
+    const menu = buildTrayMenu(state({ update: { status: 'downloading', version: '1.2.0', releaseUrl, percent: 40 } }), texts, downloading);
+    expect(item(menu, 'Descargando 1.2.0… 40%').enabled).toBe(false);
+    click(item(menu, 'Cancelar la descarga'));
+    expect(downloading.cancelUpdate).toHaveBeenCalled();
+
+    expect(labels({ status: 'installing', version: '1.2.0', releaseUrl })[0]).toBe('Instalando 1.2.0…');
+    expect(labels({ status: 'failed', version: '1.2.0', releaseUrl, message: 'x' })[0]).toBe('Reintentar la actualización a 1.2.0');
+  });
+
   it('shows the status and the problems first', () => {
     const menu = buildTrayMenu(state({ notices: [{ kind: 'login-expired', account: 'botty' }] }), texts, actions());
     expect(menu.slice(0, 2)).toEqual([

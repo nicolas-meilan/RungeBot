@@ -19,8 +19,10 @@
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
+    "builder-util-runtime": "9.7.1",
     "electron": "45.7.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "electron-updater": "^6.8.12"
   },
   "build": {
     "appId": "com.rungebot.app",
@@ -41,6 +43,14 @@
     ],
     "asarUnpack": [
       "node_modules/better-sqlite3/**/*"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nicolas-meilan",
+        "repo": "RungeBot",
+        "releaseType": "release"
+      }
     ],
     "mac": {
       "category": "public.app-category.utilities",
