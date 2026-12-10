@@ -56,6 +56,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 20. [Database](#database)
 21. [Project structure](#project-structure)
 22. [License](#license)
+23. [Desktop app](#desktop-app)
 
 ---
 
@@ -223,6 +224,45 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
+
+## Desktop app
+
+RungeBot is also packaged as a desktop app. A packaged build includes its server, panel, overlay, SQLite module, and Node runtime; people installing it do not need Node, Yarn, the repository, or an `.env` file. Published installers will be attached to [GitHub Releases](https://github.com/nicolas-meilan/RungeBot/releases) when release automation is set up.
+
+To build an installer locally, install the development requirements above and run `yarn dist:desktop` on the target operating system:
+
+- **Windows x64:** `apps/desktop/release/RungeBot-Setup-<version>.exe`. The assisted installer is per-user and does not need administrator access. If SmartScreen warns about the unsigned installer, choose **More info → Run anyway**.
+- **macOS:** `RungeBot-<version>-arm64.dmg` and `RungeBot-<version>-x64.dmg`. Open the DMG and drag RungeBot to Applications. Because the app is not notarized, macOS may require **System Settings → Privacy & Security → Open Anyway** on first launch.
+- **Linux x64:** `RungeBot-<version>.AppImage` or `rungebot_<version>_amd64.deb` for Ubuntu/Debian. The deb declares the `libsecret` runtime dependency used by secure storage.
+
+On Windows, the build commands can be run separately:
+
+```powershell
+yarn dist:desktop:setup      # RungeBot-Setup-<version>.exe (NSIS installer)
+yarn dist:desktop:portable  # RungeBot-Portable-<version>.exe (no installer)
+```
+
+Both are x64 and are written to `apps/desktop/release/`. Portable means the app itself does not install into Program Files or create shortcuts; its database and settings still go in the normal per-user data folder, so copying or deleting the portable EXE does not move or erase them. The setup build is the default for `yarn dist:desktop` on Windows.
+
+The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
+
+### Moving from `yarn start`
+
+1. Stop the server and close RungeBot if it is already open.
+2. Copy `database.db` and the `overlay-assets/` folder from the repository's data folder into the desktop app's data folder above. Do not copy the old `backup/` folder unless you also want those historical backups.
+3. Open the desktop app and choose **Help → Import recovery key**. Select the old `.env` file (or a recovery-key file containing the same `ENCRYPTION_KEY`). The app saves the key in the operating system's secure storage and restarts its server.
+
+Keep a separate copy of the old database and key until confirming that the panel, Twitch logins, and OBS overlays work in the desktop app. OBS overlay URLs continue to use `http://localhost:6789`.
+
+### Code signing
+
+Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store. See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
+For public Windows downloads outside the Store, buy an **OV Authenticode code-signing certificate** from a trusted certificate authority, complete its identity checks, then sign every release with the same publisher identity. Microsoft's current guidance puts OV certificates around **USD 150–300/year**; the authority, key storage, taxes, and Argentina-specific availability affect the quote. Public keys are commonly held in a hardware token or HSM. If the CA provides a PFX file instead, electron-builder can use it during `yarn dist:desktop:setup` or `yarn dist:desktop:portable` when `CSC_LINK` points to that file and `CSC_KEY_PASSWORD` is set in the build environment. Keep the password out of committed files and shell history. Hardware-backed certificates need the CA's signing tool or a signing integration instead of a PFX path.
+
+Microsoft's managed **Artifact Signing** service (formerly Trusted Signing) is USD 9.99/month for its Basic plan, but its current public-trust enrollment does not cover an individual developer in Argentina; individual enrollment is limited to the United States and Canada, and organization enrollment to the US, Canada, EU, and UK. See Microsoft's [availability and enrollment](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) and [pricing](https://azure.microsoft.com/en-us/products/artifact-signing).
+
+For macOS, a **Developer ID Application** certificate plus notarization is a separate Apple setup. The Apple Developer Program costs **USD 99/year** (or local pricing); signing and notarizing the DMG/app removes the first-run “Open Anyway” flow for typical downloads. See [Apple's membership fees](https://developer.apple.com/help/account/membership/program-enrollment/). Windows signing does not sign the macOS app, and neither is needed for Linux packages.
 
 ## Core concepts
 

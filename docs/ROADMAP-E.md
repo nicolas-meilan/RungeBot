@@ -1,6 +1,6 @@
 # Plan E: app de escritorio
 
-Objetivo: un streamer descarga **un solo instalador para su sistema** desde GitHub Releases (Windows `RungeBot-Setup-x.y.z.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`), lo instala, abre **RungeBot**, se loguea con Twitch y el bot corre, sin Node, sin `.env` y sin terminal. Cuando sale una versión nueva, el panel muestra una pill roja que lleva a la página del release.
+Objetivo: un streamer descarga **un solo instalador para su sistema** desde GitHub Releases (Windows `RungeBot-Setup-x.y.z.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`), lo instala, abre **RungeBot**, se loguea con Twitch y el bot corre, sin Node, sin `.env` y sin terminal. Prioridad de entrega: Windows primero, Linux después y macOS al final. El primer cierre del plan se considera alcanzado cuando Windows funciona correctamente; Linux y macOS son ampliaciones posteriores que no bloquean ese cierre. En cada inicio, si hay una actualización, RungeBot ofrece instalarla y reiniciarse o posponerla hasta el próximo inicio.
 
 > Cada paso se hace en una conversación nueva y en la rama del plan (`feat/desktop`, salida de `main` cuando entre `chore/overlay`). Al terminar un paso: ✅, "Cómo quedó" y actualizar el estado del [ROADMAP](ROADMAP.md).
 
@@ -20,9 +20,9 @@ Objetivo: un streamer descarga **un solo instalador para su sistema** desde GitH
 | Login del panel | Dentro de la ventana: se permite navegar a `id.twitch.tv` / `www.twitch.tv` para el login; cualquier otro origen externo se abre en el navegador del sistema. | La cookie de sesión queda en la ventana; los links de la guía o de releases van afuera. |
 | Empaquetado | El server se **bundlea** (esbuild) a un solo JS con `better-sqlite3` como única dependencia externa; electron-builder empaqueta `apps/desktop` con ese bundle, `apps/web/dist`, `apps/overlay/dist` y `data/`. `better-sqlite3` se recompila para Electron (`@electron/rebuild`) y va en `asarUnpack`. | Empaquetar los workspaces con sus symlinks y todo `node_modules` es frágil y pesado. |
 | Releases | **Publicar un release en GitHub dispara el build** (`on: release: types: [published]`): un workflow por plataforma compila, empaqueta y sube los instaladores a ese mismo release. La versión sale del tag (`v1.4.0` → `1.4.0`). | Es el flujo que se pidió: armar el release en GitHub y que se buildee solo. |
-| Aviso de update | **Solo aviso**, sin auto-update: el main consulta `GET https://api.github.com/repos/nicolas-meilan/RungeBot/releases/latest` al arrancar y cada 6 h, compara semver con `app.getVersion()` y, si hay una mayor **que ya tenga el instalador de esta plataforma subido**, la pill roja aparece en el panel y en el tray, y abre `html_url` del release con `shell.openExternal`. | Sin firma de código, el auto-update de verdad no es confiable (macOS lo exige). El chequeo de assets evita mandar a un release que todavía se está buildeando. |
-| Plataformas | **Windows x64** (NSIS), **macOS arm64 y x64** (un `.dmg` por arquitectura) y **Linux x64** (`.AppImage` y `.deb`). Windows es la referencia: cada paso se prueba ahí primero; macOS y Linux se prueban antes de cerrar E5. | El código es el mismo; lo que cambia es el instalador, el tray y la firma. Un `.dmg` por arquitectura evita el build universal con un módulo nativo. |
-| Firma | Sin firma paga en la primera versión. **Windows**: SmartScreen ("Más información → Ejecutar de todas formas"). **macOS**: firma ad-hoc (la hace electron-builder; Apple Silicon no corre nada sin firma), y al abrir por primera vez hay que ir a Ajustes del Sistema → Privacidad y seguridad → "Abrir igualmente". **Linux**: no hace falta. Se documenta en el README y en cada release. Firma de Windows y notarización de Apple quedan en E8. | La firma cuesta plata y trámite (Apple Developer: USD 99/año); no bloquea probar. |
+| Actualizaciones | Al iniciar, si existe un release estable más nuevo y ya tiene el paquete completo de la plataforma, mostrar un diálogo **Actualizar y reiniciar / Ahora no**. Posponer no se guarda: se vuelve a ofrecer al próximo inicio. Al aceptar, descargar, cerrar el server ordenadamente, aplicar e iniciar la nueva versión. | El usuario controla cuándo actualiza; si lo pospone puede seguir usando el bot, y la base no se toca durante una descarga/aplicación. |
+| Plataformas y prioridad | **1. Windows x64** (NSIS y portable), **2. Linux x64** (AppImage y deb), **3. macOS arm64 y x64** (un `.dmg` por arquitectura). Windows es el tramo principal y se considera terminado cuando el flujo completo funciona en Windows; Linux y macOS quedan como ampliaciones posteriores y no bloquean ese cierre. | Se valida primero el sistema que se va a distribuir antes; Linux es el siguiente y macOS el último. |
+| Firma | Primera versión sin certificado pago. **Windows**: el ejecutable sin firma puede activar SmartScreen. Un certificado muestra el editor verificado, pero no garantiza quitar de inmediato el aviso de reputación para descargas nuevas. **macOS**: firma ad-hoc en los builds actuales; distribución sin el paso de “Abrir igualmente” requiere Developer ID y notarización. **Linux**: no necesita firma de código para el flujo planeado. Costos y límites están documentados en README; firma de Windows y notarización de Apple siguen opcionales en E8. | Poder instalar y usar Windows no depende de pagar certificado; la firma se evalúa aparte. |
 
 ## Arquitectura
 
@@ -143,7 +143,7 @@ Cada paso deja `yarn start`, los scripts y `yarn verify` andando (reglas del ROA
 ### E5. Instalador
 
 - electron-builder en `apps/desktop`:
-  - **Windows x64**, un único `RungeBot-Setup-<versión>.exe` (NSIS asistido): elegir carpeta, instalación por usuario (sin pedir admin), accesos directos en escritorio y menú inicio, entrada en "Aplicaciones instaladas" con desinstalador que no borra `%APPDATA%\RungeBot` salvo que se marque la casilla. Instalar una versión nueva encima reemplaza la anterior (cierra la app si está abierta).
+  - **Windows x64**, un único `RungeBot-Setup-<versión>.exe` (NSIS asistido): elegir carpeta, instalación por usuario (sin pedir admin), accesos directos en escritorio y menú inicio, entrada en "Aplicaciones instaladas" con desinstalador que pregunta si se borra `%APPDATA%\RungeBot` (por defecto se conserva). Instalar una versión nueva encima reemplaza la anterior (cierra la app si está abierta).
   - **macOS**: `RungeBot-<versión>-arm64.dmg` y `RungeBot-<versión>-x64.dmg` (arrastrar a Aplicaciones), firma ad-hoc, `LSUIElement` no (la app aparece en el Dock), categoría `public.app-category.utilities`.
   - **Linux x64**: `RungeBot-<versión>.AppImage` (corre sin instalar; se integra al menú si el usuario quiere) y `rungebot_<versión>_amd64.deb` (Ubuntu/Debian, con dependencias de libsecret declaradas).
   - Todo dentro del `app.asar` (server bundleado, panel, overlay, `data/`), salvo el `.node` de `better-sqlite3` en `app.asar.unpacked`.
@@ -151,31 +151,39 @@ Cada paso deja `yarn start`, los scripts y `yarn verify` andando (reglas del ROA
   - `asarUnpack` para `better-sqlite3`, `@electron/rebuild` en el script de dist para la plataforma y arquitectura que se empaqueta (el `.node` es distinto en cada una).
 - `yarn dist:desktop`: bundle + build de web y overlay + electron-builder para la plataforma actual (en macOS, las dos arquitecturas), en `apps/desktop/release/`.
 - README: sección "Instalar la app" por sistema (descarga, avisos de SmartScreen y Gatekeeper, dónde quedan los datos, cómo migrar desde `yarn start`: copiar `database.db`, `overlay-assets/` y usar la misma `ENCRYPTION_KEY` → menú "Importar clave").
-- **Hecho cuando**: en una máquina o VM **sin Node ni nada del repo**, en Windows, macOS (Apple Silicon como mínimo) y Ubuntu: instalar, abrir, usar (login, alta, overlay en OBS), actualizar instalando encima una versión mayor (los datos siguen) y desinstalar.
+- **Hecho para cerrar el tramo principal**: en una máquina o VM Windows x64 **sin Node ni nada del repo**: instalar, abrir, usar (login, alta, overlay en OBS), instalar una versión mayor encima comprobando que la base y los datos siguen, y desinstalar comprobando la opción de conservar o borrar datos. Al completar ese flujo, E5 queda cerrado para Windows.
+- **Ampliaciones posteriores, en este orden**: repetir el flujo de instalación/uso/actualización en Ubuntu x64 (AppImage y deb); después producir y validar ambos DMG en macOS, empezando por Apple Silicon. Estas pruebas no bloquean el cierre de Windows.
+
+**Implementación actual (10/12/2026)**
+
+- `yarn dist:desktop` empaqueta la plataforma actual; en macOS prepara arm64 y x64. Prioridad de validación: Windows, Linux, macOS. `electron-builder` configura NSIS, DMG, AppImage y deb. `better-sqlite3` se recompila para Electron y queda en `app.asar.unpacked`; el resto va en `app.asar`.
+- En Windows están disponibles `yarn dist:desktop:setup` (NSIS) y `yarn dist:desktop:portable` (un único `.exe`, sin instalar).
+- Los iconos `.ico`, `.icns` y PNG se generan desde `apps/web/public/logo.png`. README documenta instalación y migración desde `yarn start`.
+- Generados `apps/desktop/release/RungeBot-Setup-1.0.0.exe` y `RungeBot-Portable-1.0.0.exe` en Windows x64. **Siguiente para cerrar Windows:** instalación en una máquina limpia, login/alta/OBS, actualización sobre una versión anterior con datos conservados y desinstalación. Después: Linux y, por último, macOS; no bloquean el cierre del tramo Windows.
 
 ### E6. Build en GitHub Releases
 
 - `.github/workflows/release.yml`, `on: release: types: [published]`:
-  - Un job `verify` en `ubuntu-latest` (`yarn verify` una sola vez) y, si pasa, una matriz de empaquetado: `windows-latest` (exe), `macos-latest` (los dos `.dmg`; el runner es Apple Silicon y el x64 se arma cruzado) y `ubuntu-latest` (AppImage y deb).
-  - En cada uno: `actions/setup-node` con el `.nvmrc`, Corepack, `yarn install --immutable`, versión desde `github.event.release.tag_name` escrita en `apps/desktop/package.json`, `yarn dist:desktop`.
-  - Sube los instaladores al release con `gh release upload` (y un `SHA256SUMS.txt`). Si algo falla, el release queda sin assets y la app no avisa (ver E7).
+  - Fases secuenciales: **Windows x64 primero** (NSIS y portable); al validar ese flujo, añadir **Linux x64** (AppImage y deb); **macOS arm64/x64 al final**. Un fallo en una plataforma posterior no debe retirar ni bloquear los assets Windows ya generados.
+  - Cada fase usa `actions/setup-node` con el `.nvmrc`, Corepack, `yarn install --immutable`, versión desde `github.event.release.tag_name` escrita en `apps/desktop/package.json` y el comando de empaquetado de esa plataforma.
+  - Primero sube Windows al release con su checksum; después adjunta Linux y, por último, macOS, cada una con sus checksums. E7 solo ofrece una versión cuando el paquete requerido por esa instalación está completo.
   - `PUBLIC_CLIENT_ID` sale de `vars.PUBLIC_CLIENT_ID` del repo; no hay secretos en el build.
+- **Hecho para el primer cierre**: un release de prueba (`v0.1.0-beta.1`, pre-release) publica instalador, portable y checksum Windows. Linux y macOS se agregan en las fases posteriores, en ese orden.
 - `.github/workflows/ci.yml` (si todavía no existe): `yarn verify` en cada PR, más el test de humo del bundle de E2.
 - Convención: tags `vMAJOR.MINOR.PATCH`; un tag con `-beta` se publica como *pre-release* y la app estable no lo ofrece.
-- **Hecho cuando**: un release de prueba (`v0.1.0-beta.1`, pre-release) termina con los instaladores adjuntos.
 
-### E7. Aviso de actualización (pill roja)
+### E7. Actualización con confirmación al iniciar
 
-- Main: `checkForUpdate()` al arrancar (con 10 s de demora) y cada 6 h. `GET /repos/nicolas-meilan/RungeBot/releases/latest` sin auth (60 pedidos/h por IP sobran), con `User-Agent: RungeBot` y timeout. Ignora drafts y pre-releases, compara semver y exige que el release tenga el asset de la plataforma y arquitectura (por nombre: `.exe`; `-arm64.dmg` / `-x64.dmg`; `.AppImage` o `.deb` según cómo se instaló). Errores de red: silencio (se reintenta en el próximo ciclo).
-- Bridge: `rungeDesktop.getUpdate()` y `onUpdate(cb)` devuelven `{ version, url, publishedAt } | null`; `rungeDesktop.openReleasePage()` abre la URL con `shell.openExternal` (el main solo abre URLs de `https://github.com/nicolas-meilan/RungeBot/releases/`).
-- Panel: en `Shell.tsx`, junto a la conexión, una pill roja **"Nueva versión v1.4.0"** que abre la página del release. Solo existe si hay bridge (en el navegador o en un deploy de servidor no aparece). Textos en i18next (`en.ts`/`es.ts`). En el pie del menú, la versión instalada.
-- Tray: ítem "Actualización disponible (v1.4.0)" y punto rojo en el ícono.
-- **Hecho cuando**: tests del chequeo (semver, pre-release, sin asset, error de red, URL ajena rechazada) y de la pill en el panel (con y sin bridge); prueba manual con una versión local `0.0.1` contra un release real.
+- Main: al iniciar, revisar `GET /repos/nicolas-meilan/RungeBot/releases/latest` sin auth, con `User-Agent: RungeBot` y timeout. Ignorar drafts y pre-releases, comparar semver y exigir que el release tenga el paquete de la plataforma ya publicado. No mostrar diálogo si no hay una versión nueva o si falla la red.
+- Diálogo en Windows: **"Actualizar y reiniciar"** descarga el instalador NSIS, cierra el server de forma ordenada, aplica la versión y vuelve a abrir RungeBot. La actualización conserva `%APPDATA%\RungeBot`. **"Ahora no"** cierra el diálogo y deja iniciar la versión instalada; la decisión no se persiste, así que se vuelve a preguntar en el siguiente arranque mientras siga disponible esa versión.
+- Mantener el aviso en panel/tray durante la sesión pospuesta, con enlace a Releases como alternativa. El bridge ofrece estado, progreso, cancelar mientras descarga y reiniciar para aplicar. Nunca se reemplaza la app mientras el server esté usando su base.
+- Alcance por prioridad: Windows primero (NSIS); Linux después (AppImage, con actualización propia del formato; `.deb` puede abrir la página del release); macOS al final, cuando firma/notarización y el artefacto de actualización estén resueltos. El portable de Windows se actualiza reemplazando manualmente el `.exe` y no ofrece auto-update.
+- **Hecho para el primer cierre**: Windows muestra el diálogo al iniciar; "Ahora no" deja usar el bot y vuelve a preguntar tras cerrar/abrir; aceptar descarga, instala y reinicia sin perder datos. Validar semver, pre-release, paquete ausente, error/red interrumpida y actualización instalada en Windows. Linux y, por último, macOS se incorporan después sin reabrir el cierre Windows.
 
-### E8. Más adelante (opcional)
+### E8. Firma y mejoras opcionales
 
-- **Firma de código**: Azure Trusted Signing en Windows (saca el aviso de SmartScreen) y Apple Developer + notarización en macOS (saca el paso de "Abrir igualmente" y el pedido del Llavero en cada update).
-- **Auto-update real** con `electron-updater` sobre los mismos releases (descarga en segundo plano, "Reiniciar para actualizar"). En Linux AppImage funciona sin firma, así que podría adelantarse ahí; en Windows y macOS, recién con firma. La pill de E7 pasa a ofrecer "Actualizar ahora".
+- **Firma de código** (opcional y con costo): un certificado Authenticode confiable en Windows identifica al editor; SmartScreen puede seguir advirtiendo hasta que el editor/archivo acumulen reputación. En macOS, Apple Developer ID y notarización eliminan el paso habitual de "Abrir igualmente"; la disponibilidad de esos builds se aborda después de Windows y Linux.
+- La firma no es requisito técnico para el actualizador de Windows, pero sí mejora la confianza y la distribución; macOS requiere Developer ID/notarización para una experiencia distribuible. No prometer que firmar por sí solo elimine todo aviso de reputación.
 - Release notes dentro de la app (el `body` del release en un modal "Novedades" después de actualizar).
 - Reporte de errores opt-in (Sentry o similar), apagado por defecto.
 

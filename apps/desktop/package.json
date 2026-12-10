@@ -5,14 +5,77 @@
   "description": "RungeBot desktop app: the server, the panel, and the overlay in one program.",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
   "main": "build/main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "node ../../scripts/dist-desktop.mjs",
+    "dist:setup": "node ../../scripts/dist-desktop.mjs --setup",
+    "dist:portable": "node ../../scripts/dist-desktop.mjs --portable"
   },
   "dependencies": {
-    "@runge-bot/contracts": "workspace:*"
+    "@runge-bot/contracts": "workspace:*",
+    "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
-    "electron": "45.7.0"
+    "@electron/rebuild": "^4.2.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.rungebot.app",
+    "productName": "RungeBot",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build/icons"
+    },
+    "files": ["build/**/*", "package.json"],
+    "asarUnpack": ["node_modules/better-sqlite3/**/*"],
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icons/rungebot.icns",
+      "identity": "-",
+      "target": ["dmg"],
+      "artifactName": "RungeBot-${version}-${arch}.dmg"
+    },
+    "dmg": {
+      "title": "RungeBot ${version}",
+      "contents": [
+        { "x": 140, "y": 180 },
+        { "x": 420, "y": 180, "type": "link", "path": "/Applications" }
+      ]
+    },
+    "win": {
+      "icon": "build/icons/rungebot.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "RungeBot-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "RungeBot-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "installer.nsh",
+      "runAfterFinish": true
+    },
+    "linux": {
+      "icon": "build/icons",
+      "category": "Utility",
+      "target": ["AppImage", "deb"],
+      "artifactName": "RungeBot-${version}.${ext}",
+      "maintainer": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
+      "synopsis": "Twitch chat bot and streaming overlay"
+    },
+    "deb": {
+      "artifactName": "rungebot_${version}_amd64.deb",
+      "depends": ["libsecret-1-0"]
+    }
   }
 }

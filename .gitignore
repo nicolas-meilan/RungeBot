@@ -139,5 +139,6 @@ backup/
 overlay-assets/
 # Desktop app builds (yarn bundle:server)
 apps/desktop/build/
+apps/desktop/release/
 
 .claude
