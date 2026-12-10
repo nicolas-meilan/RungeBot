@@ -294,6 +294,7 @@ describe('overlay', () => {
     expect(screen.getByTestId('overlay-three-column-layout').className).toContain('minmax(14.4rem,0.7fr)');
     expect(screen.getByTestId('overlay-assets-library').className).toContain('order-first');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('w-full');
+    expect(screen.getByTestId('overlay-browser-source').className).toContain('items-center');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('rounded-2xl');
     expect(screen.getByTestId('overlay-browser-source').className).toContain('px-4');
     expect(screen.getByTestId('overlay-page').style.minWidth).toContain('0.9');

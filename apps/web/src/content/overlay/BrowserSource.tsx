@@ -26,11 +26,15 @@ export const BrowserSource = ({ id, channelId, url, pending }: { id: string; cha
     }
   };
   return (
-    <Card data-testid="overlay-browser-source" className="w-full shrink-0 gap-1.5 p-2 sm:px-4 sm:py-2">
-      <div className="flex items-center gap-4">
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent"><MonitorPlay aria-hidden className="size-4" /></span>
-        <h2 id={`${id}-source-title`} className="m-0 text-sm font-semibold text-fg">{t('overlay.sourceTitle')}</h2>
+    <Card data-testid="overlay-browser-source" className="w-full shrink-0 flex-row items-center gap-4 p-2 sm:px-4 sm:py-2">
+      <div className="flex shrink-0 flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent"><MonitorPlay aria-hidden className="size-4" /></span>
+          <h2 id={`${id}-source-title`} className="m-0 text-sm font-semibold text-fg">{t('overlay.sourceTitle')}</h2>
+        </div>
+        {url && <p className="m-0 flex items-center gap-1.5 text-xs text-fg-muted">
+          <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warn" />{t('overlay.obsPermissionsWarning')}
+        </p>}
       </div>
       {url && <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2">
         <Label htmlFor={`${id}-url`} className="sr-only">{t('overlay.url')}</Label>
@@ -44,10 +48,6 @@ export const BrowserSource = ({ id, channelId, url, pending }: { id: string; cha
           })}
         >{t('overlay.regenerate')}</ConfirmButton>
       </div>}
-      </div>
-      {url && <p className="m-0 flex items-center gap-1.5 text-xs text-fg-muted">
-        <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warn" />{t('overlay.obsPermissionsWarning')}
-      </p>}
       {pending && <FormSkeleton fields={1} />}
     </Card>
   );
