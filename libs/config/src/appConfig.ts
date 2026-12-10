@@ -35,6 +35,8 @@ const positiveInteger = (defaultValue: number) => z.preprocess(
 
 const envSchema = z.object({
   DATA_DIR: optionalText,
+  ASSETS_DIR: optionalText,
+  LOG_FILE: optionalText,
   ENCRYPTION_KEY: z.preprocess(
     blankToUndefined,
     z.string({ error: 'is required' })
@@ -77,6 +79,10 @@ const missingClientVariables = (env: Record<string, string | undefined>): string
 export type AppConfig = {
   /** Folder for the database, backups, and exports, as written in DATA_DIR. Empty means the package root; resolve it with getDataDir(). */
   dataDir: string;
+  /** Folder with the files shipped with the bot (data/, the panel and overlay builds), as written in ASSETS_DIR. Empty means the package root; resolve it with getAssetPath(). */
+  assetsDir: string;
+  /** File the server also logs to, rotated by size, as written in LOG_FILE. Empty means the console only; resolve it with getLogFile(). */
+  logFile: string;
   encryptionKey: string;
   distribution: Distribution;
   twitch: {
@@ -126,6 +132,8 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
   const values = result.data;
   return {
     dataDir: values.DATA_DIR,
+    assetsDir: values.ASSETS_DIR,
+    logFile: values.LOG_FILE,
     encryptionKey: values.ENCRYPTION_KEY,
     distribution: values.DISTRIBUTION,
     twitch: {

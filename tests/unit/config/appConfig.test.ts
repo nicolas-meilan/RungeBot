@@ -23,6 +23,8 @@ describe('parseAppConfig', () => {
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
       dataDir: '',
+      assetsDir: '',
+      logFile: '',
       encryptionKey: 'test-encryption-key-of-32-characters',
       distribution: 'server',
       twitch: {
@@ -50,6 +52,8 @@ describe('parseAppConfig', () => {
     expect(config.twitch).toMatchObject({ clientId: 'client', clientSecret: 'secret' });
     expect(config.twitch.loginRedirectUri).toBe('http://localhost:6789/auth/twitch/callback');
     expect(config.dataDir).toBe('');
+    expect(config.assetsDir).toBe('');
+    expect(config.logFile).toBe('');
     expect(config.server).toEqual({ port: 6789, mode: 'all' });
     expect(config.overlay).toEqual({ botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });

@@ -1,0 +1,86 @@
+import {
+  serverControlMessageSchema,
+  type ServerProcessMessage,
+} from '@runge-bot/contracts/serverProcess';
+import logger from '@runge-bot/core/utils/logger';
+import { runServer, ServerStartError, type RunningServer } from './runServer';
+
+/** The link with the process that started this one. The server does not know what that process is. */
+export interface ParentChannel {
+  /** Resolves once the message is handed over, so the process can exit after it. */
+  send: (message: ServerProcessMessage) => Promise<void>;
+  onMessage: (listener: (message: unknown) => void) => void;
+}
+
+/** The port a utility process gets from its parent (Electron's process.parentPort), as far as this file uses it. */
+interface MessagePortLike {
+  on: (event: 'message', listener: (event: { data: unknown }) => void) => void;
+  postMessage: (message: unknown) => void;
+}
+
+/**
+ * The channel with the parent: the message port of a utility process, or the IPC channel of a Node fork.
+ * Undefined when the process was not started by another one.
+ */
+export const connectToParent = (proc: typeof process = process): ParentChannel | undefined => {
+  const port = (proc as typeof process & { parentPort?: MessagePortLike }).parentPort;
+  if (port) {
+    return {
+      send: async (message) => {
+        port.postMessage(message);
+        // postMessage only queues the message: give it a turn of the event loop before an exit.
+        await new Promise((resolve) => { setImmediate(resolve); });
+      },
+      onMessage: (listener) => port.on('message', (event) => listener(event.data)),
+    };
+  }
+  const send = proc.send?.bind(proc);
+  if (!send || !proc.connected) return undefined;
+  return {
+    send: (message) => new Promise((resolve, reject) => {
+      send(message, undefined, undefined, (error) => (error ? reject(error) : resolve()));
+    }),
+    onMessage: (listener) => { proc.on('message', listener); },
+  };
+};
+
+/**
+ * Runs the server for a parent process: tells it `ready` or `failed`, and on `shutdown` stops everything,
+ * tells it `stopped`, and exits. A shutdown that arrives while the server starts waits for it.
+ */
+export const runEmbeddedServer = async (parent: ParentChannel, exit: (code: number) => void): Promise<void> => {
+  let server: RunningServer | undefined;
+  let shutdownRequested = false;
+
+  const shutdown = async (running: RunningServer) => {
+    let code = 0;
+    try {
+      await running.stop();
+    } catch (error) {
+      logger.error('Shutdown failed:', error);
+      code = 1;
+    }
+    await parent.send({ type: 'stopped' }).catch(() => undefined);
+    exit(code);
+  };
+
+  parent.onMessage((message) => {
+    if (!serverControlMessageSchema.safeParse(message).success || shutdownRequested) return;
+    shutdownRequested = true;
+    if (server) void shutdown(server);
+  });
+
+  try {
+    server = await runServer();
+  } catch (error) {
+    const failure = error instanceof ServerStartError
+      ? { reason: error.reason, message: error.message }
+      : { reason: 'unknown' as const, message: error instanceof Error ? error.message : String(error) };
+    if (!(error instanceof ServerStartError)) logger.error('Server startup failed:', error);
+    await parent.send({ type: 'failed', ...failure }).catch(() => undefined);
+    exit(1);
+    return;
+  }
+  await parent.send({ type: 'ready', url: server.url, channels: server.channels }).catch(() => undefined);
+  if (shutdownRequested) await shutdown(server);
+};

@@ -122,6 +122,8 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `LOGIN_REDIRECT_URI` | No | OAuth redirect URL registered in the Twitch application (every login uses the authorization code flow with PKCE, so it works with both applications). Default: the server's own callback, `http://localhost:<PORT>/auth/twitch/callback`. A different URL must send the browser on to that callback with the same `code` and `state`. |
 | `ENCRYPTION_KEY` | Yes | Random secret of at least 32 characters used to encrypt the stored OAuth tokens and user variables. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. If you change it, existing tokens can no longer be read and you must log in again. |
 | `DATA_DIR` | No | Folder for `database.db` and the default `backup/` folder (database backups and exports). A relative path counts from the project folder. Default: the project folder. |
+| `ASSETS_DIR` | No | Folder with the files shipped with the bot: `data/`, `apps/web/dist` (the panel), and `apps/overlay/dist` (the overlay page), with that same layout. Packaged builds (the desktop app) set it; a relative path counts from the project folder. Default: the project folder. |
+| `LOG_FILE` | No | File the server also writes its log to, besides the console. It rotates at 5 MB and keeps 5 files. A relative path counts from `DATA_DIR`. Default: none (console only). |
 | `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 
@@ -1116,11 +1118,13 @@ libs/                           Libraries (Yarn workspaces, imported as @runge-b
   core/src/                     The core, without I/O: transport-free types and storage ports (domain/), use cases (useCases/), command dispatcher, built-in commands and event handlers (actions/), command names, descriptions, and template variables (configuration/), template engine and endpoint requests, timers, list expiration, AI assistant (services/), logger and text helpers (utils/)
   config/src/                   Deploy configuration from .env, validated once (appConfig.ts), and the data and asset paths (paths.ts)
   db/src/                       SQLite connection (database.ts), migrations, encryption, and the repositories (repositories.ts) for data access, export/import, and user variables
-  contracts/src/                Zod schemas and types of the panel API and its events, shared with the front (only Zod)
+  contracts/src/                Zod schemas and types of the panel API and its events, shared with the front, and of the messages between the embedded server and its parent process (only Zod)
   twitch/src/                   Twitch tokens (auth.ts), logins (loginFlow.ts, loginPages.ts, panelLogin.ts), chat connection, EventSub, stream status
 apps/                           Programs that wire the libraries together
   server/src/
-    start.ts                    Entry point: configuration, database, permissions, startApplication(), and shutdown on SIGTERM/SIGINT
+    runServer.ts                runServer(): configuration, log file, database, permissions, startApplication(); stop() closes it all once. Startup failures are a ServerStartError with a reason (config, port-in-use, database, unknown)
+    start.ts                    Command line entry point (yarn start): runServer() and shutdown on SIGTERM/SIGINT
+    embedded.ts                 Entry point as a child process (the desktop app): runServer(), then ready/failed/stopped messages to the parent (contracts/serverProcess.ts)
     index.ts                    startApplication(): command runtime, then the Nest app of SERVER_MODE, listening on PORT
     modules/                    Nest modules: BotModule (the bot supervisor and BotControl), ApiModule (/health, the Twitch logins, the panel session and API under api/channels/, the panel events WebSocket, the overlay pages, the overlay events WebSocket), and the shared providers (repositories, token store, overlay events, event bus)
     runtime/                    Bot supervisor (every ready channel, one chat connection per bot) and the channel runtime (message handling, timers, list expiration, EventSub, and AI state of one channel)

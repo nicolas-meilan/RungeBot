@@ -1,49 +1,25 @@
-import { AppConfigError, getAppConfig } from '@runge-bot/config/appConfig';
-import { openDatabase } from '@runge-bot/db';
-import { migrateDatabase } from '@runge-bot/db/migrate';
-import { createRepositories } from '@runge-bot/db/repositories';
-import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
-import { RunningApplication, startApplication } from './index';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 import logger from '@runge-bot/core/utils/logger';
+import { runServer, ServerStartError } from './runServer';
 
 const USAGE = 'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>, also while it runs.';
 
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
 
+/** The command line entry point (yarn start): runs the server until SIGTERM or SIGINT. */
 const start = async (): Promise<void> => {
   if (process.argv.length > 2) throw new Error(USAGE);
 
-  // Fails before anything starts when .env is missing a required value or has an invalid one.
-  const { mode } = getAppConfig().server;
-
-  // The connection stays open while the bot runs; it is closed on shutdown or when startup fails.
-  const db = await openDatabase();
-  let application: RunningApplication;
-  try {
-    await migrateDatabase(db);
-    const repos = createRepositories(db);
-    await repos.chatCommands.initializeChatCommandPermissions();
-    // Files left by deleted accounts or interrupted uploads: rows go first, so they have no row.
-    const unusedFiles = await createOverlayAssetLibrary(repos.overlay).removeUnused();
-    if (unusedFiles) logger.info(`Removed ${unusedFiles} overlay file(s) that no channel uses.`);
-    application = await startApplication(repos);
-  } catch (error) {
-    await db.close();
-    throw error;
+  const server = await runServer();
+  if (!server.channels.length && getAppConfig().server.mode !== 'api') {
+    logger.info('No channel is ready yet. Add one with yarn channel:add <broadcaster> <bot>: it starts without a restart.');
   }
-  if (application.channels.length) logger.info(`Running channels: ${application.channels.join(', ')}`);
-  else if (mode !== 'api') logger.info('No channel is ready yet. Add one with yarn channel:add <broadcaster> <bot>: it starts without a restart.');
 
   let stopping: Promise<void> | undefined;
   const shutdown = (signal: string): Promise<void> => {
     stopping ??= (async () => {
       logger.info(`${signal} received. Stopping the bot...`);
-      try {
-        await application.stop();
-      } finally {
-        await db.close();
-      }
-      logger.info('Bot stopped.');
+      await server.stop();
     })();
     return stopping;
   };
@@ -59,7 +35,9 @@ const start = async (): Promise<void> => {
 };
 
 start().catch((error: unknown) => {
-  // A configuration error already lists what to fix; its stack trace adds nothing.
-  console.error('Application startup failed:', error instanceof AppConfigError ? error.message : error);
+  // runServer already logged why it could not start; a configuration error lists what to fix.
+  if (!(error instanceof ServerStartError) || error.reason === 'config') {
+    console.error('Application startup failed:', error instanceof ServerStartError ? error.message : error);
+  }
   process.exitCode = 1;
 });
