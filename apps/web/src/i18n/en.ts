@@ -84,6 +84,7 @@ export const en = {
       open: 'Live updates on',
       closed: 'Live updates off: reconnecting',
     },
+    about: 'About RungeBot',
   },
   sections: {
     home: 'Home',
@@ -188,6 +189,17 @@ export const en = {
       description: 'The channel needs a bot that is logged in before it can run.',
       connectDescription: 'Your channel is not connected: log in to Twitch as {{channel}} so the bot can read its events and manage it.',
     },
+  },
+  about: {
+    back: 'Back to the panel',
+    version: 'Version {{version}}',
+    versionUnknown: 'Version unknown',
+    contact: 'Contact',
+    repository: 'Source code',
+    donations: 'Donations',
+    mercadoPago: 'Mercado Pago alias',
+    mercadoPagoAlias: 'the Mercado Pago alias',
+    license: 'License',
   },
   notFound: {
     channelTitle: 'Channel not found',
@@ -503,6 +515,12 @@ export const en = {
       label: 'Trigger',
       hint: "Text that sends a chat message to the AI. Empty: @ and the bot's username.",
       placeholder: "@ and the bot's username",
+    },
+    desktopTitle: 'Desktop app',
+    desktopDescription: 'Options of this computer\'s RungeBot app, for every channel.',
+    startWithSystem: {
+      label: 'Start with the system',
+      hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
     },
   },
   overlay: {

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import net, { type AddressInfo } from 'net';
 import os from 'os';
 import path from 'path';
@@ -37,6 +38,7 @@ const repos = {
   channels: {
     getChannelIdByOverlayToken: async (token: string) => (token === OVERLAY_TOKEN ? 1 : undefined),
     getOverlayToken: async () => OVERLAY_TOKEN,
+    getChannels: async () => [{ id: 1, publicId: 'p1', twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' }],
   },
   overlay: {
     findEnabledTriggers: async (_channelId: number, refs: unknown[]) => refs,
@@ -71,10 +73,10 @@ describe('index', () => {
     process.exitCode = undefined;
   });
 
-  const startApp = async (mode?: string): Promise<RunningApplication> => {
+  const startApp = async (mode?: string, onNotice?: (notice: unknown) => void): Promise<RunningApplication> => {
     if (mode) vi.stubEnv('SERVER_MODE', mode);
     const { startApplication } = await import('../../apps/server/src/index');
-    const application = await startApplication(repos);
+    const application = await startApplication(repos, { onNotice });
     running.push(application);
     return application;
   };
@@ -104,16 +106,26 @@ describe('index', () => {
     expect(app.loadSupervisor).not.toHaveBeenCalled();
   });
 
+  it('passes a channel that failed to start to the notices listener, which cannot break the bot', async () => {
+    const onNotice = vi.fn(() => { throw new Error('listener down'); });
+    await startApp(undefined, onNotice);
+    const { onChannelFailed } = app.loadSupervisor.mock.calls[0][1] as { onChannelFailed: (channel: { name: string }) => void };
+    expect(() => onChannelFailed({ name: 'streamer' })).not.toThrow();
+    expect(onNotice).toHaveBeenCalledWith({ kind: 'channel-failed', channel: 'streamer' });
+    expect(logger.error).toHaveBeenCalledWith('A server notice listener failed:', expect.any(Error));
+  });
+
   it('in mode all, starts the command runtime, every ready channel, and the HTTP server', async () => {
     const application = await startApp();
     expect(application.channels).toEqual(['streamer', 'other']);
     expect(application.url).toMatch(/^http:\/\/localhost:\d+$/);
-    expect(await health(application.url!)).toEqual({ status: 'ok' });
+    expect(await health(application.url!)).toEqual({ status: 'ok', version: expect.any(String) });
     expect(app.loadSupervisor).toHaveBeenCalledWith(repos, {
       overlays: expect.objectContaining({ forChannel: expect.any(Function) }),
       tokens: expect.objectContaining({ get: expect.any(Function), load: expect.any(Function) }),
       onStatusChange: expect.any(Function),
       onChannelChange: expect.any(Function),
+      onChannelFailed: expect.any(Function),
     });
     expect(app.supervisorStart).toHaveBeenCalledOnce();
     expect(app.initializeChatCommandRuntime.mock.invocationCallOrder[0])
@@ -142,7 +154,7 @@ describe('index', () => {
   it('in mode api, serves HTTP without starting the bot', async () => {
     const application = await startApp('api');
     expect(application.channels).toEqual([]);
-    expect(await health(application.url!)).toEqual({ status: 'ok' });
+    expect(await health(application.url!)).toEqual({ status: 'ok', version: expect.any(String) });
     await connectOverlay(application.url!);
     expect(app.loadSupervisor).not.toHaveBeenCalled();
     await stopApp(application);
@@ -163,7 +175,7 @@ describe('index', () => {
     app.supervisorStart.mockRejectedValue(error);
     const application = await startApp();
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Bot startup failed:', error));
-    expect(await health(application.url!)).toEqual({ status: 'ok' });
+    expect(await health(application.url!)).toEqual({ status: 'ok', version: expect.any(String) });
     expect(process.exitCode).toBe(1);
   });
 
@@ -178,7 +190,7 @@ describe('index', () => {
     app.loadSupervisor.mockResolvedValue({ ...supervisor, channelNames: [] });
     const application = await startApp();
     expect(application.channels).toEqual([]);
-    expect(await health(application.url!)).toEqual({ status: 'ok' });
+    expect(await health(application.url!)).toEqual({ status: 'ok', version: expect.any(String) });
   });
 
   it('rejects when the bot cannot load its channels, without starting the HTTP server', async () => {
@@ -243,7 +255,7 @@ describe('runServer', () => {
     expect(server).toMatchObject({ channels: ['streamer'], url: 'http://localhost:7788' });
     expect(app.migrateDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
-    expect(app.startApplication).toHaveBeenCalledWith(repos);
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice: undefined });
     expect(app.closeDatabase).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
     const order = [app.openDatabase, app.migrateDatabase, app.initializeChatCommandPermissions, app.removeUnusedOverlayFiles, app.startApplication]
@@ -280,6 +292,49 @@ describe('runServer', () => {
     expect(logger.info).toHaveBeenCalledWith('Server stopped.');
     expect(vi.mocked(logger.info).mock.invocationCallOrder.at(-1)).toBeLessThan(app.detachLogFile.mock.invocationCallOrder[0]!);
     expect(app.stopApplication.mock.invocationCallOrder[0]).toBeLessThan(app.closeDatabase.mock.invocationCallOrder[0]!);
+  });
+
+  it('passes the notices listener to the application', async () => {
+    const onNotice = vi.fn();
+    await (await loadRunServer())({ onNotice });
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice });
+  });
+
+  it('lists the overlay URL of every channel', async () => {
+    vi.stubEnv('PORT', '6789');
+    const server = await (await loadRunServer())();
+    expect(await server.overlayUrls()).toEqual([{ channel: 'streamer', url: `http://localhost:6789/overlay/${OVERLAY_TOKEN}` }]);
+  });
+
+  it('writes backups in the backup folder and keeps only the latest daily ones', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-backups-'));
+    vi.stubEnv('DATA_DIR', dataDir);
+    const backupDir = path.join(dataDir, 'backup');
+    fs.mkdirSync(backupDir);
+    const oldDaily = Array.from({ length: 8 }, (_, day) => `database-202601${String(day + 10)}-030000-daily.db`);
+    for (const name of [...oldDaily, 'database-20260101-000000.db', 'database-20260101-000000-pre-migration.db']) {
+      fs.writeFileSync(path.join(backupDir, name), '');
+    }
+    const writeBackup = vi.fn(async (_db: unknown, file: string) => { fs.writeFileSync(file, 'copy'); });
+    vi.doMock('@runge-bot/db/backup', async (importOriginal) => ({
+      ...await importOriginal<typeof import('@runge-bot/db/backup')>(),
+      writeBackup,
+    }));
+    try {
+      const server = await (await loadRunServer())();
+      const manual = await server.backup('manual');
+      expect(path.basename(manual)).toMatch(/^database-\d{8}-\d{6}\.db$/);
+      const daily = await server.backup('daily');
+      expect(writeBackup).toHaveBeenLastCalledWith(db, daily);
+      const left = fs.readdirSync(backupDir);
+      expect(left.filter((name) => name.endsWith('-daily.db')).sort()).toEqual([...oldDaily.slice(2), path.basename(daily)].sort());
+      expect(left).toContain('database-20260101-000000.db');
+      expect(left).toContain('database-20260101-000000-pre-migration.db');
+      expect(left).toContain(path.basename(manual));
+    } finally {
+      vi.doUnmock('@runge-bot/db/backup');
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it('still closes the database when the application does not stop', async () => {
@@ -352,7 +407,7 @@ describe('runServer with the real application', () => {
     vi.stubEnv('PORT', '0');
     const { runServer } = await import('../../apps/server/src/runServer');
     const server = await runServer();
-    expect(await (await fetch(`${server.url}/health`)).json()).toEqual({ status: 'ok' });
+    expect(await (await fetch(`${server.url}/health`)).json()).toEqual({ status: 'ok', version: expect.any(String) });
     await server.stop();
     await expect(fetch(`${server.url}/health`)).rejects.toThrow();
     expect(app.closeDatabase).toHaveBeenCalledOnce();
@@ -596,6 +651,46 @@ describe('embedded server', () => {
     parent.receive({ type: 'shutdown' });
     await vi.waitFor(() => expect(exit).toHaveBeenCalled());
     for (const message of parent.sent) expect(serverProcessMessageSchema.parse(message)).toEqual(message);
+  });
+
+  it('answers backup and overlay URL requests with the same id', async () => {
+    const backup = vi.fn(async () => '/data/backup/database-20261210-120000-daily.db');
+    const overlayUrls = vi.fn(async () => [{ channel: 'streamer', url: 'http://localhost:7788/overlay/x' }]);
+    app.runServer.mockResolvedValue({ channels: [], url: 'http://localhost:7788', stop: app.stopServer, backup, overlayUrls });
+    const { runEmbeddedServer } = await loadEmbedded();
+    const parent = fakeParent();
+    await runEmbeddedServer(parent.channel, vi.fn());
+    parent.receive({ type: 'backup', id: 1, label: 'daily' });
+    parent.receive({ type: 'overlay-urls', id: 2 });
+    await vi.waitFor(() => expect(parent.sent).toHaveLength(3));
+    expect(backup).toHaveBeenCalledWith('daily');
+    expect(parent.sent).toContainEqual({ type: 'backup-done', id: 1, file: '/data/backup/database-20261210-120000-daily.db' });
+    expect(parent.sent).toContainEqual({ type: 'overlay-urls', id: 2, urls: [{ channel: 'streamer', url: 'http://localhost:7788/overlay/x' }] });
+  });
+
+  it('answers a failed request, and any request after the shutdown, with request-failed', async () => {
+    const backup = vi.fn(async () => { throw new Error('disk full'); });
+    app.runServer.mockResolvedValue({ channels: [], stop: app.stopServer, backup, overlayUrls: vi.fn() });
+    app.stopServer.mockReturnValue(new Promise(() => undefined));
+    const { runEmbeddedServer } = await loadEmbedded();
+    const parent = fakeParent();
+    await runEmbeddedServer(parent.channel, vi.fn());
+    parent.receive({ type: 'backup', id: 7, label: 'manual' });
+    await vi.waitFor(() => expect(parent.sent).toContainEqual({ type: 'request-failed', id: 7, message: 'disk full' }));
+    parent.receive({ type: 'shutdown' });
+    parent.receive({ type: 'overlay-urls', id: 8 });
+    await vi.waitFor(() => expect(parent.sent).toContainEqual({ type: 'request-failed', id: 8, message: 'The server is not running.' }));
+  });
+
+  it('passes the notices of the server to the parent', async () => {
+    app.runServer.mockImplementation(async ({ onNotice }: { onNotice: (notice: unknown) => void }) => {
+      onNotice({ kind: 'login-expired', account: 'botty' });
+      return { channels: [], stop: app.stopServer };
+    });
+    const { runEmbeddedServer } = await loadEmbedded();
+    const parent = fakeParent();
+    await runEmbeddedServer(parent.channel, vi.fn());
+    expect(parent.sent).toContainEqual({ type: 'notice', notice: { kind: 'login-expired', account: 'botty' } });
   });
 
   describe('connectToParent', () => {

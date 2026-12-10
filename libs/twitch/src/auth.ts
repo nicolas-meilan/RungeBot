@@ -188,7 +188,11 @@ const loadTokensRefreshedElsewhere = async (
  * Valid stored tokens of an account and their scopes, refreshed when they expired. Undefined when
  * the account has no tokens or its refresh token expired. Never opens a login.
  */
-const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Promise<ValidTokens | undefined> => {
+const loadValidTokens = async (
+  repos: Repositories,
+  account: TwitchAccount,
+  onLoginExpired?: (account: TwitchAccount) => void,
+): Promise<ValidTokens | undefined> => {
   const tokens = await repos.tokens.loadAccountTokens(account.twitchId);
   if (!tokens) return undefined;
 
@@ -212,6 +216,7 @@ const loadValidTokens = async (repos: Repositories, account: TwitchAccount): Pro
       const refreshedElsewhere = await loadTokensRefreshedElsewhere(repos, account, tokens);
       if (refreshedElsewhere) return refreshedElsewhere;
       logger.error(`Tokens expired for ${account.twitchUsername}. Log in again with yarn channel:add <broadcaster> <bot>.`);
+      onLoginExpired?.(account);
       return undefined;
     }
     logger.error(`Error refreshing tokens for ${account.twitchUsername}.`);
@@ -238,12 +243,17 @@ export interface AccountTokenStore {
   get: (account: TwitchAccount) => Promise<Tokens | undefined>;
 }
 
-export const createAccountTokenStore = (repos: Repositories): AccountTokenStore => {
+export interface AccountTokenStoreOptions {
+  /** Called when Twitch rejects an account's refresh token: the account has to log in again. */
+  onLoginExpired?: (account: TwitchAccount) => void;
+}
+
+export const createAccountTokenStore = (repos: Repositories, options: AccountTokenStoreOptions = {}): AccountTokenStore => {
   const inFlight = new Map<string, Promise<ValidTokens | undefined>>();
   const load = (account: TwitchAccount): Promise<ValidTokens | undefined> => {
     const running = inFlight.get(account.twitchId);
     if (running) return running;
-    const loading = loadValidTokens(repos, account).finally(() => inFlight.delete(account.twitchId));
+    const loading = loadValidTokens(repos, account, options.onLoginExpired).finally(() => inFlight.delete(account.twitchId));
     inFlight.set(account.twitchId, loading);
     return loading;
   };

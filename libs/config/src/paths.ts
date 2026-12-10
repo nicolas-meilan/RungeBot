@@ -34,3 +34,6 @@ export const getLogFile = (): string | undefined => {
   const { logFile } = getAppConfig();
   return logFile ? path.resolve(getDataDir(), logFile) : undefined;
 };
+
+/** The package.json of the installed bot (the repository root), which holds its version. */
+export const getPackageManifestPath = (): string => path.join(PACKAGE_ROOT, 'package.json');

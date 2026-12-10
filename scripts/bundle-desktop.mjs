@@ -61,5 +61,7 @@ await Promise.all([
 
 await rm(path.join(outDir, 'static'), { recursive: true, force: true });
 await cp(path.join(desktopDir, 'static'), path.join(outDir, 'static'), { recursive: true });
+// The app's icon (window, tray, notifications) is the panel's logo.
+await cp(path.join(root, 'apps', 'web', 'public', 'logo.png'), path.join(outDir, 'static', 'icon.png'));
 
 console.log(`Bundled the desktop app into ${path.relative(root, outDir)}${publicClientId ? '' : ' (without PUBLIC_CLIENT_ID)'}.`);

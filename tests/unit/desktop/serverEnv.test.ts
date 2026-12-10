@@ -8,6 +8,7 @@ const options = {
   publicClientId: 'public-id',
   encryptionKey: 'k'.repeat(64),
   port: 6789,
+  appVersion: '1.2.3',
 };
 
 describe('buildServerEnv', () => {
@@ -32,6 +33,7 @@ describe('buildServerEnv', () => {
       PUBLIC_CLIENT_ID: 'public-id',
       ENCRYPTION_KEY: options.encryptionKey,
       PORT: '6789',
+      APP_VERSION: '1.2.3',
       SERVER_MODE: 'all',
     });
   });

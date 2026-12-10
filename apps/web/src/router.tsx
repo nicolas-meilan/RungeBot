@@ -41,11 +41,12 @@ const DocsLayout = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsLay
 const DocsIndexPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsIndexRoute');
 const DocsPage = lazyRouteComponent(() => import('./docs/DocsPages'), 'DocsPageRoute');
 const DocsRecipePage = lazyRouteComponent(() => import('./docs/DocsPages'), 'RecipeRoute');
+const AboutPage = lazyRouteComponent(() => import('./about/AboutPage'), 'AboutPage');
 
-/** The public documentation: no session needed. */
-const isDocsPath = (pathname: string): boolean => pathname === '/docs' || pathname.startsWith('/docs/');
+/** The public pages, which need no session: the documentation and About. */
+const isPublicPath = (pathname: string): boolean => pathname === '/docs' || pathname.startsWith('/docs/') || pathname === '/about';
 
-/** Nothing of the panel shows without a session, and a new account chooses its username first. The documentation is public. */
+/** Nothing of the panel shows without a session, and a new account chooses its username first. The documentation and About are public. */
 const SessionGate = () => {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const session = useSession();
@@ -54,7 +55,7 @@ const SessionGate = () => {
   useEffect(() => {
     if (userId !== undefined) applyAccountLanguage(userId);
   }, [userId]);
-  if (isDocsPath(pathname)) return <Outlet />;
+  if (isPublicPath(pathname)) return <Outlet />;
   if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
   if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
   if (!session.data) return <LoginPage />;
@@ -161,9 +162,11 @@ const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot',
 const docsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/docs', component: DocsLayout });
 const docsIndexRoute = createRoute({ getParentRoute: () => docsRoute, path: '/', component: DocsIndexPage });
 const docsPageRoute = createRoute({ getParentRoute: () => docsRoute, path: '/$page', component: DocsPage });
+const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/about', component: AboutPage });
 const docsRecipeRoute = createRoute({ getParentRoute: () => docsRoute, path: '/recipes/$recipeId', component: DocsRecipePage });
 const routeTree = rootRoute.addChildren([
   docsRoute.addChildren([docsIndexRoute, docsPageRoute, docsRecipeRoute]),
+  aboutRoute,
   homeRoute,
   setupRoute,
   channelRoute.addChildren([

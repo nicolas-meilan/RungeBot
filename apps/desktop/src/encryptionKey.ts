@@ -92,3 +92,48 @@ export const loadEncryptionKey = async (dir: string, protector: KeyProtector): P
   await writeKey(file, key, protector);
   return { key, created: true, weaklyProtected: await isWeak(protector) };
 };
+
+/** Shortest key the server accepts (ENCRYPTION_KEY). */
+const MIN_KEY_LENGTH = 32;
+
+/** The text of a recovery key file: the key with a warning. parseRecoveryKey reads it back. */
+export const formatRecoveryKey = (key: string): string => [
+  '# RungeBot recovery key. Keep it secret: with it and a backup of the database, anyone can use the saved logins.',
+  '# To use it on another computer: Help > Import recovery key.',
+  key,
+  '',
+].join('\n');
+
+/**
+ * The key in a recovery key file, or in a .env file (its ENCRYPTION_KEY line: moving from `yarn start`). Undefined
+ * when there is none, or it is too short or has spaces.
+ */
+export const parseRecoveryKey = (text: string): string | undefined => {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+  const envLine = lines.find((line) => /^ENCRYPTION_KEY\s*=/.test(line));
+  const raw = envLine
+    ? envLine.slice(envLine.indexOf('=') + 1).trim().replace(/^(['"])(.*)\1$/, '$2')
+    : lines.length === 1 ? lines[0] : undefined;
+  if (!raw || raw.length < MIN_KEY_LENGTH || /\s/.test(raw)) return undefined;
+  return raw;
+};
+
+/**
+ * Replaces the key in `dir` (importing a recovery key). The previous file is kept aside as
+ * `encryption-key-<time>.json.bak`, so a mistake can be undone. Returns that file, if there was one.
+ */
+export const replaceEncryptionKey = async (
+  dir: string,
+  key: string,
+  protector: KeyProtector,
+  now: Date = new Date(),
+): Promise<string | undefined> => {
+  const file = path.join(dir, ENCRYPTION_KEY_FILE);
+  let previous: string | undefined;
+  if (fs.existsSync(file)) {
+    previous = path.join(dir, `encryption-key-${now.getTime()}.json.bak`);
+    fs.copyFileSync(file, previous);
+  }
+  await writeKey(file, key, protector);
+  return previous;
+};

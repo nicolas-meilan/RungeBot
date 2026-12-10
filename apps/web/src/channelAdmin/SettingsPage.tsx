@@ -12,6 +12,7 @@ import { ErrorMessage, Success } from '../ui/messages';
 import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
 import { GuideLink } from '../docs/GuideLink';
+import { DesktopSettings } from '../desktop/DesktopSettings';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
@@ -166,6 +167,7 @@ export const SettingsPage = () => {
               />
             </div>
           </Card>
+          <DesktopSettings />
         </div>
       )}
     </>

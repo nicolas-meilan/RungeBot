@@ -1,5 +1,6 @@
 import {
   serverControlMessageSchema,
+  type ServerControlMessage,
   type ServerProcessMessage,
 } from '@runge-bot/contracts/serverProcess';
 import { skipEnvFile } from '@runge-bot/config/appConfig';
@@ -47,7 +48,8 @@ export const connectToParent = (proc: typeof process = process): ParentChannel |
 
 /**
  * Runs the server for a parent process: tells it `ready` or `failed`, and on `shutdown` stops everything,
- * tells it `stopped`, and exits. A shutdown that arrives while the server starts waits for it. The parent builds the
+ * tells it `stopped`, and exits. Passes it the notices for the user and answers its requests (a backup, the overlay
+ * URLs); a request before `ready` or after `shutdown` fails. A shutdown that arrives while the server starts waits for it. The parent builds the
  * whole environment: .env is not read (next to a bundle it would belong to someone else).
  */
 export const runEmbeddedServer = async (parent: ParentChannel, exit: (code: number) => void): Promise<void> => {
@@ -67,14 +69,35 @@ export const runEmbeddedServer = async (parent: ParentChannel, exit: (code: numb
     exit(code);
   };
 
+  const answer = async (request: Exclude<ServerControlMessage, { type: 'shutdown' }>): Promise<ServerProcessMessage> => {
+    const running = shutdownRequested ? undefined : server;
+    if (!running) return { type: 'request-failed', id: request.id, message: 'The server is not running.' };
+    try {
+      if (request.type === 'backup') return { type: 'backup-done', id: request.id, file: await running.backup(request.label) };
+      return { type: 'overlay-urls', id: request.id, urls: await running.overlayUrls() };
+    } catch (error) {
+      logger.error(`The ${request.type} request failed:`, error);
+      return { type: 'request-failed', id: request.id, message: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
   parent.onMessage((message) => {
-    if (!serverControlMessageSchema.safeParse(message).success || shutdownRequested) return;
+    const parsed = serverControlMessageSchema.safeParse(message);
+    if (!parsed.success) return;
+    const control = parsed.data;
+    if (control.type !== 'shutdown') {
+      void answer(control).then((reply) => parent.send(reply)).catch(() => undefined);
+      return;
+    }
+    if (shutdownRequested) return;
     shutdownRequested = true;
     if (server) void shutdown(server);
   });
 
   try {
-    server = await runServer();
+    server = await runServer({
+      onNotice: (notice) => { void parent.send({ type: 'notice', notice }).catch(() => undefined); },
+    });
   } catch (error) {
     const failure = error instanceof ServerStartError
       ? { reason: error.reason, message: error.message }

@@ -86,6 +86,7 @@ export const es: Translation = {
       open: 'Novedades en vivo activas',
       closed: 'Sin novedades en vivo: reconectando',
     },
+    about: 'Acerca de RungeBot',
   },
   sections: {
     home: 'Inicio',
@@ -190,6 +191,17 @@ export const es: Translation = {
       description: 'El canal necesita un bot con la sesión iniciada para poder correr.',
       connectDescription: 'Tu canal no está conectado: iniciá sesión en Twitch como {{channel}} para que el bot lea sus eventos y lo administre.',
     },
+  },
+  about: {
+    back: 'Volver al panel',
+    version: 'Versión {{version}}',
+    versionUnknown: 'Versión desconocida',
+    contact: 'Contacto',
+    repository: 'Código fuente',
+    donations: 'Donaciones',
+    mercadoPago: 'Alias de Mercado Pago',
+    mercadoPagoAlias: 'el alias de Mercado Pago',
+    license: 'Licencia',
   },
   notFound: {
     channelTitle: 'Canal no encontrado',
@@ -505,6 +517,12 @@ export const es: Translation = {
       label: 'Disparador',
       hint: 'El texto que manda un mensaje del chat a la IA. Vacío: @ y el usuario del bot.',
       placeholder: '@ y el usuario del bot',
+    },
+    desktopTitle: 'App de escritorio',
+    desktopDescription: 'Opciones de la app de RungeBot de esta computadora, para todos los canales.',
+    startWithSystem: {
+      label: 'Iniciar con el sistema',
+      hint: 'RungeBot se abre en la bandeja cuando iniciás sesión en la computadora, así el bot corre sin abrir la ventana.',
     },
   },
   overlay: {

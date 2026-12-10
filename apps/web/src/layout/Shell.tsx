@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, Info, KeyRound, ListChecks, Menu, MonitorPlay, Plus, Settings, SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -187,6 +187,10 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
           <ConnectionStatus connection={connection} />
           <LanguageSelect />
+          <Link to="/about" className="flex items-center gap-2 px-1 text-xs text-fg-muted no-underline hover:text-fg" onClick={closeMenu}>
+            <Info className="size-3.5" aria-hidden />
+            {t('shell.about')}
+          </Link>
           <div className="flex items-center gap-3 rounded-xl bg-surface p-2.5">
             <Avatar name={session.user.username} />
             <div className="flex min-w-0 flex-1 flex-col leading-tight">

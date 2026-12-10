@@ -4,6 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ENCRYPTION_KEY_FILE,
+  formatRecoveryKey,
+  parseRecoveryKey,
+  replaceEncryptionKey,
   EncryptionKeyError,
   loadEncryptionKey,
   type KeyProtector,
@@ -80,5 +83,44 @@ describe('loadEncryptionKey', () => {
     const { protector, calls } = fakeProtector({ reEncrypt: true });
     expect((await loadEncryptionKey(dir, protector)).key).toBe(key);
     expect(calls.encrypt).toBe(1);
+  });
+});
+
+describe('recovery keys', () => {
+  const key = 'a'.repeat(64);
+
+  it('reads back the key of a recovery key file', () => {
+    expect(parseRecoveryKey(formatRecoveryKey(key))).toBe(key);
+    expect(parseRecoveryKey(formatRecoveryKey(key).replace(/\n/g, '\r\n'))).toBe(key);
+  });
+
+  it('takes ENCRYPTION_KEY from a .env file, quoted or not', () => {
+    expect(parseRecoveryKey(`PORT=6789\nENCRYPTION_KEY=${key}\nPRIVATE_CLIENT_ID=x\n`)).toBe(key);
+    expect(parseRecoveryKey(`ENCRYPTION_KEY = "${key}"`)).toBe(key);
+  });
+
+  it('rejects files without a usable key', () => {
+    expect(parseRecoveryKey('')).toBeUndefined();
+    expect(parseRecoveryKey('short')).toBeUndefined();
+    expect(parseRecoveryKey(`${key}\n${key}`)).toBeUndefined();
+    expect(parseRecoveryKey(`${'a'.repeat(20)} ${'b'.repeat(20)}`)).toBeUndefined();
+    expect(parseRecoveryKey('PORT=6789\nOTHER=1')).toBeUndefined();
+  });
+
+  it('replaces the key and keeps the previous file aside', async () => {
+    const { protector } = fakeProtector();
+    const original = await loadEncryptionKey(dir, protector);
+    const previous = await replaceEncryptionKey(dir, key, protector, new Date(1_000));
+    expect(previous).toBe(path.join(dir, 'encryption-key-1000.json.bak'));
+    expect(fs.existsSync(previous!)).toBe(true);
+    expect((await loadEncryptionKey(dir, protector)).key).toBe(key);
+    fs.copyFileSync(previous!, keyFile());
+    expect((await loadEncryptionKey(dir, protector)).key).toBe(original.key);
+  });
+
+  it('writes the key when there was none', async () => {
+    const { protector } = fakeProtector();
+    await expect(replaceEncryptionKey(dir, key, protector)).resolves.toBeUndefined();
+    expect((await loadEncryptionKey(dir, protector)).key).toBe(key);
   });
 });

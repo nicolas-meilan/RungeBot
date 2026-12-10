@@ -9,6 +9,7 @@ import logger from '@runge-bot/core/utils/logger';
 import { AppModule } from './modules/appModule';
 import { BotService } from './modules/bot/botService';
 import { NestLogger } from './modules/nestLogger';
+import { createServerNotices, type ServerNotices } from './services/serverNotices';
 
 const HOSTNAME = '0.0.0.0';
 /** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
@@ -37,11 +38,19 @@ const listen = async (app: NestExpressApplication, port: number): Promise<string
  * database. It starts without ready channels too. Rejects, with everything already stopped, when the
  * port is taken.
  */
-export const startApplication = async (repos: Repositories): Promise<RunningApplication> => {
+export interface StartApplicationOptions {
+  /** Receives what the user should act on (an account that has to log in again, a channel that could not start). */
+  onNotice?: ServerNotices;
+}
+
+export const startApplication = async (
+  repos: Repositories,
+  { onNotice }: StartApplicationOptions = {},
+): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
 
-  const module = AppModule.forMode(mode, repos);
+  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice));
   const options = { logger: new NestLogger(), abortOnError: false };
   let app: INestApplicationContext;
   let url: string | undefined;

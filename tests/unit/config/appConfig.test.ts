@@ -25,6 +25,7 @@ describe('parseAppConfig', () => {
       dataDir: '',
       assetsDir: '',
       logFile: '',
+      appVersion: '',
       encryptionKey: 'test-encryption-key-of-32-characters',
       distribution: 'server',
       twitch: {

@@ -21,6 +21,8 @@ if (info.success && window.location.origin === argument('app-origin')) {
   const bridge: DesktopBridge = {
     ...info.data,
     openExternal: async (url) => { await ipcRenderer.invoke(DESKTOP_IPC.openExternal, url); },
+    getStartWithSystem: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getStartWithSystem)) === true,
+    setStartWithSystem: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setStartWithSystem, enabled === true)) === true,
   };
   contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
 }

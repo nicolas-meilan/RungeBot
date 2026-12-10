@@ -37,6 +37,7 @@ const envSchema = z.object({
   DATA_DIR: optionalText,
   ASSETS_DIR: optionalText,
   LOG_FILE: optionalText,
+  APP_VERSION: optionalText,
   ENCRYPTION_KEY: z.preprocess(
     blankToUndefined,
     z.string({ error: 'is required' })
@@ -83,6 +84,8 @@ export type AppConfig = {
   assetsDir: string;
   /** File the server also logs to, rotated by size, as written in LOG_FILE. Empty means the console only; resolve it with getLogFile(). */
   logFile: string;
+  /** The version shown to users, as written in APP_VERSION (the desktop app passes its own). Empty means the package.json one; read it with getAppVersion(). */
+  appVersion: string;
   encryptionKey: string;
   distribution: Distribution;
   twitch: {
@@ -134,6 +137,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
     dataDir: values.DATA_DIR,
     assetsDir: values.ASSETS_DIR,
     logFile: values.LOG_FILE,
+    appVersion: values.APP_VERSION,
     encryptionKey: values.ENCRYPTION_KEY,
     distribution: values.DISTRIBUTION,
     twitch: {

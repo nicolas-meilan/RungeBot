@@ -23,6 +23,8 @@ export interface ServerEnvOptions {
   publicClientId: string;
   encryptionKey: string;
   port: number;
+  /** The app's version, which the server shows (GET /health). */
+  appVersion: string;
 }
 
 export const buildServerEnv = (
@@ -42,6 +44,7 @@ export const buildServerEnv = (
     PUBLIC_CLIENT_ID: options.publicClientId,
     ENCRYPTION_KEY: options.encryptionKey,
     PORT: String(options.port),
+    APP_VERSION: options.appVersion,
     SERVER_MODE: 'all',
   };
 };

@@ -136,3 +136,69 @@ describe('createServerHost', () => {
     expect(process.killed()).toBe(true);
   });
 });
+
+describe('requests and notices', () => {
+  const readyHost = async () => {
+    const process = fakeChild();
+    const host = hostWith(process);
+    const started = host.start();
+    process.emit({ type: 'ready', channels: [] });
+    await started;
+    return { process, host };
+  };
+
+  it('is not ready before the server says so, and refuses requests then', async () => {
+    const process = fakeChild();
+    const host = hostWith(process);
+    expect(host.isReady()).toBe(false);
+    void host.start().catch(() => undefined);
+    await expect(host.backup('manual')).rejects.toThrow('The server is not running.');
+    expect(process.sent).toEqual([]);
+  });
+
+  it('matches each answer to its request by id', async () => {
+    const { process, host } = await readyHost();
+    expect(host.isReady()).toBe(true);
+    const backup = host.backup('daily');
+    const urls = host.overlayUrls();
+    expect(process.sent).toEqual([{ type: 'backup', id: 1, label: 'daily' }, { type: 'overlay-urls', id: 2 }]);
+    process.emit({ type: 'overlay-urls', id: 2, urls: [{ channel: 'streamer', url: 'http://localhost:6789/overlay/x' }] });
+    process.emit({ type: 'backup-done', id: 1, file: 'C:\\data\\backup\\database.db' });
+    await expect(backup).resolves.toBe('C:\\data\\backup\\database.db');
+    await expect(urls).resolves.toEqual([{ channel: 'streamer', url: 'http://localhost:6789/overlay/x' }]);
+  });
+
+  it('rejects with the message of a failed request', async () => {
+    const { process, host } = await readyHost();
+    const backup = host.backup('manual');
+    process.emit({ type: 'request-failed', id: 1, message: 'disk full' });
+    await expect(backup).rejects.toThrow('disk full');
+  });
+
+  it('rejects pending requests when the server stops, and when it does not answer in time', async () => {
+    vi.useFakeTimers();
+    const { process, host } = await readyHost();
+    const urls = host.overlayUrls();
+    const urlsFailed = expect(urls).rejects.toThrow('did not answer');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await urlsFailed;
+    const backup = host.backup('manual');
+    const stopping = host.stop(10_000);
+    await expect(backup).rejects.toThrow('The server is stopping.');
+    expect(host.isReady()).toBe(false);
+    process.exit(0);
+    await stopping;
+  });
+
+  it('passes the notices of a ready server, and rejects requests of a crashed one', async () => {
+    const { process, host } = await readyHost();
+    const notice = vi.fn();
+    host.onNotice(notice);
+    host.onCrash(() => undefined);
+    process.emit({ type: 'notice', notice: { kind: 'channel-failed', channel: 'streamer' } });
+    expect(notice).toHaveBeenCalledWith({ kind: 'channel-failed', channel: 'streamer' });
+    const backup = host.backup('manual');
+    process.exit(1);
+    await expect(backup).rejects.toThrow('The server stopped.');
+  });
+});

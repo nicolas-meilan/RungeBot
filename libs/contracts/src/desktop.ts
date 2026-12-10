@@ -23,9 +23,15 @@ export type DesktopInfo = z.infer<typeof desktopInfoSchema>;
 /** IPC channels between the preload script and the main process. */
 export const DESKTOP_IPC = {
   openExternal: 'runge-desktop:open-external',
+  getStartWithSystem: 'runge-desktop:get-start-with-system',
+  setStartWithSystem: 'runge-desktop:set-start-with-system',
 } as const;
 
 export interface DesktopBridge extends DesktopInfo {
   /** Opens an http(s) or mailto link in the system browser or mail app. Other links are ignored. */
   openExternal: (url: string) => Promise<void>;
+  /** Whether the app starts, hidden in the tray, when the user logs in to the system. */
+  getStartWithSystem: () => Promise<boolean>;
+  /** Turns starting with the system on or off; resolves with the new value. */
+  setStartWithSystem: (enabled: boolean) => Promise<boolean>;
 }
