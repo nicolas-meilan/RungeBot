@@ -15,7 +15,7 @@ import {
   type ServerChild,
   type ServerHost,
 } from './serverHost';
-import { forgetTwitchSession, isBotLoginUrl } from './twitchSession';
+import { forgetBrowsingData, forgetTwitchSession, isBotLoginUrl, isLogoutRequest } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
 
 /** The public Twitch app's client ID, written into the bundle by scripts/bundle-desktop.mjs. */
@@ -203,6 +203,12 @@ const start = async () => {
   // Only the panel may ask for permissions (clipboard, notifications); the Twitch login pages and embeds may not.
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback, details) => {
     callback(isAppUrl(details.requestingUrl, APP_ORIGIN));
+  });
+  // A logout of the panel also forgets what the logins left in the window, so the next one starts from scratch.
+  session.defaultSession.webRequest.onCompleted({ urls: [`${APP_ORIGIN}/api/session/logout`] }, (details) => {
+    if (!isLogoutRequest(details, APP_ORIGIN)) return;
+    forgetBrowsingData(session.defaultSession)
+      .catch((error: unknown) => console.error('Could not forget the browsing data after the logout:', error));
   });
   ipcMain.handle(DESKTOP_IPC.openExternal, (event, url: unknown) => {
     if (event.senderFrame && isAppUrl(event.senderFrame.url, APP_ORIGIN) && typeof url === 'string') openExternal(url);
