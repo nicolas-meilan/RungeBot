@@ -2,6 +2,7 @@ import {
   serverControlMessageSchema,
   type ServerProcessMessage,
 } from '@runge-bot/contracts/serverProcess';
+import { skipEnvFile } from '@runge-bot/config/appConfig';
 import logger from '@runge-bot/core/utils/logger';
 import { runServer, ServerStartError, type RunningServer } from './runServer';
 
@@ -46,9 +47,11 @@ export const connectToParent = (proc: typeof process = process): ParentChannel |
 
 /**
  * Runs the server for a parent process: tells it `ready` or `failed`, and on `shutdown` stops everything,
- * tells it `stopped`, and exits. A shutdown that arrives while the server starts waits for it.
+ * tells it `stopped`, and exits. A shutdown that arrives while the server starts waits for it. The parent builds the
+ * whole environment: .env is not read (next to a bundle it would belong to someone else).
  */
 export const runEmbeddedServer = async (parent: ParentChannel, exit: (code: number) => void): Promise<void> => {
+  skipEnvFile();
   let server: RunningServer | undefined;
   let shutdownRequested = false;
 

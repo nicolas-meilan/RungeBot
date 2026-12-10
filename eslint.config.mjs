@@ -10,7 +10,7 @@ const webFiles = ["apps/web/src/**/*.{ts,tsx}", "tests/web/**/*.{ts,tsx}"];
 /** @type {import('eslint').Linter.Config[]} */
 export default [
   {
-    ignores: ["**/dist/**", "coverage/**"],
+    ignores: ["**/dist/**", "coverage/**", "apps/desktop/build/**"],
   },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,

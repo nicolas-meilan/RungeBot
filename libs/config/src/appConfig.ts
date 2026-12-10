@@ -157,14 +157,24 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
 };
 
 let appConfig: AppConfig | undefined;
+let readEnvFile = true;
 
 /** The .env file read at startup: the one in the package root, wherever the process runs from. */
 export const ENV_FILE = path.join(PACKAGE_ROOT, '.env');
 
-/** The deploy configuration. The first call loads .env and validates it; later calls reuse the result. */
+/**
+ * Makes the configuration come from the process environment only, without ENV_FILE. For a process whose parent
+ * builds its environment (the embedded server): a .env next to the bundle would belong to someone else. Call it
+ * before the first getAppConfig().
+ */
+export const skipEnvFile = (): void => {
+  readEnvFile = false;
+};
+
+/** The deploy configuration. The first call loads .env (unless skipEnvFile() ran) and validates it; later calls reuse the result. */
 export const getAppConfig = (): AppConfig => {
   if (!appConfig) {
-    dotenv.config({ path: ENV_FILE });
+    if (readEnvFile) dotenv.config({ path: ENV_FILE });
     appConfig = Object.freeze(parseAppConfig(process.env));
   }
   return appConfig;

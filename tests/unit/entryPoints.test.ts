@@ -574,6 +574,19 @@ describe('embedded server', () => {
     expect(exit).toHaveBeenCalledWith(1);
   });
 
+  it('never reads .env: the parent builds the environment', async () => {
+    const dotenv = await import('dotenv');
+    vi.mocked(dotenv.default.config).mockClear();
+    app.runServer.mockImplementation(async () => {
+      const { getAppConfig } = await import('@runge-bot/config/appConfig');
+      getAppConfig();
+      return { channels: [], url: 'http://localhost:7788', stop: app.stopServer };
+    });
+    const { runEmbeddedServer } = await loadEmbedded();
+    await runEmbeddedServer(fakeParent().channel, vi.fn());
+    expect(dotenv.default.config).not.toHaveBeenCalled();
+  });
+
   it('sends only messages that match the contract', async () => {
     const { serverProcessMessageSchema } = await import('@runge-bot/contracts/serverProcess');
     const { runEmbeddedServer } = await loadEmbedded();

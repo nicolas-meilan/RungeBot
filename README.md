@@ -61,7 +61,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 
 ## Requirements
 
-- **Node.js 26** or newer (see [`.nvmrc`](.nvmrc)).
+- **Node.js 24.12** or newer; development uses Node 26 (see [`.nvmrc`](.nvmrc)). The desktop app runs the server on the Node inside Electron (24).
 - **Yarn 4** (the project pins `yarn@4.5.3`). Node 25 and newer no longer ship Corepack: if Yarn is not installed, run `npm install -g corepack` and then `corepack enable`.
 - A **Twitch application** (client ID and secret) and a **Twitch account for the bot**.
 - SQLite is bundled through the `better-sqlite3` package (prebuilt binaries, nothing to compile); no separate database server is needed.

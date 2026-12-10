@@ -137,5 +137,7 @@ aiExtraData
 backup/
 # Uploaded overlay assets (outside the database, inside DATA_DIR)
 overlay-assets/
+# Desktop app builds (yarn bundle:server)
+apps/desktop/build/
 
 .claude

@@ -140,6 +140,16 @@ describe('getAppConfig', () => {
     expect(Object.isFrozen(first)).toBe(true);
   });
 
+  it('reads only the process environment after skipEnvFile()', async () => {
+    const dotenv = await import('dotenv');
+    vi.mocked(dotenv.default.config).mockClear();
+    vi.resetModules();
+    const fresh = await import('@runge-bot/config/appConfig');
+    fresh.skipEnvFile();
+    expect(fresh.getAppConfig().twitch.clientId).toBe('test-client-id');
+    expect(dotenv.default.config).not.toHaveBeenCalled();
+  });
+
   it('throws on every call while the environment is invalid', async () => {
     vi.stubEnv('ENCRYPTION_KEY', '');
     vi.resetModules();

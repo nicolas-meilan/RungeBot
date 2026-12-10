@@ -67,12 +67,21 @@ Cada paso deja `yarn start`, los scripts y `yarn verify` andando (reglas del ROA
 - Probado a mano: `yarn start` con una `DATA_DIR` nueva (health, panel y overlay en el navegador) y `embedded.js` con un `fork` de Node (`ready` → `shutdown` → `stopped`, puerto ocupado → `failed`/`port-in-use`, todo en el archivo de log).
 - Para E2 y E3: `openDatabase` no crea `DATA_DIR` (falla con `database`): el main tiene que pasar una carpeta que exista (`userData` ya existe). El `.env` se sigue buscando en `PACKAGE_ROOT`, que en el bundle sale de `__dirname`: revisar en E2 que no levante un `.env` ajeno (la env que arma el main igual tiene prioridad).
 
-### E2. Bundle del server
+### E2. Bundle del server ✅
 
 - `yarn bundle:server`: esbuild empaqueta `runServer` + el entrypoint del desktop en `apps/desktop/build/server.js` (CJS, `platform: node`), con `better-sqlite3` externo y los `require` opcionales de Nest (`@nestjs/microservices`, `@nestjs/websockets/socket-module`, `class-validator`, `class-transformer`, ...) marcados como ignorados. Copia `data/`, `apps/web/dist` y `apps/overlay/dist` a `apps/desktop/build/assets`.
 - Verificar con **Node plano fuera del repo**: copiar `apps/desktop/build` a una carpeta temporal, `node server.js` con `DATA_DIR`, `ASSETS_DIR`, `DISTRIBUTION=desktop`, `PUBLIC_CLIENT_ID` y `ENCRYPTION_KEY` en la env; responde `/health`, sirve el panel y el overlay, migra una base nueva.
 - Primer chequeo de la versión de Node que trae el Electron elegido: tiene que ser ≥ 22.12 (`require(esm)` para Nest 12) y soportar lo que usa el código (el repo pide Node 26; si Electron trae uno menor, bajar `engines` o el target es parte de este paso).
 - **Hecho cuando**: test de humo en CI que corre el bundle con Node y pega a `/health`.
+
+**Cómo quedó**
+
+- [scripts/bundle-server.mjs](../scripts/bundle-server.mjs) (`yarn bundle:server`, que antes hace `build`, `build:web` y `build:overlay`): esbuild (devDependency de la raíz) toma `apps/server/dist/embedded.js` y arma `apps/desktop/build/server.js` (CJS, `target: node24`, `keepNames`, sourcemap; ~7 MB más 12 MB del map) y copia `data/`, `apps/web/dist` y `apps/overlay/dist` a `apps/desktop/build/assets/` (el `ASSETS_DIR` del desktop). Externos: `better-sqlite3` y los opcionales que no están instalados (`@nestjs/microservices`, `@nestjs/websockets`, `class-validator`, `class-transformer`, `bufferutil`, `utf-8-validate`). Nest 12 (ESM) bundleado a CJS anduvo sin más ajustes. `apps/desktop/build/` está en `.gitignore` y fuera de ESLint.
+- **`.env`**: el server embebido no lo lee nunca (`skipEnvFile()` de [appConfig.ts](../libs/config/src/appConfig.ts), que llama `runEmbeddedServer`): en el bundle `PACKAGE_ROOT` apunta a la raíz del repo y levantaba el `.env` del desarrollador. La env la arma el padre entera. `yarn start`, `yarn dev` y los scripts lo siguen leyendo. Ojo: en el bundle `PACKAGE_ROOT` no significa nada, así que `DATA_DIR`, `ASSETS_DIR` y `LOG_FILE` tienen que ser absolutas (`LOG_FILE` puede ser relativa a `DATA_DIR`).
+- **Node**: Electron 45.7 (el estable al 10/12/2026) trae Node 24.23. No había APIs de Node 26 en el código; `engines` bajó a `>=24.12` y el bundle apunta a `node24`. `.nvmrc` sigue en 26 para desarrollo.
+- [scripts/smoke-bundle.mjs](../scripts/smoke-bundle.mjs) (`yarn smoke:bundle`): copia `apps/desktop/build` y `better-sqlite3` a una carpeta temporal fuera del repo, hace `fork` de `server.js` con solo la env que daría el padre (`DATA_DIR` nueva, `ASSETS_DIR`, `LOG_FILE`, `DISTRIBUTION=desktop`, `PUBLIC_CLIENT_ID`, `ENCRYPTION_KEY`, puerto libre), espera `ready`, chequea `/health`, el panel (`/`) y el overlay (`/overlay-app/`), manda `shutdown`, espera `stopped` y exit 0, y revisa que la base quedó migrada. Si falla, muestra el log. Probado en Windows con Node 26.14 y 24.13.
+- [.github/workflows/ci.yml](../.github/workflows/ci.yml) (PRs, push a `main` y manual): job `verify` (Node del `.nvmrc`, `yarn verify` + `build:overlay`) y job `bundle` con **Node 24** (`bundle:server` + `smoke:bundle`). Corepack se instala con npm (Node 25+ no lo trae). E6 suma `release.yml` aparte.
+- Para E5: `better-sqlite3` 13 trae binarios **N-API** precompilados para todas las plataformas (`prebuilds/win32-x64.node`, `darwin-arm64`, `linux-x64`, ...); el mismo `.node` anduvo con Node 26 y 24, así que en Electron probablemente no haga falta `@electron/rebuild`: alcanza con copiar el paquete a `app.asar.unpacked`. Confirmarlo en E3 con `utilityProcess`.
 
 ### E3. `apps/desktop` mínimo
 
