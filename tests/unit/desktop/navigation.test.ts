@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from '../../../apps/desktop/src/navigation';
+import {
+  decideLoginNavigation, decideNavigation, decideNewWindow, isAppUrl, isExternalUrl,
+} from '../../../apps/desktop/src/navigation';
 
 const APP = 'http://localhost:6789';
 
-describe('decideNavigation', () => {
-  it('keeps the panel and the Twitch login inside the window', () => {
+describe('decideNavigation (main window)', () => {
+  it('keeps the panel inside the window', () => {
     expect(decideNavigation('http://localhost:6789/channels/1', APP)).toBe('allow');
     expect(decideNavigation('http://localhost:6789/auth/twitch/callback?code=x', APP)).toBe('allow');
-    expect(decideNavigation('https://id.twitch.tv/oauth2/authorize?client_id=x', APP)).toBe('allow');
-    expect(decideNavigation('https://www.twitch.tv/login', APP)).toBe('allow');
-    expect(decideNavigation('https://auth.twitch.tv/authorize?client_id=x&force_verify=true', APP)).toBe('allow');
+  });
+
+  it('opens the logins and the Twitch login pages in the login window', () => {
+    expect(decideNavigation('http://localhost:6789/auth/twitch/panel?returnTo=%2F', APP)).toBe('login');
+    expect(decideNavigation('http://localhost:6789/auth/twitch/login?role=bot&username=botty', APP)).toBe('login');
+    expect(decideNavigation('https://id.twitch.tv/oauth2/authorize?client_id=x', APP)).toBe('login');
+    expect(decideNavigation('https://auth.twitch.tv/authorize?client_id=x&force_verify=true', APP)).toBe('login');
+    expect(decideNavigation('https://www.twitch.tv/login', APP)).toBe('login');
   });
 
   it('sends other web and mail links to the system', () => {
@@ -26,6 +33,22 @@ describe('decideNavigation', () => {
     for (const url of ['file:///C:/Windows/win.ini', 'javascript:alert(1)', 'data:text/html,hi', 'not a url', '']) {
       expect(decideNavigation(url, APP)).toBe('block');
     }
+  });
+});
+
+describe('decideLoginNavigation (login window)', () => {
+  it('stays on the Twitch login pages and hands anything of the app back to the main window', () => {
+    expect(decideLoginNavigation('https://id.twitch.tv/oauth2/authorize?client_id=x', APP)).toBe('allow');
+    expect(decideLoginNavigation('https://auth.twitch.tv/authorize', APP)).toBe('allow');
+    expect(decideLoginNavigation('https://www.twitch.tv/login', APP)).toBe('allow');
+    expect(decideLoginNavigation('http://localhost:6789/auth/twitch/callback?code=x&state=y', APP)).toBe('finish');
+    expect(decideLoginNavigation('http://localhost:6789/setup?loginError=denied', APP)).toBe('finish');
+  });
+
+  it('sends other links to the system and blocks the rest', () => {
+    expect(decideLoginNavigation('https://help.twitch.tv/s/article/two-factor', APP)).toBe('external');
+    expect(decideLoginNavigation('https://www.twitch.tv.evil.test/', APP)).toBe('external');
+    expect(decideLoginNavigation('javascript:alert(1)', APP)).toBe('block');
   });
 });
 

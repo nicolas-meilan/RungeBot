@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, screen, session, shell, utilityProcess } from 'electron';
 import { DESKTOP_IPC } from '@runge-bot/contracts/desktop';
 import { EncryptionKeyError, loadEncryptionKey } from './encryptionKey';
+import { openLoginWindow } from './loginWindow';
 import { getMessages } from './messages';
 import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './navigation';
 import { createRestartPolicy } from './restartPolicy';
@@ -103,6 +104,28 @@ const launch = async (host: ServerHost, restarting: boolean) => {
   await mainWindow.loadURL(APP_ORIGIN).catch((error: unknown) => console.error('Could not load the panel:', error));
 };
 
+/** Opens a Twitch login over the panel; when Twitch comes back to the app, the panel loads that URL (the callback). */
+const startLogin = async (parent: BrowserWindow, url: string) => {
+  // The bot is another account: Twitch has to ask for it, not offer the one signed in. The login waits until the
+  // session is gone, so its first request to Twitch never carries it.
+  if (isBotLoginUrl(url, APP_ORIGIN)) {
+    await forgetTwitchSession(session.defaultSession)
+      .catch((error: unknown) => console.error('Could not forget the Twitch session:', error));
+  }
+  if (parent.isDestroyed()) return;
+  openLoginWindow(url, {
+    parent,
+    appOrigin: APP_ORIGIN,
+    title: messages().loginWindowTitle,
+    backgroundColor: BACKGROUND_COLOR,
+    openExternal,
+    onFinish: (finalUrl) => {
+      if (parent.isDestroyed()) return;
+      parent.loadURL(finalUrl).catch((error: unknown) => console.error('Could not finish the login:', error));
+    },
+  });
+};
+
 const createWindow = (): BrowserWindow => {
   const state = loadWindowState(userData, screen.getAllDisplays().map((display) => display.workArea));
   const window = new BrowserWindow({
@@ -138,19 +161,10 @@ const createWindow = (): BrowserWindow => {
   const contents = window.webContents;
   const guard = (event: { url: string; preventDefault: () => void }) => {
     const decision = decideNavigation(event.url, APP_ORIGIN);
-    if (decision === 'allow') {
-      if (!isBotLoginUrl(event.url, APP_ORIGIN)) return;
-      // The bot is another account: Twitch has to ask for it, not offer the one signed in. The navigation waits
-      // until the session is gone, so the redirect to Twitch never carries it.
-      event.preventDefault();
-      void forgetTwitchSession(session.defaultSession)
-        .catch((error: unknown) => console.error('Could not forget the Twitch session:', error))
-        .then(() => contents.loadURL(event.url))
-        .catch((error: unknown) => console.error('Could not open the bot login:', error));
-      return;
-    }
+    if (decision === 'allow') return;
     event.preventDefault();
-    if (decision === 'external') openExternal(event.url);
+    if (decision === 'login') void startLogin(window, event.url);
+    else if (decision === 'external') openExternal(event.url);
   };
   contents.on('will-navigate', guard);
   contents.on('will-redirect', (event) => {
