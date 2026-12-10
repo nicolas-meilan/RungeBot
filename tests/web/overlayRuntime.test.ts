@@ -83,7 +83,7 @@ describe('overlay browser runtime', () => {
     const frame = document.querySelector<HTMLIFrameElement>('#overlay iframe')!;
     expect(frame.src).toBe('https://alerts.example/follow');
     expect(frame.allow).toBe('autoplay; fullscreen');
-    expect(frame.hasAttribute('sandbox')).toBe(false);
+    expect(frame.getAttribute('sandbox')).toContain('allow-same-origin');
     expect(frame.parentElement?.style.left).toBe('7.8125%');
 
     MockWebSocket.instance!.onmessage?.({ data: JSON.stringify({ type: 'OVERLAY_CONFIG_CHANGED' }) } as MessageEvent);
@@ -134,6 +134,8 @@ describe('overlay browser runtime', () => {
 
     const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Custom HTML"]')!;
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.srcdoc).toContain('connect-src https: wss:;');
+    expect(frame.srcdoc.indexOf('delete window.obsstudio')).toBeLessThan(frame.srcdoc.indexOf('window.RUNGE_EVENT='));
     expect(frame.srcdoc).toContain('h1 { color: red; }');
     expect(frame.srcdoc).toContain('Hola Ana &lt;script&gt;alert(1)&lt;/script&gt;');
     expect(frame.srcdoc).toContain('<p>Ana</p>');
@@ -202,6 +204,37 @@ describe('overlay browser runtime', () => {
       `https://clips.twitch.tv/embed?clip=Top&parent=${window.location.hostname}&autoplay=true`,
       `https://clips.twitch.tv/embed?clip=Clip%26x%3D1&parent=${window.location.hostname}`,
     ]);
+    const sandbox = document.querySelector('#overlay iframe')!.getAttribute('sandbox')!.split(' ');
+    expect(sandbox).toEqual(expect.arrayContaining(['allow-scripts', 'allow-same-origin']));
+    expect(sandbox).not.toContain('allow-top-navigation');
+    expect(sandbox).not.toContain('allow-downloads');
+  });
+
+  it('keeps a web page on the host its URL writes, whatever its variables hold', async () => {
+    const { interpolateUrl } = await import('../../apps/overlay/src/template');
+    const url = (template: string, VALUE: string) => interpolateUrl(template, { VALUE });
+    expect(url('https://www.youtube.com/embed/{VALUE}', 'abc/def')).toBe('https://www.youtube.com/embed/abc/def');
+    expect(url('https://twitch.tv{VALUE}', '/videos/1')).toBe('https://twitch.tv/videos/1');
+    expect(url('https://twitch.tv{VALUE}', '.evil.example/x')).toBeUndefined();
+    expect(url('https://{VALUE}.example.com/alert', 'streamer')).toBe('https://streamer.example.com/alert');
+    expect(url('https://{VALUE}.example.com/alert', 'evil.example/#')).toBeUndefined();
+    expect(url('https://{VALUE}/alert', 'any.example')).toBe('https://any.example/alert');
+    expect(url('{VALUE}', 'https://any.example/page')).toBe('https://any.example/page');
+  });
+
+  it('fills custom HTML so a value never adds attributes, code, or a script URL', async () => {
+    const { interpolateHtml } = await import('../../apps/overlay/src/template');
+    const html = (template: string, VALUE: string) => interpolateHtml(template, { VALUE });
+    expect(html('<p title="{VALUE}">{VALUE}</p>', 'Ana <b>')).toBe('<p title="Ana &lt;b&gt;">Ana &lt;b&gt;</p>');
+    expect(html('<img alt={VALUE}>', 'a onerror=alert(1)')).toBe('<img alt=a&#32;onerror&#61;alert(1)>');
+    expect(html('<div {VALUE}>', 'onclick=alert(1)')).toBe('<div onclick&#61;alert(1)>');
+    expect(html("<img src=\"x\" onerror=\"show('{VALUE}')\">", "'); alert(1); ('"))
+      .toBe("<img src=\"x\" onerror=\"show('\\u0027\\u0029\\u003b alert\\u00281\\u0029\\u003b \\u0028\\u0027')\">");
+    expect(html('<img onload="show({VALUE})">', '12.5')).toBe('<img onload="show(12.5)">');
+    expect(html('<iframe src="{VALUE}"></iframe>', ' javascript:alert(1)')).toBe('<iframe src=""></iframe>');
+    expect(html('<a href="https://site.example/{VALUE}">x</a>', 'javascript:x')).toBe('<a href="https://site.example/javascript:x">x</a>');
+    expect(html('<iframe srcdoc="{VALUE}"></iframe>', '<b>')).toBe('<iframe srcdoc="&amp;lt;b&amp;gt;"></iframe>');
+    expect(html('<!-- <img alt={VALUE}> --><p>{VALUE}</p>', 'a b')).toBe('<!-- <img alt=a b> --><p>a b</p>');
   });
 
   it('shows each element after its delay and removes it when its time is up', async () => {

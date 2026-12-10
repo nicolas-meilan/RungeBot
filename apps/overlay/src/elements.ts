@@ -62,14 +62,28 @@ export const speak = (text: string, volume: number, voiceName?: string): void =>
 };
 
 /**
- * The document of an HTML element: its CSS, the event as `window.RUNGE_EVENT`, its JS, and a CSP
- * that keeps it offline. It runs in an iframe sandboxed without same-origin, so it cannot reach
- * the overlay, its WebSocket, or the panel.
+ * Removes the OBS browser source API (`window.obsstudio`, which can switch scenes or stop the
+ * stream when the source's page permissions allow it) before the element's own code runs.
+ */
+const WITHOUT_OBS = '<script>try{delete window.obsstudio}catch(e){}try{Object.defineProperty(window,"obsstudio",{value:undefined})}catch(e){}</script>';
+
+/**
+ * Sandbox of an external web page: everything a page or an embed needs except moving the window
+ * above it (the overlay, or the panel's preview) and downloading files.
+ */
+const WEB_PAGE_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation allow-modals allow-pointer-lock allow-orientation-lock';
+
+/**
+ * The document of an HTML element: its CSS, the event as `window.RUNGE_EVENT`, its JS, and a CSP.
+ * Its code may fetch https and open wss connections, nothing else: no http or ws (OBS's WebSocket,
+ * the local network) and no other kind of resource from outside. It runs in an iframe sandboxed
+ * without same-origin, so it cannot reach the overlay, its WebSocket, or the panel.
  */
 const customDocument = (code: { html: string; css: string; js: string }, context: TemplateContext): string => {
-  const security = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; object-src \'none\'; form-action \'none\';">';
+  const security = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src https: wss:; object-src \'none\'; form-action \'none\';">';
   const head = [
     security,
+    WITHOUT_OBS,
     `<style>${code.css.replace(/<\/style/gi, '<\\/style')}</style>`,
     '<style>html,body{background:transparent!important}</style>',
     `<script>window.RUNGE_EVENT=${JSON.stringify(context).replace(/</g, '\\u003c')}</script>`,
@@ -120,6 +134,10 @@ export const createElementNode = (element: OverlayElement, canvas: Canvas, conte
       frame.src = url;
       frame.title = 'Overlay web page';
       frame.allow = 'autoplay; fullscreen';
+      // On this page's own origin, same-origin would undo the sandbox.
+      frame.setAttribute('sandbox', new URL(url).origin === window.location.origin
+        ? WEB_PAGE_SANDBOX.replace(' allow-same-origin', '')
+        : WEB_PAGE_SANDBOX);
       frame.referrerPolicy = 'no-referrer';
       box('Web page').append(frame);
     }
