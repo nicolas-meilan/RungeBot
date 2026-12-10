@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name }}
-      HOME_URL: https://nicolas-meilan.github.io/RungeBot/
+      HOME_URL: https://rungebot.app/
       GH_TOKEN: ${{ github.token }}
     steps:
       # The website (the landing, aboutInfo.ts homeUrl) explains how to install and the SmartScreen warning.

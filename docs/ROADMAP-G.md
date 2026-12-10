@@ -11,7 +11,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 | Dónde vive | Workspace nuevo `apps/landing` en el monorepo. Fuera de `tsc -b` (como `apps/web`), con su propio typecheck y build en `yarn verify`. | Comparte versión, logo, colores y textos con el panel; un cambio de la app y de su landing va en el mismo PR. |
 | Tecnología | **Astro** (sitio estático, sin JS salvo donde haga falta: botón de descarga, selector de idioma) con **Tailwind v4** y los mismos tokens de color que el panel. | Una página de contenido no necesita React en el cliente; Astro genera HTML estático, rápido y bueno para SEO, y admite islas si algo lo pide. |
 | Hosting | **GitHub Pages**, con deploy desde un workflow (`on: push` a `main` con cambios en `apps/landing/**`, más manual). Gratis. Alternativa equivalente: Cloudflare Pages. | Sin servidor ni costo; el repo ya está en GitHub. |
-| Dominio | Primero `nicolas-meilan.github.io/RungeBot` (gratis). Un dominio propio (por ejemplo `rungebot.app`, ~10-20 USD/año) queda como decisión del usuario; la página se arma con `base` configurable para mudarla sin cambios. | Lanzar sin gastar; el dominio se suma cuando valga la pena. |
+| Dominio | **`rungebot.app`** en la raíz (G5), con `rungebot.com` redirigiendo a él. DNS en Cloudflare. El panel web (F) irá en un subdominio. La página se arma con `base` configurable, así que mudarla no cambia código. | `.app` obliga a HTTPS, que Pages y el panel web necesitan igual; el `.com` evita que otro lo use. |
 | Idiomas | Español e inglés (`/` en inglés y `/es/`, o detección con link visible para cambiar). Mismo criterio que el panel. | El público principal es hispanohablante, pero el proyecto y el README están en inglés. |
 | Descarga | El botón principal detecta el sistema (`navigator.userAgentData` / `userAgent`) y apunta al asset del **último release estable** (GitHub API desde el navegador, sin auth; si falla, link a la página de Releases). Debajo, "Otras descargas": portable, y Linux/macOS cuando existan. | La versión no se hardcodea; un release nuevo aparece solo. |
 | Guía | La guía pública (`/docs` del panel) se publica en la landing (G6) con los mismos componentes del panel, prerenderizados a HTML e hidratados: `<base>/docs/` y `<base>/es/docs/`. | Ni el contenido ni cómo se ve se duplican; la guía ya tiene tests que corren cada ejemplo. |
@@ -36,7 +36,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - Una sola fuente con el panel: el `@theme` Midnight pasó a `apps/web/src/styles/theme.css` (lo importan el panel y la landing) y los datos de contacto, repo, licencia y donaciones salen de `aboutInfo.ts` por el alias `@panel/about`. ESLint no deja que la landing importe otra cosa nuestra.
 - `Base.astro` (head con canonical, alternates, favicon y sitemap), `Header`, `Footer` (privacidad, términos, contacto, licencia, GitHub, "no afiliado a Twitch"). Las páginas en `src/pages` y `src/pages/es` solo montan `components/pages/Home` y `TextPage` (privacidad y términos salen de secciones en los textos). Home provisoria: título, bajada y link al último release.
 - Privacidad y términos: primera versión en los dos idiomas con lo que fija la tabla de Decisiones (incluye qué tablas guarda la app: sin mensajes del chat). Revisarlas en G2.
-- `site` y `base` salen de `LANDING_SITE`/`LANDING_BASE` (por defecto `https://nicolas-meilan.github.io` y `/RungeBot`); el workflow los toma de `configure-pages`, así que con dominio propio no hay que tocar nada. `@astrojs/sitemap` genera `sitemap-index.xml`; `robots.txt` todavía sin la línea `Sitemap` (G2). Telemetría de Astro apagada en los scripts.
+- `site` y `base` salen de `LANDING_SITE`/`LANDING_BASE` (por defecto `https://nicolas-meilan.github.io` y `/RungeBot`); el workflow los toma de `configure-pages`, así que con dominio propio no hay que tocar nada (G5 solo cambió los valores por defecto). `@astrojs/sitemap` genera `sitemap-index.xml`; `robots.txt` todavía sin la línea `Sitemap` (G2). Telemetría de Astro apagada en los scripts.
 - `.github/workflows/landing.yml`: push a `main` con cambios en `apps/landing/**`, `theme.css`, `aboutInfo.ts` o el workflow, más manual; build (`configure-pages`, `yarn build:landing`, `upload-pages-artifact`) y deploy (`deploy-pages`). Pages está habilitado en el repo con `build_type=workflow`.
 - Raíz: `yarn dev:landing`, `yarn build:landing`; `verify` suma `build:landing` y `typecheck` suma `astro check`. Los `.astro` no se lintean (sin `eslint-plugin-astro`); `astro check` los tipa.
 - **Falta**: el primer deploy real, que sale cuando se mergee `feat/desktop` (PR #11) a `main` (el environment `github-pages` solo acepta la rama por defecto).
@@ -88,12 +88,21 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - App de escritorio: `HelpActions.openWebsite` y el ítem "Sitio web de RungeBot" en Ayuda (menú de la app y de la bandeja), antes de "Acerca de". El escritorio no puede importar `aboutInfo.ts` (ESLint), así que `HOME_URL` vive en `updates.ts` junto a `RELEASES_REPOSITORY`, y un test en `updates.test.ts` las compara con `ABOUT`.
 - README: línea con el sitio arriba de todo.
 - `release.yml` suma el job `notes`: al publicarse un release, pone "Download, guide, and help: RungeBot website" al principio de las notas (si el link ya está, no hace nada). Se prueba en el primer release real.
-- Con dominio propio (G5) hay que cambiar `homeUrl`, `HOME_URL`, el README y `HOME_URL` de `release.yml`.
+- Con el dominio propio (G5) todos pasaron a `https://rungebot.app/`.
 - **Falta**: que la URL responda (primer deploy, al mergear el PR #11) y publicar un release con esta versión.
 
-### G5. Dominio propio (opcional, decide el usuario)
+### G5. Dominio propio ✅ (falta "Enforce HTTPS" cuando GitHub emita el certificado)
 
 - Comprar el dominio, `CNAME` en Pages, HTTPS, redirección desde la URL de github.io, y actualizar `homeUrl`, README y metadatos.
+
+**Cómo quedó**
+
+- El usuario compró `rungebot.app` y `rungebot.com` en Cloudflare (10/12/2026). Los dos están verificados en GitHub (TXT `_github-pages-challenge-nicolas-meilan` en cada zona; no borrarlos).
+- `rungebot.app`: los 4 `A` y 4 `AAAA` de GitHub Pages en `@` y `www` como `CNAME` a `nicolas-meilan.github.io`, todos en **DNS only** (con el proxy, GitHub no emite el certificado).
+- `rungebot.com`: `A` en `@` y `www` a `192.0.2.1` en **Proxied**, y una Redirect Rule ("Redirect to a different domain") de los dos hostnames a `concat("https://rungebot.app", http.request.uri.path)`, 301, con la query. Probado: `rungebot.com/privacy` → `rungebot.app/privacy`.
+- Pages del repo con `cname` `rungebot.app` (por `gh api`, sin archivo `CNAME`: el deploy es por Actions). `configure-pages` le pasa al build `https://rungebot.app` y `/`, y la URL de github.io redirige al dominio.
+- La URL del sitio pasó a `https://rungebot.app/` en `aboutInfo.ts` (`homeUrl`), `updates.ts` (`HOME_URL`), `release.yml`, el README y el test de Acerca de; `site.mjs` usa el dominio y `/` por defecto. `yarn build:landing` da canonical, Open Graph, `robots.txt` y sitemaps en `https://rungebot.app/`.
+- **Falta**: activar "Enforce HTTPS" en Pages cuando el certificado pase a `issued` (`gh api repos/nicolas-meilan/RungeBot/pages`); el primer deploy (al mergear el PR #11); y, si se cargaron URLs de privacidad y términos en la Twitch Developer Console, pasarlas al dominio.
 
 ### G6. Guía en la landing ✅
 

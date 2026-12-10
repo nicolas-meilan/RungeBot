@@ -38,7 +38,7 @@ jobs:
       - run: yarn install --immutable
       - id: pages
         uses: actions/configure-pages@v5
-      # The Pages URL decides where the site lives: github.io/<repo> today, a custom domain later.
+      # The Pages URL decides where the site lives: the custom domain (rungebot.app) at its root.
       - run: yarn build:landing
         env:
           LANDING_SITE: ${{ steps.pages.outputs.origin }}

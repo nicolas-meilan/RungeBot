@@ -52,8 +52,8 @@ describe('about', () => {
     expect(await screen.findByText('Version 1.2.3')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'sebastian.nicolas.meilan@gmail.com' }).getAttribute('href'))
       .toBe('mailto:sebastian.nicolas.meilan@gmail.com');
-    const website = screen.getByRole('link', { name: /nicolas-meilan\.github\.io\/RungeBot/ });
-    expect(website.getAttribute('href')).toBe('https://nicolas-meilan.github.io/RungeBot/');
+    const website = screen.getByRole('link', { name: /rungebot\.app/ });
+    expect(website.getAttribute('href')).toBe('https://rungebot.app/');
     expect(website.getAttribute('target')).toBe('_blank');
     const repository = screen.getByRole('link', { name: /github\.com\/nicolas-meilan\/RungeBot/ });
     expect(repository.getAttribute('href')).toBe('https://github.com/nicolas-meilan/RungeBot');

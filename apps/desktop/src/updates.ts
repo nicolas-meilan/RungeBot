@@ -4,7 +4,7 @@ import type { UpdateState } from '@runge-bot/contracts/desktop';
 export const RELEASES_REPOSITORY = 'nicolas-meilan/RungeBot';
 
 /** The public site (the landing); the panel's About page has it too (aboutInfo.ts). */
-export const HOME_URL = 'https://nicolas-meilan.github.io/RungeBot/';
+export const HOME_URL = 'https://rungebot.app/';
 
 /** The page of a release: the download for the packages the app cannot install by itself. */
 export const releaseUrl = (version: string) => `https://github.com/${RELEASES_REPOSITORY}/releases/tag/v${version}`;
