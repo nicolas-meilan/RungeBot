@@ -33,7 +33,7 @@ const CANVAS_MAX_HEIGHT = 'min(70dvh, 720px)';
 
 const tabClass = (active: boolean) => cn('rounded-md px-3 py-1.5 text-sm font-medium', active ? 'bg-active text-fg shadow-card' : 'text-fg-muted hover:text-fg');
 
-/** The resolution field: what is typed moves the canvas at once, and Save stores it. */
+/** The resolution field, next to the canvas tabs: what is typed moves the canvas at once, and Save stores it. */
 const CanvasSizeForm = ({ id, saved, pending, onChange, onSave }: {
   id: string;
   saved: OverlaySettings;
@@ -45,10 +45,10 @@ const CanvasSizeForm = ({ id, saved, pending, onChange, onSave }: {
   const [text, setText] = useState(`${saved.width}x${saved.height}`);
   const size = parseSize(text);
   return (
-    <div className="flex min-w-0 flex-nowrap items-center justify-end gap-3 border-t border-line pt-4">
-      <Label htmlFor={`${id}-canvas-size`} className="shrink-0 whitespace-nowrap">{t('overlay.canvasSize')}</Label>
+    <div className="flex min-w-0 flex-nowrap items-center gap-2">
+      <Label htmlFor={`${id}-canvas-size`} className="sr-only">{t('overlay.canvasSize')}</Label>
       <Input
-        id={`${id}-canvas-size`} className="w-40 shrink-0 px-2.5 font-mono" type="text" pattern="[0-9]{1,4}x[0-9]{1,4}" maxLength={9}
+        id={`${id}-canvas-size`} className="h-8 w-28 shrink-0 px-2.5 font-mono text-xs" title={t('overlay.canvasSize')} type="text" pattern="[0-9]{1,4}x[0-9]{1,4}" maxLength={9}
         placeholder="1920x1080" value={text} disabled={pending}
         onChange={(event) => {
           const next = cleanSize(event.target.value);
@@ -163,8 +163,8 @@ export const OverlayCanvas = ({
 
   return (
     <Card aria-labelledby={`${id}-layout-title`} className="min-h-0">
-      <CardHeader id={`${id}-layout-title`} title={t('overlay.canvasTitle')} icon={<MonitorPlay aria-hidden />} description={t('overlay.canvasDescription')} />
-      <div className="flex min-h-11 items-center justify-between gap-3">
+      <CardHeader id={`${id}-layout-title`} title={t('overlay.canvasTitle')} icon={<MonitorPlay aria-hidden />} />
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div role="tablist" aria-label={t('overlay.canvasViews')} className="flex rounded-lg border border-line bg-bg p-1">
           <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')} className={tabClass(tab === 'edit')}>{t('overlay.layout.title')}</button>
           <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => {
@@ -172,7 +172,10 @@ export const OverlayCanvas = ({
             if (!previewUrl) onPreviewUnavailable();
           }} className={tabClass(tab === 'preview')}>{t('overlay.previewTitle')}</button>
         </div>
-        {tab === 'preview' && <Button size="sm" disabled={!canPreview} onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'preview' && <Button size="sm" disabled={!canPreview} onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
+          <CanvasSizeForm key={`${saved.width}x${saved.height}`} id={id} saved={saved} pending={savePending} onChange={onSizeChange} onSave={onSaveSize} />
+        </div>
       </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">
@@ -190,7 +193,6 @@ export const OverlayCanvas = ({
             : <div className="shrink-0 rounded-xl border border-dashed border-line-strong" style={fitted} />}
         </div>
       </div>
-      <CanvasSizeForm key={`${saved.width}x${saved.height}`} id={id} saved={saved} pending={savePending} onChange={onSizeChange} onSave={onSaveSize} />
     </Card>
   );
 };

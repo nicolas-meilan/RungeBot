@@ -1,6 +1,6 @@
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
-  Image, MonitorPlay, Trash2,
+  FolderOpen, Image, MonitorPlay, Trash2,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button';
 import { Checkbox, Field, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { cn } from '../../ui/cn';
+import { AssetPicker } from './AssetPicker';
 import {
   alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, setLayoutField,
   type ElementDraft, type Layout,
@@ -207,15 +208,19 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
       </div>}
 
       {element.type === 'media' && <>
-        <Field label={t('overlay.attachAsset')} htmlFor={`${id}-asset`} hint={asset ? undefined : t('overlay.mediaNeedsFile')} className="min-w-0 sm:max-w-xl">
-          <Select id={`${id}-asset`} value={asset ? String(asset.id) : undefined} placeholder={t('overlay.chooseAsset')}
-            onValueChange={(value) => { const chosen = assets.find((candidate) => String(candidate.id) === value); if (chosen) onAttach(chosen); }}
-            options={assets.map((candidate) => ({ value: String(candidate.id), label: `${candidate.originalName} / ${candidate.mediaType}` }))} />
-        </Field>
+        {!asset && <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
+          <p className="m-0 text-xs text-fg-muted">{t('overlay.mediaNeedsFile')}</p>
+          <AssetPicker assets={assets} currentId={undefined} assetUrl={assetUrl} onChoose={onAttach}>
+            <Button size="sm" variant="primary"><FolderOpen aria-hidden />{t('overlay.chooseAsset')}</Button>
+          </AssetPicker>
+        </div>}
         {asset && <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-2 text-xs">
           <div className="flex items-center gap-2">
             {asset.mediaType.startsWith('audio/') ? <span aria-hidden>♫</span> : asset.mediaType.startsWith('video/') ? <MonitorPlay aria-hidden /> : <Image aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{asset.originalName}</span>
+            <AssetPicker assets={assets} currentId={asset.id} assetUrl={assetUrl} onChoose={onAttach}>
+              <Button size="sm"><FolderOpen aria-hidden />{t('overlay.changeAsset')}</Button>
+            </AssetPicker>
             <Button size="iconSm" variant="ghost" aria-label={t('overlay.removeAsset')} onClick={() => onChange({ assetId: undefined })}><Trash2 aria-hidden /></Button>
           </div>
           {asset.mediaType.startsWith('audio/') && <audio aria-label={t('overlay.playAudio', { name: asset.originalName })} src={assetUrl(asset)} controls preload="metadata" className="w-full">

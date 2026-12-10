@@ -33,4 +33,35 @@ describe('navigation', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Panel' })).toBe(menu);
   });
+
+  it('collapses the menu to its icons, remembers it, and starts collapsed in the overlay editor', async () => {
+    mockSession();
+    mockStatus();
+    const overlayApi = '/api/channels/00000000-0000-4000-8000-000000000001/overlay';
+    network.use(
+      http.get(overlayApi, () => HttpResponse.json({ url: 'http://localhost:3000/overlay/token' })),
+      http.get(`${overlayApi}/settings`, () => HttpResponse.json({ width: 1920, height: 1080 })),
+      http.get(`${overlayApi}/catalog`, () => HttpResponse.json([])),
+      http.get(`${overlayApi}/assets`, () => HttpResponse.json([])),
+    );
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
+    await screen.findByRole('heading', { level: 1, name: 'streamer' });
+    const menu = screen.getByRole('navigation', { name: 'Panel' });
+    expect(within(menu).getByRole('button', { name: 'Collapse the menu' }).getAttribute('aria-expanded')).toBe('true');
+
+    // The overlay editor collapses it without changing the stored choice, and it can open there.
+    await userEvent.click(within(menu).getByRole('link', { name: 'Overlay' }));
+    expect(await within(menu).findByRole('button', { name: 'Expand the menu' })).toBeTruthy();
+    expect(within(menu).getByRole('link', { name: 'Overlay' }).getAttribute('title')).toBe('Overlay');
+    await userEvent.click(within(menu).getByRole('button', { name: 'Expand the menu' }));
+    expect(within(menu).getByRole('button', { name: 'Collapse the menu' })).toBeTruthy();
+    expect(localStorage.getItem('runge-bot-menu-collapsed')).toBeNull();
+
+    await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
+    await userEvent.click(await within(menu).findByRole('button', { name: 'Collapse the menu' }));
+    expect(localStorage.getItem('runge-bot-menu-collapsed')).toBe('true');
+    const home = within(menu).getByRole('link', { name: 'Home' });
+    expect(home.getAttribute('title')).toBe('Home');
+    expect(within(home).getByText('Home').className).toContain('lg:sr-only');
+  });
 });

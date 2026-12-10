@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,17 +8,18 @@ import {
 import { overlaySchema } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
-import { PageHeader } from '../../ui/layout';
+import { Button } from '../../ui/Button';
+import { cn } from '../../ui/cn';
+import { BackIcon, PageHeader } from '../../ui/layout';
 import { explainError } from '../../ui/messages';
 import { useToast } from '../../ui/Toast';
 import { GuideLink } from '../../docs/GuideLink';
-import { AssetLibrary } from './AssetLibrary';
 import { BrowserSource } from './BrowserSource';
 import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
 import {
-  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, isAudibleAsset, isVisualAsset,
+  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, isAudibleAsset, isVisualAsset,
   MAX_ELEMENTS, newUid, toTriggerInput, type ElementDraft, type Layout, type TriggerDraft,
 } from './overlayModel';
 
@@ -37,7 +39,12 @@ const previewUrlOf = (url: string | undefined): string | undefined => {
   }
 };
 
-/** Broadcaster-only overlay editor: the triggers, the canvas, and each trigger's elements. */
+/**
+ * Broadcaster-only overlay editor: the triggers, each trigger's elements, and the canvas. The layout
+ * follows the width the page has (container queries, so the menu counts): three columns when wide,
+ * the list beside the elements with the canvas under them when medium, and the list or the selected
+ * trigger, with a way back, when narrow.
+ */
 export const OverlayPage = () => {
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -55,6 +62,10 @@ export const OverlayPage = () => {
   const [draft, setDraft] = useState<TriggerDraft>();
   const [editing, setEditing] = useState<number>();
   const [typedSize, setTypedSize] = useState<OverlaySettings>();
+  /** The trigger asked for while the draft had unsaved changes ('' goes back to the list). */
+  const [pendingKey, setPendingKey] = useState<string>();
+  /** The draft as last loaded or saved: what it differs from has not been saved. */
+  const [savedSnapshot, setSavedSnapshot] = useState('');
   const previewFrame = useRef<HTMLIFrameElement>(null);
   /** Elements whose box takes the natural size of their content the first time it loads. */
   const sizing = useRef(new Set<string>());
@@ -64,6 +75,7 @@ export const OverlayPage = () => {
   const url = overlay.data?.url;
   const assetList = assets.data ?? [];
   const item = catalog.data?.find((candidate) => candidate.key === selectedKey);
+  const dirty = draftSnapshot(draft) !== savedSnapshot;
   const assetUrl = useCallback((asset: OverlayAsset) => new URL(asset.url, url ?? window.location.href).toString(), [url]);
   const failed = useCallback((error: unknown) => showToast({ tone: 'error', title: t('overlay.toast.operationError', { reason: explainError(error) }) }), [showToast, t]);
 
@@ -73,9 +85,17 @@ export const OverlayPage = () => {
 
   const select = (key: string) => {
     const next = catalog.data?.find((candidate) => candidate.key === key);
+    const nextDraft = next && draftFromCatalog(next);
     setSelectedKey(key);
-    setDraft(next && draftFromCatalog(next));
+    setDraft(nextDraft);
+    setSavedSnapshot(draftSnapshot(nextDraft));
     setEditing(undefined);
+  };
+  /** Selects another trigger, asking first when the draft has unsaved changes. */
+  const requestSelect = (key: string) => {
+    if (key === selectedKey) return;
+    if (dirty) setPendingKey(key);
+    else select(key);
   };
 
   const patchElement = (index: number, changes: Partial<ElementDraft>) => setDraft((current) => current && ({
@@ -125,12 +145,18 @@ export const OverlayPage = () => {
   };
 
   const save = () => draft && saveTrigger.mutate({ path: `${basePath}/triggers`, method: 'PUT', body: toTriggerInput(draft) }, {
-    onSuccess: () => { setEditing(undefined); showToast({ tone: 'success', title: t('overlay.toast.elementsSaved') }); },
+    onSuccess: () => {
+      setSavedSnapshot(draftSnapshot(draft));
+      setEditing(undefined);
+      showToast({ tone: 'success', title: t('overlay.toast.elementsSaved') });
+    },
     onError: failed,
   });
   const remove = () => draft && item && removeTrigger.mutate({ path: `${basePath}/triggers/remove`, method: 'POST', body: { trigger: draft.trigger } }, {
     onSuccess: () => {
-      setDraft(draftFromCatalog({ ...item, configured: undefined }));
+      const empty = draftFromCatalog({ ...item, configured: undefined });
+      setDraft(empty);
+      setSavedSnapshot(draftSnapshot(empty));
       setEditing(undefined);
       showToast({ tone: 'success', title: t('overlay.toast.configurationRemoved') });
     },
@@ -154,37 +180,58 @@ export const OverlayPage = () => {
   };
 
   return (
-    // Narrower than 90% of its width in a maximized window (the screen minus the menu), the page scrolls sideways.
-    <div className="h-full overflow-x-auto overflow-y-hidden overscroll-x-contain">
-    <div data-testid="overlay-page" className="flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0" style={{ minWidth: `calc(0.9 * (${window.screen.availWidth}px - 16rem))` }}>
-      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<GuideLink page="channel" section="overlay" />} />
-      <div data-testid="overlay-three-column-layout" className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(11.2rem,0.54fr)_minmax(20rem,1.5fr)_minmax(14.4rem,0.7fr)] gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain">
-        <div data-testid="overlay-trigger-column" className="flex min-h-0 flex-col gap-3">
-          <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={select} />
+    <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0">
+      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
+        <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
+        <GuideLink page="channel" section="overlay" />
+      </>} />
+      <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)]">
+        <div data-testid="overlay-trigger-column" className={cn('flex min-h-0 min-w-0 flex-col', item && '@max-3xl:hidden')}>
+          <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={requestSelect} />
         </div>
-        <div data-testid="overlay-canvas-column" className="min-h-0 overflow-y-auto overscroll-contain">
-          <OverlayCanvas
-            id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
-            elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing}
-            previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame}
-            onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
-            onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
-            onPreviewUnavailable={() => showToast({ tone: 'error', title: t('overlay.toast.previewUnavailable') })}
-          />
-        </div>
-        <div data-testid="overlay-elements-column" className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain">
-          <TriggerEditor
-            id={id} item={item} draft={draft} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
-            savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
-            onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
-            onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
-            onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
-          />
-          <AssetLibrary id={id} channelId={channel.id} assets={assets.data} pending={assets.isPending} />
+        <div
+          data-testid="overlay-workspace"
+          className={cn(
+            'flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain',
+            '@6xl:grid @6xl:grid-cols-[minmax(22rem,1fr)_minmax(24rem,1.1fr)] @6xl:grid-rows-[minmax(0,1fr)] @6xl:overflow-hidden',
+            !item && '@max-3xl:hidden',
+          )}
+        >
+          <div data-testid="overlay-elements-column" className="flex min-w-0 shrink-0 flex-col gap-3 @6xl:min-h-0 @6xl:overflow-y-auto @6xl:overscroll-contain">
+            {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
+            <TriggerEditor
+              id={id} item={item} draft={draft} dirty={dirty} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
+              savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
+              onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
+              onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
+              onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
+            />
+          </div>
+          <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0 @6xl:min-h-0 @6xl:overflow-y-auto @6xl:overscroll-contain">
+            <OverlayCanvas
+              id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
+              elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing}
+              previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame}
+              onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
+              onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
+              onPreviewUnavailable={() => showToast({ tone: 'error', title: t('overlay.toast.previewUnavailable') })}
+            />
+          </div>
         </div>
       </div>
-      <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
-    </div>
+      <Dialog.Root open={pendingKey !== undefined} onOpenChange={(open) => { if (!open) setPendingKey(undefined); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
+          <Dialog.Content role="alertdialog" className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none">
+            <Dialog.Title className="m-0 text-base font-semibold text-fg">{t('overlay.discardTitle')}</Dialog.Title>
+            <Dialog.Description className="mt-2 mb-0 text-sm text-fg-muted">{t('overlay.discardDescription')}</Dialog.Description>
+            <div className="mt-6 flex justify-end gap-2">
+              <Dialog.Close asChild><Button>{t('overlay.keepEditing')}</Button></Dialog.Close>
+              <Button variant="dangerSolid" onClick={() => { const key = pendingKey ?? ''; setPendingKey(undefined); select(key); }}>{t('overlay.discard')}</Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 };

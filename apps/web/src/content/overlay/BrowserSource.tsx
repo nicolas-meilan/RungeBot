@@ -1,8 +1,8 @@
-import { Copy, Eye, EyeOff, MonitorPlay, TriangleAlert } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Copy, Eye, EyeOff, MonitorPlay, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../ui/Button';
-import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input, Label } from '../../ui/form';
 import { explainError } from '../../ui/messages';
@@ -10,7 +10,7 @@ import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { channelPath, useChannelWrite } from '../resources';
 
-/** The overlay URL for OBS: hidden until shown, copied, or regenerated after confirming. */
+/** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
 export const BrowserSource = ({ id, channelId, url, pending }: { id: string; channelId: string; url: string | undefined; pending: boolean }) => {
   const { t } = useTranslation();
   const { showToast } = useToast();
@@ -26,29 +26,51 @@ export const BrowserSource = ({ id, channelId, url, pending }: { id: string; cha
     }
   };
   return (
-    <Card data-testid="overlay-browser-source" className="w-full shrink-0 flex-row items-center gap-4 p-2 sm:px-4 sm:py-2">
-      <div className="flex shrink-0 flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent"><MonitorPlay aria-hidden className="size-4" /></span>
-          <h2 id={`${id}-source-title`} className="m-0 text-sm font-semibold text-fg">{t('overlay.sourceTitle')}</h2>
-        </div>
-        {url && <p className="m-0 flex items-center gap-1.5 text-xs text-fg-muted">
-          <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warn" />{t('overlay.obsPermissionsWarning')}
-        </p>}
-      </div>
-      {url && <div className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2">
-        <Label htmlFor={`${id}-url`} className="sr-only">{t('overlay.url')}</Label>
-        <Input id={`${id}-url`} className="w-[min(36vw,42rem)] min-w-0 font-mono text-xs" type={visible ? 'text' : 'password'} value={url} readOnly title={t('overlay.sourceDescription')} onFocus={(event) => event.target.select()} />
-        <Button size="sm" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}{visible ? t('overlay.hide') : t('overlay.show')}</Button>
-        <Button size="sm" variant="primary" onClick={() => void copy()}><Copy aria-hidden />{t('overlay.copy')}</Button>
-        <ConfirmButton size="sm" icon={false} label={t('overlay.regenerateLabel')} question={t('overlay.regenerateQuestion')} pending={regenerate.isPending}
-          onConfirm={() => regenerate.mutate({ path: channelPath(channelId, 'overlay', 'token'), method: 'POST' }, {
-            onSuccess: () => showToast({ tone: 'success', title: t('overlay.toast.regenerated') }),
-            onError: (error) => showToast({ tone: 'error', title: t('overlay.toast.operationError', { reason: explainError(error) }) }),
-          })}
-        >{t('overlay.regenerate')}</ConfirmButton>
-      </div>}
-      {pending && <FormSkeleton fields={1} />}
-    </Card>
+    <Dialog.Root onOpenChange={(open) => { if (!open) setVisible(false); }}>
+      <Dialog.Trigger asChild>
+        <Button variant="secondary"><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
+        <Dialog.Content
+          data-testid="overlay-browser-source"
+          className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><MonitorPlay aria-hidden className="size-[18px]" /></span>
+              <div className="min-w-0">
+                <Dialog.Title className="m-0 text-base font-semibold text-fg">{t('overlay.sourceTitle')}</Dialog.Title>
+                <Dialog.Description className="mt-1 mb-0 text-sm text-fg-muted">{t('overlay.sourceDescription')}</Dialog.Description>
+              </div>
+            </div>
+            <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
+          </div>
+          {pending && <FormSkeleton fields={1} />}
+          {url && <>
+            <div className="flex min-w-0 flex-col gap-2">
+              <Label htmlFor={`${id}-url`}>{t('overlay.url')}</Label>
+              <div className="flex min-w-0 items-center gap-2">
+                <Input id={`${id}-url`} className="min-w-0 flex-1 font-mono text-xs" type={visible ? 'text' : 'password'} value={url} readOnly onFocus={(event) => event.target.select()} />
+                <Button size="sm" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}{visible ? t('overlay.hide') : t('overlay.show')}</Button>
+                <Button size="sm" variant="primary" onClick={() => void copy()}><Copy aria-hidden />{t('overlay.copy')}</Button>
+              </div>
+            </div>
+            <p className="m-0 flex items-start gap-1.5 text-xs text-fg-muted">
+              <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-warn" />{t('overlay.obsPermissionsWarning')}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <p className="m-0 min-w-0 flex-1 basis-56 text-xs text-fg-muted">{t('overlay.leaked')}</p>
+              <ConfirmButton size="sm" icon={false} label={t('overlay.regenerateLabel')} question={t('overlay.regenerateQuestion')} pending={regenerate.isPending}
+                onConfirm={() => regenerate.mutate({ path: channelPath(channelId, 'overlay', 'token'), method: 'POST' }, {
+                  onSuccess: () => showToast({ tone: 'success', title: t('overlay.toast.regenerated') }),
+                  onError: (error) => showToast({ tone: 'error', title: t('overlay.toast.operationError', { reason: explainError(error) }) }),
+                })}
+              >{t('overlay.regenerate')}</ConfirmButton>
+            </div>
+          </>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
