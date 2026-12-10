@@ -9,12 +9,14 @@ describe('decideNavigation', () => {
     expect(decideNavigation('http://localhost:6789/auth/twitch/callback?code=x', APP)).toBe('allow');
     expect(decideNavigation('https://id.twitch.tv/oauth2/authorize?client_id=x', APP)).toBe('allow');
     expect(decideNavigation('https://www.twitch.tv/login', APP)).toBe('allow');
+    expect(decideNavigation('https://auth.twitch.tv/authorize?client_id=x&force_verify=true', APP)).toBe('allow');
   });
 
   it('sends other web and mail links to the system', () => {
     expect(decideNavigation('https://github.com/nicolas-meilan/RungeBot', APP)).toBe('external');
     expect(decideNavigation('http://id.twitch.tv/oauth2/authorize', APP)).toBe('external');
     expect(decideNavigation('https://twitch.tv.evil.test/', APP)).toBe('external');
+    expect(decideNavigation('https://dashboard.twitch.tv/', APP)).toBe('external');
     expect(decideNavigation('http://localhost:5173/', APP)).toBe('external');
     expect(decideNavigation('http://127.0.0.1:6789/', APP)).toBe('external');
     expect(decideNavigation('mailto:someone@example.com', APP)).toBe('external');

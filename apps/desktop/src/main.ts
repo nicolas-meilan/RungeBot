@@ -14,6 +14,7 @@ import {
   type ServerChild,
   type ServerHost,
 } from './serverHost';
+import { forgetTwitchSession, isBotLoginUrl } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
 
 /** The public Twitch app's client ID, written into the bundle by scripts/bundle-desktop.mjs. */
@@ -44,7 +45,11 @@ let quitting = false;
 let readyToQuit = false;
 
 const openExternal = (url: string) => {
-  if (isExternalUrl(url)) void shell.openExternal(url);
+  if (!isExternalUrl(url)) return;
+  // Origin and path only: login URLs carry codes in the query.
+  const { protocol, host, pathname } = new URL(url);
+  console.log(`Opened outside the app: ${protocol}${host ? `//${host}` : ''}${pathname}`);
+  void shell.openExternal(url);
 };
 
 const showStartFailure = async (title: string, message: string, detail?: string) => {
@@ -133,7 +138,17 @@ const createWindow = (): BrowserWindow => {
   const contents = window.webContents;
   const guard = (event: { url: string; preventDefault: () => void }) => {
     const decision = decideNavigation(event.url, APP_ORIGIN);
-    if (decision === 'allow') return;
+    if (decision === 'allow') {
+      if (!isBotLoginUrl(event.url, APP_ORIGIN)) return;
+      // The bot is another account: Twitch has to ask for it, not offer the one signed in. The navigation waits
+      // until the session is gone, so the redirect to Twitch never carries it.
+      event.preventDefault();
+      void forgetTwitchSession(session.defaultSession)
+        .catch((error: unknown) => console.error('Could not forget the Twitch session:', error))
+        .then(() => contents.loadURL(event.url))
+        .catch((error: unknown) => console.error('Could not open the bot login:', error));
+      return;
+    }
     event.preventDefault();
     if (decision === 'external') openExternal(event.url);
   };

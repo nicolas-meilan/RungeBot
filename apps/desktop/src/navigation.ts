@@ -3,8 +3,8 @@
  * window); any other web or mail link opens in the system browser or mail app; everything else is blocked.
  */
 
-/** Sites the Twitch login goes through, which open inside the window. */
-export const TWITCH_LOGIN_ORIGINS: readonly string[] = ['https://id.twitch.tv', 'https://www.twitch.tv'];
+/** Sites the Twitch login goes through, which open inside the window (auth.twitch.tv: switching accounts). */
+export const TWITCH_LOGIN_ORIGINS: readonly string[] = ['https://id.twitch.tv', 'https://auth.twitch.tv', 'https://www.twitch.tv'];
 
 /** Schemes the system may open for the user. */
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
