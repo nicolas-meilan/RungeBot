@@ -35,7 +35,7 @@ const faqColumns = [t.faq.items.slice(0, half), t.faq.items.slice(half)];
     {faqColumns.map((column, index) => (
       <div class="faq-column">
         {column.map((item) => (
-          <details class:list={['reveal', { 'delay-1': index === 1 }]}>
+          <details id={item.id} class:list={['reveal', { 'delay-1': index === 1 }]}>
             <summary>{item.question}</summary>
             <p>{item.answer}</p>
           </details>
@@ -51,7 +51,7 @@ const faqColumns = [t.faq.items.slice(0, half), t.faq.items.slice(half)];
       <h2 id="cta-title">{t.cta.title}</h2>
       <p class="m-0 mt-2 text-fg-muted">{t.cta.text}</p>
     </div>
-    <DownloadButton label={t.hero.download} requirements={t.hero.requirements} />
+    <DownloadButton t={t} />
   </div>
 </section>
 

@@ -1,17 +1,43 @@
 ---
+import type { Messages } from '../../i18n/types';
 import Icon from '../Icon.astro';
 import { RELEASES_URL } from '../../links';
 
 interface Props {
-  label: string;
-  requirements: string;
+  t: Messages['home'];
 }
 
-const { label, requirements } = Astro.props;
+const { t } = Astro.props;
+const texts = t.download;
 ---
 
-<a class="btn btn-big btn-primary" href={RELEASES_URL} data-download>
-  <Icon name="windows" size={26} />
-  <span>{label}<small>{requirements}</small></span>
-  <Icon name="download" size={20} class="arrow" />
-</a>
+<div class="download">
+  <a
+    class="btn btn-big btn-primary"
+    href={RELEASES_URL}
+    data-download
+    data-download-button
+    data-label-mac={texts.macLabel}
+    data-label-linux={texts.linuxLabel}
+  >
+    <span class="download-icon" data-download-icon="windows"><Icon name="windows" size={26} /></span>
+    <span class="download-icon" data-download-icon="mac" hidden><Icon name="apple" size={26} /></span>
+    <span class="download-icon" data-download-icon="linux" hidden><Icon name="linux" size={26} /></span>
+    <span><span data-download-label>{t.hero.download}</span><small data-download-requirements>{t.hero.requirements}</small></span>
+    <Icon name="download" size={20} class="arrow" />
+  </a>
+  <p
+    class="download-meta"
+    hidden
+    data-download-meta
+    data-version={texts.version}
+    data-portable={texts.portable}
+    data-deb={texts.deb}
+    data-all={texts.all}
+    data-unsupported={texts.unsupported}
+    data-mobile={texts.mobile}
+  ></p>
+  <p class="download-meta" data-download-hint="windows">
+    {texts.smartScreen} <a href="#faq-smartscreen">{texts.smartScreenLink}</a>
+  </p>
+</div>

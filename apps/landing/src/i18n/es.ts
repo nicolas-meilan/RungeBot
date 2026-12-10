@@ -32,6 +32,18 @@ export const es: Messages = {
     },
     soon: 'Próximamente',
     soonShort: 'muy pronto',
+    download: {
+      macLabel: 'Descargar para macOS',
+      linuxLabel: 'Descargar para Linux',
+      version: 'Versión {version} · {date}',
+      portable: 'Portable',
+      deb: 'Paquete .deb',
+      all: 'Todas las descargas',
+      unsupported: 'Todavía no hay versión para {system}: llega muy pronto.',
+      mobile: 'RungeBot corre en una compu: abrí esta página en tu PC para descargarlo.',
+      smartScreen: 'Windows puede avisarte porque la app todavía no está firmada.',
+      smartScreenLink: 'Qué hacer',
+    },
     hero: {
       title: 'Tu chat de Twitch, en piloto automático.',
       lead: 'RungeBot responde comandos, agradece cada follow y raid, maneja tus timers y sorteos, y muestra alertas con voz en tu overlay de OBS. Corre en tu propia compu: gratis, privado y listo en minutos.',
@@ -123,7 +135,7 @@ export const es: Messages = {
     faq: {
       title: 'Preguntas',
       items: [
-        { question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: 'RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva. Tocá "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.' },
+        { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: 'RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva. Tocá "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.' },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Tengo que dejar la compu prendida?', answer: 'Con la app de escritorio, el bot corre mientras RungeBot está abierto; si cerrás la ventana sigue en la bandeja. El panel web lo va a correr en la nube, así que no va a hacer falta.' },
         { question: '¿La IA cuesta plata?', answer: 'No si la corrés vos: LM Studio y Ollama son gratis y corren en tu compu. RungeBot funciona con cualquier servidor que hable la API de OpenAI.' },

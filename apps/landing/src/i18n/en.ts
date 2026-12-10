@@ -32,6 +32,18 @@ export const en: Messages = {
     },
     soon: 'Coming soon',
     soonShort: 'soon',
+    download: {
+      macLabel: 'Download for macOS',
+      linuxLabel: 'Download for Linux',
+      version: 'Version {version} · {date}',
+      portable: 'Portable',
+      deb: '.deb package',
+      all: 'All downloads',
+      unsupported: 'There is no version for {system} yet: it is coming soon.',
+      mobile: 'RungeBot runs on a computer: open this page on your PC to download it.',
+      smartScreen: 'Windows may warn you because the app is not signed yet.',
+      smartScreenLink: 'What to do',
+    },
     hero: {
       title: 'Your Twitch chat, on autopilot.',
       lead: 'RungeBot answers commands, thanks every follow and raid, runs your timers and giveaways, and puts alerts with voice on your OBS overlay. It runs on your own computer: free, private, and set up in minutes.',
@@ -123,7 +135,7 @@ export const en: Messages = {
     faq: {
       title: 'Questions',
       items: [
-        { question: 'Windows says it protected my PC. Is it safe?', answer: 'RungeBot is not signed yet, so SmartScreen warns about it as it does with any new app. Click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.' },
+        { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: 'RungeBot is not signed yet, so SmartScreen warns about it as it does with any new app. Click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.' },
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray. The web panel will run it in the cloud, so you won\'t need to.' },
         { question: 'Does the AI cost money?', answer: 'Not if you run it yourself: LM Studio and Ollama are free and run on your PC. RungeBot works with any server that speaks the OpenAI API.' },

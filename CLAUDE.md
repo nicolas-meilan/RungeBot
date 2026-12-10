@@ -6,6 +6,7 @@ RungeBot: a chat bot (Twitch today, other platforms later) that runs every ready
 
 - Answer in Rioplatense Spanish. Code, comments, README, and the bot's chat messages are in English. The texts of stored commands, events, timers, and lists are in Spanish.
 - Before any change (editing files, scripts that write, the database, dependencies), present a short plan (goal, files or data, approach, verification, risks) and wait for explicit approval ("dale", "ok", "aprobado"). Reading code to build it is fine; questions and explanations need no plan. If the scope changes, plan again.
+- Standing approval from the user: when a change is done and `yarn verify` passes, commit it and push it to the working branch without asking (never to `main`, never force-push).
 - Never commit, push, or change `.env`, `database.db`, or `backup/` without separate, explicit approval.
 - Channel content lives only in `database.db` (the repo ships none). After changing it (with a backup in `backup/` first), run `yarn export <broadcaster>` so `backup/<broadcaster>.zip` matches.
 - Fix the root cause with the smallest coherent change: no unrelated refactors, silenced errors, or disabled validations.

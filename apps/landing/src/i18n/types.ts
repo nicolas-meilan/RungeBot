@@ -58,6 +58,18 @@ export interface Messages {
     };
     soon: string;
     soonShort: string;
+    download: {
+      macLabel: string;
+      linuxLabel: string;
+      version: string;
+      portable: string;
+      deb: string;
+      all: string;
+      unsupported: string;
+      mobile: string;
+      smartScreen: string;
+      smartScreenLink: string;
+    };
     hero: {
       title: string;
       lead: string;
@@ -108,7 +120,7 @@ export interface Messages {
     };
     faq: {
       title: string;
-      items: readonly { question: string; answer: string }[];
+      items: readonly { question: string; answer: string; id?: string }[];
     };
     cta: {
       title: string;

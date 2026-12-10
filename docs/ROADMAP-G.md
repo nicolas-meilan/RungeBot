@@ -61,11 +61,20 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - SEO: logo con `<Image>` (webp 1x/2x), Open Graph y Twitter cards con `public/og.png` (1200×630, se regenera con `yarn workspace @runge-bot/landing og-image`, que renderiza `scripts/og-image.html` con Chrome o Edge headless), `robots.txt` generado con la línea `Sitemap` según `site` y `base`.
 - Lighthouse móvil (10/12/2026, `astro preview`): home en y es 97/100/100/100, privacidad 98/100/100/100. Lo que queda en performance es el CSS bloqueante (fuentes y estilos).
 
-### G3. Descarga según el sistema
+### G3. Descarga según el sistema ✅ (falta la prueba en un celular con la página publicada)
 
 - Script mínimo: lee `releases/latest` de la API de GitHub (con caché en `sessionStorage`), elige el asset según el sistema (`RungeBot-Setup-<v>.exe` en Windows; AppImage/deb y DMG cuando existan; si no hay para ese sistema, lo dice y ofrece Releases) y muestra versión y fecha. Sin JS o con error: link a Releases.
 - Texto de ayuda junto al botón: qué hacer con el aviso de SmartScreen (y de Gatekeeper cuando haya macOS).
 - **Hecho cuando**: tests del selector de asset (sistemas, release sin el asset, API caída) y prueba manual en Windows y un móvil.
+
+**Cómo quedó**
+
+- `scripts/download.ts` (lo llama `home.ts`): `detectPlatform` (`userAgentData` si está, si no `userAgent`; iPad que pide la versión de escritorio cuenta como celular por `maxTouchPoints`; ChromeOS es "desconocido"), `pickDownload` (Windows: setup con la portable aparte, o la portable sola; Linux: AppImage con el `.deb` aparte; macOS: DMG arm64, si no x64), `loadLatestRelease` (API de GitHub sin headers propios, así no hay preflight; caché de una hora en `sessionStorage`; un 404, un 403 por límite o un error de red dan `null` y no se cachean) y `applyDownloads`.
+- Comportamiento: con release, todos los `[data-download]` (header, hero y CTA) apuntan al archivo, y debajo del botón aparece "Versión X · fecha (en el idioma de la página) · Portable · Todas las descargas". En Linux o macOS con su archivo, el botón cambia texto e ícono. Sin archivo para ese sistema, el botón sigue siendo el de Windows y la línea dice que todavía no hay versión para ese sistema. En el celular el link queda en Releases y la línea pide abrir la página en la PC. Sin JS, sin release o con la API caída: Releases y sin línea.
+- Ayuda de SmartScreen debajo de cada botón grande (también sin JS), con link a la pregunta de las FAQ (`#faq-smartscreen`; `home.ts` abre el `<details>` del hash). Se esconde en el celular y cuando se descarga el archivo de otro sistema. Gatekeeper se suma cuando haya DMG.
+- `links.ts` suma `LATEST_RELEASE_API_URL` (armada desde `ABOUT.repositoryUrl`). Textos en `home.download` de `en.ts`/`es.ts`.
+- Tests en `tests/web/landing/download.test.ts` (proyecto `web`, happy-dom, GitHub mockeado con MSW y CORS).
+- Prueba manual (10/12/2026, `astro preview` + Chrome headless con un release falso en la caché): Windows en y es, macOS sin DMG, Android y sin release (la API real da 404 porque todavía no hay releases: queda Releases). Falta probarlo en un celular de verdad cuando la página esté publicada. Lighthouse no se volvió a correr: el script es chico, no bloquea y corre después de la carga.
 
 ### G4. Links desde la app y el repo
 

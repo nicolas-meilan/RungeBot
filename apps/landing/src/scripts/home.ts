@@ -1,4 +1,7 @@
-/** The home's motion and its copy button. Without JS the page shows everything, still. */
+/** The home's motion, its download buttons, and its copy button. Without JS the page shows everything, still. */
+
+import { LATEST_RELEASE_API_URL } from '../links';
+import { setUpDownloads } from './download';
 
 const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -71,7 +74,19 @@ function setUpCopyButtons(): void {
   });
 }
 
+/** A link to a question (the SmartScreen one under the download buttons) opens it. */
+function openQuestionFromHash(): void {
+  const open = (): void => {
+    const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+  };
+  open();
+  addEventListener('hashchange', open);
+}
+
 revealOnScroll();
 playChat();
 rotateAlert();
 setUpCopyButtons();
+openQuestionFromHash();
+setUpDownloads(LATEST_RELEASE_API_URL);

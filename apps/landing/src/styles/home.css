@@ -101,6 +101,33 @@
     transform: translateY(3px);
   }
 
+  /* The download button, with its version line and the SmartScreen hint below. */
+  .download {
+    display: grid;
+    gap: 6px;
+  }
+
+  .download-icon {
+    line-height: 0;
+  }
+
+  .download-meta {
+    margin: 0;
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--color-fg-muted);
+  }
+
+  .download-meta a {
+    color: var(--color-fg-soft);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .download-meta a:hover {
+    color: var(--color-fg);
+  }
+
   .btn-ghost {
     background: var(--color-surface);
     color: var(--color-fg);
