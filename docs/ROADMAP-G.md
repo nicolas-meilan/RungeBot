@@ -91,7 +91,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - Con el dominio propio (G5) todos pasaron a `https://rungebot.app/`.
 - **Falta**: que la URL responda (primer deploy, al mergear el PR #11) y publicar un release con esta versión.
 
-### G5. Dominio propio ✅ (falta "Enforce HTTPS" cuando GitHub emita el certificado)
+### G5. Dominio propio ✅
 
 - Comprar el dominio, `CNAME` en Pages, HTTPS, redirección desde la URL de github.io, y actualizar `homeUrl`, README y metadatos.
 
@@ -100,9 +100,9 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - El usuario compró `rungebot.app` y `rungebot.com` en Cloudflare (10/12/2026). Los dos están verificados en GitHub (TXT `_github-pages-challenge-nicolas-meilan` en cada zona; no borrarlos).
 - `rungebot.app`: los 4 `A` y 4 `AAAA` de GitHub Pages en `@` y `www` como `CNAME` a `nicolas-meilan.github.io`, todos en **DNS only** (con el proxy, GitHub no emite el certificado).
 - `rungebot.com`: `A` en `@` y `www` a `192.0.2.1` en **Proxied**, y una Redirect Rule ("Redirect to a different domain") de los dos hostnames a `concat("https://rungebot.app", http.request.uri.path)`, 301, con la query. Probado: `rungebot.com/privacy` → `rungebot.app/privacy`.
-- Pages del repo con `cname` `rungebot.app` (por `gh api`, sin archivo `CNAME`: el deploy es por Actions). `configure-pages` le pasa al build `https://rungebot.app` y `/`, y la URL de github.io redirige al dominio.
+- Pages del repo con `cname` `rungebot.app` y "Enforce HTTPS" activado (por `gh api`, sin archivo `CNAME`: el deploy es por Actions; el certificado salió aprobado en minutos). `configure-pages` le pasa al build `https://rungebot.app` y `/`, y la URL de github.io redirige al dominio.
 - La URL del sitio pasó a `https://rungebot.app/` en `aboutInfo.ts` (`homeUrl`), `updates.ts` (`HOME_URL`), `release.yml`, el README y el test de Acerca de; `site.mjs` usa el dominio y `/` por defecto. `yarn build:landing` da canonical, Open Graph, `robots.txt` y sitemaps en `https://rungebot.app/`.
-- **Falta**: activar "Enforce HTTPS" en Pages cuando el certificado pase a `issued` (`gh api repos/nicolas-meilan/RungeBot/pages`); el primer deploy (al mergear el PR #11); y, si se cargaron URLs de privacidad y términos en la Twitch Developer Console, pasarlas al dominio.
+- **Falta**: el primer deploy (al mergear el PR #11); y, si se cargaron URLs de privacidad y términos en la Twitch Developer Console, pasarlas al dominio.
 
 ### G6. Guía en la landing ✅
 
