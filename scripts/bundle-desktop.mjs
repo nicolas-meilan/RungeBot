@@ -4,6 +4,7 @@
 // root (a development run). It is not a secret. electron-updater (and builder-util-runtime) go inside main.js, so they
 // are devDependencies of apps/desktop and electron-builder does not copy them again. Run it with `yarn build:desktop`.
 import { cp, readFile, rm, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -62,7 +63,10 @@ await Promise.all([
 
 await rm(path.join(outDir, 'static'), { recursive: true, force: true });
 await cp(path.join(desktopDir, 'static'), path.join(outDir, 'static'), { recursive: true });
-// The app's icon (window, tray, notifications) is the panel's logo.
-await cp(path.join(root, 'apps', 'web', 'public', 'logo.png'), path.join(outDir, 'static', 'icon.png'));
+// Use the full-size shared logo asset for windows, tray icons, and notifications.
+const icons = spawnSync(process.execPath, [path.join(root, 'scripts', 'prepare-desktop-icons.mjs')], { cwd: root, stdio: 'inherit' });
+if (icons.error) throw icons.error;
+if (icons.status !== 0) process.exit(icons.status ?? 1);
+await cp(path.join(desktopDir, 'build', 'icons', '256x256.png'), path.join(outDir, 'static', 'icon.png'));
 
 console.log(`Bundled the desktop app into ${path.relative(root, outDir)}${publicClientId ? '' : ' (without PUBLIC_CLIENT_ID)'}.`);
