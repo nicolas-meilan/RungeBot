@@ -95,6 +95,16 @@ describe('about', () => {
 });
 
 describe('donations', () => {
+  it('opens from the heart after the way into the panel in the documentation, without a session', async () => {
+    mockSession(null);
+    renderApp('/docs/start');
+    const heart = await screen.findByRole('button', { name: 'Support RungeBot' });
+    const logIn = screen.getByRole('link', { name: 'Log in' });
+    expect(logIn.compareDocumentPosition(heart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(heart);
+    expect(await screen.findByRole('dialog', { name: 'Support RungeBot' })).toBeTruthy();
+  });
+
   it('opens from the heart next to the guide, with PayPal first and the Mercado Pago alias to copy', async () => {
     mockSession();
     mockSettings();
@@ -106,6 +116,15 @@ describe('donations', () => {
     const alias = within(dialog).getByText('rungekutta');
     expect(payPal.compareDocumentPosition(alias) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Copy the Mercado Pago alias' })).toBeTruthy();
+  });
+
+  it('goes after every other action of the page', async () => {
+    mockSession();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json({ commands: [] })));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    const heart = await screen.findByRole('button', { name: 'Support RungeBot' });
+    expect(heart.parentElement?.lastElementChild).toBe(heart);
+    expect(within(heart.parentElement!).getByRole('link', { name: /New command/ })).toBeTruthy();
   });
 });
 

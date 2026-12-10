@@ -49,8 +49,11 @@ export const DonationOptions = () => {
     <div className="flex flex-col gap-2">
       <ExternalAnchor href={ABOUT.payPalUrl}>PayPal</ExternalAnchor>
       <span className="flex flex-wrap items-center gap-1 text-accent">
-        {t('about.mercadoPago')}: <code className="font-mono text-accent">{ABOUT.mercadoPagoAlias}</code>
-        <CopyButton text={ABOUT.mercadoPagoAlias} what={t('about.mercadoPagoAlias')} />
+        {t('about.mercadoPago')}:
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+          <code className="font-mono text-accent">{ABOUT.mercadoPagoAlias}</code>
+          <CopyButton text={ABOUT.mercadoPagoAlias} what={t('about.mercadoPagoAlias')} className="text-accent hover:text-accent" />
+        </span>
       </span>
     </div>
   );

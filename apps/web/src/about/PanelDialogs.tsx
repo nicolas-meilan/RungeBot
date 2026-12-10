@@ -75,14 +75,14 @@ export const PanelDialogsProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** The red heart next to each page's guide: opens the donations dialog. */
-export const DonateButton = () => {
+/** The red heart at the end of each page's actions (and of the docs' header): opens the donations dialog. */
+export const DonateButton = ({ size = 'md' }: { size?: 'sm' | 'md' }) => {
   const { t } = useTranslation();
   const openDialog = useOpenPanelDialog();
   return (
     <Button
       variant="secondary"
-      className="size-10 border-red-500/40 bg-red-500/10 px-0 text-red-500 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500"
+      className={cn(size === 'sm' ? 'size-8' : 'size-10', 'border-red-500/40 bg-red-500/10 px-0 text-red-500 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500')}
       aria-label={t('donations.open')}
       title={t('donations.open')}
       onClick={() => openDialog('donations')}

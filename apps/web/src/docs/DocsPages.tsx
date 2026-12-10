@@ -2,6 +2,7 @@ import { Link, Navigate, Outlet, useParams, useRouterState } from '@tanstack/rea
 import { BookOpen, ChevronDown, LogIn, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DonateButton } from '../about/PanelDialogs';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { useSession } from '../session/session';
 import { Backdrop } from '../ui/AuthLayout';
@@ -133,6 +134,7 @@ export const DocsLayout = () => {
           <div className="ml-auto flex items-center gap-2">
             <LanguageSelect className="w-36" />
             <PanelButton />
+            <DonateButton size="sm" />
           </div>
         </div>
       </header>

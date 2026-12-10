@@ -71,7 +71,7 @@ export const CopyButton = ({ text, what, className, showLabel = false }: { text:
     <Button
       variant="ghost"
       size={showLabel ? 'sm' : 'iconSm'}
-      className={cn('text-fg-muted', copied && 'text-ok hover:text-ok', className)}
+      className={cn('text-fg-muted', className, copied && 'text-ok hover:text-ok')}
       aria-label={label}
       title={label}
       onClick={() => { void copyText(text).then(setCopied); }}
