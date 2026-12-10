@@ -197,7 +197,7 @@ export const en = {
     contact: 'Contact',
     repository: 'Source code',
     donations: 'Donations',
-    mercadoPago: 'Mercado Pago alias',
+    mercadoPago: 'Mercado Pago alias (Argentina only)',
     mercadoPagoAlias: 'the Mercado Pago alias',
     license: 'License',
   },

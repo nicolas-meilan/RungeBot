@@ -58,6 +58,7 @@ describe('about', () => {
     expect(screen.getByRole('link', { name: /PayPal/ }).getAttribute('href'))
       .toBe('https://www.paypal.com/donate/?hosted_button_id=83U8QE9H5UFMS');
     expect(screen.getByText('rungekutta')).toBeTruthy();
+    expect(screen.getByText(/Mercado Pago alias \(Argentina only\)/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy the Mercado Pago alias' })).toBeTruthy();
     expect(screen.getByText('PolyForm Noncommercial 1.0.0')).toBeTruthy();
   });

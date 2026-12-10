@@ -199,7 +199,7 @@ export const es: Translation = {
     contact: 'Contacto',
     repository: 'Código fuente',
     donations: 'Donaciones',
-    mercadoPago: 'Alias de Mercado Pago',
+    mercadoPago: 'Alias de Mercado Pago (solo Argentina)',
     mercadoPagoAlias: 'el alias de Mercado Pago',
     license: 'Licencia',
   },
