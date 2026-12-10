@@ -423,32 +423,20 @@ describe('overlay', () => {
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
   });
 
-  it('shows the editor guide with the trigger\'s variables, and only its links once the trigger is saved', async () => {
+  it('explains the overlay with an example and the guide links until a trigger is chosen', async () => {
     mockSession();
     mockOverlayEditor();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
+    const empty = await screen.findByTestId('overlay-empty-selection');
+    expect(within(empty).getByText(/the overlay shows its elements in order/)).toBeTruthy();
+    expect(within(empty).getByText('🎉 {USER.displayName} joined the channel!')).toBeTruthy();
+    expect(within(empty).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/overlay#elements');
+    expect(within(empty).getByRole('link', { name: /See recipes/ }).getAttribute('href')).toBe('/docs/recipes');
+
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    const guide = screen.getByRole('complementary', { name: 'Help' });
-    expect(within(guide).getByRole('heading', { name: 'What does the overlay show?' })).toBeTruthy();
-    expect(within(guide).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/overlay#elements');
-
-    await userEvent.click(within(guide).getByRole('button', { name: 'See variables' }));
-    const help = await screen.findByRole('dialog', { name: 'Variables' });
-    expect(within(help).getByText('{DATA.user_name}')).toBeTruthy();
-    expect(within(help).queryByRole('button', { name: 'Functions' })).toBeNull();
-    await userEvent.click(within(help).getByRole('button', { name: 'Close' }));
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
-    await typeRichText('Hi');
-    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
-
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'What does the overlay show?' })).toBeNull());
-    const compact = screen.getByRole('complementary', { name: 'Help' });
-    expect(within(compact).getByText('Not sure what to write?')).toBeTruthy();
-    expect(within(compact).getByRole('button', { name: 'See variables' })).toBeTruthy();
+    expect(screen.queryByTestId('overlay-empty-selection')).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Help' })).toBeNull();
   });
 
   it('shows a toast when the browser does not let it copy the URL', async () => {

@@ -1,9 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, FileCode2, Image, MonitorPlay, Plus, Trash2, Type } from 'lucide-react';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
-import { EditorGuide } from '../../docs/EditorGuide';
-import { overlayVariablesFor } from '../../docs/reference';
+import { GuideLinks } from '../../docs/EditorGuide';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
@@ -46,7 +44,6 @@ export const TriggerEditor = ({
 }) => {
   const { t } = useTranslation();
   const label = item ? triggerLabel(item) : undefined;
-  const variables = useMemo(() => (item ? overlayVariablesFor(item.trigger, item.arguments) : []), [item]);
   return (
     <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`}>
       <CardHeader
@@ -59,10 +56,16 @@ export const TriggerEditor = ({
       {!item && <div role="status" data-testid="overlay-empty-selection" className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-bg/40 px-6 py-10 text-center">
         <MonitorPlay aria-hidden className="size-7 text-fg-muted" />
         <p className="m-0 text-sm font-semibold text-fg">{t('overlay.emptySelectionTitle')}</p>
-        <p className="m-0 max-w-sm text-sm text-fg-muted">{t('overlay.editorDescription')}</p>
+        <p className="m-0 max-w-md text-sm leading-relaxed text-fg-muted">{t('overlay.editorDescription')}</p>
+        <div className="mt-2 max-w-md border-l-2 border-accent/40 pl-3 text-left">
+          <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('editorGuide.example')}</span>
+          <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          <GuideLinks page="overlay" section="elements" />
+        </div>
       </div>}
       {item && draft && <>
-        <EditorGuide kind="overlay" variables={variables} compact={item.configured !== undefined} />
         <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
         {draft.elements.length === 0
           ? <p className="m-0 rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-muted">{t('overlay.noActions')}</p>
