@@ -87,7 +87,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .execute();
     const shaByAssetId = new Map(assets.map(({ id, sha256 }) => [id, sha256]));
     const triggerRows = await kysely.selectFrom('overlay_trigger')
-      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled'])
+      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds'])
       .where('overlay_id', '=', overlay.id)
       .orderBy('id')
       .execute();
@@ -114,10 +114,10 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         config: JSON.parse(element.config_json) as Record<string, unknown>,
         ...(element.asset_id === null ? {} : { asset: shaByAssetId.get(element.asset_id)! }),
       }));
-      const enabled = row.enabled === 1;
-      if (row.source_type === 'command') return { sourceType: 'command', command: `!${firstAliases.get(row.chat_command_value_id!)}`, enabled, elements };
-      if (row.source_type === 'builtin') return { sourceType: 'builtin', command: `!${row.builtin_command}`, enabled, elements };
-      return { sourceType: row.source_type, eventKey: row.event_key!, enabled, elements };
+      const settings = { enabled: row.enabled === 1, ...(row.cooldown_seconds ? { cooldownSeconds: row.cooldown_seconds } : {}), elements };
+      if (row.source_type === 'command') return { sourceType: 'command', command: `!${firstAliases.get(row.chat_command_value_id!)}`, ...settings };
+      if (row.source_type === 'builtin') return { sourceType: 'builtin', command: `!${row.builtin_command}`, ...settings };
+      return { sourceType: row.source_type, eventKey: row.event_key!, ...settings };
     });
     if (triggers.length === 0 && assets.length === 0 && overlay.width === DEFAULT_OVERLAY_WIDTH && overlay.height === DEFAULT_OVERLAY_HEIGHT) {
       return undefined;
@@ -332,7 +332,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         continue;
       }
       const { insertId } = await trx.insertInto('overlay_trigger')
-        .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled) })
+        .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled), cooldown_seconds: trigger.cooldownSeconds || null })
         .executeTakeFirstOrThrow();
       for (const [position, element] of trigger.elements.entries()) {
         const assetId = element.asset === undefined ? null : assetIdBySha.get(element.asset);

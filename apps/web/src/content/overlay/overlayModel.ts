@@ -24,13 +24,16 @@ export interface ElementDraft {
 export interface TriggerDraft {
   trigger: OverlayTriggerRef;
   enabled: boolean;
+  /** Seconds after an alert during which the trigger sends no other (0: none). */
+  cooldownSeconds: number;
   elements: ElementDraft[];
 }
 
 export const DEFAULT_CANVAS = { width: 1920, height: 1080 };
 export const MAX_ELEMENTS = 400;
 export const MAX_SECONDS = 3600;
-const MIN_BOX = 48;
+export const MAX_COOLDOWN_SECONDS = 86400;
+const MIN_BOX = 1;
 
 let lastUid = 0;
 export const newUid = (): string => `element-${++lastUid}`;
@@ -50,10 +53,20 @@ export const elementLayout = (config: Record<string, unknown>, width: number, he
   const layout = config.layout as Partial<Layout> | undefined;
   const parts = layout && typeof layout === 'object' ? [layout.x, layout.y, layout.width, layout.height] : [];
   if (parts.length !== 4 || !parts.every((part) => typeof part === 'number' && Number.isFinite(part))) return defaultLayout(width, height);
-  const w = clamp(layout!.width!, MIN_BOX, width);
-  const h = clamp(layout!.height!, MIN_BOX, height);
-  return { x: clamp(layout!.x!, 0, width - w), y: clamp(layout!.y!, 0, height - h), width: w, height: h };
+  return fitLayout(layout as Layout, width, height);
 };
+
+/** Keeps the size between MIN_BOX and the canvas, then moves the box back inside it. */
+const fitLayout = (layout: Layout, width: number, height: number): Layout => {
+  const w = clamp(layout.width, MIN_BOX, width);
+  const h = clamp(layout.height, MIN_BOX, height);
+  return { x: clamp(layout.x, 0, width - w), y: clamp(layout.y, 0, height - h), width: w, height: h };
+};
+
+/** A typed value for one field: a larger size moves the box left or up instead of being cut. */
+export const setLayoutField = (layout: Layout, key: keyof Layout, value: number, width: number, height: number): Layout => (
+  fitLayout({ ...layout, [key]: value }, width, height)
+);
 
 export const moveLayout = (layout: Layout, dx: number, dy: number, width: number, height: number): Layout => ({
   ...layout, x: clamp(layout.x + dx, 0, width - layout.width), y: clamp(layout.y + dy, 0, height - layout.height),
@@ -86,6 +99,8 @@ export const hasCanvasBox = (element: ElementDraft, asset: OverlayAsset | undefi
 
 const isWholeBetween = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
 
+export const isCooldownValid = (seconds: number): boolean => isWholeBetween(seconds, 0, MAX_COOLDOWN_SECONDS);
+
 /** The browser's check before saving; the server validates the same rules again. */
 export const isElementReady = (element: ElementDraft): boolean => {
   if (!isWholeBetween(element.durationSeconds, 1, MAX_SECONDS) || !isWholeBetween(element.delaySeconds, 0, MAX_SECONDS)) return false;
@@ -112,6 +127,7 @@ export const triggerLabel = (item: OverlayCatalogItem): string => (
 export const draftFromCatalog = (item: OverlayCatalogItem): TriggerDraft => ({
   trigger: item.trigger,
   enabled: item.configured?.enabled ?? true,
+  cooldownSeconds: item.configured?.cooldownSeconds ?? 0,
   elements: (item.configured?.elements ?? []).map((element) => ({
     uid: newUid(),
     type: element.type,
@@ -125,6 +141,7 @@ export const draftFromCatalog = (item: OverlayCatalogItem): TriggerDraft => ({
 export const toTriggerInput = (draft: TriggerDraft): OverlayTriggerInput => ({
   trigger: draft.trigger,
   enabled: draft.enabled,
+  cooldownSeconds: draft.cooldownSeconds,
   elements: draft.elements.map((element) => ({
     type: element.type,
     durationSeconds: element.durationSeconds,

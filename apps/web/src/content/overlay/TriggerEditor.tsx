@@ -4,10 +4,12 @@ import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@rung
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Checkbox } from '../../ui/form';
+import { Checkbox, Field, Input } from '../../ui/form';
 import { cn } from '../../ui/cn';
 import { ElementEditor } from './ElementEditor';
-import { isElementReady, MAX_ELEMENTS, triggerLabel, type ElementDraft, type TriggerDraft } from './overlayModel';
+import {
+  isCooldownValid, isElementReady, MAX_COOLDOWN_SECONDS, MAX_ELEMENTS, triggerLabel, type ElementDraft, type TriggerDraft,
+} from './overlayModel';
 
 const ICONS: Record<OverlayElementType, typeof Image> = { media: Image, html: FileCode2, iframe: MonitorPlay, text: Type };
 
@@ -54,7 +56,13 @@ export const TriggerEditor = ({
         <p className="m-0 max-w-sm text-sm text-fg-muted">{t('overlay.editorDescription')}</p>
       </div>}
       {item && draft && <>
-        <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
+          <Field label={t('overlay.cooldown')} htmlFor={`${id}-cooldown`} hint={t('overlay.cooldownHint')} className="w-full sm:w-64">
+            <Input id={`${id}-cooldown`} type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1} value={draft.cooldownSeconds}
+              onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
+          </Field>
+        </div>
         {draft.elements.length === 0
           ? <p className="m-0 rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-muted">{t('overlay.noActions')}</p>
           : <div className="flex flex-col gap-2">
@@ -90,7 +98,7 @@ export const TriggerEditor = ({
               {t('overlay.removeConfiguration')}
             </ConfirmButton>}
           </div>
-          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
+          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
         </div>
       </>}
     </Card>

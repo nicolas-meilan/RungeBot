@@ -11,7 +11,9 @@ import type { NewPanelSession, PanelModeration, StoredPanelSession } from './pan
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
 import type { ChatTimer } from './timers';
-import type { NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlaySettings, OverlayTrigger, OverlayTriggerRef } from './overlay';
+import type {
+  NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlayFiredTrigger, OverlaySettings, OverlayTrigger, OverlayTriggerRef,
+} from './overlay';
 
 /*
  * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
@@ -189,10 +191,12 @@ export interface OverlayRepository {
   /** False when the channel has no overlay. */
   saveSettings: (channelId: number, settings: OverlaySettings) => Promise<boolean>;
   listTriggers: (channelId: number) => Promise<OverlayTrigger[]>;
-  /** Which of these triggers the channel has enabled. */
-  findEnabledTriggers: (channelId: number, refs: OverlayTriggerRef[]) => Promise<OverlayTriggerRef[]>;
+  /** Which of these triggers the channel has enabled, with their IDs and cooldowns. */
+  findEnabledTriggers: (channelId: number, refs: OverlayTriggerRef[]) => Promise<OverlayFiredTrigger[]>;
   /** Stores the trigger with exactly these elements, in order. Files must belong to the channel. */
-  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: NewOverlayElement[]) => Promise<OverlayTrigger>;
+  saveTrigger: (
+    channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: NewOverlayElement[], cooldownSeconds?: number,
+  ) => Promise<OverlayTrigger>;
   removeTrigger: (channelId: number, ref: OverlayTriggerRef) => Promise<boolean>;
   /** Adds a file within the channel quota (OverlayStorageLimitError otherwise). */
   addAsset: (channelId: number, asset: NewOverlayAsset) => Promise<OverlayAsset>;

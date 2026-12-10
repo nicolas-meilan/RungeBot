@@ -59,6 +59,8 @@ export type ExportedOverlayElement = {
 
 export type ExportedOverlayTrigger = ExportedOverlayTriggerRef & {
   enabled: boolean;
+  /** Omitted when the trigger has no cooldown. */
+  cooldownSeconds?: number;
   elements: ExportedOverlayElement[];
 };
 

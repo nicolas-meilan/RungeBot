@@ -31,6 +31,8 @@ export interface CommandForm {
   isSubcommand: boolean;
   argumentSeparator: string;
   optionalArguments: string;
+  /** Seconds, as typed; empty or 0 is no cooldown. */
+  cooldownSeconds: string;
   hasRequest: boolean;
   method: string;
   url: string;
@@ -47,6 +49,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   isSubcommand: false,
   argumentSeparator: '/',
   optionalArguments: '',
+  cooldownSeconds: '',
   hasRequest: false,
   method: 'GET',
   url: '',
@@ -83,6 +86,7 @@ export const toCommandForm = (command: Command): CommandForm => {
     isSubcommand,
     argumentSeparator: definition.argumentSeparator ?? '',
     optionalArguments: (definition.optionalArguments ?? []).join(' '),
+    cooldownSeconds: definition.cooldownSeconds ? String(definition.cooldownSeconds) : '',
     hasRequest: request !== undefined,
     method: request?.method ?? 'GET',
     url: request?.url ?? '',
@@ -120,6 +124,7 @@ export const toCommandBody = (form: CommandForm): CreateCommand => {
       response: form.response,
       ...(form.argumentSeparator ? { argumentSeparator: form.argumentSeparator } : {}),
       ...(optionalArguments.length ? { optionalArguments } : {}),
+      ...(form.cooldownSeconds.trim() && Number(form.cooldownSeconds) !== 0 ? { cooldownSeconds: Number(form.cooldownSeconds) } : {}),
       ...(form.hasRequest ? {
         request: {
           method: form.method,

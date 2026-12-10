@@ -69,16 +69,27 @@ describe('Twitch events', () => {
     expect(chat.messages()).toEqual(['Raider trae gente: Raider', 'Cheer100 hola|Cheer100 hola|100']);
   });
 
-  it('reports the command when the action calls one', async () => {
+  it('reports the command when the action calls one, without firing its overlay trigger', async () => {
     await addEvent('eventsub', 'onfollow', '{command=(!GRACIAS {DATA})}');
     await runEvent('channel.follow', { user_name: 'Beto' });
     expect(chat.messages()).toEqual(['Gracias Beto!']);
-    const commandId = channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'gracias')!.id;
+    expect(overlay.commandExecuted).toHaveBeenCalledTimes(1);
     expect(lastNotification()).toMatchObject({
       command: '!gracias',
-      overlayTriggers: [{ sourceType: 'command', commandId }, { sourceType: 'eventsub', eventKey: 'onfollow' }],
+      overlayTriggers: [{ sourceType: 'eventsub', eventKey: 'onfollow' }],
       response: 'Gracias Beto!',
     });
+  });
+
+  it('fires the command trigger once, as its own run, when the action uses withevent', async () => {
+    await addEvent('eventsub', 'onfollow', '{withevent=(!gracias {DATA})}');
+    await runEvent('channel.follow', { user_name: 'Beto' });
+    expect(chat.messages()).toEqual(['Gracias Beto!']);
+    const commandId = channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'gracias')!.id;
+    const notifications = overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
+    expect(notifications).toHaveLength(2);
+    expect(notifications[0]).toMatchObject({ command: '!gracias', source: 'command', overlayTriggers: [{ sourceType: 'command', commandId }], response: 'Gracias Beto!' });
+    expect(notifications[1]).toMatchObject({ command: null, source: 'event', overlayTriggers: [{ sourceType: 'eventsub', eventKey: 'onfollow' }] });
   });
 
   it('updates the stream state on online and offline events, even without an action', async () => {

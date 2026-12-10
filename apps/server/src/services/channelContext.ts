@@ -51,5 +51,6 @@ export const loadReadyChannelContexts = async (
     http,
     timers: IDLE_CHANNEL_TIMERS,
     overlay: overlays.forChannel(broadcaster.id),
+    commandCooldowns: new Map(),
   }));
 };

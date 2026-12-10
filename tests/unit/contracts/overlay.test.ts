@@ -12,6 +12,7 @@ describe('overlay trigger and element contracts', () => {
     expect(trigger).toEqual({
       trigger: { sourceType: 'command', commandId: 12 },
       enabled: true,
+      cooldownSeconds: 0,
       elements: [{ type: 'media', durationSeconds: 10, delaySeconds: 0, config: { volume: 40 }, assetId: 3 }],
     });
   });

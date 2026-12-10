@@ -93,6 +93,8 @@ export interface OverlayTriggerTable {
   builtin_command: string | null;
   event_key: string | null;
   enabled: Generated<number>;
+  /** NULL: no cooldown. */
+  cooldown_seconds: number | null;
 }
 
 export interface OverlayElementTable {

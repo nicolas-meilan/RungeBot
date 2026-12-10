@@ -15,6 +15,7 @@ import { overlaySingleAssetMigration } from './013_overlay_single_asset';
 import { overlayTriggerElementsMigration } from './014_overlay_trigger_elements';
 import { overlayTypedTriggersMigration } from './015_overlay_typed_triggers';
 import { overlayRichTextMigration } from './016_overlay_rich_text';
+import { overlayTriggerCooldownMigration } from './017_overlay_trigger_cooldown';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -40,4 +41,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '014_overlay_trigger_elements': overlayTriggerElementsMigration,
   '015_overlay_typed_triggers': overlayTypedTriggersMigration,
   '016_overlay_rich_text': overlayRichTextMigration,
+  '017_overlay_trigger_cooldown': overlayTriggerCooldownMigration,
 };

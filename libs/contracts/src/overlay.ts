@@ -55,6 +55,8 @@ export type OverlayElementInput = z.input<typeof overlayElementInputSchema>;
 export const overlayTriggerInputSchema = z.object({
   trigger: overlayTriggerRefSchema,
   enabled: z.boolean().default(true),
+  /** Seconds after an alert during which the trigger sends no other (0: none). */
+  cooldownSeconds: z.number().int().default(0),
   elements: z.array(overlayElementInputSchema),
 }).strict();
 export type OverlayTriggerInput = z.input<typeof overlayTriggerInputSchema>;
@@ -87,6 +89,7 @@ export const overlayTriggerSchema = z.object({
   key: z.string(),
   trigger: overlayTriggerRefSchema,
   enabled: z.boolean(),
+  cooldownSeconds: z.number().int().default(0),
   elements: z.array(overlayElementSchema),
 });
 export type OverlayTrigger = z.infer<typeof overlayTriggerSchema>;

@@ -68,6 +68,31 @@ describe('stored commands', () => {
     }]);
   });
 
+  it('does nothing during its cooldown, whoever writes it, except mods and the broadcaster', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await getBootedServices().commands.addCommand(OWNER_USER_ID, ['clipcito'], { response: 'Clip!', cooldownSeconds: 30 }, '');
+      await expect(send('!clipcito', CHAT_USERS.viewer)).resolves.toEqual(['Clip!']);
+      vi.advanceTimersByTime(29_000);
+      await expect(send('!clipcito', CHAT_USERS.subscriber)).resolves.toEqual([]);
+      expect(notifications()).toHaveLength(1);
+      await expect(send('!clipcito', CHAT_USERS.mod)).resolves.toEqual(['Clip!']);
+      vi.advanceTimersByTime(30_000);
+      await expect(send('!clipcito', CHAT_USERS.viewer)).resolves.toEqual(['Clip!']);
+      expect(chat.messages()).toEqual(['Clip!', 'Clip!', 'Clip!']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stores a cooldown of whole seconds up to a day, and none for 0', async () => {
+    const { commands } = getBootedServices();
+    await expect(commands.addCommand(OWNER_USER_ID, ['lento'], { response: 'ok', cooldownSeconds: 0 }, '')).resolves.toMatchObject({ definition: { response: 'ok' } });
+    expect(channel.repos.chatCommands.getChatCommand(OWNER_USER_ID, 'lento')!.definition).not.toHaveProperty('cooldownSeconds');
+    await expect(commands.addCommand(OWNER_USER_ID, ['raro'], { response: 'ok', cooldownSeconds: 1.5 }, '')).rejects.toThrow('Command cooldown must be whole seconds');
+    await expect(commands.addCommand(OWNER_USER_ID, ['largo'], { response: 'ok', cooldownSeconds: 86401 }, '')).rejects.toThrow('Command cooldown must be whole seconds');
+  });
+
   it('uses the same stable overlay ID for every command alias', async () => {
     const command = await addCommand(['followage', 'followacho'], 'Antigüedad del follow');
     await send('!followage');

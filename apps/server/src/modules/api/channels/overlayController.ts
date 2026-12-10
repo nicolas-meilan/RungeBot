@@ -46,7 +46,7 @@ const referenceOf = (trigger: OverlayTrigger): OverlayTriggerRef => {
 /** A stored trigger as the panel and the overlay page read it. */
 export const toTriggerAnswer = (trigger: OverlayTrigger): OverlayTriggerAnswer => {
   const reference = referenceOf(trigger);
-  return { key: overlayTriggerKey(reference), trigger: reference, enabled: trigger.enabled, elements: trigger.elements.map(toElementAnswer) };
+  return { key: overlayTriggerKey(reference), trigger: reference, enabled: trigger.enabled, cooldownSeconds: trigger.cooldownSeconds, elements: trigger.elements.map(toElementAnswer) };
 };
 
 const runOverlayUseCase = <T>(work: () => Promise<T>): Promise<T> => runUseCase(async () => {
@@ -130,7 +130,7 @@ export class OverlayPanelController {
       return {
         key,
         ...item,
-        ...(configured ? { configured: { enabled: configured.enabled, elements: configured.elements } } : {}),
+        ...(configured ? { configured: { enabled: configured.enabled, cooldownSeconds: configured.cooldownSeconds, elements: configured.elements } } : {}),
       };
     });
   }
@@ -138,9 +138,9 @@ export class OverlayPanelController {
   @Put('triggers')
   async saveTrigger(
     @CurrentChannel() channel: PanelChannel,
-    @Body(new ZodBody(overlayTriggerInputSchema)) body: { trigger: OverlayTriggerRef; enabled: boolean; elements: unknown[] },
+    @Body(new ZodBody(overlayTriggerInputSchema)) body: { trigger: OverlayTriggerRef; enabled: boolean; cooldownSeconds: number; elements: unknown[] },
   ): Promise<OverlayTriggerAnswer> {
-    const saved = await runOverlayUseCase(() => this.services.overlay.saveTrigger(channel.databaseId, body.trigger, body.enabled, body.elements));
+    const saved = await runOverlayUseCase(() => this.services.overlay.saveTrigger(channel.databaseId, body.trigger, body.enabled, body.elements, body.cooldownSeconds));
     this.overlays.sendOverlayConfigChanged(channel.databaseId);
     return toTriggerAnswer(saved);
   }

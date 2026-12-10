@@ -76,8 +76,13 @@ export interface OverlayElement {
 export type OverlayTrigger = OverlayTriggerRef & {
   id: number;
   enabled: boolean;
+  /** Seconds after an alert during which the trigger sends no other (0: none). */
+  cooldownSeconds: number;
   elements: OverlayElement[];
 };
+
+/** An enabled trigger that a run fired, with what the bot needs to hold it back. */
+export type OverlayFiredTrigger = OverlayTriggerRef & { id: number; cooldownSeconds: number };
 
 /** An element to store: the order of the list is its position. */
 export interface NewOverlayElement {

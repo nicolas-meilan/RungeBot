@@ -533,7 +533,7 @@ describe('015_overlay_typed_triggers', () => {
       (4, 2, 0, 'text', 5, '{"text":"ajeno"}', NULL),
       (5, 5, 0, 'media', 5, '{}', 4)`).execute(db.kysely);
 
-    await expect(migrateWithDataDir(db)).resolves.toMatchObject({ applied: ['015_overlay_typed_triggers', '016_overlay_rich_text'] });
+    await expect(migrateWithDataDir(db)).resolves.toMatchObject({ applied: expect.arrayContaining(['015_overlay_typed_triggers', '016_overlay_rich_text']) });
     expect(await rows(db, 'SELECT id, token FROM overlay ORDER BY id')).toEqual([{ id: 1, token: 'token-1' }, { id: 2, token: 'token-2' }]);
     expect(await rows(db, 'SELECT id, storage_key, sha256 FROM overlay_asset ORDER BY id')).toEqual([
       { id: 1, storage_key: key(1), sha256: sha('same image') },
@@ -594,7 +594,7 @@ describe('016_overlay_rich_text', () => {
       (2, 1, 1, 'text', ${config('¡Gracias {DATA.user_name}!\r\n\nvalor: {DATA} y {ENDPOINT_RESPONSE.data.0.id}', { layout: { x: 0, y: 0, width: 100, height: 100 } })}),
       (3, 1, 2, 'iframe', ${JSON.stringify({ url: 'https://example.test/{DATA.x}' })})`.execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['016_overlay_rich_text'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: expect.arrayContaining(['016_overlay_rich_text']) });
     const configs = (await rows<{ config_json: string }>(db, 'SELECT id, config_json FROM overlay_element ORDER BY id'))
       .map(({ config_json: json }) => JSON.parse(json) as Record<string, unknown>);
     const style = { preset: 'classic', font: 'sans', size: 32, align: 'center', color: '#ffffff', background: '#000000cc', outline: '#000000' };
@@ -615,5 +615,18 @@ describe('016_overlay_rich_text', () => {
     for (const migrated of configs.slice(0, 2)) {
       expect(normalizeOverlayElement({ type: 'text', durationSeconds: 5, config: migrated }).config).toEqual(migrated);
     }
+  });
+
+  it('adds a trigger cooldown that starts empty, keeping the triggers', async () => {
+    const db = await openLegacyDatabase();
+    const upTo016 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '017'));
+    await migrateDatabase(db, { backupDir, migrations: upTo016 });
+    await sql`INSERT INTO overlay (id, user_id, token) VALUES (1, 1, 'token-1')`.execute(db.kysely);
+    await sql`INSERT INTO overlay_trigger (id, overlay_id, source_type, event_key, enabled) VALUES (1, 1, 'eventsub', 'onfollow', 0)`.execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['017_overlay_trigger_cooldown'] });
+    expect(await rows(db, 'SELECT id, event_key, enabled, cooldown_seconds FROM overlay_trigger')).toEqual([
+      { id: 1, event_key: 'onfollow', enabled: 0, cooldown_seconds: null },
+    ]);
   });
 });

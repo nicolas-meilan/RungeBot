@@ -117,6 +117,8 @@ export interface BotEventsServerOptions {
 export class BotEventsServer implements ChannelOverlays {
   /** Open overlays by channel ID, each with the token it connected with. */
   private readonly overlays = new Map<number, Map<WebSocket, string>>();
+  /** When each trigger with a cooldown last sent an alert (by trigger ID). */
+  private readonly lastAlerts = new Map<number, number>();
   private server: WebSocketServer | undefined;
   private detach: (() => void) | undefined;
 
@@ -169,7 +171,8 @@ export class BotEventsServer implements ChannelOverlays {
   /**
    * Sends a COMMAND_EXECUTED message to every overlay of the channel, only when it fires an enabled
    * trigger: what fires nothing never reaches the overlay (its custom HTML runs JavaScript). Overlays
-   * that connected with a token the channel no longer has are closed instead. Never rejects.
+   * that connected with a token the channel no longer has are closed instead. A trigger in its
+   * cooldown is left out: only the alert is held back, the command or event already ran. Never rejects.
    */
   public async sendCommandExecuted(channelId: number, event: CommandExecutedEvent): Promise<void> {
     const name = event.command ?? event.event?.key ?? 'unknown';
@@ -184,7 +187,9 @@ export class BotEventsServer implements ChannelOverlays {
         logger.info('No overlay connected to the channel. Command event not sent.');
         return;
       }
-      const enabled = await this.overlay.findEnabledTriggers(channelId, event.overlayTriggers);
+      const now = Date.now();
+      const found = await this.overlay.findEnabledTriggers(channelId, event.overlayTriggers);
+      const enabled = found.filter(({ id, cooldownSeconds }) => !(cooldownSeconds > 0 && now - (this.lastAlerts.get(id) ?? -Infinity) < cooldownSeconds * 1000));
       const payload = enabled.length ? serializeCommandEvent(event, enabled.map(overlayTriggerKey)) : undefined;
       const currentToken = await this.channels.getOverlayToken(channelId);
       let sent = 0;
@@ -198,7 +203,11 @@ export class BotEventsServer implements ChannelOverlays {
           sent++;
         }
       }
-      if (!payload) logger.info(`No overlay trigger for ${sanitizeCommandEventText(name, 100)}. Command event not sent.`);
+      if (!payload) {
+        const reason = found.length ? 'Overlay trigger in cooldown for' : 'No overlay trigger for';
+        logger.info(`${reason} ${sanitizeCommandEventText(name, 100)}. Command event not sent.`);
+      }
+      if (sent) for (const { id, cooldownSeconds } of enabled) if (cooldownSeconds > 0) this.lastAlerts.set(id, now);
       if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
     } catch (error) {
       logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);

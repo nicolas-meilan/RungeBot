@@ -306,7 +306,8 @@ describe('overlay', () => {
     expect(triggerList.className).toContain('overflow-y-auto');
     expect(triggerList.className).toContain('-mr-5');
     expect(triggerList.className).toContain('pr-5');
-    expect((await screen.findByTestId('overlay-editing-canvas-viewport')).className).toContain('overflow-auto');
+    // The canvas shrinks to fit instead of scrolling.
+    expect((await screen.findByTestId('overlay-editing-canvas-viewport')).className).not.toContain('overflow-auto');
     expect(list.compareDocumentPosition(screen.getByRole('heading', { name: 'Browser source' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const canvasTabs = screen.getByRole('tablist', { name: 'Canvas view' });
     expect(screen.queryByRole('button', { name: 'Test alert' })).toBeNull();
@@ -315,7 +316,7 @@ describe('overlay', () => {
     expect(screen.getByRole('tablist', { name: 'Canvas view' })).toBe(canvasTabs);
     expect(screen.getByRole('button', { name: 'Test alert' })).toBeTruthy();
     expect(screen.getByTitle('Preview')).toBe(previewFrame);
-    expect((await screen.findByTestId('overlay-preview-canvas-viewport')).className).toContain('overflow-auto');
+    expect((await screen.findByTestId('overlay-preview-canvas-viewport')).className).not.toContain('overflow-auto');
     await userEvent.click(screen.getByRole('tab', { name: 'Editing canvas' }));
     expect(screen.getByTitle('Preview')).toBe(previewFrame);
     const getVisibleTriggerNames = () => Array.from(list.querySelectorAll('button[aria-pressed]')).map((button) => button.textContent);
@@ -483,6 +484,7 @@ describe('overlay', () => {
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('Delay (secs)'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
 
     await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
@@ -494,13 +496,46 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
     await waitFor(() => expect(received).toContainEqual({
       method: 'PUT', path: '/overlay/triggers', body: {
-        trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true,
+        trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, cooldownSeconds: 30,
         elements: [
           { type: 'iframe', durationSeconds: 10, delaySeconds: 2, config: { url: 'https://alerts.example/valorant', layout: { x: 100, y: 270, width: 320, height: 180 } } },
           { type: 'media', durationSeconds: 10, delaySeconds: 0, config: { layout: { x: 480, y: 270, width: 320, height: 180 } }, assetId: 16 },
         ],
       },
     }));
+  });
+
+  it('keeps a typed size while writing it and fits the box in the canvas', async () => {
+    mockSession();
+    const received = mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Website (iframe)' }));
+    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+
+    // Each key is applied, but the field keeps 9 and 90 instead of jumping to a minimum.
+    const boxWidth = screen.getByLabelText('External page Width') as HTMLInputElement;
+    await userEvent.clear(boxWidth);
+    await userEvent.type(boxWidth, '900');
+    expect(boxWidth.value).toBe('900');
+    await userEvent.tab();
+    expect(boxWidth.value).toBe('900');
+
+    // X past the canvas stops where the box still fits (1920 - 900).
+    const boxX = screen.getByLabelText('External page X') as HTMLInputElement;
+    await userEvent.clear(boxX);
+    await userEvent.type(boxX, '1500{Enter}');
+    expect(boxX.value).toBe('1020');
+
+    await userEvent.click(within(screen.getByRole('group', { name: 'Vertical alignment of External page' })).getByRole('button', { name: 'Align top' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      path: '/overlay/triggers',
+      body: expect.objectContaining({ elements: [expect.objectContaining({ config: expect.objectContaining({ layout: { x: 1020, y: 0, width: 900, height: 270 } }) })] }),
+    })));
   });
 
   it('tests the draft in the preview and in the open overlays of its token, and removes a saved trigger', async () => {

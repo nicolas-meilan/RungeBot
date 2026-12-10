@@ -102,4 +102,6 @@ export interface ChannelContext {
   timers: ChannelTimers;
   /** The overlays of the channel; without an overlay server, events go nowhere. */
   overlay: ChannelOverlay;
+  /** When each command with a cooldown last ran from this channel's chat, by command ID (in memory). */
+  commandCooldowns: Map<number, number>;
 }

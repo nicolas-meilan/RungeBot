@@ -203,6 +203,7 @@ describe('commands', () => {
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
     await chooseOption('Who can use it', 'Moderators');
+    await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');
     await userEvent.click(screen.getByLabelText('Call an API before answering'));
     await chooseOption('Method', 'POST');
     await userEvent.type(screen.getByLabelText('URL'), 'https://api.test/clima');
@@ -235,6 +236,7 @@ describe('commands', () => {
         definition: {
           response: 'Hace {result.temp}',
           argumentSeparator: '/',
+          cooldownSeconds: 30,
           request: { method: 'POST', url: 'https://api.test/clima', headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, body: { city: '{args}' }, error: 'Sin clima' },
         },
       },

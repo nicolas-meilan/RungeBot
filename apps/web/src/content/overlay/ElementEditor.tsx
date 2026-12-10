@@ -1,4 +1,7 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Image, MonitorPlay, Trash2 } from 'lucide-react';
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
+  Image, MonitorPlay, Trash2,
+} from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
@@ -7,11 +10,11 @@ import { overlayVariablesFor } from '../../docs/reference';
 import { pick, useDocsLanguage } from '../../docs/shared';
 import { TemplateHelp, useTemplateField, type TemplateTarget } from '../../docs/TemplateHelp';
 import { Button } from '../../ui/Button';
-import { Checkbox, Field, Input, Label } from '../../ui/form';
+import { Checkbox, Field, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { cn } from '../../ui/cn';
 import {
-  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS,
+  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, setLayoutField,
   type ElementDraft, type Layout,
 } from './overlayModel';
 
@@ -47,43 +50,60 @@ const Volume = ({ id, label, value, onChange }: { id: string; label: string; val
   </Field>
 );
 
+const ALIGN_ICONS = {
+  horizontal: { start: AlignStartVertical, center: AlignCenterVertical, end: AlignEndVertical },
+  vertical: { start: AlignStartHorizontal, center: AlignCenterHorizontal, end: AlignEndHorizontal },
+} as const;
+
+/** A number that keeps its typed text while editing (so 9 is not replaced before 900); blur or Enter shows the fitted value. */
+const LayoutNumber = ({ id, label, ariaLabel, value, min, max, onCommit }: {
+  id: string; label: string; ariaLabel: string; value: number; min: number; max: number; onCommit: (value: number) => void;
+}) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <Field label={label} htmlFor={id} className="flex-row items-center gap-2">
+      <Input id={id} aria-label={ariaLabel} type="number" min={min} max={max} step={1}
+        className="h-8 w-24 px-2.5" value={typed ?? String(value)}
+        onChange={(event) => {
+          const text = event.target.value;
+          setTyped(text);
+          const number = Number(text);
+          if (text.trim() !== '' && Number.isInteger(number)) onCommit(number);
+        }}
+        onBlur={() => setTyped(null)}
+        onKeyDown={(event) => { if (event.key === 'Enter') setTyped(null); }} />
+    </Field>
+  );
+};
+
 const LayoutFields = ({ id, name, layout, width, height, onChange }: {
   id: string; name: string; layout: Layout; width: number; height: number; onChange: (layout: Layout) => void;
 }) => {
   const { t } = useTranslation();
-  const limits = { x: width - layout.width, y: height - layout.height, width: width - layout.x, height: height - layout.y };
+  const limits = { x: [0, width - layout.width], y: [0, height - layout.height], width: [1, width], height: [1, height] } as const;
   return (
-    <div className="flex flex-col gap-4" aria-label={t('overlay.positionSize', { name })}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {(['height', 'width'] as const).map((key) => (
-          <div key={key} className="flex items-center justify-start gap-2">
-            <Label htmlFor={`${id}-${key}`}>{t(`overlay.layout.${key}`)}</Label>
-            <Input id={`${id}-${key}`} aria-label={`${name} ${t(`overlay.layout.${key}`)}`} type="number" min={48} max={Math.max(48, limits[key])}
-              className="h-8 w-24 px-2.5" value={layout[key]} onChange={(event) => onChange({ ...layout, [key]: Number(event.target.value) })} />
-          </div>
+    <div className="flex flex-col gap-3" aria-label={t('overlay.positionSize', { name })}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {(['x', 'y', 'width', 'height'] as const).map((key) => (
+          <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
+            value={layout[key]} min={limits[key][0]} max={limits[key][1]} onCommit={(value) => onChange(setLayoutField(layout, key, value, width, height))} />
         ))}
       </div>
-      <div className="flex w-full flex-wrap items-center justify-between gap-3">
-        <div className="grid w-24 grid-cols-3 grid-rows-2 gap-1" aria-label={t('overlay.layout.verticalAlignment', { name })}>
-          <span />
-          <Button size="iconSm" aria-label={t('overlay.layout.vertical.start')} title={t('overlay.layout.vertical.start')} onClick={() => onChange(alignLayout(layout, 'vertical', 'start', width, height))}><ArrowUp aria-hidden /></Button>
-          <span />
-          <Button size="iconSm" aria-label={t('overlay.layout.horizontal.start')} title={t('overlay.layout.horizontal.start')} onClick={() => onChange(alignLayout(layout, 'horizontal', 'start', width, height))}><ArrowLeft aria-hidden /></Button>
-          <Button size="iconSm" aria-label={t('overlay.layout.vertical.end')} title={t('overlay.layout.vertical.end')} onClick={() => onChange(alignLayout(layout, 'vertical', 'end', width, height))}><ArrowDown aria-hidden /></Button>
-          <Button size="iconSm" aria-label={t('overlay.layout.horizontal.end')} title={t('overlay.layout.horizontal.end')} onClick={() => onChange(alignLayout(layout, 'horizontal', 'end', width, height))}><ArrowRight aria-hidden /></Button>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Button size="sm" onClick={() => onChange(alignLayout(layout, 'horizontal', 'center', width, height))}>{t('overlay.layout.centerHorizontal')}</Button>
-          <Button size="sm" onClick={() => onChange(alignLayout(layout, 'vertical', 'center', width, height))}>{t('overlay.layout.centerVertical')}</Button>
-        </div>
-        <div className="flex flex-col gap-2">
-          {(['x', 'y'] as const).map((key) => (
-            <Field key={key} label={t(`overlay.layout.${key}`)} htmlFor={`${id}-${key}`} className="flex-row items-center gap-2">
-              <Input id={`${id}-${key}`} aria-label={`${name} ${t(`overlay.layout.${key}`)}`} type="number" min={0} max={Math.max(0, limits[key])}
-                className="h-8 w-20 px-2.5" value={layout[key]} onChange={(event) => onChange({ ...layout, [key]: Number(event.target.value) })} />
-            </Field>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {(['horizontal', 'vertical'] as const).map((axis) => (
+          <div key={axis} role="group" aria-label={t(`overlay.layout.${axis}Alignment`, { name })} className="flex h-10 items-center gap-1 rounded-lg border border-line bg-bg px-1">
+            {(['start', 'center', 'end'] as const).map((place) => {
+              const Icon = ALIGN_ICONS[axis][place];
+              const label = t(`overlay.layout.${axis}.${place}`);
+              return (
+                <button key={place} type="button" aria-label={label} title={label} onClick={() => onChange(alignLayout(layout, axis, place, width, height))}
+                  className="grid size-8 place-items-center rounded-md text-fg-muted transition-colors hover:bg-active hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+                  <Icon className="size-4" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );

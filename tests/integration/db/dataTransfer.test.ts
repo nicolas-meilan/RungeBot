@@ -350,7 +350,7 @@ describe('import and export', () => {
     await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'command', commandId: rango! }, true, [
       { type: 'media', durationSeconds: 8, delaySeconds: 2, config: { volume: 50 }, assetId: asset.id },
     ]);
-    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'powerup', eventKey: 'hidratate' }, false, textElement);
+    await getBootedServices().overlay.saveTrigger(userId, { sourceType: 'powerup', eventKey: 'hidratate' }, false, textElement, 45);
 
     const exported = await transfer.exportUserData(userId);
     expect(exported.overlay).toEqual({
@@ -359,7 +359,7 @@ describe('import and export', () => {
       assets: [{ sha256: 'a'.repeat(64), originalName: 'alerta.png', mediaType: 'image/png', sizeBytes: 10 }],
       triggers: [
         { sourceType: 'command', command: '!rango', enabled: true, elements: [{ type: 'media', durationSeconds: 8, delaySeconds: 2, config: { volume: 50 }, asset: 'a'.repeat(64) }] },
-        { sourceType: 'powerup', eventKey: 'hidratate', enabled: false, elements: [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }] },
+        { sourceType: 'powerup', eventKey: 'hidratate', enabled: false, cooldownSeconds: 45, elements: [{ type: 'text', durationSeconds: 5, config: { content: [[{ text: 'hola' }]], style: { ...DEFAULT_TEXT_STYLE } } }] },
       ],
     });
 

@@ -71,7 +71,7 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
   /** The triggers of an overlay with their elements in order (all of them, or one). */
   const readTriggers = async (executor: Kysely<Tables>, overlayId: number, triggerId?: number): Promise<OverlayTrigger[]> => {
     let triggerQuery = executor.selectFrom('overlay_trigger')
-      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled'])
+      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds'])
       .where('overlay_id', '=', overlayId);
     if (triggerId !== undefined) triggerQuery = triggerQuery.where('id', '=', triggerId);
     const triggerRows = await triggerQuery.orderBy('id').execute();
@@ -114,6 +114,7 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
       ...toRef(row),
       id: row.id,
       enabled: row.enabled === 1,
+      cooldownSeconds: row.cooldown_seconds ?? 0,
       elements: elementsByTrigger.get(row.id) ?? [],
     }));
   };
@@ -139,16 +140,17 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
       .innerJoin('overlay', 'overlay.id', 'overlay_trigger.overlay_id')
       .select([
         'overlay_trigger.id', 'overlay_trigger.source_type', 'overlay_trigger.chat_command_value_id',
-        'overlay_trigger.builtin_command', 'overlay_trigger.event_key', 'overlay_trigger.enabled',
+        'overlay_trigger.builtin_command', 'overlay_trigger.event_key', 'overlay_trigger.enabled', 'overlay_trigger.cooldown_seconds',
       ])
       .where('overlay.user_id', '=', channelId)
       .where('overlay_trigger.enabled', '=', 1)
       .where((eb) => eb.or(refs.map((ref) => matchesRef(ref)(eb))))
       .execute();
-    return rows.map(toRef);
+    return rows.map((row) => ({ ...toRef(row), id: row.id, cooldownSeconds: row.cooldown_seconds ?? 0 }));
   };
 
-  const saveTrigger: OverlayRepository['saveTrigger'] = (channelId, ref, enabled, elements) => db.transaction(async (trx) => {
+  const saveTrigger: OverlayRepository['saveTrigger'] = (channelId, ref, enabled, elements, cooldownSeconds = 0) => db.transaction(async (trx) => {
+    const settings = { enabled: enabled ? 1 : 0, cooldown_seconds: cooldownSeconds || null };
     const overlayId = await requireOverlayId(trx, channelId);
     const assetIds = [...new Set(elements.flatMap(({ assetId }) => assetId === undefined ? [] : [assetId]))];
     if (assetIds.length > 0) {
@@ -161,11 +163,11 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
     let triggerId: number;
     if (existing) {
       triggerId = existing.id;
-      await trx.updateTable('overlay_trigger').set({ enabled: enabled ? 1 : 0 }).where('id', '=', triggerId).execute();
+      await trx.updateTable('overlay_trigger').set(settings).where('id', '=', triggerId).execute();
       await trx.deleteFrom('overlay_element').where('overlay_trigger_id', '=', triggerId).execute();
     } else {
       const inserted = await trx.insertInto('overlay_trigger')
-        .values({ overlay_id: overlayId, ...refColumns(ref), enabled: enabled ? 1 : 0 })
+        .values({ overlay_id: overlayId, ...refColumns(ref), ...settings })
         .executeTakeFirstOrThrow();
       triggerId = Number(inserted.insertId);
     }

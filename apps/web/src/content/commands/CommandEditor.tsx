@@ -154,6 +154,9 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
           <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
         </Field>
+        <Field label={t('commandEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t('commandEditor.cooldownHint')} className="sm:max-w-xs">
+          <Input id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={form.cooldownSeconds} onChange={(event) => set('cooldownSeconds', event.target.value)} />
+        </Field>
       </Card>
 
       <Card>

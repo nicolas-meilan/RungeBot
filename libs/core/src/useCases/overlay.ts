@@ -14,6 +14,8 @@ export const MIN_OVERLAY_HEIGHT = 240;
 export const MAX_OVERLAY_HEIGHT = 4320;
 export const MAX_OVERLAY_ELEMENTS = 400;
 export const MAX_OVERLAY_SECONDS = 3600;
+/** A day: the longest wait between two alerts of a trigger. */
+export const MAX_OVERLAY_COOLDOWN_SECONDS = 86400;
 const MAX_CODE_LENGTH = 120_000;
 const MAX_EVENT_KEY_LENGTH = 120;
 
@@ -58,8 +60,8 @@ const validateLayout = (layout: unknown): void => {
     && Object.keys(layout).every((key) => ['x', 'y', 'width', 'height'].includes(key))
     && isIntegerBetween(layout.x, 0, MAX_OVERLAY_WIDTH)
     && isIntegerBetween(layout.y, 0, MAX_OVERLAY_HEIGHT)
-    && isIntegerBetween(layout.width, 48, MAX_OVERLAY_WIDTH)
-    && isIntegerBetween(layout.height, 48, MAX_OVERLAY_HEIGHT);
+    && isIntegerBetween(layout.width, 1, MAX_OVERLAY_WIDTH)
+    && isIntegerBetween(layout.height, 1, MAX_OVERLAY_HEIGHT);
   if (!valid) throw new OverlayError('Element layout must contain valid x, y, width, and height coordinates.');
 };
 
@@ -116,6 +118,14 @@ export const normalizeOverlayElementContent = (raw: unknown, hasFile: boolean): 
     throw new OverlayError('Web page URLs must use HTTPS (or start with a variable) and cannot include credentials.');
   }
   return { type, durationSeconds, delaySeconds, config };
+};
+
+/** Whole seconds from 0 (no cooldown) to a day. */
+export const normalizeOverlayCooldown = (value: unknown): number => {
+  if (!isIntegerBetween(value, 0, MAX_OVERLAY_COOLDOWN_SECONDS)) {
+    throw new OverlayError(`The cooldown must be whole seconds from 0 to ${MAX_OVERLAY_COOLDOWN_SECONDS}.`);
+  }
+  return value as number;
 };
 
 /** Validates one element to store, with the ID of its file when it has one. */
@@ -177,7 +187,7 @@ export interface OverlayService {
   saveSettings: (channelId: number, settings: OverlaySettings) => Promise<OverlaySettings>;
   listTriggers: (channelId: number) => Promise<OverlayTrigger[]>;
   /** Replaces the elements of a trigger (creating it when needed). */
-  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: unknown) => Promise<OverlayTrigger>;
+  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: unknown, cooldownSeconds?: unknown) => Promise<OverlayTrigger>;
   removeTrigger: (channelId: number, ref: OverlayTriggerRef) => Promise<boolean>;
 }
 
@@ -196,14 +206,15 @@ export const createOverlayService = ({ overlay, chatCommands }: {
     return { width: settings.width, height: settings.height };
   },
   listTriggers: (channelId) => overlay.listTriggers(channelId),
-  saveTrigger: (channelId, ref, enabled, elements) => {
+  saveTrigger: (channelId, ref, enabled, elements, cooldownSeconds = 0) => {
     const trigger = normalizeOverlayTrigger(ref);
     const normalizedElements = normalizeOverlayElements(elements);
+    const cooldown = normalizeOverlayCooldown(cooldownSeconds);
     if (trigger.sourceType === 'command'
       && !chatCommands.getChatCommands(channelId, { includeSubcommands: true }).some(({ id }) => id === trigger.commandId)) {
       throw new OverlayError(`Command ${trigger.commandId} was not found.`);
     }
-    return overlay.saveTrigger(channelId, trigger, enabled, normalizedElements);
+    return overlay.saveTrigger(channelId, trigger, enabled, normalizedElements, cooldown);
   },
   removeTrigger: (channelId, ref) => overlay.removeTrigger(channelId, normalizeOverlayTrigger(ref)),
 });

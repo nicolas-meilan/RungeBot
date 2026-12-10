@@ -37,7 +37,7 @@ Rutas del broadcaster bajo `/api/channels/:channelId`:
 | `GET /overlay`, `POST /overlay/token` | URL del overlay; regenerar el token corta las conexiones viejas. |
 | `GET /overlay/settings`, `PUT /overlay/settings` | Tamaño del lienzo. |
 | `GET /overlay/catalog` | Todos los triggers posibles (`{ key, trigger, ... }`) con su configuración guardada; los comandos traen `arguments` y `endpointFields`. |
-| `PUT /overlay/triggers` | `{ trigger, enabled, elements }`: guarda un trigger con su lista completa de elementos. |
+| `PUT /overlay/triggers` | `{ trigger, enabled, cooldownSeconds, elements }`: guarda un trigger con su lista completa de elementos. |
 | `POST /overlay/triggers/remove` | `{ trigger }`. |
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/:assetId` | Biblioteca. La subida manda los bytes crudos (`application/octet-stream`) con `X-File-Name`. |
 
@@ -56,6 +56,14 @@ Público: `/overlay/<token>` sirve la página compilada con `window.RUNGE_OVERLA
 - `011`–`014`: historia del diseño (IDs de comandos, texto, un archivo por elemento, renombre a triggers/elementos).
 - `015_overlay_typed_triggers`: triggers tipados con FK al comando, `delay_seconds`, `sha256` de los archivos (los calcula desde el disco; deduplica y descarta filas sin archivo). Los triggers de comandos que ya no existen se descartan.
 - `016_overlay_rich_text`: los textos planos (`config.text`) pasan a `content` (una línea por salto, cada `{VARIABLE}` completa como pieza; `{DATA}` solo queda como texto) y `style` clásico de 32 px.
+- `017_overlay_trigger_cooldown`: `overlay_trigger.cooldown_seconds` (NULL = sin cooldown).
+
+## Anti-spam (09/12/2026)
+
+- **Eventos**: `{command=(!x)}` en un evento ya no dispara el trigger de `!x`; solo `{withevent=(!x)}` (el comando manda su propio `COMMAND_EXECUTED`). El evento dispara solo sus triggers (recompensa, `onpowerup`, `onpowerupclaim`, o `eventsub:<evento>`). El canje "agente random" pasó a `{withevent=(!agenterandom {DATA})}`.
+- **Cooldown del trigger** (global, 0–86400 s): `BotEventsServer` deja afuera los triggers en cooldown (estado en memoria por ID de trigger, cuenta desde el último envío). Solo frena la alerta: el comando o evento corre igual.
+- **Cooldown del comando** (`cooldownSeconds` en la definición JSON, 1–86400 s, sin migración): desde el chat, el comando no hace nada mientras dura, lo escriba quien lo escriba; mods y broadcaster no lo tienen; no frena eventos, timers ni `{command=}`/`{withevent=}`. Estado en `ChannelContext.commandCooldowns`.
+- **Pendiente**: frenar el bot, aplicar `017` (lo hace `yarn start`, con backup), poner `!clip` (fila 24) en 30 s con backup + `yarn export`, y probarlo en OBS. La base real no tiene los triggers `user_public_id_required_insert/update` que sí crea una base nueva (diferencia previa a `017`; revisar en otro paso).
 
 ## Despliegue
 

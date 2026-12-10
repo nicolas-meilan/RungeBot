@@ -157,10 +157,12 @@ export const createCommandService = ({ chatCommands, permissions }: {
       throw new ChatCommandError('The subcommand flag is not valid.');
     }
     // The default separator is not stored, so a definition read back with it saves as it was.
-    const { argumentSeparator, ...rest } = definition;
+    // Likewise no cooldown (0) is not stored.
+    const { argumentSeparator, cooldownSeconds, ...rest } = definition;
     const normalizedDefinition: ChatCommandDefinition = {
       ...rest,
       ...(argumentSeparator !== undefined && argumentSeparator !== COMMAND_DELIMITER ? { argumentSeparator } : {}),
+      ...(cooldownSeconds ? { cooldownSeconds } : {}),
       response: sanitizeChatMessageText(definition.response).trim(),
     };
     try {

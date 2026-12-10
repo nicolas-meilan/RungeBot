@@ -69,6 +69,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
     http: createAxiosHttpClient(),
     timers: IDLE_CHANNEL_TIMERS,
     overlay: IDLE_CHANNEL_OVERLAY,
+    commandCooldowns: new Map(),
     ...overrides,
   };
 };

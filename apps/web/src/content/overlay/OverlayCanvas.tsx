@@ -29,6 +29,8 @@ const cleanSize = (value: string) => {
   return separator < 0 ? normalized : `${normalized.slice(0, separator)}x${normalized.slice(separator + 1).replace(/x/g, '')}`;
 };
 
+const CANVAS_MAX_HEIGHT = 'min(70dvh, 720px)';
+
 const tabClass = (active: boolean) => cn('rounded-md px-3 py-1.5 text-sm font-medium', active ? 'bg-active text-fg shadow-card' : 'text-fg-muted hover:text-fg');
 
 /** The resolution field: what is typed moves the canvas at once, and Save stores it. */
@@ -91,6 +93,8 @@ export const OverlayCanvas = ({
   const interaction = useRef<Interaction | undefined>(undefined);
   const assetOf = (element: ElementDraft) => (element.assetId === undefined ? undefined : assets.find((asset) => asset.id === element.assetId));
   const aspectRatio = `${Math.max(1, width)} / ${Math.max(1, height)}`;
+  // As wide as the card, but never taller than the view: any resolution fits whole, without scroll.
+  const fitted = { aspectRatio, width: `min(100%, calc(${CANVAS_MAX_HEIGHT} * ${Math.max(1, width)} / ${Math.max(1, height)}))` };
 
   const begin = (event: ReactPointerEvent<HTMLElement>, index: number, mode: Interaction['mode']) => {
     if (event.button !== 0) return;
@@ -171,8 +175,8 @@ export const OverlayCanvas = ({
         {tab === 'preview' && <Button size="sm" disabled={!canPreview} onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
       </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
-        <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="max-h-[min(70dvh,720px)] overflow-auto overscroll-contain rounded-xl">
-          <div ref={canvas} data-overlay-canvas className="relative w-full touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={{ aspectRatio }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">
+          <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             {boxes}
             <span className="pointer-events-none absolute top-3 right-3 z-50 rounded-md border border-white/20 bg-black/60 px-2.5 py-1 text-xs font-medium text-white">{width} &times; {height} px</span>
             {boxes.length === 0 && <p className="absolute inset-0 m-auto flex items-center justify-center text-center text-xs text-white/60">{t('overlay.layout.empty')}</p>}
@@ -180,10 +184,10 @@ export const OverlayCanvas = ({
         </div>
       </div>
       <div role="tabpanel" aria-label={t('overlay.previewTitle')} hidden={tab !== 'preview'} className="flex flex-col gap-3">
-        <div role="region" aria-label={t('overlay.previewTitle')} data-testid="overlay-preview-canvas-viewport" className="max-h-[min(70dvh,720px)] overflow-auto overscroll-contain rounded-xl">
+        <div role="region" aria-label={t('overlay.previewTitle')} data-testid="overlay-preview-canvas-viewport" className="flex justify-center rounded-xl">
           {previewUrl
-            ? <iframe key={previewUrl} ref={previewFrame} title={t('overlay.previewTitle')} src={previewUrl} allow="autoplay" className="w-full rounded-xl border border-line-strong bg-[#11141c]" style={{ aspectRatio }} />
-            : <div className="w-full rounded-xl border border-dashed border-line-strong" style={{ aspectRatio }} />}
+            ? <iframe key={previewUrl} ref={previewFrame} title={t('overlay.previewTitle')} src={previewUrl} allow="autoplay" className="shrink-0 rounded-xl border border-line-strong bg-[#11141c]" style={fitted} />
+            : <div className="shrink-0 rounded-xl border border-dashed border-line-strong" style={fitted} />}
         </div>
       </div>
       <CanvasSizeForm key={`${saved.width}x${saved.height}`} id={id} saved={saved} pending={savePending} onChange={onSizeChange} onSave={onSaveSize} />

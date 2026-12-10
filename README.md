@@ -392,6 +392,7 @@ Options go after the response and before the optional final description:
 - `!removecommand` removes one alias; the command stays while other aliases point to it.
 - Existing aliases and built-in names cannot be reused; remove the alias first to recreate a command.
 - To edit a complex command, [export](#export-and-import) the configuration, edit the command's `definition` in the file, and import it with `yarn import:force`.
+- A command can have a cooldown (`cooldownSeconds` in its `definition`, 1 to 86400, set in the panel): after it runs from the chat, it does nothing for that long, whoever writes it, except mods and the broadcaster. Events, timers, and commands that call it are not held back. Cooldowns restart with the bot.
 
 ### Subcommands
 
@@ -758,7 +759,7 @@ Every command or event execution that fires at least one enabled trigger sends a
 }
 ```
 
-`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed (tokens, user variables, and any field named like a token, secret, password, key, credential, email, or refresh), endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
+`key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired, leaving out those still in their cooldown (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed (tokens, user variables, and any field named like a token, secret, password, key, credential, email, or refresh), endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
 
 ## Export and import
 
@@ -890,7 +891,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
 | `GET /overlay/settings`, `PUT /overlay/settings` | broadcaster | Overlay canvas size; defaults to 1920×1080. |
 | `GET /overlay/catalog` | broadcaster | Lists available triggers (built-in/channel commands, supported Twitch events, and channel rewards) together with their configured elements, if any. |
-| `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. |
+| `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. A trigger may have a cooldown (`cooldownSeconds`, up to a day): after an alert, it sends no other for that long, whoever fires it; the command or event still runs. |
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/<assetId>` | broadcaster | Lists, uploads, and deletes assets. Uploads use a raw body with MIME type and `X-File-Name`; each file is limited to 50 MB, and each channel to 500 files / 250 MB total. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
@@ -1065,6 +1066,7 @@ erDiagram
         string builtin_command "nullable; builtin triggers"
         string event_key "nullable; eventsub and powerup triggers"
         boolean enabled "default true"
+        int cooldown_seconds "nullable; seconds without another alert"
     }
     panel_session {
         string id_hash PK "SHA-256 of the cookie"

@@ -20,7 +20,7 @@ import {
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { normalizeChannelSetting } from './channelSettings';
-import { normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
+import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -273,7 +273,7 @@ const parseOverlayAsset = (entry: unknown, seen: Set<string>): ExportedOverlayAs
 
 const parseOverlayTrigger = (entry: unknown, assets: Set<string>, seen: Set<string>): ExportedOverlayTrigger => {
   if (!isRecord(entry)) throw new Error('Invalid overlay trigger.');
-  const { sourceType, enabled } = entry;
+  const { sourceType, enabled, cooldownSeconds } = entry;
   let ref: ExportedOverlayTriggerRef;
   if (sourceType === 'command') {
     ref = { sourceType, command: `!${normalizeAlias(entry.command)}` };
@@ -303,7 +303,8 @@ const parseOverlayTrigger = (entry: unknown, assets: Set<string>, seen: Set<stri
       ...(asset === undefined ? {} : { asset: asset as string }),
     };
   });
-  return { ...ref, enabled: enabled !== false, elements };
+  const cooldown = cooldownSeconds === undefined ? 0 : normalizeOverlayCooldown(cooldownSeconds);
+  return { ...ref, enabled: enabled !== false, ...(cooldown ? { cooldownSeconds: cooldown } : {}), elements };
 };
 
 const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {
