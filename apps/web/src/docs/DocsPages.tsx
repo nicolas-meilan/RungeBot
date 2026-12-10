@@ -135,6 +135,7 @@ const SiteActions = ({ site }: { site: DocsSite }) => {
               <a
                 href={`${site.basepaths[language].replace(/\/$/, '')}${page}`}
                 hrefLang={language}
+                data-site-language={language}
                 lang={language}
                 aria-current={language === site.language ? 'true' : undefined}
                 className={cn(siteLanguageClass, language === site.language ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg')}

@@ -2,7 +2,7 @@
 
 Objetivo: una página pública de RungeBot donde un streamer entiende en un minuto qué hace el bot, lo descarga para su sistema con un botón, encuentra la guía, y puede contactar o donar. Es la "home" a la que apuntan la app (Acerca de), el README y los releases. Va después del Plan E (necesita releases publicados) y antes del Plan H (medición), que suma la analítica de la landing y necesita su política de privacidad.
 
-> Cada paso se hace en una conversación nueva y en la rama `feat/desktop` (PR #11 a `main`): la app de escritorio necesita la landing (privacidad, términos, home) para cerrarse, así que E y G van juntos. Al terminar un paso: ✅, "Cómo quedó" y actualizar el estado del [ROADMAP](ROADMAP.md).
+> G1 a G6 se hicieron en la rama `feat/desktop` junto con E (la app de escritorio necesitaba la landing para cerrarse) y entraron a `main` con el PR #11 el 10/12/2026, cuando salió el primer deploy. Los cambios siguientes van en una rama propia con su PR. Al terminar un paso: ✅, "Cómo quedó" y actualizar el estado del [ROADMAP](ROADMAP.md).
 
 ## Decisiones
 
@@ -12,7 +12,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 | Tecnología | **Astro** (sitio estático, sin JS salvo donde haga falta: botón de descarga, selector de idioma) con **Tailwind v4** y los mismos tokens de color que el panel. | Una página de contenido no necesita React en el cliente; Astro genera HTML estático, rápido y bueno para SEO, y admite islas si algo lo pide. |
 | Hosting | **GitHub Pages**, con deploy desde un workflow (`on: push` a `main` con cambios en `apps/landing/**`, más manual). Gratis. Alternativa equivalente: Cloudflare Pages. | Sin servidor ni costo; el repo ya está en GitHub. |
 | Dominio | **`rungebot.app`** en la raíz (G5), con `rungebot.com` redirigiendo a él. DNS en Cloudflare. El panel web (F) irá en un subdominio. La página se arma con `base` configurable, así que mudarla no cambia código. | `.app` obliga a HTTPS, que Pages y el panel web necesitan igual; el `.com` evita que otro lo use. |
-| Idiomas | Español e inglés (`/` en inglés y `/es/`, o detección con link visible para cambiar). Mismo criterio que el panel. | El público principal es hispanohablante, pero el proyecto y el README están en inglés. |
+| Idiomas | Español e inglés: `/` en inglés y `/es/`, con el selector EN/ES visible. Una página en inglés manda al navegador que prefiere español a la misma página en español; nunca al revés, y la elección del selector manda (ver "Idioma del navegador"). | El público principal es hispanohablante, pero el proyecto y el README están en inglés; los buscadores rastrean en inglés y tienen que ver las dos versiones. |
 | Descarga | El botón principal detecta el sistema (`navigator.userAgentData` / `userAgent`) y apunta al asset del **último release estable** (GitHub API desde el navegador, sin auth; si falla, link a la página de Releases). Debajo, "Otras descargas": portable, y Linux/macOS cuando existan. | La versión no se hardcodea; un release nuevo aparece solo. |
 | Guía | La guía pública (`/docs` del panel) se publica en la landing (G6) con los mismos componentes del panel, prerenderizados a HTML e hidratados: `<base>/docs/` y `<base>/es/docs/`. | Ni el contenido ni cómo se ve se duplican; la guía ya tiene tests que corren cada ejemplo. |
 | Donaciones | PayPal (internacional) y Mercado Pago **solo para Argentina**, aclarado en el texto. Mismos datos que `aboutInfo.ts` (una sola fuente si es práctico). | Mercado Pago no sirve fuera de Argentina. |
@@ -39,7 +39,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - `site` y `base` salen de `LANDING_SITE`/`LANDING_BASE` (por defecto `https://nicolas-meilan.github.io` y `/RungeBot`); el workflow los toma de `configure-pages`, así que con dominio propio no hay que tocar nada (G5 solo cambió los valores por defecto). `@astrojs/sitemap` genera `sitemap-index.xml`; `robots.txt` todavía sin la línea `Sitemap` (G2). Telemetría de Astro apagada en los scripts.
 - `.github/workflows/landing.yml`: push a `main` con cambios en `apps/landing/**`, `theme.css`, `aboutInfo.ts` o el workflow, más manual; build (`configure-pages`, `yarn build:landing`, `upload-pages-artifact`) y deploy (`deploy-pages`). Pages está habilitado en el repo con `build_type=workflow`.
 - Raíz: `yarn dev:landing`, `yarn build:landing`; `verify` suma `build:landing` y `typecheck` suma `astro check`. Los `.astro` no se lintean (sin `eslint-plugin-astro`); `astro check` los tipa.
-- **Falta**: el primer deploy real, que sale cuando se mergee `feat/desktop` (PR #11) a `main` (el environment `github-pages` solo acepta la rama por defecto).
+- Primer deploy: al mergear el PR #11 a `main` (10/12/2026); el environment `github-pages` solo acepta la rama por defecto.
 
 ### G2. Contenido ✅ (falta la revisión del usuario)
 
@@ -89,7 +89,7 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - README: línea con el sitio arriba de todo.
 - `release.yml` suma el job `notes`: al publicarse un release, pone "Download, guide, and help: RungeBot website" al principio de las notas (si el link ya está, no hace nada). Se prueba en el primer release real.
 - Con el dominio propio (G5) todos pasaron a `https://rungebot.app/`.
-- **Falta**: que la URL responda (primer deploy, al mergear el PR #11) y publicar un release con esta versión.
+- **Falta**: publicar un release con esta versión (la URL ya responde desde el merge del PR #11).
 
 ### G5. Dominio propio ✅
 
@@ -102,7 +102,8 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - `rungebot.com`: `A` en `@` y `www` a `192.0.2.1` en **Proxied**, y una Redirect Rule ("Redirect to a different domain") de los dos hostnames a `concat("https://rungebot.app", http.request.uri.path)`, 301, con la query. Probado: `rungebot.com/privacy` → `rungebot.app/privacy`.
 - Pages del repo con `cname` `rungebot.app` y "Enforce HTTPS" activado (por `gh api`, sin archivo `CNAME`: el deploy es por Actions; el certificado salió aprobado en minutos). `configure-pages` le pasa al build `https://rungebot.app` y `/`, y la URL de github.io redirige al dominio.
 - La URL del sitio pasó a `https://rungebot.app/` en `aboutInfo.ts` (`homeUrl`), `updates.ts` (`HOME_URL`), `release.yml`, el README y el test de Acerca de; `site.mjs` usa el dominio y `/` por defecto. `yarn build:landing` da canonical, Open Graph, `robots.txt` y sitemaps en `https://rungebot.app/`.
-- **Falta**: el primer deploy (al mergear el PR #11); y, si se cargaron URLs de privacidad y términos en la Twitch Developer Console, pasarlas al dominio.
+- Publicado con el merge del PR #11 (10/12/2026): `rungebot.app`, `/es/privacy/` y `/docs/start/` dan 200; `www.rungebot.app`, `rungebot.com` y la URL de github.io redirigen con 301 conservando la ruta.
+- **Falta**: si se cargaron URLs de privacidad y términos en la Twitch Developer Console, pasarlas al dominio.
 
 ### G6. Guía en la landing ✅
 
@@ -117,6 +118,17 @@ Objetivo: una página pública de RungeBot donde un streamer entiende en un minu
 - La landing enlaza la guía desde el header, el hero y el pie (`guideUrl` en `src/i18n/index.ts`). `astro dev` no la sirve: se ve con `yarn build:landing` + `astro preview`. `landing.yml` publica también con cambios en `apps/web/**`, `libs/contracts/**` o el script.
 - Tests en `tests/web/docsSite.test.tsx`: rutas por página, receta e idioma; direcciones desde la base; prerender en español con la landing en lugar del panel; hidratación sin diferencias (prerender con el router de servidor) y navegación después. Prueba manual en Chrome con `astro preview`: sin errores en consola, el scroll no salta al hidratar, navegar arranca arriba y "atrás" vuelve a donde estaba, "Copiar" copia.
 - Lighthouse móvil (10/12/2026, `astro preview`): `docs/start` 98/95/100/100, `es/docs/recipes/dice` 98/98/100/100, `es/docs/functions` 96/95/100/100. Lo que baja accesibilidad viene de los componentes del panel y también está en su `/docs`: links dentro del texto que se distinguen solo por el color, y los títulos de los pasos en `<h4>` debajo de un `<h2>`.
+
+### Idioma del navegador ✅
+
+- Pedido después de G6: la landing elige el idioma del navegador y, si no tiene ninguno, queda en inglés.
+
+**Cómo quedó**
+
+- `apps/landing/language.mjs` (con sus tipos en `language.d.mts`): `preferredLanguage` (la elección guardada; si no, el primer idioma de `navigator.languages` que sea `en` o `es`; si no, inglés) y `languageScript(spanishUrl)`, el script inline que va antes del `<title>` de cada página: en una página en inglés hace `location.replace` a la misma en español (con la query y el `#`), y en todas guarda en `localStorage` (`rungebot-site-language`) el idioma de un link con `data-site-language` cuando se toca. Solo el selector guarda; la redirección automática no.
+- Nunca de español a inglés: un link a `/es/...` se respeta y los buscadores (que rastrean en inglés) ven las dos versiones. Sin JS o sin `localStorage`, decide el navegador o nada.
+- Lo insertan `Base.astro` (landing) y `scripts/build-docs-site.mjs` (cada página de la guía); los selectores EN/ES de `Header.astro` y de `SiteActions` (guía publicada) llevan `data-site-language`. El panel no cambia.
+- Tests en `tests/web/landing/language.test.ts` (la regla y el script: redirección con query y hash, nunca desde español, elección guardada, sin storage). Prueba en Chrome headless contra `astro preview` con el idioma emulado: `es-AR` va de `/`, `/privacy?ref=x#data` y `/docs/start/#install` a sus versiones en español sin sumar entradas al historial; tocar EN deja la landing y la guía en inglés aunque el navegador sea español, y tocar ES vuelve; `en-US` y `fr-FR` quedan en inglés; `pt-BR,es` va a español.
 
 ## Riesgos
 

@@ -3,6 +3,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { LOCALES, currentPage, getMessages, pageUrl, toLocale } from '../i18n';
+import { languageScript } from '../../language.mjs';
 
 interface Props {
   /** The page title; without it, the site title. */
@@ -26,6 +27,7 @@ const OG_LOCALES = { en: 'en_US', es: 'es_AR' } as const;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={languageScript(locale === 'en' ? pageUrl('es', page) : null)} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
