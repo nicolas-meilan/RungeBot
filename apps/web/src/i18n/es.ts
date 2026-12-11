@@ -82,6 +82,12 @@ export const es: Translation = {
     logoutConfirmationTitle: '¿Cerrar sesión?',
     logoutConfirmationText: 'Vas a salir de RungeBot en este navegador.',
     confirmLogOut: 'Cerrar sesión',
+    disconnect: {
+      action: 'Desconectar mi cuenta',
+      confirmationTitle: '¿Desconectar tu cuenta?',
+      confirmationText: 'Revoca el acceso de RungeBot a tu cuenta de Twitch y cierra tu sesión en todos lados. El bot sale de tu canal y de cada canal donde tu cuenta es el bot. Tus comandos y ajustes quedan: iniciá sesión de nuevo para reconectarte.',
+      confirm: 'Desconectar',
+    },
     connection: {
       connecting: 'Conectando las novedades en vivo…',
       open: 'Novedades en vivo activas',
@@ -167,14 +173,6 @@ export const es: Translation = {
       resume: 'Reanudar el bot',
       manual: 'El bot está pausado. Sigue así, aunque se reinicie, hasta que lo reanudes.',
       inactive: 'El bot se pausó solo porque tu canal pasó mucho tiempo sin stream y sin uso del panel. Vuelve solo cuando salgas en vivo, o ahora si lo reanudás.',
-    },
-    disconnect: {
-      title: 'Desconectar tu cuenta',
-      description: 'Revoca el acceso de RungeBot a tu cuenta de Twitch y cierra tu sesión en todos lados. El bot sale de tu canal y de cada canal donde tu cuenta es el bot. Tus comandos y ajustes quedan: iniciá sesión de nuevo para reconectarte.',
-      action: 'Desconectar mi cuenta',
-      confirmationTitle: '¿Desconectar tu cuenta?',
-      confirmationText: 'El bot se detiene en tu canal y en cada canal donde tu cuenta es el bot, y se cierra tu sesión. Podés volver a iniciar sesión cuando quieras.',
-      confirm: 'Desconectar',
     },
   },
   home: {

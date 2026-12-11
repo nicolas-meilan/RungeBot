@@ -80,6 +80,12 @@ export const en = {
     logoutConfirmationTitle: 'Log out?',
     logoutConfirmationText: 'You will leave RungeBot on this browser.',
     confirmLogOut: 'Log out',
+    disconnect: {
+      action: 'Disconnect my account',
+      confirmationTitle: 'Disconnect your account?',
+      confirmationText: 'Revokes RungeBot\'s access to your Twitch account and logs you out everywhere. The bot leaves your channel, and every channel where your account is the bot. Your commands and settings stay: log in again to reconnect.',
+      confirm: 'Disconnect',
+    },
     connection: {
       connecting: 'Connecting to live updates…',
       open: 'Live updates on',
@@ -165,14 +171,6 @@ export const en = {
       resume: 'Resume the bot',
       manual: 'The bot is paused. It stays paused, even after a restart, until you resume it.',
       inactive: 'The bot paused itself because your channel had no stream and no panel use for a long time. It comes back on its own when you go live, or now if you resume it.',
-    },
-    disconnect: {
-      title: 'Disconnect your account',
-      description: 'Revokes RungeBot\'s access to your Twitch account and logs you out everywhere. The bot leaves your channel, and every channel where your account is the bot. Your commands and settings stay: log in again to reconnect.',
-      action: 'Disconnect my account',
-      confirmationTitle: 'Disconnect your account?',
-      confirmationText: 'The bot stops in your channel and in every channel where your account is the bot, and you are logged out. You can log in again whenever you want.',
-      confirm: 'Disconnect',
     },
   },
   home: {

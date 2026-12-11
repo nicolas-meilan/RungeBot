@@ -191,13 +191,9 @@ export const OverlayPage = () => {
         </div>
         <div
           data-testid="overlay-workspace"
-          className={cn(
-            'flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain',
-            '@6xl:grid @6xl:grid-cols-[minmax(20rem,0.75fr)_minmax(24rem,1.25fr)] @6xl:grid-rows-[minmax(0,1fr)] @6xl:overflow-hidden',
-            !item && '@max-3xl:hidden',
-          )}
+          className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain', !item && '@max-3xl:hidden')}
         >
-          <div data-testid="overlay-elements-column" className="flex min-w-0 shrink-0 flex-col gap-3 @6xl:min-h-0 @6xl:overflow-y-auto @6xl:overscroll-contain">
+          <div data-testid="overlay-elements-column" className="flex min-w-0 shrink-0 flex-col gap-3">
             {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
             <TriggerEditor
               id={id} item={item} draft={draft} dirty={dirty} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
@@ -207,7 +203,7 @@ export const OverlayPage = () => {
               onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
             />
           </div>
-          <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0 @6xl:min-h-0 @6xl:overflow-y-auto @6xl:overscroll-contain">
+          <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">
             <OverlayCanvas
               id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
               elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing}

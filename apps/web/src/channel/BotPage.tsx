@@ -1,6 +1,5 @@
-import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, Pause, Play, RefreshCw, Unplug } from 'lucide-react';
+import { Bot, Pause, Play, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { channelStatusSchema } from '@runge-bot/contracts/channels';
@@ -8,7 +7,6 @@ import { apiRequest } from '../api/apiClient';
 import { channelResourceKey } from '../api/keys';
 import { BotLoginForm } from '../setup/BotLoginForm';
 import { LoginErrorNotice } from '../setup/SetupPage';
-import { useDisconnectAccount } from '../session/session';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
@@ -71,51 +69,6 @@ const PauseCard = ({ channelId }: { channelId: string }) => {
   );
 };
 
-/** Disconnecting the account from RungeBot: the bot leaves its channels until it logs in again. */
-const DisconnectCard = () => {
-  const { t } = useTranslation();
-  const disconnect = useDisconnectAccount();
-  return (
-    <Card aria-labelledby="account-disconnect-title">
-      <CardHeader id="account-disconnect-title" title={t('bot.disconnect.title')} description={t('bot.disconnect.description')} icon={<Unplug aria-hidden />} />
-      {disconnect.isError && <ErrorMessage error={disconnect.error} />}
-      <div>
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <Button variant="danger" disabled={disconnect.isPending}>
-              <Unplug aria-hidden />
-              {t('bot.disconnect.action')}
-            </Button>
-          </Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-          <Dialog.Content
-            role="alertdialog"
-            aria-describedby="account-disconnect-confirmation"
-            className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none"
-          >
-            <Dialog.Title className="m-0 text-lg font-semibold text-fg">{t('bot.disconnect.confirmationTitle')}</Dialog.Title>
-            <Dialog.Description id="account-disconnect-confirmation" className="mt-2 mb-0 text-sm text-fg-muted">
-              {t('bot.disconnect.confirmationText')}
-            </Dialog.Description>
-            <div className="mt-6 flex justify-end gap-2">
-              <Dialog.Close asChild>
-                <Button variant="secondary">{t('common.cancel')}</Button>
-              </Dialog.Close>
-              <Dialog.Close asChild>
-                <Button variant="dangerSolid" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
-                  {t('bot.disconnect.confirm')}
-                </Button>
-              </Dialog.Close>
-            </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      </div>
-    </Card>
-  );
-};
-
 /** The broadcaster's page about their channel's bot: which account it is, its state, and changing it. */
 export const BotPage = () => {
   const { t } = useTranslation();
@@ -159,7 +112,6 @@ export const BotPage = () => {
           <BotLoginForm key={bot ?? ''} channel={channel} returnTo={`/channels/${channel.id}/bot`} />
         </Card>
         {bot && <PauseCard channelId={channel.id} />}
-        <DisconnectCard />
       </Stack>
     </>
   );

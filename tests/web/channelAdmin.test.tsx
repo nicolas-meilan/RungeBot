@@ -294,7 +294,7 @@ describe('overlay', () => {
     expect(screen.queryByTestId('overlay-empty-selection')).toBeNull();
     const overlayPageFrame = screen.getByRole('main').firstElementChild;
     expect(overlayPageFrame?.className).toContain('max-w-none');
-    expect(overlayPageFrame?.className).toContain('lg:px-5');
+    expect(overlayPageFrame?.className).toContain('lg:[--page-px:--spacing(5)]');
     expect(screen.getByRole('main').className).toContain('overflow-hidden');
     // The overlay editor starts with the menu collapsed to its icons.
     expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');
@@ -305,7 +305,8 @@ describe('overlay', () => {
     expect(screen.getByTestId('overlay-page').className).toContain('@container');
     expect(screen.getByTestId('overlay-page').style.minWidth).toBe('');
     expect(screen.getByTestId('overlay-layout').className).toContain('@3xl:grid-cols-');
-    expect(screen.getByTestId('overlay-workspace').className).toContain('@6xl:grid-cols-');
+    // The workspace never splits: the elements above, the canvas below at its full width.
+    expect(screen.getByTestId('overlay-workspace').className).not.toContain('grid-cols-');
     // Narrow: the selected trigger hides the list and offers a way back to it.
     expect(columns[0]!.className).toContain('@max-3xl:hidden');
     expect(screen.getByRole('button', { name: 'Commands and events' }).className).toContain('@3xl:hidden');

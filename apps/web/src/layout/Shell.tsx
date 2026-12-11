@@ -11,6 +11,7 @@ import { useOpenPanelDialog } from '../about/PanelDialogs';
 import { UpdateNotice } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
+import { DisconnectButton } from '../session/DisconnectButton';
 import { LogoutButton } from '../session/LogoutButton';
 import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
@@ -248,9 +249,10 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             </div>
             <LogoutButton iconOnly />
           </div>
+          <DisconnectButton className={cn('mt-1', whenCollapsed('lg:mx-auto'))} labelClassName={cn(whenCollapsed('lg:sr-only'))} showTitle={collapsed} />
           <button
             type="button"
-            className={cn('mt-2 flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
+            className={cn('flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
             title={collapsed ? t('shell.about') : undefined}
             onClick={() => { closeMenu(); openDialog('about'); }}
           >
@@ -279,7 +281,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           </Button>
         </header>
         <main className={`relative min-h-0 flex-1 ${pathname.endsWith('/overlay') ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          <div className={`mx-auto w-full ${pathname.endsWith('/overlay') ? 'flex h-full min-h-0 max-w-none flex-col px-3 py-4 sm:px-4 lg:px-5 lg:py-6' : 'max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9'}`}>
+          <div className={`mx-auto w-full ${pathname.endsWith('/overlay') ? 'flex h-full min-h-0 max-w-none flex-col px-(--page-px) py-4 [--page-px:--spacing(3)] sm:[--page-px:--spacing(4)] lg:py-6 lg:[--page-px:--spacing(5)]' : 'max-w-[1400px] px-(--page-px) py-6 [--page-px:--spacing(4)] sm:[--page-px:--spacing(6)] lg:py-9 lg:[--page-px:--spacing(10)]'}`}>
             {children}
           </div>
         </main>

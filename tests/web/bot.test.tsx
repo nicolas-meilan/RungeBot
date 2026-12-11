@@ -22,6 +22,8 @@ describe('bot page', () => {
     expect(within(account).getByText('Logged in')).toBeTruthy();
     expect(await within(account).findByText('Bot running')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bot' }).getAttribute('aria-current')).toBe('page');
+    // Every page's header stays at the top while the page scrolls.
+    expect(screen.getByTestId('page-header').className).toContain('sticky top-0');
 
     const change = screen.getByRole('region', { name: 'Change the bot' });
     const login = within(change).getByLabelText('Bot\'s Twitch login') as HTMLInputElement;
@@ -98,7 +100,7 @@ describe('bot page', () => {
     expect(within(screen.getByRole('region', { name: 'Bot account' })).getByText('Paused for inactivity')).toBeTruthy();
   });
 
-  it('disconnects the account after asking, and goes back to the login', async () => {
+  it('disconnects the account from the menu after asking, and goes back to the login', async () => {
     mockSession();
     mockStatus();
     let disconnected = false;
@@ -107,11 +109,26 @@ describe('bot page', () => {
       return new HttpResponse(null, { status: 204 });
     }));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
-    const card = await screen.findByRole('region', { name: 'Disconnect your account' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Disconnect my account' }));
+    await screen.findByRole('region', { name: 'Bot account' });
+    // It is an account action, so it lives in the menu, under the account, not on a channel's page.
+    expect(screen.queryByRole('region', { name: 'Disconnect your account' })).toBeNull();
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Disconnect my account' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
+    expect(within(dialog).getByText(/logs you out everywhere/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
     await waitFor(() => expect(disconnected).toBe(true));
     expect(await screen.findByRole('link', { name: /Log in with Twitch/ })).toBeTruthy();
+  });
+
+  it('keeps the confirmation open with the error when the disconnection fails', async () => {
+    mockSession();
+    mockStatus();
+    network.use(http.post('/api/session/disconnect', () => HttpResponse.json({ message: 'Twitch did not answer.' }, { status: 502 })));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
+    await screen.findByRole('region', { name: 'Bot account' });
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Disconnect my account' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
+    expect(await within(dialog).findByText(/Twitch did not answer/)).toBeTruthy();
   });
 });
