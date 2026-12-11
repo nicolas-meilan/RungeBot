@@ -104,27 +104,22 @@ const isWholeBetween = (value: number, min: number, max: number) => Number.isInt
 
 export const isCooldownValid = (seconds: number): boolean => isWholeBetween(seconds, 0, MAX_COOLDOWN_SECONDS);
 
-/** Why an element cannot be saved yet (a key of overlay.problems), or undefined when it can: the browser's check before saving; the server validates the same rules again. */
-export type ElementProblem = 'duration' | 'delay' | 'file' | 'code' | 'url' | 'emptyText' | 'longText' | 'variable';
-export const elementProblem = (element: ElementDraft): ElementProblem | undefined => {
-  if (!isWholeBetween(element.durationSeconds, 1, MAX_SECONDS)) return 'duration';
-  if (!isWholeBetween(element.delaySeconds, 0, MAX_SECONDS)) return 'delay';
+/** The browser's check before saving; the server validates the same rules again. */
+export const isElementReady = (element: ElementDraft): boolean => {
+  if (!isWholeBetween(element.durationSeconds, 1, MAX_SECONDS) || !isWholeBetween(element.delaySeconds, 0, MAX_SECONDS)) return false;
   const { config } = element;
   switch (element.type) {
-  case 'media': return element.assetId === undefined ? 'file' : undefined;
-  case 'html': return ['html', 'css', 'js'].every((key) => typeof config[key] === 'string') ? undefined : 'code';
-  case 'iframe': return isTemplateUrl(config.url) ? undefined : 'url';
+  case 'media': return element.assetId !== undefined;
+  case 'html': return ['html', 'css', 'js'].every((key) => typeof config[key] === 'string');
+  case 'iframe': return isTemplateUrl(config.url);
   case 'text': {
     const lines = richTextOf(config.content);
     const written = richTextPlain(lines);
-    if (written.trim().length === 0) return 'emptyText';
-    if (written.length > MAX_RICH_TEXT_LENGTH) return 'longText';
-    return lines.flat().every((piece) => !('variable' in piece) || isCompleteVariable(piece.variable)) ? undefined : 'variable';
+    return written.trim().length > 0 && written.length <= MAX_RICH_TEXT_LENGTH
+      && lines.flat().every((piece) => !('variable' in piece) || isCompleteVariable(piece.variable));
   }
   }
 };
-
-export const isElementReady = (element: ElementDraft): boolean => elementProblem(element) === undefined;
 
 /** A short line that tells elements apart in the list: the file's name, the start of the text, or the page's address. */
 export const elementSummary = (element: ElementDraft, assets: OverlayAsset[]): string | undefined => {

@@ -420,39 +420,39 @@ describe('overlay', () => {
     await addElement('Text');
     expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Element 2 · Text' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Element 2' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Element type' }).textContent).toContain('Text');
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit element 1' }));
     expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('heading', { name: 'Element 1 · Image, audio, or video' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Element 1' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Element type' }).textContent).toContain('Image, audio, or video');
 
     // Moving keeps the moved element chosen; removing it leaves none.
     await userEvent.click(screen.getByRole('button', { name: 'Move element down' }));
     expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Element 2 · Image, audio, or video' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Element 2' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Element type' }).textContent).toContain('Image, audio, or video');
     await userEvent.click(screen.getByRole('button', { name: 'Remove element' }));
     expect(screen.queryByRole('button', { name: 'Edit element 2' })).toBeNull();
     expect(screen.getByText('Choose an element from the list to edit it, or click its box on the canvas.')).toBeTruthy();
   });
 
-  it('says what keeps a trigger from being saved, sums up each element, and duplicates one', async () => {
+  it('sums up each element and duplicates one', async () => {
     mockSession();
     mockOverlayEditor();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
     await addElement('Website (iframe)');
-    expect(screen.getByTestId('overlay-save-blocker').textContent).toBe('Element 1: the URL must use HTTPS or start with a variable.');
+    expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
-    expect(screen.queryByTestId('overlay-save-blocker')).toBeNull();
+    expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(false);
     // The list tells elements apart by what they show.
     expect(screen.getByRole('button', { name: 'Edit element 1' }).textContent).toContain('alerts.example');
 
-    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '-1' } });
-    expect(screen.getByTestId('overlay-save-blocker').textContent).toBe('The cooldown must be a whole number from 0 to 86400.');
-    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '0' } });
 
     // Pointing at an element in the list outlines its box on the canvas.
     await userEvent.click(screen.getByRole('button', { name: 'Edit element 1' }));

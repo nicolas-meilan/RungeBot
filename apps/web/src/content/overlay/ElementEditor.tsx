@@ -183,7 +183,7 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
           }} options={(['media', 'html', 'iframe', 'text'] as const).map((type) => ({ value: type, label: t(`overlay.types.${type}`) }))} />
       </Field>
 
-      {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} hint={t('overlay.iframeHint')} className="w-full max-w-xl">
+      {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} className="w-full max-w-xl">
         <Input id={`${id}-url`} ref={attachUrl} type="text" inputMode="url" placeholder="https://example.com/overlay" value={String(config.url ?? '')} onChange={(event) => setConfig({ url: event.target.value })} />
       </Field>}
 
