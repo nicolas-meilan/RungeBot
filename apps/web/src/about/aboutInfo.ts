@@ -12,6 +12,8 @@ export const ABOUT = {
   /** The public site (the landing): download, guide, privacy, and terms. */
   homeUrl: 'https://rungebot.app/',
   repositoryUrl: 'https://github.com/nicolas-meilan/RungeBot',
+  /** The community's Discord server: questions, news, and ideas. */
+  discordUrl: 'https://discord.gg/6Vx6qrYN4Y',
   mercadoPagoAlias: 'rungekutta',
   payPalUrl: 'https://www.paypal.com/donate/?hosted_button_id=83U8QE9H5UFMS',
   license: 'PolyForm Noncommercial 1.0.0',

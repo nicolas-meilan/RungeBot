@@ -4,6 +4,7 @@ import { ABOUT } from '@panel/about';
 import logo from '../assets/logo.png';
 import { LOCALES, LOCALE_NAMES, getMessages, guideUrl, pageUrl, type Locale } from '../i18n';
 import { RELEASES_URL } from '../links';
+import DiscordIcon from './DiscordIcon.astro';
 import GitHubIcon from './GitHubIcon.astro';
 import Icon from './Icon.astro';
 
@@ -71,6 +72,9 @@ const links = [
           ))}
         </ul>
       </details>
+      <a href={ABOUT.discordUrl} class="hidden text-fg-soft hover:text-fg sm:flex" aria-label={t.header.discord}>
+        <DiscordIcon />
+      </a>
       <a href={ABOUT.repositoryUrl} class="hidden text-fg-soft hover:text-fg sm:flex" aria-label={t.header.github}>
         <GitHubIcon />
       </a>
@@ -83,6 +87,7 @@ const links = [
           <ul>
             {links.map((link) => <li><a href={link.href} class="dropdown-item">{link.label}</a></li>)}
             <li class="sm:hidden"><a href={RELEASES_URL} class="dropdown-item" data-download>{nav.download}</a></li>
+            <li class="sm:hidden"><a href={ABOUT.discordUrl} class="dropdown-item">Discord <DiscordIcon size={16} /></a></li>
             <li class="sm:hidden"><a href={ABOUT.repositoryUrl} class="dropdown-item">GitHub <GitHubIcon size={16} /></a></li>
           </ul>
         </nav>

@@ -229,6 +229,7 @@ export const en = {
     },
   },
   about: {
+    community: 'Community',
     back: 'Back to the panel',
     version: 'Version {{version}}',
     versionUnknown: 'Version unknown',

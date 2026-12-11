@@ -48,6 +48,7 @@ export interface Messages {
     home: string;
     language: string;
     github: string;
+    discord: string;
     sections: string;
     menu: string;
   };
@@ -149,7 +150,7 @@ export interface Messages {
       title: string;
       titleShine: string;
       lead: string;
-      help: { title: string; text: string; guide: string; ask: string };
+      help: { title: string; text: string; guide: string; discord: string; ask: string };
       items: readonly { question: string; answer: string; id?: string }[];
     };
     cta: {

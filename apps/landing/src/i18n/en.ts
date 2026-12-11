@@ -11,6 +11,7 @@ export const en: Messages = {
     home: 'RungeBot home',
     language: 'Language',
     github: 'RungeBot on GitHub',
+    discord: 'RungeBot on Discord',
     sections: 'Sections',
     menu: 'Menu',
   },
@@ -162,7 +163,8 @@ export const en: Messages = {
         title: 'Can\'t find your answer?',
         text: 'The guide covers every screen, with examples ready to copy.',
         guide: 'Read the guide',
-        ask: 'Ask on GitHub',
+        discord: 'Ask on Discord',
+        ask: 'Report on GitHub',
       },
       items: [
         { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: 'RungeBot is not signed yet, so SmartScreen warns about it as it does with any new app. Click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.' },

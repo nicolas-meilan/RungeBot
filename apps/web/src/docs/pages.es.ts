@@ -1,3 +1,4 @@
+import { ABOUT } from '../about/aboutInfo';
 import type { DocsPage, DocsPageId } from './model';
 
 /* The documentation in Rioplatense Spanish. Every `example` block runs in tests/integration/docs. */
@@ -699,6 +700,22 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'recipes', group: 'overlay' },
       { type: 'heading', id: 'apis', text: 'Con APIs' },
       { type: 'recipes', group: 'apis' },
+    ],
+  },
+  help: {
+    title: 'Ayuda y comunidad',
+    summary: 'Dónde preguntar, reportar un error o compartir una idea.',
+    blocks: [
+      { type: 'paragraph', text: '¿Te atascaste, encontraste un error o tienes una idea? Escríbenos por donde te quede más cómodo.' },
+      {
+        type: 'list',
+        items: [
+          `**Discord**: preguntas, novedades e ideas, con otros streamers, en [discord.gg/6Vx6qrYN4Y](${ABOUT.discordUrl}).`,
+          `**GitHub**: errores y pedidos en [Issues](${ABOUT.repositoryUrl}/issues).`,
+          `**Correo**: para lo que no sea público, a [${ABOUT.contactEmail}](mailto:${ABOUT.contactEmail}).`,
+        ],
+      },
+      { type: 'note', tone: 'tip', text: 'Al reportar un problema, cuenta qué hiciste, qué esperabas y qué pasó. Nunca compartas la URL del overlay, tus tokens ni tus variables.' },
     ],
   },
 };

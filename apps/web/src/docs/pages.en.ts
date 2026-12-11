@@ -1,3 +1,4 @@
+import { ABOUT } from '../about/aboutInfo';
 import type { DocsPage, DocsPageId } from './model';
 
 /* The documentation in English. Every `example` block runs in tests/integration/docs. */
@@ -699,6 +700,22 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'recipes', group: 'overlay' },
       { type: 'heading', id: 'apis', text: 'With APIs' },
       { type: 'recipes', group: 'apis' },
+    ],
+  },
+  help: {
+    title: 'Help and community',
+    summary: 'Where to ask, report a bug, or share an idea.',
+    blocks: [
+      { type: 'paragraph', text: 'Stuck, found a bug, or have an idea? Write to us wherever suits you best.' },
+      {
+        type: 'list',
+        items: [
+          `**Discord**: questions, news, and ideas, with other streamers, at [discord.gg/6Vx6qrYN4Y](${ABOUT.discordUrl}).`,
+          `**GitHub**: bugs and feature requests in [Issues](${ABOUT.repositoryUrl}/issues).`,
+          `**Email**: for anything that is not public, at [${ABOUT.contactEmail}](mailto:${ABOUT.contactEmail}).`,
+        ],
+      },
+      { type: 'note', tone: 'tip', text: 'When you report a problem, say what you did, what you expected, and what happened. Never share your overlay URL, your tokens, or your variables.' },
     ],
   },
 };

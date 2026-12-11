@@ -3,6 +3,7 @@
 import { ABOUT } from '@panel/about';
 import type { Messages } from '../../i18n/types';
 import { guideUrl, toLocale } from '../../i18n';
+import DiscordIcon from '../DiscordIcon.astro';
 import GitHubIcon from '../GitHubIcon.astro';
 import Icon from '../Icon.astro';
 import SoonBadge from './SoonBadge.astro';
@@ -26,6 +27,7 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
       <p>{f.help.text}</p>
       <div class="flex flex-wrap gap-2.5">
         <a class="btn btn-small btn-primary" href={guide}><Icon name="book" size={16} />{f.help.guide}</a>
+        <a class="btn btn-small btn-ghost" href={ABOUT.discordUrl}><DiscordIcon size={16} />{f.help.discord}</a>
         <a class="btn btn-small btn-ghost" href={`${ABOUT.repositoryUrl}/issues`}><GitHubIcon size={16} />{f.help.ask}</a>
       </div>
     </div>

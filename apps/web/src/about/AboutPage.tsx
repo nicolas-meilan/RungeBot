@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, CodeXml, ExternalLink, Globe, HandHeart, Mail, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CodeXml, ExternalLink, Globe, HandHeart, Mail, MessageCircle, Scale, ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { healthSchema } from '@runge-bot/contracts/session';
@@ -60,7 +60,7 @@ export const DonationOptions = () => {
   );
 };
 
-/** Name, version, website, contact, repository, donations, license, terms, and privacy: the page and the panel's dialog show it. */
+/** Name, version, website, community, contact, repository, donations, license, terms, and privacy: the page and the panel's dialog show it. */
 export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
   titleId: string;
   /** Wraps the heading, as a dialog does to name itself after it. */
@@ -80,6 +80,9 @@ export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
       <div className="flex flex-col gap-4">
         <Row icon={<Globe aria-hidden />} label={t('about.website')}>
           <ExternalAnchor href={ABOUT.homeUrl}>{ABOUT.homeUrl.replace('https://', '').replace(/\/$/, '')}</ExternalAnchor>
+        </Row>
+        <Row icon={<MessageCircle aria-hidden />} label={t('about.community')}>
+          <ExternalAnchor href={ABOUT.discordUrl}>Discord</ExternalAnchor>
         </Row>
         <Row icon={<Mail aria-hidden />} label={t('about.contact')}>
           <a href={`mailto:${ABOUT.contactEmail}`} className="break-all">{ABOUT.contactEmail}</a>

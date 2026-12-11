@@ -62,6 +62,7 @@ describe('about', () => {
       .toBe('mailto:sebastian.nicolas.meilan@gmail.com');
     const website = screen.getByRole('link', { name: /rungebot\.app/ });
     expect(website.getAttribute('href')).toBe('https://rungebot.app/');
+    expect(screen.getByRole('link', { name: 'Discord' }).getAttribute('href')).toBe('https://discord.gg/6Vx6qrYN4Y');
     expect(website.getAttribute('target')).toBe('_blank');
     const repository = screen.getByRole('link', { name: /github\.com\/nicolas-meilan\/RungeBot/ });
     expect(repository.getAttribute('href')).toBe('https://github.com/nicolas-meilan/RungeBot');

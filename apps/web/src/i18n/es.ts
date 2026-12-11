@@ -231,6 +231,7 @@ export const es: Translation = {
     },
   },
   about: {
+    community: 'Comunidad',
     back: 'Volver al panel',
     version: 'Versión {{version}}',
     versionUnknown: 'Versión desconocida',

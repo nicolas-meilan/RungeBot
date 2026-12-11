@@ -33,6 +33,7 @@ Like other Twitch chat bots, it has commands, timers, and giveaways. Unlike them
 - [Download](${RELEASES_URL}): the latest release for Windows
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
 - [Source code](${ABOUT.repositoryUrl})
+- [Discord community](${ABOUT.discordUrl})
 - [Privacy](${absolute(pageUrl('en', 'privacy'))})
 - [Terms](${absolute(pageUrl('en', 'terms'))})
 `;
