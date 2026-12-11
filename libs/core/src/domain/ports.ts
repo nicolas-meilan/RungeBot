@@ -14,6 +14,7 @@ import type { ChatTimer } from './timers';
 import type {
   NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlayFiredTrigger, OverlaySettings, OverlayTrigger, OverlayTriggerRef,
 } from './overlay';
+import type { ChannelUsage, UsageCount } from './telemetry';
 
 /*
  * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
@@ -238,6 +239,16 @@ export interface TelemetryRepository {
   hasAcceptedTerms: () => Promise<boolean>;
   /** Every account's Twitch login and panel username: telemetry redacts them wherever they appear. */
   getAccountNames: () => Promise<string[]>;
+  /** What every channel has configured, for the daily heartbeats. */
+  getChannelUsage: () => Promise<ChannelUsage[]>;
+  /** Adds to the stored counters; counters of accounts that no longer exist are dropped. */
+  addUsageCounters: (counts: readonly UsageCount[]) => Promise<void>;
+  /** The stored counters since the last heartbeat. */
+  getUsageCounters: () => Promise<UsageCount[]>;
+  /** When the installation last sent its heartbeat (ms), or null before the first. */
+  getLastHeartbeatAt: () => Promise<number | null>;
+  /** Records a heartbeat at `at` and clears the counters it sent (all of them). */
+  completeHeartbeat: (at: number) => Promise<void>;
 }
 
 export interface Repositories {

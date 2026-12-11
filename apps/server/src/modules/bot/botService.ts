@@ -8,7 +8,8 @@ import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
 import { EventBus } from '../../services/eventBus';
 import type { ServerNotices } from '../../services/serverNotices';
-import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES, TELEMETRY } from '../tokens';
+import type { UsageStats } from '../../services/usageStats';
+import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS } from '../tokens';
 import type { BotControl } from './botControl';
 
 /**
@@ -20,6 +21,7 @@ import type { BotControl } from './botControl';
 export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
   private supervisor: BotSupervisor | undefined;
   private stopListening: (() => void) | undefined;
+  private stopWatchingLive: (() => void) | undefined;
 
   constructor(
     @Inject(REPOSITORIES) private readonly repos: Repositories,
@@ -28,6 +30,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     @Inject(EventBus) private readonly events: EventBus,
     @Inject(SERVER_NOTICES) private readonly notices: ServerNotices,
     @Inject(TELEMETRY) private readonly telemetry: Telemetry,
+    @Inject(USAGE_STATS) private readonly usage: UsageStats,
   ) {}
 
   /** Logins of the channels the bot runs. */
@@ -48,6 +51,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       },
     });
     this.supervisor = supervisor;
+    this.stopWatchingLive = this.usage.watchLiveChannels(() => supervisor.liveChannelIds());
     // Twitch rejected an account's tokens (they were deleted): its channels stop until it logs in again.
     this.stopListening = this.tokens.onLoginExpired((account) => {
       supervisor.stopAccountChannels(account.twitchId).catch((error: unknown) => logger.error('Could not stop the channels of an expired login:', error));
@@ -91,6 +95,8 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     this.supervisor = undefined;
     this.stopListening?.();
     this.stopListening = undefined;
+    this.stopWatchingLive?.();
+    this.stopWatchingLive = undefined;
     await supervisor?.stop();
   }
 }

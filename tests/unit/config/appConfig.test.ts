@@ -28,6 +28,12 @@ describe('parseAppConfig', () => {
       .toMatch(/TELEMETRY must be one of on, off[\s\S]*TELEMETRY_HOST must be a URL/);
   });
 
+  it('reads how the desktop app was installed, when it says', () => {
+    expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'portable' }).telemetry.distribution).toBe('portable');
+    expect(parseAppConfig(REQUIRED_ENV).telemetry).not.toHaveProperty('distribution');
+    expect(parseError({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'zip' }).message).toMatch(/TELEMETRY_DISTRIBUTION must be one of setup, portable, development/);
+  });
+
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
       dataDir: '',

@@ -19,3 +19,41 @@ export const noopTelemetry: Telemetry = Object.freeze({
   track: () => undefined,
   captureError: () => undefined,
 });
+
+/** The platforms a channel can be on. Every channel event carries it, with the channel's random ID. */
+export type TelemetryPlatform = 'twitch';
+
+/** What a channel has configured, for its daily heartbeat: counts and flags only, never names or texts. */
+export interface ChannelUsage {
+  /** The account's database ID: only to match counters, never sent. */
+  userId: number;
+  /** The account's random telemetry ID (`user.telemetry_id`): what is sent as the channel. */
+  telemetryId: string;
+  platform: TelemetryPlatform;
+  /** The account's switch: false after it turned statistics off (its channel sends no heartbeat). */
+  shareStats: boolean;
+  /** A bot is assigned and both accounts have their tokens. */
+  ready: boolean;
+  pause: 'manual' | 'inactive' | null;
+  /** The broadcaster's own account is the bot. */
+  ownBot: boolean;
+  /** The bot serves other channels too. */
+  sharedBot: boolean;
+  /** The channel set an AI endpoint. */
+  ai: boolean;
+  commands: number;
+  events: number;
+  timers: number;
+  lists: number;
+  variables: number;
+  overlayTriggers: number;
+  overlayElements: number;
+  overlayFiles: number;
+}
+
+/** A counter of a channel since the last heartbeat (commands run, overlay alerts...). */
+export interface UsageCount {
+  userId: number;
+  name: string;
+  count: number;
+}

@@ -1003,6 +1003,8 @@ RungeBot sends anonymous usage statistics and error reports to [PostHog](https:/
 
 **Errors** ([posthogTelemetry.ts](apps/server/src/services/posthogTelemetry.ts), [desktopTelemetry.ts](apps/desktop/src/desktopTelemetry.ts)): the server sends uncaught exceptions and unhandled rejections (then exits with code 1, as Node does), a failed startup with its reason, a channel that could not start (without its name), and a count of expired logins (without the account); the desktop app's main process sends its own uncaught exceptions, a server that could not start or stopped unexpectedly, and failed updates. The same error is sent once an hour at most. The main process has no database: it sends only while the last status the server gave (kept in `telemetry.json` in its data folder) says an account accepted. Release builds inject chunk IDs into the bundles and upload their source maps to PostHog ([scripts/sourcemaps.mjs](scripts/sourcemaps.mjs), `release.yml` with the secret `POSTHOG_PERSONAL_API_KEY` and the variable `POSTHOG_PROJECT_ID`), so stacks read as the original TypeScript.
 
+**Usage** ([usageStats.ts](apps/server/src/services/usageStats.ts)): at startup the server sends `app_started` (version, mode, system, the desktop app's package: setup, portable, or development, and how many channels run). Each channel counts, in memory and every 10 minutes in `telemetry_counter` (so closing the app loses nothing), the chat commands, Twitch events, and other runs (timers, actions) that ran, the overlay alerts shown, and the hourly checks that found it live: counts only, never what ran. Once a day (the first one at the first start) it sends the installation's `heartbeat` (how many channels, ready, paused manually or for inactivity, with AI, sharing) and a `channel_heartbeat` per channel whose account shares statistics: its random ID, `platform`, how many commands, events, timers, lists, variables, overlay triggers, elements, and files it has, whether its bot is its own or shared, and the day's counters. Then the counters start again; those of accounts that do not share never leave the installation.
+
 The terms and the privacy policy live in the landing ([apps/landing/src/i18n/](apps/landing/src/i18n/)) with one version, `LEGAL_VERSION` in [aboutInfo.ts](apps/web/src/about/aboutInfo.ts) (the date of their last change, which each page shows as "Last updated"). The Windows installer's license page is generated from them ([scripts/installer-license.mjs](scripts/installer-license.mjs)); the build fails when a page's date and `LEGAL_VERSION` disagree. Each account stores the version it accepted in `user.terms_accepted_version`.
 
 ## Database
@@ -1037,6 +1039,7 @@ erDiagram
     user ||--o| oauth_tokens : authenticates
     user ||--o| bot : chats_as
     user ||--o{ panel_session : logs_in
+    user ||--o{ telemetry_counter : counts
     bot |o--o{ chat_channel_settings : chats_in
 
     bot {
@@ -1130,6 +1133,7 @@ erDiagram
         int id PK "always 1"
         string telemetry_id "random"
         int created_at
+        int last_heartbeat_at "nullable"
     }
     oauth_tokens {
         int user_id PK, FK
@@ -1180,6 +1184,11 @@ erDiagram
         int moderation_checked_at
         int last_seen_at
         int expires_at
+    }
+    telemetry_counter {
+        int user_id PK, FK
+        string name PK
+        int count "since the last heartbeat"
     }
     user {
         int id PK

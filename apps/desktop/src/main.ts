@@ -123,6 +123,9 @@ const trayState: TrayState = { status: 'starting', notices: [], overlayUrls: [],
 /** Logins of the channels the server runs: redacted wherever they appear in an error. */
 let runningChannels: string[] = [];
 
+/** How the app was installed. */
+const distribution = process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : app.isPackaged ? 'setup' : 'development';
+
 /** The main process' own errors, under the installation the server reported (see desktopTelemetry.ts). */
 const telemetry = createDesktopTelemetry({
   key: __TELEMETRY_KEY__,
@@ -132,7 +135,7 @@ const telemetry = createDesktopTelemetry({
     version: app.getVersion(),
     mode: 'desktop',
     process: 'main',
-    distribution: process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : app.isPackaged ? 'setup' : 'development',
+    distribution,
     os: process.platform,
     os_version: os.release(),
     arch: process.arch,
@@ -686,6 +689,7 @@ const start = async () => {
     logFile: path.join(logsDir, 'server.log'),
     publicClientId: __PUBLIC_CLIENT_ID__,
     telemetryKey: __TELEMETRY_KEY__,
+    telemetryDistribution: distribution,
     encryptionKey,
     port: PORT,
     appVersion: app.getVersion(),

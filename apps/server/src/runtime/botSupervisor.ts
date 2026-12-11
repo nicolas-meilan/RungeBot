@@ -156,6 +156,11 @@ export class BotSupervisor {
     return { running: !!runtime, online: runtime?.channel.stream.isOnline ?? false, paused: this.paused.get(channelId) ?? null };
   }
 
+  /** The channels the bot runs whose stream is live. */
+  public liveChannelIds(): number[] {
+    return [...this.runtimes.values()].filter(({ channel }) => channel.stream.isOnline).map(({ channel }) => channel.id);
+  }
+
   /** Reschedules the stored timers of a running channel. False when it does not run. */
   public async reloadTimers(channelId: number): Promise<boolean> {
     const runtime = this.runtimes.get(channelId);

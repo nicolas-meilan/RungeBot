@@ -27,6 +27,10 @@ export type Distribution = typeof DISTRIBUTIONS[number];
 /** Whether this installation may send anonymous usage statistics and errors (still only with a key and accepted terms). */
 export const TELEMETRY_SWITCHES = ['on', 'off'] as const;
 
+/** How the desktop app was installed, which it tells its server for the statistics. */
+export const DESKTOP_PACKAGES = ['setup', 'portable', 'development'] as const;
+export type DesktopPackage = typeof DESKTOP_PACKAGES[number];
+
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
 const blankToUndefined = (value: unknown) => (
   typeof value === 'string' && value.trim() === '' ? undefined : value
@@ -78,6 +82,10 @@ const envSchema = z.object({
   ),
   TELEMETRY_KEY: optionalText,
   TELEMETRY_HOST: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).default(DEFAULT_TELEMETRY_HOST)),
+  TELEMETRY_DISTRIBUTION: z.preprocess(
+    blankToUndefined,
+    z.enum(DESKTOP_PACKAGES, { error: `must be one of ${DESKTOP_PACKAGES.join(', ')}` }).optional(),
+  ),
 });
 
 /**
@@ -147,6 +155,8 @@ export type AppConfig = {
     key: string;
     /** TELEMETRY_HOST: where events go. */
     host: string;
+    /** TELEMETRY_DISTRIBUTION: how the desktop app that started this server was installed (set by the app). */
+    distribution?: DesktopPackage;
   };
 };
 
@@ -199,6 +209,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
       enabled: values.TELEMETRY === 'on',
       key: values.TELEMETRY_KEY,
       host: values.TELEMETRY_HOST.replace(/\/+$/, ''),
+      ...(values.TELEMETRY_DISTRIBUTION ? { distribution: values.TELEMETRY_DISTRIBUTION } : {}),
     },
   };
 };

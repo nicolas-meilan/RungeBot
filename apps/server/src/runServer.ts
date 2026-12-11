@@ -24,6 +24,7 @@ import {
   type ServerTelemetry,
   type TelemetryAdapterFactory,
 } from './services/telemetry';
+import { createUsageStats, inactiveUsageStats, type UsageStats } from './services/usageStats';
 
 /** How many daily backups are kept: older ones are deleted after each new one. */
 export const DAILY_BACKUPS_KEPT = 7;
@@ -118,6 +119,7 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
   let repos: ReturnType<typeof createRepositories>;
   let application;
   let telemetry: ServerTelemetry = inactiveTelemetry;
+  let usage: UsageStats = inactiveUsageStats;
   let removeCrashReporting: () => void = () => undefined;
   try {
     const openDb = await stage(openDatabase, (error) => new ServerStartError('database', `The database could not be opened: ${errorMessage(error)}`, error));
@@ -126,7 +128,10 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
     const baseProperties = telemetryProperties(config);
     telemetry = createServerTelemetry(config.telemetry, created, options.createTelemetryAdapter
       ?? ((settings) => createPostHogTelemetry(settings, { baseProperties })));
-    if (isTelemetryConfigured(config.telemetry)) removeCrashReporting = installCrashReporting(telemetry);
+    if (isTelemetryConfigured(config.telemetry)) {
+      removeCrashReporting = installCrashReporting(telemetry);
+      usage = createUsageStats({ telemetry, repos: created });
+    }
     repos = await stage(async () => {
       await migrateDatabase(openDb);
       await created.chatCommands.initializeChatCommandPermissions();
@@ -137,7 +142,7 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
       // Files left by deleted accounts or interrupted uploads: rows go first, so they have no row.
       const unusedFiles = await createOverlayAssetLibrary(repos.overlay).removeUnused();
       if (unusedFiles) logger.info(`Removed ${unusedFiles} overlay file(s) that no channel uses.`);
-      return startApplication(repos, { onNotice: options.onNotice, telemetry });
+      return startApplication(repos, { onNotice: options.onNotice, telemetry, usage });
     }, (error) => (isPortInUse(error)
       ? new ServerStartError('port-in-use', `Port ${config.server.port} is already in use. Close the program that uses it (maybe another RungeBot) and try again.`, error)
       : new ServerStartError('unknown', errorMessage(error), error)));
@@ -155,10 +160,16 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
     throw error;
   }
   if (application.channels.length) logger.info(`Running channels: ${application.channels.join(', ')}`);
+  telemetry.track('app_started', {
+    ...(config.telemetry.distribution ? { distribution: config.telemetry.distribution } : {}),
+    channels: application.channels.length,
+  });
+  usage.start();
 
   const running = application;
   const openDb = db;
   const activeTelemetry = telemetry;
+  const activeUsage = usage;
   const refreshTelemetry = setInterval(() => { void activeTelemetry.refreshConsent(); }, TELEMETRY_REFRESH_MS);
   refreshTelemetry.unref();
   let stopping: Promise<void> | undefined;
@@ -189,6 +200,7 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
         try {
           await running.stop();
         } finally {
+          await activeUsage.stop();
           await activeTelemetry.shutdown(TELEMETRY_FLUSH_TIMEOUT_MS);
           removeCrashReporting();
           await openDb.close();

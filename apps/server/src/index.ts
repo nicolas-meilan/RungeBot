@@ -11,6 +11,7 @@ import { AppModule } from './modules/appModule';
 import { BotService } from './modules/bot/botService';
 import { NestLogger } from './modules/nestLogger';
 import { createServerNotices, type ServerNotices } from './services/serverNotices';
+import { inactiveUsageStats, type UsageStats } from './services/usageStats';
 
 const HOSTNAME = '0.0.0.0';
 /** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
@@ -44,16 +45,18 @@ export interface StartApplicationOptions {
   onNotice?: ServerNotices;
   /** Where errors and usage go (nothing by default). */
   telemetry?: Telemetry;
+  /** Counts each channel's usage (nothing by default). */
+  usage?: UsageStats;
 }
 
 export const startApplication = async (
   repos: Repositories,
-  { onNotice, telemetry = noopTelemetry }: StartApplicationOptions = {},
+  { onNotice, telemetry = noopTelemetry, usage = inactiveUsageStats }: StartApplicationOptions = {},
 ): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
 
-  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry);
+  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry, usage);
   const options = { logger: new NestLogger(), abortOnError: false };
   let app: INestApplicationContext;
   let url: string | undefined;

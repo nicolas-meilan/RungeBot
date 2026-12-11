@@ -18,3 +18,6 @@ export const SERVER_NOTICES = Symbol('SERVER_NOTICES');
 
 /** Injection token of the process' `Telemetry`: anonymous errors and usage, a no-op until it may send. */
 export const TELEMETRY = Symbol('TELEMETRY');
+
+/** Injection token of the process' `UsageStats`: per-channel counters and the daily heartbeats. */
+export const USAGE_STATS = Symbol('USAGE_STATS');

@@ -260,7 +260,7 @@ describe('runServer', () => {
     expect(server).toMatchObject({ channels: ['streamer'], url: 'http://localhost:7788' });
     expect(app.migrateDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
-    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice: undefined, telemetry: expect.objectContaining({ track: expect.any(Function) }) });
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice: undefined, telemetry: expect.objectContaining({ track: expect.any(Function) }), usage: expect.objectContaining({ count: expect.any(Function) }) });
     expect(app.closeDatabase).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
     const order = [app.openDatabase, app.migrateDatabase, app.initializeChatCommandPermissions, app.removeUnusedOverlayFiles, app.startApplication]
@@ -302,7 +302,7 @@ describe('runServer', () => {
   it('passes the notices listener to the application', async () => {
     const onNotice = vi.fn();
     await (await loadRunServer())({ onNotice });
-    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice, telemetry: expect.objectContaining({ track: expect.any(Function) }) });
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice, telemetry: expect.objectContaining({ track: expect.any(Function) }), usage: expect.objectContaining({ count: expect.any(Function) }) });
   });
 
   it('lists the overlay URL of every channel', async () => {
@@ -400,6 +400,12 @@ describe('runServer', () => {
       getInstallationId: vi.fn(async () => 'install-1'),
       hasAcceptedTerms: vi.fn(async () => true),
       getAccountNames: vi.fn(async () => ['streamer']),
+      getChannelUsage: vi.fn(async () => []),
+      addUsageCounters: vi.fn(async () => undefined),
+      getUsageCounters: vi.fn(async () => []),
+      // A heartbeat was just sent: none is due.
+      getLastHeartbeatAt: vi.fn(async () => Date.now()),
+      completeHeartbeat: vi.fn(async () => undefined),
     };
     let crashListeners: number;
 
@@ -417,6 +423,7 @@ describe('runServer', () => {
       expect(server.telemetry()).toEqual({ installationId: 'install-1', active: true });
       expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('Set TELEMETRY=off to turn them off.'));
       expect(process.listenerCount('uncaughtException')).toBe(crashListeners + 1);
+      expect(adapter.track).toHaveBeenCalledWith('app_started', { channels: expect.any(Number) });
 
       await server.stop();
       expect(adapter.shutdown).toHaveBeenCalledOnce();

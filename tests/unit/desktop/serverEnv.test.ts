@@ -10,6 +10,7 @@ const options = {
   port: 6789,
   appVersion: '1.2.3',
   telemetryKey: 'phc_project',
+  telemetryDistribution: 'setup' as const,
 };
 
 describe('buildServerEnv', () => {
@@ -38,6 +39,7 @@ describe('buildServerEnv', () => {
       SERVER_MODE: 'all',
       TELEMETRY: 'on',
       TELEMETRY_KEY: 'phc_project',
+      TELEMETRY_DISTRIBUTION: 'setup',
     });
   });
 

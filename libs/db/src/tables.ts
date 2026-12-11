@@ -28,6 +28,15 @@ export interface InstallationTable {
   id: number;
   telemetry_id: string;
   created_at: number;
+  /** When the last daily heartbeat was sent (ms), or null before the first. */
+  last_heartbeat_at: number | null;
+}
+
+/** A channel's usage counter since the last heartbeat (by account ID and counter name). */
+export interface TelemetryCounterTable {
+  user_id: number;
+  name: string;
+  count: number;
 }
 
 export interface BotTable {
@@ -223,4 +232,5 @@ export interface Tables {
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
   installation: InstallationTable;
+  telemetry_counter: TelemetryCounterTable;
 }

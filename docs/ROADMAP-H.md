@@ -21,7 +21,7 @@ Opciones evaluadas (cuotas gratis al 10/12/2026; volver a confirmarlas en H1):
 **Decisión**:
 - **App (escritorio, web y servidor): PostHog** para errores, arranque, heartbeat diario y uso del panel. Región UE y límites de facturación en cero para no pagar nunca.
 - **Landing: Cloudflare Web Analytics** para las visitas, más los **contadores de descarga de GitHub Releases** para las descargas por sistema. Así no se mide nada en la página, la landing sigue sin cookies y la política de privacidad queda más simple.
-- Si hiciera falta ver crashes nativos de Electron (el proceso entero se muere sin pasar por JS), se suma **Sentry** solo para eso en un paso opcional (H6).
+- Crashes nativos de Electron (el proceso entero se muere sin pasar por JS): **descartado** (11/12/2026). No se suma Sentry; alcanza con lo que PostHog ve desde el main y el server.
 
 ## Decisiones
 
@@ -87,10 +87,19 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 - Prueba real (11/12/2026): un error forzado desde el código compilado, con el ID de instalación `dev-test-h2` y `source: h2_test` (más un evento `h2_test_event`), se mandó a PostHog sin errores. Llevaba un login, un `Bearer` y el home del usuario en el mensaje, que tienen que llegar tapados.
 - Tests: redacción de rutas y de `$exception_list`, deduper, adapter con el SDK real y un fetch falso (sin perfil, sin GeoIP, todo redactado, una vez por hora), handler de crash, `runServer` con telemetría (manda con aceptación, nada sin ella, arranque fallido antes de cerrar la base, flush al parar, quita el handler), `ready` con el estado, `serverEnv` y el cliente del escritorio (espera al server, recuerda el estado, sin key no escribe ni manda).
 
-### H3. Uso: arranque y heartbeats
+### H3. Uso: arranque y heartbeats ✅
 
 - `app_started`, `heartbeat` de la instalación y `channel_heartbeat` por canal, con contadores agregados (en memoria y, para no perderlos al cerrar, en la base), respetando el switch de cada cuenta.
 - **Hecho cuando**: tests de los contadores y del switch por cuenta; un dashboard en PostHog con instalaciones y canales activos por versión, modo y plataforma.
+
+**Cómo quedó** (11/12/2026; falta que el usuario arme el dashboard con los pasos de [ROADMAP-H-manual.md](ROADMAP-H-manual.md))
+
+- Migración `021_usage_counters`: tabla `telemetry_counter` (`user_id` FK con cascade, `name`, `count >= 0`, PK `(user_id, name)`) e `installation.last_heartbeat_at`. `database.db` todavía no la tiene: la aplica el próximo arranque (con su backup `pre-migration`).
+- `TelemetryRepository` suma `getChannelUsage` (por canal: ID aleatorio, `platform`, `share_stats`, listo, pausa, bot propio o compartido, IA, y cuántos comandos, eventos, timers, listas, variables, triggers, elementos y archivos de overlay), `addUsageCounters` (upsert que suma; tira los de cuentas que ya no existen), `getUsageCounters`, `getLastHeartbeatAt` y `completeHeartbeat` (borra todos los contadores y anota la hora). Todo Kysely, sin SQL propio de SQLite.
+- [usageStats.ts](../apps/server/src/services/usageStats.ts): contadores `chat_commands`, `twitch_events`, `other_runs` (fuente `command`: timers y acciones), `overlay_alerts` (la alerta llegó al menos a un overlay) y `live_hours` (chequeo horario del supervisor, `liveChannelIds()`). Solo cuenta con la telemetría activa. Guarda cada 10 min y al parar (si falla, los guarda en el próximo intento). Cada hora, si pasaron 24 h desde el último (o nunca hubo uno, así que el primero sale al primer arranque), manda `heartbeat` y un `channel_heartbeat` por cuenta con `share_stats`, con `was_live`; los contadores de las cuentas que no comparten se borran sin salir. Sin telemetría configurada es `inactiveUsageStats`.
+- `app_started` desde `runServer` con `channels` y `distribution` (variable nueva `TELEMETRY_DISTRIBUTION`: `setup`/`portable`/`development`, la pone el escritorio en `serverEnv`; en un server no va). Las propiedades fijas (versión, modo, sistema) las suma el adapter.
+- Nest: `USAGE_STATS` en `SharedModule`; `BotEventsServer` tiene `onOverlayAlert` y `onCommandExecuted` cuenta por fuente; `BotService` le da los canales en vivo.
+- Tests: migración desde la 020 (esquema igual a una base nueva), repositorio (conteos, upsert, cuentas borradas, heartbeat), servicio (persistir entre reinicios, uno por día, switch por cuenta, inactivo, reintento), `BotEventsServer` (avisa de cada corrida y de cada alerta mostrada), `runServer` (`app_started`), config y `serverEnv`.
 
 ### H4. Panel, overlay y aceptación
 
@@ -104,9 +113,9 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 - Descargas por sistema desde los `download_count` de los assets de GitHub Releases (un script o comando documentado que los lista por versión y archivo).
 - **Hecho cuando**: las visitas se ven en Cloudflare y las descargas por archivo salen del script; la política de privacidad menciona Cloudflare.
 
-### H6. Crashes nativos (opcional)
+### ~~H6. Crashes nativos~~ (descartado el 11/12/2026)
 
-- Si PostHog no alcanza para ver cierres del proceso de Electron, Sentry (free) solo con el `crashReporter` / minidumps del escritorio.
+- Era sumar Sentry solo para los minidumps de Electron. Se descartó: no se mide nada de crashes nativos.
 
 ## Riesgos
 

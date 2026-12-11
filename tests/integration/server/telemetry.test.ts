@@ -76,9 +76,8 @@ describe('createServerTelemetry', () => {
 
     const failing = createServerTelemetry(CONFIG, {
       telemetry: {
+        ...getBootedRepos().telemetry,
         hasAcceptedTerms: () => Promise.reject(new Error('db')),
-        getInstallationId: () => Promise.resolve('x'),
-        getAccountNames: () => Promise.resolve([]),
       },
     }, create);
     await expect(failing.refreshConsent()).resolves.toBe(false);

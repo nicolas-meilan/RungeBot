@@ -32,6 +32,7 @@ describe('schema', () => {
       'overlay_element',
       'overlay_trigger',
       'panel_session',
+      'telemetry_counter',
       'user',
       'user_variable',
     ]);

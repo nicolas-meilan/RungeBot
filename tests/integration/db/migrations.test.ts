@@ -705,6 +705,7 @@ describe('019_telemetry', () => {
 
 describe('020_user_public_id_triggers', () => {
   const upTo019 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '020'));
+  const upTo020 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '021'));
 
   it('restores the public_id triggers a database lacks, giving users without one a UUID, and leaves the schema of a new database', async () => {
     const db = await openLegacyDatabase();
@@ -713,12 +714,12 @@ describe('020_user_public_id_triggers', () => {
     await sql`DROP TRIGGER user_public_id_required_update`.execute(db.kysely);
     await sql`UPDATE user SET public_id = NULL WHERE id = 1`.execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['020_user_public_id_triggers'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo020 })).resolves.toMatchObject({ applied: ['020_user_public_id_triggers'] });
     const [user] = await rows<{ public_id: string }>(db, 'SELECT public_id FROM user WHERE id = 1');
     expect(user.public_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     await expect(sql`UPDATE user SET public_id = '' WHERE id = 1`.execute(db.kysely)).rejects.toThrow(/public_id is required/);
     const fresh = await open();
-    await migrateDatabase(fresh, { backupDir });
+    await migrateDatabase(fresh, { backupDir, migrations: upTo020 });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
   });
 
@@ -726,7 +727,30 @@ describe('020_user_public_id_triggers', () => {
     const db = await openLegacyDatabase();
     await migrateDatabase(db, { backupDir, migrations: upTo019 });
     const before = { schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') };
-    await migrateDatabase(db, { backupDir });
+    await migrateDatabase(db, { backupDir, migrations: upTo020 });
     expect({ schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') }).toEqual(before);
+  });
+});
+
+describe('021_usage_counters', () => {
+  const upTo020 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '021'));
+
+  it('adds the usage counters, which go with their account, and when the last heartbeat was sent', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo020 });
+    const [{ telemetry_id: installationId }] = await rows<{ telemetry_id: string }>(db, 'SELECT telemetry_id FROM installation');
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['021_usage_counters'] });
+    expect(await rows(db, 'SELECT id, telemetry_id, last_heartbeat_at FROM installation')).toEqual([{ id: 1, telemetry_id: installationId, last_heartbeat_at: null }]);
+    await sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 3)`.execute(db.kysely);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 1)`.execute(db.kysely)).rejects.toThrow(/UNIQUE|PRIMARY/);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'other', -1)`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (999, 'other', 1)`.execute(db.kysely)).rejects.toThrow(/FOREIGN KEY/);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
   });
 });

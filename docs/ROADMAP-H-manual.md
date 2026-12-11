@@ -44,7 +44,12 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ## Durante H3
 
-- [ ] Armar en PostHog el dashboard (o pedirle a Claude los pasos exactos): instalaciones activas y canales activos por día, por versión, modo y plataforma; retención por semana.
+- [ ] Armar en PostHog el dashboard (Dashboards → New dashboard "RungeBot uso"; cada ítem es Product analytics → New insight → Trends, y "Add to dashboard"):
+  - **Instalaciones activas por día**: evento `heartbeat`, medida "Unique users" (el usuario es la instalación), intervalo día, últimos 30 días. Duplicarlo con breakdown por `version` y otro por `mode`.
+  - **Canales activos por día**: evento `channel_heartbeat`, medida "Unique values of property" → `channel_id` (si no aparece, "Count distinct" de `channel_id` en las fórmulas), breakdown por `platform`; otro con breakdown por `version`.
+  - **Arranques por modo y distribución**: evento `app_started`, total, breakdown por `mode` y otro por `distribution`.
+  - **Uso diario**: evento `channel_heartbeat`, medidas "Property value sum" de `chat_commands`, `twitch_events`, `overlay_alerts` y `live_hours`.
+  - **Retención por semana**: Product analytics → New insight → Retention, evento inicial y de retorno `heartbeat`, período semana (cuenta instalaciones).
 
 ## Antes de H5
 
@@ -61,10 +66,6 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 ## Después de cada paso
 
 - [ ] Hacer el release que corresponda para que los cambios lleguen a la app instalada (Claude no publica releases sin tu OK).
-
-## Opcional (H6)
-
-- [ ] Solo si se decide ver crashes nativos: cuenta en **https://sentry.io** (plan Developer gratis), proyecto Electron, y el DSN como variable del repo.
 
 ## Nunca
 

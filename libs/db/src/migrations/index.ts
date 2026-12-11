@@ -19,6 +19,7 @@ import { overlayTriggerCooldownMigration } from './017_overlay_trigger_cooldown'
 import { channelStateMigration } from './018_channel_state';
 import { telemetryMigration } from './019_telemetry';
 import { userPublicIdTriggersMigration } from './020_user_public_id_triggers';
+import { usageCountersMigration } from './021_usage_counters';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -48,4 +49,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '018_channel_state': channelStateMigration,
   '019_telemetry': telemetryMigration,
   '020_user_public_id_triggers': userPublicIdTriggersMigration,
+  '021_usage_counters': usageCountersMigration,
 };
