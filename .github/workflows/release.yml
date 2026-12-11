@@ -70,7 +70,10 @@ jobs:
           fi
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
+      # The tag's code, also when the workflow is run by hand (it then runs from the branch it was started on).
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -109,18 +112,16 @@ jobs:
             node scripts/sourcemaps.mjs upload
           fi
 
-      - name: Upload the packages and their checksums
+      # Only the two EXEs: GitHub shows each file's SHA-256, and without the blockmap an update downloads the whole installer.
+      - name: Upload the packages
         working-directory: apps/desktop/release
         run: |
-          files=("RungeBot-Setup-$VERSION.exe" "RungeBot-Portable-$VERSION.exe")
           if ! grep -qx "version: $VERSION" latest.yml; then
             echo "::error::latest.yml is not for $VERSION."
             cat latest.yml
             exit 1
           fi
-          sha256sum "${files[@]}" > SHA256SUMS-windows.txt
-          cat SHA256SUMS-windows.txt
-          gh release upload "$TAG" "${files[@]}" "RungeBot-Setup-$VERSION.exe.blockmap" SHA256SUMS-windows.txt --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "RungeBot-Setup-$VERSION.exe" "RungeBot-Portable-$VERSION.exe" --clobber --repo "$GITHUB_REPOSITORY"
 
       # Last: with it, the installed apps start offering this version.
       - name: Upload the update file
