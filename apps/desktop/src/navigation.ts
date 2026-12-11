@@ -1,8 +1,8 @@
 /**
  * Where the app's windows may go. The main window shows only the panel; every Twitch login opens in a login window
  * over it (closing that window is how the user goes back), which comes back to the main window once Twitch sends the
- * browser to the app again. The guide (/docs) opens in a window of its own, like the new tab of the web version. Any
- * other web or mail link opens in the system browser or mail app; the rest is blocked.
+ * browser to the app again. The guide (/docs) opens in the main window too, even
+ * from a link that asks for a new tab. Any other web or mail link opens in the system browser or mail app; the rest is blocked.
  */
 
 /** Sites the Twitch login goes through (auth.twitch.tv: switching accounts). */
@@ -63,18 +63,7 @@ export const isDocsUrl = (url: string, appOrigin: string): boolean => {
   return parsed?.origin === appOrigin && (parsed.pathname === '/docs' || parsed.pathname.startsWith('/docs/'));
 };
 
-/** Guide window: stay (the guide), open it outside, or nothing (the panel stays in the main window). */
-export type DocsNavigationDecision = 'allow' | 'external' | 'block';
-
-/** What to do when the guide window's page tries to go to `url`. */
-export const decideDocsNavigation = (url: string, appOrigin: string): DocsNavigationDecision => {
-  if (isDocsUrl(url, appOrigin)) return 'allow';
-  const parsed = parseUrl(url);
-  if (!parsed || parsed.origin === appOrigin) return 'block';
-  return outside(parsed);
-};
-
-/** What to do with a new window (`target="_blank"`, `window.open`): the guide opens in its window, nothing else inside the app. */
+/** What to do with a new window (`target="_blank"`, `window.open`): the guide stays in the app (main window), nothing else does. */
 export const decideNewWindow = (url: string, appOrigin: string): 'docs' | 'external' | 'block' => {
   if (isDocsUrl(url, appOrigin)) return 'docs';
   return isExternalUrl(url) ? 'external' : 'block';

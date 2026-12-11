@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decideDocsNavigation, decideLoginNavigation, decideNavigation, decideNewWindow, isAppUrl, isDocsUrl, isExternalUrl,
+  decideLoginNavigation, decideNavigation, decideNewWindow, isAppUrl, isDocsUrl, isExternalUrl,
 } from '../../../apps/desktop/src/navigation';
 
 const APP = 'http://localhost:6789';
@@ -53,7 +53,7 @@ describe('decideLoginNavigation (login window)', () => {
 });
 
 describe('decideNewWindow', () => {
-  it('opens the guide in its window and nothing else inside the app', () => {
+  it('keeps the guide in the app and nothing else', () => {
     expect(decideNewWindow('http://localhost:6789/docs', APP)).toBe('docs');
     expect(decideNewWindow('http://localhost:6789/docs/commands#aliases', APP)).toBe('docs');
     expect(decideNewWindow('http://localhost:6789/docsx', APP)).toBe('external');
@@ -61,16 +61,6 @@ describe('decideNewWindow', () => {
     expect(decideNewWindow('http://localhost:6790/docs', APP)).toBe('external');
     expect(decideNewWindow('https://id.twitch.tv/', APP)).toBe('external');
     expect(decideNewWindow('file:///etc/passwd', APP)).toBe('block');
-  });
-});
-
-describe('decideDocsNavigation (guide window)', () => {
-  it('stays on the guide, sends web links out, and keeps the panel out of it', () => {
-    expect(decideDocsNavigation('http://localhost:6789/docs/recipes/x', APP)).toBe('allow');
-    expect(decideDocsNavigation('https://dev.twitch.tv/docs/api', APP)).toBe('external');
-    expect(decideDocsNavigation('http://localhost:6789/channels/1', APP)).toBe('block');
-    expect(decideDocsNavigation('http://localhost:6789/auth/twitch/panel', APP)).toBe('block');
-    expect(decideDocsNavigation('javascript:alert(1)', APP)).toBe('block');
   });
 });
 
