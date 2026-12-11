@@ -18,8 +18,8 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ### GitHub (repo `RungeBot`, Settings → Secrets and variables → Actions)
 
-- [ ] Variable `TELEMETRY_KEY` = la clave de proyecto `phc_...` (variable, no secret: es pública).
-- [ ] Variable `TELEMETRY_HOST` = `https://eu.i.posthog.com` (opcional: es el valor por defecto).
+- [x] Variable `TELEMETRY_KEY` = la clave de proyecto `phc_...` (variable, no secret: es pública). Cargada el 11/12/2026.
+- [x] Host de envío: está cargado como variable `POSTHOG_HOST` = `https://eu.i.posthog.com` (11/12/2026). Es opcional (la app usa ese valor por defecto); si el workflow de H2 la usa, la pasa a la app como `TELEMETRY_HOST`.
 - [x] Nombres confirmados en H1: `TELEMETRY`, `TELEMETRY_KEY`, `TELEMETRY_HOST`.
 
 ### Textos legales
@@ -49,9 +49,9 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ### Cloudflare (landing: visitas)
 
-- [ ] Crear la cuenta en **https://dash.cloudflare.com** (plan gratis).
-- [ ] Web Analytics → agregar el sitio `rungebot.app` con la opción de **script JS** (no hace falta mover el DNS a Cloudflare).
-- [ ] Copiar el **token** del script (el valor de `"token"` en el snippet; es público) y cargarlo como variable del repo `CLOUDFLARE_ANALYTICS_TOKEN` (nombre a confirmar en H5).
+- [x] Crear la cuenta en **https://dash.cloudflare.com** (plan gratis).
+- [x] Web Analytics → agregar el sitio `rungebot.app` con la opción de **script JS** (no hace falta mover el DNS a Cloudflare).
+- [x] Copiar el **token** del script (el valor de `"token"` en el snippet; es público) y cargarlo como variable del repo `CLOUDFLARE_ANALYTICS_TOKEN` (nombre a confirmar en H5). Cargado el 11/12/2026.
 
 ### Descargas de GitHub
 
