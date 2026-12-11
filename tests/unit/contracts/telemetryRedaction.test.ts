@@ -111,6 +111,14 @@ describe('redactTelemetryPath', () => {
     expect(redactTelemetryPath('/home/sebas/rungebot/apps/server/dist/start.js')).toBe('/home/[user]/rungebot/apps/server/dist/start.js');
     expect(redactTelemetryPath('node:internal/modules/cjs/loader')).toBe('node:internal/modules/cjs/loader');
   });
+
+  it('removes the first folder of a relative path that climbs out of the working folder, where the user may be', () => {
+    // posthog-node makes /home/sebas/app/main.js relative to a working folder under /home.
+    expect(redactTelemetryPath('../../../../sebas/app/main.js')).toBe('../../../../[dir]/app/main.js');
+    expect(redactTelemetryPath('..\\..\\sebas\\app\\main.js')).toBe('..\\..\\[dir]\\app\\main.js');
+    expect(redactTelemetryPath('../main.js')).toBe('../main.js');
+    expect(redactTelemetryPath('apps/server/dist/start.js')).toBe('apps/server/dist/start.js');
+  });
 });
 
 describe('redactExceptionProperties', () => {

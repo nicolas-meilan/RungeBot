@@ -95,10 +95,14 @@ export const redactError = (error: unknown, knownValues: readonly string[] = [])
 
 /**
  * Removes the system user from a file path wherever its home folder appears, relative paths too
- * (`../../Users/<name>/...`), then redacts it as any text.
+ * (`../../Users/<name>/...`), then redacts it as any text. A relative path that climbs out of the working folder
+ * also loses its first folder: the SDK makes `/home/<name>/app.js` relative, and from a working folder under
+ * `/home` it becomes `../../<name>/app.js`, without the home folder that would name it.
  */
 export const redactTelemetryPath = (filePath: string, knownValues: readonly string[] = []): string => redactTelemetryText(
-  filePath.replace(/(^|[\\/])(Users|home|Documents and Settings)([\\/]+)[^\\/]+/gi, '$1$2$3[user]'),
+  filePath
+    .replace(/^((?:\.\.[\\/]+)+)(?!(?:\.\.|Users|home|Documents and Settings)[\\/])[^\\/]+(?=[\\/])/i, '$1[dir]')
+    .replace(/(^|[\\/])(Users|home|Documents and Settings)([\\/]+)[^\\/]+/gi, '$1$2$3[user]'),
   knownValues,
 );
 
