@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
 import { useOpenPanelDialog } from '../about/PanelDialogs';
-import { UpdateNotice } from '../desktop/UpdateNotice';
+import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { DisconnectButton } from '../session/DisconnectButton';
@@ -73,10 +73,13 @@ const storeMenuCollapsed = (collapsed: boolean) => {
 /** The overlay editor needs the width: there the menu starts collapsed, whatever the stored choice. */
 const startsCollapsed = (pathname: string) => pathname.endsWith('/overlay');
 
-const Brand = ({ className }: { className?: string }) => (
-  <div className={cn('flex items-center gap-2', className)}>
-    <img className="-my-1 size-16 shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]" src={LOGO_URL} alt="" />
-    <span className="text-[22px] font-bold tracking-tight text-fg">RungeBot</span>
+/** The logo and the name; collapsed, only the logo. The logo carries the update badge when there is one. */
+const Brand = ({ collapsed }: { collapsed: boolean }) => (
+  <div className={cn('flex items-center gap-2 px-1', collapsed && 'lg:px-0')}>
+    <UpdateBadge compact={collapsed}>
+      <img className={cn('-my-1 size-16 shrink-0 object-contain drop-shadow-[0_6px_18px_rgba(145,70,255,0.4)]', collapsed && 'lg:my-0 lg:size-11')} src={LOGO_URL} alt="" />
+    </UpdateBadge>
+    <span className={cn('text-[22px] font-bold tracking-tight text-fg', collapsed && 'lg:hidden')}>RungeBot</span>
   </div>
 );
 
@@ -139,172 +142,173 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   }, [menuOpen]);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-bg">
-      {menuOpen && (
-        <button
-          type="button"
-          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
-          aria-label={t('shell.closeMenu')}
-          onClick={closeMenu}
-        />
-      )}
-      <nav
-        id="panel-menu"
-        aria-label={t('shell.menu')}
-        className={cn(
-          'z-40 flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
-          'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
-          menuOpen ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:-translate-x-full',
-          collapsed ? 'lg:w-16 lg:gap-4 lg:px-2' : 'lg:w-64',
-        )}
-      >
-        <div className={cn('flex items-center justify-between', whenCollapsed('lg:flex-col lg:gap-2'))}>
-          <Brand className={cn('px-1', whenCollapsed('lg:px-0 lg:[&>img]:size-11 lg:[&>span]:hidden'))} />
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('shell.closeMenu')} onClick={closeMenu}>
-            <X aria-hidden />
-          </Button>
-          <Button
-            variant="ghost" size="icon" className="max-lg:hidden" aria-controls="panel-menu" aria-expanded={!collapsed}
-            aria-label={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')} title={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')}
-            onClick={toggleCollapsed}
-          >
-            {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-          </Button>
-        </div>
-        {session.channels.length > 0 && (
-          <div className={cn('flex flex-col gap-1.5', whenCollapsed('lg:hidden'))}>
-            <label className="px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase" htmlFor="channel-picker">
-              {t('shell.channel')}
-            </label>
-            <Select
-              id="channel-picker"
-              className="bg-surface"
-              value={channel ? String(channel.id) : undefined}
-              placeholder={t('shell.pickChannel')}
-              onValueChange={(channelId) => {
-                closeMenu();
-                void navigate({ to: '/channels/$channelId', params: { channelId } });
-              }}
-              options={session.channels.map((option) => ({
-                value: String(option.id),
-                label: <>{option.name}{option.access === 'moderator' && <span className="text-fg-muted"> ({t('shell.moderator')})</span>}</>,
-              }))}
-            />
-          </div>
-        )}
-        <div className="flex flex-col gap-1">
-          {!ownChannel(session) && (
-            <Link
-              to="/setup"
-              className={itemClass}
-              activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
-              title={collapsed ? t('shell.addChannel') : undefined}
-              onClick={closeMenu}
-            >
-              <Plus aria-hidden />
-              <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.addChannel')}</span>
-            </Link>
-          )}
-          {channel && (
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
-              {sectionsFor(channel.access).map((section) => {
-                const Icon = SECTION_ICONS[section.path];
-                return (
-                  <li key={section.path}>
-                    <Link
-                      to={`/channels/$channelId${section.path}`}
-                      params={{ channelId: String(channel.id) }}
-                      className={itemClass}
-                      activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
-                      activeOptions={{ exact: section.path === '' }}
-                      title={collapsed ? t(section.labelKey) : undefined}
-                      onClick={closeMenu}
-                    >
-                      <Icon aria-hidden />
-                      <span className={cn(whenCollapsed('lg:sr-only'))}>{t(section.labelKey)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <a
-            className={cn(itemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
-            href="/docs"
-            target="_blank"
-            rel="noreferrer"
-            title={collapsed ? t('docs.open') : undefined}
-            onClick={closeMenu}
-          >
-            <BookOpen aria-hidden />
-            <span className={cn(whenCollapsed('lg:sr-only'))}>{t('docs.open')}</span>
-            <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
-          </a>
-        </div>
-        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-          <div className={cn('contents', whenCollapsed('lg:hidden'))}><UpdateNotice /></div>
-          <ConnectionStatus connection={connection} collapsed={collapsed} />
-          <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
-          <div className={cn('flex items-center gap-3 rounded-xl bg-surface p-2.5', whenCollapsed('lg:flex-col lg:gap-2 lg:p-1.5'))}>
-            <Avatar name={session.user.username} />
-            <div className={cn('flex min-w-0 flex-1 flex-col leading-tight', whenCollapsed('lg:hidden'))}>
-              <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
-              <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
-            </div>
-            <LogoutButton iconOnly />
-          </div>
-          <DisconnectButton className={cn('mt-1', whenCollapsed('lg:mx-auto'))} labelClassName={cn(whenCollapsed('lg:sr-only'))} showTitle={collapsed} />
+    <DesktopUpdateProvider>
+      <div className="flex h-dvh w-full overflow-hidden bg-bg">
+        {menuOpen && (
           <button
             type="button"
-            className={cn('flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
-            title={collapsed ? t('shell.about') : undefined}
-            onClick={() => { closeMenu(); openDialog('about'); }}
-          >
-            <Info className="size-3.5" aria-hidden />
-            <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.about')}</span>
-          </button>
-        </div>
-      </nav>
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        <Backdrop />
-        <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-nav/90 px-4 backdrop-blur lg:hidden">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('shell.openMenu')}
-            aria-controls="panel-menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            <Menu aria-hidden />
-          </Button>
-          <img className="size-11 object-contain" src={LOGO_URL} alt="" />
-          <span className="text-xl font-bold tracking-tight">RungeBot</span>
-          <Button asChild variant="ghost" size="icon" className="ml-auto text-accent">
-            <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
-          </Button>
-        </header>
-        {/*
-          The page's header stays above the part that scrolls; a page without one starts at the top. The page fades out
-          as it reaches the header: at rest the fade is as tall as the space above the content, so it covers nothing,
-          and as the page scrolls (--scroll) it grows to half as tall again, so the content fades from further away.
-        */}
-        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden [&>header]:mb-0', frameClass, wide ? 'pt-4 lg:pt-6' : 'pt-6 lg:pt-9')} />
-          <div
-            data-testid="page-scroll"
-            onScroll={wide ? undefined : (event) => event.currentTarget.style.setProperty('--scroll', `${event.currentTarget.scrollTop}px`)}
-            className={cn(
-              'min-h-0 flex-1 overscroll-contain',
-              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
-            )}
-          >
-            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
-              <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
-            </div>
+            className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+            aria-label={t('shell.closeMenu')}
+            onClick={closeMenu}
+          />
+        )}
+        <nav
+          id="panel-menu"
+          aria-label={t('shell.menu')}
+          className={cn(
+            'z-40 flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
+            'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
+            menuOpen ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:-translate-x-full',
+            collapsed ? 'lg:w-16 lg:gap-4 lg:px-2' : 'lg:w-64',
+          )}
+        >
+          <div className={cn('flex items-center justify-between', whenCollapsed('lg:flex-col lg:gap-2'))}>
+            <Brand collapsed={collapsed} />
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('shell.closeMenu')} onClick={closeMenu}>
+              <X aria-hidden />
+            </Button>
+            <Button
+              variant="ghost" size="icon" className="max-lg:hidden" aria-controls="panel-menu" aria-expanded={!collapsed}
+              aria-label={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')} title={t(collapsed ? 'shell.expandMenu' : 'shell.collapseMenu')}
+              onClick={toggleCollapsed}
+            >
+              {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+            </Button>
           </div>
-        </main>
+          {session.channels.length > 0 && (
+            <div className={cn('flex flex-col gap-1.5', whenCollapsed('lg:hidden'))}>
+              <label className="px-1 text-[11px] font-semibold tracking-wider text-fg-muted uppercase" htmlFor="channel-picker">
+                {t('shell.channel')}
+              </label>
+              <Select
+                id="channel-picker"
+                className="bg-surface"
+                value={channel ? String(channel.id) : undefined}
+                placeholder={t('shell.pickChannel')}
+                onValueChange={(channelId) => {
+                  closeMenu();
+                  void navigate({ to: '/channels/$channelId', params: { channelId } });
+                }}
+                options={session.channels.map((option) => ({
+                  value: String(option.id),
+                  label: <>{option.name}{option.access === 'moderator' && <span className="text-fg-muted"> ({t('shell.moderator')})</span>}</>,
+                }))}
+              />
+            </div>
+          )}
+          <div className="flex flex-col gap-1">
+            {!ownChannel(session) && (
+              <Link
+                to="/setup"
+                className={itemClass}
+                activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
+                title={collapsed ? t('shell.addChannel') : undefined}
+                onClick={closeMenu}
+              >
+                <Plus aria-hidden />
+                <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.addChannel')}</span>
+              </Link>
+            )}
+            {channel && (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {sectionsFor(channel.access).map((section) => {
+                  const Icon = SECTION_ICONS[section.path];
+                  return (
+                    <li key={section.path}>
+                      <Link
+                        to={`/channels/$channelId${section.path}`}
+                        params={{ channelId: String(channel.id) }}
+                        className={itemClass}
+                        activeProps={{ className: activeItemClass, 'aria-current': 'page' }}
+                        activeOptions={{ exact: section.path === '' }}
+                        title={collapsed ? t(section.labelKey) : undefined}
+                        onClick={closeMenu}
+                      >
+                        <Icon aria-hidden />
+                        <span className={cn(whenCollapsed('lg:sr-only'))}>{t(section.labelKey)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <a
+              className={cn(itemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
+              href="/docs"
+              target="_blank"
+              rel="noreferrer"
+              title={collapsed ? t('docs.open') : undefined}
+              onClick={closeMenu}
+            >
+              <BookOpen aria-hidden />
+              <span className={cn(whenCollapsed('lg:sr-only'))}>{t('docs.open')}</span>
+              <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
+            </a>
+          </div>
+          <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+            <ConnectionStatus connection={connection} collapsed={collapsed} />
+            <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
+            <div className={cn('flex items-center gap-3 rounded-xl bg-surface p-2.5', whenCollapsed('lg:flex-col lg:gap-2 lg:p-1.5'))}>
+              <Avatar name={session.user.username} />
+              <div className={cn('flex min-w-0 flex-1 flex-col leading-tight', whenCollapsed('lg:hidden'))}>
+                <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
+                <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
+              </div>
+              <LogoutButton iconOnly />
+            </div>
+            <DisconnectButton className={cn('mt-1', whenCollapsed('lg:mx-auto'))} labelClassName={cn(whenCollapsed('lg:sr-only'))} showTitle={collapsed} />
+            <button
+              type="button"
+              className={cn('flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
+              title={collapsed ? t('shell.about') : undefined}
+              onClick={() => { closeMenu(); openDialog('about'); }}
+            >
+              <Info className="size-3.5" aria-hidden />
+              <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.about')}</span>
+            </button>
+          </div>
+        </nav>
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <Backdrop />
+          <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-nav/90 px-4 backdrop-blur lg:hidden">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('shell.openMenu')}
+              aria-controls="panel-menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu aria-hidden />
+            </Button>
+            <UpdateBadge><img className="size-11 object-contain" src={LOGO_URL} alt="" /></UpdateBadge>
+            <span className="text-xl font-bold tracking-tight">RungeBot</span>
+            <Button asChild variant="ghost" size="icon" className="ml-auto text-accent">
+              <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
+            </Button>
+          </header>
+          {/*
+            The page's header stays above the part that scrolls; a page without one starts at the top. The page fades out
+            as it reaches the header: at rest the fade is as tall as the space above the content, so it covers nothing,
+            and as the page scrolls (--scroll) it grows to half as tall again, so the content fades from further away.
+          */}
+          <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden [&>header]:mb-0', frameClass, wide ? 'pt-4 lg:pt-6' : 'pt-6 lg:pt-9')} />
+            <div
+              data-testid="page-scroll"
+              onScroll={wide ? undefined : (event) => event.currentTarget.style.setProperty('--scroll', `${event.currentTarget.scrollTop}px`)}
+              className={cn(
+                'min-h-0 flex-1 overscroll-contain',
+                wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
+              )}
+            >
+              <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
+                <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
+              </div>
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </DesktopUpdateProvider>
   );
 };

@@ -202,24 +202,38 @@ describe('desktop settings', () => {
 });
 
 describe('desktop update', () => {
-  it('offers a newer release in the menu and follows its download', async () => {
+  it('marks the logo when a newer release is out, and offers it and follows its download in a modal', async () => {
     const bridge = installBridge(false, { status: 'available', version: '1.2.0', releaseUrl: RELEASE_URL, canInstall: true });
     mockSession();
     mockSettings();
     renderApp(SETTINGS_PATH);
-    expect(await screen.findByText('RungeBot 1.2.0 is available')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /What's new/ }).getAttribute('href')).toBe(RELEASE_URL);
-    await userEvent.click(screen.getByRole('button', { name: 'Update and restart' }));
+    const [badge] = await screen.findAllByRole('button', { name: 'RungeBot 1.2.0 is available' });
+    expect(within(badge).getByText('New')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(badge);
+    const offer = within(await screen.findByRole('dialog', { name: 'There is a new version' }));
+    expect(offer.getByText('RungeBot 1.2.0 is out. You have 9.9.9.')).toBeTruthy();
+    expect(offer.getByRole('link', { name: /See what's new/ }).getAttribute('href')).toBe(RELEASE_URL);
+    await userEvent.click(offer.getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(badge);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Update and restart' }));
     expect(bridge.installUpdate).toHaveBeenCalled();
 
     act(() => bridge.emitUpdate({ status: 'downloading', version: '1.2.0', releaseUrl: RELEASE_URL, percent: 40 }));
-    expect(await screen.findByText('Downloading 1.2.0… 40%')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const download = within(await screen.findByRole('dialog', { name: 'Downloading RungeBot 1.2.0' }));
+    expect(download.getByRole('status').textContent).toBe('40%');
+    expect((download.getByRole('progressbar', { name: 'Download progress' }) as HTMLProgressElement).value).toBe(40);
+    await userEvent.click(download.getByRole('button', { name: 'Cancel' }));
     expect(bridge.cancelUpdate).toHaveBeenCalled();
 
     act(() => bridge.emitUpdate({ status: 'failed', version: '1.2.0', releaseUrl: RELEASE_URL, message: 'connection reset' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('The update to 1.2.0 failed: connection reset');
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    const failed = within(await screen.findByRole('dialog', { name: 'The update to 1.2.0 failed' }));
+    expect(failed.getByText('connection reset')).toBeTruthy();
+    await userEvent.click(failed.getByRole('button', { name: 'Retry' }));
+    expect(bridge.installUpdate).toHaveBeenCalledTimes(2);
   });
 
   it('offers only the download when the app cannot install it, and nothing without a newer release', async () => {
@@ -227,13 +241,15 @@ describe('desktop update', () => {
     mockSession();
     mockSettings();
     const { unmount } = renderApp(SETTINGS_PATH);
+    const [badge] = await screen.findAllByRole('button', { name: 'RungeBot 1.2.0 is available' });
+    await userEvent.click(badge);
     expect(await screen.findByRole('button', { name: 'Download' })).toBeTruthy();
     unmount();
 
     installBridge();
     renderApp(SETTINGS_PATH);
     expect(await screen.findByRole('switch', { name: 'Start with the system' })).toBeTruthy();
-    expect(screen.queryByText(/is available/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /is available/ })).toBeNull();
   });
 
   it('does not show in a browser', async () => {
