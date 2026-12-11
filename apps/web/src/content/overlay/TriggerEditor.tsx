@@ -56,13 +56,13 @@ const EmptySelection = () => {
               </li>
             ))}
           </ol>
-          <div className="mt-1 rounded-lg border border-line bg-bg/40 px-3 py-2.5">
+          <div className="mt-1 w-fit max-w-md rounded-lg border border-line bg-bg/40 px-3 py-2.5">
             <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('overlay.emptyGuide.exampleTitle')}</span>
             <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
           </div>
         </section>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-b-2xl border-t border-line px-5 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-line px-5 py-3 sm:px-6">
         <GuideLinks page="overlay" section="elements" />
       </div>
     </div>

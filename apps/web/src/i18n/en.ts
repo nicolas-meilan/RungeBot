@@ -613,7 +613,7 @@ export const en = {
     emptyGuide: {
       typesTitle: 'What it can show',
       stepsTitle: 'How it works',
-      exampleTitle: 'A text with variables',
+      exampleTitle: 'Example: a text with variables',
       types: {
         media: 'An image, audio, or video from your library.',
         text: 'A text with the trigger\'s variables; it can be read aloud.',

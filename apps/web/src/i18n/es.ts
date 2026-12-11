@@ -615,7 +615,7 @@ export const es: Translation = {
     emptyGuide: {
       typesTitle: 'Qué puede mostrar',
       stepsTitle: 'Cómo funciona',
-      exampleTitle: 'Un texto con variables',
+      exampleTitle: 'Ejemplo: un texto con variables',
       types: {
         media: 'Una imagen, audio o video de tu biblioteca.',
         text: 'Un texto con las variables del disparador; se puede leer en voz alta.',
