@@ -166,7 +166,7 @@ describe('BotSupervisor', () => {
     const onChannelFailed = vi.fn();
     await (await BotSupervisor.load(repos, { onChannelFailed })).start();
     expect(onChannelFailed).toHaveBeenCalledOnce();
-    expect(onChannelFailed).toHaveBeenCalledWith(expect.objectContaining({ name: 'uno' }));
+    expect(onChannelFailed).toHaveBeenCalledWith(expect.objectContaining({ name: 'uno' }), expect.any(Error));
   });
 
   it('stops every runtime and disconnects every bot', async () => {

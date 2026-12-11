@@ -14,5 +14,9 @@ export const createTelemetryRepository = (db: Database): TelemetryRepository => 
     await kysely.selectFrom('user').select('id').where('terms_accepted_version', 'is not', null).limit(1).executeTakeFirst()
   );
 
-  return { getInstallationId, hasAcceptedTerms };
+  const getAccountNames = async (): Promise<string[]> => (
+    await kysely.selectFrom('user').select(['twitch_username', 'username']).execute()
+  ).flatMap(({ twitch_username: login, username }) => [login, username]);
+
+  return { getInstallationId, hasAcceptedTerms, getAccountNames };
 };

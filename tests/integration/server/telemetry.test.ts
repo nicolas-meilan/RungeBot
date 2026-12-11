@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Telemetry } from '@runge-bot/core/domain/telemetry';
 import { bootApp, execute, getBootedRepos, OWNER_USER_ID, query } from '../../helpers/app';
-import { createServerTelemetry, type TelemetryAdapterSettings } from '../../../apps/server/src/services/telemetry';
+import {
+  createServerTelemetry,
+  type TelemetryAdapter,
+  type TelemetryAdapterSettings,
+} from '../../../apps/server/src/services/telemetry';
 
 const CONFIG = { enabled: true, key: 'phc_test', host: 'https://eu.i.posthog.com' };
 
 const fakeAdapter = () => {
-  const adapter: Telemetry = { track: vi.fn(), captureError: vi.fn() };
+  const adapter: TelemetryAdapter = { track: vi.fn(), captureError: vi.fn(), shutdown: vi.fn(async () => undefined) };
   const create = vi.fn((settings: TelemetryAdapterSettings) => {
     expect(settings).toMatchObject({ key: CONFIG.key, host: CONFIG.host });
     return adapter;
@@ -49,7 +52,9 @@ describe('createServerTelemetry', () => {
     telemetry.captureError(error, { source: 'server' });
 
     const installationId = await getBootedRepos().telemetry.getInstallationId();
-    expect(create).toHaveBeenCalledExactlyOnceWith({ key: CONFIG.key, host: CONFIG.host, installationId });
+    expect(create).toHaveBeenCalledExactlyOnceWith({ key: CONFIG.key, host: CONFIG.host, installationId, knownValues: expect.any(Function) });
+    expect(telemetry.installationId()).toBe(installationId);
+    expect(create.mock.calls[0][0].knownValues()).toEqual(expect.arrayContaining(['streamer', 'botty']));
     expect(adapter.track).toHaveBeenCalledExactlyOnceWith('app_started', { mode: 'web' });
     expect(adapter.captureError).toHaveBeenCalledExactlyOnceWith(error, { source: 'server' });
   });
@@ -70,9 +75,30 @@ describe('createServerTelemetry', () => {
     expect(adapter.track).toHaveBeenCalledTimes(1);
 
     const failing = createServerTelemetry(CONFIG, {
-      telemetry: { hasAcceptedTerms: () => Promise.reject(new Error('db')), getInstallationId: () => Promise.resolve('x') },
+      telemetry: {
+        hasAcceptedTerms: () => Promise.reject(new Error('db')),
+        getInstallationId: () => Promise.resolve('x'),
+        getAccountNames: () => Promise.resolve([]),
+      },
     }, create);
     await expect(failing.refreshConsent()).resolves.toBe(false);
+  });
+
+  it('reads the installation ID while not allowed, and after shutdown flushes once and sends nothing more', async () => {
+    const { adapter, create } = fakeAdapter();
+    const telemetry = createServerTelemetry(CONFIG, getBootedRepos(), create);
+    await telemetry.refreshConsent();
+    expect(telemetry.installationId()).toBe(await getBootedRepos().telemetry.getInstallationId());
+    expect(telemetry.isActive()).toBe(false);
+
+    await acceptTerms();
+    await telemetry.refreshConsent();
+    await telemetry.shutdown(500);
+    expect(adapter.shutdown).toHaveBeenCalledExactlyOnceWith(500);
+    telemetry.track('after_shutdown');
+    await expect(telemetry.refreshConsent()).resolves.toBe(false);
+    expect(adapter.track).not.toHaveBeenCalled();
+    expect(telemetry.isActive()).toBe(false);
   });
 
   it('gives every new account its own telemetry ID', async () => {

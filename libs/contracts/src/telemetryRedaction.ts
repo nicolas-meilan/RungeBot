@@ -92,3 +92,45 @@ export const redactError = (error: unknown, knownValues: readonly string[] = [])
     : undefined;
   return stack ? { type, message, stack } : { type, message };
 };
+
+/**
+ * Removes the system user from a file path wherever its home folder appears, relative paths too
+ * (`../../Users/<name>/...`), then redacts it as any text.
+ */
+export const redactTelemetryPath = (filePath: string, knownValues: readonly string[] = []): string => redactTelemetryText(
+  filePath.replace(/(^|[\\/])(Users|home|Documents and Settings)([\\/]+)[^\\/]+/gi, '$1$2$3[user]'),
+  knownValues,
+);
+
+/** Stack frame fields that hold a file path. */
+const PATH_KEYS = new Set(['filename', 'abs_path', 'module']);
+/** Fields kept as they are: IDs that map a frame to its uploaded source map, and fixed labels. */
+const KEPT_KEYS = new Set(['chunk_id', 'platform', 'lang']);
+
+const redactDeep = (value: unknown, knownValues: readonly string[], key?: string): unknown => {
+  if (typeof value === 'string') {
+    if (key && KEPT_KEYS.has(key)) return value;
+    const redacted = key && PATH_KEYS.has(key) ? redactTelemetryPath(value, knownValues) : redactTelemetryText(value, knownValues);
+    return redacted.slice(0, MAX_MESSAGE_LENGTH);
+  }
+  if (Array.isArray(value)) return value.map((entry) => redactDeep(entry, knownValues));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, redactDeep(entry, knownValues, name)]));
+  }
+  return value;
+};
+
+/** Exception properties kept as they are: the level (`error`, `fatal`) and a fingerprint chosen by the SDK. */
+const KEPT_EXCEPTION_PROPERTIES = new Set(['$exception_level', '$exception_fingerprint']);
+
+/**
+ * Redacts the exception properties of an event as the PostHog SDKs build them (`$exception_list`: messages, frames
+ * with file paths, function names, and source lines), keeping the chunk IDs that map frames to source maps. Other
+ * properties stay as they are: they are chosen one by one, never free text.
+ */
+export const redactExceptionProperties = <T extends Record<string, unknown>>(properties: T, knownValues: readonly string[] = []): T => (
+  Object.fromEntries(Object.entries(properties).map(([name, value]) => [
+    name,
+    name.startsWith('$exception') && !KEPT_EXCEPTION_PROPERTIES.has(name) ? redactDeep(value, knownValues) : value,
+  ])) as T
+);

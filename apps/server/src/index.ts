@@ -5,6 +5,7 @@ import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-ex
 import type { INestApplicationContext } from '@nestjs/common';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 import type { Repositories } from '@runge-bot/core/domain/ports';
+import { noopTelemetry, type Telemetry } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
 import { AppModule } from './modules/appModule';
 import { BotService } from './modules/bot/botService';
@@ -41,16 +42,18 @@ const listen = async (app: NestExpressApplication, port: number): Promise<string
 export interface StartApplicationOptions {
   /** Receives what the user should act on (an account that has to log in again, a channel that could not start). */
   onNotice?: ServerNotices;
+  /** Where errors and usage go (nothing by default). */
+  telemetry?: Telemetry;
 }
 
 export const startApplication = async (
   repos: Repositories,
-  { onNotice }: StartApplicationOptions = {},
+  { onNotice, telemetry = noopTelemetry }: StartApplicationOptions = {},
 ): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
 
-  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice));
+  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry);
   const options = { logger: new NestLogger(), abortOnError: false };
   let app: INestApplicationContext;
   let url: string | undefined;

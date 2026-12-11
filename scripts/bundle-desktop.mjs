@@ -1,7 +1,8 @@
 // Bundles the desktop app's main process and preload script (apps/desktop/src) into apps/desktop/build, next to the
 // server bundle of `yarn bundle:server`, and copies its static pages. The public Twitch app's client ID is written
 // into the main process: PUBLIC_CLIENT_ID from the environment (the release build), or from the .env in the repository
-// root (a development run). It is not a secret. electron-updater (and builder-util-runtime) go inside main.js, so they
+// root (a development run). It is not a secret. So is the telemetry project's write-only key (TELEMETRY_KEY): without
+// it, the app sends nothing. electron-updater (and builder-util-runtime) go inside main.js, so they
 // are devDependencies of apps/desktop and electron-builder does not copy them again. It also writes the installer's
 // license page (build/license.txt) from the landing's terms and privacy policy. Run it with `yarn build:desktop`.
 import { cp, readFile, rm, stat } from 'node:fs/promises';
@@ -19,19 +20,20 @@ const outDir = path.join(desktopDir, 'build');
 const NODE_TARGET = 'node24';
 const CHROME_TARGET = 'chrome156';
 
-/** PUBLIC_CLIENT_ID of the environment, or of the repository's .env (only that line is read). */
-const readPublicClientId = async () => {
-  const fromEnv = process.env.PUBLIC_CLIENT_ID?.trim();
+/** A build variable of the environment, or of the repository's .env (only that line is read). */
+const readBuildVariable = async (name) => {
+  const fromEnv = process.env[name]?.trim();
   if (fromEnv) return fromEnv;
   const envFile = await readFile(path.join(root, '.env'), 'utf8').catch(() => '');
-  const line = envFile.split(/\r?\n/).find((entry) => /^\s*PUBLIC_CLIENT_ID\s*=/.test(entry));
+  const line = envFile.split(/\r?\n/).find((entry) => new RegExp(`^\\s*${name}\\s*=`).test(entry));
   return line?.slice(line.indexOf('=') + 1).trim().replace(/^(['"])(.*)\1$/, '$2') ?? '';
 };
 
 const serverBuilt = await stat(path.join(outDir, 'server.js')).then(() => true, () => false);
 if (!serverBuilt) throw new Error('apps/desktop/build/server.js is missing: run yarn bundle:server first.');
 
-const publicClientId = await readPublicClientId();
+const publicClientId = await readBuildVariable('PUBLIC_CLIENT_ID');
+const telemetryKey = await readBuildVariable('TELEMETRY_KEY');
 if (!publicClientId) {
   console.warn('PUBLIC_CLIENT_ID is not set (environment or .env): the app will not be able to start the server.');
 }
@@ -46,7 +48,7 @@ await Promise.all([
     target: NODE_TARGET,
     sourcemap: true,
     external: ['electron'],
-    define: { __PUBLIC_CLIENT_ID__: JSON.stringify(publicClientId) },
+    define: { __PUBLIC_CLIENT_ID__: JSON.stringify(publicClientId), __TELEMETRY_KEY__: JSON.stringify(telemetryKey) },
     logLevel: 'warning',
   }),
   build({
@@ -72,4 +74,5 @@ if (icons.status !== 0) process.exit(icons.status ?? 1);
 await cp(path.join(desktopDir, 'build', 'icons', '256x256.png'), path.join(outDir, 'static', 'icon.png'));
 await writeInstallerLicense(path.join(outDir, 'license.txt'));
 
-console.log(`Bundled the desktop app into ${path.relative(root, outDir)}${publicClientId ? '' : ' (without PUBLIC_CLIENT_ID)'}.`);
+const missing = [publicClientId ? '' : 'PUBLIC_CLIENT_ID', telemetryKey ? '' : 'TELEMETRY_KEY'].filter(Boolean);
+console.log(`Bundled the desktop app into ${path.relative(root, outDir)}${missing.length ? ` (without ${missing.join(' and ')})` : ''}.`);

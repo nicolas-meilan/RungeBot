@@ -236,6 +236,8 @@ export interface TelemetryRepository {
   getInstallationId: () => Promise<string>;
   /** Whether any account accepted the terms, of any version: until one does, nothing is sent. */
   hasAcceptedTerms: () => Promise<boolean>;
+  /** Every account's Twitch login and panel username: telemetry redacts them wherever they appear. */
+  getAccountNames: () => Promise<string[]>;
 }
 
 export interface Repositories {

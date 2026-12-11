@@ -15,3 +15,6 @@ export const OVERLAY_ASSETS = Symbol('OVERLAY_ASSETS');
 
 /** Injection token of the `ServerNotices`: what the user should act on, for the process that started the server. */
 export const SERVER_NOTICES = Symbol('SERVER_NOTICES');
+
+/** Injection token of the process' `Telemetry`: anonymous errors and usage, a no-op until it may send. */
+export const TELEMETRY = Symbol('TELEMETRY');

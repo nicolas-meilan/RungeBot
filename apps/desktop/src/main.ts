@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   app,
@@ -20,6 +21,7 @@ import {
 } from 'electron';
 import { DESKTOP_IPC, type UpdateState } from '@runge-bot/contracts/desktop';
 import type { OverlayUrl, ServerNotice } from '@runge-bot/contracts/serverProcess';
+import { DEFAULT_TELEMETRY_HOST } from '@runge-bot/contracts/telemetry';
 import {
   createLinuxAutoStart,
   createLoginItemAutoStart,
@@ -29,6 +31,7 @@ import {
   type LaunchCommand,
 } from './autoStart';
 import { DAILY_BACKUP_CHECK_MS, isDailyBackupDue } from './dailyBackup';
+import { createDesktopTelemetry } from './desktopTelemetry';
 import { createElectronUpdater } from './electronUpdater';
 import {
   EncryptionKeyError,
@@ -58,6 +61,8 @@ import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState
 
 /** The public Twitch app's client ID, written into the bundle by scripts/bundle-desktop.mjs. */
 declare const __PUBLIC_CLIENT_ID__: string;
+/** The telemetry project's write-only key, written into the bundle the same way (empty: nothing is sent). */
+declare const __TELEMETRY_KEY__: string;
 
 /**
  * Fixed: the Twitch login redirect (http://localhost:6789/auth/twitch/callback) and the overlay URLs in OBS depend
@@ -70,6 +75,8 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 /** How often the tray's overlay URLs are read again (a channel may be added from the panel). */
 const OVERLAY_URLS_REFRESH_MS = 30_000;
 const BACKGROUND_COLOR = '#0b0b12';
+/** How long quitting waits for the last errors and events to be sent. */
+const TELEMETRY_FLUSH_TIMEOUT_MS = 2_000;
 /** The installer's app ID (E5): Windows groups the notifications under it. */
 const APP_ID = 'com.rungebot.app';
 
@@ -112,6 +119,29 @@ let restarting = false;
 let updates: UpdateController | undefined;
 
 const trayState: TrayState = { status: 'starting', notices: [], overlayUrls: [], autoStart: false, update: { status: 'none' } };
+
+/** Logins of the channels the server runs: redacted wherever they appear in an error. */
+let runningChannels: string[] = [];
+
+/** The main process' own errors, under the installation the server reported (see desktopTelemetry.ts). */
+const telemetry = createDesktopTelemetry({
+  key: __TELEMETRY_KEY__,
+  host: DEFAULT_TELEMETRY_HOST,
+  dir: userData,
+  baseProperties: {
+    version: app.getVersion(),
+    mode: 'desktop',
+    process: 'main',
+    distribution: process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : app.isPackaged ? 'setup' : 'development',
+    os: process.platform,
+    os_version: os.release(),
+    arch: process.arch,
+    electron: process.versions.electron,
+  },
+  knownValues: () => [...runningChannels, ...trayState.overlayUrls.map(({ channel }) => channel)],
+});
+// Only watches: Electron still shows its dialog for an uncaught exception of the main process.
+process.on('uncaughtExceptionMonitor', (error, origin) => telemetry.captureError(error, { source: origin }));
 
 const logError = (what: string) => (error: unknown) => console.error(`${what}:`, error);
 
@@ -282,12 +312,15 @@ const launch = async (host: ServerHost, isRestart: boolean) => {
   setStatus('starting');
   if (mainWindow) await showLoading(mainWindow, isRestart);
   try {
-    await host.start();
+    const ready = await host.start();
+    runningChannels = ready.channels;
+    telemetry.update(ready.telemetry);
   } catch (error) {
     if (error instanceof ServerStartCancelled || quitting) return;
     setStatus('stopped');
     const texts = messages();
     const failure = error instanceof ServerStartFailed ? error : new ServerStartFailed('unknown', String(error));
+    telemetry.captureError(failure, { source: 'server_start', reason: failure.reason });
     await showStartFailure(texts.startFailedTitle, texts.startFailed[failure.reason](PORT), failure.message);
     app.quit();
     return;
@@ -440,6 +473,7 @@ const stopForUpdate = async () => {
   quitting = true;
   setStatus('stopped');
   await server?.stop(SHUTDOWN_TIMEOUT_MS);
+  await telemetry.shutdown(TELEMETRY_FLUSH_TIMEOUT_MS);
   readyToQuit = true;
   tray?.destroy();
   tray = undefined;
@@ -651,6 +685,7 @@ const start = async () => {
     assetsDir: path.join(__dirname, 'assets'),
     logFile: path.join(logsDir, 'server.log'),
     publicClientId: __PUBLIC_CLIENT_ID__,
+    telemetryKey: __TELEMETRY_KEY__,
     encryptionKey,
     port: PORT,
     appVersion: app.getVersion(),
@@ -661,6 +696,10 @@ const start = async () => {
   host.onCrash((code) => {
     if (quitting) return;
     console.error(`The server stopped unexpectedly (exit code ${code}).`);
+    telemetry.captureError(
+      Object.assign(new Error(`The server stopped unexpectedly (exit code ${code}).`), { name: 'ServerCrashed' }),
+      { source: 'server_crash', exit_code: code },
+    );
     if (restarts.tryRestart()) {
       const { title, body } = messages().serverRestarted;
       notify(title, body);
@@ -692,7 +731,10 @@ const start = async () => {
       canInstall: canInstallUpdates,
       beforeInstall: stopForUpdate,
       onChange: onUpdateChange,
-      log: (message, error) => logError(message)(error),
+      log: (message, error) => {
+        logError(message)(error);
+        telemetry.captureError(error, { source: 'update', step: message });
+      },
     });
     // In parallel with the server's start: the bot runs while the user decides.
     void offerUpdate(showWindow).catch(logError('Could not offer the update'));
@@ -716,6 +758,7 @@ if (!app.requestSingleInstanceLock()) {
     const stopping = server ? server.stop(SHUTDOWN_TIMEOUT_MS) : Promise.resolve();
     void stopping
       .catch(logError('Could not stop the server'))
+      .then(() => telemetry.shutdown(TELEMETRY_FLUSH_TIMEOUT_MS))
       .finally(() => {
         readyToQuit = true;
         tray?.destroy();
@@ -730,6 +773,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(start).catch((error: unknown) => {
     console.error('RungeBot could not start:', error);
-    app.exit(1);
+    telemetry.captureError(error, { source: 'desktop_start' });
+    void telemetry.shutdown(TELEMETRY_FLUSH_TIMEOUT_MS).finally(() => app.exit(1));
   });
 }

@@ -6,6 +6,7 @@ import {
   type ServerNotice,
   type ServerProcessMessage,
   type ServerStartFailure,
+  type TelemetryStatus,
 } from '@runge-bot/contracts/serverProcess';
 
 /** How long a request may take: a backup copies the whole database. */
@@ -41,6 +42,8 @@ export class ServerStartCancelled extends Error {
 export interface ServerReady {
   url?: string;
   channels: string[];
+  /** Whether the server sends anonymous statistics, and the installation's ID (absent without telemetry). */
+  telemetry?: TelemetryStatus;
 }
 
 export interface ServerHost {
@@ -130,7 +133,7 @@ export const createServerHost = (fork: ForkServer): ServerHost => {
       if (message.type === 'ready') {
         outcome = 'ready';
         run.ready = true;
-        resolve({ url: message.url, channels: message.channels });
+        resolve({ url: message.url, channels: message.channels, telemetry: message.telemetry });
       } else if (message.type === 'failed') {
         outcome = 'failed';
         reject(new ServerStartFailed(message.reason, message.message));

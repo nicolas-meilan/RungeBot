@@ -22,6 +22,13 @@ export const serverNoticeSchema = z.discriminatedUnion('kind', [
 ]);
 export type ServerNotice = z.infer<typeof serverNoticeSchema>;
 
+/**
+ * Whether the server sends anonymous statistics (some account accepted the terms), and the installation's random ID
+ * when telemetry is configured. The desktop app keeps it to send its own errors under the same installation.
+ */
+export const telemetryStatusSchema = z.object({ installationId: z.string().optional(), active: z.boolean() });
+export type TelemetryStatus = z.infer<typeof telemetryStatusSchema>;
+
 /** A channel's overlay page, to add as a browser source in OBS. */
 export const overlayUrlSchema = z.object({ channel: z.string(), url: z.string() });
 export type OverlayUrl = z.infer<typeof overlayUrlSchema>;
@@ -35,7 +42,7 @@ export type BackupLabel = z.infer<typeof backupLabelSchema>;
  * shutdown, a notice, or the answer to a request (same `id`).
  */
 export const serverProcessMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready'), url: z.string().optional(), channels: z.array(z.string()) }),
+  z.object({ type: z.literal('ready'), url: z.string().optional(), channels: z.array(z.string()), telemetry: telemetryStatusSchema.optional() }),
   z.object({ type: z.literal('failed'), reason: serverStartFailureSchema, message: z.string() }),
   z.object({ type: z.literal('stopped') }),
   z.object({ type: z.literal('notice'), notice: serverNoticeSchema }),

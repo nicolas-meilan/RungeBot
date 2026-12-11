@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactError, redactTelemetryText } from '@runge-bot/core/utils/telemetryRedaction';
+import { redactError, redactExceptionProperties, redactTelemetryPath, redactTelemetryText } from '@runge-bot/contracts/telemetryRedaction';
 
 const TWITCH_TOKEN = 'abcd1234efgh5678ijkl9012mnop34';
 
@@ -101,5 +101,61 @@ describe('redactError', () => {
   it('keeps only the type of thrown values that are not errors or strings', () => {
     expect(redactError({ token: TWITCH_TOKEN })).toEqual({ type: 'object', message: '' });
     expect(redactError(`failed for #streamer`)).toEqual({ type: 'string', message: 'failed for #[channel]' });
+  });
+});
+
+describe('redactTelemetryPath', () => {
+  it('removes the system user from absolute and relative paths', () => {
+    expect(redactTelemetryPath('C:\\Users\\sebas\\AppData\\Local\\RungeBot\\server.js')).toBe('C:\\Users\\[user]\\AppData\\Local\\RungeBot\\server.js');
+    expect(redactTelemetryPath('../../Users/sebas/AppData/main.js')).toBe('../../Users/[user]/AppData/main.js');
+    expect(redactTelemetryPath('/home/sebas/rungebot/apps/server/dist/start.js')).toBe('/home/[user]/rungebot/apps/server/dist/start.js');
+    expect(redactTelemetryPath('node:internal/modules/cjs/loader')).toBe('node:internal/modules/cjs/loader');
+  });
+});
+
+describe('redactExceptionProperties', () => {
+  it('redacts messages, frames, and source lines, and keeps chunk IDs, labels, and the other properties', () => {
+    const chunkId = '0197e6db-9a73-7b91-9e80-4e1b7158db5c';
+    const properties = {
+      $exception_level: 'error',
+      $exception_list: [{
+        type: 'Error',
+        value: 'token=abc123 for @streamer',
+        mechanism: { type: 'generic', handled: true },
+        stacktrace: {
+          type: 'raw',
+          frames: [{
+            filename: '../../Users/sebas/AppData/server.js',
+            abs_path: 'C:\\Users\\sebas\\AppData\\server.js',
+            function: 'login',
+            lineno: 10,
+            in_app: true,
+            platform: 'node:javascript',
+            chunk_id: chunkId,
+            context_line: 'const header = "Bearer abcdef";',
+            pre_context: ['// streamer'],
+          }],
+        },
+      }],
+      distinct: 'install-1',
+      $lib: 'posthog-node',
+    };
+    const redacted = redactExceptionProperties(properties, ['streamer']);
+    const [exception] = redacted.$exception_list;
+    const [frame] = exception.stacktrace.frames;
+    expect(exception.value).toBe('token=[redacted] for @[redacted]');
+    expect(frame).toEqual({
+      filename: '../../Users/[user]/AppData/server.js',
+      abs_path: 'C:\\Users\\[user]\\AppData\\server.js',
+      function: 'login',
+      lineno: 10,
+      in_app: true,
+      platform: 'node:javascript',
+      chunk_id: chunkId,
+      context_line: 'const header = "Bearer [redacted]";',
+      pre_context: ['// [redacted]'],
+    });
+    expect(redacted).toMatchObject({ $exception_level: 'error', distinct: 'install-1', $lib: 'posthog-node' });
+    expect(properties.$exception_list[0].value).toBe('token=abc123 for @streamer');
   });
 });

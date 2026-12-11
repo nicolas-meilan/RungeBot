@@ -38,7 +38,8 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ## Durante H2
 
-- [ ] Correr un release (o el workflow que indique H2) y confirmar que los source maps se subieron.
+- [ ] En PostHog → Error tracking, buscar el error de prueba de H2 (`source = h2_test`, instalación `dev-test-h2`, mensaje "H2 test: login of ... failed"), y en Activity el evento `h2_test_event`. Confirmar que traen `version`, `mode` y el stack, y que el login (`streamer`), el token del `Bearer` y tu usuario de Windows llegaron como `[redacted]`/`[user]`.
+- [ ] Correr un release y confirmar que el paso "Upload the source maps to PostHog" de `release.yml` pasó (si la clave no tiene el permiso `error_tracking:write`, falla con aviso sin frenar los paquetes) y que los símbolos aparecen en PostHog (Error tracking → Symbol sets).
 - [ ] **Revisar a mano los primeros errores y eventos** en PostHog: que no haya tokens, logins de Twitch, rutas con tu usuario de Windows ni URLs del overlay. Si aparece algo, avisar antes de seguir.
 
 ## Durante H3
