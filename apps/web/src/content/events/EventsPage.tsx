@@ -7,13 +7,17 @@ import { Badge } from '../../ui/Badge';
 import { buttonVariants } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { EmptyState, PageHeader, Stack } from '../../ui/layout';
+import { cn } from '../../ui/cn';
+import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
+
+/** A part of the page's card: the Twitch events, or the channel point rewards. */
+const SECTION_CLASS = 'flex flex-col gap-4';
 
 const EventActions = ({ channelId, sourceType, eventKey, event }: {
   channelId: string; sourceType: EventSource; eventKey: string; event?: Event;
@@ -97,20 +101,18 @@ export const EventsPage = () => {
           </>
         )}
       />
-      {events.isPending && <TableSkeleton />}
-      <ErrorMessage error={events.error} />
-      {events.data && (
-        <Stack>
-          <Card>
-            <SearchBar
-              id="event-search"
-              label={t('events.search')}
-              placeholder={t('events.searchPlaceholder')}
-              value={search}
-              onChange={setSearch}
-            />
-          </Card>
-          <Card aria-labelledby="twitch-events-title">
+      <Card aria-label={t('events.title')}>
+        <SearchBar
+          id="event-search"
+          label={t('events.search')}
+          placeholder={t('events.searchPlaceholder')}
+          value={search}
+          onChange={setSearch}
+        />
+        {events.isPending && <TableSkeleton />}
+        <ErrorMessage error={events.error} />
+        {events.data && <>
+          <section aria-labelledby="twitch-events-title" className={SECTION_CLASS}>
             <CardHeader id="twitch-events-title" title={t('events.twitchTitle')} icon={<Zap aria-hidden />} />
             {orderedEventKeys.length === 0 ? (
               <p className="m-0 text-sm text-fg-muted">{t('events.noMatch')}</p>
@@ -132,8 +134,8 @@ export const EventsPage = () => {
                 </table>
               </div>
             )}
-          </Card>
-          <Card aria-labelledby="rewards-title">
+          </section>
+          <section aria-labelledby="rewards-title" className={cn(SECTION_CLASS, 'border-t border-line pt-5')}>
             <CardHeader id="rewards-title" title={t('events.rewardsTitle')} icon={<Gift aria-hidden />} />
             {rewards.length === 0 ? (
               <EmptyState icon={<Gift />} title={t('events.rewardsEmptyTitle')}>{t('events.rewardsEmpty')}</EmptyState>
@@ -157,9 +159,9 @@ export const EventsPage = () => {
                 </table>
               </div>
             )}
-          </Card>
-        </Stack>
-      )}
+          </section>
+        </>}
+      </Card>
     </>
   );
 };

@@ -284,11 +284,20 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
           </Button>
         </header>
-        {/* The page's header stays above the part that scrolls; a page without one starts at the top. */}
-        <main className="group/main relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden', frameClass, wide ? 'pt-4 lg:pt-6 [&>header]:mb-3' : 'pt-6 lg:pt-9')} />
-          <div data-testid="page-scroll" className={cn('min-h-0 flex-1 overscroll-contain', wide ? 'overflow-hidden' : 'overflow-y-auto')}>
-            <div className={cn('mx-auto w-full group-has-[[data-testid=page-header]]/main:pt-0', frameClass, wide ? 'flex h-full min-h-0 flex-col py-4 lg:py-6' : 'py-6 lg:py-9')}>
+        {/*
+          The page's header stays above the part that scrolls; a page without one starts at the top. The page fades out
+          as it reaches the header: the fade is as tall as the space above the content, so at rest it covers nothing.
+        */}
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden [&>header]:mb-0', frameClass, wide ? 'pt-4 lg:pt-6' : 'pt-6 lg:pt-9')} />
+          <div
+            data-testid="page-scroll"
+            className={cn(
+              'min-h-0 flex-1 overscroll-contain',
+              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_--spacing(6))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_--spacing(9))]',
+            )}
+          >
+            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
               <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
             </div>
           </div>
