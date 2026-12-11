@@ -104,22 +104,44 @@ const isWholeBetween = (value: number, min: number, max: number) => Number.isInt
 
 export const isCooldownValid = (seconds: number): boolean => isWholeBetween(seconds, 0, MAX_COOLDOWN_SECONDS);
 
-/** The browser's check before saving; the server validates the same rules again. */
-export const isElementReady = (element: ElementDraft): boolean => {
-  if (!isWholeBetween(element.durationSeconds, 1, MAX_SECONDS) || !isWholeBetween(element.delaySeconds, 0, MAX_SECONDS)) return false;
+/** Why an element cannot be saved yet (a key of overlay.problems), or undefined when it can: the browser's check before saving; the server validates the same rules again. */
+export type ElementProblem = 'duration' | 'delay' | 'file' | 'code' | 'url' | 'emptyText' | 'longText' | 'variable';
+export const elementProblem = (element: ElementDraft): ElementProblem | undefined => {
+  if (!isWholeBetween(element.durationSeconds, 1, MAX_SECONDS)) return 'duration';
+  if (!isWholeBetween(element.delaySeconds, 0, MAX_SECONDS)) return 'delay';
   const { config } = element;
   switch (element.type) {
-  case 'media': return element.assetId !== undefined;
-  case 'html': return ['html', 'css', 'js'].every((key) => typeof config[key] === 'string');
-  case 'iframe': return isTemplateUrl(config.url);
+  case 'media': return element.assetId === undefined ? 'file' : undefined;
+  case 'html': return ['html', 'css', 'js'].every((key) => typeof config[key] === 'string') ? undefined : 'code';
+  case 'iframe': return isTemplateUrl(config.url) ? undefined : 'url';
   case 'text': {
     const lines = richTextOf(config.content);
     const written = richTextPlain(lines);
-    return written.trim().length > 0 && written.length <= MAX_RICH_TEXT_LENGTH
-      && lines.flat().every((piece) => !('variable' in piece) || isCompleteVariable(piece.variable));
+    if (written.trim().length === 0) return 'emptyText';
+    if (written.length > MAX_RICH_TEXT_LENGTH) return 'longText';
+    return lines.flat().every((piece) => !('variable' in piece) || isCompleteVariable(piece.variable)) ? undefined : 'variable';
   }
   }
 };
+
+export const isElementReady = (element: ElementDraft): boolean => elementProblem(element) === undefined;
+
+/** A short line that tells elements apart in the list: the file's name, the start of the text, or the page's address. */
+export const elementSummary = (element: ElementDraft, assets: OverlayAsset[]): string | undefined => {
+  const { config } = element;
+  switch (element.type) {
+  case 'media': return assets.find((asset) => asset.id === element.assetId)?.originalName;
+  case 'text': return richTextPlain(richTextOf(config.content)).replace(/s+/g, ' ').trim() || undefined;
+  case 'iframe': {
+    const url = typeof config.url === 'string' ? config.url.trim() : '';
+    try { return url.startsWith('https://') ? new URL(url).host : url || undefined; } catch { return url || undefined; }
+  }
+  default: return undefined;
+  }
+};
+
+/** A copy of an element with its own ID, to add right after it. */
+export const duplicateElement = (element: ElementDraft): ElementDraft => ({ ...element, uid: newUid(), config: structuredClone(element.config) });
 
 export const sourceOf = (item: OverlayCatalogItem) => item.trigger.sourceType;
 

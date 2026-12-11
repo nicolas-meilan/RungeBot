@@ -74,15 +74,19 @@ const ALIGN_ICONS = {
   vertical: { start: AlignStartHorizontal, center: AlignCenterHorizontal, end: AlignEndHorizontal },
 } as const;
 
-/** A number that keeps its typed text while editing (so 9 is not replaced before 900); blur or Enter shows the fitted value. */
-const LayoutNumber = ({ id, label, ariaLabel, value, min, max, onCommit }: {
-  id: string; label: string; ariaLabel: string; value: number; min: number; max: number; onCommit: (value: number) => void;
+/**
+ * A number that keeps its typed text while editing (so 9 is not replaced before 900); blur or Enter shows the fitted value.
+ * Its short name (X, Y, W, H) sits inside it, and the full one is its tooltip.
+ */
+const LayoutNumber = ({ id, label, prefix, ariaLabel, value, min, max, onCommit }: {
+  id: string; label: string; prefix: string; ariaLabel: string; value: number; min: number; max: number; onCommit: (value: number) => void;
 }) => {
   const [typed, setTyped] = useState<string | null>(null);
   return (
-    <Field label={label} htmlFor={id} className="w-20 shrink-0 [&_label]:whitespace-nowrap">
+    <div className="relative w-24 shrink-0" title={label}>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-fg-muted">{prefix}</span>
       <Input id={id} aria-label={ariaLabel} type="number" min={min} max={max} step={1}
-        className="w-full px-2.5" value={typed ?? String(value)}
+        className="w-full pr-2 pl-8" value={typed ?? String(value)}
         onChange={(event) => {
           const text = event.target.value;
           setTyped(text);
@@ -91,7 +95,18 @@ const LayoutNumber = ({ id, label, ariaLabel, value, min, max, onCommit }: {
         }}
         onBlur={() => setTyped(null)}
         onKeyDown={(event) => { if (event.key === 'Enter') setTyped(null); }} />
-    </Field>
+    </div>
+  );
+};
+
+/** Whole seconds, with the unit inside the field. */
+const SecondsInput = ({ id, value, min, onChange }: { id: string; value: number; min: number; onChange: (value: number) => void }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="relative">
+      <Input id={id} className="w-full pr-6 pl-2.5" type="number" min={min} max={MAX_SECONDS} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-fg-muted">{t('overlay.secondsUnit')}</span>
+    </div>
   );
 };
 
@@ -104,7 +119,7 @@ const LayoutFields = ({ id, name, layout, width, height, onChange }: {
     <div className="flex flex-wrap items-end gap-3" aria-label={t('overlay.positionSize', { name })}>
       <div className="flex flex-wrap items-end gap-2">
         {(['x', 'y', 'width', 'height'] as const).map((key) => (
-          <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
+          <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} prefix={t(`overlay.layout.short.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
             value={layout[key]} min={limits[key][0]} max={limits[key][1]} onCommit={(value) => onChange(setLayoutField(layout, key, value, width, height))} />
         ))}
       </div>
@@ -242,11 +257,11 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
 
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-t border-line pt-3">
         <div className="flex items-end gap-2">
-          <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
-            <Input id={`${id}-duration`} className="w-full px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
+          <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-20 shrink-0 [&_label]:whitespace-nowrap">
+            <SecondsInput id={`${id}-duration`} min={1} value={element.durationSeconds} onChange={(durationSeconds) => onChange({ durationSeconds })} />
           </Field>
-          <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
-            <Input id={`${id}-delay`} className="w-full px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
+          <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-20 shrink-0 [&_label]:whitespace-nowrap">
+            <SecondsInput id={`${id}-delay`} min={0} value={element.delaySeconds} onChange={(delaySeconds) => onChange({ delaySeconds })} />
           </Field>
         </div>
         {hasCanvasBox(element, asset) && <LayoutFields id={`${id}-layout`} name={name} layout={elementLayout(config, width, height)} width={width} height={height} onChange={(layout) => setConfig({ layout })} />}

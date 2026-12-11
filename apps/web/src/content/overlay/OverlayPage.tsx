@@ -19,7 +19,7 @@ import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
 import {
-  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, initialConfig, isAudibleAsset, isVisualAsset,
+  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, duplicateElement, initialConfig, isAudibleAsset, isVisualAsset,
   MAX_ELEMENTS, newUid, toTriggerInput, type ElementDraft, type Layout, type TriggerDraft,
 } from './overlayModel';
 
@@ -60,6 +60,8 @@ export const OverlayPage = () => {
   const [selectedKey, setSelectedKey] = useState('');
   const [draft, setDraft] = useState<TriggerDraft>();
   const [editing, setEditing] = useState<number>();
+  /** The element pointed at in the list, outlined on the canvas. */
+  const [hovered, setHovered] = useState<number>();
   const [typedSize, setTypedSize] = useState<OverlaySettings>();
   /** The trigger asked for while the draft had unsaved changes ('' goes back to the list). */
   const [pendingKey, setPendingKey] = useState<string>();
@@ -113,6 +115,14 @@ export const OverlayPage = () => {
     sizing.current.add(uid);
     setDraft({ ...draft, elements: [...draft.elements, { uid, type, durationSeconds: 10, delaySeconds: 0, config: initialConfig(type, width, height) }] });
     setEditing(draft.elements.length);
+  };
+  const duplicate = (index: number) => {
+    const source = draft?.elements[index];
+    if (!draft || !source || draft.elements.length >= MAX_ELEMENTS) return;
+    const elements = [...draft.elements];
+    elements.splice(index + 1, 0, duplicateElement(source));
+    setDraft({ ...draft, elements });
+    setEditing(index + 1);
   };
   const moveElement = (index: number, offset: number) => {
     const target = index + offset;
@@ -198,7 +208,7 @@ export const OverlayPage = () => {
           <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">
             <OverlayCanvas
               id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
-              elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing}
+              elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing} highlighted={hovered}
               previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame}
               onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
               onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
@@ -209,9 +219,9 @@ export const OverlayPage = () => {
             <TriggerEditor
               id={id} item={item} draft={draft} dirty={dirty} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
               savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
-              onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
+              onEdit={setEditing} onHover={setHovered} onChange={setDraft} onElementChange={patchElement}
               onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
-              onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
+              onAttach={attach} onAdd={addElement} onDuplicate={duplicate} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
             />
           </div>
         </div>

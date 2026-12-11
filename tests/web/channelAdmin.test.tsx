@@ -413,7 +413,7 @@ describe('overlay', () => {
     await addElement('Image, audio, or video');
     expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
-    const durationLabel = screen.getByText('Duration (secs)');
+    const durationLabel = screen.getByText('Duration');
     expect(durationLabel.parentElement?.className).toContain('whitespace-nowrap');
 
     // A new element is chosen, of the type asked for.
@@ -435,6 +435,36 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove element' }));
     expect(screen.queryByRole('button', { name: 'Edit element 2' })).toBeNull();
     expect(screen.getByText('Choose an element from the list to edit it, or click its box on the canvas.')).toBeTruthy();
+  });
+
+  it('says what keeps a trigger from being saved, sums up each element, and duplicates one', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await addElement('Website (iframe)');
+    expect(screen.getByTestId('overlay-save-blocker').textContent).toBe('Element 1: the URL must use HTTPS or start with a variable.');
+    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    expect(screen.queryByTestId('overlay-save-blocker')).toBeNull();
+    // The list tells elements apart by what they show.
+    expect(screen.getByRole('button', { name: 'Edit element 1' }).textContent).toContain('alerts.example');
+
+    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '-1' } });
+    expect(screen.getByTestId('overlay-save-blocker').textContent).toBe('The cooldown must be a whole number from 0 to 86400.');
+    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '0' } });
+
+    // Pointing at an element in the list outlines its box on the canvas.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit element 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate element' }));
+    expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Edit element 2' }).textContent).toContain('alerts.example');
+    const boxes = screen.getAllByLabelText('External page').filter((node) => node.closest('[data-overlay-canvas]'));
+    expect(boxes).toHaveLength(2);
+    await userEvent.hover(screen.getByRole('button', { name: 'Edit element 1' }));
+    expect(boxes[0]!.className).toContain('ring-white/60');
+    await userEvent.unhover(screen.getByRole('button', { name: 'Edit element 1' }));
+    expect(boxes[0]!.className).not.toContain('ring-white/60');
   });
 
   it('explains the overlay with an example and the guide links until a trigger is chosen', async () => {
@@ -528,7 +558,7 @@ describe('overlay', () => {
     await addElement('Website (iframe)');
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
-    fireEvent.change(screen.getByLabelText('Delay (secs)'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Delay'), { target: { value: '2' } });
     fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
 
     await addElement('Image, audio, or video');

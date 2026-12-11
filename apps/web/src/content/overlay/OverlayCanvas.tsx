@@ -65,7 +65,7 @@ const CanvasSizeForm = ({ id, saved, pending, onChange, onSave }: {
 
 /** The canvas card: the editing canvas, where boxes move and resize, and the browser source preview. */
 export const OverlayCanvas = ({
-  id, width, height, saved, savePending, elements, assets, assetUrl, editing, previewUrl, canPreview,
+  id, width, height, saved, savePending, elements, assets, assetUrl, editing, highlighted, previewUrl, canPreview,
   onSelectElement, onLayoutChange, onMeasured, onSizeChange, onSaveSize, onPreview, onPreviewUnavailable, previewFrame,
 }: {
   id: string;
@@ -77,6 +77,8 @@ export const OverlayCanvas = ({
   assets: OverlayAsset[];
   assetUrl: (asset: OverlayAsset) => string;
   editing: number | undefined;
+  /** An element pointed at in the list: its box is outlined. */
+  highlighted?: number;
   previewUrl: string | undefined;
   canPreview: boolean;
   onSelectElement: (index: number) => void;
@@ -143,7 +145,7 @@ export const OverlayCanvas = ({
     return (
       <div
         key={element.uid} aria-label={name}
-        className={cn('absolute cursor-move touch-none overflow-hidden rounded-md border shadow-lg', editing === index ? 'border-accent ring-2 ring-accent/50' : 'border-white/70')}
+        className={cn('absolute cursor-move touch-none overflow-hidden rounded-md border shadow-lg', editing === index ? 'border-accent ring-2 ring-accent/50' : highlighted === index ? 'border-white ring-2 ring-white/60' : 'border-white/70')}
         style={{ left: `${layout.x / width * 100}%`, top: `${layout.y / height * 100}%`, width: `${layout.width / width * 100}%`, height: `${layout.height / height * 100}%`, zIndex: index + 1 }}
         onPointerDown={(event) => {
           if ((event.target as HTMLElement).closest('audio, video, button')) return;

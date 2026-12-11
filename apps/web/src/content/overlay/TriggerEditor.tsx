@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, FileCode2, Image, MonitorPlay, MousePointerClick, Plus, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Copy, FileCode2, Image, MonitorPlay, MousePointerClick, Plus, Trash2, TriangleAlert, Type } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
 import { GuideLinks } from '../../docs/EditorGuide';
@@ -10,7 +10,7 @@ import { Switch } from '../../ui/Switch';
 import { cn } from '../../ui/cn';
 import { ElementEditor } from './ElementEditor';
 import {
-  isCooldownValid, isElementReady, MAX_COOLDOWN_SECONDS, MAX_ELEMENTS, triggerLabel, type ElementDraft, type TriggerDraft,
+  elementProblem, elementSummary, isCooldownValid, MAX_COOLDOWN_SECONDS, MAX_ELEMENTS, triggerLabel, type ElementDraft, type TriggerDraft,
 } from './overlayModel';
 
 const ICONS: Record<OverlayElementType, typeof Image> = { media: Image, html: FileCode2, iframe: MonitorPlay, text: Type };
@@ -54,11 +54,12 @@ const EmptySelection = () => {
 
 /**
  * The elements of the selected trigger: their list (in the order they show, with where each falls in time) and ways to add
- * one of each type, beside the settings of the chosen one; Save and Remove in a footer that stays in view.
+ * one of each type, beside the settings of the chosen one; Save and Remove in a footer that stays in view, which says what
+ * keeps the trigger from being saved.
  */
 export const TriggerEditor = ({
   id, item, draft, dirty, assets, assetUrl, width, height, editing, savePending, removePending,
-  onEdit, onChange, onElementChange, onTypeChange, onAttach, onAdd, onMove, onRemoveElement, onSave, onRemove,
+  onEdit, onHover, onChange, onElementChange, onTypeChange, onAttach, onAdd, onDuplicate, onMove, onRemoveElement, onSave, onRemove,
 }: {
   id: string;
   item: OverlayCatalogItem | undefined;
@@ -73,11 +74,14 @@ export const TriggerEditor = ({
   savePending: boolean;
   removePending: boolean;
   onEdit: (index: number | undefined) => void;
+  /** The element under the pointer or the focus in the list, to point it out on the canvas. */
+  onHover: (index: number | undefined) => void;
   onChange: (draft: TriggerDraft) => void;
   onElementChange: (index: number, changes: Partial<ElementDraft>) => void;
   onTypeChange: (index: number) => void;
   onAttach: (index: number, asset: OverlayAsset) => void;
   onAdd: (type: OverlayElementType) => void;
+  onDuplicate: (index: number) => void;
   onMove: (index: number, offset: number) => void;
   onRemoveElement: (index: number) => void;
   onSave: () => void;
@@ -95,6 +99,11 @@ export const TriggerEditor = ({
   }
   const selected = editing === undefined ? undefined : draft.elements[editing];
   const full = draft.elements.length >= MAX_ELEMENTS;
+  const problems = draft.elements.map(elementProblem);
+  const firstProblem = problems.findIndex((problem) => problem !== undefined);
+  const blocker = !isCooldownValid(draft.cooldownSeconds) ? t('overlay.cooldownProblem')
+    : firstProblem >= 0 ? t('overlay.problemOf', { number: firstProblem + 1, problem: t(`overlay.problems.${problems[firstProblem]!}`) })
+      : undefined;
   return (
     <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`} className="@container gap-0 p-0 sm:p-0">
       <CardHeader
@@ -110,25 +119,34 @@ export const TriggerEditor = ({
               const active = editing === index;
               const Icon = ICONS[element.type];
               const timeline = timelineOf(element, draft.elements);
+              const summary = elementSummary(element, assets);
+              const problem = problems[index];
               return (
                 <button
                   key={element.uid} type="button" aria-pressed={active} aria-label={t('overlay.selectAction', { number: index + 1 })} onClick={() => onEdit(index)}
+                  onMouseEnter={() => onHover(index)} onMouseLeave={() => onHover(undefined)} onFocus={() => onHover(index)} onBlur={() => onHover(undefined)}
                   className={cn(
-                    'group flex min-w-0 cursor-pointer flex-col gap-2 rounded-lg border px-3 py-2.5 text-left text-sm shadow-card transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-                    active ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong bg-raised text-fg-soft hover:border-accent/60 hover:bg-active hover:text-fg',
+                    'group flex min-w-0 cursor-pointer items-center gap-3 rounded-xl border p-2.5 pr-2 text-left text-sm shadow-card transition-[background-color,border-color,transform]',
+                    'hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 active:translate-y-0',
+                    active ? 'border-accent bg-accent-soft' : 'border-line-strong bg-raised hover:border-accent/60 hover:bg-active',
                   )}
                 >
-                  <span className="flex w-full min-w-0 items-center gap-2">
-                    <Icon aria-hidden className="size-4 shrink-0" />
-                    <span className="min-w-0 truncate font-medium">{t('overlay.actionNumber', { number: index + 1 })}</span>
-                    <span className="min-w-0 truncate text-xs text-fg-muted">{t(`overlay.shortTypes.${element.type}`)}</span>
-                    <span className="ml-auto shrink-0 text-xs text-fg-muted">{element.delaySeconds ? `+${element.delaySeconds}s · ` : ''}{element.durationSeconds}s</span>
-                    <ChevronRight aria-hidden className={cn('size-4 shrink-0 transition-transform group-hover:translate-x-0.5', active ? 'text-accent' : 'text-fg-muted group-hover:text-fg')} />
+                  <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg transition-colors [&_svg]:size-[18px]', active ? 'bg-accent text-on-accent' : 'bg-accent-soft text-accent')}>
+                    <Icon aria-hidden />
                   </span>
-                  <span aria-hidden className="relative block h-1 w-full rounded-full bg-line">
-                    <span className={cn('absolute inset-y-0 rounded-full', active ? 'bg-accent' : 'bg-fg-muted/60')} style={timeline} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 truncate font-semibold text-fg">{t('overlay.actionNumber', { number: index + 1 })}</span>
+                      <span className="shrink-0 text-xs text-fg-muted">{t(`overlay.shortTypes.${element.type}`)}</span>
+                      {problem && <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-warn" />}
+                      <span className="ml-auto shrink-0 text-xs text-fg-muted">{element.delaySeconds ? `+${element.delaySeconds}s · ` : ''}{element.durationSeconds}s</span>
+                    </span>
+                    {summary && <span title={summary} className="min-w-0 truncate text-xs text-fg-soft">{summary}</span>}
+                    <span aria-hidden className="relative mt-0.5 block h-1 w-full rounded-full bg-line">
+                      <span className={cn('absolute inset-y-0 rounded-full', active ? 'bg-accent' : 'bg-fg-muted/60')} style={timeline} />
+                    </span>
                   </span>
+                  <ChevronRight aria-hidden className={cn('size-4 shrink-0 transition-transform group-hover:translate-x-0.5', active ? 'text-accent' : 'text-fg-muted group-hover:text-fg')} />
                 </button>
               );
             })}
@@ -154,6 +172,7 @@ export const TriggerEditor = ({
                 <div className="flex shrink-0 items-center gap-1.5">
                   <Button size="iconSm" aria-label={t('overlay.moveUp')} disabled={editing === 0} onClick={() => onMove(editing, -1)}><ArrowUp aria-hidden /></Button>
                   <Button size="iconSm" aria-label={t('overlay.moveDown')} disabled={editing === draft.elements.length - 1} onClick={() => onMove(editing, 1)}><ArrowDown aria-hidden /></Button>
+                  <Button size="iconSm" aria-label={t('overlay.duplicateAction')} title={t('overlay.duplicateAction')} disabled={full} onClick={() => onDuplicate(editing)}><Copy aria-hidden /></Button>
                   <Button size="iconSm" variant="danger" aria-label={t('overlay.removeAction')} onClick={() => onRemoveElement(editing)}><Trash2 aria-hidden /></Button>
                 </div>
               </div>
@@ -184,7 +203,8 @@ export const TriggerEditor = ({
           {item.configured && <ConfirmButton size="sm" icon={false} label={t('overlay.removeConfiguration')} question={t('overlay.removeQuestion', { event: label })} pending={removePending} onConfirm={onRemove}>
             {t('overlay.removeConfiguration')}
           </ConfirmButton>}
-          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
+          {blocker && <span data-testid="overlay-save-blocker" className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-warn"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{blocker}</span>}
+          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || blocker !== undefined} onClick={onSave}>{t('overlay.saveActions')}</Button>
         </div>
       </div>
     </Card>
