@@ -81,6 +81,8 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['PUT', '/variables/API_KEY', { value: 'secreto' }, true],
   ['GET', '/settings', undefined, true],
   ['PUT', '/settings/aiTrigger', { value: '@ia' }, true],
+  ['PUT', '/settings/ai-api-key', { value: 'sk-secreta' }, true],
+  ['DELETE', '/settings/ai-api-key', undefined, true],
   ['GET', '/overlay', undefined, true],
   ['POST', '/overlay/token', undefined, true],
   ['GET', '/overlay/settings', undefined, true],
@@ -278,6 +280,21 @@ describe('channel API', () => {
       .resolves.toMatchObject({ status: 400 });
     await expect(as('streamer', channel('/variables/API_KEY'), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
     await expect(as('streamer', channel('/variables/API_KEY'), { method: 'DELETE' })).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('saves and removes the AI key without returning it, and keeps its name out of the variables', async () => {
+    await expect(as('streamer', channel('/settings'))).resolves.toMatchObject({ body: { aiApiKey: false } });
+    const saved = await as('streamer', channel('/settings/ai-api-key'), { method: 'PUT', body: { value: ' sk-secreta ' } });
+    expect(saved).toMatchObject({ status: 200, body: { aiApiKey: true } });
+    expect(JSON.stringify(saved.body)).not.toContain('sk-secreta');
+    expect(await getBootedRepos().userVariables.getUserVariableValue(OWNER_USER_ID, 'AI_API_KEY')).toBe('sk-secreta');
+    await expect(as('streamer', channel('/variables'))).resolves.toMatchObject({ body: { names: [] } });
+    await expect(as('streamer', channel('/variables/ai_api_key'), { method: 'PUT', body: { value: 'x' } }))
+      .resolves.toMatchObject({ status: 400, body: { message: "AI_API_KEY is reserved for the AI assistant's key: set it in Settings." } });
+    await expect(as('streamer', channel('/settings/ai-api-key'), { method: 'PUT', body: { value: '  ' } }))
+      .resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/settings/ai-api-key'), { method: 'DELETE' }))
+      .resolves.toMatchObject({ status: 200, body: { aiApiKey: false } });
   });
 
   it('reads, changes, and resets settings, which the bot sees at once', async () => {

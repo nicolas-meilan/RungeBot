@@ -23,9 +23,20 @@ const DEFAULTS: ChannelSettings = {
 const mockSettings = (initial: Partial<ChannelSettings> = {}) => {
   let stored: Partial<ChannelSettings> = { ...initial };
   const received: Received = [];
-  const answer = (): Settings => ({ settings: { ...DEFAULTS, ...stored }, stored });
+  let aiApiKey = false;
+  const answer = (): Settings => ({ settings: { ...DEFAULTS, ...stored }, stored, aiApiKey });
   network.use(
     http.get('/api/channels/00000000-0000-4000-8000-000000000001/settings', () => HttpResponse.json(answer())),
+    http.put('/api/channels/00000000-0000-4000-8000-000000000001/settings/ai-api-key', async ({ request }) => {
+      received.push({ method: 'PUT', path: '/settings/ai-api-key', body: await request.json() });
+      aiApiKey = true;
+      return HttpResponse.json(answer());
+    }),
+    http.delete('/api/channels/00000000-0000-4000-8000-000000000001/settings/ai-api-key', () => {
+      received.push({ method: 'DELETE', path: '/settings/ai-api-key' });
+      aiApiKey = false;
+      return HttpResponse.json(answer());
+    }),
     http.put('/api/channels/00000000-0000-4000-8000-000000000001/settings/:key', async ({ params, request }) => {
       const body = await request.json() as { value: unknown };
       received.push({ method: 'PUT', path: `/settings/${String(params.key)}`, body });
@@ -236,6 +247,31 @@ describe('settings', () => {
       { method: 'PUT', path: '/settings/aiMemoryMessages', body: { value: 'many' } },
       { method: 'PUT', path: '/settings/aiMemoryMessages', body: { value: 25 } },
       { method: 'DELETE', path: '/settings/aiUrl' },
+    ]);
+  });
+
+  it('saves the AI API key without showing it, and removes it', async () => {
+    mockSession();
+    const { received } = mockSettings();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    const form = within(await screen.findByRole('form', { name: 'API key setting' }));
+    const input = form.getByLabelText('API key') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    expect(input.placeholder).toBe('No API key');
+    expect(form.queryByRole('button', { name: 'Remove' })).toBeNull();
+
+    await userEvent.type(input, ' sk-secret ');
+    await userEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect((await form.findByRole('status')).textContent).toBe('API key saved.');
+    expect(input.value).toBe('');
+    await waitFor(() => expect(input.placeholder).toBe('•••••••• Saved: type another to replace it'));
+
+    await userEvent.click(form.getByRole('button', { name: 'Remove' }));
+    expect((await form.findByRole('status')).textContent).toBe('API key removed.');
+    await waitFor(() => expect(input.placeholder).toBe('No API key'));
+    expect(received).toEqual([
+      { method: 'PUT', path: '/settings/ai-api-key', body: { value: 'sk-secret' } },
+      { method: 'DELETE', path: '/settings/ai-api-key' },
     ]);
   });
 

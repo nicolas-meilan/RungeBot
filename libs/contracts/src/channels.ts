@@ -157,16 +157,24 @@ export const channelSettingsSchema = z.object({
 export type ChannelSettings = z.infer<typeof channelSettingsSchema>;
 export type ChannelSettingKey = keyof ChannelSettings;
 
-/** GET /settings: every setting (`settings`) and the ones the channel changed (`stored`; the rest use their default). */
+/**
+ * GET /settings: every setting (`settings`), the ones the channel changed (`stored`; the rest use their default), and
+ * whether it saved an API key for the AI (`aiApiKey`; the key itself is never sent back).
+ */
 export const settingsSchema = z.object({
   settings: channelSettingsSchema,
   stored: channelSettingsSchema.partial(),
+  aiApiKey: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
 /** PUT /settings/:key, with the value of its type (true/false, a number, or text). */
 export const setSettingSchema = z.object({ value: z.union([z.string(), z.number(), z.boolean()]) });
 export type SetSetting = z.infer<typeof setSettingSchema>;
+
+/** PUT /settings/ai-api-key: the AI server's API key. */
+export const setAiApiKeySchema = z.object({ value: z.string().max(10_000) });
+export type SetAiApiKey = z.infer<typeof setAiApiKeySchema>;
 
 // Chat, overlay, status, and export
 

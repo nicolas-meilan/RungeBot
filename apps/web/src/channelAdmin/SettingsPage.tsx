@@ -106,6 +106,55 @@ const ValueSettingForm = ({ settingKey, placeholder, numeric = false, settings }
   );
 };
 
+/** The AI server's API key: it can be replaced or removed, never read back (the field only says whether one is saved). */
+const AiApiKeyForm = ({ settings }: { settings: Settings }) => {
+  const { t } = useTranslation();
+  const channel = useCurrentChannel();
+  const id = useId();
+  const save = useChannelWrite(channel.id, 'settings');
+  const remove = useChannelWrite(channel.id, 'settings');
+  const [value, setValue] = useState('');
+  const [saved, setSaved] = useState<string>();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    remove.reset();
+    save.mutate({ path: channelPath(channel.id, 'settings', 'ai-api-key'), method: 'PUT', body: { value: value.trim() } }, {
+      onSuccess: () => { setValue(''); setSaved(t('settings.aiApiKey.saved')); },
+    });
+  };
+  const removeKey = () => {
+    save.reset();
+    remove.mutate({ path: channelPath(channel.id, 'settings', 'ai-api-key'), method: 'DELETE' }, {
+      onSuccess: () => { setValue(''); setSaved(t('settings.aiApiKey.removed')); },
+    });
+  };
+  const error = save.error ?? remove.error;
+  return (
+    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label: t('settings.aiApiKey.label') })}>
+      <Field label={t('settings.aiApiKey.label')} htmlFor={`${id}-value`} hint={t('settings.aiApiKey.hint')} hintId={`${id}-hint`}>
+        <Input
+          id={`${id}-value`}
+          type="password"
+          autoComplete="off"
+          placeholder={settings.aiApiKey ? t('settings.aiApiKey.storedPlaceholder') : t('settings.aiApiKey.placeholder')}
+          value={value}
+          aria-describedby={`${id}-hint`}
+          aria-invalid={error ? true : undefined}
+          onChange={(event) => { setValue(event.target.value); setSaved(undefined); }}
+        />
+      </Field>
+      <ErrorMessage error={error} />
+      <FormActions className="pt-0">
+        <Button type="submit" variant="primary" size="sm" disabled={save.isPending || !value.trim()}>{t('common.save')}</Button>
+        {settings.aiApiKey && (
+          <Button variant="ghost" size="sm" disabled={remove.isPending} onClick={removeKey}>{t('settings.aiApiKey.remove')}</Button>
+        )}
+        {saved && !error && <Success>{saved}</Success>}
+      </FormActions>
+    </form>
+  );
+};
+
 /** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
   const { t } = useTranslation();
@@ -157,6 +206,7 @@ export const SettingsPage = () => {
                 placeholder={t('settings.aiModel.placeholder')}
                 settings={data}
               />
+              <AiApiKeyForm settings={data} />
               <ValueSettingForm
                 settingKey="aiMemoryMessages"
                 numeric

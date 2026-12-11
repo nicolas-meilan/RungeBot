@@ -13,6 +13,7 @@ const MODELS_URL = 'https://ai.test/api/v1/models';
 const COMPLETIONS_URL = 'https://ai.test/v1/chat/completions';
 
 type Completion = { model: string; response_format: { type: string }; messages: { role: string; content: string }[] };
+let authorizations: Array<string | null>;
 type Reply = string | { status: number; body?: unknown } | 'network-error' | 'slow';
 
 let aiService: typeof import('@runge-bot/core/services/aiService/aiService');
@@ -23,11 +24,13 @@ let modelRequests: number;
 
 const aiServer = (replies: Reply[], models: unknown = [{ display_name: 'Test  model', key: 'test-model', loaded_instances: [{ config: { context_length: 100_000 } }] }]) => {
   network.use(
-    http.get(MODELS_URL, () => {
+    http.get(MODELS_URL, ({ request }) => {
       modelRequests += 1;
+      authorizations.push(request.headers.get('authorization'));
       return models === 'error' ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json({ models });
     }),
     http.post(COMPLETIONS_URL, async ({ request }) => {
+      authorizations.push(request.headers.get('authorization'));
       completions.push(await request.json() as Completion);
       const reply = replies.shift() ?? 'network-error';
       if (reply === 'network-error') return HttpResponse.error();
@@ -66,6 +69,7 @@ beforeEach(async () => {
   session = aiService.createAiSession(AI_OPTIONS);
   completions = [];
   modelRequests = 0;
+  authorizations = [];
   vi.mocked(logger.info).mockClear();
   vi.mocked(logger.warn).mockClear();
   vi.mocked(logger.error).mockClear();
@@ -110,6 +114,15 @@ describe('mentions', () => {
     expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderador o superior');
     expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (aiModel display_name match)');
     expect(logger.info).toHaveBeenCalledWith('AI model context limit discovered: 100000');
+  });
+
+  it('sends the channel\'s API key as a Bearer token only when it has one', async () => {
+    aiServer([answer('Hola'), answer('Chau')]);
+    await mention('@botty hola');
+    expect(authorizations).toEqual([null, null]);
+    await getBootedServices().variables.setAiApiKey(OWNER_USER_ID, 'sk-test');
+    await mention('@botty chau');
+    expect(authorizations).toEqual([null, null, 'Bearer sk-test']);
   });
 
   it('splits long answers at the list separator into several chat messages', async () => {

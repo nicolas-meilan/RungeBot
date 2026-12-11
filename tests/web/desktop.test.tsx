@@ -12,6 +12,7 @@ const mockSettings = () => network.use(
   http.get('/api/channels/00000000-0000-4000-8000-000000000001/settings', () => HttpResponse.json({
     settings: { allowModAdminCommands: false, aiUrl: '', aiModel: '', aiMemoryMessages: 10, aiTrigger: '', allowModPanel: false, commandPrefix: '!' },
     stored: {},
+    aiApiKey: false,
   })),
 );
 

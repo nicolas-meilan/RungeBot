@@ -90,6 +90,16 @@ export const isBuiltinVariable = (name: string): boolean => (
   isRuntimeVariable(name) || BUILTIN_REQUEST_VARIABLES_BY_NAME.has(name)
 );
 
+/**
+ * The AI assistant's API key: stored with the channel's variables (encrypted), but only Settings sets it and only the
+ * AI client reads it. The name is reserved: never a user variable, nor a {placeholder} of a command.
+ */
+export const AI_API_KEY_VARIABLE = 'AI_API_KEY';
+
+const RESERVED_VARIABLE_NAMES: ReadonlySet<string> = new Set([AI_API_KEY_VARIABLE]);
+
+export const isReservedVariableName = (name: string): boolean => RESERVED_VARIABLE_NAMES.has(name);
+
 const USER_VARIABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 export const MAX_USER_VARIABLE_NAME_LENGTH = 64;
 export const MAX_USER_VARIABLE_VALUE_LENGTH = 2_000;
@@ -99,6 +109,7 @@ export const isUserVariableName = (name: string): boolean => (
   USER_VARIABLE_NAME_PATTERN.test(name)
   && name.length <= MAX_USER_VARIABLE_NAME_LENGTH
   && !isBuiltinVariable(name)
+  && !isReservedVariableName(name)
 );
 
 /** User variable names are stored in uppercase, with spaces replaced by underscores. */
@@ -108,6 +119,7 @@ export const normalizeUserVariableName = (rawName: string): string => {
     throw new Error(`Invalid variable name "${rawName}". Use letters, numbers, and _, starting with a letter (up to ${MAX_USER_VARIABLE_NAME_LENGTH} characters).`);
   }
   if (isBuiltinVariable(name)) throw new Error(`${name} is a built-in variable.`);
+  if (isReservedVariableName(name)) throw new Error(`${name} is reserved for the AI assistant's key: set it in Settings.`);
   return name;
 };
 

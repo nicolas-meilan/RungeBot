@@ -115,6 +115,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
           ['Command prefix', 'The symbol commands start with (`!` by default). See [The prefix](/docs/start#prefix).'],
           ['Moderators', 'The two options of [Moderators](#moderators).'],
           ['AI: server URL', 'An OpenAI-compatible server. Empty, the AI is off.'],
+          ['AI: API key', 'Only if the server asks for one, like OpenAI (URL `https://api.openai.com`). It is stored encrypted, sent as a Bearer token, and never shown again: you can replace it or remove it.'],
           ['AI: model, messages it remembers, and trigger', 'The model (empty: the server\'s first one), how many messages it remembers (1 to 50), and the text that sends a message to the AI (empty: `@` and the bot\'s login).'],
         ],
       },

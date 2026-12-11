@@ -1,3 +1,4 @@
+import { AI_API_KEY_VARIABLE } from '../../configuration/chatCommandVariables';
 import { ChannelContext } from '../../domain/channel';
 import { isHttpRequestError } from '../../domain/http';
 import logger from '../../utils/logger';
@@ -84,6 +85,12 @@ export const estimatePromptTokens = (
 
 const getBaseUrl = (url: string): string => url.replace(/\/$/, '');
 
+/** The channel's API key as a Bearer token, for servers that ask for one (OpenAI); none without a key. */
+const getAiHeaders = async (channel: ChannelContext): Promise<Record<string, string>> => {
+  const key = await channel.repos.userVariables.getUserVariableValue(channel.id, AI_API_KEY_VARIABLE);
+  return key ? { Authorization: `Bearer ${key}` } : {};
+};
+
 const isSuccess = (status: number): boolean => status >= 200 && status < 300;
 
 const getValidContextLength = (model?: AiModel): number | undefined => {
@@ -104,7 +111,7 @@ const fetchModels = async (channel: ChannelContext, cache: AiModelCache, options
     const response = await channel.http.request({
       method: 'GET',
       url: `${getBaseUrl(aiUrl)}/api/v1/models`,
-      headers: {},
+      headers: await getAiHeaders(channel),
       timeoutMs: options.timeoutMs,
       maxBytes: AI_MAX_BYTES,
     });
@@ -200,10 +207,11 @@ export const requestAiCompletion = async (
   }
 
   const { aiUrl, aiModel } = getAiSettings(channel);
+  const headers = await getAiHeaders(channel);
   const post = (responseFormat: object) => channel.http.request({
     method: 'POST',
     url: `${getBaseUrl(aiUrl)}/v1/chat/completions`,
-    headers: {},
+    headers,
     body: {
       model: cache.selectedModelKey || aiModel,
       response_format: responseFormat,

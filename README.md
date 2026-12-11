@@ -535,7 +535,7 @@ yarn variable:remove <username> <NAME>
 yarn variable:set my_channel VALORANT_API_KEY RGAPI-xxxxxxxx
 ```
 
-- Names are stored in uppercase, with spaces replaced by `_` (`valorant api key` becomes `VALORANT_API_KEY`). They can contain letters, numbers, and `_`, and cannot reuse a built-in name.
+- Names are stored in uppercase, with spaces replaced by `_` (`valorant api key` becomes `VALORANT_API_KEY`). They can contain letters, numbers, and `_`, and cannot reuse a built-in name or `AI_API_KEY` (reserved for the [AI assistant](#ai-assistant)'s key, which commands cannot read).
 - Values can be any text; surrounding spaces are removed. They are stored encrypted with `ENCRYPTION_KEY`.
 - `variable:set` with an existing name replaces its value. `variable:list` shows names only, never values.
 - Changes apply immediately, even while the bot is running.
@@ -791,6 +791,8 @@ Configure it per channel with [`yarn channel:config`](#channel-settings):
 yarn channel:config my_channel aiUrl http://localhost:1234
 yarn channel:config my_channel aiModel qwen3-8b
 ```
+
+A server that asks for an API key (OpenAI: `aiUrl` `https://api.openai.com`) gets it from the panel's **Settings** → **API key**. It is stored encrypted with the channel's variables under the reserved name `AI_API_KEY`, sent only to the AI server as `Authorization: Bearer <key>`, and never shown again: it can be replaced or removed.
 
 The model receives the visible commands and their descriptions, and decides whether to:
 

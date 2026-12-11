@@ -565,6 +565,15 @@ export const es: Translation = {
       hint: 'El nombre del modelo en el servidor. Vacío: el primer modelo que liste el servidor.',
       placeholder: 'El primer modelo del servidor',
     },
+    aiApiKey: {
+      label: 'API key',
+      hint: 'Solo si el servidor la pide, como OpenAI. Se guarda encriptada y no se vuelve a mostrar.',
+      placeholder: 'Sin API key',
+      storedPlaceholder: '•••••••• Guardada: escribe otra para reemplazarla',
+      remove: 'Quitar',
+      saved: 'API key guardada.',
+      removed: 'API key quitada.',
+    },
     aiMemoryMessages: {
       label: 'Mensajes que recuerda',
       hint: 'Cuántos mensajes de la conversación guarda la IA, de 1 a 50.',

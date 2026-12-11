@@ -563,6 +563,15 @@ export const en = {
       hint: "The model's name on the server. Empty: the first model the server lists.",
       placeholder: "The server's first model",
     },
+    aiApiKey: {
+      label: 'API key',
+      hint: 'Only if the server asks for one, like OpenAI. It is stored encrypted and never shown again.',
+      placeholder: 'No API key',
+      storedPlaceholder: '•••••••• Saved: type another to replace it',
+      remove: 'Remove',
+      saved: 'API key saved.',
+      removed: 'API key removed.',
+    },
     aiMemoryMessages: {
       label: 'Messages it remembers',
       hint: 'How many messages of the conversation the AI keeps, from 1 to 50.',
