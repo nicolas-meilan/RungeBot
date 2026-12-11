@@ -64,24 +64,12 @@ const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1
 afterEach(() => vi.restoreAllMocks());
 
 describe('commands', () => {
-  it('exports one command with its defaults as a partial import file', async () => {
+  it('downloads one command export archive, the file the import reads', async () => {
     mockSession();
     mockCommands();
-    const exportedCommand = {
-      aliases: ['!hola', '!hi'],
-      description: 'Saluda',
-      definition: { response: 'Hola {command=(!inner)} {LIST.queue.value}' },
-      defaults: [{ targetField: '$result', lookupValues: ['ana'], values: { $result: 'Hola Ana' } }],
-    };
-    const exportedSubcommand = {
-      aliases: ['!inner'],
-      description: '',
-      isSubcommand: true,
-      definition: { response: 'Hola {LIST.queue.value}' },
-    };
-    const exportedList = { name: 'queue', isAvailable: true, items: [{ key: 'one', value: 'Uno' }] };
-    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export/commands/hola', () => HttpResponse.json({
-      commands: [exportedCommand, exportedSubcommand], events: [], timers: [], lists: [exportedList],
+    const archive = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]);
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export/commands/hola', () => new HttpResponse(archive, {
+      headers: { 'Content-Type': 'application/zip' },
     })));
     const clicked: HTMLAnchorElement[] = [];
     const blobs: Blob[] = [];
@@ -93,9 +81,20 @@ describe('commands', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Export !hola' }));
 
     await waitFor(() => expect(clicked).toHaveLength(1));
-    expect(clicked[0]!.download).toBe('runge-bot-hola.json');
-    expect(JSON.parse(await blobs[0]!.text())).toEqual({ commands: [exportedCommand, exportedSubcommand], events: [], timers: [], lists: [exportedList] });
+    expect(clicked[0]!.download).toBe('runge-bot-hola.zip');
+    expect(new Uint8Array(await blobs[0]!.arrayBuffer())).toEqual(archive);
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:command');
+  });
+
+  it('shows why a command export failed', async () => {
+    mockSession();
+    mockCommands();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/export/commands/hola', () => HttpResponse.json(
+      { message: 'Command !hola was not found.' }, { status: 404 },
+    )));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export !hola' }));
+    expect(await screen.findByText('Command !hola was not found.')).toBeTruthy();
   });
 
   it('lists the commands, subcommands included, and filters them', async () => {

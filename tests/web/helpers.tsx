@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
+import { vi } from 'vitest';
 import type { PanelEvent } from '@runge-bot/contracts/events';
 import type { ChannelStatus } from '@runge-bot/contracts/channels';
 import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
@@ -67,4 +68,23 @@ export const renderApp = (path = '/') => {
   queryClient.setDefaultOptions({ queries: { retry: false, refetchOnWindowFocus: false } });
   const history = createMemoryHistory({ initialEntries: [path] });
   return { ...render(<App queryClient={queryClient} history={history} />), queryClient, history };
+};
+
+/**
+ * Serves `path` (under the seeded channel's /api/channels/<id>/export/) as an export archive and
+ * records the files the panel saves: their names and bytes.
+ */
+export const mockExportDownload = (path: string) => {
+  const archive = new Uint8Array([0x50, 0x4b, 0x03, 0x04, path.length]);
+  const saved: Array<{ name: string; blob: Blob }> = [];
+  const blobs: Blob[] = [];
+  network.use(http.get(`/api/channels/00000000-0000-4000-8000-000000000001/export/${path}`, () => new HttpResponse(archive, {
+    headers: { 'Content-Type': 'application/zip' },
+  })));
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return `blob:${blobs.length}`; });
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push({ name: this.download, blob: blobs[Number(this.href.split(':').at(-1)) - 1]! });
+  });
+  return { archive, saved };
 };

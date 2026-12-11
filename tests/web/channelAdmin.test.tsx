@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
 import type { Editor } from '@tiptap/core';
 import { EditorView } from '@codemirror/view';
-import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -655,6 +655,23 @@ describe('overlay', () => {
     await waitFor(() => expect(received).toContainEqual({ method: 'POST', path: '/overlay/triggers/remove', body: { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } } }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove configuration' })).toBeNull());
     expect(screen.getByText('This trigger has no elements yet. Add elements to start building its alert.')).toBeTruthy();
+  });
+  it('downloads the export archive of a saved alert, named after its command', async () => {
+    mockSession();
+    mockOverlay();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/catalog', () => HttpResponse.json([
+      { key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, label: 'onfollow' },
+      { key: 'command:2', trigger: { sourceType: 'command', commandId: 2 }, label: '!hello, !helloalias', aliases: ['!hello', '!helloalias'], configured: { enabled: true, elements: [] } },
+    ])));
+    const { saved } = mockExportDownload('overlay/command%3A2');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+    const list = await screen.findByRole('region', { name: 'Commands and events' });
+    // Only a saved alert has something to export.
+    await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
+    expect(screen.queryByRole('button', { name: /^Export the alert/ })).toBeNull();
+    await userEvent.click(list.querySelector<HTMLButtonElement>('button[data-trigger-key="command:2"]')!);
+    await userEvent.click(await screen.findByRole('button', { name: /^Export the alert of !hello/ }));
+    await waitFor(() => expect(saved.map(({ name }) => name)).toEqual(['runge-bot-overlay-hello.zip']));
   });
   it('edits movable text, visibility, TTS volume, and persists the text configuration', async () => {
     mockSession();

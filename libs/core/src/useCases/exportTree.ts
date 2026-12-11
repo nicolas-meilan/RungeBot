@@ -1,0 +1,138 @@
+import type {
+  ExportedCommand, ExportedData, ExportedEvent, ExportedList, ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
+} from '../domain/dataTransfer';
+
+/**
+ * What a partial export starts from: one command (by any of its aliases), one event, one timer, one
+ * list, or one overlay alert (a command's alert by any of the command's aliases).
+ */
+export type ExportRoot =
+  | { command: string }
+  | { event: Pick<ExportedEvent, 'sourceType' | 'eventKey'> }
+  | { timer: string }
+  | { list: string }
+  | { overlayTrigger: ExportedOverlayTriggerRef };
+
+const stringsIn = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(stringsIn);
+  return [];
+};
+
+const referencedAliases = (value: unknown): string[] => stringsIn(value).flatMap((text) => (
+  [...text.matchAll(/\{(?:command|withevent)\s*=\s*\(\s*!([a-z0-9]+)/gi)].map((match) => match[1]!.toLowerCase())
+));
+
+const referencedLists = (value: unknown): string[] => stringsIn(value).flatMap((text) => (
+  [...text.matchAll(/\{LIST\.([^.{}]+)\./gi)].map((match) => match[1]!.trim().replace(/\s+/g, '_').toLowerCase())
+));
+
+const aliasKey = (alias: string): string => alias.replace(/^!/, '').toLowerCase();
+const listName = (list: ExportedList): string => list.name.trim().replace(/\s+/g, '_').toLowerCase();
+
+/**
+ * One command, event, timer, list, or overlay alert with everything it needs to work in another
+ * channel: the commands and lists it references (transitively, list expiration actions included), the
+ * alerts of every included command, an event's own alert, and the overlay files of the included alerts.
+ * Undefined when the root is not in the data.
+ */
+export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedData | undefined => {
+  const commandsByAlias = new Map(data.commands.flatMap((command) => command.aliases.map((alias) => [aliasKey(alias), command] as const)));
+  const listsByName = new Map(data.lists.map((list) => [listName(list), list] as const));
+  const triggers = data.overlay?.triggers ?? [];
+  const triggersOfCommand = new Map<ExportedCommand, ExportedOverlayTrigger[]>();
+  for (const trigger of triggers) {
+    if (trigger.sourceType !== 'command') continue;
+    const owner = commandsByAlias.get(aliasKey(trigger.command));
+    if (owner) triggersOfCommand.set(owner, [...triggersOfCommand.get(owner) ?? [], trigger]);
+  }
+
+  const includedCommands = new Set<ExportedCommand>();
+  const includedLists = new Set<ExportedList>();
+  const includedEvents = new Set<ExportedEvent>();
+  const includedTimers = new Set<ExportedTimer>();
+  const includedTriggers = new Set<ExportedOverlayTrigger>();
+  const pendingCommands: ExportedCommand[] = [];
+  const pendingLists: ExportedList[] = [];
+  /** Queues what a template (an action, a response, an expiration) calls. */
+  const follow = (value: unknown) => {
+    for (const alias of referencedAliases(value)) {
+      const dependency = commandsByAlias.get(alias);
+      if (dependency && !includedCommands.has(dependency)) pendingCommands.push(dependency);
+    }
+    for (const name of referencedLists(value)) {
+      const dependency = listsByName.get(name);
+      if (dependency && !includedLists.has(dependency)) pendingLists.push(dependency);
+    }
+  };
+
+  if ('command' in root) {
+    const command = commandsByAlias.get(aliasKey(root.command));
+    if (!command) return undefined;
+    pendingCommands.push(command);
+  } else if ('event' in root) {
+    const event = data.events.find(({ sourceType, eventKey }) => sourceType === root.event.sourceType && eventKey === root.event.eventKey);
+    if (!event) return undefined;
+    includedEvents.add(event);
+    follow(event.action);
+    const alert = triggers.find((trigger) => !('command' in trigger) && trigger.sourceType === event.sourceType && trigger.eventKey === event.eventKey);
+    if (alert) includedTriggers.add(alert);
+  } else if ('timer' in root) {
+    const timer = data.timers.find(({ name }) => name.toLowerCase() === root.timer.toLowerCase());
+    if (!timer) return undefined;
+    includedTimers.add(timer);
+    follow(timer.action);
+  } else if ('list' in root) {
+    const list = listsByName.get(root.list.trim().replace(/\s+/g, '_').toLowerCase());
+    if (!list) return undefined;
+    pendingLists.push(list);
+  } else {
+    const ref = root.overlayTrigger;
+    if (ref.sourceType === 'command') {
+      // A command's alert goes with its command, which brings the alert along.
+      const command = commandsByAlias.get(aliasKey(ref.command));
+      if (!command || !triggersOfCommand.has(command)) return undefined;
+      pendingCommands.push(command);
+    } else {
+      const alert = triggers.find((trigger) => ('command' in ref
+        ? 'command' in trigger && trigger.sourceType === ref.sourceType && aliasKey(trigger.command) === aliasKey(ref.command)
+        : !('command' in trigger) && trigger.sourceType === ref.sourceType && trigger.eventKey === ref.eventKey));
+      if (!alert) return undefined;
+      includedTriggers.add(alert);
+    }
+  }
+
+  while (pendingCommands.length || pendingLists.length) {
+    const command = pendingCommands.pop();
+    if (command) {
+      if (includedCommands.has(command)) continue;
+      includedCommands.add(command);
+      follow(command);
+      for (const trigger of triggersOfCommand.get(command) ?? []) includedTriggers.add(trigger);
+      continue;
+    }
+    const list = pendingLists.pop()!;
+    if (includedLists.has(list)) continue;
+    includedLists.add(list);
+    follow(list.onExpire);
+  }
+
+  const exported: ExportedData = {
+    commands: data.commands.filter((command) => includedCommands.has(command)),
+    events: data.events.filter((event) => includedEvents.has(event)),
+    timers: data.timers.filter((timer) => includedTimers.has(timer)),
+    lists: data.lists.filter((list) => includedLists.has(list)),
+  };
+  if (data.overlay && includedTriggers.size > 0) {
+    const alerts = triggers.filter((trigger) => includedTriggers.has(trigger));
+    const files = new Set(alerts.flatMap(({ elements }) => elements.flatMap(({ asset }) => (asset === undefined ? [] : [asset]))));
+    exported.overlay = {
+      width: data.overlay.width,
+      height: data.overlay.height,
+      triggers: alerts,
+      assets: data.overlay.assets.filter(({ sha256 }) => files.has(sha256)),
+    };
+  }
+  return exported;
+};

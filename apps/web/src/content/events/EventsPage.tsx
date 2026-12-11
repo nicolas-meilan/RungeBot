@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Gift, Pencil, Plus, Zap } from 'lucide-react';
+import { Download, Gift, Pencil, Plus, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EVENTSUB_EVENT_KEYS, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Badge } from '../../ui/Badge';
-import { buttonVariants } from '../../ui/Button';
+import { Button, buttonVariants } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { cn } from '../../ui/cn';
@@ -12,6 +12,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
+import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
@@ -19,15 +20,28 @@ import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSou
 /** A part of the page's card: the Twitch events, or the channel point rewards. */
 const SECTION_CLASS = 'flex flex-col gap-4';
 
-const EventActions = ({ channelId, sourceType, eventKey, event }: {
-  channelId: string; sourceType: EventSource; eventKey: string; event?: Event;
+const EventActions = ({ channelId, canExport, sourceType, eventKey, event }: {
+  channelId: string; canExport: boolean; sourceType: EventSource; eventKey: string; event?: Event;
 }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'events');
+  const exporter = useExportArchive();
   const label = eventLabel(sourceType, eventKey);
   return (
     <>
       <div className="flex justify-end gap-1">
+        {event && canExport && (
+          <Button
+            variant="ghost"
+            size="iconSm"
+            aria-label={t('events.exportLabel', { event: label })}
+            title={t('events.export')}
+            disabled={exporter.pending}
+            onClick={() => void exporter.download(channelPath(channelId, 'export', 'events', sourceType, eventKey), exportFileName(eventKey))}
+          >
+            <Download aria-hidden />
+          </Button>
+        )}
         <Link
           className={event ? buttonVariants({ variant: 'secondary', size: 'iconSm' }) : buttonVariants({ variant: 'secondary', size: 'sm' })}
           to="/channels/$channelId/events/$sourceType/$eventKey"
@@ -47,6 +61,7 @@ const EventActions = ({ channelId, sourceType, eventKey, event }: {
           />
         )}
       </div>
+      <ErrorMessage error={exporter.error} />
       <ErrorMessage error={remove.error} />
     </>
   );
@@ -127,7 +142,7 @@ export const EventsPage = () => {
                         <td data-label={t('events.columns.event')} className="font-semibold text-fg">{eventSubLabel(eventKey)}</td>
                         <td data-label={t('events.columns.when')} className="text-fg-muted">{eventSubWhen(eventKey)}</td>
                         <ActionCell event={find('eventsub', eventKey)} />
-                        <td data-actions=""><EventActions channelId={channel.id} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} /></td>
+                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -152,7 +167,7 @@ export const EventsPage = () => {
                         <td data-label={t('events.columns.reward')} className="font-semibold [overflow-wrap:anywhere] text-fg">{event.eventKey}</td>
                         <ActionCell event={event} />
                         <td data-label={t('common.description')} className="text-fg-soft">{event.description || <span className="text-fg-muted">—</span>}</td>
-                        <td data-actions=""><EventActions channelId={channel.id} sourceType="powerup" eventKey={event.eventKey} event={event} /></td>
+                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="powerup" eventKey={event.eventKey} event={event} /></td>
                       </tr>
                     ))}
                   </tbody>

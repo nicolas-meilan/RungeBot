@@ -6,7 +6,7 @@ import {
 import type { ChatCommand } from '../domain/commands';
 import type { ChatCommandRepository, OverlayRepository } from '../domain/ports';
 import { isBuiltinChatCommandAlias } from './commands';
-import { normalizeRichText, normalizeTextStyle } from './overlayText';
+import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, normalizeRichText, normalizeTextStyle } from './overlayText';
 
 export const MIN_OVERLAY_WIDTH = 320;
 export const MAX_OVERLAY_WIDTH = 7680;
@@ -153,6 +153,32 @@ export const validateOverlaySettings = ({ width, height }: OverlaySettings): voi
 };
 
 /** A reward key as the events store it: trimmed, lowercase, 1 to 120 characters. */
+/**
+ * An element made on one canvas, for another: the same size keeps it as it is; the same proportions
+ * scale its box and its text size; other proportions drop its box, so it takes the default one.
+ */
+export const fitElementToCanvas = (config: Record<string, unknown>, from: OverlaySettings, to: OverlaySettings): Record<string, unknown> => {
+  if (from.width === to.width && from.height === to.height) return config;
+  const { layout, ...rest } = config;
+  if (from.width * to.height !== to.width * from.height) return rest;
+  const scale = to.width / from.width;
+  const fitted: Record<string, unknown> = { ...rest };
+  if (isRecord(layout)) {
+    const width = Math.min(to.width, Math.max(1, Math.round(Number(layout.width) * scale)));
+    const height = Math.min(to.height, Math.max(1, Math.round(Number(layout.height) * scale)));
+    fitted.layout = {
+      x: Math.min(to.width - width, Math.max(0, Math.round(Number(layout.x) * scale))),
+      y: Math.min(to.height - height, Math.max(0, Math.round(Number(layout.y) * scale))),
+      width,
+      height,
+    };
+  }
+  if (isRecord(rest.style) && typeof rest.style.size === 'number') {
+    fitted.style = { ...rest.style, size: Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, Math.round(rest.style.size * scale))) };
+  }
+  return fitted;
+};
+
 export const normalizeOverlayEventKey = (key: string): string => {
   const normalized = normalizeChatEventKey(key);
   if (!normalized || normalized.length > MAX_EVENT_KEY_LENGTH) throw new OverlayError('Event keys must have between 1 and 120 characters.');

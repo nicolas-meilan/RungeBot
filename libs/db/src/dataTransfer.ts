@@ -8,6 +8,7 @@ import type {
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH, type OverlayMediaType } from '@runge-bot/core/domain/overlay';
 import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/domain/ports';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
+import { fitElementToCanvas } from '@runge-bot/core/useCases/overlay';
 import { createOverlayToken, ensureChannelStateRow } from './channels';
 import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
 import { sql, type Kysely } from 'kysely';
@@ -298,12 +299,22 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
 
   /**
    * Adds the overlay of the file: its files must already be in the channel library (same SHA-256).
-   * Triggers the channel has are kept as they are (a forced import removed them all first).
+   * Triggers the channel has are kept as they are (a forced import removed them all first), except
+   * the alerts of the commands `replaceCommands` replaced, which the file's replace. Elements made on
+   * another canvas are fitted to the channel's (fitElementToCanvas).
    */
-  const importOverlay = async (trx: Kysely<Tables>, userId: number, overlay: ExportedOverlay, force: boolean, summary: ImportSummary) => {
+  const importOverlay = async (
+    trx: Kysely<Tables>,
+    userId: number,
+    overlay: ExportedOverlay,
+    { force, replaceCommands }: { force: boolean; replaceCommands: boolean },
+    summary: ImportSummary,
+  ) => {
     const stored = await trx.selectFrom('overlay').select(['id', 'width', 'height']).where('user_id', '=', userId).executeTakeFirstOrThrow();
+    let canvas = { width: stored.width, height: stored.height };
     if (force || (stored.width === DEFAULT_OVERLAY_WIDTH && stored.height === DEFAULT_OVERLAY_HEIGHT)) {
-      await trx.updateTable('overlay').set({ width: overlay.width, height: overlay.height }).where('id', '=', stored.id).execute();
+      canvas = { width: overlay.width, height: overlay.height };
+      await trx.updateTable('overlay').set(canvas).where('id', '=', stored.id).execute();
     }
     const assetRows = await trx.selectFrom('overlay_asset').select(['id', 'sha256']).where('overlay_id', '=', stored.id).execute();
     const assetIdBySha = new Map(assetRows.map(({ id, sha256 }) => [sha256, id]));
@@ -327,10 +338,13 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         .where('builtin_command', 'is', columns.builtin_command)
         .where('event_key', 'is', columns.event_key)
         .executeTakeFirst();
-      if (existing) {
+      const replacing = !!existing && replaceCommands && columns.source_type === 'command';
+      if (existing && !replacing) {
         summary.overlay.skipped += 1;
         continue;
       }
+      // Its elements go with it (ON DELETE CASCADE).
+      if (existing) await trx.deleteFrom('overlay_trigger').where('id', '=', existing.id).execute();
       const { insertId } = await trx.insertInto('overlay_trigger')
         .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled), cooldown_seconds: trigger.cooldownSeconds || null })
         .executeTakeFirstOrThrow();
@@ -343,11 +357,12 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
           type: element.type,
           duration_seconds: element.durationSeconds,
           delay_seconds: element.delaySeconds ?? 0,
-          config_json: JSON.stringify(element.config),
+          config_json: JSON.stringify(fitElementToCanvas(element.config, overlay, canvas)),
           asset_id: assetId,
         }).execute();
       }
-      summary.overlay.added += 1;
+      if (replacing) summary.overlay.replaced = (summary.overlay.replaced ?? 0) + 1;
+      else summary.overlay.added += 1;
     }
   };
 
@@ -450,7 +465,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         summary.timers[numInsertedOrUpdatedRows ? 'added' : 'skipped'] += 1;
       }
       await importLists(trx, userId, data.lists, summary);
-      if (data.overlay) await importOverlay(trx, userId, data.overlay, force && !replaceCommands, summary);
+      if (data.overlay) await importOverlay(trx, userId, data.overlay, { force: force && !replaceCommands, replaceCommands }, summary);
     });
     return summary;
   };

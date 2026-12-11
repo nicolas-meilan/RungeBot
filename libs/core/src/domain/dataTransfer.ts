@@ -94,4 +94,6 @@ export type ExportedData = {
 
 export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }> & {
   commands: { added: number; skipped: number; replaced?: number };
+  /** `replaced`: alerts of the commands `replaceCommands` replaced. */
+  overlay: { added: number; skipped: number; replaced?: number };
 };

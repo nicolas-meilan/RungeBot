@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ListChecks, Plus } from 'lucide-react';
+import { Download, ListChecks, Plus } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { List } from '@runge-bot/contracts/channels';
@@ -14,6 +14,7 @@ import { ErrorMessage, explainError } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { GuideLink } from '../../docs/GuideLink';
+import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
@@ -46,9 +47,10 @@ export const AvailabilityButton = ({ channelId, list, onFailure }: { channelId: 
   );
 };
 
-const ListRow = ({ channelId, list }: { channelId: string; list: List }) => {
+const ListRow = ({ channelId, canExport, list }: { channelId: string; canExport: boolean; list: List }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
+  const exporter = useExportArchive();
   return (
     <tr>
       <td data-label={t('lists.columns.list')} className="font-semibold [overflow-wrap:anywhere]">
@@ -58,7 +60,19 @@ const ListRow = ({ channelId, list }: { channelId: string; list: List }) => {
       <td data-label={t('lists.columns.status')}><AvailabilityButton channelId={channelId} list={list} /></td>
       <td data-label={t('lists.columns.expire')} className="text-fg-soft">{expirationLabel(list.expiration)}</td>
       <td data-actions="">
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-1">
+          {canExport && (
+            <Button
+              variant="ghost"
+              size="iconSm"
+              aria-label={t('lists.exportLabel', { name: list.name })}
+              title={t('lists.export')}
+              disabled={exporter.pending}
+              onClick={() => void exporter.download(channelPath(channelId, 'export', 'lists', list.name), exportFileName(list.name))}
+            >
+              <Download aria-hidden />
+            </Button>
+          )}
           <ConfirmButton
             iconOnly
             label={t('lists.deleteLabel', { name: list.name })}
@@ -67,6 +81,7 @@ const ListRow = ({ channelId, list }: { channelId: string; list: List }) => {
             onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'DELETE' })}
           />
         </div>
+        <ErrorMessage error={exporter.error} />
         <ErrorMessage error={remove.error} />
       </td>
     </tr>
@@ -160,7 +175,7 @@ export const ListsPage = () => {
             <table className="data-table">
               <colgroup><col /><col className="w-[12%]" /><col className="w-[16%]" /><col className="w-[22%]" /><col className="w-[64px]" /></colgroup>
               <thead><tr><th>{t('lists.columns.list')}</th><th>{t('lists.columns.items')}</th><th>{t('lists.columns.status')}</th><th>{t('lists.columns.expire')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
-              <tbody>{shown.map((list) => <ListRow key={list.name} channelId={channel.id} list={list} />)}</tbody>
+              <tbody>{shown.map((list) => <ListRow key={list.name} channelId={channel.id} canExport={channel.access === 'broadcaster'} list={list} />)}</tbody>
             </table>
           </div>
         )}

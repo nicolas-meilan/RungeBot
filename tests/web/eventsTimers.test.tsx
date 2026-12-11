@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Event, Timer } from '@runge-bot/contracts/channels';
-import { mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -120,6 +120,20 @@ describe('events', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/events/powerup/hydrate!'));
   });
 
+  it('downloads the export archive of a configured event, and offers none for one not set up', async () => {
+    mockSession();
+    mockEvents([FOLLOW, HYDRATE]);
+    const { archive, saved } = mockExportDownload('events/powerup/hydrate!');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events');
+    await screen.findByRole('region', { name: 'Twitch events' });
+    expect(within(rowOf('Twitch events', 'Follow')).getByRole('button', { name: 'Export Follow' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export Raid' })).toBeNull();
+    await userEvent.click(within(rowOf('Channel point rewards', 'hydrate!')).getByRole('button', { name: /^Export / }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.name).toBe('runge-bot-hydrate.zip');
+    expect(new Uint8Array(await saved[0]!.blob.arrayBuffer())).toEqual(archive);
+  });
+
   it('deletes an action after confirming', async () => {
     mockSession();
     const received = mockEvents([FOLLOW]);
@@ -191,6 +205,15 @@ describe('timers', () => {
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
     await userEvent.click(within(toastRegion).getByRole('link', { name: /Timer agua added/ }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/timers/agua'));
+  });
+
+  it('downloads the export archive of a timer', async () => {
+    mockSession();
+    mockTimers([REDES]);
+    const { saved } = mockExportDownload('timers/redes');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/timers');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export redes' }));
+    await waitFor(() => expect(saved.map(({ name }) => name)).toEqual(['runge-bot-redes.zip']));
   });
 
   it('edits a timer without changing its name', async () => {

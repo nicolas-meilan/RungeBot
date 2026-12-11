@@ -2,7 +2,7 @@ import type { ChannelPauseReason, ChannelState, TwitchUser } from '../domain/acc
 import type { ExportedData, ImportSummary } from '../domain/dataTransfer';
 import type { ChannelRepository, CommandPermissionRepository, DataTransfer, UserRepository } from '../domain/ports';
 import { parseExportedData } from './exportFormat';
-import { exportCommandTree } from './commandExport';
+import { exportDataTree, type ExportRoot } from './exportTree';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,7 +22,8 @@ export interface ChannelService {
   /** Replaces the overlay token: overlays with the old one stop receiving events. */
   regenerateOverlayToken: (channelId: number) => Promise<string>;
   exportData: (channelId: number) => Promise<ExportedData>;
-  exportCommandData: (channelId: number, alias: string) => Promise<ExportedData | undefined>;
+  /** One command, event, or overlay alert with everything it needs (exportTree.ts); undefined when it does not exist. */
+  exportTreeData: (channelId: number, root: ExportRoot) => Promise<ExportedData | undefined>;
   /** Validates a whole export file without writing anything. */
   parseExportedData: (raw: unknown) => ExportedData;
   /** Imports data, optionally replacing matching commands while preserving all other channel data. */
@@ -47,7 +48,7 @@ export const createChannelService = ({ users, channels, permissions, dataTransfe
   getOverlayToken: (channelId) => channels.getOverlayToken(channelId),
   regenerateOverlayToken: (channelId) => channels.regenerateOverlayToken(channelId),
   exportData: (channelId) => dataTransfer.exportUserData(channelId),
-  exportCommandData: async (channelId, alias) => exportCommandTree(await dataTransfer.exportUserData(channelId), alias),
+  exportTreeData: async (channelId, root) => exportDataTree(await dataTransfer.exportUserData(channelId), root),
   parseExportedData: (raw) => parseExportedData(raw, permissions),
   importData: (channelId, data, force, replaceCommands) => dataTransfer.importUserData(channelId, data, force, replaceCommands),
   getState: (channelId) => loadState(channels, channelId),

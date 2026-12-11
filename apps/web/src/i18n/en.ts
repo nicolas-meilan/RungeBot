@@ -388,6 +388,8 @@ export const en = {
     setUp: 'Set up',
     setUpLabel: 'Set up {{event}}',
     editLabel: 'Edit {{event}}',
+    export: 'Export event',
+    exportLabel: 'Export {{event}}',
     deleteLabel: 'Delete {{event}}',
     deleteQuestion: 'Delete the action of {{event}}?',
     labels: {
@@ -430,6 +432,8 @@ export const en = {
     every_other: 'Every {{count}} minutes',
     editLabel: 'Edit {{name}}',
     deleteLabel: 'Delete {{name}}',
+    export: 'Export timer',
+    exportLabel: 'Export {{name}}',
     deleteQuestion: 'Delete {{name}}?',
   },
   timerEditor: {
@@ -462,6 +466,8 @@ export const en = {
     closeTitle: 'Close the list',
     openTitle: 'Open the list',
     deleteLabel: 'Delete {{name}}',
+    export: 'Export list',
+    exportLabel: 'Export {{name}}',
     deleteQuestion: 'Delete {{name}} and its items?',
     expiration: {
       never: 'Never',
@@ -765,6 +771,8 @@ export const en = {
     saveActions: 'Save elements',
     eventSaved: 'Elements saved.',
     removeConfiguration: 'Remove configuration',
+    export: 'Export alert',
+    exportLabel: 'Export the alert of {{event}}',
     removeQuestion: 'Remove the elements for {{event}}?',
     removed: 'Configuration removed.',
     toast: {

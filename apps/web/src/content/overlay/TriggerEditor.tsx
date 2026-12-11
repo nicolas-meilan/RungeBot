@@ -1,13 +1,17 @@
-import { ArrowDown, ArrowUp, ChevronRight, Copy, FileCode2, Image, MonitorPlay, MousePointerClick, Plus, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Copy, Download, FileCode2, Image, MonitorPlay, MousePointerClick, Plus, Trash2, Type } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
+import { useCurrentChannel } from '../../channel/currentChannel';
 import { GuideLinks } from '../../docs/EditorGuide';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input, Label } from '../../ui/form';
+import { ErrorMessage } from '../../ui/messages';
 import { Switch } from '../../ui/Switch';
 import { cn } from '../../ui/cn';
+import { exportFileName, useExportArchive } from '../exportArchive';
+import { channelPath } from '../resources';
 import { ElementEditor } from './ElementEditor';
 import {
   elementSummary, isCooldownValid, isElementReady, MAX_COOLDOWN_SECONDS, MAX_ELEMENTS, triggerLabel, type ElementDraft, type TriggerDraft,
@@ -104,6 +108,8 @@ export const TriggerEditor = ({
   onRemove: () => void;
 }) => {
   const { t } = useTranslation();
+  const channel = useCurrentChannel();
+  const exporter = useExportArchive();
   const label = item ? triggerLabel(item) : undefined;
   if (!item || !draft) {
     return (
@@ -123,8 +129,16 @@ export const TriggerEditor = ({
       <CardHeader
         id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />} className="border-b border-line px-5 pt-4 pb-4 sm:px-6"
         title={label} description={t('overlay.actionsForTrigger', { event: label })}
-        actions={<Switch id={`${id}-enabled`} checked={draft.enabled} onCheckedChange={(enabled) => onChange({ ...draft, enabled })} label={t('overlay.enabled')} />}
+        actions={<>
+          {/* The stored alert, with its command and files when it has them: what the import reads. */}
+          {item.configured && <Button
+            variant="ghost" size="iconSm" aria-label={t('overlay.exportLabel', { event: label })} title={t('overlay.export')} disabled={exporter.pending}
+            onClick={() => void exporter.download(channelPath(channel.id, 'export', 'overlay', item.key), exportFileName(`overlay-${item.aliases?.[0]?.replace(/^[^\p{L}\p{N}]+/u, '') ?? label ?? item.key}`))}
+          ><Download aria-hidden /></Button>}
+          <Switch id={`${id}-enabled`} checked={draft.enabled} onCheckedChange={(enabled) => onChange({ ...draft, enabled })} label={t('overlay.enabled')} />
+        </>}
       />
+      {!!exporter.error && <div className="px-5 pt-3 sm:px-6"><ErrorMessage error={exporter.error} /></div>}
       <div className="grid min-w-0 @2xl:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
         <div data-testid="overlay-element-list" className="flex min-w-0 flex-col gap-2 border-line p-4 @max-2xl:border-b @2xl:border-r">
           {draft.elements.length === 0

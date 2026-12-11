@@ -390,6 +390,8 @@ export const es: Translation = {
     setUp: 'Configurar',
     setUpLabel: 'Configurar {{event}}',
     editLabel: 'Editar {{event}}',
+    export: 'Exportar evento',
+    exportLabel: 'Exportar {{event}}',
     deleteLabel: 'Borrar {{event}}',
     deleteQuestion: '¿Borrar la acción de {{event}}?',
     labels: {
@@ -432,6 +434,8 @@ export const es: Translation = {
     every_other: 'Cada {{count}} minutos',
     editLabel: 'Editar {{name}}',
     deleteLabel: 'Borrar {{name}}',
+    export: 'Exportar timer',
+    exportLabel: 'Exportar {{name}}',
     deleteQuestion: '¿Borrar {{name}}?',
   },
   timerEditor: {
@@ -464,6 +468,8 @@ export const es: Translation = {
     closeTitle: 'Cerrar la lista',
     openTitle: 'Abrir la lista',
     deleteLabel: 'Borrar {{name}}',
+    export: 'Exportar lista',
+    exportLabel: 'Exportar {{name}}',
     deleteQuestion: '¿Borrar {{name}} y sus elementos?',
     expiration: {
       never: 'Nunca',
@@ -767,6 +773,8 @@ export const es: Translation = {
     saveActions: 'Guardar elementos',
     eventSaved: 'Elementos guardados.',
     removeConfiguration: 'Quitar configuración',
+    export: 'Exportar alerta',
+    exportLabel: 'Exportar la alerta de {{event}}',
     removeQuestion: '¿Quitar los elementos de {{event}}?',
     removed: 'Configuración quitada.',
     toast: {

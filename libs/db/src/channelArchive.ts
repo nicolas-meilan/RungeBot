@@ -23,6 +23,25 @@ export interface ChannelExport {
   files: Map<string, Uint8Array>;
 }
 
+/**
+ * Packs exported data with the files its overlay lists (all of the library for a whole channel, the
+ * ones its alerts use for a partial export), from the channel's library.
+ */
+export const packChannelArchive = async (
+  overlay: Pick<OverlayRepository, 'listAssets'>,
+  library: Pick<OverlayAssetLibrary, 'read'>,
+  channelId: number,
+  data: ExportedData,
+): Promise<Uint8Array> => {
+  const entries: Record<string, Uint8Array> = { [DATA_FILE]: strToU8(`${JSON.stringify(data, null, 2)}\n`) };
+  const listed = new Set(data.overlay?.assets.map(({ sha256 }) => sha256));
+  for (const asset of await overlay.listAssets(channelId)) {
+    // Media is already compressed: storing it as it is keeps the export fast.
+    if (listed.has(asset.sha256)) entries[`${FILES_DIR}${asset.sha256}`] = await library.read(asset);
+  }
+  return zipSync(entries, { level: 0 });
+};
+
 /** Packs a channel's data with the files of its overlay library. */
 export const writeChannelArchive = async (
   channels: Pick<ChannelService, 'exportData'>,
@@ -31,12 +50,7 @@ export const writeChannelArchive = async (
   channelId: number,
 ): Promise<{ data: ExportedData; archive: Uint8Array }> => {
   const data = await channels.exportData(channelId);
-  const entries: Record<string, Uint8Array> = { [DATA_FILE]: strToU8(`${JSON.stringify(data, null, 2)}\n`) };
-  for (const asset of await overlay.listAssets(channelId)) {
-    // Media is already compressed: storing it as it is keeps the export fast.
-    entries[`${FILES_DIR}${asset.sha256}`] = await library.read(asset);
-  }
-  return { data, archive: zipSync(entries, { level: 0 }) };
+  return { data, archive: await packChannelArchive(overlay, library, channelId, data) };
 };
 
 /**

@@ -91,6 +91,7 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/overlay/assets', undefined, true],
   ['DELETE', '/overlay/assets/1', undefined, true],
   ['GET', '/export', undefined, true],
+  ['GET', '/export/commands/saludo', undefined, true],
   ['POST', '/import', Buffer.from(JSON.stringify({ commands: [] })), true],
 ];
 
@@ -492,6 +493,151 @@ describe('channel API', () => {
       const tampered = zipSync({ 'data.json': strToU8(JSON.stringify(data)), [`overlay-assets/${sha256}`]: new Uint8Array([1, 2, 3]) });
       await expect(importFile(Buffer.from(tampered), '?force=true')).resolves.toMatchObject({ status: 400 });
       await expect(as('streamer', channel('/overlay/assets'))).resolves.toMatchObject({ body: [expect.objectContaining({ id: assets.body[0].id })] });
+    } finally {
+      await application?.stop();
+      application = undefined;
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it('exports one command, event, or alert with everything it needs, and another channel imports it ready to run', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rungebot-partial-export-'));
+    vi.stubEnv('DATA_DIR', dataDir);
+    try {
+      await start();
+      const upload = async (bytes: Buffer, name: string) => (await as('streamer', channel('/overlay/assets'), {
+        method: 'POST', body: bytes, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': name },
+      })).body as { id: number };
+      const thanksPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+      const raidPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 2]);
+      const unusedPng = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 3]);
+      const [thanksFile, raidFile] = [await upload(thanksPng, 'gracias.png'), await upload(raidPng, 'raid.png')];
+      await upload(unusedPng, 'suelto.png');
+      const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+
+      await as('streamer', channel('/overlay/settings'), { method: 'PUT', body: { width: 1280, height: 720 } });
+      await as('streamer', channel('/lists/cola'), { method: 'PUT', body: {} });
+      const thanks = await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['gracias'], definition: { response: 'Gracias {user}' } } });
+      await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['saludo'], definition: { response: '{command=(!gracias)} {LIST.cola.name}' } } });
+      await as('streamer', channel('/commands'), { method: 'POST', body: { aliases: ['suelto'], definition: { response: 'Nada' } } });
+      await as('streamer', channel('/events/eventsub/onfollow'), { method: 'PUT', body: { action: '{command=(!gracias)}' } });
+      await as('streamer', channel('/timers/anuncio'), { method: 'PUT', body: { intervalMinutes: 15, action: '{command=(!saludo)}' } });
+      await as('streamer', channel('/timers/otro'), { method: 'PUT', body: { intervalMinutes: 20, action: 'Hola' } });
+      const media = (assetId: number) => [{ type: 'media', durationSeconds: 5, config: { volume: 30, layout: { x: 640, y: 360, width: 320, height: 180 } }, assetId }];
+      for (const [trigger, assetId] of [
+        [{ sourceType: 'command', commandId: thanks.body.id }, thanksFile.id],
+        [{ sourceType: 'eventsub', eventKey: 'onfollow' }, thanksFile.id],
+        [{ sourceType: 'eventsub', eventKey: 'onraid' }, raidFile.id],
+      ] as const) {
+        const saved = await as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: { trigger, enabled: true, elements: media(assetId) } });
+        expect(saved.status, saved.text).toBe(200);
+      }
+
+      /** A partial export as the panel downloads it. */
+      const download = async (exportPath: string) => {
+        const response = await fetch(`${url}${channel(`/export/${exportPath}`)}`, { headers: { Cookie: cookies.streamer! } });
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toMatch(/^application\/zip/);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const files = unzipSync(bytes);
+        return { bytes, files: Object.keys(files).sort(), data: JSON.parse(strFromU8(files['data.json']!)) };
+      };
+      const alertNames = (data: { overlay?: { triggers: Array<{ command?: string; eventKey?: string }> } }) => data.overlay?.triggers.map((each) => each.command ?? each.eventKey);
+
+      const command = await download('commands/saludo');
+      expect(command.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
+      expect(command.data.commands.map((each: { aliases: string[] }) => each.aliases[0])).toEqual(['!gracias', '!saludo']);
+      expect(command.data.lists.map((each: { name: string }) => each.name)).toEqual(['cola']);
+      expect(command.data).toMatchObject({ events: [], timers: [], overlay: { width: 1280, height: 720, assets: [{ sha256: sha(thanksPng), originalName: 'gracias.png' }] } });
+      expect(alertNames(command.data)).toEqual(['!gracias']);
+      expect(command.data.settings).toBeUndefined();
+
+      const event = await download('events/eventsub/onfollow');
+      expect(event.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
+      expect(event.data.events).toEqual([{ sourceType: 'eventsub', eventKey: 'onfollow', action: '{command=(!gracias)}', description: '' }]);
+      expect(event.data.commands.map((each: { aliases: string[] }) => each.aliases[0])).toEqual(['!gracias']);
+      expect(alertNames(event.data)).toEqual(['!gracias', 'onfollow']);
+
+      const raid = await download(encodeURIComponent('overlay/eventsub:onraid').replace('%2F', '/'));
+      expect(raid.files).toEqual(['data.json', `overlay-assets/${sha(raidPng)}`]);
+      expect(raid.data).toMatchObject({ commands: [], events: [], lists: [] });
+      expect(alertNames(raid.data)).toEqual(['onraid']);
+
+      const commandAlert = await download(`overlay/${encodeURIComponent(`command:${thanks.body.id}`)}`);
+      expect(commandAlert.data.commands.map((each: { aliases: string[] }) => each.aliases[0])).toEqual(['!gracias']);
+      expect(alertNames(commandAlert.data)).toEqual(['!gracias']);
+
+      const timer = await download('timers/anuncio');
+      expect(timer.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
+      expect(timer.data.timers).toEqual([{ name: 'anuncio', intervalMinutes: 15, action: '{command=(!saludo)}', description: '' }]);
+      expect(timer.data.commands.map((each: { aliases: string[] }) => each.aliases[0])).toEqual(['!gracias', '!saludo']);
+      expect(timer.data.lists.map((each: { name: string }) => each.name)).toEqual(['cola']);
+      expect(alertNames(timer.data)).toEqual(['!gracias']);
+
+      const list = await download('lists/cola');
+      expect(list.files).toEqual(['data.json']);
+      expect(list.data).toMatchObject({ commands: [], events: [], timers: [], lists: [{ name: 'cola', isAvailable: true, items: [] }] });
+      expect(list.data.overlay).toBeUndefined();
+
+      for (const missing of ['timers/nada', 'lists/nada', 'commands/nada', 'events/eventsub/onsub', 'overlay/eventsub%3Aonsub', 'overlay/builtin%3Ahelp', 'overlay/nada', `overlay/command%3A${thanks.body.id + 99}`]) {
+        await expect(as('streamer', channel(`/export/${missing}`)), missing).resolves.toMatchObject({ status: 404 });
+      }
+      await expect(as('streamer', channel('/export/events/otro/onfollow'))).resolves.toMatchObject({ status: 400 });
+
+      // Another account imports them into its own channel, of other canvases.
+      const otherId = (await getBootedRepos().users.getUserByTwitchId('3003'))!.id;
+      const importInto = (bytes: Uint8Array, query = '') => as('other', `/api/channels/${otherPublicId}/import${query}`, {
+        method: 'POST', body: Buffer.from(bytes), headers: { 'Content-Type': 'application/octet-stream' },
+      });
+      const otherSettings = (size: { width: number; height: number }) => as('other', `/api/channels/${otherPublicId}/overlay/settings`, { method: 'PUT', body: size });
+      const otherAlerts = async () => {
+        const token = await getBootedRepos().channels.getOverlayToken(otherId);
+        return (await request(url, `/overlay/${token}/config`)).body.triggers as Array<{ key: string; elements: Array<{ config: Record<string, unknown>; asset?: { url: string } }> }>;
+      };
+
+      // Same proportions, twice the size: the boxes scale.
+      expect((await otherSettings({ width: 2560, height: 1440 })).status).toBe(200);
+      await expect(importInto(event.bytes)).resolves.toMatchObject({
+        status: 200, body: { commands: { added: 1 }, events: { added: 1 }, lists: { added: 0 }, overlay: { added: 2 } },
+      });
+      expect(getBootedRepos().chatCommands.getChatCommand(otherId, 'gracias')?.definition.response).toBe('Gracias {user}');
+      await expect(getBootedRepos().chatEvents.getChatEvents(otherId)).resolves.toEqual([expect.objectContaining({ eventKey: 'onfollow', action: '{command=(!gracias)}' })]);
+      const graciasId = getBootedRepos().chatCommands.getChatCommand(otherId, 'gracias')!.id;
+      let alerts = await otherAlerts();
+      expect(alerts.map(({ key }) => key).sort()).toEqual([`command:${graciasId}`, 'eventsub:onfollow']);
+      for (const each of alerts) expect(each.elements[0]!.config).toEqual({ volume: 30, layout: { x: 1280, y: 720, width: 640, height: 360 } });
+      const library = (await as('other', `/api/channels/${otherPublicId}/overlay/assets`)).body as Array<{ originalName: string; url: string }>;
+      expect(library.map(({ originalName }) => originalName)).toEqual(['gracias.png']);
+      expect(Buffer.from(await (await fetch(`${url}${library[0]!.url}`)).arrayBuffer())).toEqual(thanksPng);
+
+      // Other proportions: the box goes back to the default one.
+      expect((await otherSettings({ width: 1080, height: 1920 })).status).toBe(200);
+      await expect(importInto(raid.bytes)).resolves.toMatchObject({ status: 200, body: { overlay: { added: 1 } } });
+      alerts = await otherAlerts();
+      expect(alerts.find(({ key }) => key === 'eventsub:onraid')!.elements[0]!.config).toEqual({ volume: 30 });
+
+      // The command's export brings what was missing; without replacing, the alert it has stays.
+      await expect(importInto(command.bytes)).resolves.toMatchObject({
+        status: 200, body: { commands: { added: 1, skipped: 1 }, lists: { added: 1 }, overlay: { added: 0, skipped: 1 } },
+      });
+      expect(getBootedRepos().chatCommands.getChatCommand(otherId, 'saludo')?.definition.response).toBe('{command=(!gracias)} {LIST.cola.name}');
+      expect(getBootedRepos().chatCommands.getChatCommand(otherId, 'suelto')).toBeUndefined();
+      // Replacing commands replaces their alerts too, fitted to this canvas, and keeps the command's ID.
+      await expect(importInto(command.bytes, '?replaceCommands=true')).resolves.toMatchObject({
+        status: 200, body: { commands: { replaced: 2 }, overlay: { added: 0, replaced: 1 } },
+      });
+      alerts = await otherAlerts();
+      expect(alerts.find(({ key }) => key === `command:${graciasId}`)!.elements[0]!.config).toEqual({ volume: 30 });
+      expect(alerts).toHaveLength(3);
+      // A timer comes with its commands, and the bot reloads the timers.
+      await expect(importInto(timer.bytes)).resolves.toMatchObject({ status: 200, body: { timers: { added: 1 }, commands: { skipped: 2 } } });
+      expect(supervisor.reloadTimers).toHaveBeenCalledWith(otherId);
+      await expect(as('other', `/api/channels/${otherPublicId}/timers`)).resolves.toMatchObject({ body: [expect.objectContaining({ name: 'anuncio' })] });
+      // Nothing of the first channel changed.
+      expect((await as('streamer', channel('/overlay/assets'))).body).toHaveLength(3);
     } finally {
       await application?.stop();
       application = undefined;

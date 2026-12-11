@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { List } from '@runge-bot/contracts/channels';
-import { mockSession, network, renderApp } from './helpers';
+import { mockExportDownload, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -110,6 +110,15 @@ describe('lists', () => {
     await userEvent.click(screen.getByRole('button', { name: 'sorteo open' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'sorteo open' }).getAttribute('aria-pressed')).toBe('true'));
     expect(received).toEqual([{ method: 'PUT', path: '/lists/sorteo/availability', body: { available: true } }]);
+  });
+
+  it('downloads the export archive of a list', async () => {
+    mockSession();
+    mockLists();
+    const { saved } = mockExportDownload('lists/cola');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/lists');
+    await userEvent.click(await screen.findByRole('button', { name: 'Export cola' }));
+    await waitFor(() => expect(saved.map(({ name }) => name)).toEqual(['runge-bot-cola.zip']));
   });
 
   it('creates a list, filters to it, and opens it from the toast', async () => {

@@ -11,7 +11,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 - **Lists** stored per channel, such as a queue of players.
 - An **overlay** (an OBS browser source) that shows media, text with text-to-speech, HTML, or embedded pages when commands, built-ins, Twitch events, or rewards run.
 - An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
-- **Export and import** of the whole channel configuration as a single JSON file.
+- **Export and import** of the whole channel configuration as one ZIP file, or of one command, event, timer, list, or overlay alert with everything it needs.
 
 ## Table of contents
 
@@ -858,7 +858,9 @@ yarn import:force <username> <file>          # replace the channel's data
 
 Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup.
 
-In the panel's **Commands** page, use the download button on a command to export just that command (a JSON file), including its defaults. Share it with someone else. During import, **Replace existing commands** updates commands with matching aliases; when it is off, existing commands stay as they are. Data missing from the JSON is always kept in the panel import.
+In the panel, the download button on a row of **Commands**, **Events**, **Timers**, or **Lists**, or on a saved alert of the **Overlay**, exports just that as the same kind of ZIP, with everything it needs to work in another channel: the commands and lists it uses (transitively, list expirations included), the overlay triggers of those commands, an event's own trigger, and the files of the included triggers. A command's trigger brings its command along. Share it with someone else. During import, **Replace existing commands** updates commands with matching aliases and replaces the overlay triggers the file has for them; when it is off, existing commands and triggers stay as they are. Data missing from the file is always kept in the panel import.
+
+When an imported trigger was made on a canvas of another size than the channel's, its elements are fitted: with the same proportions, their layouts and text sizes scale; with other proportions, their layout is dropped, so they take the default one.
 
 File format (every section and field marked optional can be left out):
 

@@ -16,7 +16,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink } from '../../docs/GuideLink';
-import { apiRequest } from '../../api/apiClient';
+import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
 import { aliasLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
@@ -177,8 +177,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'commands');
   const [open, setOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<unknown>();
+  const exporter = useExportArchive();
   const [alias] = command.aliases;
   const name = command.aliases.map(aliasLabel).join(', ');
   const request = readRequest(command);
@@ -186,23 +185,6 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
   // Removing an alias keeps the command while it has others: delete them all, one after the other.
   const removeAll = async () => {
     for (const each of command.aliases) await remove.mutateAsync({ path: channelPath(channelId, 'commands', each), method: 'DELETE' });
-  };
-  const exportCommand = async () => {
-    setExporting(true);
-    setExportError(undefined);
-    try {
-      const fileData = await apiRequest(channelPath(channelId, 'export', 'commands', alias), z.unknown());
-      const file = URL.createObjectURL(new Blob([`${JSON.stringify(fileData, null, 2)}\n`], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = file;
-      link.download = `runge-bot-${alias}.json`;
-      link.click();
-      URL.revokeObjectURL(file);
-    } catch (failure) {
-      setExportError(failure);
-    } finally {
-      setExporting(false);
-    }
   };
   return (
     <>
@@ -237,8 +219,8 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
                 size="iconSm"
                 aria-label={t('commands.exportLabel', { command: aliasLabel(alias) })}
                 title={t('commands.export')}
-                disabled={exporting}
-                onClick={() => void exportCommand()}
+                disabled={exporter.pending}
+                onClick={() => void exporter.download(channelPath(channelId, 'export', 'commands', alias), exportFileName(alias))}
               >
                 <Download aria-hidden />
               </Button>
@@ -271,7 +253,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
               onConfirm={() => void removeAll().catch(() => undefined)}
             />
           </div>
-          <ErrorMessage error={exportError} />
+          <ErrorMessage error={exporter.error} />
           <ErrorMessage error={remove.error} />
         </td>
       </tr>
