@@ -74,16 +74,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      # Node 25 and later do not ship Corepack. Call it directly: the runner may already have a yarn.cmd shim,
-      # which makes `corepack enable` fail with EEXIST.
-      - run: npm install --global corepack
-      - run: corepack yarn install --immutable
+      # Node 25 and later do not ship Corepack. Run it from npx so npm does not try to replace the runner's yarn.cmd.
+      - run: npx --yes corepack@0.34.5 yarn install --immutable
 
       - name: Set the app version from the tag
         run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
 
       # The bundles get their chunk IDs before they are packed: PostHog maps the app's stack frames with them.
-      - run: corepack yarn dist:desktop:windows
+      - run: npx --yes corepack@0.34.5 yarn dist:desktop:windows
         env:
           INJECT_SOURCEMAPS: ${{ vars.TELEMETRY_KEY != '' && secrets.POSTHOG_PERSONAL_API_KEY != '' && vars.POSTHOG_PROJECT_ID != '' && '1' || '0' }}
           HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
@@ -92,7 +90,7 @@ jobs:
 
       # The packaged app (not the dev build) must start its server: SQLite's native module, the bundle, and the assets.
       - name: Smoke test the packaged app
-        run: corepack yarn smoke:desktop "$VERSION"
+        run: npx --yes corepack@0.34.5 yarn smoke:desktop "$VERSION"
 
       # Readable stack traces for this version's errors in PostHog. The personal key only writes error tracking symbols.
       # A failure here never holds back the packages: the errors still arrive, with minified stacks.
