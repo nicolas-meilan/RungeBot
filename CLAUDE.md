@@ -21,7 +21,8 @@ yarn test:unit | test:integration | test:web | test:coverage
 yarn lint | lint:fix | build | typecheck   # build = tsc -b over every workspace but apps/web and apps/overlay
 yarn build:web | dev:web         # panel; Vite on 5173 proxies /api (WS too), /auth, /overlay to PORT
 yarn build:overlay | dev:overlay # overlay page (apps/overlay/dist)
-yarn build:landing | dev:landing # public site (apps/landing/dist; LANDING_SITE/LANDING_BASE, default rungebot.app), plus the panel's guide prerendered into docs/ and es/docs/ (build only)
+yarn build:landing | dev:landing # public site (apps/landing/dist; LANDING_SITE/LANDING_BASE, default rungebot.app), plus the panel's guide prerendered into docs/ and es/docs/ (build only); CLOUDFLARE_ANALYTICS_TOKEN adds Cloudflare Web Analytics (analytics.mjs) to every page
+yarn downloads [--repo o/n] [--json] # download counts of every GitHub release file, totals by kind (public API)
 yarn start                       # build everything and run apps/server/dist/start.js
 yarn bundle:server | smoke:bundle # apps/desktop/build (server.js + assets/) for Electron; run it with plain Node outside the repo
 yarn build:desktop | dev:desktop  # + the Electron main/preload bundle; dev:desktop opens the app (userData: %APPDATA%\RungeBot-dev)

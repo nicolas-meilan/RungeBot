@@ -118,11 +118,18 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 - La política de privacidad ya decía todo esto: `LEGAL_VERSION` no cambió.
 - Tests: casos de uso del consentimiento, API (aceptar, versión inválida, 401, `stats_disabled` una vez, ajustes del panel según instalación/cuenta), errores del overlay (sin token, límite, canal que no comparte, inactivo, body inválido), página del overlay (`errorsUrl`, reporte y tope), web (pantalla la primera vez y con términos nuevos, no después; switch de cuenta; switch de instalación; sin telemetría no se carga posthog-js; con telemetría, páginas y acciones sin nombres; configuración y `before_send`), preferencias y `serverEnv`.
 
-### H5. Landing
+### H5. Landing ✅
 
 - Cloudflare Web Analytics (script sin cookies) en la landing: visitas, páginas, idioma, país, sistema.
 - Descargas por sistema desde los `download_count` de los assets de GitHub Releases (un script o comando documentado que los lista por versión y archivo).
 - **Hecho cuando**: las visitas se ven en Cloudflare y las descargas por archivo salen del script; la política de privacidad menciona Cloudflare.
+
+**Cómo quedó** (11/12/2026; falta que el usuario vea las primeras visitas en Cloudflare después del próximo deploy de la landing)
+
+- [analytics.mjs](../apps/landing/analytics.mjs): `analyticsScript()` arma el `<script defer>` del beacon de Cloudflare con `CLOUDFLARE_ANALYTICS_TOKEN` (sin token, nada; un valor que no parece token frena el build). Lo usan [Base.astro](../apps/landing/src/layouts/Base.astro) y `headOf` de [build-docs-site.mjs](../scripts/build-docs-site.mjs), así que la guía también cuenta. `landing.yml` pasa `vars.CLOUDFLARE_ANALYTICS_TOKEN` (nombre confirmado). Probado: con token sale en la home, `/es/`, privacidad y la guía; sin token, en ninguna página.
+- [release-downloads.mjs](../scripts/release-downloads.mjs) (`yarn downloads [--repo owner/name] [--json]`): lista los `download_count` de cada archivo de cada release (paginado, sin credenciales; usa `GITHUB_TOKEN` si está) y suma por tipo: `windows-setup`, `windows-portable`, `macos`, `linux-appimage`, `linux-deb`, `update-check` (`latest*.yml`: lo baja cada app instalada al arrancar, sirve de cuenta aproximada de arranques), `update-download` (blockmaps), `checksums`. El 11/12/2026 el repo no tenía releases publicados: la lista sale vacía.
+- La política de privacidad ya mencionaba Cloudflare (G2/H1): sin cambios.
+- Tests: `analyticsScript` (sin token, con token, valor inválido) y `assetKind`/`summarizeDownloads`.
 
 ### ~~H6. Crashes nativos~~ (descartado el 11/12/2026)
 

@@ -8,6 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { languageScript } from '../apps/landing/language.mjs';
+import { analyticsScript } from '../apps/landing/analytics.mjs';
 import { LANDING_BASE, LANDING_SITE } from '../apps/landing/site.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +86,9 @@ const headOf = (language, page, title, description) => {
     `<meta property="og:url" content="${absolute(pageAddress(language, page.path))}" />`,
     `<meta property="og:image" content="${absolute(`${siteBase}og.png`)}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
-  ].join('\n    ');
+    // Cloudflare Web Analytics, as on the rest of the landing (only when the build has its token).
+    analyticsScript(),
+  ].filter(Boolean).join('\n    ');
 };
 
 const written = [];

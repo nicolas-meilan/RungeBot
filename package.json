@@ -25,6 +25,7 @@
     "dist:desktop:portable": "yarn workspace @runge-bot/desktop dist:portable",
     "dist:desktop:windows": "yarn workspace @runge-bot/desktop dist:windows",
     "smoke:desktop": "node scripts/smoke-desktop-package.mjs",
+    "downloads": "node scripts/release-downloads.mjs",
     "start": "yarn build && yarn build:web && yarn build:overlay && node apps/server/dist/start.js",
     "deleteUserTokens": "yarn build && node apps/cli/dist/deleteUserTokens.js",
     "channel:add": "yarn build && node apps/cli/dist/addChannel.js",

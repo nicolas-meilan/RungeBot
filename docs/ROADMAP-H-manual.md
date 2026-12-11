@@ -63,7 +63,12 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 - [x] Crear la cuenta en **https://dash.cloudflare.com** (plan gratis).
 - [x] Web Analytics → agregar el sitio `rungebot.app` con la opción de **script JS** (no hace falta mover el DNS a Cloudflare).
-- [x] Copiar el **token** del script (el valor de `"token"` en el snippet; es público) y cargarlo como variable del repo `CLOUDFLARE_ANALYTICS_TOKEN` (nombre a confirmar en H5). Cargado el 11/12/2026.
+- [x] Copiar el **token** del script (el valor de `"token"` en el snippet; es público) y cargarlo como variable del repo `CLOUDFLARE_ANALYTICS_TOKEN` (nombre confirmado en H5). Cargado el 11/12/2026.
+
+### Después de H5
+
+- [ ] Cuando la landing se publique de nuevo (merge a `main`), abrir `rungebot.app` y confirmar en Cloudflare → Web Analytics que aparecen las visitas (tarda unos minutos).
+- [ ] Después del primer release, correr `yarn downloads` y anotar la foto inicial (GitHub solo da totales acumulados).
 
 ### Descargas de GitHub
 
