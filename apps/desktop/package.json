@@ -1,7 +1,7 @@
 {
   "name": "@runge-bot/desktop",
   "productName": "RungeBot",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "RungeBot desktop app: the server, the panel, and the overlay in one program.",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",

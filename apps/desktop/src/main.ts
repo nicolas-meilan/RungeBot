@@ -578,7 +578,7 @@ const saveWindow = (window: BrowserWindow) => {
   }
 };
 
-const createWindow = (showWhenReady: boolean): BrowserWindow => {
+const createWindow = (): BrowserWindow => {
   const state = loadWindowState(userData, screen.getAllDisplays().map((display) => display.workArea));
   const window = new BrowserWindow({
     x: state.x,
@@ -601,13 +601,12 @@ const createWindow = (showWhenReady: boolean): BrowserWindow => {
     },
   });
   if (state.maximized) window.maximize();
-  if (showWhenReady) window.once('ready-to-show', () => window.show());
-  window.on('close', (event) => {
+  window.once('ready-to-show', () => window.show());
+  window.on('close', () => {
     saveWindow(window);
-    // Closing the window keeps the bot running in the tray; Quit (tray, Cmd+Q) really stops it.
+    // Closing the window keeps the bot running in the tray; Quit (tray, Cmd+Q) really stops it. The window is
+    // destroyed, not hidden, so the panel's renderer does not hold memory while the bot runs (during a stream, a game).
     if (quitting || !tray) return;
-    event.preventDefault();
-    window.hide();
     if (!preferences.trayHintShown) {
       const { title, body } = messages().trayHint;
       notify(title, body);
@@ -641,7 +640,7 @@ const createWindow = (showWhenReady: boolean): BrowserWindow => {
 function showPanel(pathname?: string) {
   if (quitting) return;
   if (!mainWindow) {
-    mainWindow = createWindow(true);
+    mainWindow = createWindow();
     const page = server?.isReady() ? mainWindow.loadURL(`${APP_ORIGIN}${pathname ?? ''}`) : showLoading(mainWindow, false);
     void page.catch(logError('Could not load the panel'));
   } else {
@@ -753,8 +752,9 @@ const start = async () => {
   setInterval(() => { void refreshOverlayUrls(); }, OVERLAY_URLS_REFRESH_MS).unref();
   setInterval(() => { void runDailyBackup(); }, DAILY_BACKUP_CHECK_MS).unref();
 
+  // Started hidden, no window exists until the tray opens one (showPanel).
   const showWindow = !startedHidden || !tray;
-  mainWindow = createWindow(showWindow);
+  if (showWindow) mainWindow = createWindow();
   if (app.isPackaged) {
     updates = createUpdateController({
       updater: createElectronUpdater((line) => console.log(line)),
