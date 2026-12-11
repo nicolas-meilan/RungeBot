@@ -33,8 +33,8 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ## Antes de H2
 
-- [ ] En PostHog, crear una **clave personal** (`phx_...`) con el **mínimo permiso** para subir source maps (según la doc de PostHog de ese momento). No la pegues en la conversación ni en ningún archivo.
-- [ ] Cargarla en GitHub como **secret** `POSTHOG_PERSONAL_API_KEY`, y el ID del proyecto como variable `POSTHOG_PROJECT_ID` (nombres a confirmar en H2).
+- [x] En PostHog, crear una **clave personal** (`phx_...`) con el **mínimo permiso** para subir source maps (según la doc de PostHog de ese momento). No la pegues en la conversación ni en ningún archivo.
+- [x] Cargarla en GitHub como **secret** `POSTHOG_PERSONAL_API_KEY`, y el ID del proyecto como variable `POSTHOG_PROJECT_ID` (nombres a confirmar en H2). Hecho el 11/12/2026; H2 confirma que el permiso alcanza para subir source maps.
 
 ## Durante H2
 
