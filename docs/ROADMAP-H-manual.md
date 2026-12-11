@@ -44,7 +44,7 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ## Durante H3
 
-- [ ] Armar en PostHog el dashboard (Dashboards → New dashboard "RungeBot uso"; cada ítem es Product analytics → New insight → Trends, y "Add to dashboard"):
+- [x] Armar en PostHog el dashboard (hecho el 11/12/2026 con un script por la API; borrar la clave personal que se usó para eso) (Dashboards → New dashboard "RungeBot uso"; cada ítem es Product analytics → New insight → Trends, y "Add to dashboard"):
   - **Instalaciones activas por día**: evento `heartbeat`, medida "Unique users" (el usuario es la instalación), intervalo día, últimos 30 días. Duplicarlo con breakdown por `version` y otro por `mode`.
   - **Canales activos por día**: evento `channel_heartbeat`, medida "Unique values of property" → `channel_id` (si no aparece, "Count distinct" de `channel_id` en las fórmulas), breakdown por `platform`; otro con breakdown por `version`.
   - **Arranques por modo y distribución**: evento `app_started`, total, breakdown por `mode` y otro por `distribution`.

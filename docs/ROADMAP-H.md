@@ -92,13 +92,14 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 - `app_started`, `heartbeat` de la instalación y `channel_heartbeat` por canal, con contadores agregados (en memoria y, para no perderlos al cerrar, en la base), respetando el switch de cada cuenta.
 - **Hecho cuando**: tests de los contadores y del switch por cuenta; un dashboard en PostHog con instalaciones y canales activos por versión, modo y plataforma.
 
-**Cómo quedó** (11/12/2026; falta que el usuario arme el dashboard con los pasos de [ROADMAP-H-manual.md](ROADMAP-H-manual.md))
+**Cómo quedó** (11/12/2026)
 
 - Migración `021_usage_counters`: tabla `telemetry_counter` (`user_id` FK con cascade, `name`, `count >= 0`, PK `(user_id, name)`) e `installation.last_heartbeat_at`. `database.db` todavía no la tiene: la aplica el próximo arranque (con su backup `pre-migration`).
 - `TelemetryRepository` suma `getChannelUsage` (por canal: ID aleatorio, `platform`, `share_stats`, listo, pausa, bot propio o compartido, IA, y cuántos comandos, eventos, timers, listas, variables, triggers, elementos y archivos de overlay), `addUsageCounters` (upsert que suma; tira los de cuentas que ya no existen), `getUsageCounters`, `getLastHeartbeatAt` y `completeHeartbeat` (borra todos los contadores y anota la hora). Todo Kysely, sin SQL propio de SQLite.
 - [usageStats.ts](../apps/server/src/services/usageStats.ts): contadores `chat_commands`, `twitch_events`, `other_runs` (fuente `command`: timers y acciones), `overlay_alerts` (la alerta llegó al menos a un overlay) y `live_hours` (chequeo horario del supervisor, `liveChannelIds()`). Solo cuenta con la telemetría activa. Guarda cada 10 min y al parar (si falla, los guarda en el próximo intento). Cada hora, si pasaron 24 h desde el último (o nunca hubo uno, así que el primero sale al primer arranque), manda `heartbeat` y un `channel_heartbeat` por cuenta con `share_stats`, con `was_live`; los contadores de las cuentas que no comparten se borran sin salir. Sin telemetría configurada es `inactiveUsageStats`.
 - `app_started` desde `runServer` con `channels` y `distribution` (variable nueva `TELEMETRY_DISTRIBUTION`: `setup`/`portable`/`development`, la pone el escritorio en `serverEnv`; en un server no va). Las propiedades fijas (versión, modo, sistema) las suma el adapter.
 - Nest: `USAGE_STATS` en `SharedModule`; `BotEventsServer` tiene `onOverlayAlert` y `onCommandExecuted` cuenta por fuente; `BotService` le da los canales en vivo.
+- Dashboard "RungeBot uso" en PostHog (11/12/2026), creado por la API con un script de una sola vez (no quedó en el repo): instalaciones activas (total, por versión y por modo), canales activos (por plataforma y por versión), arranques (por modo y por distribución), uso diario y retención semanal.
 - Tests: migración desde la 020 (esquema igual a una base nueva), repositorio (conteos, upsert, cuentas borradas, heartbeat), servicio (persistir entre reinicios, uno por día, switch por cuenta, inactivo, reintento), `BotEventsServer` (avisa de cada corrida y de cada alerta mostrada), `runServer` (`app_started`), config y `serverEnv`.
 
 ### H4. Panel, overlay y aceptación ✅
