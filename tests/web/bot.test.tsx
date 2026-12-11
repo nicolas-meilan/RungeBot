@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@runge-bot/contracts/session';
@@ -26,6 +26,12 @@ describe('bot page', () => {
     const header = screen.getByTestId('page-header');
     expect(screen.getByTestId('page-scroll').contains(header)).toBe(false);
     expect(screen.getByRole('main').contains(header)).toBe(true);
+    // The fade under the header grows as the page scrolls.
+    const scroller = screen.getByTestId('page-scroll');
+    expect(scroller.style.getPropertyValue('--scroll')).toBe('');
+    scroller.scrollTop = 20;
+    fireEvent.scroll(scroller);
+    expect(scroller.style.getPropertyValue('--scroll')).toBe('20px');
 
     const change = screen.getByRole('region', { name: 'Change the bot' });
     const login = within(change).getByLabelText('Bot\'s Twitch login') as HTMLInputElement;

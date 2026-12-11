@@ -286,18 +286,20 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
         </header>
         {/*
           The page's header stays above the part that scrolls; a page without one starts at the top. The page fades out
-          as it reaches the header: the fade is as tall as the space above the content, so at rest it covers nothing.
+          as it reaches the header: at rest the fade is as tall as the space above the content, so it covers nothing,
+          and as the page scrolls (--scroll) it grows to half as tall again, so the content fades from further away.
         */}
         <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden [&>header]:mb-0', frameClass, wide ? 'pt-4 lg:pt-6' : 'pt-6 lg:pt-9')} />
           <div
             data-testid="page-scroll"
+            onScroll={wide ? undefined : (event) => event.currentTarget.style.setProperty('--scroll', `${event.currentTarget.scrollTop}px`)}
             className={cn(
               'min-h-0 flex-1 overscroll-contain',
-              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_--spacing(9))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_--spacing(12))]',
+              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
             )}
           >
-            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'pt-9 pb-6 lg:pt-12 lg:pb-9')}>
+            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
               <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
             </div>
           </div>
