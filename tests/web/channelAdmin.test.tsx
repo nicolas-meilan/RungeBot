@@ -292,9 +292,9 @@ describe('overlay', () => {
     expect((screen.getByRole('button', { name: 'Add element' }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
     expect(screen.queryByTestId('overlay-empty-selection')).toBeNull();
-    const overlayPageFrame = screen.getByRole('main').firstElementChild;
+    const overlayPageFrame = screen.getByTestId('page-scroll').firstElementChild;
     expect(overlayPageFrame?.className).toContain('max-w-none');
-    expect(overlayPageFrame?.className).toContain('lg:[--page-px:--spacing(5)]');
+    expect(overlayPageFrame?.className).toContain('lg:px-5');
     expect(screen.getByRole('main').className).toContain('overflow-hidden');
     // The overlay editor starts with the menu collapsed to its icons.
     expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');

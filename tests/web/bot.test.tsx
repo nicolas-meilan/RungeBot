@@ -22,8 +22,10 @@ describe('bot page', () => {
     expect(within(account).getByText('Logged in')).toBeTruthy();
     expect(await within(account).findByText('Bot running')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bot' }).getAttribute('aria-current')).toBe('page');
-    // Every page's header stays at the top while the page scrolls.
-    expect(screen.getByTestId('page-header').className).toContain('sticky top-0');
+    // Every page's header stays still above the part that scrolls.
+    const header = screen.getByTestId('page-header');
+    expect(screen.getByTestId('page-scroll').contains(header)).toBe(false);
+    expect(screen.getByRole('main').contains(header)).toBe(true);
 
     const change = screen.getByRole('region', { name: 'Change the bot' });
     const login = within(change).getByLabelText('Bot\'s Twitch login') as HTMLInputElement;

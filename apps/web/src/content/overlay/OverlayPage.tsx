@@ -180,7 +180,7 @@ export const OverlayPage = () => {
   };
 
   return (
-    <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3 [&>header]:mb-0">
+    <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3">
       <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
         <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
         <GuideLink page="channel" section="overlay" />

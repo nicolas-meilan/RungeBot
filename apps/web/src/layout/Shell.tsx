@@ -17,7 +17,7 @@ import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
-import { Avatar } from '../ui/layout';
+import { Avatar, PageHeaderSlot } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { Select } from '../ui/Select';
 import { sectionsFor, type SectionPath } from './sections';
@@ -121,6 +121,10 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
     storeMenuCollapsed(!collapsed);
     setStoredCollapsed(!collapsed);
   };
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
+  /** The overlay editor uses the whole width and height; the other pages a centered column. */
+  const wide = pathname.endsWith('/overlay');
+  const frameClass = wide ? 'max-w-none px-3 sm:px-4 lg:px-5' : 'max-w-[1400px] px-4 sm:px-6 lg:px-10';
   /** Only on wide windows: the drawer always shows everything. */
   const whenCollapsed = (className: string) => (collapsed ? className : undefined);
   const itemClass = cn(navItemClass, whenCollapsed('lg:justify-center lg:px-0'));
@@ -280,9 +284,13 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
           </Button>
         </header>
-        <main className={`relative min-h-0 flex-1 ${pathname.endsWith('/overlay') ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          <div className={`mx-auto w-full ${pathname.endsWith('/overlay') ? 'flex h-full min-h-0 max-w-none flex-col px-(--page-px) py-4 [--page-px:--spacing(3)] sm:[--page-px:--spacing(4)] lg:py-6 lg:[--page-px:--spacing(5)]' : 'max-w-[1400px] px-(--page-px) py-6 [--page-px:--spacing(4)] sm:[--page-px:--spacing(6)] lg:py-9 lg:[--page-px:--spacing(10)]'}`}>
-            {children}
+        {/* The page's header stays above the part that scrolls; a page without one starts at the top. */}
+        <main className="group/main relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden', frameClass, wide ? 'pt-4 lg:pt-6 [&>header]:mb-3' : 'pt-6 lg:pt-9')} />
+          <div data-testid="page-scroll" className={cn('min-h-0 flex-1 overscroll-contain', wide ? 'overflow-hidden' : 'overflow-y-auto')}>
+            <div className={cn('mx-auto w-full group-has-[[data-testid=page-header]]/main:pt-0', frameClass, wide ? 'flex h-full min-h-0 flex-col py-4 lg:py-6' : 'py-6 lg:py-9')}>
+              <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
+            </div>
           </div>
         </main>
       </div>
