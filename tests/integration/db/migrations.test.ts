@@ -668,7 +668,8 @@ describe('019_telemetry', () => {
       VALUES (6, '00000000-0000-4000-8000-000000000006', '1002', 'otro', 'otro')`.execute(db.kysely);
     const before = Date.now();
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['019_telemetry'] });
+    const upTo019 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '020'));
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo019 })).resolves.toMatchObject({ applied: ['019_telemetry'] });
     const users = await rows<{ id: number; public_id: string; telemetry_id: string; terms_accepted_version: string | null; share_stats: number }>(
       db, 'SELECT id, public_id, telemetry_id, terms_accepted_version, share_stats FROM "user" ORDER BY id',
     );
@@ -699,5 +700,33 @@ describe('019_telemetry', () => {
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });
     expect(await schemaOf(migrated)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('020_user_public_id_triggers', () => {
+  const upTo019 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '020'));
+
+  it('restores the public_id triggers a database lacks, giving users without one a UUID, and leaves the schema of a new database', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo019 });
+    await sql`DROP TRIGGER user_public_id_required_insert`.execute(db.kysely);
+    await sql`DROP TRIGGER user_public_id_required_update`.execute(db.kysely);
+    await sql`UPDATE user SET public_id = NULL WHERE id = 1`.execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['020_user_public_id_triggers'] });
+    const [user] = await rows<{ public_id: string }>(db, 'SELECT public_id FROM user WHERE id = 1');
+    expect(user.public_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    await expect(sql`UPDATE user SET public_id = '' WHERE id = 1`.execute(db.kysely)).rejects.toThrow(/public_id is required/);
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+
+  it('changes nothing in a database that has the triggers', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo019 });
+    const before = { schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') };
+    await migrateDatabase(db, { backupDir });
+    expect({ schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') }).toEqual(before);
   });
 });
