@@ -1,23 +1,21 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, Info, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
-import { useOpenPanelDialog } from '../about/PanelDialogs';
 import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
-import { DisconnectButton } from '../session/DisconnectButton';
-import { LogoutButton } from '../session/LogoutButton';
+import { AccountMenu } from '../session/AccountMenu';
 import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
-import { Avatar, PageHeaderSlot } from '../ui/layout';
+import { PageHeaderSlot } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { Select } from '../ui/Select';
 import { sectionsFor, type SectionPath } from './sections';
@@ -110,7 +108,6 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { connection } = usePanelEvents();
-  const openDialog = useOpenPanelDialog();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
   const [storedCollapsed, setStoredCollapsed] = useState(readMenuCollapsed);
@@ -248,24 +245,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
             <ConnectionStatus connection={connection} collapsed={collapsed} />
             <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
-            <div className={cn('flex items-center gap-3 rounded-xl bg-surface p-2.5', whenCollapsed('lg:flex-col lg:gap-2 lg:p-1.5'))}>
-              <Avatar name={session.user.username} />
-              <div className={cn('flex min-w-0 flex-1 flex-col leading-tight', whenCollapsed('lg:hidden'))}>
-                <span className="truncate text-sm font-semibold text-fg">{session.user.username}</span>
-                <span className="truncate text-xs text-fg-muted">Twitch: {session.user.login}</span>
-              </div>
-              <LogoutButton iconOnly />
-            </div>
-            <DisconnectButton className={cn('mt-1', whenCollapsed('lg:mx-auto'))} labelClassName={cn(whenCollapsed('lg:sr-only'))} showTitle={collapsed} />
-            <button
-              type="button"
-              className={cn('flex w-fit cursor-pointer items-center gap-2 border-0 bg-transparent px-1 pt-2 text-xs text-fg-muted hover:text-fg', whenCollapsed('lg:mx-auto'))}
-              title={collapsed ? t('shell.about') : undefined}
-              onClick={() => { closeMenu(); openDialog('about'); }}
-            >
-              <Info className="size-3.5" aria-hidden />
-              <span className={cn(whenCollapsed('lg:sr-only'))}>{t('shell.about')}</span>
-            </button>
+            <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
           </div>
         </nav>
         <div className="relative flex min-w-0 flex-1 flex-col">

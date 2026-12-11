@@ -95,7 +95,8 @@ describe('about', () => {
     mockSettings();
     network.use(http.get('/health', () => HttpResponse.json({ status: 'ok', version: '1.2.3' })));
     const { history } = renderApp(SETTINGS_PATH);
-    await userEvent.click(await screen.findByRole('button', { name: 'About RungeBot' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Account menu of / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'About RungeBot' }));
     const dialog = await screen.findByRole('dialog', { name: 'RungeBot' });
     expect(await within(dialog).findByText('Version 1.2.3')).toBeTruthy();
     expect(history.location.pathname).toBe(SETTINGS_PATH);

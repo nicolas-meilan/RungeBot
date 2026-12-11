@@ -120,9 +120,11 @@ describe('bot page', () => {
     await screen.findByRole('region', { name: 'Bot account' });
     // It is an account action, so it lives in the menu, under the account, not on a channel's page.
     expect(screen.queryByRole('region', { name: 'Disconnect your account' })).toBeNull();
-    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Disconnect my account' }));
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: /^Account menu of / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect account…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
-    expect(within(dialog).getByText(/logs you out everywhere/)).toBeTruthy();
+    expect(within(dialog).getByText('RungeBot\'s access to Twitch is revoked')).toBeTruthy();
+    expect(within(dialog).getByText('Commands, events, and timers')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
     await waitFor(() => expect(disconnected).toBe(true));
     expect(await screen.findByRole('link', { name: /Log in with Twitch/ })).toBeTruthy();
@@ -134,7 +136,8 @@ describe('bot page', () => {
     network.use(http.post('/api/session/disconnect', () => HttpResponse.json({ message: 'Twitch did not answer.' }, { status: 502 })));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/bot');
     await screen.findByRole('region', { name: 'Bot account' });
-    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Disconnect my account' }));
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: /^Account menu of / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect account…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
     expect(await within(dialog).findByText(/Twitch did not answer/)).toBeTruthy();

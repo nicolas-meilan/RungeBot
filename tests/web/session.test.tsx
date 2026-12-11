@@ -65,7 +65,8 @@ describe('session', () => {
       return new HttpResponse(null, { status: 204 });
     }));
     renderApp();
-    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Account menu of / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
     const confirmation = await screen.findByRole('alertdialog', { name: 'Log out?' });
     expect(loggedOut).toBe(false);
     await userEvent.click(within(confirmation).getByRole('button', { name: 'Log out' }));
@@ -82,7 +83,8 @@ describe('session', () => {
       return new HttpResponse(null, { status: 204 });
     }));
     renderApp();
-    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Account menu of / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
     const confirmation = await screen.findByRole('alertdialog', { name: 'Log out?' });
     await userEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -94,7 +96,7 @@ describe('session', () => {
     mockSession();
     mockStatus();
     const { queryClient } = renderApp();
-    await screen.findByRole('button', { name: 'Log out' });
+    await screen.findByRole('button', { name: /^Account menu of / });
     mockSession(null);
     network.use(http.get('/api/anything', () => HttpResponse.json({ message: 'Log in to the panel.' }, { status: 401 })));
     const { apiRequest } = await import('../../apps/web/src/api/apiClient');
