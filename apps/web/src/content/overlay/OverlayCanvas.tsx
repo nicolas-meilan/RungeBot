@@ -1,5 +1,5 @@
 import { MonitorPlay, Play } from 'lucide-react';
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlaySettings } from '@runge-bot/contracts/overlay';
 import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
@@ -98,6 +98,19 @@ export const OverlayCanvas = ({
   const aspectRatio = `${Math.max(1, width)} / ${Math.max(1, height)}`;
   // As wide as the card, but never taller than the view: any resolution fits whole, without scroll.
   const fitted = { aspectRatio, width: `min(100%, calc(${CANVAS_MAX_HEIGHT} * ${Math.max(1, width)} / ${Math.max(1, height)}))` };
+  // The preview page is laid out at the canvas resolution, as in OBS, and drawn scaled down to the fitted box.
+  const previewBox = useRef<HTMLDivElement>(null);
+  const [previewScale, setPreviewScale] = useState(0);
+  useLayoutEffect(() => {
+    const node = previewBox.current;
+    if (!node) return undefined;
+    const update = () => setPreviewScale(Math.min(node.clientWidth / Math.max(1, width), node.clientHeight / Math.max(1, height)));
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [width, height, tab, previewUrl]);
 
   const begin = (event: ReactPointerEvent<HTMLElement>, index: number, mode: Interaction['mode']) => {
     if (event.button !== 0) return;
@@ -180,7 +193,6 @@ export const OverlayCanvas = ({
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">
           <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
             {boxes}
-            <span className="pointer-events-none absolute top-3 right-3 z-50 rounded-md border border-white/20 bg-black/60 px-2.5 py-1 text-xs font-medium text-white">{width} &times; {height} px</span>
             {boxes.length === 0 && <p className="absolute inset-0 m-auto flex items-center justify-center text-center text-xs text-white/60">{t('overlay.layout.empty')}</p>}
           </div>
         </div>
@@ -188,7 +200,12 @@ export const OverlayCanvas = ({
       <div role="tabpanel" aria-label={t('overlay.previewTitle')} hidden={tab !== 'preview'} className="flex flex-col gap-3">
         <div role="region" aria-label={t('overlay.previewTitle')} data-testid="overlay-preview-canvas-viewport" className="flex justify-center rounded-xl">
           {previewUrl
-            ? <iframe key={previewUrl} ref={previewFrame} title={t('overlay.previewTitle')} src={previewUrl} allow="autoplay" className="shrink-0 rounded-xl border border-line-strong bg-[#11141c]" style={fitted} />
+            ? <div ref={previewBox} className="relative shrink-0 overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted}>
+              <iframe
+                key={previewUrl} ref={previewFrame} title={t('overlay.previewTitle')} src={previewUrl} allow="autoplay" className="absolute top-0 left-0 border-0 bg-transparent"
+                style={{ width: `${width}px`, height: `${height}px`, transform: `scale(${previewScale})`, transformOrigin: '0 0' }}
+              />
+            </div>
             : <div className="shrink-0 rounded-xl border border-dashed border-line-strong" style={fitted} />}
         </div>
       </div>

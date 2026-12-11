@@ -331,6 +331,11 @@ describe('overlay', () => {
     expect(screen.getByRole('button', { name: 'Test alert' })).toBeTruthy();
     expect(screen.getByTitle('Preview')).toBe(previewFrame);
     expect((await screen.findByTestId('overlay-preview-canvas-viewport')).className).not.toContain('overflow-auto');
+    // The preview page lays out at the canvas resolution, as in OBS, and is scaled down whole to fit.
+    expect(previewFrame.style.width).toBe('1920px');
+    expect(previewFrame.style.height).toBe('1080px');
+    expect(previewFrame.style.transform).toMatch(/^scale\(/);
+    expect(previewFrame.parentElement!.className).toContain('overflow-hidden');
     await userEvent.click(screen.getByRole('tab', { name: 'Editing canvas' }));
     expect(screen.getByTitle('Preview')).toBe(previewFrame);
     const getVisibleTriggerNames = () => Array.from(list.querySelectorAll('button[aria-pressed]')).map((button) => button.textContent);
