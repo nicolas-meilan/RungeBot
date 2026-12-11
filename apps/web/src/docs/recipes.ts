@@ -18,11 +18,11 @@ export const RECIPES: Recipe[] = [
         title: 'Un saludo con dos nombres',
         summary: 'El comando más simple: un texto con el nombre de quien lo usa.',
         steps: [
-          { kind: 'command', aliases: ['hola', 'buenas'], response: '¡Hola, {USER.displayName}! Qué bueno verte por acá 💜', description: 'Saluda a quien lo escribe' },
+          { kind: 'command', aliases: ['hola', 'buenas'], response: '¡Hola, {USER.displayName}! Qué bueno verte por aquí 💜', description: 'Saluda a quien lo escribe' },
         ],
         conversation: [
-          { kind: 'chat', user: 'viewer', message: '!hola', replies: ['¡Hola, Ana! Qué bueno verte por acá 💜'] },
-          { kind: 'chat', user: 'viewer2', message: '!buenas', replies: ['¡Hola, Beto! Qué bueno verte por acá 💜'] },
+          { kind: 'chat', user: 'viewer', message: '!hola', replies: ['¡Hola, Ana! Qué bueno verte por aquí 💜'] },
+          { kind: 'chat', user: 'viewer2', message: '!buenas', replies: ['¡Hola, Beto! Qué bueno verte por aquí 💜'] },
         ],
         notes: [
           '`hola` y `buenas` son alias: dos nombres para el mismo comando.',
@@ -103,7 +103,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'El permiso `MOD` deja usarlo a moderadores y a quienes están por encima (el bot y vos).',
+          'El permiso `MOD` deja usarlo a moderadores y a quienes están por encima (el bot y tú).',
           '`{username=(...)}` saca la `@` y pasa el nombre a minúsculas, así el link funciona aunque escriban `@Beto`.',
           'Los mensajes fijos del bot, como el de permiso denegado, están en inglés.',
         ],
@@ -231,7 +231,7 @@ export const RECIPES: Recipe[] = [
             description: 'Llama al primero de la cola',
           },
           { kind: 'command', aliases: ['cerrarcola'], role: 'MOD', response: '{silent=({command=(!listoff cola)})}🔒 La cola está cerrada', description: 'Cierra la cola' },
-          { kind: 'command', aliases: ['abrircola'], role: 'MOD', response: '{silent=({command=(!liston cola)})}🔓 La cola está abierta: usá !sumarme', description: 'Abre la cola' },
+          { kind: 'command', aliases: ['abrircola'], role: 'MOD', response: '{silent=({command=(!liston cola)})}🔓 La cola está abierta: usa !sumarme', description: 'Abre la cola' },
         ],
         conversation: [
           { kind: 'chat', user: 'viewer', message: '!sumarme', replies: ['✅ Ana se sumó a la cola'] },
@@ -446,12 +446,12 @@ export const RECIPES: Recipe[] = [
         title: 'Recompensas de puntos de canal',
         summary: 'Una acción para una recompensa concreta, otra que usa el texto que escribe quien canjea, y una para el resto.',
         steps: [
-          { kind: 'event', key: 'Hidratate', reward: true, action: '💧 {USER.displayName} canjeó "{DATA.reward.title}": ¡todo el chat a tomar agua!' },
+          { kind: 'event', key: 'Hidrátate', reward: true, action: '💧 {USER.displayName} canjeó "{DATA.reward.title}": ¡todo el chat a tomar agua!' },
           { kind: 'event', key: 'Pregunta al streamer', reward: true, action: '❓ Pregunta de {USER.displayName}: {MESSAGE}' },
           { kind: 'event', key: 'onpowerup', action: '✨ {USER.displayName} canjeó {DATA.reward.title} por {DATA.reward.cost} puntos' },
         ],
         conversation: [
-          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r1', title: 'Hidratate', cost: 100 } }, replies: ['💧 Ana canjeó "Hidratate": ¡todo el chat a tomar agua!'] },
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', user_input: '', reward: { id: 'r1', title: 'Hidrátate', cost: 100 } }, replies: ['💧 Ana canjeó "Hidrátate": ¡todo el chat a tomar agua!'] },
           { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: '¿Qué juego sigue?', reward: { id: 'r2', title: 'Pregunta al streamer', cost: 500 } }, replies: ['❓ Pregunta de Beto: ¿Qué juego sigue?'] },
           { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', user_input: '', reward: { id: 'r3', title: 'Elegir emote', cost: 300 } }, replies: ['✨ Carla canjeó Elegir emote por 300 puntos'] },
         ],
@@ -496,21 +496,21 @@ export const RECIPES: Recipe[] = [
             kind: 'list',
             name: 'tips',
             items: [
-              { key: '1', value: '📸 Seguime en Instagram: @streamer' },
-              { key: '2', value: '💜 ¿Te gusta el stream? Tirá un follow' },
-              { key: '3', value: '🤖 Escribí !commands para ver todo lo que podés usar' },
+              { key: '1', value: '📸 Sígueme en Instagram: @streamer' },
+              { key: '2', value: '💜 ¿Te gusta el stream? Deja un follow' },
+              { key: '3', value: '🤖 Escribe !commands para ver todo lo que puedes usar' },
             ],
           },
           { kind: 'command', aliases: ['tip'], subcommand: true, response: '{LIST.tips.find({random=(1,3)}).value}', description: 'Un mensaje al azar de la lista tips' },
           { kind: 'timer', name: 'tips', minutes: 20, action: '{command=(!tip)}' },
         ],
         conversation: [
-          { kind: 'timer', name: 'tips', replies: [{ shown: '💜 ¿Te gusta el stream? Tirá un follow', pattern: '^(📸 Seguime en Instagram: @streamer|💜 ¿Te gusta el stream\\? Tirá un follow|🤖 Escribí !commands para ver todo lo que podés usar)$' }] },
+          { kind: 'timer', name: 'tips', replies: [{ shown: '💜 ¿Te gusta el stream? Deja un follow', pattern: '^(📸 Sígueme en Instagram: @streamer|💜 ¿Te gusta el stream\\? Deja un follow|🤖 Escribe !commands para ver todo lo que puedes usar)$' }] },
         ],
         notes: [
           'Los timers corren solo mientras el stream está en vivo.',
           '`!tip` es un **subcomando**: nadie lo puede escribir en el chat, pero el timer lo llama con `{command=(!tip)}`.',
-          'Las claves de la lista son `1`, `2` y `3`, así `{random=(1,3)}` elige una. Para sumar un mensaje, agregá el elemento `4` y cambiá el `3` por `4`.',
+          'Las claves de la lista son `1`, `2` y `3`, así `{random=(1,3)}` elige una. Para sumar un mensaje, agrega el elemento `4` y cambia el `3` por `4`.',
         ],
       },
       en: {
@@ -742,7 +742,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. Un header `Authorization` con un token de Twitch recibe solo el prefijo `Bearer`.',
           'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`.',
-          'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitás, cambiá el separador del comando.',
+          'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitas, cambia el separador del comando.',
         ],
       },
       en: {
@@ -987,10 +987,10 @@ export const RECIPES: Recipe[] = [
           { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: [], overlay: 'el GIF y su sonido, con «¡Gracias por el follow, Ana! 💜» abajo, durante 6 segundos' },
         ],
         notes: [
-          'Subí `follow.gif` y `follow.mp3` con **Elegí un archivo** de cada elemento: quedan en la biblioteca del canal para usarlos en otros disparadores.',
-          'Los tres elementos arrancan juntos (sin espera) y duran 6 segundos. Arrastrá cada caja en el lienzo para ubicarla; el sonido no tiene caja.',
-          '`{DATA.user_name}` es el nombre de quien siguió el canal. Para agradecer también en el chat, sumá la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
-          'Antes de guardar, probala con **Probar alerta** en la pestaña **Vista previa** del lienzo.',
+          'Sube `follow.gif` y `follow.mp3` con **Elige un archivo** de cada elemento: quedan en la biblioteca del canal para usarlos en otros disparadores.',
+          'Los tres elementos arrancan juntos (sin espera) y duran 6 segundos. Arrastra cada caja en el lienzo para ubicarla; el sonido no tiene caja.',
+          '`{DATA.user_name}` es el nombre de quien siguió el canal. Para agradecer también en el chat, suma la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
+          'Antes de guardar, pruébala con **Probar alerta** en la pestaña **Vista previa** del lienzo.',
         ],
       },
       en: {
@@ -1052,7 +1052,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Un video con sonido es un solo elemento: el volumen es el del video.',
           'El texto del sub tiene 1 segundo de espera, así aparece cuando el video ya arrancó.',
-          'El overlay no corre funciones: muestra los datos como llegan. El tier llega como `1000`, `2000` o `3000`; para mostrarlo como 1, 2 o 3, calculalo en el chat como en la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
+          'El overlay no corre funciones: muestra los datos como llegan. El tier llega como `1000`, `2000` o `3000`; para mostrarlo como 1, 2 o 3, calcúlalo en el chat como en la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
           'En un regalo anónimo `{DATA.user_name}` llega vacío y el texto empieza con «regaló».',
         ],
       },
@@ -1220,7 +1220,7 @@ export const RECIPES: Recipe[] = [
           '`{silent=(...)}` arma el texto sin mandarlo al chat; el overlay lo recibe como `{SILENT_RESPONSE}`.',
           'El texto está oculto (sin **Visible en el overlay**): solo se lee. La duración tiene que alcanzar para el mensaje más largo.',
           'El cooldown de 20 segundos evita que un mensaje pise al anterior.',
-          'Para dejarlo solo a suscriptores, poné **Quién puede usarlo** en `SUBSCRIPTOR`.',
+          'Para dejarlo solo a suscriptores, pon **Quién puede usarlo** en `SUBSCRIPTOR`.',
         ],
       },
       en: {
@@ -1272,7 +1272,7 @@ export const RECIPES: Recipe[] = [
           { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: '¿Qué juego sigue?', reward: { id: 'r2', title: 'Pregunta al streamer', cost: 500 } }, replies: ['❓ Beto preguntó: ¿Qué juego sigue?'], overlay: 'el sonido y «❓ Beto: ¿Qué juego sigue?», leído en voz alta' },
         ],
         notes: [
-          'Primero creá la recompensa en **Eventos → Nueva recompensa**, con el mismo título que tiene en Twitch: así aparece en la lista de disparadores del overlay.',
+          'Primero crea la recompensa en **Eventos → Nueva recompensa**, con el mismo título que tiene en Twitch: así aparece en la lista de disparadores del overlay.',
           'En Twitch, la recompensa tiene que pedir un texto para que `{DATA.user_input}` traiga la pregunta.',
           'Cada canje dispara también `onpowerup` y `onpowerupclaim`: si les configuraste una alerta, se ven las dos.',
         ],

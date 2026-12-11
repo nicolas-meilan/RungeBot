@@ -163,7 +163,7 @@ const es: DesktopMessages = {
   cancel: 'Cancelar',
   startFailedTitle: 'RungeBot no pudo arrancar',
   startFailed: {
-    'port-in-use': (port) => `El puerto ${port} está ocupado. Puede que haya otro RungeBot (o yarn start) corriendo: cerralo y volvé a abrir RungeBot.`,
+    'port-in-use': (port) => `El puerto ${port} está ocupado. Puede que haya otro RungeBot (o yarn start) corriendo: ciérralo y vuelve a abrir RungeBot.`,
     config: () => 'La configuración de la app no es válida.',
     database: () => 'No se pudo abrir la base de datos.',
     unknown: () => 'El servidor se detuvo con un error.',
@@ -171,7 +171,7 @@ const es: DesktopMessages = {
   crashedTitle: 'RungeBot se detuvo',
   crashed: 'El servidor se detuvo varias veces en un minuto y no se volvió a iniciar.',
   keyUnreadableTitle: 'No se puede leer la clave de cifrado',
-  keyUnreadable: (file) => `RungeBot no puede leer su clave de cifrado (${file}). Sin ella no se pueden usar los logins guardados, así que la app no crea una nueva. Restaurá el archivo, o movelo a otro lado para empezar de cero (todas las cuentas van a tener que volver a loguearse).`,
+  keyUnreadable: (file) => `RungeBot no puede leer su clave de cifrado (${file}). Sin ella no se pueden usar los logins guardados, así que la app no crea una nueva. Restaura el archivo, o muévelo a otro lado para empezar de cero (todas las cuentas van a tener que volver a loguearse).`,
   weakKeyTitle: 'La clave de cifrado no está protegida',
   weakKey: 'Este sistema no tiene un llavero (como GNOME Keyring o KWallet), así que la clave que protege tus logins de Twitch queda guardada casi en texto plano en la carpeta de datos.',
   loginWindowTitle: 'Iniciar sesión con Twitch',
@@ -182,13 +182,13 @@ const es: DesktopMessages = {
     withProblems: 'Corriendo, con problemas',
   },
   noticeLine: (notice) => (notice.kind === 'login-expired'
-    ? `${notice.account}: volvé a iniciar sesión`
+    ? `${notice.account}: vuelve a iniciar sesión`
     : `${notice.channel}: el canal no arrancó`),
   noticeNotification: (notice) => (notice.kind === 'login-expired'
     ? { title: 'Venció un login de Twitch', body: `${notice.account} tiene que volver a iniciar sesión desde el panel.` }
     : { title: 'Un canal no arrancó', body: `El bot no pudo arrancar en ${notice.channel}. Los detalles están en los logs.` }),
   serverRestarted: { title: 'RungeBot se reinició', body: 'El servidor se detuvo sin aviso y se volvió a iniciar.' },
-  trayHint: { title: 'RungeBot sigue corriendo', body: 'El bot sigue andando en la bandeja. Para detenerlo, usá Salir en su menú.' },
+  trayHint: { title: 'RungeBot sigue funcionando', body: 'El bot sigue funcionando en la bandeja. Para detenerlo, usa Salir en su menú.' },
   overlayUrlCopied: (channel) => `URL del overlay de ${channel} copiada. No la compartas.`,
   menu: {
     openPanel: 'Abrir panel',
@@ -212,7 +212,7 @@ const es: DesktopMessages = {
   showInFolder: 'Mostrar en la carpeta',
   recoveryKeyFilter: 'Clave de recuperación',
   saveKeyWarningTitle: 'Guardar la clave de recuperación',
-  saveKeyWarning: 'La clave de recuperación abre los logins de Twitch y las variables guardadas en cualquier backup de esta app. Guardá el archivo en un lugar seguro y no lo compartas nunca.',
+  saveKeyWarning: 'La clave de recuperación abre los logins de Twitch y las variables guardadas en cualquier backup de esta app. Guarda el archivo en un lugar seguro y no lo compartas nunca.',
   saveKeyContinue: 'Guardar…',
   keySaved: (file) => `Clave de recuperación guardada en ${file}.`,
   importKeyTitle: 'Importar una clave de recuperación',
@@ -223,12 +223,12 @@ const es: DesktopMessages = {
   actionFailed: 'Algo salió mal',
   update: {
     availableTitle: (version) => `Está disponible RungeBot ${version}`,
-    available: (current) => `Tenés la ${current}. ¿Actualizar ahora? El bot se detiene un momento, se instala la versión nueva y RungeBot se vuelve a abrir. Tus canales y ajustes se conservan.`,
-    availableManual: (current) => `Tenés la ${current}. Esta copia de RungeBot no se puede actualizar sola: descargá la versión nueva desde su página.`,
+    available: (current) => `Tienes la ${current}. ¿Actualizar ahora? El bot se detiene un momento, se instala la versión nueva y RungeBot se vuelve a abrir. Tus canales y ajustes se conservan.`,
+    availableManual: (current) => `Tienes la ${current}. Esta copia de RungeBot no se puede actualizar sola: descarga la versión nueva desde su página.`,
     installAndRestart: 'Actualizar y reiniciar',
     openDownload: 'Abrir la página de descarga',
     notNow: 'Ahora no',
-    notification: (version) => ({ title: `Está disponible RungeBot ${version}`, body: 'Abrí RungeBot para actualizarlo.' }),
+    notification: (version) => ({ title: `Está disponible RungeBot ${version}`, body: 'Abre RungeBot para actualizarlo.' }),
     failedTitle: 'No se pudo actualizar',
     trayInstall: (version) => `Actualizar a ${version} y reiniciar`,
     trayDownload: (version) => `Descargar ${version}…`,

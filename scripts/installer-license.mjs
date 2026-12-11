@@ -48,7 +48,7 @@ const LANGUAGES = {
     base: `${SITE}/es`,
     heading: 'RungeBot: términos de uso y política de privacidad',
     version: 'Versión',
-    accept: 'Para instalar RungeBot, leé y aceptá los términos de uso y la política de privacidad. También están en el sitio:',
+    accept: 'Para instalar RungeBot, lee y acepta los términos de uso y la política de privacidad. También están en el sitio:',
   },
 };
 

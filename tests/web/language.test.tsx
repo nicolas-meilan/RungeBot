@@ -10,7 +10,7 @@ describe('language', () => {
     renderApp();
     await screen.findByRole('link', { name: 'Log in with Twitch' });
     await chooseOption('Language', 'Español');
-    expect(await screen.findByRole('link', { name: 'Iniciá sesión con Twitch' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Inicia sesión con Twitch' })).toBeTruthy();
     expect(localStorage.getItem('runge_bot_language')).toBe('es');
     expect(document.documentElement.lang).toBe('es');
   });

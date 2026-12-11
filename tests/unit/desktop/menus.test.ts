@@ -65,7 +65,7 @@ describe('buildTrayMenu', () => {
     const menu = buildTrayMenu(state({ notices: [{ kind: 'login-expired', account: 'botty' }] }), texts, actions());
     expect(menu.slice(0, 2)).toEqual([
       { label: 'Corriendo, con problemas', enabled: false },
-      { label: 'botty: volvé a iniciar sesión', enabled: false },
+      { label: 'botty: vuelve a iniciar sesión', enabled: false },
     ]);
     expect(trayTooltip(state(), texts)).toBe('RungeBot: Corriendo');
     expect(buildTrayMenu(state({ status: 'starting' }), texts, actions())[0].label).toBe('Iniciando…');
