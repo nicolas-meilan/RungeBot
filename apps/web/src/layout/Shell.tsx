@@ -294,10 +294,10 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             data-testid="page-scroll"
             className={cn(
               'min-h-0 flex-1 overscroll-contain',
-              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_--spacing(6))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_--spacing(9))]',
+              wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_--spacing(9))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_--spacing(12))]',
             )}
           >
-            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
+            <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'pt-9 pb-6 lg:pt-12 lg:pb-9')}>
               <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
             </div>
           </div>
