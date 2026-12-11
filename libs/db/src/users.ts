@@ -77,7 +77,7 @@ export const createUserRepository = (db: Database): DbUserRepository => {
       await query.updateTable('user').set({ twitch_username: login }).where('id', '=', existing.id).execute();
     } else {
       await query.insertInto('user')
-        .values({ public_id: randomUUID(), twitch_id: id, username: await pickGenericUsername(query), twitch_username: login, username_chosen: 0 })
+        .values({ public_id: randomUUID(), telemetry_id: randomUUID(), twitch_id: id, username: await pickGenericUsername(query), twitch_username: login, username_chosen: 0 })
         // Another caller may have created it in between: then only its Twitch login is refreshed.
         .onConflict((conflict) => conflict.column('twitch_id').doUpdateSet((eb) => ({
           twitch_username: eb.ref('excluded.twitch_username'),

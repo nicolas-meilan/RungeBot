@@ -22,7 +22,8 @@
     "builder-util-runtime": "9.7.1",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
-    "electron-updater": "^6.8.12"
+    "electron-updater": "^6.8.12",
+    "posthog-node": "^6.9.0"
   },
   "build": {
     "appId": "com.rungebot.app",
@@ -99,6 +100,7 @@
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "include": "installer.nsh",
+      "license": "build/license.txt",
       "runAfterFinish": true
     },
     "linux": {

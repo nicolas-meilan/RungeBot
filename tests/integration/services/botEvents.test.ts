@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { WebSocket as WsClient, WebSocketServer as WsServer } from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
+import type { BotEventsServerOptions } from '../../../apps/server/src/services/botEvents';
 
 const servers = vi.hoisted(() => ({ list: [] as WsServer[] }));
 
@@ -45,10 +46,13 @@ const stored = (refs: TriggerRef[], cooldownSeconds = 0): FiredTrigger[] => refs
 const noTriggers = { findEnabledTriggers: async (): Promise<FiredTrigger[]> => [] };
 const allTriggers = { findEnabledTriggers: async (_channelId: number, refs: TriggerRef[]): Promise<FiredTrigger[]> => stored(refs) };
 
-const startServer = async (overlay: { findEnabledTriggers: (channelId: number, refs: TriggerRef[]) => Promise<FiredTrigger[]> } = allTriggers) => {
+const startServer = async (
+  overlay: { findEnabledTriggers: (channelId: number, refs: TriggerRef[]) => Promise<FiredTrigger[]> } = allTriggers,
+  options: BotEventsServerOptions = {},
+) => {
   vi.resetModules();
   const { BotEventsServer } = await import('../../../apps/server/src/services/botEvents');
-  server = new BotEventsServer(channels, overlay);
+  server = new BotEventsServer(channels, overlay, options);
   httpServer = http.createServer((_req, res) => { res.statusCode = 404; res.end(); });
   await new Promise<void>((resolve) => { httpServer!.listen(0, '127.0.0.1', resolve); });
   server.attach(httpServer);
@@ -212,6 +216,21 @@ describe('bot events server', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('tells of every run and of each alert that reached an overlay, for the usage counters', async () => {
+    const onCommandExecuted = vi.fn();
+    const onOverlayAlert = vi.fn();
+    await startServer(allTriggers, { onCommandExecuted, onOverlayAlert });
+    await server.sendCommandExecuted(1, commandEvent());
+    expect(onCommandExecuted).toHaveBeenCalledOnce();
+    expect(onOverlayAlert).not.toHaveBeenCalled();
+
+    const { messages } = await connect(TOKEN_A);
+    await server.sendCommandExecuted(1, commandEvent());
+    await vi.waitFor(() => expect(messages()).toHaveLength(1));
+    expect(onOverlayAlert).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onCommandExecuted).toHaveBeenCalledTimes(2);
   });
 
   it('sends events without a command, named by their event key', async () => {

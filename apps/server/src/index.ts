@@ -10,6 +10,8 @@ import { AppModule } from './modules/appModule';
 import { BotService } from './modules/bot/botService';
 import { NestLogger } from './modules/nestLogger';
 import { createServerNotices, type ServerNotices } from './services/serverNotices';
+import { inactiveTelemetry, type ServerTelemetry } from './services/telemetry';
+import { inactiveUsageStats, type UsageStats } from './services/usageStats';
 
 const HOSTNAME = '0.0.0.0';
 /** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
@@ -41,16 +43,20 @@ const listen = async (app: NestExpressApplication, port: number): Promise<string
 export interface StartApplicationOptions {
   /** Receives what the user should act on (an account that has to log in again, a channel that could not start). */
   onNotice?: ServerNotices;
+  /** Where errors and usage go (nothing by default). */
+  telemetry?: ServerTelemetry;
+  /** Counts each channel's usage (nothing by default). */
+  usage?: UsageStats;
 }
 
 export const startApplication = async (
   repos: Repositories,
-  { onNotice }: StartApplicationOptions = {},
+  { onNotice, telemetry = inactiveTelemetry, usage = inactiveUsageStats }: StartApplicationOptions = {},
 ): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
 
-  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice));
+  const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry, usage);
   const options = { logger: new NestLogger(), abortOnError: false };
   let app: INestApplicationContext;
   let url: string | undefined;

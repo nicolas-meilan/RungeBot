@@ -46,8 +46,9 @@ describe('createServerHost', () => {
     const host = hostWith(process);
     const started = host.start();
     process.emit({ type: 'hello' });
-    process.emit({ type: 'ready', url: 'http://localhost:6789', channels: ['streamer'] });
-    await expect(started).resolves.toEqual({ url: 'http://localhost:6789', channels: ['streamer'] });
+    const telemetry = { installationId: 'install-1', active: true };
+    process.emit({ type: 'ready', url: 'http://localhost:6789', channels: ['streamer'], telemetry });
+    await expect(started).resolves.toEqual({ url: 'http://localhost:6789', channels: ['streamer'], telemetry });
 
     const crash = vi.fn();
     host.onCrash(crash);

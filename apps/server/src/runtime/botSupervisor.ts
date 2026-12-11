@@ -27,7 +27,7 @@ export interface BotSupervisorOptions {
   /** Called after the chat (built-ins) or the runtime (expired list items) changes a channel's content. */
   onChannelChange?: ChannelChangeListener;
   /** Called when a ready channel fails to start. */
-  onChannelFailed?: (channel: ChannelContext) => void;
+  onChannelFailed?: (channel: ChannelContext, error: unknown) => void;
 }
 
 /**
@@ -156,6 +156,11 @@ export class BotSupervisor {
     return { running: !!runtime, online: runtime?.channel.stream.isOnline ?? false, paused: this.paused.get(channelId) ?? null };
   }
 
+  /** The channels the bot runs whose stream is live. */
+  public liveChannelIds(): number[] {
+    return [...this.runtimes.values()].filter(({ channel }) => channel.stream.isOnline).map(({ channel }) => channel.id);
+  }
+
   /** Reschedules the stored timers of a running channel. False when it does not run. */
   public async reloadTimers(channelId: number): Promise<boolean> {
     const runtime = this.runtimes.get(channelId);
@@ -267,7 +272,7 @@ export class BotSupervisor {
       this.notifyStatus(runtime.channel.id);
     } catch (error) {
       logger.error(`Channel ${runtime.channel.name} failed to start:`, error);
-      this.options.onChannelFailed?.(runtime.channel);
+      this.options.onChannelFailed?.(runtime.channel, error);
     }
   }
 

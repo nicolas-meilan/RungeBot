@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DESKTOP_BRIDGE_KEY, type DesktopBridge, type UpdateState } from '@runge-bot/contracts/desktop';
+import { legalPageUrl } from '../../apps/web/src/about/aboutInfo';
 import { mockSession, network, renderApp } from './helpers';
 
 const SETTINGS_PATH = '/channels/00000000-0000-4000-8000-000000000001/settings';
@@ -19,6 +20,7 @@ const RELEASE_URL = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.
 /** Puts a desktop bridge in the window, as the app's preload script does. `emitUpdate` plays the main process. */
 const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }) => {
   let enabled = startWithSystem;
+  let telemetry = true;
   const listeners = new Set<(state: UpdateState) => void>();
   const bridge: DesktopBridge & { emitUpdate: (state: UpdateState) => void } = {
     version: '9.9.9',
@@ -33,6 +35,8 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     },
     installUpdate: vi.fn(async () => undefined),
     cancelUpdate: vi.fn(async () => undefined),
+    getTelemetry: vi.fn(async () => telemetry),
+    setTelemetry: vi.fn(async (value: boolean) => { telemetry = value; return telemetry; }),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
@@ -64,6 +68,15 @@ describe('about', () => {
     expect(screen.getByText(/Mercado Pago alias \(Argentina only\)/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy the Mercado Pago alias' })).toBeTruthy();
     expect(screen.getByText('PolyForm Noncommercial 1.0.0')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Terms of use' }).getAttribute('href')).toBe('https://rungebot.app/terms/');
+    expect(screen.getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe('https://rungebot.app/privacy/');
+  });
+
+  it('links the terms and the privacy policy in the panel\'s language', () => {
+    expect(legalPageUrl('terms', 'es')).toBe('https://rungebot.app/es/terms/');
+    expect(legalPageUrl('privacy', 'es-AR')).toBe('https://rungebot.app/es/privacy/');
+    expect(legalPageUrl('privacy', 'en')).toBe('https://rungebot.app/privacy/');
+    expect(legalPageUrl('terms', undefined)).toBe('https://rungebot.app/terms/');
   });
 
   it('shows the version of the desktop app without asking the server', async () => {
@@ -145,6 +158,19 @@ describe('desktop settings', () => {
     expect(bridge.setStartWithSystem).toHaveBeenCalledWith(true);
   });
 
+  it('turns the installation\'s statistics off and on in the app', async () => {
+    const bridge = installBridge(false);
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    const toggle = await screen.findByRole('switch', { name: 'Anonymous statistics of this app' });
+    await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(bridge.setTelemetry).toHaveBeenCalledWith(false);
+  });
+
   it('does not show in a browser', async () => {
     mockSession();
     mockSettings();
@@ -152,6 +178,7 @@ describe('desktop settings', () => {
     expect(await screen.findByRole('switch', { name: 'Moderators can use this panel' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Desktop app' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Start with the system' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Anonymous statistics of this app' })).toBeNull();
   });
 });
 

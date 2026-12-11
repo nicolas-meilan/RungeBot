@@ -25,6 +25,12 @@ export interface ServerEnvOptions {
   port: number;
   /** The app's version, which the server shows (GET /health). */
   appVersion: string;
+  /** The telemetry project's key written into the bundle (empty: the server sends nothing). */
+  telemetryKey: string;
+  /** How the app was installed: the server sends it with its start. */
+  telemetryDistribution: 'setup' | 'portable' | 'development';
+  /** The installation's switch (Settings in the panel). */
+  telemetryEnabled: boolean;
 }
 
 export const buildServerEnv = (
@@ -46,5 +52,8 @@ export const buildServerEnv = (
     PORT: String(options.port),
     APP_VERSION: options.appVersion,
     SERVER_MODE: 'all',
+    TELEMETRY: options.telemetryEnabled ? 'on' : 'off',
+    TELEMETRY_KEY: options.telemetryKey,
+    TELEMETRY_DISTRIBUTION: options.telemetryDistribution,
   };
 };

@@ -25,32 +25,40 @@ describe('schema', () => {
       'chat_permission_role',
       'chat_permission_role_alias',
       'chat_timer',
+      'installation',
       'oauth_tokens',
       'overlay',
       'overlay_asset',
       'overlay_element',
       'overlay_trigger',
       'panel_session',
+      'telemetry_counter',
       'user',
       'user_variable',
     ]);
   });
 
   it('enforces the data rules with constraints', async () => {
-    await execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000001', '1', 'someone', 'someone']);
-    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000002', '2', 'someone', 'other']))
+    await execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '1', 'someone', 'someone']);
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2', 'someone', 'other']))
       .rejects.toThrow(/UNIQUE/);
-    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000003', '2', 'other', 'someone']))
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000003', '2', 'other', 'someone']))
       .rejects.toThrow(/UNIQUE/);
     // Usernames are stored in lowercase, so uniqueness ignores case.
-    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000004', '2', 'SOMEONE', 'other']))
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000004', '2', 'SOMEONE', 'other']))
       .rejects.toThrow(/CHECK/);
-    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000005', '2', 'other', 'SOMEONE']))
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005', '2', 'other', 'SOMEONE']))
       .rejects.toThrow(/CHECK/);
-    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username) VALUES (?, ?, ?)', ['00000000-0000-4000-8000-000000000006', '3', 'third']))
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000006', '3', 'third']))
       .rejects.toThrow(/NOT NULL/);
-    await expect(execute('INSERT INTO "user" (twitch_id, username, twitch_username) VALUES (?, ?, ?)', ['4', 'fourth', 'fourth']))
+    await expect(execute('INSERT INTO "user" (telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['10000000-0000-4000-8000-000000000007', '4', 'fourth', 'fourth']))
       .rejects.toThrow(/public_id is required/);
+    await expect(execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000008', '4', 'fourth', 'fourth']))
+      .rejects.toThrow(/telemetry_id is required/);
+    await expect(execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', '4', 'fourth', 'fourth']))
+      .rejects.toThrow(/UNIQUE/);
+    await expect(execute('UPDATE "user" SET share_stats = 2 WHERE id = 1')).rejects.toThrow(/CHECK/);
+    await expect(execute('INSERT INTO installation (id, telemetry_id, created_at) VALUES (2, ?, 0)', ['x'])).rejects.toThrow(/CHECK|UNIQUE/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['Bad Name', 'x']))
       .rejects.toThrow(/CHECK/);
     await expect(execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 0, ?)', ['ok', 'x']))
@@ -62,7 +70,7 @@ describe('schema', () => {
   });
 
   it('deletes everything a user owns when the user is deleted', async () => {
-    await execute('INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000001', '1', 'someone', 'someone']);
+    await execute('INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES (?, ?, ?, ?, ?)', ['00000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '1', 'someone', 'someone']);
     await execute('INSERT INTO chat_timer (user_id, name, interval_minutes, action) VALUES (1, ?, 5, ?)', ['t', 'x']);
     await execute('INSERT INTO chat_list (user_id, name, created_at) VALUES (1, ?, 0)', ['queue']);
     await execute('INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (1, 0, ?, 0)', ['{}']);

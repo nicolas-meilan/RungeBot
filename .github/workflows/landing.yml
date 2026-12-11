@@ -43,6 +43,8 @@ jobs:
         env:
           LANDING_SITE: ${{ steps.pages.outputs.origin }}
           LANDING_BASE: ${{ steps.pages.outputs.base_path || '/' }}
+          # Cloudflare Web Analytics (visits, no cookies): without the variable the site counts nothing.
+          CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.CLOUDFLARE_ANALYTICS_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/landing/dist

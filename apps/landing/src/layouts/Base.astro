@@ -5,6 +5,7 @@ import Footer from '../components/Footer.astro';
 import Sky from '../components/Sky.astro';
 import { LOCALES, currentPage, getMessages, pageUrl, toLocale } from '../i18n';
 import { languageScript } from '../../language.mjs';
+import { analyticsScript } from '../../analytics.mjs';
 
 interface Props {
   /** The page title; without it, the site title. */
@@ -21,6 +22,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const canonical = new URL(pageUrl(locale, page), Astro.site);
 const ogImage = new URL(`${base}og.png`, Astro.site);
 const OG_LOCALES = { en: 'en_US', es: 'es_AR' } as const;
+const analytics = analyticsScript();
 ---
 
 <!doctype html>
@@ -55,6 +57,7 @@ const OG_LOCALES = { en: 'en_US', es: 'es_AR' } as const;
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:image:alt" content={t.meta.imageAlt} />
     <script is:inline>document.documentElement.classList.add('js');</script>
+    {analytics && <Fragment set:html={analytics} />}
     <slot name="head" />
   </head>
   <body class="flex min-h-dvh flex-col">

@@ -41,6 +41,8 @@ if (info.success && window.location.origin === argument('app-origin')) {
     },
     installUpdate: async () => { await ipcRenderer.invoke(DESKTOP_IPC.installUpdate); },
     cancelUpdate: async () => { await ipcRenderer.invoke(DESKTOP_IPC.cancelUpdate); },
+    getTelemetry: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getTelemetry)) === true,
+    setTelemetry: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setTelemetry, enabled === true)) === true,
   };
   contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
 }

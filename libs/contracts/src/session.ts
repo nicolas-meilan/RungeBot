@@ -29,6 +29,10 @@ export const sessionUserSchema = z.object({
   /** The name in the bot. New accounts get a generic one: the panel asks to change it while usernameChosen is false. */
   username: z.string(),
   usernameChosen: z.boolean(),
+  /** The version (date) of the terms the account accepted, or null: the panel asks again when LEGAL_VERSION differs. */
+  termsAcceptedVersion: z.string().nullable(),
+  /** Whether the account shares its channel's anonymous statistics and its panel's usage. */
+  shareStats: z.boolean(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -46,6 +50,37 @@ export type SetUsername = z.infer<typeof setUsernameSchema>;
 /** The answer of PUT /api/session/username. */
 export const accountProfileSchema = sessionUserSchema.pick({ username: true, usernameChosen: true });
 export type AccountProfile = z.infer<typeof accountProfileSchema>;
+
+/** PUT /api/session/terms: accepts the terms of `version` (YYYY-MM-DD) with the statistics switch shown beside them. */
+export const acceptTermsSchema = z.object({ version: z.string().max(20), shareStats: z.boolean() });
+export type AcceptTerms = z.infer<typeof acceptTermsSchema>;
+
+/** PUT /api/session/share-stats: the account's statistics switch. */
+export const setShareStatsSchema = z.object({ shareStats: z.boolean() });
+export type SetShareStats = z.infer<typeof setShareStatsSchema>;
+
+/** The answer of both: what the account decided. */
+export const accountConsentSchema = sessionUserSchema.pick({ termsAcceptedVersion: true, shareStats: true });
+export type AccountConsent = z.infer<typeof accountConsentSchema>;
+
+/**
+ * GET /api/session/telemetry: whether the panel sends its anonymous usage, and where. Only when the installation sends
+ * (TELEMETRY on, a key, an accepted account) and this account accepted the terms and shares its statistics.
+ */
+export const panelTelemetrySchema = z.discriminatedUnion('enabled', [
+  z.object({ enabled: z.literal(false) }),
+  z.object({
+    enabled: z.literal(true),
+    /** The project's write-only key (public). */
+    key: z.string().min(1),
+    host: z.string().url(),
+    /** The installation's random ID: the distinct ID of every event. */
+    installationId: z.string().min(1),
+    /** The account's random telemetry ID (sent as `channel_id`). */
+    accountId: z.string().min(1),
+  }),
+]);
+export type PanelTelemetry = z.infer<typeof panelTelemetrySchema>;
 
 /** GET /health: the server answers, and the version it runs (public: the About page shows it in a browser). */
 export const healthSchema = z.object({ status: z.literal('ok'), version: z.string() });

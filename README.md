@@ -55,10 +55,11 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 17. [Panel](#panel)
 18. [Panel API](#panel-api)
 19. [Security notes](#security-notes)
-20. [Database](#database)
-21. [Project structure](#project-structure)
-22. [License](#license)
-23. [Desktop app](#desktop-app)
+20. [Telemetry](#telemetry)
+21. [Database](#database)
+22. [Project structure](#project-structure)
+23. [License](#license)
+24. [Desktop app](#desktop-app)
 
 ---
 
@@ -148,6 +149,16 @@ These apply to every channel. The AI server, model, memory, and trigger of each 
 | --- | --- |
 | `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
 
+#### Telemetry
+
+See [Telemetry](#telemetry).
+
+| Variable | Description |
+| --- | --- |
+| `TELEMETRY` | `on` (default) or `off`: whether this installation sends anonymous usage statistics and errors. `off` turns them off for every account. |
+| `TELEMETRY_KEY` | The PostHog project's write-only key (`phc_...`, public). Empty (the default in a clone): nothing is sent. Release builds set it. |
+| `TELEMETRY_HOST` | Where events go. Default: PostHog's EU host, `https://eu.i.posthog.com`. |
+
 API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
 ## Running the bot
@@ -204,7 +215,8 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
-| `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. |
+| `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. With `CLOUDFLARE_ANALYTICS_TOKEN` (the workflow takes it from the repository variable of that name), every page counts visits with Cloudflare Web Analytics; without it, none does. |
+| `yarn downloads [--repo owner/name] [--json]` | List how many times each file of each GitHub release was downloaded, with totals by kind (Windows installer, portable, other systems, and `latest.yml`, which every installed app reads at start). GitHub keeps only running totals: compare two runs to see a period. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.zip]` | Export the channel configuration and its overlay files (default file: `backup/<username>.zip`). See [Export and import](#export-and-import). |
 | `yarn backup [file.db]` | Copy the whole database (every channel, tokens included) to `backup/database-<date>-<time>.db`, or to the given file. Safe to run while the bot is running. |
@@ -980,6 +992,28 @@ With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it doe
 - `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
 - `allowModPanel` lets every Twitch moderator of the channel change its commands, events, timers, and lists from the panel, and send chat messages as the bot.
 
+## Telemetry
+
+RungeBot sends anonymous usage statistics and error reports to [PostHog](https://posthog.com) (PostHog Cloud, EU region), so the project knows how many installations and channels use it, which features they use, and what fails. The [privacy policy](https://rungebot.app/privacy/) lists what is sent; in short:
+
+- **Nothing is sent** without `TELEMETRY_KEY` (a clone of the repository has none), with `TELEMETRY=off`, or until some account accepted the terms of use in the panel, which announces the statistics.
+- **Identities are random**: one UUID per installation (`installation` table) and one per account (`user.telemetry_id`), never derived from Twitch and never shown in the panel. Channel events carry their `platform` (`twitch`).
+- **Never sent**: Twitch names or IDs, chat messages, the text of commands, events, timers, and lists, variables, tokens, endpoint or overlay URLs, files, or IP addresses (the PostHog project discards them). Error messages, stack frames, and source lines go through a redactor ([telemetryRedaction.ts](libs/contracts/src/telemetryRedaction.ts)) that removes credentials, URLs of unknown hosts, overlay routes, the system user in paths, emails, channels, mentions, long tokens, and the logins and usernames of the installation's accounts.
+- **Switches**: `TELEMETRY=off` for a whole server; each account turns off the statistics of its channel in the panel settings (`user.share_stats`), and the desktop app has its own switch in Settings.
+- **The startup log says it**: with `TELEMETRY_KEY` set and `TELEMETRY` on, the server logs at startup whether it sends (or will once an account accepts) and how to turn it off.
+
+**Errors** ([posthogTelemetry.ts](apps/server/src/services/posthogTelemetry.ts), [desktopTelemetry.ts](apps/desktop/src/desktopTelemetry.ts)): the server sends uncaught exceptions and unhandled rejections (then exits with code 1, as Node does), a failed startup with its reason, a channel that could not start (without its name), and a count of expired logins (without the account); the desktop app's main process sends its own uncaught exceptions, a server that could not start or stopped unexpectedly, and failed updates. The same error is sent once an hour at most. The main process has no database: it sends only while the last status the server gave (kept in `telemetry.json` in its data folder) says an account accepted. Release builds inject chunk IDs into the bundles and upload their source maps to PostHog ([scripts/sourcemaps.mjs](scripts/sourcemaps.mjs), `release.yml` with the secret `POSTHOG_PERSONAL_API_KEY` and the variable `POSTHOG_PROJECT_ID`), so stacks read as the original TypeScript.
+
+**Usage** ([usageStats.ts](apps/server/src/services/usageStats.ts)): at startup the server sends `app_started` (version, mode, system, the desktop app's package: setup, portable, or development, and how many channels run). Each channel counts, in memory and every 10 minutes in `telemetry_counter` (so closing the app loses nothing), the chat commands, Twitch events, and other runs (timers, actions) that ran, the overlay alerts shown, and the hourly checks that found it live: counts only, never what ran. Once a day (the first one at the first start) it sends the installation's `heartbeat` (how many channels, ready, paused manually or for inactivity, with AI, sharing) and a `channel_heartbeat` per channel whose account shares statistics: its random ID, `platform`, how many commands, events, timers, lists, variables, overlay triggers, elements, and files it has, whether its bot is its own or shared, and the day's counters. Then the counters start again; those of accounts that do not share never leave the installation.
+
+**Acceptance and switches**: every account accepts the terms and the privacy policy the first time it opens the panel, and again when `LEGAL_VERSION` changes, with the statistics switch beside them (`PUT /api/session/terms`). Its switch stays in Settings (Privacy) and in About (`PUT /api/session/share-stats`; turning it off sends `stats_disabled` once). The desktop app's Settings has the installation's switch, kept in `preferences.json`: off, the server restarts with `TELEMETRY=off` and the main process stops sending.
+
+**Panel and overlay** ([apps/web/src/telemetry/](apps/web/src/telemetry/)): `GET /api/session/telemetry` tells the panel whether it sends (the installation sends, and the account accepted and shares). Only then the panel loads posthog-js, with autocapture, session replay, heatmaps, page views, exception autocapture, feature flags, surveys, and external scripts off, `persistence: 'memory'` (no cookie, no storage), and a `before_send` that drops the address, title, referrer, and person properties and redacts errors. It sends `page_viewed` (the route's pattern, such as `/channels/$channelId/commands/$alias`, and the language), `panel_action` for each write (`commands/:id/defaults` with its method: names and IDs never go), and its uncaught errors and broken pages. The overlay page loads no SDK: it posts its errors (at most 5 per load) to `POST /overlay/<token>/errors`, and the server reports them, without the token and redacted, once every 10 seconds per overlay, only when the channel shares.
+
+The terms and the privacy policy live in the landing ([apps/landing/src/i18n/](apps/landing/src/i18n/)) with one version, `LEGAL_VERSION` in [aboutInfo.ts](apps/web/src/about/aboutInfo.ts) (the date of their last change, which each page shows as "Last updated"). The Windows installer's license page is generated from them ([scripts/installer-license.mjs](scripts/installer-license.mjs)); the build fails when a page's date and `LEGAL_VERSION` disagree. Each account stores the version it accepted in `user.terms_accepted_version`.
+
+**The landing** measures nothing itself and sets no cookie: Cloudflare Web Analytics counts its visits (page, referrer, country, browser, and system, without cookies or IP addresses; [analytics.mjs](apps/landing/analytics.mjs) adds its script to the landing and its guide only when the build has `CLOUDFLARE_ANALYTICS_TOKEN`), and the downloads come from GitHub's count per release file (`yarn downloads`, [release-downloads.mjs](scripts/release-downloads.mjs)).
+
 ## Database
 
 All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). The schema is built by versioned migrations in [`libs/db/src/migrations/`](libs/db/src/migrations/), applied at startup and by every script that opens the database (except `yarn backup`). Migration `009_public_user_id` adds a unique public UUID to each user and backfills existing accounts. New accounts get a UUID when created; the database enforces that it is present. The numeric `user.id` remains the internal primary and foreign key, while `user.public_id` is the ID returned to the panel and used in its routes and API. Before applying pending migrations to a database that has data, the bot writes a copy to `backup/database-<date>-<time>-pre-migration.db`. Each migration runs in a transaction; if one fails, its changes are rolled back and the error names that copy. A database from before migrations is recognized when its schema matches the first migration; otherwise the bot stops without changing it. Stop the bot before running a new version of a script on the same database: the running bot does not reload the schema.
@@ -1012,6 +1046,7 @@ erDiagram
     user ||--o| oauth_tokens : authenticates
     user ||--o| bot : chats_as
     user ||--o{ panel_session : logs_in
+    user ||--o{ telemetry_counter : counts
     bot |o--o{ chat_channel_settings : chats_in
 
     bot {
@@ -1101,6 +1136,12 @@ erDiagram
         string action
         string description "default empty"
     }
+    installation {
+        int id PK "always 1"
+        string telemetry_id "random"
+        int created_at
+        int last_heartbeat_at "nullable"
+    }
     oauth_tokens {
         int user_id PK, FK
         string access_token "encrypted"
@@ -1151,6 +1192,11 @@ erDiagram
         int last_seen_at
         int expires_at
     }
+    telemetry_counter {
+        int user_id PK, FK
+        string name PK
+        int count "since the last heartbeat"
+    }
     user {
         int id PK
         string twitch_id UK
@@ -1158,6 +1204,9 @@ erDiagram
         string twitch_username UK "Twitch login"
         boolean username_chosen "default true"
         string public_id UK "nullable; random; panel URLs"
+        string telemetry_id UK "random; telemetry only"
+        string terms_accepted_version "nullable: date of the accepted terms"
+        boolean share_stats "default true"
     }
     user_variable {
         int user_id PK, FK

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountError } from '@runge-bot/core/domain/accounts';
-import type { PanelSessionRepository, TokenRepository, UserRepository } from '@runge-bot/core/domain/ports';
+import type { PanelSessionRepository, TelemetryRepository, TokenRepository, UserRepository } from '@runge-bot/core/domain/ports';
 import { createAccountService, normalizeUsername } from '@runge-bot/core/useCases/accounts';
 
 const setup = (result: 'updated' | 'taken' | 'missing' = 'updated') => {
@@ -11,7 +11,16 @@ const setup = (result: 'updated' | 'taken' | 'missing' = 'updated') => {
   } as unknown as UserRepository;
   const tokens = { deleteAccountTokens: vi.fn(async () => true) } as unknown as TokenRepository;
   const panelSessions = { deleteForUser: vi.fn(async () => 2) } as unknown as PanelSessionRepository;
-  return { users, tokens, panelSessions, service: createAccountService({ users, tokens, panelSessions }) };
+  const consent = { termsAcceptedVersion: null as string | null, shareStats: true, telemetryId: 'random-id' };
+  const telemetry = {
+    getAccountConsent: vi.fn(async (userId: number) => (userId === 1 ? { ...consent } : undefined)),
+    setAccountConsent: vi.fn(async (userId: number, changes: { termsAcceptedVersion?: string; shareStats?: boolean }) => {
+      if (userId !== 1) return false;
+      Object.assign(consent, changes);
+      return true;
+    }),
+  } as unknown as TelemetryRepository;
+  return { users, tokens, panelSessions, telemetry, service: createAccountService({ users, tokens, panelSessions, telemetry }) };
 };
 
 describe('normalizeUsername', () => {
@@ -55,5 +64,25 @@ describe('AccountService', () => {
     const { users, service } = setup();
     await expect(service.setUsername(1, 'no')).rejects.toThrow(AccountError);
     expect(users.setUsername).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountService consent', () => {
+  it('accepts a version of the terms with the statistics switch, and changes the switch alone', async () => {
+    const { service } = setup();
+    await expect(service.getConsent(1)).resolves.toEqual({ termsAcceptedVersion: null, shareStats: true, telemetryId: 'random-id' });
+    await expect(service.acceptTerms(1, '2026-12-11', false)).resolves.toMatchObject({ termsAcceptedVersion: '2026-12-11', shareStats: false });
+    await expect(service.setShareStats(1, true)).resolves.toMatchObject({ termsAcceptedVersion: '2026-12-11', shareStats: true });
+  });
+
+  it('rejects a version that is not a date, and accounts that do not exist', async () => {
+    const { service, telemetry } = setup();
+    for (const version of ['', 'latest', '2026-12-11T00:00', '26-12-11']) {
+      await expect(service.acceptTerms(1, version, true)).rejects.toThrow(AccountError);
+    }
+    expect(telemetry.setAccountConsent).not.toHaveBeenCalled();
+    await expect(service.acceptTerms(2, '2026-12-11', true)).rejects.toThrow('This account does not exist.');
+    await expect(service.setShareStats(2, false)).rejects.toThrow('This account does not exist.');
+    await expect(service.getConsent(2)).rejects.toThrow('This account does not exist.');
   });
 });

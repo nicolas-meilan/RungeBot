@@ -53,6 +53,7 @@ describe('overlay page', () => {
     const html = await response.text();
     expect(html).toContain(`"eventsUrl":"ws://localhost:1234/events/${TOKEN}"`);
     expect(html).toContain(`"configUrl":"/overlay/${TOKEN}/config"`);
+    expect(html).toContain(`"errorsUrl":"/overlay/${TOKEN}/errors"`);
     expect(html).not.toContain('overlay-secret');
   });
 

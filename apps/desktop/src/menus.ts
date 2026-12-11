@@ -24,6 +24,9 @@ export interface HelpActions {
   importRecoveryKey: () => void;
   /** Opens the public site in the system's browser. */
   openWebsite: () => void;
+  /** Open the site's terms of use and privacy policy in the system's browser. */
+  openTerms: () => void;
+  openPrivacy: () => void;
   openAbout: () => void;
 }
 
@@ -59,6 +62,8 @@ const helpItems = (texts: DesktopMessages, actions: HelpActions, withAbout: bool
   { label: texts.menu.importRecoveryKey, click: actions.importRecoveryKey },
   { type: 'separator' },
   { label: texts.menu.website, click: actions.openWebsite },
+  { label: texts.menu.terms, click: actions.openTerms },
+  { label: texts.menu.privacy, click: actions.openPrivacy },
   ...(withAbout ? [{ label: texts.menu.about, click: actions.openAbout }] : []),
 ];
 

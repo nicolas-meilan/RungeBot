@@ -41,6 +41,8 @@ jobs:
       TAG: ${{ github.event.release.tag_name }}
       PRERELEASE: ${{ github.event.release.prerelease }}
       PUBLIC_CLIENT_ID: ${{ vars.PUBLIC_CLIENT_ID }}
+      # The telemetry project's write-only key, written into the app (public). Without it the app sends nothing.
+      TELEMETRY_KEY: ${{ vars.TELEMETRY_KEY }}
       GH_TOKEN: ${{ github.token }}
     defaults:
       run:
@@ -73,11 +75,31 @@ jobs:
       - name: Set the app version from the tag
         run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
 
+      # The bundles get their chunk IDs before they are packed: PostHog maps the app's stack frames with them.
       - run: yarn dist:desktop:windows
+        env:
+          INJECT_SOURCEMAPS: '1'
 
       # The packaged app (not the dev build) must start its server: SQLite's native module, the bundle, and the assets.
       - name: Smoke test the packaged app
         run: yarn smoke:desktop "$VERSION"
+
+      # Readable stack traces for this version's errors in PostHog. The personal key only writes error tracking symbols.
+      # A failure here never holds back the packages: the errors still arrive, with minified stacks.
+      - name: Upload the source maps to PostHog
+        continue-on-error: true
+        env:
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+          HOG_HOST: https://eu.posthog.com
+        run: |
+          if [[ -z "$TELEMETRY_KEY" ]]; then
+            echo "::warning::TELEMETRY_KEY is not set: the app sends no errors, so no source maps are uploaded."
+          elif [[ -z "$HOG_PERSONAL_API_KEY" || -z "$HOG_PROJECT_ID" ]]; then
+            echo "::warning::Set the secret POSTHOG_PERSONAL_API_KEY and the variable POSTHOG_PROJECT_ID to upload the source maps."
+          else
+            node scripts/sourcemaps.mjs upload
+          fi
 
       - name: Upload the packages and their checksums
         working-directory: apps/desktop/release

@@ -25,7 +25,7 @@ export const getOverlayPageUrlFor = (overlayToken: string, requestHost: string |
 
 /**
  * The overlay page of one token: the built overlay app (`yarn build:overlay`) with what it needs to
- * start: its token, the events WebSocket, and its config URL.
+ * start: its token, the events WebSocket, its config URL, and where it reports its errors.
  */
 export const renderOverlayPage = async (overlayToken: string, requestHost: string | undefined): Promise<string> => {
   const html = await readFile(path.join(getOverlayAppDir(), 'index.html'), 'utf8');
@@ -33,6 +33,7 @@ export const renderOverlayPage = async (overlayToken: string, requestHost: strin
     token: overlayToken,
     eventsUrl: getOverlayEventsUrl(overlayToken, requestHost),
     configUrl: `/overlay/${overlayToken}/config`,
+    errorsUrl: `/overlay/${overlayToken}/errors`,
   }).replace(/</g, '\\u003c');
   return html.replace('</head>', () => `<script>window.RUNGE_OVERLAY=${runtime};</script></head>`);
 };

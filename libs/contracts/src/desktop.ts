@@ -45,6 +45,8 @@ export const DESKTOP_IPC = {
   getUpdate: 'runge-desktop:get-update',
   installUpdate: 'runge-desktop:install-update',
   cancelUpdate: 'runge-desktop:cancel-update',
+  getTelemetry: 'runge-desktop:get-telemetry',
+  setTelemetry: 'runge-desktop:set-telemetry',
   /** From the main process: the new UpdateState. */
   updateChanged: 'runge-desktop:update-changed',
 } as const;
@@ -64,4 +66,8 @@ export interface DesktopBridge extends DesktopInfo {
   installUpdate: () => Promise<void>;
   /** Cancels a download in progress. */
   cancelUpdate: () => Promise<void>;
+  /** Whether this installation may send anonymous statistics and errors (each account has its own switch too). */
+  getTelemetry: () => Promise<boolean>;
+  /** Turns the installation's statistics on or off (the bot restarts to apply it); resolves with the new value. */
+  setTelemetry: (enabled: boolean) => Promise<boolean>;
 }

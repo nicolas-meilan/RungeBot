@@ -3,6 +3,7 @@ import net, { type AddressInfo } from 'net';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inactiveTelemetry, type ServerTelemetry } from '../../apps/server/src/services/telemetry';
 import { WebSocket } from 'ws';
 import type { WebSocket as WsClient } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
@@ -73,10 +74,10 @@ describe('index', () => {
     process.exitCode = undefined;
   });
 
-  const startApp = async (mode?: string, onNotice?: (notice: unknown) => void): Promise<RunningApplication> => {
+  const startApp = async (mode?: string, onNotice?: (notice: unknown) => void, telemetry?: ServerTelemetry): Promise<RunningApplication> => {
     if (mode) vi.stubEnv('SERVER_MODE', mode);
     const { startApplication } = await import('../../apps/server/src/index');
-    const application = await startApplication(repos, { onNotice });
+    const application = await startApplication(repos, { onNotice, telemetry });
     running.push(application);
     return application;
   };
@@ -106,12 +107,16 @@ describe('index', () => {
     expect(app.loadSupervisor).not.toHaveBeenCalled();
   });
 
-  it('passes a channel that failed to start to the notices listener, which cannot break the bot', async () => {
+  it('passes a channel that failed to start to the notices listener, which cannot break the bot, and its error to telemetry', async () => {
     const onNotice = vi.fn(() => { throw new Error('listener down'); });
-    await startApp(undefined, onNotice);
-    const { onChannelFailed } = app.loadSupervisor.mock.calls[0][1] as { onChannelFailed: (channel: { name: string }) => void };
-    expect(() => onChannelFailed({ name: 'streamer' })).not.toThrow();
+    const telemetry: ServerTelemetry = { ...inactiveTelemetry, track: vi.fn(), captureError: vi.fn() };
+    await startApp(undefined, onNotice, telemetry);
+    const { onChannelFailed } = app.loadSupervisor.mock.calls[0][1] as { onChannelFailed: (channel: { name: string }, error: unknown) => void };
+    const failure = new Error('chat down');
+    expect(() => onChannelFailed({ name: 'streamer' }, failure)).not.toThrow();
     expect(onNotice).toHaveBeenCalledWith({ kind: 'channel-failed', channel: 'streamer' });
+    // Which channel stays out of telemetry: only the error, redacted by the adapter.
+    expect(telemetry.captureError).toHaveBeenCalledExactlyOnceWith(failure, { source: 'channel_failed' });
     expect(logger.error).toHaveBeenCalledWith('A server notice listener failed:', expect.any(Error));
   });
 
@@ -255,7 +260,7 @@ describe('runServer', () => {
     expect(server).toMatchObject({ channels: ['streamer'], url: 'http://localhost:7788' });
     expect(app.migrateDatabase).toHaveBeenCalledWith(db);
     expect(app.createRepositories).toHaveBeenCalledWith(db);
-    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice: undefined });
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice: undefined, telemetry: expect.objectContaining({ track: expect.any(Function) }), usage: expect.objectContaining({ count: expect.any(Function) }) });
     expect(app.closeDatabase).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('Running channels: streamer');
     const order = [app.openDatabase, app.migrateDatabase, app.initializeChatCommandPermissions, app.removeUnusedOverlayFiles, app.startApplication]
@@ -297,7 +302,7 @@ describe('runServer', () => {
   it('passes the notices listener to the application', async () => {
     const onNotice = vi.fn();
     await (await loadRunServer())({ onNotice });
-    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice });
+    expect(app.startApplication).toHaveBeenCalledWith(repos, { onNotice, telemetry: expect.objectContaining({ track: expect.any(Function) }), usage: expect.objectContaining({ count: expect.any(Function) }) });
   });
 
   it('lists the overlay URL of every channel', async () => {
@@ -386,6 +391,71 @@ describe('runServer', () => {
     const error = await startError((await loadRunServer())());
     expect(error).toMatchObject({ reason: 'unknown', message: 'boom' });
     expect(app.closeDatabase).toHaveBeenCalledOnce();
+  });
+
+  describe('with telemetry configured', () => {
+    const adapter = { track: vi.fn(), captureError: vi.fn(), shutdown: vi.fn(async () => undefined) };
+    const createTelemetryAdapter = vi.fn(() => adapter);
+    const telemetryRepo = {
+      getInstallationId: vi.fn(async () => 'install-1'),
+      hasAcceptedTerms: vi.fn(async () => true),
+      getAccountNames: vi.fn(async () => ['streamer']),
+      getChannelUsage: vi.fn(async () => []),
+      addUsageCounters: vi.fn(async () => undefined),
+      getUsageCounters: vi.fn(async () => []),
+      // A heartbeat was just sent: none is due.
+      getLastHeartbeatAt: vi.fn(async () => Date.now()),
+      completeHeartbeat: vi.fn(async () => undefined),
+    };
+    let crashListeners: number;
+
+    beforeEach(() => {
+      vi.stubEnv('TELEMETRY_KEY', 'phc_test');
+      for (const mock of [...Object.values(adapter), createTelemetryAdapter]) mock.mockClear();
+      telemetryRepo.hasAcceptedTerms.mockResolvedValue(true);
+      app.createRepositories.mockReturnValue({ ...repos, telemetry: telemetryRepo });
+      crashListeners = process.listenerCount('uncaughtException');
+    });
+
+    it('sends once an account accepted, tells it in the log, and flushes before closing the database', async () => {
+      const server = await (await loadRunServer())({ createTelemetryAdapter });
+      expect(createTelemetryAdapter).toHaveBeenCalledWith(expect.objectContaining({ key: 'phc_test', installationId: 'install-1' }));
+      expect(server.telemetry()).toEqual({ installationId: 'install-1', active: true });
+      expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('Set TELEMETRY=off to turn them off.'));
+      expect(process.listenerCount('uncaughtException')).toBe(crashListeners + 1);
+      expect(adapter.track).toHaveBeenCalledWith('app_started', { channels: expect.any(Number) });
+
+      await server.stop();
+      expect(adapter.shutdown).toHaveBeenCalledOnce();
+      expect(adapter.shutdown.mock.invocationCallOrder[0]).toBeLessThan(app.closeDatabase.mock.invocationCallOrder[0]!);
+      expect(process.listenerCount('uncaughtException')).toBe(crashListeners);
+    });
+
+    it('sends nothing while no account accepted, but reports the installation ID', async () => {
+      telemetryRepo.hasAcceptedTerms.mockResolvedValue(false);
+      const server = await (await loadRunServer())({ createTelemetryAdapter });
+      expect(createTelemetryAdapter).not.toHaveBeenCalled();
+      expect(server.telemetry()).toEqual({ installationId: 'install-1', active: false });
+      expect(logger.info).toHaveBeenCalledWith(expect.stringContaining('once an account accepts the terms'));
+      await server.stop();
+    });
+
+    it('sends a failed startup with its cause and reason before closing the database', async () => {
+      const cause = new Error('bad migration');
+      app.migrateDatabase.mockRejectedValue(cause);
+      const error = await startError((await loadRunServer())({ createTelemetryAdapter }));
+      expect(error.reason).toBe('database');
+      expect(adapter.captureError).toHaveBeenCalledExactlyOnceWith(cause, { source: 'server_start', reason: 'database' });
+      expect(adapter.shutdown.mock.invocationCallOrder[0]).toBeLessThan(app.closeDatabase.mock.invocationCallOrder[0]!);
+      expect(process.listenerCount('uncaughtException')).toBe(crashListeners);
+    });
+
+    it('sends nothing about a failed startup when no account accepted', async () => {
+      telemetryRepo.hasAcceptedTerms.mockResolvedValue(false);
+      app.startApplication.mockRejectedValue(new Error('boom'));
+      await startError((await loadRunServer())({ createTelemetryAdapter }));
+      expect(createTelemetryAdapter).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -537,6 +607,9 @@ describe('start', () => {
 });
 
 describe('embedded server', () => {
+  const TELEMETRY = { installationId: 'install-1', active: true };
+  const telemetryStatus = () => TELEMETRY;
+
   const fakeParent = () => {
     const sent: unknown[] = [];
     let listener: ((message: unknown) => void) | undefined;
@@ -555,7 +628,7 @@ describe('embedded server', () => {
       ...await importOriginal<typeof import('../../apps/server/src/runServer')>(),
       runServer: app.runServer,
     }));
-    app.runServer.mockResolvedValue({ channels: ['streamer'], url: 'http://localhost:7788', stop: app.stopServer });
+    app.runServer.mockResolvedValue({ channels: ['streamer'], url: 'http://localhost:7788', stop: app.stopServer, telemetry: telemetryStatus });
     app.stopServer.mockResolvedValue(undefined);
   });
 
@@ -570,7 +643,7 @@ describe('embedded server', () => {
     const parent = fakeParent();
     const exit = vi.fn();
     await runEmbeddedServer(parent.channel, exit);
-    expect(parent.sent).toEqual([{ type: 'ready', url: 'http://localhost:7788', channels: ['streamer'] }]);
+    expect(parent.sent).toEqual([{ type: 'ready', url: 'http://localhost:7788', channels: ['streamer'], telemetry: TELEMETRY }]);
     parent.receive({ type: 'other' });
     expect(app.stopServer).not.toHaveBeenCalled();
     parent.receive({ type: 'shutdown' });
@@ -588,11 +661,11 @@ describe('embedded server', () => {
     const exit = vi.fn();
     const running = runEmbeddedServer(parent.channel, exit);
     parent.receive({ type: 'shutdown' });
-    finishStart({ channels: [], stop: app.stopServer });
+    finishStart({ channels: [], stop: app.stopServer, telemetry: telemetryStatus });
     await running;
     expect(app.stopServer).toHaveBeenCalledOnce();
     expect(exit).toHaveBeenCalledWith(0);
-    expect(parent.sent).toEqual([{ type: 'ready', channels: [] }, { type: 'stopped' }]);
+    expect(parent.sent).toEqual([{ type: 'ready', channels: [], telemetry: TELEMETRY }, { type: 'stopped' }]);
   });
 
   it('exits with 1 after a failed shutdown, still saying it stopped', async () => {
@@ -635,7 +708,7 @@ describe('embedded server', () => {
     app.runServer.mockImplementation(async () => {
       const { getAppConfig } = await import('@runge-bot/config/appConfig');
       getAppConfig();
-      return { channels: [], url: 'http://localhost:7788', stop: app.stopServer };
+      return { channels: [], url: 'http://localhost:7788', stop: app.stopServer, telemetry: telemetryStatus };
     });
     const { runEmbeddedServer } = await loadEmbedded();
     await runEmbeddedServer(fakeParent().channel, vi.fn());
@@ -656,7 +729,7 @@ describe('embedded server', () => {
   it('answers backup and overlay URL requests with the same id', async () => {
     const backup = vi.fn(async () => '/data/backup/database-20261210-120000-daily.db');
     const overlayUrls = vi.fn(async () => [{ channel: 'streamer', url: 'http://localhost:7788/overlay/x' }]);
-    app.runServer.mockResolvedValue({ channels: [], url: 'http://localhost:7788', stop: app.stopServer, backup, overlayUrls });
+    app.runServer.mockResolvedValue({ channels: [], url: 'http://localhost:7788', stop: app.stopServer, telemetry: telemetryStatus, backup, overlayUrls });
     const { runEmbeddedServer } = await loadEmbedded();
     const parent = fakeParent();
     await runEmbeddedServer(parent.channel, vi.fn());
@@ -670,7 +743,7 @@ describe('embedded server', () => {
 
   it('answers a failed request, and any request after the shutdown, with request-failed', async () => {
     const backup = vi.fn(async () => { throw new Error('disk full'); });
-    app.runServer.mockResolvedValue({ channels: [], stop: app.stopServer, backup, overlayUrls: vi.fn() });
+    app.runServer.mockResolvedValue({ channels: [], stop: app.stopServer, telemetry: telemetryStatus, backup, overlayUrls: vi.fn() });
     app.stopServer.mockReturnValue(new Promise(() => undefined));
     const { runEmbeddedServer } = await loadEmbedded();
     const parent = fakeParent();
@@ -685,7 +758,7 @@ describe('embedded server', () => {
   it('passes the notices of the server to the parent', async () => {
     app.runServer.mockImplementation(async ({ onNotice }: { onNotice: (notice: unknown) => void }) => {
       onNotice({ kind: 'login-expired', account: 'botty' });
-      return { channels: [], stop: app.stopServer };
+      return { channels: [], stop: app.stopServer, telemetry: telemetryStatus };
     });
     const { runEmbeddedServer } = await loadEmbedded();
     const parent = fakeParent();

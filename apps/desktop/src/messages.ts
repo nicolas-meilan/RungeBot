@@ -36,6 +36,8 @@ export interface DesktopMessages {
     saveRecoveryKey: string;
     importRecoveryKey: string;
     website: string;
+    terms: string;
+    privacy: string;
     about: string;
   };
   backupDone: (file: string) => string;
@@ -119,6 +121,8 @@ const en: DesktopMessages = {
     saveRecoveryKey: 'Save recovery key…',
     importRecoveryKey: 'Import recovery key…',
     website: 'RungeBot website',
+    terms: 'Terms of use',
+    privacy: 'Privacy policy',
     about: 'About RungeBot',
   },
   backupDone: (file) => `Database backed up to ${file}.`,
@@ -199,6 +203,8 @@ const es: DesktopMessages = {
     saveRecoveryKey: 'Guardar clave de recuperación…',
     importRecoveryKey: 'Importar clave de recuperación…',
     website: 'Sitio web de RungeBot',
+    terms: 'Términos de uso',
+    privacy: 'Política de privacidad',
     about: 'Acerca de RungeBot',
   },
   backupDone: (file) => `Backup de la base guardado en ${file}.`,

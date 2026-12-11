@@ -13,6 +13,7 @@ import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
 import { GuideLink } from '../docs/GuideLink';
 import { DesktopSettings } from '../desktop/DesktopSettings';
+import { PrivacySettings } from '../telemetry/StatsSettings';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
@@ -168,6 +169,7 @@ export const SettingsPage = () => {
               />
             </div>
           </Card>
+          <PrivacySettings />
         </div>
       )}
     </>

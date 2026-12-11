@@ -11,6 +11,10 @@ export const TEST_ENV = {
   BOT_EVENTS_URL: 'ws://localhost:1234',
   AI_TIMEOUT_MS: '1000',
   AI_LOG_TOKEN_USAGE: 'false',
+  // Blank: a developer's .env key never makes a test send anything.
+  TELEMETRY: '',
+  TELEMETRY_KEY: '',
+  TELEMETRY_HOST: '',
 } as const;
 
 Object.assign(process.env, TEST_ENV);

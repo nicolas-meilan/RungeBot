@@ -218,7 +218,7 @@ describe('002_portable_schema', () => {
     const ddl = (await schemaOf(db)).map((object) => object.sql ?? '').join('\n');
     expect(ddl).not.toMatch(/COLLATE|GLOB|AUTOINCREMENT|unixepoch/i);
     expect(await rows(db, 'SELECT * FROM sqlite_sequence')).toEqual([]);
-    await expect(sql`INSERT INTO "user" (public_id, twitch_id, username, twitch_username) VALUES ('00000000-0000-4000-8000-000000000003', '3', 'Upper', 'upper')`.execute(db.kysely))
+    await expect(sql`INSERT INTO "user" (public_id, telemetry_id, twitch_id, username, twitch_username) VALUES ('00000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000003', '3', 'Upper', 'upper')`.execute(db.kysely))
       .rejects.toThrow(/CHECK/);
     await sql`DELETE FROM "user" WHERE id = 5`.execute(db.kysely);
     expect(await rows(db, 'SELECT * FROM chat_list_item')).toEqual([]);
@@ -642,7 +642,8 @@ describe('018_channel_state', () => {
     await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1), (6)`.execute(db.kysely);
     const before = Date.now();
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['018_channel_state'] });
+    const upTo018 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '019'));
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo018 })).resolves.toMatchObject({ applied: ['018_channel_state'] });
     const states = await rows<{ user_id: number; last_active_at: number; paused_at: number | null; pause_reason: string | null }>(
       db, 'SELECT user_id, last_active_at, paused_at, pause_reason FROM channel_state ORDER BY user_id',
     );
@@ -653,5 +654,103 @@ describe('018_channel_state', () => {
     await expect(sql`UPDATE channel_state SET pause_reason = 'manual' WHERE user_id = 1`.execute(db.kysely)).rejects.toThrow();
     await expect(sql`UPDATE channel_state SET paused_at = 1, pause_reason = 'other' WHERE user_id = 1`.execute(db.kysely)).rejects.toThrow();
     await sql`UPDATE channel_state SET paused_at = 1, pause_reason = 'inactive' WHERE user_id = 1`.execute(db.kysely);
+  });
+});
+
+describe('019_telemetry', () => {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  it('gives every account its own random telemetry ID, no accepted terms, and statistics on, and the installation one ID', async () => {
+    const db = await openLegacyDatabase();
+    const upTo018 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '019'));
+    await migrateDatabase(db, { backupDir, migrations: upTo018 });
+    await sql`INSERT INTO "user" (id, public_id, twitch_id, username, twitch_username)
+      VALUES (6, '00000000-0000-4000-8000-000000000006', '1002', 'otro', 'otro')`.execute(db.kysely);
+    const before = Date.now();
+
+    const upTo019 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '020'));
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo019 })).resolves.toMatchObject({ applied: ['019_telemetry'] });
+    const users = await rows<{ id: number; public_id: string; telemetry_id: string; terms_accepted_version: string | null; share_stats: number }>(
+      db, 'SELECT id, public_id, telemetry_id, terms_accepted_version, share_stats FROM "user" ORDER BY id',
+    );
+    expect(users.map(({ id, terms_accepted_version: terms, share_stats: share }) => [id, terms, share])).toEqual([[1, null, 1], [6, null, 1]]);
+    for (const user of users) {
+      expect(user.telemetry_id).toMatch(UUID);
+      expect(user.telemetry_id).not.toBe(user.public_id);
+    }
+    expect(new Set(users.map(({ telemetry_id: id }) => id)).size).toBe(2);
+
+    const [installation, ...others] = await rows<{ id: number; telemetry_id: string; created_at: number }>(db, 'SELECT * FROM installation');
+    expect(others).toEqual([]);
+    expect(installation.id).toBe(1);
+    expect(installation.telemetry_id).toMatch(UUID);
+    expect(installation.created_at).toBeGreaterThanOrEqual(before);
+
+    await expect(sql`UPDATE "user" SET telemetry_id = NULL WHERE id = 1`.execute(db.kysely)).rejects.toThrow(/telemetry_id is required/);
+    await expect(sql`INSERT INTO installation (id, telemetry_id, created_at) VALUES (2, 'x', 0)`.execute(db.kysely)).rejects.toThrow();
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('leaves the same schema as a new database', async () => {
+    const migrated = await openLegacyDatabase();
+    const upTo018 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '019'));
+    await migrateDatabase(migrated, { backupDir, migrations: upTo018 });
+    await migrateDatabase(migrated, { backupDir });
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(migrated)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('020_user_public_id_triggers', () => {
+  const upTo019 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '020'));
+  const upTo020 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '021'));
+
+  it('restores the public_id triggers a database lacks, giving users without one a UUID, and leaves the schema of a new database', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo019 });
+    await sql`DROP TRIGGER user_public_id_required_insert`.execute(db.kysely);
+    await sql`DROP TRIGGER user_public_id_required_update`.execute(db.kysely);
+    await sql`UPDATE user SET public_id = NULL WHERE id = 1`.execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo020 })).resolves.toMatchObject({ applied: ['020_user_public_id_triggers'] });
+    const [user] = await rows<{ public_id: string }>(db, 'SELECT public_id FROM user WHERE id = 1');
+    expect(user.public_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    await expect(sql`UPDATE user SET public_id = '' WHERE id = 1`.execute(db.kysely)).rejects.toThrow(/public_id is required/);
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: upTo020 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+
+  it('changes nothing in a database that has the triggers', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo019 });
+    const before = { schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') };
+    await migrateDatabase(db, { backupDir, migrations: upTo020 });
+    expect({ schema: await schemaOf(db), users: await rows(db, 'SELECT * FROM user') }).toEqual(before);
+  });
+});
+
+describe('021_usage_counters', () => {
+  const upTo020 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '021'));
+
+  it('adds the usage counters, which go with their account, and when the last heartbeat was sent', async () => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo020 });
+    const [{ telemetry_id: installationId }] = await rows<{ telemetry_id: string }>(db, 'SELECT telemetry_id FROM installation');
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['021_usage_counters'] });
+    expect(await rows(db, 'SELECT id, telemetry_id, last_heartbeat_at FROM installation')).toEqual([{ id: 1, telemetry_id: installationId, last_heartbeat_at: null }]);
+    await sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 3)`.execute(db.kysely);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 1)`.execute(db.kysely)).rejects.toThrow(/UNIQUE|PRIMARY/);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'other', -1)`.execute(db.kysely)).rejects.toThrow(/CHECK/);
+    await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (999, 'other', 1)`.execute(db.kysely)).rejects.toThrow(/FOREIGN KEY/);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
   });
 });

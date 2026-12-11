@@ -107,6 +107,6 @@ export const runEmbeddedServer = async (parent: ParentChannel, exit: (code: numb
     exit(1);
     return;
   }
-  await parent.send({ type: 'ready', url: server.url, channels: server.channels }).catch(() => undefined);
+  await parent.send({ type: 'ready', url: server.url, channels: server.channels, telemetry: server.telemetry() }).catch(() => undefined);
   if (shutdownRequested) await shutdown(server);
 };

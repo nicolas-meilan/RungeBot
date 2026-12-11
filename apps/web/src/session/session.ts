@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { accountProfileSchema, sessionSchema, type Session } from '@runge-bot/contracts/session';
+import {
+  accountConsentSchema, accountProfileSchema, sessionSchema, type AccountConsent, type Session,
+} from '@runge-bot/contracts/session';
 import { apiRequest, isApiError } from '../api/apiClient';
 import { SESSION_KEY } from '../api/queryClient';
 
@@ -39,6 +41,39 @@ export const useSetUsername = () => {
     onSuccess: (profile) => queryClient.setQueryData<Session | null>(SESSION_KEY, (session) => (
       session ? { ...session, user: { ...session.user, ...profile } } : session
     )),
+  });
+};
+
+/** Puts the account's decision about the terms and its statistics into the session. */
+const useSaveConsent = () => {
+  const queryClient = useQueryClient();
+  return (consent: AccountConsent) => {
+    queryClient.setQueryData<Session | null>(SESSION_KEY, (session) => (
+      session ? { ...session, user: { ...session.user, ...consent } } : session
+    ));
+    // Whether the panel sends its usage depends on both.
+    void queryClient.invalidateQueries({ queryKey: PANEL_TELEMETRY_KEY });
+  };
+};
+
+/** Where the panel's telemetry settings are cached. */
+export const PANEL_TELEMETRY_KEY = ['panel-telemetry'] as const;
+
+/** Accepts the terms of `version` with the statistics switch shown beside them. */
+export const useAcceptTerms = () => {
+  const save = useSaveConsent();
+  return useMutation({
+    mutationFn: (body: { version: string; shareStats: boolean }) => apiRequest('/api/session/terms', accountConsentSchema, { method: 'PUT', body }),
+    onSuccess: save,
+  });
+};
+
+/** Turns the account's statistics on or off. */
+export const useSetShareStats = () => {
+  const save = useSaveConsent();
+  return useMutation({
+    mutationFn: (shareStats: boolean) => apiRequest('/api/session/share-stats', accountConsentSchema, { method: 'PUT', body: { shareStats } }),
+    onSuccess: save,
   });
 };
 

@@ -106,6 +106,8 @@ const serializeCommandEvent = (event: CommandExecutedEvent, overlayTriggers: str
 export interface BotEventsServerOptions {
   /** Also told of every command that ran (redacted like the overlay events), with or without overlays. */
   onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
+  /** Told when an alert reached at least one overlay of the channel. */
+  onOverlayAlert?: (channelId: number) => void;
 }
 
 /**
@@ -208,6 +210,7 @@ export class BotEventsServer implements ChannelOverlays {
         logger.info(`${reason} ${sanitizeCommandEventText(name, 100)}. Command event not sent.`);
       }
       if (sent) for (const { id, cooldownSeconds } of enabled) if (cooldownSeconds > 0) this.lastAlerts.set(id, now);
+      if (sent) this.options.onOverlayAlert?.(channelId);
       if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
     } catch (error) {
       logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);

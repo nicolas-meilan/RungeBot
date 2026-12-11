@@ -63,6 +63,26 @@ describe('overlay browser runtime', () => {
     vi.resetModules();
   });
 
+  it('reports a config it could not load to the server, without the page\'s content, a few times at most', async () => {
+    document.body.innerHTML = '<main id="overlay"></main>';
+    window.RUNGE_OVERLAY = { ...RUNTIME, errorsUrl: '/overlay/token/errors' };
+    const fetchMock = vi.fn(async (url: string) => (url === RUNTIME.configUrl ? { ok: false, status: 500 } : { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('WebSocket', MockWebSocket);
+    await import('../../apps/overlay/src/main');
+    await vi.waitFor(() => expect(document.body.dataset.state).toBe('config-error'));
+    const [url, init] = fetchMock.mock.calls.find(([called]) => called === '/overlay/token/errors') as unknown as [string, Parameters<typeof fetch>[1]];
+    expect(url).toBe('/overlay/token/errors');
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit' });
+    expect(JSON.parse(String(init!.body))).toMatchObject({ name: 'Error', message: 'Overlay config returned 500', source: 'config' });
+
+    const { createErrorReporter, MAX_ERROR_REPORTS } = await import('../../apps/overlay/src/errorReports');
+    fetchMock.mockClear();
+    const reportError = createErrorReporter('/overlay/token/errors');
+    for (let index = 0; index < MAX_ERROR_REPORTS + 3; index += 1) reportError(new Error('again'), 'error');
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_ERROR_REPORTS);
+  });
+
   it('keeps the browser-source document and canvas transparent', () => {
     const documentHtml = readFileSync(path.resolve(process.cwd(), 'apps/overlay/index.html'), 'utf8');
     const styles = readFileSync(path.resolve(process.cwd(), 'apps/overlay/src/tailwind.css'), 'utf8');

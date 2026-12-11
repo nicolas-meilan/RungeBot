@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { UpdateState } from '@runge-bot/contracts/desktop';
-import { ABOUT } from '../../../apps/web/src/about/aboutInfo';
-import { createUpdateController, HOME_URL, RELEASES_REPOSITORY, releaseUrl, type Updater } from '../../../apps/desktop/src/updates';
+import { ABOUT, legalPageUrl as panelLegalPageUrl } from '../../../apps/web/src/about/aboutInfo';
+import { createUpdateController, HOME_URL, legalPageUrl, RELEASES_REPOSITORY, releaseUrl, type Updater } from '../../../apps/desktop/src/updates';
 
 const RELEASE = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.2.0';
 
@@ -135,5 +135,9 @@ describe('project links', () => {
   it('match the About page of the panel', () => {
     expect(HOME_URL).toBe(ABOUT.homeUrl);
     expect(`https://github.com/${RELEASES_REPOSITORY}`).toBe(ABOUT.repositoryUrl);
+    for (const page of ['terms', 'privacy'] as const) {
+      for (const locale of ['en-US', 'es-AR', 'es']) expect(legalPageUrl(page, locale)).toBe(panelLegalPageUrl(page, locale));
+    }
+    expect(legalPageUrl('privacy', 'es-AR')).toBe('https://rungebot.app/es/privacy/');
   });
 });
