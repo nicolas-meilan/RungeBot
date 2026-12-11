@@ -6,21 +6,21 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
 
 ### PostHog (app: errores y uso)
 
-- [ ] Crear la cuenta en **https://eu.posthog.com** (región **UE**: se elige al registrarse y no se puede cambiar después). Plan gratis, **sin cargar tarjeta**: sin tarjeta, al pasar la cuota gratis deja de recibir datos y no cobra.
+- [x] Crear la cuenta en **https://eu.posthog.com** (región **UE**: se elige al registrarse y no se puede cambiar después). Plan gratis, **sin cargar tarjeta**: sin tarjeta, al pasar la cuota gratis deja de recibir datos y no cobra.
 - [ ] Crear el proyecto `RungeBot`.
 - [ ] En la configuración del proyecto:
   - [ ] Activar **descartar la IP del cliente** ("Discard client IP data").
   - [ ] Apagar **autocapture**, **session replay** y **heatmaps** (la app los apaga también, esto es por las dudas).
   - [ ] Activar **error tracking** (excepciones).
 - [ ] Anotar acá las cuotas gratis vigentes (eventos y excepciones por mes) y la fecha: ______
-- [ ] Copiar la **clave de proyecto** (`phc_...`, es pública) y la **URL de envío** de la región UE. Pasármelas en la conversación de H1, o cargarlas como variables del repo (abajo).
-- [ ] Anotar el **ID del proyecto** (número en la URL o en settings).
+- [x] Copiar la **clave de proyecto** (`phc_...`, es pública) y la **URL de envío** de la región UE. (11/12/2026: `phc_pMUr3p3t6DopHebUgsuJ8tC66UFKd7qg4Vewq9aMBkYQ`, envío a `https://eu.i.posthog.com`.)
+- [x] Anotar el **ID del proyecto** (número en la URL o en settings): `395076`.
 
 ### GitHub (repo `RungeBot`, Settings → Secrets and variables → Actions)
 
 - [ ] Variable `TELEMETRY_KEY` = la clave de proyecto `phc_...` (variable, no secret: es pública).
-- [ ] Variable `POSTHOG_HOST` = la URL de envío de la UE.
-- [ ] Los nombres finales los confirma H1; si cambian, se actualizan acá.
+- [ ] Variable `TELEMETRY_HOST` = `https://eu.i.posthog.com` (opcional: es el valor por defecto).
+- [x] Nombres confirmados en H1: `TELEMETRY`, `TELEMETRY_KEY`, `TELEMETRY_HOST`.
 
 ### Textos legales
 

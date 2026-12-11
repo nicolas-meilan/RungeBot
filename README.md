@@ -55,10 +55,11 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 17. [Panel](#panel)
 18. [Panel API](#panel-api)
 19. [Security notes](#security-notes)
-20. [Database](#database)
-21. [Project structure](#project-structure)
-22. [License](#license)
-23. [Desktop app](#desktop-app)
+20. [Telemetry](#telemetry)
+21. [Database](#database)
+22. [Project structure](#project-structure)
+23. [License](#license)
+24. [Desktop app](#desktop-app)
 
 ---
 
@@ -147,6 +148,16 @@ These apply to every channel. The AI server, model, memory, and trigger of each 
 | Variable | Description |
 | --- | --- |
 | `BOT_EVENTS_URL` | Base URL of the events WebSocket written into the overlay page. Each overlay connects to `<BOT_EVENTS_URL>/events/<overlay token>`. Leave it empty: the overlay then connects to the same server and port it was loaded from (`ws://<host>:<PORT>`). |
+
+#### Telemetry
+
+See [Telemetry](#telemetry).
+
+| Variable | Description |
+| --- | --- |
+| `TELEMETRY` | `on` (default) or `off`: whether this installation sends anonymous usage statistics and errors. `off` turns them off for every account. |
+| `TELEMETRY_KEY` | The PostHog project's write-only key (`phc_...`, public). Empty (the default in a clone): nothing is sent. Release builds set it. |
+| `TELEMETRY_HOST` | Where events go. Default: PostHog's EU host, `https://eu.i.posthog.com`. |
 
 API keys used by commands, such as the Valorant one, are not environment variables. They are [user variables](#user-variables) stored per channel.
 
@@ -980,6 +991,17 @@ With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it doe
 - `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
 - `allowModPanel` lets every Twitch moderator of the channel change its commands, events, timers, and lists from the panel, and send chat messages as the bot.
 
+## Telemetry
+
+RungeBot sends anonymous usage statistics and error reports to [PostHog](https://posthog.com) (PostHog Cloud, EU region), so the project knows how many installations and channels use it, which features they use, and what fails. The [privacy policy](https://rungebot.app/privacy/) lists what is sent; in short:
+
+- **Nothing is sent** without `TELEMETRY_KEY` (a clone of the repository has none), with `TELEMETRY=off`, or until some account accepted the terms of use in the panel, which announces the statistics.
+- **Identities are random**: one UUID per installation (`installation` table) and one per account (`user.telemetry_id`), never derived from Twitch and never shown in the panel. Channel events carry their `platform` (`twitch`).
+- **Never sent**: Twitch names or IDs, chat messages, the text of commands, events, timers, and lists, variables, tokens, endpoint or overlay URLs, files, or IP addresses (the PostHog project discards them). Error messages and stacks go through a redactor ([telemetryRedaction.ts](libs/core/src/utils/telemetryRedaction.ts)) that removes credentials, URLs of unknown hosts, overlay routes, the system user in paths, emails, channels, mentions, and long tokens.
+- **Switches**: `TELEMETRY=off` for a whole server; each account turns off the statistics of its channel in the panel settings (`user.share_stats`), and the desktop app has its own switch in Settings.
+
+The terms and the privacy policy live in the landing ([apps/landing/src/i18n/](apps/landing/src/i18n/)) with one version, `LEGAL_VERSION` in [aboutInfo.ts](apps/web/src/about/aboutInfo.ts) (the date of their last change, which each page shows as "Last updated"). The Windows installer's license page is generated from them ([scripts/installer-license.mjs](scripts/installer-license.mjs)); the build fails when a page's date and `LEGAL_VERSION` disagree. Each account stores the version it accepted in `user.terms_accepted_version`.
+
 ## Database
 
 All data is stored in `database.db` (SQLite), in the project folder or in [`DATA_DIR`](#twitch-and-authentication). The schema is built by versioned migrations in [`libs/db/src/migrations/`](libs/db/src/migrations/), applied at startup and by every script that opens the database (except `yarn backup`). Migration `009_public_user_id` adds a unique public UUID to each user and backfills existing accounts. New accounts get a UUID when created; the database enforces that it is present. The numeric `user.id` remains the internal primary and foreign key, while `user.public_id` is the ID returned to the panel and used in its routes and API. Before applying pending migrations to a database that has data, the bot writes a copy to `backup/database-<date>-<time>-pre-migration.db`. Each migration runs in a transaction; if one fails, its changes are rolled back and the error names that copy. A database from before migrations is recognized when its schema matches the first migration; otherwise the bot stops without changing it. Stop the bot before running a new version of a script on the same database: the running bot does not reload the schema.
@@ -1101,6 +1123,11 @@ erDiagram
         string action
         string description "default empty"
     }
+    installation {
+        int id PK "always 1"
+        string telemetry_id "random"
+        int created_at
+    }
     oauth_tokens {
         int user_id PK, FK
         string access_token "encrypted"
@@ -1158,6 +1185,9 @@ erDiagram
         string twitch_username UK "Twitch login"
         boolean username_chosen "default true"
         string public_id UK "nullable; random; panel URLs"
+        string telemetry_id UK "random; telemetry only"
+        string terms_accepted_version "nullable: date of the accepted terms"
+        boolean share_stats "default true"
     }
     user_variable {
         int user_id PK, FK

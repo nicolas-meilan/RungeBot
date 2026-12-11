@@ -2,12 +2,14 @@
 // server bundle of `yarn bundle:server`, and copies its static pages. The public Twitch app's client ID is written
 // into the main process: PUBLIC_CLIENT_ID from the environment (the release build), or from the .env in the repository
 // root (a development run). It is not a secret. electron-updater (and builder-util-runtime) go inside main.js, so they
-// are devDependencies of apps/desktop and electron-builder does not copy them again. Run it with `yarn build:desktop`.
+// are devDependencies of apps/desktop and electron-builder does not copy them again. It also writes the installer's
+// license page (build/license.txt) from the landing's terms and privacy policy. Run it with `yarn build:desktop`.
 import { cp, readFile, rm, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { writeInstallerLicense } from './installer-license.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const desktopDir = path.join(root, 'apps', 'desktop');
@@ -68,5 +70,6 @@ const icons = spawnSync(process.execPath, [path.join(root, 'scripts', 'prepare-d
 if (icons.error) throw icons.error;
 if (icons.status !== 0) process.exit(icons.status ?? 1);
 await cp(path.join(desktopDir, 'build', 'icons', '256x256.png'), path.join(outDir, 'static', 'icon.png'));
+await writeInstallerLicense(path.join(outDir, 'license.txt'));
 
 console.log(`Bundled the desktop app into ${path.relative(root, outDir)}${publicClientId ? '' : ' (without PUBLIC_CLIENT_ID)'}.`);

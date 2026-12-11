@@ -222,6 +222,9 @@ export const es: Translation = {
     mercadoPago: 'Alias de Mercado Pago (solo Argentina)',
     mercadoPagoAlias: 'el alias de Mercado Pago',
     license: 'Licencia',
+    legal: 'Términos y privacidad',
+    terms: 'Términos de uso',
+    privacy: 'Política de privacidad',
   },
   donations: {
     open: 'Apoyá a RungeBot',

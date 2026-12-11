@@ -50,7 +50,7 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 
 ## Pasos
 
-### H1. Base: port, config, IDs, privacidad y términos
+### H1. Base: port, config, IDs, privacidad y términos ✅
 
 - Crear el proyecto en PostHog (UE), descartar IPs, límites de facturación en cero. Confirmar cuotas.
 - Port `Telemetry` en el core, adapter no-op, `TELEMETRY` / `TELEMETRY_KEY` en `appConfig.ts`, redactor de errores.
@@ -59,6 +59,18 @@ Todos llevan el ID de instalación, el modo, la versión y, si son de un canal, 
 - Script de build que genera el archivo de licencia del instalador desde los textos de la landing; página de licencia con check en el instalador NSIS.
 - Links a privacidad y términos en Acerca de del panel y en el menú Ayuda de la app.
 - **Hecho cuando**: tests del redactor, de la migración y de que sin config o sin aceptación no sale nada; test de que el archivo de licencia sale de los textos de la landing; la web y el escritorio se comportan igual que antes con `TELEMETRY=off`; el instalador muestra los términos y no deja seguir sin el check.
+
+**Cómo quedó** (11/12/2026; falta que el usuario pruebe el instalador y apruebe los textos legales)
+
+- PostHog: cuenta en la región UE, proyecto `395076`, clave de proyecto `phc_pMUr3p3t6DopHebUgsuJ8tC66UFKd7qg4Vewq9aMBkYQ` (pública, solo escribe). Todavía no está en ningún `.env` ni en el build: entra en H2.
+- Core: port `Telemetry` y `noopTelemetry` en [domain/telemetry.ts](../libs/core/src/domain/telemetry.ts) (props planas: string, number, boolean); `redactTelemetryText`/`redactError` en [telemetryRedaction.ts](../libs/core/src/utils/telemetryRedaction.ts). El redactor tapa credenciales (`Bearer`, `oauth:`, pares `*_TOKEN`/`secret`/`api_key`/`TWITCH_*`), formas de clave (`phx_`, `sk-`, valores `v1:` cifrados), URLs (localhost, la API de Twitch, GitHub y rungebot.app conservan la ruta sin query, porque los stacks del panel la necesitan; cualquier otro host se tapa entero), las rutas `/overlay|events|overlay-assets/<id>`, el usuario del sistema en las rutas, mails, `#canal`, `@mención`, tokens largos y valores conocidos (los logins que le pase el server). No toca códigos de error (`ENOENT`, `SQLITE_BUSY`). Corta mensajes a 1000 caracteres y stacks a 8000.
+- Config: `TELEMETRY` (`on`/`off`, `on` por defecto), `TELEMETRY_KEY` y `TELEMETRY_HOST` (por defecto `https://eu.i.posthog.com`) en `config.telemetry`; los tests los dejan vacíos, así un `.env` de desarrollo nunca manda nada.
+- Migración `019_telemetry`: `user.telemetry_id` (UUID único y obligatorio con triggers, como `public_id`), `user.terms_accepted_version` (NULL hasta aceptar), `user.share_stats` (1 por defecto) y la tabla `installation` (una sola fila, `id = 1`, con su UUID). Ensayada sobre una copia de `database.db`: integridad y FKs bien. **Aparte**: esa base no tiene los triggers `user_public_id_required_*` de la 009 (ya faltaban antes de la 019); una base nueva sí los tiene.
+- `TelemetryRepository` (`getInstallationId`, `hasAcceptedTerms`) en `repos.telemetry`. [createServerTelemetry](../apps/server/src/services/telemetry.ts): sin el switch y la key devuelve uno inactivo que nunca crea el adapter; con ellos, `refreshConsent()` crea el adapter cuando alguna cuenta aceptó y deja de mandar si ya no queda ninguna. Nunca tira error. Todavía no está conectado al arranque: H2 lo conecta con el adapter de PostHog.
+- Versión legal: `LEGAL_VERSION = '2026-12-11'` en [aboutInfo.ts](../apps/web/src/about/aboutInfo.ts). La leen el panel, la landing y el script del instalador; el server no la necesita, porque en H4 el panel compara la versión aceptada que le devuelve la API.
+- Textos (en/es): privacidad con PostHog UE, qué se manda, lo que nunca se manda, cómo apagarlo y Cloudflare en la landing; términos con la aceptación por cuenta y una sección de estadísticas; el punto "Todo queda en tu compu" de la home aclara lo de las estadísticas. El README tiene la sección "Telemetry", las variables y el diagrama ER.
+- Instalador: [scripts/installer-license.mjs](../scripts/installer-license.mjs) compila `en.ts`/`es.ts` con esbuild y arma `apps/desktop/build/license.txt` (UTF-8 con BOM, CRLF; términos y privacidad en inglés y en español, con los links). Falla si el "Last updated" de una página no coincide con `LEGAL_VERSION`. Lo escribe `bundle-desktop.mjs`; `nsis.license` lo usa e [installer.nsh](../apps/desktop/installer.nsh) define `MUI_LICENSEPAGE_CHECKBOX` (texto en ASCII). `yarn dist:desktop:setup` lo arma sin errores. El portable no tiene esta página: la aceptación que cuenta es la del panel (H4).
+- Links: "Terms and privacy" en Acerca de del panel (con `/es/` si el panel está en español, `legalPageUrl`), y "Términos de uso" y "Política de privacidad" en el menú Ayuda y el tray (`legalPageUrl` en [updates.ts](../apps/desktop/src/updates.ts); un test verifica que coinciden con los del panel).
 
 ### H2. Errores del server y del escritorio
 

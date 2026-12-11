@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, CodeXml, ExternalLink, Globe, HandHeart, Mail, Scale } from 'lucide-react';
+import { ArrowLeft, CodeXml, ExternalLink, Globe, HandHeart, Mail, Scale, ShieldCheck } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { healthSchema } from '@runge-bot/contracts/session';
@@ -8,7 +8,7 @@ import { CopyButton } from '../docs/shared';
 import { getDesktopBridge } from '../desktop/desktopBridge';
 import { AuthCard, AuthLayout } from '../ui/AuthLayout';
 import { LOGO_URL } from '../ui/logo';
-import { ABOUT } from './aboutInfo';
+import { ABOUT, legalPageUrl } from './aboutInfo';
 
 /** The installed version: the app's (desktop), or the one the server answers in /health (browser). */
 const useVersion = (): string | undefined => {
@@ -59,13 +59,13 @@ export const DonationOptions = () => {
   );
 };
 
-/** Name, version, website, contact, repository, donations, and license: the page and the panel's dialog show it. */
+/** Name, version, website, contact, repository, donations, license, terms, and privacy: the page and the panel's dialog show it. */
 export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
   titleId: string;
   /** Wraps the heading, as a dialog does to name itself after it. */
   wrapTitle?: (title: ReactElement) => ReactNode;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const version = useVersion();
   return (
     <>
@@ -91,6 +91,12 @@ export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
         </Row>
         <Row icon={<Scale aria-hidden />} label={t('about.license')}>
           <ExternalAnchor href={ABOUT.licenseUrl}>{ABOUT.license}</ExternalAnchor>
+        </Row>
+        <Row icon={<ShieldCheck aria-hidden />} label={t('about.legal')}>
+          <div className="flex flex-col gap-1">
+            <ExternalAnchor href={legalPageUrl('terms', i18n.resolvedLanguage)}>{t('about.terms')}</ExternalAnchor>
+            <ExternalAnchor href={legalPageUrl('privacy', i18n.resolvedLanguage)}>{t('about.privacy')}</ExternalAnchor>
+          </div>
         </Row>
       </div>
     </>

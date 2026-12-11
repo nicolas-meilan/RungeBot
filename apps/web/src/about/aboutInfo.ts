@@ -1,3 +1,10 @@
+/**
+ * Version of the terms of use and the privacy policy: the date (YYYY-MM-DD) of their last change. The landing shows
+ * it, the installer's license page is built from the texts it dates, and the panel asks every account to accept it
+ * again when it changes.
+ */
+export const LEGAL_VERSION = '2026-12-11';
+
 /** What the About page shows about the project: one place to change it. */
 export const ABOUT = {
   name: 'RungeBot',
@@ -10,3 +17,8 @@ export const ABOUT = {
   license: 'PolyForm Noncommercial 1.0.0',
   licenseUrl: 'https://polyformproject.org/licenses/noncommercial/1.0.0/',
 } as const;
+
+/** The landing's terms of use or privacy policy, in the panel's language (Spanish under /es/, English otherwise). */
+export const legalPageUrl = (page: 'terms' | 'privacy', language: string | undefined): string => (
+  `${ABOUT.homeUrl}${language?.startsWith('es') ? 'es/' : ''}${page}/`
+);

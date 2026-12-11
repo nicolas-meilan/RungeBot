@@ -132,7 +132,7 @@ export const en: Messages = {
       desktop: 'Desktop app',
       available: 'Available',
       desktopPoints: [
-        { lead: 'Everything stays on your PC.', text: 'Commands, overlays, files, and logins live in the app\'s own folder. Nothing goes to our servers.' },
+        { lead: 'Everything stays on your PC.', text: 'Commands, overlays, files, and logins live in the app\'s own folder. None of it goes to our servers: only anonymous statistics, which you can turn off.' },
         { lead: 'Encrypted logins.', text: 'Twitch tokens are encrypted with AES-256, and the key is guarded by your operating system.' },
         { lead: 'Automatic backups.', text: 'One a day, the last seven kept, plus a one-click backup and a recovery key you can save.' },
         { lead: 'Take it with you.', text: 'Export your whole channel to one file and import it anywhere.' },
@@ -192,8 +192,8 @@ export const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
-    updated: 'Last updated: December 10, 2026',
-    intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer, and the RungeBot project receives none of it.',
+    updated: 'Last updated: December 11, 2026',
+    intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer. The RungeBot project only receives anonymous usage statistics and error reports, which never include your Twitch accounts, your chat, or your settings, and which you can turn off.',
     sections: [
       {
         title: 'What the app stores, on your computer',
@@ -209,7 +209,35 @@ export const en: Messages = {
       {
         title: 'What the app does not do',
         paragraphs: [
-          'It does not keep chat messages: it reads them to answer commands and forgets them. It has no analytics, no telemetry, and no ads, and it sends nothing to the RungeBot project.',
+          'It does not keep chat messages: it reads them to answer commands and forgets them. It has no ads, and it neither sells nor shares your data.',
+        ],
+      },
+      {
+        title: 'Anonymous statistics and errors',
+        paragraphs: [
+          'To know how many people use RungeBot, which features they use, and what fails, the app sends anonymous usage statistics and error reports to PostHog (PostHog Cloud, in the European Union), the service the project reads them in. Nothing is sent until an account accepts these terms in the panel, which tells you about it, and you can turn it off at any time. What is sent:',
+        ],
+        items: [
+          'Two random identifiers, created on your computer and unrelated to Twitch: one for the installation and one for each account. They show how many installations and channels are active, not who you are.',
+          'The app version, how it runs (desktop, web, or server), the operating system and its architecture, and the panel language.',
+          'Counts, once a day per channel: how many commands, events, timers, lists, and overlay elements are set up; how many commands ran, events arrived, and alerts showed that day; whether the channel was live or the bot paused; and the platform (Twitch today).',
+          'Which panel pages are opened and which actions are used (for example, creating a command or uploading a file), without their content.',
+          'Errors: their type, message, and the place in the code where they happened, after removing tokens, addresses, logins, and the paths with your system user.',
+        ],
+      },
+      {
+        title: 'What is never sent',
+        paragraphs: [
+          'Your Twitch names or IDs, chat messages, the text of your commands, events, timers, and lists, your variables, tokens, the addresses you call, the overlay URL, your files, or your IP address (PostHog is set to discard it). The statistics are used only to improve RungeBot, are never sold or shared, and PostHog keeps them for a limited time.',
+        ],
+      },
+      {
+        title: 'Turning statistics off',
+        paragraphs: [],
+        items: [
+          'In the panel, each account turns off the statistics of its channel in its settings.',
+          'In the desktop app, Settings turns them off for the whole installation.',
+          'On a server you run, the TELEMETRY=off variable turns them off for the whole server.',
         ],
       },
       {
@@ -218,6 +246,7 @@ export const en: Messages = {
         items: [
           'Twitch: to log in, read and send chat, receive channel events, and use the Twitch API.',
           'GitHub: at startup, to check for a newer version.',
+          'PostHog, in the European Union: the anonymous statistics and errors described above, unless they are turned off.',
           'The addresses you put in your commands, events, and timers, and the AI server you set up, if any. They get what you configure, and their own policies apply.',
           'OBS, on your own computer, to show the overlay.',
         ],
@@ -241,7 +270,7 @@ export const en: Messages = {
       {
         title: 'This website',
         paragraphs: [
-          'This is a static site hosted on GitHub Pages, with no cookies and no analytics. As the host, GitHub may keep technical logs (such as IP addresses) under the GitHub Privacy Statement. Downloads come from GitHub Releases.',
+          'This is a static site hosted on GitHub Pages, without cookies. It counts visits with Cloudflare Web Analytics, which uses no cookies and does not store IP addresses: it records the page, where the visit came from, the country, and the browser and system. As the host, GitHub may keep technical logs (such as IP addresses) under the GitHub Privacy Statement. Downloads come from GitHub Releases, which counts how many times each file is downloaded.',
         ],
       },
       {
@@ -259,7 +288,7 @@ export const en: Messages = {
       {
         title: 'Changes and contact',
         paragraphs: [
-          'This page changes when the app changes what it stores or sends (for example, when usage measurement or the web panel arrive). The date at the top shows the last change.',
+          'This page changes when the app changes what it stores or sends. The date at the top shows the last change, and the panel asks every account to accept the new version.',
           `Questions about this policy: ${ABOUT.contactEmail}.`,
         ],
       },
@@ -268,8 +297,8 @@ export const en: Messages = {
   terms: {
     title: 'Terms of use',
     description: 'The terms under which RungeBot is offered.',
-    updated: 'Last updated: December 10, 2026',
-    intro: 'These terms cover the RungeBot app and this website. By using them, you accept these terms.',
+    updated: 'Last updated: December 11, 2026',
+    intro: 'These terms cover the RungeBot app and this website. Each account accepts them, together with the privacy policy, the first time it opens the panel; by using RungeBot, you accept them.',
     sections: [
       {
         title: 'License',
@@ -296,6 +325,12 @@ export const en: Messages = {
         ],
       },
       {
+        title: 'Anonymous statistics',
+        paragraphs: [
+          'RungeBot sends anonymous usage statistics and error reports, as the privacy policy explains. You can turn them off at any time, and RungeBot works the same without them.',
+        ],
+      },
+      {
         title: 'Other services',
         paragraphs: [
           'Twitch, GitHub, AI servers, and any address you call have their own terms, which apply when RungeBot uses them for you.',
@@ -316,7 +351,7 @@ export const en: Messages = {
       {
         title: 'Changes and contact',
         paragraphs: [
-          'These terms may change. The date at the top shows the last change.',
+          'These terms may change. The date at the top shows the last change, and the panel asks you to accept the new version.',
           `Questions about these terms: ${ABOUT.contactEmail}.`,
         ],
       },

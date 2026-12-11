@@ -132,7 +132,7 @@ export const es: Messages = {
       desktop: 'App de escritorio',
       available: 'Disponible',
       desktopPoints: [
-        { lead: 'Todo queda en tu compu.', text: 'Comandos, overlays, archivos y logins viven en la carpeta de la app. Nada viaja a nuestros servidores.' },
+        { lead: 'Todo queda en tu compu.', text: 'Comandos, overlays, archivos y logins viven en la carpeta de la app. Nada de eso viaja a nuestros servidores: solo estadísticas anónimas, que podés apagar.' },
         { lead: 'Logins cifrados.', text: 'Los tokens de Twitch se cifran con AES-256 y la clave la custodia tu sistema operativo.' },
         { lead: 'Backups automáticos.', text: 'Uno por día, se guardan los últimos siete, más un backup con un click y una clave de recuperación que podés guardar.' },
         { lead: 'Llevalo a donde quieras.', text: 'Exportá todo tu canal a un archivo e importalo donde sea.' },
@@ -192,8 +192,8 @@ export const es: Messages = {
   privacy: {
     title: 'Política de privacidad',
     description: 'Qué guarda la app de RungeBot, qué manda y a quién, y qué junta este sitio.',
-    updated: 'Última actualización: 10 de diciembre de 2026',
-    intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia compu. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu compu, y el proyecto RungeBot no recibe ninguno.',
+    updated: 'Última actualización: 11 de diciembre de 2026',
+    intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia compu. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu compu. El proyecto RungeBot solo recibe estadísticas anónimas de uso y reportes de errores, que nunca incluyen tus cuentas de Twitch, tu chat ni tu configuración, y que podés apagar.',
     sections: [
       {
         title: 'Qué guarda la app, en tu compu',
@@ -209,7 +209,35 @@ export const es: Messages = {
       {
         title: 'Lo que la app no hace',
         paragraphs: [
-          'No guarda los mensajes del chat: los lee para responder comandos y los olvida. No tiene analítica, telemetría ni publicidad, y no le manda nada al proyecto RungeBot.',
+          'No guarda los mensajes del chat: los lee para responder comandos y los olvida. No tiene publicidad, y no vende ni comparte tus datos.',
+        ],
+      },
+      {
+        title: 'Estadísticas anónimas y errores',
+        paragraphs: [
+          'Para saber cuánta gente usa RungeBot, qué funciones usa y qué falla, la app manda estadísticas anónimas de uso y reportes de errores a PostHog (PostHog Cloud, en la Unión Europea), el servicio donde el proyecto los lee. No se manda nada hasta que una cuenta acepta estos términos en el panel, que te lo avisa, y lo podés apagar cuando quieras. Lo que se manda:',
+        ],
+        items: [
+          'Dos identificadores aleatorios, creados en tu compu y sin relación con Twitch: uno de la instalación y uno de cada cuenta. Sirven para contar cuántas instalaciones y canales están activos, no para saber quién sos.',
+          'La versión de la app, cómo corre (escritorio, web o servidor), el sistema operativo y su arquitectura, y el idioma del panel.',
+          'Cantidades, una vez por día y por canal: cuántos comandos, eventos, timers, listas y elementos de overlay hay configurados; cuántos comandos se ejecutaron, eventos llegaron y alertas se mostraron ese día; si el canal estuvo en vivo o el bot en pausa, y la plataforma (hoy, Twitch).',
+          'Qué páginas del panel se abren y qué acciones se usan (por ejemplo, crear un comando o subir un archivo), sin su contenido.',
+          'Errores: su tipo, su mensaje y el lugar del código donde pasaron, después de sacarles tokens, direcciones, logins y las rutas con tu usuario del sistema.',
+        ],
+      },
+      {
+        title: 'Lo que nunca se manda',
+        paragraphs: [
+          'Tus nombres o ID de Twitch, los mensajes del chat, el texto de tus comandos, eventos, timers y listas, tus variables, los tokens, las direcciones que llamás, la URL del overlay, tus archivos ni tu dirección IP (PostHog está configurado para descartarla). Las estadísticas se usan solo para mejorar RungeBot, nunca se venden ni se comparten, y PostHog las guarda por un tiempo limitado.',
+        ],
+      },
+      {
+        title: 'Cómo apagar las estadísticas',
+        paragraphs: [],
+        items: [
+          'En el panel, cada cuenta apaga las estadísticas de su canal en su configuración.',
+          'En la app de escritorio, Settings las apaga para toda la instalación.',
+          'En un servidor propio, la variable TELEMETRY=off las apaga para todo el servidor.',
         ],
       },
       {
@@ -218,6 +246,7 @@ export const es: Messages = {
         items: [
           'Twitch: para iniciar sesión, leer y escribir en el chat, recibir los eventos del canal y usar la API de Twitch.',
           'GitHub: al iniciar, para ver si hay una versión nueva.',
+          'PostHog, en la Unión Europea: las estadísticas anónimas y los errores de arriba, salvo que los apagues.',
           'Las direcciones que pongas en tus comandos, eventos y timers, y el servidor de IA que configures, si hay uno. Reciben lo que configures, y rigen sus propias políticas.',
           'OBS, en tu propia compu, para mostrar el overlay.',
         ],
@@ -241,7 +270,7 @@ export const es: Messages = {
       {
         title: 'Este sitio',
         paragraphs: [
-          'Es un sitio estático alojado en GitHub Pages, sin cookies ni analítica. Como host, GitHub puede guardar registros técnicos (como direcciones IP) según la Declaración de Privacidad de GitHub. Las descargas salen de GitHub Releases.',
+          'Es un sitio estático alojado en GitHub Pages, sin cookies. Cuenta las visitas con Cloudflare Web Analytics, que no usa cookies ni guarda direcciones IP: registra la página, de dónde llegó la visita, el país, y el navegador y el sistema. Como host, GitHub puede guardar registros técnicos (como direcciones IP) según la Declaración de Privacidad de GitHub. Las descargas salen de GitHub Releases, que cuenta cuántas veces se baja cada archivo.',
         ],
       },
       {
@@ -259,7 +288,7 @@ export const es: Messages = {
       {
         title: 'Cambios y contacto',
         paragraphs: [
-          'Esta página cambia cuando la app cambia lo que guarda o manda (por ejemplo, cuando lleguen la medición de uso o el panel web). La fecha de arriba indica el último cambio.',
+          'Esta página cambia cuando la app cambia lo que guarda o manda. La fecha de arriba indica el último cambio, y el panel le pide a cada cuenta que acepte la versión nueva.',
           `Consultas sobre esta política: ${ABOUT.contactEmail}.`,
         ],
       },
@@ -268,8 +297,8 @@ export const es: Messages = {
   terms: {
     title: 'Términos de uso',
     description: 'Los términos con los que se ofrece RungeBot.',
-    updated: 'Última actualización: 10 de diciembre de 2026',
-    intro: 'Estos términos cubren la app RungeBot y este sitio. Al usarlos, los aceptás.',
+    updated: 'Última actualización: 11 de diciembre de 2026',
+    intro: 'Estos términos cubren la app RungeBot y este sitio. Cada cuenta los acepta, junto con la política de privacidad, la primera vez que abre el panel; al usar RungeBot, los aceptás.',
     sections: [
       {
         title: 'Licencia',
@@ -296,6 +325,12 @@ export const es: Messages = {
         ],
       },
       {
+        title: 'Estadísticas anónimas',
+        paragraphs: [
+          'RungeBot manda estadísticas anónimas de uso y reportes de errores, como explica la política de privacidad. Las podés apagar cuando quieras, y RungeBot funciona igual sin ellas.',
+        ],
+      },
+      {
         title: 'Otros servicios',
         paragraphs: [
           'Twitch, GitHub, los servidores de IA y cualquier dirección que llames tienen sus propios términos, que rigen cuando RungeBot los usa por vos.',
@@ -316,7 +351,7 @@ export const es: Messages = {
       {
         title: 'Cambios y contacto',
         paragraphs: [
-          'Estos términos pueden cambiar. La fecha de arriba indica el último cambio.',
+          'Estos términos pueden cambiar. La fecha de arriba indica el último cambio, y el panel te pide que aceptes la versión nueva.',
           `Consultas sobre estos términos: ${ABOUT.contactEmail}.`,
         ],
       },

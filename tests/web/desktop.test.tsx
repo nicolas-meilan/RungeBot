@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DESKTOP_BRIDGE_KEY, type DesktopBridge, type UpdateState } from '@runge-bot/contracts/desktop';
+import { legalPageUrl } from '../../apps/web/src/about/aboutInfo';
 import { mockSession, network, renderApp } from './helpers';
 
 const SETTINGS_PATH = '/channels/00000000-0000-4000-8000-000000000001/settings';
@@ -64,6 +65,15 @@ describe('about', () => {
     expect(screen.getByText(/Mercado Pago alias \(Argentina only\)/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy the Mercado Pago alias' })).toBeTruthy();
     expect(screen.getByText('PolyForm Noncommercial 1.0.0')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Terms of use' }).getAttribute('href')).toBe('https://rungebot.app/terms/');
+    expect(screen.getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe('https://rungebot.app/privacy/');
+  });
+
+  it('links the terms and the privacy policy in the panel\'s language', () => {
+    expect(legalPageUrl('terms', 'es')).toBe('https://rungebot.app/es/terms/');
+    expect(legalPageUrl('privacy', 'es-AR')).toBe('https://rungebot.app/es/privacy/');
+    expect(legalPageUrl('privacy', 'en')).toBe('https://rungebot.app/privacy/');
+    expect(legalPageUrl('terms', undefined)).toBe('https://rungebot.app/terms/');
   });
 
   it('shows the version of the desktop app without asking the server', async () => {

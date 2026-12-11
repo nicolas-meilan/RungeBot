@@ -99,6 +99,7 @@
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "include": "installer.nsh",
+      "license": "build/license.txt",
       "runAfterFinish": true
     },
     "linux": {

@@ -220,6 +220,9 @@ export const en = {
     mercadoPago: 'Mercado Pago alias (Argentina only)',
     mercadoPagoAlias: 'the Mercado Pago alias',
     license: 'License',
+    legal: 'Terms and privacy',
+    terms: 'Terms of use',
+    privacy: 'Privacy policy',
   },
   donations: {
     open: 'Support RungeBot',
