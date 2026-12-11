@@ -12,17 +12,17 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('preferences', () => {
   it('starts with the defaults and keeps what was saved', () => {
-    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true });
-    savePreferences(dir, { trayHintShown: true, lastDailyBackupAt: 123, telemetryEnabled: false });
-    expect(loadPreferences(dir)).toEqual({ trayHintShown: true, lastDailyBackupAt: 123, telemetryEnabled: false });
+    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true, minimizeOnClose: false });
+    savePreferences(dir, { trayHintShown: true, lastDailyBackupAt: 123, telemetryEnabled: false, minimizeOnClose: true });
+    expect(loadPreferences(dir)).toEqual({ trayHintShown: true, lastDailyBackupAt: 123, telemetryEnabled: false, minimizeOnClose: true });
   });
 
   it('ignores a broken file or invalid values', () => {
     fs.writeFileSync(path.join(dir, PREFERENCES_FILE), '{oops');
-    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true });
+    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true, minimizeOnClose: false });
     // Statistics stay on unless they were turned off: only false turns them off.
     fs.writeFileSync(path.join(dir, PREFERENCES_FILE), JSON.stringify({ trayHintShown: 'yes', lastDailyBackupAt: 'today', telemetryEnabled: 'no' }));
-    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true });
+    expect(loadPreferences(dir)).toEqual({ trayHintShown: false, telemetryEnabled: true, minimizeOnClose: false });
   });
 });
 

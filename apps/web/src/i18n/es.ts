@@ -580,16 +580,21 @@ export const es: Translation = {
       label: 'Iniciar con el sistema',
       hint: 'RungeBot se abre en la bandeja cuando iniciás sesión en la computadora, así el bot corre sin abrir la ventana.',
     },
+    minimizeOnClose: {
+      label: 'Minimizar al cerrar',
+      hint: 'La X minimiza la ventana a la barra de tareas en lugar de cerrarla. El bot sigue funcionando igual.',
+    },
     installationTelemetry: {
-      label: 'Estadísticas anónimas de esta app',
-      hint: 'Apagado, esta compu no manda estadísticas ni errores, elija lo que elija cada cuenta. El bot se reinicia para aplicarlo.',
+      label: 'Estadísticas anónimas de la app',
+      badge: 'Esta computadora',
+      hint: 'Datos anónimos sobre el uso de la app y sus errores, para mejorar RungeBot. Al cambiarlo, el bot se reinicia.',
     },
   },
   privacy: {
     title: 'Privacidad',
     description: 'Lo que RungeBot manda para mejorarlo: cantidades y errores anónimos, nunca nombres, chat ni comandos.',
     shareLabel: 'Compartir estadísticas anónimas de mi canal',
-    shareHint: 'Las cantidades diarias de tu canal (comandos ejecutados, alertas mostradas, lo que configuraste) y cómo usás el panel, con un ID aleatorio. Apagado, no se manda nada de tu cuenta.',
+    shareHint: 'Las cantidades diarias de tu canal (comandos ejecutados, alertas mostradas, lo que configuraste) y cómo usás el panel, con un ID aleatorio.',
   },
   overlay: {
     title: 'Overlay',

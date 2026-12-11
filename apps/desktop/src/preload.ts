@@ -43,6 +43,8 @@ if (info.success && window.location.origin === argument('app-origin')) {
     cancelUpdate: async () => { await ipcRenderer.invoke(DESKTOP_IPC.cancelUpdate); },
     getTelemetry: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getTelemetry)) === true,
     setTelemetry: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setTelemetry, enabled === true)) === true,
+    getMinimizeOnClose: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getMinimizeOnClose)) === true,
+    setMinimizeOnClose: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setMinimizeOnClose, enabled === true)) === true,
   };
   contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
 }

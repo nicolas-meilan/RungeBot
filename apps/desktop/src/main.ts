@@ -602,8 +602,14 @@ const createWindow = (): BrowserWindow => {
   });
   if (state.maximized) window.maximize();
   window.once('ready-to-show', () => window.show());
-  window.on('close', () => {
+  window.on('close', (event) => {
     saveWindow(window);
+    // With "Minimize on close" (Settings), the X minimizes the window instead; Quit still closes it.
+    if (!quitting && preferences.minimizeOnClose && !window.isMinimized()) {
+      event.preventDefault();
+      window.minimize();
+      return;
+    }
     // Closing the window keeps the bot running in the tray; Quit (tray, Cmd+Q) really stops it. The window is
     // destroyed, not hidden, so the panel's renderer does not hold memory while the bot runs (during a stream, a game).
     if (quitting || !tray) return;
@@ -702,6 +708,11 @@ const start = async () => {
   ));
   ipcMain.handle(DESKTOP_IPC.installUpdate, (event) => { if (fromPanel(event)) installUpdate(); });
   ipcMain.handle(DESKTOP_IPC.cancelUpdate, (event) => { if (fromPanel(event)) updates?.cancel(); });
+  ipcMain.handle(DESKTOP_IPC.getMinimizeOnClose, (event) => fromPanel(event) && preferences.minimizeOnClose);
+  ipcMain.handle(DESKTOP_IPC.setMinimizeOnClose, (event, enabled: unknown) => {
+    if (fromPanel(event) && typeof enabled === 'boolean') updatePreferences({ minimizeOnClose: enabled });
+    return preferences.minimizeOnClose;
+  });
   ipcMain.handle(DESKTOP_IPC.getTelemetry, (event) => fromPanel(event) && preferences.telemetryEnabled);
   ipcMain.handle(DESKTOP_IPC.setTelemetry, (event, enabled: unknown) => (
     fromPanel(event) && typeof enabled === 'boolean' ? setTelemetryEnabled(enabled) : preferences.telemetryEnabled

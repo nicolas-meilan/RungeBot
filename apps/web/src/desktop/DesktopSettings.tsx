@@ -1,57 +1,69 @@
 import { MonitorCog } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DesktopBridge } from '@runge-bot/contracts/desktop';
 import { Card, CardHeader } from '../ui/Card';
 import { Switch } from '../ui/Switch';
 import { getDesktopBridge } from './desktopBridge';
 
-const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
-  const { t } = useTranslation();
-  const [startWithSystem, setStartWithSystem] = useState<boolean | undefined>(undefined);
-  const [telemetry, setTelemetry] = useState<boolean | undefined>(undefined);
+/** A switch of the app, read from and saved through the bridge. */
+const BridgeSwitch = ({ id, read, write, fallback, label, hint }: {
+  id: string;
+  read: () => Promise<boolean>;
+  write: (enabled: boolean) => Promise<boolean>;
+  /** Shown while the value loads. */
+  fallback: boolean;
+  label: ReactNode;
+  hint: string;
+}) => {
+  const [value, setValue] = useState<boolean | undefined>(undefined);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void bridge.getStartWithSystem().then((enabled) => { if (active) setStartWithSystem(enabled); });
-    void bridge.getTelemetry().then((enabled) => { if (active) setTelemetry(enabled); });
+    void read().then((enabled) => { if (active) setValue(enabled); });
     return () => { active = false; };
-  }, [bridge]);
-
-  /** The bot restarts with the new value: the panel reloads when it is back. */
-  const changeTelemetry = (enabled: boolean) => {
-    setSaving(true);
-    void bridge.setTelemetry(enabled)
-      .then(setTelemetry)
-      .finally(() => setSaving(false));
-  };
+  }, [read]);
 
   const change = (enabled: boolean) => {
     setSaving(true);
-    void bridge.setStartWithSystem(enabled)
-      .then(setStartWithSystem)
+    void write(enabled)
+      .then(setValue)
       .finally(() => setSaving(false));
   };
 
   return (
+    <Switch
+      id={id}
+      checked={value ?? fallback}
+      disabled={value === undefined || saving}
+      onCheckedChange={change}
+      label={label}
+      hint={hint}
+    />
+  );
+};
+
+const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
+  const { t } = useTranslation();
+  return (
     <Card aria-labelledby="desktop-title" className="xl:col-span-2">
       <CardHeader id="desktop-title" title={t('settings.desktopTitle')} icon={<MonitorCog aria-hidden />} description={t('settings.desktopDescription')} />
-      <Switch
+      <BridgeSwitch
         id="start-with-system"
-        checked={startWithSystem ?? false}
-        disabled={startWithSystem === undefined || saving}
-        onCheckedChange={change}
+        read={bridge.getStartWithSystem}
+        write={bridge.setStartWithSystem}
+        fallback={false}
         label={t('settings.startWithSystem.label')}
         hint={t('settings.startWithSystem.hint')}
       />
-      <Switch
-        id="installation-telemetry"
-        checked={telemetry ?? true}
-        disabled={telemetry === undefined || saving}
-        onCheckedChange={changeTelemetry}
-        label={t('settings.installationTelemetry.label')}
-        hint={t('settings.installationTelemetry.hint')}
+      <BridgeSwitch
+        id="minimize-on-close"
+        read={bridge.getMinimizeOnClose}
+        write={bridge.setMinimizeOnClose}
+        fallback={false}
+        label={t('settings.minimizeOnClose.label')}
+        hint={t('settings.minimizeOnClose.hint')}
       />
     </Card>
   );
@@ -61,4 +73,26 @@ const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
 export const DesktopSettings = () => {
   const bridge = getDesktopBridge();
   return bridge ? <DesktopSettingsCard bridge={bridge} /> : null;
+};
+
+/** The installation's statistics switch (the bot restarts to apply it). Only in the app: a browser has no bridge. */
+export const InstallationTelemetrySwitch = () => {
+  const { t } = useTranslation();
+  const bridge = getDesktopBridge();
+  if (!bridge) return null;
+  return (
+    <BridgeSwitch
+      id="installation-telemetry"
+      read={bridge.getTelemetry}
+      write={bridge.setTelemetry}
+      fallback
+      label={(
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {t('settings.installationTelemetry.label')}
+          <span className="rounded-full border border-line-strong px-2 text-[11px] font-normal text-fg-soft" aria-hidden>{t('settings.installationTelemetry.badge')}</span>
+        </span>
+      )}
+      hint={t('settings.installationTelemetry.hint')}
+    />
+  );
 };

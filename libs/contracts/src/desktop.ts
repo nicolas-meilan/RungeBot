@@ -47,6 +47,8 @@ export const DESKTOP_IPC = {
   cancelUpdate: 'runge-desktop:cancel-update',
   getTelemetry: 'runge-desktop:get-telemetry',
   setTelemetry: 'runge-desktop:set-telemetry',
+  getMinimizeOnClose: 'runge-desktop:get-minimize-on-close',
+  setMinimizeOnClose: 'runge-desktop:set-minimize-on-close',
   /** From the main process: the new UpdateState. */
   updateChanged: 'runge-desktop:update-changed',
 } as const;
@@ -70,4 +72,8 @@ export interface DesktopBridge extends DesktopInfo {
   getTelemetry: () => Promise<boolean>;
   /** Turns the installation's statistics on or off (the bot restarts to apply it); resolves with the new value. */
   setTelemetry: (enabled: boolean) => Promise<boolean>;
+  /** Whether closing the window minimizes it instead (the bot keeps running either way). */
+  getMinimizeOnClose: () => Promise<boolean>;
+  /** Turns minimizing on close on or off; resolves with the new value. */
+  setMinimizeOnClose: (enabled: boolean) => Promise<boolean>;
 }

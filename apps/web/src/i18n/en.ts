@@ -578,16 +578,21 @@ export const en = {
       label: 'Start with the system',
       hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
     },
+    minimizeOnClose: {
+      label: 'Minimize on close',
+      hint: 'The X minimizes the window to the taskbar instead of closing it. The bot keeps running either way.',
+    },
     installationTelemetry: {
-      label: 'Anonymous statistics of this app',
-      hint: 'Off, this computer sends no statistics or errors, whatever each account chooses. The bot restarts to apply it.',
+      label: 'Anonymous statistics of the app',
+      badge: 'This computer',
+      hint: 'Anonymous data about how the app is used and its errors, to improve RungeBot. Changing it restarts the bot.',
     },
   },
   privacy: {
     title: 'Privacy',
     description: 'What RungeBot sends to improve it: anonymous counts and errors, never names, chat, or commands.',
     shareLabel: 'Share anonymous statistics of my channel',
-    shareHint: 'Your channel\'s daily counts (commands run, alerts shown, what you configured) and how you use the panel, under a random ID. Off, nothing of your account is sent.',
+    shareHint: 'Your channel\'s daily counts (commands run, alerts shown, what you configured) and how you use the panel, under a random ID.',
   },
   overlay: {
     title: 'Overlay',

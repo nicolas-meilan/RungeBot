@@ -21,6 +21,7 @@ const RELEASE_URL = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.
 const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }) => {
   let enabled = startWithSystem;
   let telemetry = true;
+  let minimize = false;
   const listeners = new Set<(state: UpdateState) => void>();
   const bridge: DesktopBridge & { emitUpdate: (state: UpdateState) => void } = {
     version: '9.9.9',
@@ -37,6 +38,8 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     cancelUpdate: vi.fn(async () => undefined),
     getTelemetry: vi.fn(async () => telemetry),
     setTelemetry: vi.fn(async (value: boolean) => { telemetry = value; return telemetry; }),
+    getMinimizeOnClose: vi.fn(async () => minimize),
+    setMinimizeOnClose: vi.fn(async (value: boolean) => { minimize = value; return minimize; }),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
@@ -158,12 +161,26 @@ describe('desktop settings', () => {
     expect(bridge.setStartWithSystem).toHaveBeenCalledWith(true);
   });
 
-  it('turns the installation\'s statistics off and on in the app', async () => {
+  it('turns minimizing on close on and off in the app', async () => {
     const bridge = installBridge(false);
     mockSession();
     mockSettings();
     renderApp(SETTINGS_PATH);
-    const toggle = await screen.findByRole('switch', { name: 'Anonymous statistics of this app' });
+    const toggle = await screen.findByRole('switch', { name: 'Minimize on close' });
+    await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+    expect(bridge.setMinimizeOnClose).toHaveBeenCalledWith(true);
+  });
+
+  it('turns the installation\'s statistics off and on in the privacy card', async () => {
+    const bridge = installBridge(false);
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    const privacy = await screen.findByRole('region', { name: 'Privacy' });
+    const toggle = await within(privacy).findByRole('switch', { name: 'Anonymous statistics of the app' });
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(toggle);
@@ -178,7 +195,8 @@ describe('desktop settings', () => {
     expect(await screen.findByRole('switch', { name: 'Moderators can use this panel' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Desktop app' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Start with the system' })).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Anonymous statistics of this app' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Minimize on close' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Anonymous statistics of the app' })).toBeNull();
   });
 });
 
