@@ -964,6 +964,429 @@ export const RECIPES: Recipe[] = [
       },
     },
   },
+  {
+    id: 'follow-alert',
+    group: 'overlay',
+    topics: ['overlay', 'events'],
+    content: {
+      es: {
+        title: 'Alerta de follow con GIF, sonido y texto',
+        summary: 'Cuando alguien sigue el canal, el stream muestra un GIF con su sonido y un agradecimiento con su nombre.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onfollow' },
+            elements: [
+              { type: 'media', file: 'follow.gif', duration: 6 },
+              { type: 'media', file: 'follow.mp3', volume: 60, duration: 6 },
+              { type: 'text', text: '¡Gracias por el follow, {DATA.user_name}! 💜', style: 'outline', size: 64, duration: 6 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: [], overlay: 'el GIF y su sonido, con «¡Gracias por el follow, Ana! 💜» abajo, durante 6 segundos' },
+        ],
+        notes: [
+          'Subí `follow.gif` y `follow.mp3` con **Elegí un archivo** de cada elemento: quedan en la biblioteca del canal para usarlos en otros disparadores.',
+          'Los tres elementos arrancan juntos (sin espera) y duran 6 segundos. Arrastrá cada caja en el lienzo para ubicarla; el sonido no tiene caja.',
+          '`{DATA.user_name}` es el nombre de quien siguió el canal. Para agradecer también en el chat, sumá la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
+          'Antes de guardar, probala con **Probar alerta** en la pestaña **Vista previa** del lienzo.',
+        ],
+      },
+      en: {
+        title: 'Follow alert with a GIF, a sound, and a text',
+        summary: 'When someone follows the channel, the stream shows a GIF with its sound and a thank-you with their name.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onfollow' },
+            elements: [
+              { type: 'media', file: 'follow.gif', duration: 6 },
+              { type: 'media', file: 'follow.mp3', volume: 60, duration: 6 },
+              { type: 'text', text: 'Thanks for the follow, {DATA.user_name}! 💜', style: 'outline', size: 64, duration: 6 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: [], overlay: 'the GIF and its sound, with “Thanks for the follow, Ana! 💜” under it, for 6 seconds' },
+        ],
+        notes: [
+          'Upload `follow.gif` and `follow.mp3` with each element\'s **Choose a file**: they stay in the channel\'s library for other triggers.',
+          'The three elements start together (no delay) and last 6 seconds. Drag each box on the canvas to place it; the sound has no box.',
+          '`{DATA.user_name}` is the name of whoever followed. To thank them in the chat too, add the recipe [Thank follows, subs, gifts, bits, and raids](/docs/recipes/thanks).',
+          'Before saving, try it with **Test alert** in the canvas\'s **Preview** tab.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'sub-alert',
+    group: 'overlay',
+    topics: ['overlay', 'events'],
+    content: {
+      es: {
+        title: 'Alertas de sub y de subs regaladas',
+        summary: 'Un video para cada suscripción y un GIF para los regalos, con un texto al estilo TikTok.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onsub' },
+            elements: [
+              { type: 'media', file: 'sub.webm', volume: 80, duration: 8 },
+              { type: 'text', text: '{DATA.user_name} se suscribió 💜', style: 'tiktok', size: 56, delay: 1, duration: 7 },
+            ],
+          },
+          {
+            kind: 'overlay',
+            trigger: { event: 'ongift' },
+            elements: [
+              { type: 'media', file: 'regalo.gif', duration: 6 },
+              { type: 'text', text: '🎁 {DATA.user_name} regaló {DATA.total} subs', style: 'tiktok', size: 56, duration: 6 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '1000', is_gift: false }, replies: [], overlay: 'el video y, un segundo después, «Beto se suscribió 💜»' },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: [], overlay: 'el GIF con «🎁 Carla regaló 5 subs»' },
+        ],
+        notes: [
+          'Un video con sonido es un solo elemento: el volumen es el del video.',
+          'El texto del sub tiene 1 segundo de espera, así aparece cuando el video ya arrancó.',
+          'El overlay no corre funciones: muestra los datos como llegan. El tier llega como `1000`, `2000` o `3000`; para mostrarlo como 1, 2 o 3, calculalo en el chat como en la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
+          'En un regalo anónimo `{DATA.user_name}` llega vacío y el texto empieza con «regaló».',
+        ],
+      },
+      en: {
+        title: 'Sub and gifted sub alerts',
+        summary: 'A video for each subscription and a GIF for gifts, with a TikTok-style text.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onsub' },
+            elements: [
+              { type: 'media', file: 'sub.webm', volume: 80, duration: 8 },
+              { type: 'text', text: '{DATA.user_name} just subscribed 💜', style: 'tiktok', size: 56, delay: 1, duration: 7 },
+            ],
+          },
+          {
+            kind: 'overlay',
+            trigger: { event: 'ongift' },
+            elements: [
+              { type: 'media', file: 'gift.gif', duration: 6 },
+              { type: 'text', text: '🎁 {DATA.user_name} gifted {DATA.total} subs', style: 'tiktok', size: 56, duration: 6 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '1000', is_gift: false }, replies: [], overlay: 'the video and, a second later, “Beto just subscribed 💜”' },
+          { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: [], overlay: 'the GIF with “🎁 Carla gifted 5 subs”' },
+        ],
+        notes: [
+          'A video with sound is a single element: the volume is the video\'s.',
+          'The sub text waits 1 second, so it shows once the video has started.',
+          'The overlay runs no functions: it shows the data as it arrives. The tier arrives as `1000`, `2000`, or `3000`; to show it as 1, 2, or 3, work it out in the chat as in the recipe [Thank follows, subs, gifts, bits, and raids](/docs/recipes/thanks).',
+          'In an anonymous gift `{DATA.user_name}` is empty and the text starts with “gifted”.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'raid-alert',
+    group: 'overlay',
+    topics: ['overlay', 'events'],
+    content: {
+      es: {
+        title: 'Alerta de raid que se lee en voz alta',
+        summary: 'Una imagen y un cartel con quién llegó y con cuántas personas, leído por la voz del stream.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onraid' },
+            elements: [
+              { type: 'media', file: 'raid.png', duration: 10 },
+              { type: 'text', text: '🚀 ¡Raid de {DATA.from_broadcaster_user_name} con {DATA.viewers} personas!', style: 'box', size: 56, duration: 10, tts: true, ttsVolume: 80 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.raid', data: { from_broadcaster_user_id: '444', from_broadcaster_user_login: 'dani', from_broadcaster_user_name: 'Dani', viewers: 42 }, replies: [], overlay: 'la imagen y «🚀 ¡Raid de Dani con 42 personas!», que además se lee en voz alta' },
+        ],
+        notes: [
+          'En un raid, quien llega es `{DATA.from_broadcaster_user_name}`: la página [Eventos](/docs/events#list) lista los datos de cada evento.',
+          '**Leer en voz alta (TTS)** usa las voces de la computadora donde corre OBS; ver [Texto a voz y voces](/docs/overlay#tts).',
+          'El estilo **Caja** pone todo el texto sobre un fondo, para que se lea sobre cualquier juego.',
+        ],
+      },
+      en: {
+        title: 'Raid alert read aloud',
+        summary: 'An image and a banner with who arrived and with how many people, read by the stream\'s voice.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onraid' },
+            elements: [
+              { type: 'media', file: 'raid.png', duration: 10 },
+              { type: 'text', text: '🚀 Raid from {DATA.from_broadcaster_user_name} with {DATA.viewers} people!', style: 'box', size: 56, duration: 10, tts: true, ttsVolume: 80 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.raid', data: { from_broadcaster_user_id: '444', from_broadcaster_user_login: 'dani', from_broadcaster_user_name: 'Dani', viewers: 42 }, replies: [], overlay: 'the image and “🚀 Raid from Dani with 42 people!”, also read aloud' },
+        ],
+        notes: [
+          'In a raid, whoever arrives is `{DATA.from_broadcaster_user_name}`: the [Events](/docs/events#list) page lists the data of each event.',
+          '**Read aloud (TTS)** uses the voices of the computer that runs OBS; see [Text-to-speech and voices](/docs/overlay#tts).',
+          'The **Box** style puts the whole text on a background, so it reads over any game.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'bits-tts',
+    group: 'overlay',
+    topics: ['overlay', 'events'],
+    content: {
+      es: {
+        title: 'Bits con su mensaje leído en voz alta',
+        summary: 'Un sonido y, enseguida, el mensaje de los bits en pantalla y por la voz del stream, sin que se pisen.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onbits' },
+            cooldown: 15,
+            elements: [
+              { type: 'media', file: 'bits.mp3', volume: 70, duration: 3 },
+              { type: 'text', text: '💎 {DATA.user_name}: {MESSAGE}', style: 'tiktok', size: 48, delay: 1, duration: 12, tts: true },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 ¡vamos!', is_anonymous: false }, replies: [], overlay: 'el sonido y, un segundo después, «💎 Ana: Cheer100 ¡vamos!», leído en voz alta' },
+        ],
+        notes: [
+          '`{MESSAGE}` es el mensaje con el que tiraron los bits, tal como llega (con el `Cheer100`).',
+          'El cooldown de 15 segundos hace que, si llegan varios bits seguidos, el overlay muestre el primero e ignore los demás durante ese tiempo. El chat igual los recibe.',
+          'La duración del texto tiene que alcanzar para leer el mensaje entero.',
+        ],
+      },
+      en: {
+        title: 'Bits with their message read aloud',
+        summary: 'A sound and, right after, the bits message on screen and through the stream\'s voice, without overlapping.',
+        steps: [
+          {
+            kind: 'overlay',
+            trigger: { event: 'onbits' },
+            cooldown: 15,
+            elements: [
+              { type: 'media', file: 'bits.mp3', volume: 70, duration: 3 },
+              { type: 'text', text: '💎 {DATA.user_name}: {MESSAGE}', style: 'tiktok', size: 48, delay: 1, duration: 12, tts: true },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 let\'s go!', is_anonymous: false }, replies: [], overlay: 'the sound and, a second later, “💎 Ana: Cheer100 let\'s go!”, read aloud' },
+        ],
+        notes: [
+          '`{MESSAGE}` is the message the bits came with, as it arrives (with the `Cheer100`).',
+          'The 15-second cooldown means that, when several cheers arrive in a row, the overlay shows the first one and ignores the rest for that long. The chat still gets them.',
+          'The text must last long enough to read the whole message.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'tts-command',
+    group: 'overlay',
+    topics: ['overlay', 'commands', 'functions'],
+    content: {
+      es: {
+        title: 'Un !tts que lee el chat en voz alta',
+        summary: 'Un comando que manda un mensaje a la voz del stream, sin mostrarlo en pantalla.',
+        steps: [
+          { kind: 'command', aliases: ['tts'], response: '🔊 {USER.displayName} mandó un mensaje a la voz{silent=({USER.displayName} dice: {VALUE})}', description: 'Lee un mensaje en voz alta en el stream' },
+          {
+            kind: 'overlay',
+            trigger: { command: 'tts' },
+            cooldown: 20,
+            elements: [
+              { type: 'text', text: '{SILENT_RESPONSE}', visible: false, tts: true, ttsVolume: 90, duration: 30 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!tts hola a todos', replies: ['🔊 Ana mandó un mensaje a la voz'], overlay: 'se escucha «Ana dice: hola a todos» (el texto no se ve)' },
+        ],
+        notes: [
+          '`{silent=(...)}` arma el texto sin mandarlo al chat; el overlay lo recibe como `{SILENT_RESPONSE}`.',
+          'El texto está oculto (sin **Visible en el overlay**): solo se lee. La duración tiene que alcanzar para el mensaje más largo.',
+          'El cooldown de 20 segundos evita que un mensaje pise al anterior.',
+          'Para dejarlo solo a suscriptores, poné **Quién puede usarlo** en `SUBSCRIPTOR`.',
+        ],
+      },
+      en: {
+        title: 'A !tts that reads the chat aloud',
+        summary: 'A command that sends a message to the stream\'s voice, without showing it on screen.',
+        steps: [
+          { kind: 'command', aliases: ['tts'], response: '🔊 {USER.displayName} sent a message to the voice{silent=({USER.displayName} says: {VALUE})}', description: 'Reads a message aloud on stream' },
+          {
+            kind: 'overlay',
+            trigger: { command: 'tts' },
+            cooldown: 20,
+            elements: [
+              { type: 'text', text: '{SILENT_RESPONSE}', visible: false, tts: true, ttsVolume: 90, duration: 30 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!tts hello everyone', replies: ['🔊 Ana sent a message to the voice'], overlay: 'you hear “Ana says: hello everyone” (the text is not shown)' },
+        ],
+        notes: [
+          '`{silent=(...)}` builds the text without sending it to the chat; the overlay gets it as `{SILENT_RESPONSE}`.',
+          'The text is hidden (without **Visible on the overlay**): it is only read. The duration must be long enough for the longest message.',
+          'The 20-second cooldown keeps a message from cutting off the previous one.',
+          'To keep it for subscribers, set **Who can use it** to `SUBSCRIPTOR`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'reward-alert',
+    group: 'overlay',
+    topics: ['overlay', 'events'],
+    content: {
+      es: {
+        title: 'Una recompensa que pone la pregunta en pantalla',
+        summary: 'Quien canjea “Pregunta al streamer” escribe su pregunta: suena, aparece en pantalla y se lee en voz alta.',
+        steps: [
+          { kind: 'event', key: 'Pregunta al streamer', reward: true, action: '❓ {DATA.user_name} preguntó: {DATA.user_input}' },
+          {
+            kind: 'overlay',
+            trigger: { reward: 'Pregunta al streamer' },
+            elements: [
+              { type: 'media', file: 'pregunta.mp3', duration: 2 },
+              { type: 'text', text: '❓ {DATA.user_name}: {DATA.user_input}', style: 'box', size: 48, delay: 1, duration: 15, tts: true },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: '¿Qué juego sigue?', reward: { id: 'r2', title: 'Pregunta al streamer', cost: 500 } }, replies: ['❓ Beto preguntó: ¿Qué juego sigue?'], overlay: 'el sonido y «❓ Beto: ¿Qué juego sigue?», leído en voz alta' },
+        ],
+        notes: [
+          'Primero creá la recompensa en **Eventos → Nueva recompensa**, con el mismo título que tiene en Twitch: así aparece en la lista de disparadores del overlay.',
+          'En Twitch, la recompensa tiene que pedir un texto para que `{DATA.user_input}` traiga la pregunta.',
+          'Cada canje dispara también `onpowerup` y `onpowerupclaim`: si les configuraste una alerta, se ven las dos.',
+        ],
+      },
+      en: {
+        title: 'A reward that puts the question on screen',
+        summary: 'Whoever redeems “Ask the streamer” types a question: it plays a sound, shows on screen, and is read aloud.',
+        steps: [
+          { kind: 'event', key: 'Ask the streamer', reward: true, action: '❓ {DATA.user_name} asked: {DATA.user_input}' },
+          {
+            kind: 'overlay',
+            trigger: { reward: 'Ask the streamer' },
+            elements: [
+              { type: 'media', file: 'question.mp3', duration: 2 },
+              { type: 'text', text: '❓ {DATA.user_name}: {DATA.user_input}', style: 'box', size: 48, delay: 1, duration: 15, tts: true },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'event', type: 'channel.channel_points_custom_reward_redemption.add', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', user_input: 'What game is next?', reward: { id: 'r2', title: 'Ask the streamer', cost: 500 } }, replies: ['❓ Beto asked: What game is next?'], overlay: 'the sound and “❓ Beto: What game is next?”, read aloud' },
+        ],
+        notes: [
+          'First create the reward in **Events → New reward**, with the same title it has on Twitch: that puts it in the overlay\'s trigger list.',
+          'On Twitch, the reward must ask for a text so that `{DATA.user_input}` brings the question.',
+          'Every redemption also fires `onpowerup` and `onpowerupclaim`: if you set an alert for them, both show.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'clip-overlay',
+    group: 'overlay',
+    topics: ['overlay', 'requests'],
+    online: true,
+    api: [
+      { method: 'POST', url: 'https://api.twitch.tv/helix/clips', status: 202, json: { data: [{ id: 'AwkwardHelplessSalamanderSwiftRage', edit_url: 'https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage/edit' }] } },
+    ],
+    content: {
+      es: {
+        title: 'El clip recién creado, en pantalla',
+        summary: '!clip crea un clip y el overlay lo reproduce cuando Twitch termina de procesarlo.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['crearclip'],
+            subcommand: true,
+            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'Crea el clip',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_BOT,
+              error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          {
+            kind: 'overlay',
+            trigger: { command: 'clip' },
+            cooldown: 60,
+            elements: [
+              { type: 'iframe', url: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}&autoplay=true', delay: 15, duration: 30 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], overlay: 'el clip, 15 segundos después, durante 30 segundos' },
+        ],
+        notes: [
+          'Los dos comandos son los de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta del request que hace `!crearclip`.',
+          'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 15 segundos.',
+          '`{OVERLAY_HOST}` es el `parent` que pide Twitch para mostrar un clip en otra página.',
+          'El cooldown de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
+        ],
+      },
+      en: {
+        title: 'The new clip, on screen',
+        summary: '!clip creates a clip and the overlay plays it once Twitch has processed it.',
+        steps: [
+          {
+            kind: 'command',
+            aliases: ['makeclip'],
+            subcommand: true,
+            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            description: 'Creates the clip',
+            request: {
+              method: 'POST',
+              url: 'https://api.twitch.tv/helix/clips?broadcaster_id={TWITCH_BROADCASTER_ID}',
+              headers: TWITCH_HEADERS_BOT,
+              error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
+            },
+          },
+          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          {
+            kind: 'overlay',
+            trigger: { command: 'clip' },
+            cooldown: 60,
+            elements: [
+              { type: 'iframe', url: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}&autoplay=true', delay: 15, duration: 30 },
+            ],
+          },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], overlay: 'the clip, 15 seconds later, for 30 seconds' },
+        ],
+        notes: [
+          'Both commands come from the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of the request `!makeclip` makes.',
+          'Twitch takes a few seconds to process a new clip: hence the 15-second delay.',
+          '`{OVERLAY_HOST}` is the `parent` Twitch asks for to show a clip on another page.',
+          'The 60-second cooldown keeps several clips in a row from overlapping on screen.',
+        ],
+      },
+    },
+  },
 ];
 
 export const findRecipe = (id: string): Recipe | undefined => RECIPES.find((recipe) => recipe.id === id);

@@ -1,12 +1,15 @@
+import { createHash } from 'node:crypto';
 import { http, HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
 import { expect, vi } from 'vitest';
-import type { ChannelContext } from '@runge-bot/core/domain/channel';
+import type { ChannelContext, CommandExecutedEvent } from '@runge-bot/core/domain/channel';
+import type { OverlayMediaType, OverlayTriggerRef } from '@runge-bot/core/domain/overlay';
 import type { ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import { toTwitchEvent } from '@runge-bot/twitch/eventSubMapper';
-import { DOC_USERS, type ApiAnswer, type CommandStep, type DocUser, type Reply, type SetupStep, type Turn } from '../../apps/web/src/docs/model';
-import { execute, getBootedServices, OWNER_USER_ID } from './app';
+import { DOC_USERS, type ApiAnswer, type CommandStep, type DocUser, type OverlayStep, type Reply, type SetupStep, type Turn } from '../../apps/web/src/docs/model';
+import { mediaTypeOf, toOverlayElement } from '../../apps/web/src/docs/overlaySteps';
+import { execute, getBootedRepos, getBootedServices, OWNER_USER_ID } from './app';
 import { chatUser, type FakeChat } from './chat';
 
 /*
@@ -43,6 +46,32 @@ export const docChatUser = (user: DocUser) => {
   });
 };
 
+/** The trigger of an overlay step, as the panel's list picks it. */
+const overlayTriggerOf = (step: OverlayStep): OverlayTriggerRef => {
+  if ('event' in step.trigger) return { sourceType: 'eventsub', eventKey: step.trigger.event };
+  if ('reward' in step.trigger) return { sourceType: 'powerup', eventKey: step.trigger.reward };
+  const alias = step.trigger.command;
+  const command = getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, alias);
+  if (!command) throw new Error(`No command !${alias} for the overlay step`);
+  return { sourceType: 'command', commandId: command.id };
+};
+
+/** Saves an overlay step with the overlay service, putting each file it names in the library (a row: no file is read). */
+const applyOverlayStep = async (step: OverlayStep) => {
+  const repos = getBootedRepos();
+  const files = new Map((await repos.overlay.listAssets(OWNER_USER_ID)).map((asset) => [asset.originalName, asset.id]));
+  for (const { file } of step.elements) {
+    if (!file || files.has(file)) continue;
+    const asset = await repos.overlay.addAsset(OWNER_USER_ID, {
+      originalName: file, mediaType: mediaTypeOf(file) as OverlayMediaType, sizeBytes: 1024,
+      sha256: createHash('sha256').update(file).digest('hex'), storageKey: crypto.randomUUID(),
+    });
+    files.set(file, asset.id);
+  }
+  const elements = step.elements.map((element) => toOverlayElement(element, (file) => files.get(file)!));
+  await getBootedServices().overlay.saveTrigger(OWNER_USER_ID, overlayTriggerOf(step), true, elements, step.cooldown ?? 0);
+};
+
 export const applySteps = async (steps: SetupStep[]) => {
   const services = getBootedServices();
   for (const step of steps) {
@@ -67,6 +96,9 @@ export const applySteps = async (steps: SetupStep[]) => {
       break;
     case 'defaults':
       await services.commands.setDefaultValues(OWNER_USER_ID, step.command, step.field, step.key, step.values);
+      break;
+    case 'overlay':
+      await applyOverlayStep(step);
       break;
     }
   }
@@ -95,22 +127,38 @@ const expectReplies = (messages: string[], replies: Reply[], what: string) => {
   });
 };
 
-/** Replays the turns of a conversation in the channel, checking the bot's answers after each one. */
-export const playTurns = async (turns: Turn[], { chat, channel }: { chat: FakeChat; channel: ChannelContext }) => {
+/** A turn that says what the overlay shows must fire an enabled trigger of the channel. */
+const expectOverlay = async (channel: ChannelContext, runs: CommandExecutedEvent[], turn: Turn, what: string) => {
+  if (!('overlay' in turn) || turn.overlay === undefined) return;
+  const refs = runs.flatMap((run) => run.overlayTriggers);
+  const fired = await channel.repos.overlay.findEnabledTriggers(channel.id, refs);
+  expect(fired.length, `${what} shows something on the overlay`).toBeGreaterThan(0);
+};
+
+/** Replays the turns of a conversation in the channel, checking the bot's answers (and the overlay) after each one. */
+export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat: FakeChat; channel: ChannelContext }) => {
   const dispatcher = await import('@runge-bot/core/commandDispatcher');
   const { default: executeTwitchEvent } = await import('@runge-bot/core/actions/eventActions');
+  const runs: CommandExecutedEvent[] = [];
+  const channel: ChannelContext = {
+    ...target,
+    overlay: { commandExecuted: async (event) => { runs.push(event); await target.overlay.commandExecuted(event); } },
+  };
   for (const turn of turns) {
     chat.clear();
+    runs.length = 0;
     switch (turn.kind) {
     case 'chat': {
       const { command, value } = dispatcher.parseCommandMessage(turn.message);
       await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
       expectReplies(chat.messages(), turn.replies, `${turn.user}: ${turn.message}`);
+      await expectOverlay(channel, runs, turn, `${turn.user}: ${turn.message}`);
       break;
     }
     case 'event':
       await executeTwitchEvent({ chat: chat.client, channel, event: toTwitchEvent(turn.type, turn.data) });
       expectReplies(chat.messages(), turn.replies, `event ${turn.type}`);
+      await expectOverlay(channel, runs, turn, `event ${turn.type}`);
       break;
     case 'timer': {
       const { ChatTimerScheduler } = await import('@runge-bot/core/services/chatTimers');

@@ -96,16 +96,51 @@ export interface DefaultsStep {
   values: Record<string, string | string[]>;
 }
 
-export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep;
+/** One element of an overlay trigger, as its editor in the panel sets it. */
+export interface OverlayElementStep {
+  type: 'media' | 'text' | 'iframe';
+  /** Seconds before it shows (0 when missing) and how long it stays. */
+  delay?: number;
+  duration: number;
+  /** media: the library file it shows, by name. */
+  file?: string;
+  /** media with sound: its volume, 0 to 100. */
+  volume?: number;
+  /** text: what it says, variables in braces. */
+  text?: string;
+  /** text: its style and size (canvas pixels). */
+  style?: 'classic' | 'tiktok' | 'outline' | 'box';
+  size?: number;
+  /** text: false hides it, so it is only read aloud. */
+  visible?: boolean;
+  /** text: read aloud (text-to-speech), at this volume. */
+  tts?: boolean;
+  ttsVolume?: number;
+  /** iframe: the page's URL. */
+  url?: string;
+}
+
+/** The elements of an overlay trigger (Overlay page): a Twitch event, a reward (by its title), or a command (an alias, without the prefix). */
+export interface OverlayStep {
+  kind: 'overlay';
+  trigger: { event: string } | { reward: string } | { command: string };
+  cooldown?: number;
+  elements: OverlayElementStep[];
+}
+
+export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep | OverlayStep;
 
 /** An answer of the bot. `pattern` (a regular expression) checks answers that change, such as random ones. */
 export type Reply = string | { shown: string; pattern: string };
 
-/** Something that happens in the channel, and what the bot answers. */
+/**
+ * Something that happens in the channel, and what the bot answers. `overlay` says what the overlay shows for it:
+ * the tests check that the run fires an enabled overlay trigger.
+ */
 export type Turn =
-  | { kind: 'chat'; user: DocUser; message: string; replies: Reply[] }
+  | { kind: 'chat'; user: DocUser; message: string; replies: Reply[]; overlay?: string }
   /** A Twitch event: its EventSub type and payload. */
-  | { kind: 'event'; type: string; data: Record<string, unknown>; replies: Reply[] }
+  | { kind: 'event'; type: string; data: Record<string, unknown>; replies: Reply[]; overlay?: string }
   /** The timer runs (the stream is live). */
   | { kind: 'timer'; name: string; replies: Reply[] }
   /** The items of the list expire. */
@@ -134,7 +169,7 @@ export interface RecipeContent {
 }
 
 /** The groups of the recipes page, in order. */
-export const RECIPE_GROUPS = ['basics', 'lists', 'events', 'apis'] as const;
+export const RECIPE_GROUPS = ['basics', 'lists', 'events', 'overlay', 'apis'] as const;
 export type RecipeGroup = typeof RECIPE_GROUPS[number];
 
 export interface Recipe {

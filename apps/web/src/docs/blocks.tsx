@@ -1,19 +1,19 @@
 import { Link } from '@tanstack/react-router';
 import {
-  Bot, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageSquare, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
+  Bot, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, MethodBadge } from '../ui/Badge';
 import { cn } from '../ui/cn';
-import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
+import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type OverlayElementStep, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
 import { RECIPES } from './recipes';
 import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
 import { CodeValue, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
 
 const STEP_ICONS: Record<SetupStep['kind'], LucideIcon> = {
-  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal,
+  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal, overlay: MonitorPlay,
 };
 
 /** One field of a step: its label and what goes in it. */
@@ -27,6 +27,31 @@ const StepField = ({ label, children }: { label: string; children: ReactNode }) 
 const Plain = ({ children }: { children: ReactNode }) => <span className="inline-block pt-1.5 text-sm text-fg">{children}</span>;
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
+
+/** One element of an overlay step: its type and settings as tags, and its text or URL to copy. */
+const OverlayElementView = ({ element, number }: { element: OverlayElementStep; number: number }) => {
+  const { t } = useTranslation();
+  const tags = [
+    element.file,
+    element.delay ? t('docs.steps.element.delayed', { delay: element.delay, duration: element.duration }) : t('docs.steps.element.time', { duration: element.duration }),
+    element.volume === undefined ? undefined : t('docs.steps.element.volume', { volume: element.volume }),
+    element.style ? t(`overlay.textStyle.presets.${element.style}`) : undefined,
+    element.size ? t('docs.steps.element.size', { size: element.size }) : undefined,
+    element.visible === false ? t('docs.steps.element.hidden') : undefined,
+    element.tts ? t('docs.steps.element.tts', { volume: element.ttsVolume ?? 100 }) : undefined,
+  ].filter((tag): tag is string => !!tag);
+  const what = t(`docs.steps.element.${element.type}`);
+  return (
+    <li className="flex flex-col gap-1.5 rounded-lg border border-line bg-bg/40 p-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-[13px] font-semibold text-fg">{number}. {what}</span>
+        {tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
+      </div>
+      {element.text !== undefined && <CodeValue code={element.text} what={what} />}
+      {element.url !== undefined && <CodeValue code={element.url} what={what} />}
+    </li>
+  );
+};
 
 /** What to create for one step, as the fields of the panel's editor. */
 const StepCard = ({ step }: { step: SetupStep }) => {
@@ -115,6 +140,24 @@ const StepCard = ({ step }: { step: SetupStep }) => {
     where = t('docs.steps.variableWhere');
     fields = <StepField label={f('value')}><CodeValue code={step.value} what={f('value')} /></StepField>;
     break;
+  case 'overlay': {
+    const { trigger } = step;
+    title = 'event' in trigger ? t('docs.steps.overlayEvent', { name: trigger.event })
+      : 'reward' in trigger ? t('docs.steps.overlayReward', { name: trigger.reward })
+        : t('docs.steps.overlayCommand', { name: trigger.command });
+    where = t('docs.steps.overlayWhere');
+    fields = (
+        <>
+          {step.cooldown ? <StepField label={f('cooldown')}><Plain>{step.cooldown}</Plain></StepField> : null}
+          <StepField label={f('elements')}>
+            <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {step.elements.map((element, index) => <OverlayElementView key={index} element={element} number={index + 1} />)}
+            </ol>
+          </StepField>
+        </>
+    );
+    break;
+  }
   case 'defaults':
     title = t('docs.steps.defaults', { name: step.command });
     where = t('docs.steps.defaultsWhere');
@@ -161,6 +204,8 @@ const stepFieldKeys = () => ({
   field: 'docs.steps.fields.field',
   key: 'docs.steps.fields.key',
   values: 'docs.steps.fields.values',
+  cooldown: 'docs.steps.fields.cooldown',
+  elements: 'docs.steps.fields.elements',
 } as const);
 
 export const StepsView = ({ steps }: { steps: SetupStep[] }) => (
@@ -250,6 +295,7 @@ export const ChatTranscript = ({ turns }: { turns: Turn[] }) => {
               {head}
               {turn.replies.map((reply, replyIndex) => <BotReply key={replyIndex} reply={reply} />)}
               {turn.kind === 'chat' && turn.replies.length === 0 && <SystemLine icon={MessageSquare}>{t('docs.noReply')}</SystemLine>}
+              {(turn.kind === 'chat' || turn.kind === 'event') && turn.overlay && <SystemLine icon={MonitorPlay}>{t('docs.turns.overlay', { what: turn.overlay })}</SystemLine>}
             </ol>
           </li>
         );
