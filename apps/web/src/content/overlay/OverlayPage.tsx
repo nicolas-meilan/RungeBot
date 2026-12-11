@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   overlayAssetSchema, overlayCatalogSchema, overlaySettingsSchema, overlayTriggerSchema,
-  type OverlayAsset, type OverlaySettings,
+  type OverlayAsset, type OverlayElementType, type OverlaySettings,
 } from '@runge-bot/contracts/overlay';
 import { overlaySchema } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -19,7 +19,7 @@ import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
 import {
-  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, isAudibleAsset, isVisualAsset,
+  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, initialConfig, isAudibleAsset, isVisualAsset,
   MAX_ELEMENTS, newUid, toTriggerInput, type ElementDraft, type Layout, type TriggerDraft,
 } from './overlayModel';
 
@@ -40,10 +40,9 @@ const previewUrlOf = (url: string | undefined): string | undefined => {
 };
 
 /**
- * Broadcaster-only overlay editor: the triggers, each trigger's elements, and the canvas. The layout
- * follows the width the page has (container queries, so the menu counts): three columns when wide,
- * the list beside the elements with the canvas under them when medium, and the list or the selected
- * trigger, with a way back, when narrow.
+ * Broadcaster-only overlay editor: the triggers, the canvas, and each trigger's elements. The layout
+ * follows the width the page has (container queries, so the menu counts): the list beside the canvas
+ * with the elements under it when wide, and the list or the selected trigger, with a way back, when narrow.
  */
 export const OverlayPage = () => {
   const { t } = useTranslation();
@@ -107,9 +106,12 @@ export const OverlayPage = () => {
     elements: current.elements.map((element, position) => (position === index ? { ...element, config: { ...element.config, layout } } : element)),
   }));
 
-  const addElement = () => {
+  const addElement = (type: OverlayElementType) => {
     if (!draft || draft.elements.length >= MAX_ELEMENTS) return;
-    setDraft({ ...draft, elements: [...draft.elements, { uid: newUid(), type: 'media', durationSeconds: 10, delaySeconds: 0, config: {} }] });
+    const uid = newUid();
+    // A visual box takes the natural size of its content the first time it loads.
+    sizing.current.add(uid);
+    setDraft({ ...draft, elements: [...draft.elements, { uid, type, durationSeconds: 10, delaySeconds: 0, config: initialConfig(type, width, height) }] });
     setEditing(draft.elements.length);
   };
   const moveElement = (index: number, offset: number) => {
@@ -147,7 +149,6 @@ export const OverlayPage = () => {
   const save = () => draft && saveTrigger.mutate({ path: `${basePath}/triggers`, method: 'PUT', body: toTriggerInput(draft) }, {
     onSuccess: () => {
       setSavedSnapshot(draftSnapshot(draft));
-      setEditing(undefined);
       showToast({ tone: 'success', title: t('overlay.toast.elementsSaved') });
     },
     onError: failed,
@@ -193,16 +194,7 @@ export const OverlayPage = () => {
           data-testid="overlay-workspace"
           className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain', !item && '@max-3xl:hidden')}
         >
-          <div data-testid="overlay-elements-column" className="flex min-w-0 shrink-0 flex-col gap-3">
-            {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
-            <TriggerEditor
-              id={id} item={item} draft={draft} dirty={dirty} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
-              savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
-              onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
-              onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
-              onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
-            />
-          </div>
+          {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
           <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">
             <OverlayCanvas
               id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
@@ -211,6 +203,15 @@ export const OverlayPage = () => {
               onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
               onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
               onPreviewUnavailable={() => showToast({ tone: 'error', title: t('overlay.toast.previewUnavailable') })}
+            />
+          </div>
+          <div data-testid="overlay-elements-column" className="min-w-0 shrink-0">
+            <TriggerEditor
+              id={id} item={item} draft={draft} dirty={dirty} assets={assetList} assetUrl={assetUrl} width={width} height={height} editing={editing}
+              savePending={saveTrigger.isPending} removePending={removeTrigger.isPending}
+              onEdit={setEditing} onChange={setDraft} onElementChange={patchElement}
+              onTypeChange={(index) => { const uid = draft?.elements[index]?.uid; if (uid) sizing.current.add(uid); }}
+              onAttach={attach} onAdd={addElement} onMove={moveElement} onRemoveElement={removeElement} onSave={save} onRemove={remove}
             />
           </div>
         </div>

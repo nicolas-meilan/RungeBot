@@ -123,6 +123,9 @@ const mockOverlayEditor = () => {
 };
 
 /** The rich text editor of the open text element (it loads lazily). */
+/** Adds an element of that type (its full name) to the selected trigger. */
+const addElement = (type: string) => userEvent.click(screen.getByRole('button', { name: `Add element: ${type}` }));
+
 const richTextEditor = async (): Promise<Editor> => {
   const box = await screen.findByRole('textbox', { name: 'Text of the element', hidden: true });
   return (box as HTMLElement & { editor: Editor }).editor;
@@ -289,7 +292,7 @@ describe('overlay', () => {
     const list = await screen.findByRole('region', { name: 'Commands and events' });
     expect(await screen.findByTestId('overlay-empty-selection')).toBeTruthy();
     expect(list.querySelector('button[aria-pressed="true"]')).toBeNull();
-    expect((screen.getByRole('button', { name: 'Add element' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('group', { name: 'Add element' })).toBeNull();
     await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
     expect(screen.queryByTestId('overlay-empty-selection')).toBeNull();
     const overlayPageFrame = screen.getByTestId('page-scroll').firstElementChild;
@@ -298,14 +301,14 @@ describe('overlay', () => {
     expect(screen.getByRole('main').className).toContain('overflow-hidden');
     // The overlay editor starts with the menu collapsed to its icons.
     expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');
-    // The list, the elements, and last the canvas; the layout follows the page's own width, never a forced minimum.
-    const columns = ['overlay-trigger-column', 'overlay-elements-column', 'overlay-canvas-column'].map((testId) => screen.getByTestId(testId));
+    // The list, the canvas, and under it the elements; the layout follows the page's own width, never a forced minimum.
+    const columns = ['overlay-trigger-column', 'overlay-canvas-column', 'overlay-elements-column'].map((testId) => screen.getByTestId(testId));
     expect(columns[0]!.compareDocumentPosition(columns[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(columns[1]!.compareDocumentPosition(columns[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('overlay-page').className).toContain('@container');
     expect(screen.getByTestId('overlay-page').style.minWidth).toBe('');
     expect(screen.getByTestId('overlay-layout').className).toContain('@3xl:grid-cols-');
-    // The workspace never splits: the elements above, the canvas below at its full width.
+    // The workspace never splits: the canvas above, the elements below at its full width.
     expect(screen.getByTestId('overlay-workspace').className).not.toContain('grid-cols-');
     // Narrow: the selected trigger hides the list and offers a way back to it.
     expect(columns[0]!.className).toContain('@max-3xl:hidden');
@@ -400,28 +403,38 @@ describe('overlay', () => {
     expect(await within(notifications).findByText('Overlay URL copied.')).toBeTruthy();
   });
 
-  it('expands one element editor at a time and keeps the duration label on one line', async () => {
+  it('lists the elements beside the settings of the one chosen and keeps the duration label on one line', async () => {
     mockSession();
     mockOverlayEditor();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     const list = await screen.findByRole('region', { name: 'Commands and events' });
     await userEvent.click(await within(list).findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('true');
+    await addElement('Image, audio, or video');
+    expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
     const durationLabel = screen.getByText('Duration (secs)');
     expect(durationLabel.parentElement?.className).toContain('whitespace-nowrap');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 2' }).getAttribute('aria-expanded')).toBe('true');
+    // A new element is chosen, of the type asked for.
+    await addElement('Text');
+    expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Element 2 · Text' })).toBeTruthy();
     expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Expand or collapse element 1' }));
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' }).getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 2' }).getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelectorAll('section[aria-label="Element settings"]')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit element 1' }));
+    expect(screen.getByRole('button', { name: 'Edit element 1' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('heading', { name: 'Element 1 · Image, audio, or video' })).toBeTruthy();
+
+    // Moving keeps the moved element chosen; removing it leaves none.
+    await userEvent.click(screen.getByRole('button', { name: 'Move element down' }));
+    expect(screen.getByRole('button', { name: 'Edit element 2' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'Element 2 · Image, audio, or video' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove element' }));
+    expect(screen.queryByRole('button', { name: 'Edit element 2' })).toBeNull();
+    expect(screen.getByText('Choose an element from the list to edit it, or click its box on the canvas.')).toBeTruthy();
   });
 
   it('explains the overlay with an example and the guide links until a trigger is chosen', async () => {
@@ -512,15 +525,13 @@ describe('overlay', () => {
 
     const followTrigger = await screen.findByRole('button', { name: 'Follow' });
     await userEvent.click(followTrigger);
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Website (iframe)' }));
+    await addElement('Website (iframe)');
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('Delay (secs)'), { target: { value: '2' } });
     fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await addElement('Image, audio, or video');
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
     const library = await screen.findByRole('dialog', { name: 'File library' });
@@ -548,9 +559,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Website (iframe)' }));
+    await addElement('Website (iframe)');
     await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
 
     // Each key is applied, but the field keeps 9 and 90 instead of jumping to a minimum.
@@ -587,9 +596,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await addElement('Text');
     await typeRichText('Hi {USER.displayName}');
     await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
     await userEvent.click(screen.getByRole('button', { name: 'Test alert' }));
@@ -614,9 +621,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await addElement('Text');
     await typeRichText('Thanks for following!');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
     fireEvent.change(screen.getByRole('slider', { name: 'TTS volume: 100%' }), { target: { value: '35' } });
@@ -648,9 +653,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await addElement('Text');
     await typeRichText('Gracias ');
     await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
     const dialog = await screen.findByRole('dialog', { name: 'Variables' });
@@ -677,9 +680,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await addElement('Text');
     // Only the trigger's variables become chips.
     await typeRichText('Hola {USER.displayName} y {NOPE} ');
     expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
@@ -721,9 +722,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'HTML/CSS/JS' }));
+    await addElement('HTML/CSS/JS');
     await userEvent.click(screen.getByRole('button', { name: 'Variables' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Insert USER.displayName' }));
     await userEvent.keyboard('{Escape}');
@@ -753,7 +752,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await addElement('Image, audio, or video');
     await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
     const library = await screen.findByRole('dialog', { name: 'File library' });
     const files = () => within(within(library).getByRole('list', { name: 'File library' })).getAllByRole('listitem')
@@ -788,7 +787,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await addElement('Image, audio, or video');
     await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
     const library = await screen.findByRole('dialog', { name: 'File library' });
     await userEvent.click(within(library).getByRole('button', { name: 'alert.mp3' }));
@@ -809,9 +808,7 @@ describe('overlay', () => {
     })));
 
     // Speech has its own mute.
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
-    await userEvent.click(screen.getByRole('combobox', { name: 'Element type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Text' }));
+    await addElement('Text');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Read aloud (TTS)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mute' }));
     expect(screen.getByRole('slider', { name: 'TTS volume: 0%' })).toBeTruthy();
@@ -828,14 +825,14 @@ describe('overlay', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
     expect(screen.queryByText('Unsaved changes')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Add element' }));
+    await addElement('Image, audio, or video');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: '!help' }));
     const ask = await screen.findByRole('alertdialog', { name: 'Discard the unsaved changes?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByRole('button', { name: 'Follow' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Expand or collapse element 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit element 1' })).toBeTruthy();
 
     // The way back to the list (narrow windows) asks too.
     await userEvent.click(screen.getByRole('button', { name: 'Commands and events' }));

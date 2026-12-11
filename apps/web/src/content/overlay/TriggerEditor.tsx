@@ -1,11 +1,12 @@
-import { ArrowDown, ArrowUp, ChevronDown, FileCode2, Image, MonitorPlay, Plus, Trash2, Type } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, FileCode2, Image, MonitorPlay, MousePointerClick, Plus, Trash2, Type } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
 import { GuideLinks } from '../../docs/EditorGuide';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Checkbox, Input, Label } from '../../ui/form';
+import { Input, Label } from '../../ui/form';
+import { Switch } from '../../ui/Switch';
 import { cn } from '../../ui/cn';
 import { ElementEditor } from './ElementEditor';
 import {
@@ -13,8 +14,48 @@ import {
 } from './overlayModel';
 
 const ICONS: Record<OverlayElementType, typeof Image> = { media: Image, html: FileCode2, iframe: MonitorPlay, text: Type };
+const TYPES = ['media', 'text', 'html', 'iframe'] as const;
 
-/** The elements of the selected trigger, in the order they show, with Save and Remove in a footer that stays in view. */
+/** Where an element shows within the whole alert: its delay and duration as parts of the longest one. */
+const timelineOf = (element: ElementDraft, elements: ElementDraft[]) => {
+  const total = Math.max(1, ...elements.map((candidate) => candidate.delaySeconds + candidate.durationSeconds));
+  return { left: `${element.delaySeconds / total * 100}%`, width: `${Math.max(2, element.durationSeconds / total * 100)}%` };
+};
+
+/** What to do before a trigger is chosen: the steps, an example, and the guide. */
+const EmptySelection = () => {
+  const { t } = useTranslation();
+  const steps = (['choose', 'add', 'place'] as const).map((step) => t(`overlay.emptySelectionSteps.${step}`));
+  return (
+    <div role="status" data-testid="overlay-empty-selection" className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 rounded-xl border border-dashed border-line-strong bg-bg/40 px-6 py-8 text-center">
+      <MonitorPlay aria-hidden className="size-7 text-fg-muted" />
+      <div className="flex flex-col items-center gap-2">
+        <p className="m-0 text-sm font-semibold text-fg">{t('overlay.emptySelectionTitle')}</p>
+        <p className="m-0 text-sm leading-relaxed text-fg-muted">{t('overlay.editorDescription')}</p>
+      </div>
+      <ol className="m-0 grid w-full list-none gap-2 p-0 text-left @2xl:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step} className="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-fg-soft">
+            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{index + 1}</span>
+            <span className="min-w-0 leading-relaxed">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="max-w-md border-l-2 border-accent/40 pl-3 text-left">
+        <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('editorGuide.example')}</span>
+        <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+        <GuideLinks page="overlay" section="elements" />
+      </div>
+    </div>
+  );
+};
+
+/**
+ * The elements of the selected trigger: their list (in the order they show, with where each falls in time) and ways to add
+ * one of each type, beside the settings of the chosen one; Save and Remove in a footer that stays in view.
+ */
 export const TriggerEditor = ({
   id, item, draft, dirty, assets, assetUrl, width, height, editing, savePending, removePending,
   onEdit, onChange, onElementChange, onTypeChange, onAttach, onAdd, onMove, onRemoveElement, onSave, onRemove,
@@ -36,7 +77,7 @@ export const TriggerEditor = ({
   onElementChange: (index: number, changes: Partial<ElementDraft>) => void;
   onTypeChange: (index: number) => void;
   onAttach: (index: number, asset: OverlayAsset) => void;
-  onAdd: () => void;
+  onAdd: (type: OverlayElementType) => void;
   onMove: (index: number, offset: number) => void;
   onRemoveElement: (index: number) => void;
   onSave: () => void;
@@ -44,75 +85,108 @@ export const TriggerEditor = ({
 }) => {
   const { t } = useTranslation();
   const label = item ? triggerLabel(item) : undefined;
+  if (!item || !draft) {
+    return (
+      <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`} className="@container">
+        <CardHeader id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />} title={t('overlay.editorTitle')} />
+        <EmptySelection />
+      </Card>
+    );
+  }
+  const selected = editing === undefined ? undefined : draft.elements[editing];
+  const full = draft.elements.length >= MAX_ELEMENTS;
   return (
-    <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`}>
+    <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`} className="@container gap-0 p-0 sm:p-0">
       <CardHeader
-        id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />}
-        className="flex-nowrap"
-        title={label ?? t('overlay.editorTitle')}
-        description={label ? t('overlay.actionsForTrigger', { event: label }) : undefined}
-        actions={<Button size="sm" variant="primary" disabled={!draft || draft.elements.length >= MAX_ELEMENTS} onClick={onAdd}><Plus aria-hidden />{t('overlay.addAction')}</Button>}
+        id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />} className="border-b border-line px-5 pt-4 pb-4 sm:px-6"
+        title={label} description={t('overlay.actionsForTrigger', { event: label })}
+        actions={<Switch id={`${id}-enabled`} checked={draft.enabled} onCheckedChange={(enabled) => onChange({ ...draft, enabled })} label={t('overlay.enabled')} />}
       />
-      {!item && <div role="status" data-testid="overlay-empty-selection" className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-bg/40 px-6 py-10 text-center">
-        <MonitorPlay aria-hidden className="size-7 text-fg-muted" />
-        <p className="m-0 text-sm font-semibold text-fg">{t('overlay.emptySelectionTitle')}</p>
-        <p className="m-0 max-w-md text-sm leading-relaxed text-fg-muted">{t('overlay.editorDescription')}</p>
-        <div className="mt-2 max-w-md border-l-2 border-accent/40 pl-3 text-left">
-          <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('editorGuide.example')}</span>
-          <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          <GuideLinks page="overlay" section="elements" />
-        </div>
-      </div>}
-      {item && draft && <>
-        <Checkbox checked={draft.enabled} onChange={(event) => onChange({ ...draft, enabled: event.target.checked })}>{t('overlay.enabled')}</Checkbox>
-        {draft.elements.length === 0
-          ? <p className="m-0 rounded-lg border border-dashed border-line-strong p-4 text-sm text-fg-muted">{t('overlay.noActions')}</p>
-          : <div className="flex flex-col gap-2">
-            {draft.elements.map((element, index) => {
+      <div className="grid min-w-0 @2xl:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
+        <div data-testid="overlay-element-list" className="flex min-w-0 flex-col gap-2 border-line p-4 @max-2xl:border-b @2xl:border-r">
+          {draft.elements.length === 0
+            ? <p className="m-0 rounded-lg border border-dashed border-line-strong p-3 text-sm text-fg-muted">{t('overlay.noActions')}</p>
+            : draft.elements.map((element, index) => {
               const active = editing === index;
               const Icon = ICONS[element.type];
+              const timeline = timelineOf(element, draft.elements);
               return (
-                <div key={element.uid} className={cn('overflow-hidden rounded-lg border', active ? 'border-accent/50 bg-accent-soft/20' : 'border-line bg-bg/40')}>
-                  <div className="flex min-w-0 items-center gap-2 p-2">
-                    <button type="button" aria-expanded={active} aria-label={t('overlay.toggleAction', { number: index + 1 })} onClick={() => onEdit(active ? undefined : index)}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg hover:bg-raised">
-                      <Icon aria-hidden />
-                      <span className="truncate font-medium">{t('overlay.actionNumber', { number: index + 1 })}</span>
-                      <span className="min-w-0 truncate rounded-full bg-raised px-2 py-0.5 text-[11px] text-fg-muted">{t(`overlay.types.${element.type}`)}</span>
-                      <span className="shrink-0 text-xs text-fg-muted">{element.delaySeconds ? `+${element.delaySeconds}s · ` : ''}{element.durationSeconds}s</span>
-                      <ChevronDown aria-hidden className={cn('ml-auto size-4 shrink-0 transition-transform', active && 'rotate-180')} />
-                    </button>
-                    <Button size="iconSm" aria-label={t('overlay.moveUp')} disabled={index === 0} onClick={() => onMove(index, -1)}><ArrowUp aria-hidden /></Button>
-                    <Button size="iconSm" aria-label={t('overlay.moveDown')} disabled={index === draft.elements.length - 1} onClick={() => onMove(index, 1)}><ArrowDown aria-hidden /></Button>
-                    <Button size="iconSm" variant="danger" aria-label={t('overlay.removeAction')} onClick={() => onRemoveElement(index)}><Trash2 aria-hidden /></Button>
-                  </div>
-                  {active && <ElementEditor
-                    id={`${id}-element-${element.uid}`} element={element} item={item} assets={assets} assetUrl={assetUrl} width={width} height={height}
-                    onChange={(changes) => onElementChange(index, changes)} onTypeChange={() => onTypeChange(index)} onAttach={(asset) => onAttach(index, asset)}
-                  />}
-                </div>
+                <button
+                  key={element.uid} type="button" aria-pressed={active} aria-label={t('overlay.selectAction', { number: index + 1 })} onClick={() => onEdit(index)}
+                  className={cn(
+                    'group flex min-w-0 cursor-pointer flex-col gap-2 rounded-lg border px-3 py-2.5 text-left text-sm shadow-card transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+                    active ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong bg-raised text-fg-soft hover:border-accent/60 hover:bg-active hover:text-fg',
+                  )}
+                >
+                  <span className="flex w-full min-w-0 items-center gap-2">
+                    <Icon aria-hidden className="size-4 shrink-0" />
+                    <span className="min-w-0 truncate font-medium">{t('overlay.actionNumber', { number: index + 1 })}</span>
+                    <span className="min-w-0 truncate text-xs text-fg-muted">{t(`overlay.shortTypes.${element.type}`)}</span>
+                    <span className="ml-auto shrink-0 text-xs text-fg-muted">{element.delaySeconds ? `+${element.delaySeconds}s · ` : ''}{element.durationSeconds}s</span>
+                    <ChevronRight aria-hidden className={cn('size-4 shrink-0 transition-transform group-hover:translate-x-0.5', active ? 'text-accent' : 'text-fg-muted group-hover:text-fg')} />
+                  </span>
+                  <span aria-hidden className="relative block h-1 w-full rounded-full bg-line">
+                    <span className={cn('absolute inset-y-0 rounded-full', active ? 'bg-accent' : 'bg-fg-muted/60')} style={timeline} />
+                  </span>
+                </button>
               );
             })}
-          </div>}
-        <div data-testid="overlay-editor-footer" className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-          <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
-            <Label htmlFor={`${id}-cooldown`} className="shrink-0 whitespace-nowrap">{t('overlay.cooldown')}</Label>
-            <Input id={`${id}-cooldown`} className="h-8 w-20 shrink-0 px-2.5" type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1}
-              aria-describedby={`${id}-cooldown-hint`} value={draft.cooldownSeconds}
-              onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
-            <span id={`${id}-cooldown-hint`} title={t('overlay.cooldownHint')} className="min-w-0 truncate text-xs text-fg-muted">{t('overlay.cooldownHint')}</span>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {dirty && <span role="status" className="text-xs font-medium text-warn">{t('overlay.unsaved')}</span>}
-            {item.configured && <ConfirmButton size="sm" icon={false} label={t('overlay.removeConfiguration')} question={t('overlay.removeQuestion', { event: label })} pending={removePending} onConfirm={onRemove}>
-              {t('overlay.removeConfiguration')}
-            </ConfirmButton>}
-            <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
+          <div role="group" aria-label={t('overlay.addAction')} className="mt-1 flex flex-col gap-1.5">
+            <span aria-hidden className="flex items-center gap-1.5 px-1 text-xs font-semibold tracking-wide text-fg-muted uppercase"><Plus className="size-3.5" />{t('overlay.addAction')}</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {TYPES.map((type) => {
+                const Icon = ICONS[type];
+                return (
+                  <Button key={type} size="sm" className="justify-start" disabled={full} aria-label={t('overlay.addActionOf', { type: t(`overlay.types.${type}`) })} onClick={() => onAdd(type)}>
+                    <Icon aria-hidden />{t(`overlay.shortTypes.${type}`)}
+                  </Button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </>}
+        <div className="flex min-w-0 flex-col">
+          {selected && editing !== undefined
+            ? <>
+              <div className="flex min-w-0 items-center justify-between gap-2 px-4 pt-4">
+                <h3 className="m-0 min-w-0 truncate text-sm font-semibold text-fg">{t('overlay.actionNumber', { number: editing + 1 })} · {t(`overlay.types.${selected.type}`)}</h3>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button size="iconSm" aria-label={t('overlay.moveUp')} disabled={editing === 0} onClick={() => onMove(editing, -1)}><ArrowUp aria-hidden /></Button>
+                  <Button size="iconSm" aria-label={t('overlay.moveDown')} disabled={editing === draft.elements.length - 1} onClick={() => onMove(editing, 1)}><ArrowDown aria-hidden /></Button>
+                  <Button size="iconSm" variant="danger" aria-label={t('overlay.removeAction')} onClick={() => onRemoveElement(editing)}><Trash2 aria-hidden /></Button>
+                </div>
+              </div>
+              <ElementEditor
+                key={selected.uid} id={`${id}-element-${selected.uid}`} element={selected} item={item} assets={assets} assetUrl={assetUrl} width={width} height={height}
+                onChange={(changes) => onElementChange(editing, changes)} onTypeChange={() => onTypeChange(editing)} onAttach={(asset) => onAttach(editing, asset)}
+              />
+            </>
+            : <div className="grid min-h-56 flex-1 place-items-center p-6">
+              <div role="status" data-testid="overlay-empty-element" className="flex w-full max-w-sm flex-col items-center gap-2 rounded-xl border border-dashed border-line-strong bg-bg/40 px-6 py-8 text-center">
+                <MousePointerClick aria-hidden className="size-7 text-fg-muted" />
+                <p className="m-0 text-sm font-semibold text-fg">{t('overlay.chooseActionTitle')}</p>
+                <p className="m-0 text-sm leading-relaxed text-fg-muted">{t('overlay.chooseAction')}</p>
+              </div>
+            </div>}
+        </div>
+      </div>
+      <div data-testid="overlay-editor-footer" className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-3 sm:px-6">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+          <Label htmlFor={`${id}-cooldown`} className="shrink-0 whitespace-nowrap">{t('overlay.cooldown')}</Label>
+          <Input id={`${id}-cooldown`} className="h-8 w-20 shrink-0 px-2.5" type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1}
+            aria-describedby={`${id}-cooldown-hint`} value={draft.cooldownSeconds}
+            onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
+          <span id={`${id}-cooldown-hint`} title={t('overlay.cooldownHint')} className="min-w-0 truncate text-xs text-fg-muted">{t('overlay.cooldownHint')}</span>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {dirty && <span role="status" className="text-xs font-medium text-warn">{t('overlay.unsaved')}</span>}
+          {item.configured && <ConfirmButton size="sm" icon={false} label={t('overlay.removeConfiguration')} question={t('overlay.removeQuestion', { event: label })} pending={removePending} onConfirm={onRemove}>
+            {t('overlay.removeConfiguration')}
+          </ConfirmButton>}
+          <Button size="sm" variant="primary" disabled={savePending || draft.elements.length === 0 || !isCooldownValid(draft.cooldownSeconds) || !draft.elements.every(isElementReady)} onClick={onSave}>{t('overlay.saveActions')}</Button>
+        </div>
+      </div>
     </Card>
   );
 };

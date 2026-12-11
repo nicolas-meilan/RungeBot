@@ -54,7 +54,7 @@ const Volume = ({ id, label, value, onChange }: { id: string; label: string; val
     onChange(next);
   };
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} className="max-w-sm">
       <div className="flex items-center gap-2">
         <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
           style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
@@ -80,9 +80,9 @@ const LayoutNumber = ({ id, label, ariaLabel, value, min, max, onCommit }: {
 }) => {
   const [typed, setTyped] = useState<string | null>(null);
   return (
-    <Field label={label} htmlFor={id} className="flex-row items-center gap-2">
+    <Field label={label} htmlFor={id} className="w-20 shrink-0 [&_label]:whitespace-nowrap">
       <Input id={id} aria-label={ariaLabel} type="number" min={min} max={max} step={1}
-        className="h-8 w-24 px-2.5" value={typed ?? String(value)}
+        className="w-full px-2.5" value={typed ?? String(value)}
         onChange={(event) => {
           const text = event.target.value;
           setTyped(text);
@@ -101,14 +101,14 @@ const LayoutFields = ({ id, name, layout, width, height, onChange }: {
   const { t } = useTranslation();
   const limits = { x: [0, width - layout.width], y: [0, height - layout.height], width: [1, width], height: [1, height] } as const;
   return (
-    <div className="flex flex-col gap-3" aria-label={t('overlay.positionSize', { name })}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-end gap-3" aria-label={t('overlay.positionSize', { name })}>
+      <div className="flex flex-wrap items-end gap-2">
         {(['x', 'y', 'width', 'height'] as const).map((key) => (
           <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
             value={layout[key]} min={limits[key][0]} max={limits[key][1]} onCommit={(value) => onChange(setLayoutField(layout, key, value, width, height))} />
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         {(['horizontal', 'vertical'] as const).map((axis) => (
           <div key={axis} role="group" aria-label={t(`overlay.layout.${axis}Alignment`, { name })} className="flex h-10 items-center gap-1 rounded-lg border border-line bg-bg px-1">
             {(['start', 'center', 'end'] as const).map((place) => {
@@ -158,25 +158,17 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
 
   const name = element.type === 'media' ? asset?.originalName ?? t('overlay.types.media') : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
   return (
-    <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 border-t border-line p-3 sm:p-4">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="min-w-40 flex-1">
+    <section aria-label={t('overlay.actionSettings')} className="flex min-w-0 flex-col gap-3 p-4">
+      <Field label={t('overlay.actionType')} htmlFor={`${id}-type`} className="w-full max-w-64">
           <Select id={`${id}-type`} value={element.type} onValueChange={(value) => {
             const type = value as OverlayElementType;
             onTypeChange();
             onChange({ type, assetId: undefined, config: initialConfig(type, width, height) });
             setCodeTab('html');
           }} options={(['media', 'html', 'iframe', 'text'] as const).map((type) => ({ value: type, label: t(`overlay.types.${type}`) }))} />
-        </Field>
-        <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
-          <Input id={`${id}-duration`} className="w-full px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
-        </Field>
-        <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
-          <Input id={`${id}-delay`} className="w-full px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
-        </Field>
-      </div>
+      </Field>
 
-      {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} hint={t('overlay.iframeHint')} className="w-full">
+      {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} hint={t('overlay.iframeHint')} className="w-full max-w-xl">
         <Input id={`${id}-url`} ref={attachUrl} type="text" inputMode="url" placeholder="https://example.com/overlay" value={String(config.url ?? '')} onChange={(event) => setConfig({ url: event.target.value })} />
       </Field>}
 
@@ -196,7 +188,7 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
         </div>
         {config.tts === true && <div className="flex flex-col gap-3">
           <Volume id={`${id}-tts-volume`} label={t('overlay.ttsVolume', { volume: Number(config.ttsVolume ?? 100) })} value={Number(config.ttsVolume ?? 100)} onChange={(ttsVolume) => setConfig({ ttsVolume })} />
-          <Field label={t('overlay.ttsVoice')} htmlFor={`${id}-tts-voice`} hint={t('overlay.ttsVoiceHint')}>
+          <Field label={t('overlay.ttsVoice')} htmlFor={`${id}-tts-voice`} hint={t('overlay.ttsVoiceHint')} className="max-w-sm">
             <Input id={`${id}-tts-voice`} list={`${id}-voices`} maxLength={100} value={String(config.ttsVoice ?? '')} onChange={(event) => setConfig({ ttsVoice: event.target.value })} />
             <datalist id={`${id}-voices`}>{voices.map((voice) => <option key={voice} value={voice} />)}</datalist>
           </Field>
@@ -226,13 +218,13 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
       </div>}
 
       {element.type === 'media' && <>
-        {!asset && <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
+        {!asset && <div className="flex w-full max-w-md flex-col items-start gap-2 rounded-lg border border-dashed border-line-strong p-3">
           <p className="m-0 text-xs text-fg-muted">{t('overlay.mediaNeedsFile')}</p>
           <AssetPicker assets={assets} currentId={undefined} assetUrl={assetUrl} onChoose={onAttach}>
             <Button size="sm" variant="primary"><FolderOpen aria-hidden />{t('overlay.chooseAsset')}</Button>
           </AssetPicker>
         </div>}
-        {asset && <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-2 text-xs">
+        {asset && <div className="flex w-full max-w-md min-w-0 flex-col gap-2 rounded-lg border border-line bg-raised p-2 text-xs">
           <div className="flex items-center gap-2">
             {asset.mediaType.startsWith('audio/') ? <span aria-hidden>♫</span> : asset.mediaType.startsWith('video/') ? <MonitorPlay aria-hidden /> : <Image aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{asset.originalName}</span>
@@ -248,7 +240,17 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
         </div>}
       </>}
 
-      {hasCanvasBox(element, asset) && <LayoutFields id={`${id}-layout`} name={name} layout={elementLayout(config, width, height)} width={width} height={height} onChange={(layout) => setConfig({ layout })} />}
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-t border-line pt-3">
+        <div className="flex items-end gap-2">
+          <Field label={t('overlay.duration')} htmlFor={`${id}-duration`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+            <Input id={`${id}-duration`} className="w-full px-2.5" type="number" min={1} max={MAX_SECONDS} value={element.durationSeconds} onChange={(event) => onChange({ durationSeconds: Number(event.target.value) })} />
+          </Field>
+          <Field label={t('overlay.delay')} htmlFor={`${id}-delay`} className="w-24 shrink-0 [&_label]:whitespace-nowrap">
+            <Input id={`${id}-delay`} className="w-full px-2.5" type="number" min={0} max={MAX_SECONDS} value={element.delaySeconds} onChange={(event) => onChange({ delaySeconds: Number(event.target.value) })} />
+          </Field>
+        </div>
+        {hasCanvasBox(element, asset) && <LayoutFields id={`${id}-layout`} name={name} layout={elementLayout(config, width, height)} width={width} height={height} onChange={(layout) => setConfig({ layout })} />}
+      </div>
     </section>
   );
 };

@@ -218,7 +218,7 @@ const TextStyleControls = ({ id, style, onChange }: { id: string; style: TextSty
   const alpha = parseInt(style.background.slice(7, 9) || 'ff', 16);
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-line bg-bg/50 p-3">
-      <div role="radiogroup" aria-label={t('overlay.textStyle.preset')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="radiogroup" aria-label={t('overlay.textStyle.preset')} className="grid max-w-lg grid-cols-2 gap-2 sm:grid-cols-4">
         {TEXT_PRESETS.map((preset: TextPreset) => (
           <button
             key={preset} type="button" role="radio" aria-checked={style.preset === preset} onClick={() => set({ preset })}
@@ -233,7 +233,7 @@ const TextStyleControls = ({ id, style, onChange }: { id: string; style: TextSty
           </button>
         ))}
       </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_7rem_auto]">
+      <div className="grid gap-3 sm:grid-cols-[14rem_6rem_auto] sm:justify-start">
         <Field label={t('overlay.textStyle.font')} htmlFor={`${id}-font`}>
           <Select id={`${id}-font`} value={style.font} onValueChange={(font) => set({ font: font as TextFont })}
             options={(Object.keys(TEXT_FONTS) as TextFont[]).map((font) => ({ value: font, label: t(`overlay.textStyle.fonts.${font}`) }))} />
@@ -261,7 +261,7 @@ const TextStyleControls = ({ id, style, onChange }: { id: string; style: TextSty
             <input type="color" value={style.background.slice(0, 7)} onChange={(event) => set({ background: `${event.target.value}${style.background.slice(7, 9)}` })} className="size-8 cursor-pointer rounded border border-line bg-transparent" />
             {t('overlay.textStyle.background')}
           </label>
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-fg-muted">
+          <label className="flex w-48 flex-col gap-1 text-xs text-fg-muted">
             {t('overlay.textStyle.backgroundOpacity', { percent: Math.round(alpha / 2.55) })}
             <input type="range" min={0} max={255} value={alpha} className="accent-accent"
               onChange={(event) => set({ background: `${style.background.slice(0, 7)}${Number(event.target.value).toString(16).padStart(2, '0')}` })} />
