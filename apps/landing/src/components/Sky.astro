@@ -1,0 +1,55 @@
+---
+/*
+ * The night behind every page: a violet glow at the top and a grid over the whole page, then three layers of stars
+ * that twinkle and drift at their own speed as the page scrolls (scripts/sky.ts), and a shooting star now and then.
+ * Purely decorative. The stars come from a fixed seed, so every build draws the same sky.
+ */
+import '../styles/sky.css';
+
+/** Height of one tile of stars; each layer repeats its tile twice, so it can loop while it drifts. */
+const TILE = 1600;
+
+let seed = 11;
+const random = (): number => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+
+const place = (count: number, size: number): string[] => Array.from({ length: count }, () => {
+  const scale = size * (0.6 + random() * 0.8);
+  return [
+    `left:${(random() * 100).toFixed(2)}%`,
+    `top:${Math.round(random() * TILE)}px`,
+    `--size:${scale.toFixed(1)}px`,
+    `animation-duration:${(2.5 + random() * 4).toFixed(1)}s`,
+    `animation-delay:-${(random() * 6).toFixed(1)}s`,
+  ].join(';');
+});
+
+// Far stars drift the least, the sparkles the most: depth is the share of the scroll each layer follows.
+const LAYERS = [
+  { depth: 0.08, kind: 'star', stars: place(70, 1.4) },
+  { depth: 0.18, kind: 'star star-big', stars: place(30, 2.4) },
+  { depth: 0.32, kind: 'spark', stars: place(10, 14) },
+];
+
+const SHOOTING = ['top:12%;left:80%', 'top:46%;left:62%;animation-delay:4s', 'top:70%;left:92%;animation-delay:7s'];
+---
+
+<div class="sky-page" aria-hidden="true"></div>
+<div class="sky" aria-hidden="true" data-sky data-tile={TILE}>
+  {LAYERS.map((layer) => (
+    <div class="sky-layer" data-depth={layer.depth}>
+      {[0, 1].map(() => (
+        <div class="sky-tile" style={`height:${TILE}px`}>
+          {layer.stars.map((style) => <i class={layer.kind} style={style}></i>)}
+        </div>
+      ))}
+    </div>
+  ))}
+  {SHOOTING.map((style) => <i class="shooting" style={style}></i>)}
+</div>
+
+<script>
+  import '../scripts/sky';
+</script>

@@ -1,0 +1,60 @@
+---
+/* Why RungeBot: a table against other bots and other alert apps, by kind and not by name (the note names examples). */
+import type { Messages, Support } from '../../i18n/types';
+import { guideUrl, toLocale } from '../../i18n';
+import { RELEASES_URL } from '../../links';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const c = t.compare;
+const commandsGuide = `${guideUrl(toLocale(Astro.currentLocale)).replace(/start\/$/, '')}commands/`;
+const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x', limited: undefined };
+---
+
+<section class="wrap band" id="compare" aria-labelledby="compare-title">
+  <div class="reveal max-w-[680px]">
+    <p class="kicker">{c.kicker}</p>
+    <h2 id="compare-title">{c.title}</h2>
+    <p class="lead">{c.lead}</p>
+  </div>
+  <div class="compare-scroll reveal">
+    <table class="compare" aria-describedby="compare-note">
+      <caption class="sr-only">{c.caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{c.columns.feature}</th>
+          <th scope="col" class="us">{c.columns.us}</th>
+          <th scope="col">{c.columns.bots}</th>
+          <th scope="col">{c.columns.alerts}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {c.rows.map((row) => (
+          <tr>
+            <th scope="row">{row.label}{row.highlight && <> <span class="shine">{row.highlight}</span></>}</th>
+            <td class="us"><span class="support support-yes"><Icon name="check" size={16} />{c.support.yes}</span></td>
+            {[row.bots, row.alerts].map((value) => (
+              <td>
+                <span class={`support support-${value}`}>
+                  {ICONS[value] && <Icon name={ICONS[value]} size={16} />}{c.support[value]}
+                </span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p id="compare-note" class="compare-note reveal">{c.note}</p>
+  <div class="reveal mt-8 flex flex-wrap items-center gap-4">
+    <a class="btn btn-primary" href={RELEASES_URL} data-download>
+      <Icon name="download" size={20} />
+      {c.download}
+    </a>
+    <a class="text-fg-soft hover:text-fg" href={commandsGuide}>{c.guide} →</a>
+  </div>
+</section>

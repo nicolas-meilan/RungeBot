@@ -18,7 +18,7 @@
   }
 
   body {
-    @apply bg-bg text-fg font-sans text-base leading-relaxed;
+    @apply relative isolate overflow-x-clip bg-bg text-fg font-sans text-base leading-relaxed;
   }
 
   a {
@@ -41,8 +41,79 @@
 }
 
 @layer components {
+  /* Content; the header is a little wider (.wrap-wide). */
   .wrap {
-    @apply mx-auto w-full max-w-[1180px] px-[max(5vw,16px)];
+    @apply mx-auto w-full max-w-[1200px] px-[clamp(16px,4vw,40px)];
+  }
+
+  .wrap-wide {
+    @apply mx-auto w-full max-w-[1360px] px-[clamp(16px,4vw,48px)];
+  }
+
+  /* Header: the donate heart, and the language and menu dropdowns (<details>). */
+  .heart-button {
+    @apply grid size-9 place-items-center rounded-[10px] border border-red-500/40 bg-red-500/10 text-red-500 transition-colors hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500;
+  }
+
+  .beat {
+    animation: beat 1.6s ease-in-out infinite;
+  }
+
+  .dropdown {
+    @apply relative;
+  }
+
+  .dropdown > summary {
+    @apply cursor-pointer list-none;
+  }
+
+  .dropdown > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .select-trigger {
+    @apply flex h-9 items-center gap-2 rounded-[10px] border border-line-strong bg-surface/80 px-2.5 text-[13px] font-medium text-fg transition-colors hover:border-accent/60;
+  }
+
+  .dropdown[open] .chevron {
+    @apply rotate-180;
+  }
+
+  .chevron {
+    @apply transition-transform;
+  }
+
+  .menu-trigger {
+    @apply grid size-10 place-items-center rounded-[10px] border border-line-strong bg-surface text-fg;
+  }
+
+  .dropdown .when-open,
+  .dropdown[open] .when-closed {
+    display: none;
+  }
+
+  .dropdown[open] .when-open {
+    display: block;
+  }
+
+  .dropdown-menu {
+    @apply absolute top-[calc(100%+8px)] right-0 z-30 rounded-xl border border-line-strong bg-raised p-1 shadow-pop;
+    animation: drop-in 0.18s ease-out;
+  }
+
+  .dropdown-item {
+    @apply flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 text-sm font-medium text-fg-soft hover:bg-active hover:text-fg;
+  }
+
+  .dropdown-item[aria-current] {
+    @apply bg-active text-fg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .beat,
+    .dropdown-menu {
+      animation: none;
+    }
   }
 
   /* Long texts (privacy, terms). */
@@ -69,5 +140,31 @@
 
   .prose-page a {
     @apply underline underline-offset-3 decoration-line-strong;
+  }
+}
+
+@keyframes beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.18);
+  }
+
+  30% {
+    transform: scale(0.96);
+  }
+
+  45% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
   }
 }

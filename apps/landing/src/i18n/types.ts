@@ -26,6 +26,17 @@ export interface Point {
   text: string;
 }
 
+/** How a tool compares on one row of the comparison: it has it, it does not, or only in part. */
+export type Support = 'yes' | 'no' | 'limited';
+
+/** A row of the comparison: what is compared (with an optional highlighted ending) and how the others do. */
+export interface CompareRow {
+  label: string;
+  highlight?: string;
+  bots: Support;
+  alerts: Support;
+}
+
 /** Every text of the site; es.ts has the same shape as en.ts. */
 export interface Messages {
   meta: {
@@ -38,6 +49,7 @@ export interface Messages {
     language: string;
     github: string;
     sections: string;
+    menu: string;
   };
   footer: {
     license: string;
@@ -50,7 +62,7 @@ export interface Messages {
   home: {
     nav: {
       features: string;
-      upcoming: string;
+      compare: string;
       data: string;
       faq: string;
       donate: string;
@@ -73,6 +85,7 @@ export interface Messages {
     };
     hero: {
       title: string;
+      titleShine: string;
       lead: string;
       download: string;
       requirements: string;
@@ -93,6 +106,18 @@ export interface Messages {
       lists: Feature & { playing: string };
       overlay: Feature & { newSub: string };
       ai: Feature & { connected: string; url: string; model: string };
+    };
+    compare: {
+      kicker: string;
+      title: string;
+      lead: string;
+      caption: string;
+      columns: { feature: string; us: string; bots: string; alerts: string };
+      support: Record<Support, string>;
+      rows: readonly CompareRow[];
+      note: string;
+      download: string;
+      guide: string;
     };
     upcoming: {
       kicker: string;
@@ -120,11 +145,16 @@ export interface Messages {
       items: readonly Feature[];
     };
     faq: {
+      kicker: string;
       title: string;
+      titleShine: string;
+      lead: string;
+      help: { title: string; text: string; guide: string; ask: string };
       items: readonly { question: string; answer: string; id?: string }[];
     };
     cta: {
       title: string;
+      titleShine: string;
       text: string;
     };
     donate: {

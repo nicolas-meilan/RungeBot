@@ -1,0 +1,45 @@
+---
+/* Questions, at the end of the home: an intro with help on the left, an accordion (one open at a time) on the right. */
+import { ABOUT } from '@panel/about';
+import type { Messages } from '../../i18n/types';
+import { guideUrl, toLocale } from '../../i18n';
+import GitHubIcon from '../GitHubIcon.astro';
+import Icon from '../Icon.astro';
+import SoonBadge from './SoonBadge.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const f = t.faq;
+const guide = guideUrl(toLocale(Astro.currentLocale));
+---
+
+<section class="wrap band faq-section" id="faq" aria-labelledby="faq-title">
+  <div class="faq-intro reveal">
+    <SoonBadge label={f.kicker} />
+    <h2 id="faq-title">{f.title} <span class="shine">{f.titleShine}</span></h2>
+    <p class="m-0 text-fg-soft">{f.lead}</p>
+    <div class="faq-help hype">
+      <strong>{f.help.title}</strong>
+      <p>{f.help.text}</p>
+      <div class="flex flex-wrap gap-2.5">
+        <a class="btn btn-small btn-primary" href={guide}><Icon name="book" size={16} />{f.help.guide}</a>
+        <a class="btn btn-small btn-ghost" href={`${ABOUT.repositoryUrl}/issues`}><GitHubIcon size={16} />{f.help.ask}</a>
+      </div>
+    </div>
+  </div>
+  <div class="faq-list">
+    {f.items.map((item, index) => (
+      <details id={item.id} name="faq" class="faq-item reveal" open={index === 0}>
+        <summary>
+          <span class="faq-number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+          <span class="flex-1">{item.question}</span>
+          <span class="faq-toggle" aria-hidden="true"><Icon name="plus" size={14} /></span>
+        </summary>
+        <p>{item.answer}</p>
+      </details>
+    ))}
+  </div>
+</section>

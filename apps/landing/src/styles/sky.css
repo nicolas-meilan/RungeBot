@@ -1,0 +1,137 @@
+/* The night behind every page (components/Sky.astro). */
+
+@layer components {
+  /* The glow and the grid scroll with the page. */
+  .sky-page {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 900px at 50% 0, #9146ff3d, transparent 70%),
+      linear-gradient(to right, #ffffff07 1px, transparent 1px) 0 0 / 48px 48px,
+      linear-gradient(to bottom, #ffffff07 1px, transparent 1px) 0 0 / 48px 48px;
+    mask-image: linear-gradient(to bottom, #000, #0008 45%, #000 85%, #0009);
+  }
+
+  /* The stars stay with the window and drift slower than the page. */
+  .sky {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .sky-layer {
+    position: absolute;
+    inset: 0 0 auto;
+    will-change: transform;
+  }
+
+  .sky-tile {
+    position: relative;
+  }
+
+  .sky .star {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 4px #c8b4ffcc;
+    animation: twinkle ease-in-out infinite;
+  }
+
+  .sky .star-big {
+    box-shadow: 0 0 8px #c8b4ff;
+  }
+
+  /* Sparkles: a four-pointed glint that turns as it shines. */
+  .sky .spark {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    animation: sparkle ease-in-out infinite;
+  }
+
+  .sky .spark::before,
+  .sky .spark::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, transparent 40%, #e9e0ff 50%, transparent 60%),
+      linear-gradient(transparent 40%, #e9e0ff 50%, transparent 60%);
+    filter: drop-shadow(0 0 4px var(--color-accent));
+  }
+
+  .sky .spark::after {
+    transform: rotate(45deg) scale(0.55);
+  }
+
+  .sky .shooting {
+    position: absolute;
+    width: 140px;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, #fff);
+    transform: rotate(-24deg);
+    opacity: 0;
+    animation: shooting-star 9s ease-in infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sky .star,
+    .sky .spark {
+      animation: none;
+      opacity: 0.6;
+    }
+
+    .sky .shooting {
+      display: none;
+    }
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.7);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sparkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@keyframes shooting-star {
+  0%,
+  88% {
+    opacity: 0;
+    translate: 0 0;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: -420px 190px;
+  }
+}

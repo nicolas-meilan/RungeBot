@@ -1,0 +1,38 @@
+---
+import { ABOUT } from '@panel/about';
+import type { Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+---
+
+<section class="wrap band" id="donate" aria-labelledby="donate-title">
+  <div class="donate">
+    <div class="reveal">
+      <h2 id="donate-title" class="donate-title">
+        <span class="donate-heart" aria-hidden="true"><Icon name="heart" size={26} class="beat" /></span>
+        {t.donate.title}
+      </h2>
+      <p class="m-0 text-fg-muted">{t.donate.text}</p>
+    </div>
+    <div class="donate-card lift reveal delay-1">
+      <h3>PayPal</h3>
+      <p>{t.donate.payPalText}</p>
+      <a class="btn btn-primary justify-self-start" href={ABOUT.payPalUrl}>{t.donate.payPalButton}</a>
+    </div>
+    <div class="donate-card lift reveal delay-2">
+      <h3>Mercado Pago</h3>
+      <p>{t.donate.mercadoPagoText}</p>
+      <div class="alias">
+        <code>{ABOUT.mercadoPagoAlias}</code>
+        <button class="copy" type="button" data-copy={ABOUT.mercadoPagoAlias} data-copied={t.donate.copied} hidden>
+          {t.donate.copy}
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

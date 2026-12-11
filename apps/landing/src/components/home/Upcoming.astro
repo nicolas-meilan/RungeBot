@@ -13,13 +13,13 @@ const u = t.upcoming;
 const devices = ['laptop', 'phone', 'people'] as const;
 ---
 
-<section class="band band-alt" id="upcoming" aria-labelledby="upcoming-title">
+<section class="band" id="upcoming" aria-labelledby="upcoming-title">
   <div class="wrap">
     <div class="reveal"><SoonBadge label={u.kicker} /></div>
     <h2 id="upcoming-title" class="reveal mt-3.5">{u.title}</h2>
     <p class="lead reveal">{u.lead}</p>
     <div class="upcoming">
-      <div class="up-card up-web hype reveal">
+      <div class="up-card up-web hype lift reveal">
         <div class="card-head">
           <Icon name="globe" size={30} color="var(--sky)" />
           <h3>{u.web}</h3>
@@ -35,7 +35,7 @@ const devices = ['laptop', 'phone', 'people'] as const;
           </ul>
         </div>
       </div>
-      <div class="up-card hype reveal delay-1">
+      <div class="up-card hype lift reveal delay-1">
         <div class="card-head">
           <Icon name="linux" size={30} color="var(--color-warn)" />
           <h3>Ubuntu / Linux</h3>
@@ -43,7 +43,7 @@ const devices = ['laptop', 'phone', 'people'] as const;
         </div>
         <p>{u.linux}</p>
       </div>
-      <div class="up-card hype reveal delay-2">
+      <div class="up-card hype lift reveal delay-2">
         <div class="card-head">
           <Icon name="apple" size={30} color="var(--color-fg-soft)" />
           <h3>macOS</h3>

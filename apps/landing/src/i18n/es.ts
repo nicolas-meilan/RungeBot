@@ -3,8 +3,8 @@ import type { Messages } from './types';
 
 export const es: Messages = {
   meta: {
-    title: 'RungeBot: bot de chat y overlay para OBS, gratis',
-    description: 'Comandos, eventos, timers, listas, respuestas con IA y alertas con voz en OBS para tu canal de Twitch. Gratis, y corre en tu compu.',
+    title: 'RungeBot: bot de Twitch gratis con alertas para OBS e IA',
+    description: 'Bot de chat para Twitch con comandos, timers, sorteos, alertas en OBS por eventos y por comandos con texto a voz, y tu propia IA. Gratis y sin suscripciones.',
     imageAlt: 'RungeBot: tu chat de Twitch, en piloto automático',
   },
   header: {
@@ -12,6 +12,7 @@ export const es: Messages = {
     language: 'Idioma',
     github: 'RungeBot en GitHub',
     sections: 'Secciones',
+    menu: 'Menú',
   },
   footer: {
     license: 'Licencia',
@@ -24,7 +25,7 @@ export const es: Messages = {
   home: {
     nav: {
       features: 'Funciones',
-      upcoming: 'Lo que viene',
+      compare: 'Comparar',
       data: 'Tus datos',
       faq: 'Preguntas',
       donate: 'Donar',
@@ -46,7 +47,8 @@ export const es: Messages = {
       smartScreenLink: 'Qué hacer',
     },
     hero: {
-      title: 'Tu chat de Twitch, en piloto automático.',
+      title: 'Tu chat de Twitch, en',
+      titleShine: 'piloto automático.',
       lead: 'RungeBot responde comandos, agradece cada follow y raid, maneja tus timers y sorteos, y muestra alertas con voz en tu overlay de OBS. Corre en tu propia compu: gratis, privado y listo en minutos.',
       download: 'Descargar para Windows',
       requirements: 'Windows 10 / 11 · 64 bits',
@@ -94,6 +96,24 @@ export const es: Messages = {
         model: 'Modelo',
       },
     },
+    compare: {
+      kicker: '¿Por qué RungeBot?',
+      title: 'Un bot, tus alertas y tu IA, en una sola app',
+      lead: 'Comandos, alertas e IA en un solo panel, sin vueltas. Gratis y sin suscripciones.',
+      caption: 'RungeBot comparado con otros bots y otras apps de alertas',
+      columns: { feature: 'Función', us: 'RungeBot', bots: 'Otros bots', alerts: 'Otras apps de alertas' },
+      support: { yes: 'Sí', no: 'No', limited: 'Limitado' },
+      rows: [
+        { label: 'Comandos, timers y sorteos', bots: 'yes', alerts: 'yes' },
+        { label: 'Alertas en OBS por eventos y por', highlight: 'comandos', bots: 'no', alerts: 'limited' },
+        { label: 'Tu propia IA en el chat', bots: 'no', alerts: 'no' },
+        { label: 'Tu canal entero en un archivo, para llevarlo a donde quieras', bots: 'no', alerts: 'no' },
+        { label: 'Código fuente en GitHub', bots: 'no', alerts: 'no' },
+      ],
+      note: 'Comparación general a diciembre de 2026; cada herramienta puede variar. Otros bots: por ejemplo Nightbot. Otras apps de alertas: por ejemplo StreamElements.',
+      download: 'Descargalo gratis',
+      guide: 'Mirá cómo se arma un comando',
+    },
     upcoming: {
       kicker: 'En camino',
       title: 'RungeBot recién empieza',
@@ -134,16 +154,29 @@ export const es: Messages = {
       ],
     },
     faq: {
-      title: 'Preguntas',
+      kicker: 'Preguntas frecuentes',
+      title: '¿Dudas?',
+      titleShine: 'Las resolvemos.',
+      lead: 'Lo que más nos preguntan antes de instalar RungeBot.',
+      help: {
+        title: '¿No encontrás tu respuesta?',
+        text: 'La guía explica cada pantalla con ejemplos listos para copiar.',
+        guide: 'Leé la guía',
+        ask: 'Preguntá en GitHub',
+      },
       items: [
         { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: 'RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva. Tocá "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.' },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
+        { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas y el overlay. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
+        { question: '¿Funciona con OBS?', answer: 'Sí. Copiás la URL del overlay y la agregás como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },
+        { question: '¿Puedo usarlo junto con otro bot?', answer: 'Sí. RungeBot es una cuenta más en tu chat, así que puede convivir con el bot que ya usás mientras pasás tus comandos.' },
         { question: '¿Tengo que dejar la compu prendida?', answer: 'Con la app de escritorio, el bot corre mientras RungeBot está abierto; si cerrás la ventana sigue en la bandeja. El panel web lo va a correr en la nube, así que no va a hacer falta.' },
         { question: '¿La IA cuesta plata?', answer: 'No si la corrés vos: LM Studio y Ollama son gratis y corren en tu compu. RungeBot funciona con cualquier servidor que hable la API de OpenAI.' },
       ],
     },
     cta: {
-      title: '¿Listo para tu próximo stream?',
+      title: '¿Listo para tu',
+      titleShine: 'próximo stream?',
       text: 'Gratis, en español e inglés, listo en cinco minutos.',
     },
     donate: {

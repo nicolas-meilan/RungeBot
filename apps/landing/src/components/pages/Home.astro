@@ -1,22 +1,69 @@
 ---
 import '../../styles/home.css';
+import { ABOUT } from '@panel/about';
 import Base from '../../layouts/Base.astro';
-import { getMessages, toLocale } from '../../i18n';
+import { getMessages, guideUrl, pageUrl, toLocale } from '../../i18n';
+import { RELEASES_URL } from '../../links';
 import Hero from '../home/Hero.astro';
 import Features from '../home/Features.astro';
+import Compare from '../home/Compare.astro';
+import Steps from '../home/Steps.astro';
 import Upcoming from '../home/Upcoming.astro';
 import YourData from '../home/YourData.astro';
+import Donate from '../home/Donate.astro';
+import Faq from '../home/Faq.astro';
 import Closing from '../home/Closing.astro';
 
-const t = getMessages(toLocale(Astro.currentLocale)).home;
+const locale = toLocale(Astro.currentLocale);
+const messages = getMessages(locale);
+const t = messages.home;
+const url = new URL(pageUrl(locale, ''), Astro.site).href;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+// What search engines and AI assistants read about the app and its questions (schema.org).
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      name: ABOUT.name,
+      url,
+      description: messages.meta.description,
+      applicationCategory: 'MultimediaApplication',
+      operatingSystem: 'Windows 10, Windows 11',
+      inLanguage: ['en', 'es'],
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      downloadUrl: RELEASES_URL,
+      softwareHelp: new URL(guideUrl(locale), Astro.site).href,
+      image: new URL(`${base}og.png`, Astro.site).href,
+      license: ABOUT.licenseUrl,
+      sameAs: [ABOUT.repositoryUrl],
+    },
+    {
+      '@type': 'FAQPage',
+      inLanguage: locale,
+      mainEntity: t.faq.items.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    },
+  ],
+};
 ---
 
 <Base>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(structuredData).replace(/</g, '\\u003c')} />
   <div class="home">
     <Hero t={t} />
     <Features t={t} />
+    <Compare t={t} />
+    <Steps t={t} />
     <Upcoming t={t} />
     <YourData t={t} />
+    <Donate t={t} />
+    <Faq t={t} />
     <Closing t={t} />
   </div>
 </Base>

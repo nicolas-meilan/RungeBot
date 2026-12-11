@@ -1,0 +1,22 @@
+---
+import type { Messages } from '../../i18n/types';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+---
+
+<section class="wrap band" id="start" aria-labelledby="start-title">
+  <h2 id="start-title" class="reveal">{t.steps.title}</h2>
+  <ol class="steps">
+    {t.steps.items.map((step, index) => (
+      <li class:list={['step reveal lift', { 'delay-1': index === 1, 'delay-2': index === 2 }]}>
+        <div class="step-number" aria-hidden="true">{index + 1}</div>
+        <h3>{step.title}</h3>
+        <p>{step.text}</p>
+      </li>
+    ))}
+  </ol>
+</section>

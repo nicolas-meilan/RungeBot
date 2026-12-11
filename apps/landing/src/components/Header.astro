@@ -5,6 +5,7 @@ import logo from '../assets/logo.png';
 import { LOCALES, LOCALE_NAMES, getMessages, guideUrl, pageUrl, type Locale } from '../i18n';
 import { RELEASES_URL } from '../links';
 import GitHubIcon from './GitHubIcon.astro';
+import Icon from './Icon.astro';
 
 interface Props {
   locale: Locale;
@@ -13,61 +14,100 @@ interface Props {
 
 const { locale, page } = Astro.props;
 const t = getMessages(locale);
+const nav = t.home.nav;
 const home = pageUrl(locale, '');
-const sections = [
-  { id: 'features', label: t.home.nav.features },
-  { id: 'upcoming', label: t.home.nav.upcoming },
-  { id: 'data', label: t.home.nav.data },
-  { id: 'faq', label: t.home.nav.faq },
-  { id: 'donate', label: t.home.nav.donate },
+const links = [
+  { href: `${home}#features`, label: nav.features },
+  { href: `${home}#compare`, label: nav.compare },
+  { href: `${home}#data`, label: nav.data },
+  { href: `${home}#faq`, label: nav.faq },
+  { href: guideUrl(locale), label: nav.guide },
 ];
 ---
 
-<header class="sticky top-0 z-10 border-b border-line bg-bg/80 backdrop-blur-md">
-  <div class="wrap flex h-16 items-center gap-5">
-    <a href={home} class="flex items-center gap-2.5 text-[17px] font-bold text-fg hover:text-fg" aria-label={t.header.home}>
+<header class="sticky top-0 z-20 border-b border-line bg-bg/75 backdrop-blur-md">
+  <div class="wrap-wide flex h-16 items-center gap-7">
+    <a href={home} class="flex shrink-0 items-center gap-2.5 text-[17px] font-bold whitespace-nowrap text-fg hover:text-fg" aria-label={t.header.home}>
       <Image src={logo} alt="" width={32} height={32} densities={[1, 2]} loading="eager" class="size-8 rounded-lg" />
       RungeBot
     </a>
-    <nav class="ml-auto hidden lg:block" aria-label={t.header.sections}>
-      <ul class="flex gap-5.5 text-sm">
-        {sections.map((section) => (
-          <li><a href={`${home}#${section.id}`} class="text-fg-soft hover:text-fg">{section.label}</a></li>
-        ))}
-        <li><a href={guideUrl(locale)} class="text-fg-soft hover:text-fg">{t.home.nav.guide}</a></li>
+    <nav class="hidden xl:block" aria-label={t.header.sections}>
+      <ul class="flex gap-6.5 text-sm font-medium whitespace-nowrap">
+        {links.map((link) => <li><a href={link.href} class="text-fg-soft hover:text-fg">{link.label}</a></li>)}
       </ul>
     </nav>
-    <a
-      href={RELEASES_URL}
-      class="hidden rounded-[10px] bg-accent px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-on-accent hover:bg-[#bca4ff] hover:text-on-accent sm:block max-lg:ml-auto"
-      data-download
-    >
-      {t.home.nav.download}
-    </a>
-    <nav class="flex items-center gap-4 max-sm:ml-auto" aria-label={t.header.language}>
-      <ul class="flex rounded-full border border-line-strong p-[3px] text-[13px] font-semibold">
-        {LOCALES.map((other) => (
-          <li>
-            <a
-              href={pageUrl(other, page)}
-              hreflang={other}
-              data-site-language={other}
-              lang={other}
-              aria-current={other === locale ? 'true' : undefined}
-              title={LOCALE_NAMES[other]}
-              class:list={[
-                'flex min-h-8 items-center rounded-full px-3 uppercase',
-                other === locale ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg',
-              ]}
-            >
-              {other}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <a href={ABOUT.repositoryUrl} class="flex text-fg-soft hover:text-fg" aria-label={t.header.github}>
+    <div class="ml-auto flex items-center gap-3">
+      <a href={`${home}#donate`} class="heart-button" aria-label={nav.donate} title={nav.donate}>
+        <Icon name="heart" size={17} class="beat" />
+      </a>
+      <a
+        href={RELEASES_URL}
+        class="hidden rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold whitespace-nowrap text-on-accent shadow-[0_10px_30px_-12px_#a98bffb0] transition-transform hover:-translate-y-0.5 hover:bg-[#bca4ff] hover:text-on-accent sm:block"
+        data-download
+      >
+        {nav.download}
+      </a>
+      <details class="dropdown" data-dropdown>
+        <summary class="select-trigger" aria-label={t.header.language}>
+          <Icon name="languages" size={16} class="text-fg-muted" />
+          <span class="max-sm:sr-only">{LOCALE_NAMES[locale]}</span>
+          <Icon name="chevron" size={14} class="chevron text-fg-muted" />
+        </summary>
+        <ul class="dropdown-menu w-44">
+          {LOCALES.map((other) => (
+            <li>
+              <a
+                href={pageUrl(other, page)}
+                hreflang={other}
+                data-site-language={other}
+                lang={other}
+                aria-current={other === locale ? 'true' : undefined}
+                class="dropdown-item"
+              >
+                {LOCALE_NAMES[other]}
+                {other === locale && <Icon name="check" size={15} class="text-accent" />}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <a href={ABOUT.repositoryUrl} class="hidden text-fg-soft hover:text-fg sm:flex" aria-label={t.header.github}>
         <GitHubIcon />
       </a>
-    </nav>
+      <details class="dropdown xl:hidden" data-dropdown>
+        <summary class="menu-trigger" aria-label={t.header.menu}>
+          <Icon name="menu" size={18} class="when-closed" />
+          <Icon name="x" size={18} class="when-open" />
+        </summary>
+        <nav class="dropdown-menu w-60" aria-label={t.header.sections}>
+          <ul>
+            {links.map((link) => <li><a href={link.href} class="dropdown-item">{link.label}</a></li>)}
+            <li class="sm:hidden"><a href={RELEASES_URL} class="dropdown-item" data-download>{nav.download}</a></li>
+            <li class="sm:hidden"><a href={ABOUT.repositoryUrl} class="dropdown-item">GitHub <GitHubIcon size={16} /></a></li>
+          </ul>
+        </nav>
+      </details>
+    </div>
   </div>
 </header>
+
+<script>
+  // The language and menu dropdowns work without JS (<details>); with it, a click outside, Escape, or a link closes them.
+  const dropdowns = [...document.querySelectorAll<HTMLDetailsElement>('[data-dropdown]')];
+  const closeAll = (except?: Element): void => {
+    for (const dropdown of dropdowns) if (dropdown !== except) dropdown.open = false;
+  };
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const inside = target?.closest('[data-dropdown]') ?? undefined;
+    closeAll(inside);
+    if (inside && target?.closest('a')) (inside as HTMLDetailsElement).open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = dropdowns.find((dropdown) => dropdown.open);
+    if (!open) return;
+    open.open = false;
+    open.querySelector('summary')?.focus();
+  });
+</script>

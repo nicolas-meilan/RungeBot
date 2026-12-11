@@ -15,7 +15,7 @@ const d = t.data;
   <h2 id="data-title" class="reveal">{d.title}</h2>
   <p class="lead reveal">{d.lead}</p>
   <div class="data">
-    <div class="data-card reveal">
+    <div class="data-card lift reveal">
       <div class="card-head">
         <div class="data-icon"><Icon name="monitor" /></div>
         <h3>{d.desktop}</h3>
@@ -25,7 +25,7 @@ const d = t.data;
         {d.desktopPoints.map((point) => <li><span><b>{point.lead}</b> {point.text}</span></li>)}
       </ul>
     </div>
-    <div class="data-card hype reveal delay-1">
+    <div class="data-card hype lift reveal delay-1">
       <div class="card-head">
         <div class="data-icon data-icon-web"><Icon name="shield" /></div>
         <h3>{d.web}</h3>
