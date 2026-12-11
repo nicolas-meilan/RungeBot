@@ -230,6 +230,14 @@ export interface DataTransfer {
  * Data access of the bot. Entry points build it once over an open connection and pass it down:
  * the core reaches it through ChannelContext.repos.
  */
+/** The anonymous identities and the consent telemetry depends on. */
+export interface TelemetryRepository {
+  /** The installation's random ID (created by the migration that added telemetry). */
+  getInstallationId: () => Promise<string>;
+  /** Whether any account accepted the terms, of any version: until one does, nothing is sent. */
+  hasAcceptedTerms: () => Promise<boolean>;
+}
+
 export interface Repositories {
   users: UserRepository;
   channels: ChannelRepository;
@@ -244,4 +252,5 @@ export interface Repositories {
   panelSessions: PanelSessionRepository;
   overlay: OverlayRepository;
   dataTransfer: DataTransfer;
+  telemetry: TelemetryRepository;
 }

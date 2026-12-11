@@ -20,6 +20,14 @@ const parseError = (env: Record<string, string | undefined>): AppConfigError => 
 };
 
 describe('parseAppConfig', () => {
+  it('reads the telemetry switch, key, and host', () => {
+    expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY: 'off', TELEMETRY_KEY: ' phc_key ', TELEMETRY_HOST: 'https://example.com/' }).telemetry)
+      .toEqual({ enabled: false, key: 'phc_key', host: 'https://example.com' });
+    expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY: ' ' }).telemetry.enabled).toBe(true);
+    expect(parseError({ ...REQUIRED_ENV, TELEMETRY: 'maybe', TELEMETRY_HOST: 'nope' }).message)
+      .toMatch(/TELEMETRY must be one of on, off[\s\S]*TELEMETRY_HOST must be a URL/);
+  });
+
   it('builds the configuration from the environment', () => {
     expect(parseAppConfig(TEST_ENV)).toEqual({
       dataDir: '',
@@ -46,6 +54,11 @@ describe('parseAppConfig', () => {
       },
       channels: {
         inactivityDays: 30,
+      },
+      telemetry: {
+        enabled: true,
+        key: '',
+        host: 'https://eu.i.posthog.com',
       },
     });
   });

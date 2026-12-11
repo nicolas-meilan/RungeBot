@@ -7,6 +7,8 @@ const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_PORT = 6789;
 const DEFAULT_CHANNEL_INACTIVITY_DAYS = 30;
+/** PostHog's ingestion host in the EU region, where the RungeBot project lives. */
+const DEFAULT_TELEMETRY_HOST = 'https://eu.i.posthog.com';
 
 /** Path of the server route that receives the Twitch login redirect. */
 export const LOGIN_CALLBACK_PATH = '/auth/twitch/callback';
@@ -21,6 +23,9 @@ export type ServerMode = typeof SERVER_MODES[number];
  */
 export const DISTRIBUTIONS = ['server', 'desktop'] as const;
 export type Distribution = typeof DISTRIBUTIONS[number];
+
+/** Whether this installation may send anonymous usage statistics and errors (still only with a key and accepted terms). */
+export const TELEMETRY_SWITCHES = ['on', 'off'] as const;
 
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
 const blankToUndefined = (value: unknown) => (
@@ -67,6 +72,12 @@ const envSchema = z.object({
     blankToUndefined,
     z.coerce.number({ error: 'must be a number' }).int().min(0, 'must be 0 or more').default(DEFAULT_CHANNEL_INACTIVITY_DAYS),
   ),
+  TELEMETRY: z.preprocess(
+    blankToUndefined,
+    z.enum(TELEMETRY_SWITCHES, { error: `must be one of ${TELEMETRY_SWITCHES.join(', ')}` }).default('on'),
+  ),
+  TELEMETRY_KEY: optionalText,
+  TELEMETRY_HOST: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).default(DEFAULT_TELEMETRY_HOST)),
 });
 
 /**
@@ -125,6 +136,18 @@ export type AppConfig = {
      */
     inactivityDays: number;
   };
+  /**
+   * Anonymous usage statistics and errors. Nothing is sent without a key, with TELEMETRY=off, or before an
+   * account accepts the terms.
+   */
+  telemetry: {
+    /** TELEMETRY (on by default): the installation's switch. */
+    enabled: boolean;
+    /** TELEMETRY_KEY: the project's write-only key (public). Empty sends nothing (development, tests). */
+    key: string;
+    /** TELEMETRY_HOST: where events go. */
+    host: string;
+  };
 };
 
 /** Thrown when the environment is invalid. The message names the variables, never their values. */
@@ -171,6 +194,11 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
     },
     channels: {
       inactivityDays: values.CHANNEL_INACTIVITY_DAYS,
+    },
+    telemetry: {
+      enabled: values.TELEMETRY === 'on',
+      key: values.TELEMETRY_KEY,
+      host: values.TELEMETRY_HOST.replace(/\/+$/, ''),
     },
   };
 };

@@ -15,6 +15,19 @@ export interface UserTable {
   /** 0 while the account keeps the generic username it got when it was created. */
   username_chosen: Generated<number>;
   public_id: string;
+  /** Random ID of the account in telemetry (a UUID): never derived from Twitch, never shown. */
+  telemetry_id: string;
+  /** Version of the terms the account accepted (their date), or null until it accepts them. */
+  terms_accepted_version: string | null;
+  /** 1 while the account shares anonymous statistics of its channel (the default), 0 after turning it off. */
+  share_stats: Generated<number>;
+}
+
+/** The installation: a single row (id 1) with its random telemetry ID. */
+export interface InstallationTable {
+  id: number;
+  telemetry_id: string;
+  created_at: number;
 }
 
 export interface BotTable {
@@ -209,4 +222,5 @@ export interface Tables {
   chat_list_item: ChatListItemTable;
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
+  installation: InstallationTable;
 }
