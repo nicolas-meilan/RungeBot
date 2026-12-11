@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlaySettings } from '@runge-bot/contracts/overlay';
 import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
 import { Button } from '../../ui/Button';
-import { Card, CardHeader } from '../../ui/Card';
+import { Card } from '../../ui/Card';
 import { Input, Label } from '../../ui/form';
 import { cn } from '../../ui/cn';
 import {
@@ -179,16 +179,21 @@ export const OverlayCanvas = ({
 
   return (
     <Card aria-labelledby={`${id}-layout-title`} className="min-h-0 gap-3 p-4 sm:p-5">
-      <CardHeader id={`${id}-layout-title`} title={t('overlay.canvasTitle')} icon={<MonitorPlay aria-hidden />} actions={<>
-        <div role="tablist" aria-label={t('overlay.canvasViews')} className="flex rounded-lg border border-line bg-bg p-1">
-          <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')} className={tabClass(tab === 'edit')}>{t('overlay.layout.title')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => {
-            setTab('preview');
-            if (!previewUrl) onPreviewUnavailable();
-          }} className={tabClass(tab === 'preview')}>{t('overlay.previewTitle')}</button>
+      {/* The tabs sit by the title, so the test button showing up on the right never moves them. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent [&_svg]:size-[18px]"><MonitorPlay aria-hidden /></span>
+          <h2 id={`${id}-layout-title`} className="m-0 text-base font-semibold text-fg">{t('overlay.canvasTitle')}</h2>
+          <div role="tablist" aria-label={t('overlay.canvasViews')} className="flex rounded-lg border border-line bg-bg p-1">
+            <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')} className={tabClass(tab === 'edit')}>{t('overlay.layout.title')}</button>
+            <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => {
+              setTab('preview');
+              if (!previewUrl) onPreviewUnavailable();
+            }} className={tabClass(tab === 'preview')}>{t('overlay.previewTitle')}</button>
+          </div>
         </div>
         {tab === 'preview' && <Button size="sm" disabled={!canPreview} onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
-      </>} />
+      </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">
           <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>

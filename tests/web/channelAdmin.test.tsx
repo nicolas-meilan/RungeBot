@@ -329,6 +329,9 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
     expect(screen.getByRole('tablist', { name: 'Canvas view' })).toBe(canvasTabs);
     expect(screen.getByRole('button', { name: 'Test alert' })).toBeTruthy();
+    // The tabs sit by the title; the test button is outside their group, so it never moves them.
+    expect(canvasTabs.parentElement!.querySelector('h2')).toBeTruthy();
+    expect(canvasTabs.parentElement!.contains(screen.getByRole('button', { name: 'Test alert' }))).toBe(false);
     expect(screen.getByTitle('Preview')).toBe(previewFrame);
     expect((await screen.findByTestId('overlay-preview-canvas-viewport')).className).not.toContain('overflow-auto');
     // The preview page lays out at the canvas resolution, as in OBS, and is scaled down whole to fit.
