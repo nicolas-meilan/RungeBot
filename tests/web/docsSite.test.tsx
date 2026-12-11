@@ -69,6 +69,11 @@ describe('documentation on the public site', () => {
     expect(links).toContain('/RungeBot/docs/functions/');
     expect(links).toContain('/RungeBot/es/');
     expect(links).toContain('/RungeBot/es/#donate');
+    // The language menu is the landing's: a <details> with a link to the same page in each language.
+    const languageMenu = root.querySelector('header details')!;
+    expect(languageMenu.querySelector('summary')?.textContent).toBe('Español');
+    const languages = [...languageMenu.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]);
+    expect(languages).toEqual([['English', '/RungeBot/docs/functions/', null], ['Español', '/RungeBot/es/docs/functions/', 'true']]);
     expect(links.some((href) => href?.startsWith('/docs'))).toBe(false);
     expect(root.textContent).toContain('Descargar');
     expect(root.textContent).not.toContain('Iniciar sesión');

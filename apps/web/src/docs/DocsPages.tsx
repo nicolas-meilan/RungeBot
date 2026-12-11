@@ -1,8 +1,9 @@
 import { Link, Navigate, Outlet, useLocation, useParams, useRouterState } from '@tanstack/react-router';
-import { BookOpen, ChevronDown, Download, Heart, LogIn, PanelsTopLeft } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Download, Heart, Languages, LogIn, PanelsTopLeft } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DonateButton } from '../about/PanelDialogs';
+import { LANGUAGE_NAMES } from '../i18n';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { useSession } from '../session/session';
 import { Backdrop } from '../ui/AuthLayout';
@@ -115,7 +116,65 @@ const PanelButton = () => {
   );
 };
 
-const siteLanguageClass = 'flex h-8 items-center rounded-full px-3 text-[13px] font-semibold uppercase no-underline';
+/**
+ * The public site's language menu, the landing's own (Header.astro): a <details> that works before
+ * hydration, with a link to the same page in each language. A click outside, Escape, or a link closes it.
+ */
+const SiteLanguageMenu = ({ site, page }: { site: DocsSite; page: string }) => {
+  const { t } = useTranslation();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: MouseEvent) => {
+      const node = menu.current;
+      const target = event.target instanceof Node ? event.target : null;
+      if (node?.open && (!target || !node.contains(target) || (target instanceof Element && target.closest('a')))) node.open = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      const node = menu.current;
+      if (event.key !== 'Escape' || !node?.open) return;
+      node.open = false;
+      node.querySelector('summary')?.focus();
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  return (
+    <details ref={menu} className="group relative">
+      <summary
+        aria-label={t('language.label')}
+        className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-[10px] border border-line-strong bg-surface/80 px-2.5 text-[13px] font-medium text-fg transition-colors hover:border-accent/60 [&::-webkit-details-marker]:hidden"
+      >
+        <Languages className="size-4 text-fg-muted" aria-hidden />
+        <span className="max-sm:sr-only">{LANGUAGE_NAMES[site.language]}</span>
+        <ChevronDown className="size-3.5 text-fg-muted transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <ul className="absolute top-[calc(100%+8px)] right-0 z-30 m-0 w-44 list-none rounded-xl border border-line-strong bg-raised p-1 shadow-pop">
+        {DOCS_SITE_LANGUAGES.map((language) => (
+          <li key={language}>
+            <a
+              href={`${site.basepaths[language].replace(/\/$/, '')}${page}`}
+              hrefLang={language}
+              data-site-language={language}
+              lang={language}
+              aria-current={language === site.language ? 'true' : undefined}
+              className={cn(
+                'flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 text-sm font-medium no-underline hover:bg-active hover:text-fg',
+                language === site.language ? 'bg-active text-fg' : 'text-fg-soft',
+              )}
+            >
+              {LANGUAGE_NAMES[language]}
+              {language === site.language && <Check className="size-[15px] text-accent" aria-hidden />}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+};
 
 /**
  * The header's actions on the public site: the same page in the other language, the landing's
@@ -128,24 +187,7 @@ const SiteActions = ({ site }: { site: DocsSite }) => {
   const page = pathname.startsWith(`${current}/`) ? pathname.slice(current.length) : pathname;
   return (
     <>
-      <nav aria-label={t('language.label')}>
-        <ul className="m-0 flex list-none rounded-full border border-line-strong p-[3px]">
-          {DOCS_SITE_LANGUAGES.map((language) => (
-            <li key={language}>
-              <a
-                href={`${site.basepaths[language].replace(/\/$/, '')}${page}`}
-                hrefLang={language}
-                data-site-language={language}
-                lang={language}
-                aria-current={language === site.language ? 'true' : undefined}
-                className={cn(siteLanguageClass, language === site.language ? 'bg-active text-fg' : 'text-fg-muted hover:text-fg')}
-              >
-                {language}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SiteLanguageMenu site={site} page={page} />
       <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">
         <a href={site.homes[site.language]}><Download aria-hidden /><span className="max-sm:sr-only">{t('docs.download')}</span></a>
       </Button>
