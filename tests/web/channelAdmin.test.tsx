@@ -473,7 +473,10 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     const empty = await screen.findByTestId('overlay-empty-selection');
-    expect(within(empty).getByText(/the overlay shows its elements in order/)).toBeTruthy();
+    expect(screen.getByText('Choose a command, event, or reward from the list to set up its alert.')).toBeTruthy();
+    // What each element can show, beside how it works.
+    expect(within(within(empty).getByRole('region', { name: 'What it can show' })).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(empty).getByText('Add the overlay to OBS once, from Browser source at the top.')).toBeTruthy();
     expect(within(empty).getByText('🎉 {USER.displayName} joined the channel!')).toBeTruthy();
     expect(within(empty).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/overlay#elements');
     expect(within(empty).getByRole('link', { name: /See recipes/ }).getAttribute('href')).toBe('/docs/recipes');

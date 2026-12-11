@@ -22,30 +22,47 @@ const timelineOf = (element: ElementDraft, elements: ElementDraft[]) => {
   return { left: `${element.delaySeconds / total * 100}%`, width: `${Math.max(2, element.durationSeconds / total * 100)}%` };
 };
 
-/** What to do before a trigger is chosen: the steps, an example, and the guide. */
+/** The guide before a trigger is chosen, laid out like the card it becomes: what an element can show beside how it works. */
 const EmptySelection = () => {
   const { t } = useTranslation();
-  const steps = (['choose', 'add', 'place'] as const).map((step) => t(`overlay.emptySelectionSteps.${step}`));
+  const heading = 'm-0 px-1 text-xs font-semibold tracking-wide text-fg-muted uppercase';
   return (
-    <div role="status" data-testid="overlay-empty-selection" className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 rounded-xl border border-dashed border-line-strong bg-bg/40 px-6 py-8 text-center">
-      <MonitorPlay aria-hidden className="size-7 text-fg-muted" />
-      <div className="flex flex-col items-center gap-2">
-        <p className="m-0 text-sm font-semibold text-fg">{t('overlay.emptySelectionTitle')}</p>
-        <p className="m-0 text-sm leading-relaxed text-fg-muted">{t('overlay.editorDescription')}</p>
+    <div role="status" data-testid="overlay-empty-selection" className="flex flex-col">
+      <div className="grid min-w-0 @2xl:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
+        <section aria-label={t('overlay.emptyGuide.typesTitle')} className="flex min-w-0 flex-col gap-3 border-line p-4 @max-2xl:border-b @2xl:border-r">
+          <h3 className={heading}>{t('overlay.emptyGuide.typesTitle')}</h3>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {TYPES.map((type) => {
+              const Icon = ICONS[type];
+              return (
+                <li key={type} className="flex min-w-0 items-start gap-3 px-1">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent [&_svg]:size-4"><Icon aria-hidden /></span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-semibold text-fg">{t(`overlay.shortTypes.${type}`)}</span>
+                    <span className="text-xs leading-relaxed text-fg-muted">{t(`overlay.emptyGuide.types.${type}`)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section aria-label={t('overlay.emptyGuide.stepsTitle')} className="flex min-w-0 flex-col gap-3 p-4">
+          <h3 className={heading}>{t('overlay.emptyGuide.stepsTitle')}</h3>
+          <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {(['choose', 'add', 'place', 'obs'] as const).map((step, index) => (
+              <li key={step} className="flex min-w-0 items-start gap-2.5 px-1 text-sm text-fg-soft">
+                <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{index + 1}</span>
+                <span className="min-w-0 pt-0.5 leading-relaxed">{t(`overlay.emptyGuide.steps.${step}`, { source: t('overlay.sourceTitle') })}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-1 rounded-lg border border-line bg-bg/40 px-3 py-2.5">
+            <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('overlay.emptyGuide.exampleTitle')}</span>
+            <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
+          </div>
+        </section>
       </div>
-      <ol className="m-0 grid w-full list-none gap-2 p-0 text-left @2xl:grid-cols-3">
-        {steps.map((step, index) => (
-          <li key={step} className="flex items-start gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-fg-soft">
-            <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{index + 1}</span>
-            <span className="min-w-0 leading-relaxed">{step}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="max-w-md border-l-2 border-accent/40 pl-3 text-left">
-        <span className="block text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('editorGuide.example')}</span>
-        <code className="mt-0.5 block font-mono text-xs leading-relaxed [overflow-wrap:anywhere] text-fg-soft select-all">{t('overlay.emptySelectionExample')}</code>
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-b-2xl border-t border-line px-5 py-3 sm:px-6">
         <GuideLinks page="overlay" section="elements" />
       </div>
     </div>
@@ -90,8 +107,11 @@ export const TriggerEditor = ({
   const label = item ? triggerLabel(item) : undefined;
   if (!item || !draft) {
     return (
-      <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`} className="@container">
-        <CardHeader id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />} title={t('overlay.editorTitle')} />
+      <Card data-testid="overlay-elements-editor" aria-labelledby={`${id}-editor-title`} className="@container gap-0 p-0 sm:p-0">
+        <CardHeader
+          id={`${id}-editor-title`} icon={<MonitorPlay aria-hidden />} className="border-b border-line px-5 pt-4 pb-4 sm:px-6"
+          title={t('overlay.editorTitle')} description={t('overlay.emptySelectionHint')}
+        />
         <EmptySelection />
       </Card>
     );
