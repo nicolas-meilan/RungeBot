@@ -14,7 +14,7 @@ import type { ChatTimer } from './timers';
 import type {
   NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlayFiredTrigger, OverlaySettings, OverlayTrigger, OverlayTriggerRef,
 } from './overlay';
-import type { ChannelUsage, UsageCount } from './telemetry';
+import type { AccountConsent, ChannelUsage, UsageCount } from './telemetry';
 
 /*
  * Ports: what the core needs from storage. libs/db implements them. Everything that belongs to a
@@ -249,6 +249,10 @@ export interface TelemetryRepository {
   getLastHeartbeatAt: () => Promise<number | null>;
   /** Records a heartbeat at `at` and clears the counters it sent (all of them). */
   completeHeartbeat: (at: number) => Promise<void>;
+  /** An account's acceptance, switch, and telemetry ID; undefined when it does not exist. */
+  getAccountConsent: (userId: number) => Promise<AccountConsent | undefined>;
+  /** Changes what is given; false when the account does not exist. */
+  setAccountConsent: (userId: number, changes: { termsAcceptedVersion?: string; shareStats?: boolean }) => Promise<boolean>;
 }
 
 export interface Repositories {

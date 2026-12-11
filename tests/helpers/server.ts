@@ -2,7 +2,7 @@ import http from 'http';
 import { http as mock, HttpResponse } from 'msw';
 import type { SetupServer } from 'msw/node';
 import { expect, vi } from 'vitest';
-import type { RunningApplication } from '../../apps/server/src/index';
+import type { RunningApplication, StartApplicationOptions } from '../../apps/server/src/index';
 import type { BotSupervisorOptions } from '../../apps/server/src/runtime/botSupervisor';
 import type { ChannelStatus } from '@runge-bot/contracts/channels';
 import type { ChannelPauseReason } from '@runge-bot/core/domain/accounts';
@@ -50,7 +50,7 @@ export const stubServerEnv = (mode: 'all' | 'api' = 'all'): void => {
  * Starts the real server over the repositories of the last boot, with the BotSupervisor replaced by
  * `supervisor` (stubServerEnv first). Returns the running app and its 127.0.0.1 URL.
  */
-export const startTestServer = async (supervisor: SupervisorMock) => {
+export const startTestServer = async (supervisor: SupervisorMock, options: StartApplicationOptions = {}) => {
   vi.doMock('../../apps/server/src/runtime/botSupervisor', () => ({
     BotSupervisor: {
       load: async (_repos: unknown, options: BotSupervisorOptions) => {
@@ -60,7 +60,7 @@ export const startTestServer = async (supervisor: SupervisorMock) => {
     },
   }));
   const { startApplication } = await import('../../apps/server/src/index');
-  const application: RunningApplication = await startApplication(getBootedRepos());
+  const application: RunningApplication = await startApplication(getBootedRepos(), options);
   return { application, url: application.url!.replace('localhost', '127.0.0.1') };
 };
 

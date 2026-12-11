@@ -9,13 +9,23 @@ import { getDesktopBridge } from './desktopBridge';
 const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
   const { t } = useTranslation();
   const [startWithSystem, setStartWithSystem] = useState<boolean | undefined>(undefined);
+  const [telemetry, setTelemetry] = useState<boolean | undefined>(undefined);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
     void bridge.getStartWithSystem().then((enabled) => { if (active) setStartWithSystem(enabled); });
+    void bridge.getTelemetry().then((enabled) => { if (active) setTelemetry(enabled); });
     return () => { active = false; };
   }, [bridge]);
+
+  /** The bot restarts with the new value: the panel reloads when it is back. */
+  const changeTelemetry = (enabled: boolean) => {
+    setSaving(true);
+    void bridge.setTelemetry(enabled)
+      .then(setTelemetry)
+      .finally(() => setSaving(false));
+  };
 
   const change = (enabled: boolean) => {
     setSaving(true);
@@ -34,6 +44,14 @@ const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
         onCheckedChange={change}
         label={t('settings.startWithSystem.label')}
         hint={t('settings.startWithSystem.hint')}
+      />
+      <Switch
+        id="installation-telemetry"
+        checked={telemetry ?? true}
+        disabled={telemetry === undefined || saving}
+        onCheckedChange={changeTelemetry}
+        label={t('settings.installationTelemetry.label')}
+        hint={t('settings.installationTelemetry.hint')}
       />
     </Card>
   );

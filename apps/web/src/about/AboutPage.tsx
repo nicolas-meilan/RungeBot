@@ -8,6 +8,7 @@ import { CopyButton } from '../docs/shared';
 import { getDesktopBridge } from '../desktop/desktopBridge';
 import { AuthCard, AuthLayout } from '../ui/AuthLayout';
 import { LOGO_URL } from '../ui/logo';
+import { AccountStatsSwitch } from '../telemetry/StatsSettings';
 import { ABOUT, legalPageUrl } from './aboutInfo';
 
 /** The installed version: the app's (desktop), or the one the server answers in /health (browser). */
@@ -25,7 +26,7 @@ const useVersion = (): string | undefined => {
   return bridge?.version ?? health.data?.version;
 };
 
-const ExternalAnchor = ({ href, children }: { href: string; children: ReactNode }) => (
+export const ExternalAnchor = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 break-all">
     {children}
     <ExternalLink className="size-3.5 shrink-0" aria-hidden />
@@ -98,6 +99,7 @@ export const AboutContent = ({ titleId, wrapTitle = (title) => title }: {
             <ExternalAnchor href={legalPageUrl('privacy', i18n.resolvedLanguage)}>{t('about.privacy')}</ExternalAnchor>
           </div>
         </Row>
+        <AccountStatsSwitch />
       </div>
     </>
   );

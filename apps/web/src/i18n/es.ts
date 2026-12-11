@@ -127,6 +127,16 @@ export const es: Translation = {
     hint: 'Tu nombre en el bot: de 3 a 25 letras, números o guiones bajos.',
     continue: 'Continuar',
   },
+  terms: {
+    title: 'Términos y privacidad',
+    subtitle: 'Antes de usar RungeBot, leé y aceptá sus términos de uso y su política de privacidad.',
+    updatedTitle: 'Los términos cambiaron',
+    updatedSubtitle: 'Los términos de uso o la política de privacidad cambiaron desde que los aceptaste. Leelos y aceptalos para seguir.',
+    accept: 'Leí y acepto los términos de uso y la política de privacidad',
+    shareLabel: 'Compartir estadísticas anónimas',
+    shareHint: 'RungeBot manda estadísticas anónimas de uso y errores (cantidades y versiones, nunca tu nombre, tu chat ni tus comandos) para mejorarlo. Podés apagarlo cuando quieras en Configuración o en Acerca de.',
+    continue: 'Aceptar y seguir',
+  },
   setup: {
     title: 'Agregá tu canal',
     description: 'Elegí el bot y empieza a funcionar en tu chat.',
@@ -564,6 +574,16 @@ export const es: Translation = {
       label: 'Iniciar con el sistema',
       hint: 'RungeBot se abre en la bandeja cuando iniciás sesión en la computadora, así el bot corre sin abrir la ventana.',
     },
+    installationTelemetry: {
+      label: 'Estadísticas anónimas de esta app',
+      hint: 'Apagado, esta compu no manda estadísticas ni errores, elija lo que elija cada cuenta. El bot se reinicia para aplicarlo.',
+    },
+  },
+  privacy: {
+    title: 'Privacidad',
+    description: 'Lo que RungeBot manda para mejorarlo: cantidades y errores anónimos, nunca nombres, chat ni comandos.',
+    shareLabel: 'Compartir estadísticas anónimas de mi canal',
+    shareHint: 'Las cantidades diarias de tu canal (comandos ejecutados, alertas mostradas, lo que configuraste) y cómo usás el panel, con un ID aleatorio. Apagado, no se manda nada de tu cuenta.',
   },
   overlay: {
     title: 'Overlay',

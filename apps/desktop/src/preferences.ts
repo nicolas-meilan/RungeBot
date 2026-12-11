@@ -7,10 +7,12 @@ export interface Preferences {
   trayHintShown: boolean;
   /** When the last daily backup was written (ms since the epoch). */
   lastDailyBackupAt?: number;
+  /** The installation's switch for anonymous statistics and errors (on by default; still only once an account accepts). */
+  telemetryEnabled: boolean;
 }
 
 export const PREFERENCES_FILE = 'preferences.json';
-const DEFAULT_PREFERENCES: Preferences = { trayHintShown: false };
+const DEFAULT_PREFERENCES: Preferences = { trayHintShown: false, telemetryEnabled: true };
 
 /** The saved preferences; the defaults for a missing, broken, or partly invalid file. */
 export const loadPreferences = (dir: string): Preferences => {
@@ -24,6 +26,7 @@ export const loadPreferences = (dir: string): Preferences => {
   const values = stored as Record<string, unknown>;
   return {
     trayHintShown: values.trayHintShown === true,
+    telemetryEnabled: values.telemetryEnabled !== false,
     ...(typeof values.lastDailyBackupAt === 'number' && Number.isFinite(values.lastDailyBackupAt)
       ? { lastDailyBackupAt: values.lastDailyBackupAt }
       : {}),

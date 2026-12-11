@@ -118,3 +118,17 @@ export const overlayPublicConfigSchema = z.object({
   triggers: z.array(overlayTriggerSchema),
 });
 export type OverlayPublicConfig = z.infer<typeof overlayPublicConfigSchema>;
+
+/**
+ * POST /overlay/<token>/errors: an error of the overlay page, sent to the server, which reports it (redacted) with the
+ * installation's telemetry when the channel shares its statistics. Never more than a message and a stack.
+ */
+export const overlayErrorReportSchema = z.object({
+  /** The error's name (TypeError, ...). */
+  name: z.string().max(100).optional(),
+  message: z.string().max(1000),
+  stack: z.string().max(8000).optional(),
+  /** Where the page caught it. */
+  source: z.enum(['error', 'unhandledrejection', 'config', 'events']),
+});
+export type OverlayErrorReport = z.infer<typeof overlayErrorReportSchema>;

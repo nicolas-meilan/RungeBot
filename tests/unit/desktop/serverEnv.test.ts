@@ -11,6 +11,7 @@ const options = {
   appVersion: '1.2.3',
   telemetryKey: 'phc_project',
   telemetryDistribution: 'setup' as const,
+  telemetryEnabled: true,
 };
 
 describe('buildServerEnv', () => {
@@ -41,6 +42,10 @@ describe('buildServerEnv', () => {
       TELEMETRY_KEY: 'phc_project',
       TELEMETRY_DISTRIBUTION: 'setup',
     });
+  });
+
+  it('turns the server\'s telemetry off with the installation\'s switch', () => {
+    expect(buildServerEnv({ TELEMETRY: 'on' }, { ...options, telemetryEnabled: false }).TELEMETRY).toBe('off');
   });
 
   it('drops anything of the shell that could change how the server runs', () => {

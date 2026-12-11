@@ -1,10 +1,10 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { CommandExecutedEvent } from '@runge-bot/core/domain/channel';
-import type { Telemetry } from '@runge-bot/core/domain/telemetry';
 import { BotEventsServer } from '../services/botEvents';
 import { EventBus } from '../services/eventBus';
 import type { ServerNotices } from '../services/serverNotices';
+import type { ServerTelemetry } from '../services/telemetry';
 import { createAccountTokenStore } from '@runge-bot/twitch/auth';
 import type { UsageStats, UsageCounter } from '../services/usageStats';
 import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS } from './tokens';
@@ -23,7 +23,7 @@ const RUN_COUNTERS: Record<CommandExecutedEvent['source'], UsageCounter> = {
 @Global()
 @Module({})
 export class SharedModule {
-  static register(repos: Repositories, notices: ServerNotices, telemetry: Telemetry, usage: UsageStats): DynamicModule {
+  static register(repos: Repositories, notices: ServerNotices, telemetry: ServerTelemetry, usage: UsageStats): DynamicModule {
     return {
       module: SharedModule,
       providers: [

@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import i18n from '../i18n';
+import { trackApiAction } from '../telemetry/telemetryClient';
 
 /** A failed API call: its HTTP status and the message to show (the server's, which is the chat's). */
 export class ApiError extends Error {
@@ -60,6 +61,7 @@ export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options
     body: hasBody ? JSON.stringify(options.body) : undefined,
   });
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  if (options.method && options.method !== 'GET') trackApiAction(options.method, path);
   if (!schema) return;
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
   if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
@@ -84,6 +86,7 @@ export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T
     body: file,
   });
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  trackApiAction('POST', path);
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
   if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));
   return parsed.data;
@@ -93,5 +96,6 @@ export const apiUpload = async <T>(path: string, file: File, schema: z.ZodType<T
 export const apiDownload = async (path: string): Promise<Blob> => {
   const response = await fetch(path, { credentials: 'same-origin' });
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
+  trackApiAction('GET', path);
   return response.blob();
 };

@@ -5,12 +5,12 @@ import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-ex
 import type { INestApplicationContext } from '@nestjs/common';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 import type { Repositories } from '@runge-bot/core/domain/ports';
-import { noopTelemetry, type Telemetry } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
 import { AppModule } from './modules/appModule';
 import { BotService } from './modules/bot/botService';
 import { NestLogger } from './modules/nestLogger';
 import { createServerNotices, type ServerNotices } from './services/serverNotices';
+import { inactiveTelemetry, type ServerTelemetry } from './services/telemetry';
 import { inactiveUsageStats, type UsageStats } from './services/usageStats';
 
 const HOSTNAME = '0.0.0.0';
@@ -44,14 +44,14 @@ export interface StartApplicationOptions {
   /** Receives what the user should act on (an account that has to log in again, a channel that could not start). */
   onNotice?: ServerNotices;
   /** Where errors and usage go (nothing by default). */
-  telemetry?: Telemetry;
+  telemetry?: ServerTelemetry;
   /** Counts each channel's usage (nothing by default). */
   usage?: UsageStats;
 }
 
 export const startApplication = async (
   repos: Repositories,
-  { onNotice, telemetry = noopTelemetry, usage = inactiveUsageStats }: StartApplicationOptions = {},
+  { onNotice, telemetry = inactiveTelemetry, usage = inactiveUsageStats }: StartApplicationOptions = {},
 ): Promise<RunningApplication> => {
   const { mode, port } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();

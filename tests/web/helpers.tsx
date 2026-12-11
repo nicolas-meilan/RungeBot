@@ -6,8 +6,9 @@ import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
 import type { PanelEvent } from '@runge-bot/contracts/events';
 import type { ChannelStatus } from '@runge-bot/contracts/channels';
-import type { Session } from '@runge-bot/contracts/session';
+import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
 import { createQueryClient } from '../../apps/web/src/api/queryClient';
+import { LEGAL_VERSION } from '../../apps/web/src/about/aboutInfo';
 import { App } from '../../apps/web/src/app';
 
 /** The panel's events WebSocket, at the host the tests run on (happy-dom's location). */
@@ -35,7 +36,10 @@ export const mockStatus = (status: ChannelStatus = { running: true, online: fals
 );
 
 export const SESSION: Session = {
-  user: { id: '00000000-0000-4000-8000-000000000010', twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true },
+  user: {
+    id: '00000000-0000-4000-8000-000000000010', twitchId: '1001', login: 'streamer', username: 'streamer', usernameChosen: true,
+    termsAcceptedVersion: LEGAL_VERSION, shareStats: true,
+  },
   channels: [
     { id: '00000000-0000-4000-8000-000000000001', name: 'streamer', access: 'broadcaster', bot: 'botty', broadcasterConnected: true, ready: true },
     { id: '00000000-0000-4000-8000-000000000007', name: 'friend', access: 'moderator', bot: 'friend', broadcasterConnected: true, ready: true },
@@ -43,10 +47,12 @@ export const SESSION: Session = {
 };
 
 /** GET /api/session answers this session, or 401 with null. */
-export const mockSession = (session: Session | null = SESSION) => network.use(
+export const mockSession = (session: Session | null = SESSION, telemetry: PanelTelemetry = { enabled: false }) => network.use(
   http.get('/api/session', () => (session
     ? HttpResponse.json(session)
     : HttpResponse.json({ statusCode: 401, message: 'Log in to the panel.' }, { status: 401 }))),
+  // The panel's statistics: off unless a test turns them on.
+  http.get('/api/session/telemetry', () => HttpResponse.json(telemetry)),
 );
 
 /** Opens the select named `label` (the panel's own, not a native one) and picks `option`. */

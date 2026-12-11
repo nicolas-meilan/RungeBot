@@ -3,7 +3,7 @@ import net, { type AddressInfo } from 'net';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Telemetry } from '@runge-bot/core/domain/telemetry';
+import { inactiveTelemetry, type ServerTelemetry } from '../../apps/server/src/services/telemetry';
 import { WebSocket } from 'ws';
 import type { WebSocket as WsClient } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
@@ -74,7 +74,7 @@ describe('index', () => {
     process.exitCode = undefined;
   });
 
-  const startApp = async (mode?: string, onNotice?: (notice: unknown) => void, telemetry?: Telemetry): Promise<RunningApplication> => {
+  const startApp = async (mode?: string, onNotice?: (notice: unknown) => void, telemetry?: ServerTelemetry): Promise<RunningApplication> => {
     if (mode) vi.stubEnv('SERVER_MODE', mode);
     const { startApplication } = await import('../../apps/server/src/index');
     const application = await startApplication(repos, { onNotice, telemetry });
@@ -109,7 +109,7 @@ describe('index', () => {
 
   it('passes a channel that failed to start to the notices listener, which cannot break the bot, and its error to telemetry', async () => {
     const onNotice = vi.fn(() => { throw new Error('listener down'); });
-    const telemetry: Telemetry = { track: vi.fn(), captureError: vi.fn() };
+    const telemetry: ServerTelemetry = { ...inactiveTelemetry, track: vi.fn(), captureError: vi.fn() };
     await startApp(undefined, onNotice, telemetry);
     const { onChannelFailed } = app.loadSupervisor.mock.calls[0][1] as { onChannelFailed: (channel: { name: string }, error: unknown) => void };
     const failure = new Error('chat down');

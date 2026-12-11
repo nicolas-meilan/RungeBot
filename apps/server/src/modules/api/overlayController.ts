@@ -1,18 +1,55 @@
 import type { ServerResponse } from 'http';
 import {
-  Controller, Get, Headers, Inject, InternalServerErrorException, NotFoundException, Param, Res,
+  Body, Controller, Get, Headers, HttpCode, Inject, InternalServerErrorException, NotFoundException, Param, Post, Res,
 } from '@nestjs/common';
-import type { OverlayPublicConfig } from '@runge-bot/contracts/overlay';
+import { overlayErrorReportSchema, type OverlayErrorReport, type OverlayPublicConfig } from '@runge-bot/contracts/overlay';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import logger from '@runge-bot/core/utils/logger';
-import { REPOSITORIES } from '../tokens';
+import type { ServerTelemetry } from '../../services/telemetry';
+import { REPOSITORIES, TELEMETRY } from '../tokens';
+import { ZodBody } from './channels/validation';
 import { toTriggerAnswer } from './channels/overlayController';
 import { renderOverlayPage } from './overlayPage';
+
+/** How often one overlay may report an error. */
+export const OVERLAY_ERROR_INTERVAL_MS = 10_000;
+/** How many overlays' last reports are remembered. */
+const MAX_REMEMBERED_OVERLAYS = 1000;
 
 /** Serves each channel's overlay page at /overlay/<overlay_token>. */
 @Controller('overlay')
 export class OverlayController {
-  constructor(@Inject(REPOSITORIES) private readonly repos: Repositories) {}
+  /** When each overlay token last reported an error. */
+  private readonly lastErrors = new Map<string, number>();
+
+  constructor(
+    @Inject(REPOSITORIES) private readonly repos: Repositories,
+    @Inject(TELEMETRY) private readonly telemetry: ServerTelemetry,
+  ) {}
+
+  /**
+   * An error of the overlay page (OBS gives no console): reported with the installation's telemetry when it sends and
+   * the channel shares its statistics, at most once every 10 seconds per overlay. The token never leaves: it is taken
+   * out of the text before the redactor (which hides the overlay routes too) sees it. Always 204.
+   */
+  @Post(':token/errors')
+  @HttpCode(204)
+  async reportError(@Param('token') token: string, @Body(new ZodBody(overlayErrorReportSchema)) report: OverlayErrorReport): Promise<void> {
+    if (!this.telemetry.isActive()) return;
+    const now = Date.now();
+    if (now - (this.lastErrors.get(token) ?? -Infinity) < OVERLAY_ERROR_INTERVAL_MS) return;
+    const channelId = await this.repos.channels.getChannelIdByOverlayToken(token);
+    if (channelId === undefined) return;
+    if (!(await this.repos.telemetry.getAccountConsent(channelId))?.shareStats) return;
+    this.lastErrors.delete(token);
+    this.lastErrors.set(token, now);
+    if (this.lastErrors.size > MAX_REMEMBERED_OVERLAYS) this.lastErrors.delete(this.lastErrors.keys().next().value!);
+    const withoutToken = (text: string) => text.split(token).join('[token]');
+    const error = new Error(withoutToken(report.message));
+    error.name = report.name ? withoutToken(report.name) : 'OverlayError';
+    error.stack = report.stack ? withoutToken(report.stack) : `${error.name}: ${error.message}`;
+    this.telemetry.captureError(error, { source: 'overlay', overlay_source: report.source });
+  }
 
   @Get(':token')
   async page(

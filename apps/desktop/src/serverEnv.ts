@@ -29,6 +29,8 @@ export interface ServerEnvOptions {
   telemetryKey: string;
   /** How the app was installed: the server sends it with its start. */
   telemetryDistribution: 'setup' | 'portable' | 'development';
+  /** The installation's switch (Settings in the panel). */
+  telemetryEnabled: boolean;
 }
 
 export const buildServerEnv = (
@@ -50,7 +52,7 @@ export const buildServerEnv = (
     PORT: String(options.port),
     APP_VERSION: options.appVersion,
     SERVER_MODE: 'all',
-    TELEMETRY: 'on',
+    TELEMETRY: options.telemetryEnabled ? 'on' : 'off',
     TELEMETRY_KEY: options.telemetryKey,
     TELEMETRY_DISTRIBUTION: options.telemetryDistribution,
   };

@@ -267,6 +267,7 @@ const readAutoStart = (): boolean => {
 };
 
 const setAutoStart = (enabled: boolean): boolean => {
+  telemetry.track('start_with_system', { enabled });
   try {
     autoStart.setEnabled(enabled);
   } catch (error) {
@@ -335,6 +336,22 @@ const launch = async (host: ServerHost, isRestart: boolean) => {
   if (mainWindow) await mainWindow.loadURL(APP_ORIGIN).catch(logError('Could not load the panel'));
 };
 
+/**
+ * The installation's statistics switch, from the panel's Settings. Turning it off is the last event sent; the server
+ * restarts with TELEMETRY off (or on), and its next status tells this process whether to send.
+ */
+const setTelemetryEnabled = (enabled: boolean): boolean => {
+  if (enabled === preferences.telemetryEnabled) return enabled;
+  if (!enabled) {
+    telemetry.track('stats_disabled', { scope: 'installation' });
+    telemetry.update(undefined);
+  }
+  updatePreferences({ telemetryEnabled: enabled });
+  serverEnv = { ...serverEnv, TELEMETRY: enabled ? 'on' : 'off' };
+  void restartServer();
+  return enabled;
+};
+
 /** Stops the server and starts it again (the tray's "Restart bot", a key import). Not counted as a crash. */
 const restartServer = async () => {
   const host = server;
@@ -367,6 +384,7 @@ const backupNow = async () => {
   const texts = messages();
   try {
     const file = await server.backup('manual');
+    telemetry.track('backup_manual');
     const { response } = await dialog.showMessageBox({
       type: 'info',
       title: 'RungeBot',
@@ -464,6 +482,7 @@ const helpActions: HelpActions = {
 function installUpdate() {
   const state = updates?.state();
   if (!updates || !state || (state.status !== 'available' && state.status !== 'failed')) return;
+  telemetry.track('update_accepted', { can_install: canInstallUpdates });
   if (canInstallUpdates) void updates.install();
   else openExternal(state.releaseUrl);
 }
@@ -504,6 +523,7 @@ const offerUpdate = async (showDialog: boolean) => {
   if (!updates) return;
   const state = await updates.check();
   if (state.status !== 'available' || quitting) return;
+  telemetry.track('update_offered', { dialog: showDialog });
   const texts = messages();
   if (!showDialog) {
     const { title, body } = texts.update.notification(state.version);
@@ -524,6 +544,7 @@ const offerUpdate = async (showDialog: boolean) => {
     ? await dialog.showMessageBox(mainWindow, options)
     : await dialog.showMessageBox(options);
   if (response === 0) installUpdate();
+  else telemetry.track('update_postponed');
 };
 
 // ---- Window ----
@@ -682,6 +703,10 @@ const start = async () => {
   ));
   ipcMain.handle(DESKTOP_IPC.installUpdate, (event) => { if (fromPanel(event)) installUpdate(); });
   ipcMain.handle(DESKTOP_IPC.cancelUpdate, (event) => { if (fromPanel(event)) updates?.cancel(); });
+  ipcMain.handle(DESKTOP_IPC.getTelemetry, (event) => fromPanel(event) && preferences.telemetryEnabled);
+  ipcMain.handle(DESKTOP_IPC.setTelemetry, (event, enabled: unknown) => (
+    fromPanel(event) && typeof enabled === 'boolean' ? setTelemetryEnabled(enabled) : preferences.telemetryEnabled
+  ));
 
   serverEnv = buildServerEnv(process.env, {
     dataDir: userData,
@@ -690,6 +715,7 @@ const start = async () => {
     publicClientId: __PUBLIC_CLIENT_ID__,
     telemetryKey: __TELEMETRY_KEY__,
     telemetryDistribution: distribution,
+    telemetryEnabled: preferences.telemetryEnabled,
     encryptionKey,
     port: PORT,
     appVersion: app.getVersion(),

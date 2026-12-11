@@ -51,6 +51,12 @@ Cuentas, claves, revisiones y pruebas del [Plan H](ROADMAP-H.md) que no puede ha
   - **Uso diario**: evento `channel_heartbeat`, medidas "Property value sum" de `chat_commands`, `twitch_events`, `overlay_alerts` y `live_hours`.
   - **Retención por semana**: Product analytics → New insight → Retention, evento inicial y de retorno `heartbeat`, período semana (cuenta instalaciones).
 
+## Después de H4
+
+- [ ] En la app (o `yarn dev:desktop`) con una cuenta nueva o con `terms_accepted_version` en NULL en una copia: que aparezca la pantalla de términos, que no deje seguir sin el check, y que después no vuelva a aparecer.
+- [ ] Apagar y prender "Compartir estadísticas anónimas de mi canal" (Configuración → Privacidad) y "Estadísticas anónimas de esta app" (el bot se reinicia).
+- [ ] En PostHog → Activity, mirar los primeros `page_viewed` y `panel_action`: que `page` sea un patrón (`/channels/$channelId/...`) y que no haya URLs, títulos, logins ni el token del overlay.
+
 ## Antes de H5
 
 ### Cloudflare (landing: visitas)

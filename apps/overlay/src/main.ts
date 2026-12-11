@@ -1,5 +1,6 @@
 import './tailwind.css';
 import { createElementNode, type Canvas, type OverlayElement } from './elements';
+import { installErrorReporting } from './errorReports';
 import { templateContext, type OverlayBotMessage } from './template';
 
 /** A saved trigger: `key` is the same string the events list in `overlayTriggers`. */
@@ -18,6 +19,8 @@ interface OverlayRuntime {
   token: string;
   eventsUrl: string;
   configUrl: string;
+  /** Where the page reports its errors (the server forwards them only with telemetry on). */
+  errorsUrl?: string;
 }
 
 /** Sent by the panel's editor: to its preview iframe, and to the open overlays of the same token. */
@@ -58,6 +61,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   let socket: WebSocket | undefined;
   let reconnectDelay = 500;
   let stopped = false;
+  const report = runtime.errorsUrl ? installErrorReporting(runtime.errorsUrl) : () => undefined;
 
   const applyCanvas = ({ width, height }: Canvas): void => {
     document.documentElement.style.setProperty('--overlay-width', String(width));
@@ -142,7 +146,10 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     run(previewConfig.triggers, config ?? previewConfig, event);
   };
 
-  void loadConfig().catch(() => { document.body.dataset.state = 'config-error'; });
+  void loadConfig().catch((error: unknown) => {
+    document.body.dataset.state = 'config-error';
+    report(error, 'config');
+  });
   if (previewMode) {
     window.addEventListener('message', (event: MessageEvent) => {
       if (event.source === window.parent && event.origin === window.location.origin && isPreview(event.data, runtime.token)) preview(event.data);

@@ -13,7 +13,11 @@ import { applyAccountLanguage } from './i18n';
 import { Shell } from './layout/Shell';
 import { LoginPage } from './session/LoginPage';
 import { useSession } from './session/session';
+import { TermsPage } from './session/TermsPage';
 import { UsernamePage } from './session/UsernamePage';
+import { LEGAL_VERSION } from './about/aboutInfo';
+import { PanelTelemetry } from './telemetry/PanelTelemetry';
+import { capturePanelError } from './telemetry/telemetryClient';
 import { SetupPage } from './setup/SetupPage';
 import { AuthCard, AuthLayout } from './ui/AuthLayout';
 import { Card } from './ui/Card';
@@ -54,7 +58,10 @@ const AboutOverPanel = () => {
   return <Navigate to="/" replace />;
 };
 
-/** Nothing of the panel shows without a session, and a new account chooses its username first. The documentation and About are public. */
+/**
+ * Nothing of the panel shows without a session; an account accepts the terms (again when they change), then a new one
+ * chooses its username, before anything else. The documentation and About are public.
+ */
 const GatedPage = () => {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const session = useSession();
@@ -71,9 +78,12 @@ const GatedPage = () => {
   if (session.isPending) return <AuthLayout className="grid place-items-center"><Loading /></AuthLayout>;
   if (session.isError) return <AuthLayout><ErrorMessage error={session.error} /></AuthLayout>;
   if (!session.data) return <LoginPage />;
-  if (!session.data.user.usernameChosen) return <UsernamePage />;
+  const { user } = session.data;
+  if (user.termsAcceptedVersion !== LEGAL_VERSION) return <TermsPage acceptedVersion={user.termsAcceptedVersion} shareStats={user.shareStats} />;
+  if (!user.usernameChosen) return <UsernamePage />;
   return (
     <PanelEventsProvider>
+      <PanelTelemetry session={session.data} />
       <ToastProvider>
         <Outlet />
       </ToastProvider>
@@ -206,6 +216,8 @@ export const createAppRouter = (history?: RouterHistory) => createRouter({
   defaultNotFoundComponent: NotFound,
   defaultPendingComponent: PageSkeleton,
   defaultPreload: 'intent',
+  // A page that breaks: reported (redacted) when the panel sends its statistics.
+  defaultOnCatch: (error) => capturePanelError(error, { source: 'render' }),
 });
 
 declare module '@tanstack/react-router' {

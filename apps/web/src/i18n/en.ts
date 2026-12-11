@@ -125,6 +125,16 @@ export const en = {
     hint: 'Your name in the bot: 3 to 25 letters, numbers, or underscores.',
     continue: 'Continue',
   },
+  terms: {
+    title: 'Terms and privacy',
+    subtitle: 'Before using RungeBot, read and accept its terms of use and privacy policy.',
+    updatedTitle: 'The terms changed',
+    updatedSubtitle: 'The terms of use or the privacy policy changed since you accepted them. Read and accept them to keep going.',
+    accept: 'I have read and accept the terms of use and the privacy policy',
+    shareLabel: 'Share anonymous statistics',
+    shareHint: 'RungeBot sends anonymous usage statistics and errors (counts and versions, never your name, your chat, or your commands) to improve it. You can turn it off any time in Settings or in About.',
+    continue: 'Accept and continue',
+  },
   setup: {
     title: 'Add your channel',
     description: 'Choose the bot and it starts working in your chat.',
@@ -562,6 +572,16 @@ export const en = {
       label: 'Start with the system',
       hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
     },
+    installationTelemetry: {
+      label: 'Anonymous statistics of this app',
+      hint: 'Off, this computer sends no statistics or errors, whatever each account chooses. The bot restarts to apply it.',
+    },
+  },
+  privacy: {
+    title: 'Privacy',
+    description: 'What RungeBot sends to improve it: anonymous counts and errors, never names, chat, or commands.',
+    shareLabel: 'Share anonymous statistics of my channel',
+    shareHint: 'Your channel\'s daily counts (commands run, alerts shown, what you configured) and how you use the panel, under a random ID. Off, nothing of your account is sent.',
   },
   overlay: {
     title: 'Overlay',

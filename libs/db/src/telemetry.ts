@@ -1,4 +1,4 @@
-import type { ChannelUsage, UsageCount } from '@runge-bot/core/domain/telemetry';
+import type { AccountConsent, ChannelUsage, UsageCount } from '@runge-bot/core/domain/telemetry';
 import type { TelemetryRepository } from '@runge-bot/core/domain/ports';
 import type { Database } from './database';
 
@@ -120,6 +120,23 @@ export const createTelemetryRepository = (db: Database): TelemetryRepository => 
     });
   };
 
+  const getAccountConsent = async (userId: number): Promise<AccountConsent | undefined> => {
+    const row = await kysely.selectFrom('user').select(['terms_accepted_version', 'share_stats', 'telemetry_id'])
+      .where('id', '=', userId)
+      .executeTakeFirst();
+    return row && { termsAcceptedVersion: row.terms_accepted_version, shareStats: row.share_stats === 1, telemetryId: row.telemetry_id };
+  };
+
+  const setAccountConsent = async (userId: number, changes: { termsAcceptedVersion?: string; shareStats?: boolean }): Promise<boolean> => {
+    const values = {
+      ...(changes.termsAcceptedVersion !== undefined ? { terms_accepted_version: changes.termsAcceptedVersion } : {}),
+      ...(changes.shareStats !== undefined ? { share_stats: changes.shareStats ? 1 : 0 } : {}),
+    };
+    if (!Object.keys(values).length) return !!(await getAccountConsent(userId));
+    const result = await kysely.updateTable('user').set(values).where('id', '=', userId).executeTakeFirst();
+    return result.numUpdatedRows > 0n;
+  };
+
   return {
     getInstallationId,
     hasAcceptedTerms,
@@ -129,5 +146,7 @@ export const createTelemetryRepository = (db: Database): TelemetryRepository => 
     getUsageCounters,
     getLastHeartbeatAt,
     completeHeartbeat,
+    getAccountConsent,
+    setAccountConsent,
   };
 };

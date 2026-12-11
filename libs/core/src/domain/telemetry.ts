@@ -57,3 +57,12 @@ export interface UsageCount {
   name: string;
   count: number;
 }
+
+/** What an account decided about the terms and its statistics, and its random ID in telemetry. */
+export interface AccountConsent {
+  /** The version (date) of the terms it accepted, or null until it accepts them. */
+  termsAcceptedVersion: string | null;
+  /** Whether it shares its channel's anonymous statistics and its panel's usage. */
+  shareStats: boolean;
+  telemetryId: string;
+}
