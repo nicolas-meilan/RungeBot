@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      WINGET_ID: NicolasMeilan.RungeBot
+      WINGET_ID: rungekutta.RungeBot
       KOMAC_VERSION: 2.17.2
       KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
       GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
