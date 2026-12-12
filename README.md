@@ -276,13 +276,13 @@ Both are x64 and are written to `apps/desktop/release/`. Portable means the app 
 
 ### Publishing a release
 
-Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. For a stable release it also builds the [Microsoft Store package](#microsoft-store-package) as an artifact of the run and proposes the installer to [winget](#winget). There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
+Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. For a stable release it also builds the [Microsoft Store package](#microsoft-store-package) as an artifact of the run, submits it to the Store, and proposes the installer to [winget](#winget). There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
 
 The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
 
 After the workflow of a stable release ends:
 
-1. **Microsoft Store:** download the run's `RungeBot-Store-<version>` artifact and submit the `.appx` in Partner Center (a new submission of the app, with what changed). Certification takes from hours to a few days; the Store then updates the installed apps.
+1. **Microsoft Store:** the `store` job submits the package (see [Store submissions from the release](#store-submissions-from-the-release)); follow the submission in Partner Center, and add what changed to the listing if needed. If the job was skipped or failed, download the run's `RungeBot-Store-<version>` artifact and submit the `.appx` there by hand. Certification takes from hours to a few days; the Store then updates the installed apps.
 2. **winget:** the `winget` job's pull request in microsoft/winget-pkgs (its link is in the job's log) is merged by winget's checks and moderators; answer there if they ask for something.
 3. **Microsoft Defender:** submit `RungeBot-Setup-<version>.exe` and `RungeBot-Portable-<version>.exe` at [Microsoft's file submission page](https://www.microsoft.com/en-us/wdsi/filesubmission) as a **Software developer**, saying it is a false positive or a new release to check. It helps SmartScreen and Defender know the files sooner.
 
@@ -292,7 +292,7 @@ At every start, the installed app (Windows setup) looks for a newer stable relea
 
 ### Microsoft Store package
 
-`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which is uploaded to Partner Center by hand; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
+`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which its `store` job submits to Partner Center; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
 
 The app installed from the Store differs from the installer's in a few ways:
 
@@ -302,6 +302,15 @@ The app installed from the Store differs from the installer's in a few ways:
 - Notifications use the package's app ID, and the statistics report `distribution = store`.
 
 The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files; its SmartScreen answer mentions winget either way.
+
+#### Store submissions from the release
+
+The `store` job of [release.yml](.github/workflows/release.yml) submits each stable release's package with the [Microsoft Store CLI](https://github.com/microsoft/msstore-cli) (`msstore`, pinned): a new submission that replaces the previous package and keeps the listing, sent to certification; the Store publishes it once certified. The CLI accepts only `.msix` files, so the job copies the `.appx` (the same format) under that name. It only updates an app that already has a published submission: the first one goes in by hand. It signs in as a Microsoft Entra application, set up once:
+
+1. In Partner Center, **Account settings → User management → Microsoft Entra applications**, create (or add) an application with the **Manager** role, and add it a key (its secret; it expires, renew it before then).
+2. In the repository (Settings → Secrets and variables → Actions), the variables `MSSTORE_TENANT_ID` (the tenant ID), `MSSTORE_SELLER_ID` (Account settings → Legal info → Developer → Seller ID), and `MSSTORE_CLIENT_ID` (the application's client ID), and the secret `MSSTORE_CLIENT_SECRET` (the key).
+
+Without them the job only warns, and the run's artifact is submitted by hand. If a submission is already in progress in Partner Center, the job fails: finish or delete that submission and run the workflow again for the tag (Actions → Release → Run workflow), or submit the artifact by hand.
 
 #### Building and trying a Store package locally
 
