@@ -94,6 +94,10 @@ if (fromStore) {
   if (dir) app.setPath('userData', dir);
 }
 
+// No page of the app uses a camera or a microphone. Twitch's login pages list them (to fingerprint the browser), and
+// listing the real ones makes Windows ask for camera access in the Microsoft Store package: Chromium gets fake devices.
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+
 const userData = app.getPath('userData');
 const logsDir = path.join(userData, 'logs');
 const messages = () => getMessages(app.getLocale());
@@ -729,6 +733,10 @@ const start = async () => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback, details) => {
     callback(isAppUrl(details.requestingUrl, APP_ORIGIN));
   });
+  // Nor may they find out whether they could use a camera or a microphone.
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => (
+    permission !== 'media' || isAppUrl(requestingOrigin, APP_ORIGIN)
+  ));
   // A logout of the panel also forgets what the logins left in the window, so the next one starts from scratch.
   session.defaultSession.webRequest.onCompleted({ urls: [`${APP_ORIGIN}/api/session/logout`] }, (details) => {
     if (!isLogoutRequest(details, APP_ORIGIN)) return;

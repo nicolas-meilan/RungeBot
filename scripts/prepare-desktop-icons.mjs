@@ -143,6 +143,12 @@ const appxLogos = {
   'LargeTile.png': [310, 310, 248],
   'SmallTile.png': [71, 71, 56],
 };
+// The taskbar, Start, and the title bar show Square44x44Logo at these sizes. Without an "unplated" version Windows
+// draws it on a plate of the accent color; these keep it transparent, as the installer's icon (makepri indexes them).
+for (const size of [16, 24, 32, 48, 256]) {
+  appxLogos[`Square44x44Logo.targetsize-${size}_altform-unplated.png`] = [size, size];
+  appxLogos[`Square44x44Logo.targetsize-${size}_altform-lightunplated.png`] = [size, size];
+}
 for (const [name, [canvasWidth, canvasHeight, fit]] of Object.entries(appxLogos)) {
   await writeFile(path.join(appxDir, name), renderPng(canvasWidth, canvasHeight, fit));
 }
