@@ -1,7 +1,8 @@
-import { MonitorCog } from 'lucide-react';
+import { ExternalLink, MonitorCog } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DesktopBridge } from '@runge-bot/contracts/desktop';
+import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { Switch } from '../ui/Switch';
 import { getDesktopBridge } from './desktopBridge';
@@ -44,19 +45,42 @@ const BridgeSwitch = ({ id, read, write, fallback, label, hint }: {
   );
 };
 
+/** The Microsoft Store app: only Windows' startup settings turn its startup task on and off. */
+const StartupSettingsRow = ({ bridge }: { bridge: DesktopBridge }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span id="start-with-system-label" className="text-sm font-medium text-fg">{t('settings.startWithSystem.label')}</span>
+        <span id="start-with-system-hint" className="text-xs leading-relaxed text-fg-muted">{t('settings.startWithSystem.settingsHint')}</span>
+      </div>
+      <Button
+        size="sm"
+        aria-describedby="start-with-system-hint"
+        onClick={() => { void bridge.openStartupSettings(); }}
+      >
+        {t('settings.startWithSystem.openSettings')}
+        <ExternalLink aria-hidden />
+      </Button>
+    </div>
+  );
+};
+
 const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
   const { t } = useTranslation();
   return (
     <Card aria-labelledby="desktop-title" className="xl:col-span-2">
       <CardHeader id="desktop-title" title={t('settings.desktopTitle')} icon={<MonitorCog aria-hidden />} description={t('settings.desktopDescription')} />
-      <BridgeSwitch
-        id="start-with-system"
-        read={bridge.getStartWithSystem}
-        write={bridge.setStartWithSystem}
-        fallback={false}
-        label={t('settings.startWithSystem.label')}
-        hint={t('settings.startWithSystem.hint')}
-      />
+      {bridge.startWithSystem === 'settings' ? <StartupSettingsRow bridge={bridge} /> : (
+        <BridgeSwitch
+          id="start-with-system"
+          read={bridge.getStartWithSystem}
+          write={bridge.setStartWithSystem}
+          fallback={false}
+          label={t('settings.startWithSystem.label')}
+          hint={t('settings.startWithSystem.hint')}
+        />
+      )}
       <BridgeSwitch
         id="keep-running-on-close"
         read={bridge.getKeepRunningOnClose}

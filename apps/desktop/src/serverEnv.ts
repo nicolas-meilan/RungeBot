@@ -28,7 +28,7 @@ export interface ServerEnvOptions {
   /** The telemetry project's key written into the bundle (empty: the server sends nothing). */
   telemetryKey: string;
   /** How the app was installed: the server sends it with its start. */
-  telemetryDistribution: 'setup' | 'portable' | 'development';
+  telemetryDistribution: 'setup' | 'portable' | 'store' | 'development';
   /** The installation's switch (Settings in the panel). */
   telemetryEnabled: boolean;
 }

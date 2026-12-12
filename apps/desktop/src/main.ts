@@ -47,6 +47,7 @@ import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './na
 import { createNoticeThrottle } from './noticeThrottle';
 import { loadPreferences, savePreferences, type Preferences } from './preferences';
 import { createRestartPolicy } from './restartPolicy';
+import { STARTUP_SETTINGS_URL, storeDataDir } from './storePackage';
 import { buildServerEnv } from './serverEnv';
 import {
   createServerHost,
@@ -81,8 +82,17 @@ const TELEMETRY_FLUSH_TIMEOUT_MS = 2_000;
 /** The installer's app ID (E5): Windows groups the notifications under it. */
 const APP_ID = 'com.rungebot.app';
 
+/** Installed from the Microsoft Store (an AppX/MSIX package): see storePackage.ts. */
+const fromStore = process.windowsStore === true;
+
 // A development run never touches the data of the installed app.
 if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'RungeBot-dev'));
+// The Store app keeps its data in the package's real folder, which Explorer sees too (Open data folder, the logs,
+// the backups); uninstalling the package removes it. It never reads the data of the installer's copy.
+if (fromStore) {
+  const dir = storeDataDir(process.execPath, process.env.LOCALAPPDATA, path.basename(app.getPath('userData')));
+  if (dir) app.setPath('userData', dir);
+}
 
 const userData = app.getPath('userData');
 const logsDir = path.join(userData, 'logs');
@@ -98,9 +108,11 @@ const launchCommand: LaunchCommand = app.isPackaged
 
 /**
  * The app installs a newer release by itself only from the Windows installer. The portable .exe (and, for now, the
- * other systems) only says there is one and opens its page.
+ * other systems) only says there is one and opens its page. The Store app does not look for releases: the Store
+ * updates it (and does not accept apps that update themselves).
  */
 const canInstallUpdates = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE;
+const checksForUpdates = app.isPackaged && !fromStore;
 
 /** Started by the system at login: the app stays in the tray. */
 const startedHidden = process.argv.includes(HIDDEN_ARGUMENT)
@@ -119,13 +131,21 @@ let restarting = false;
 /** Looks for newer releases; only in the packaged app (a development run has nothing to update). */
 let updates: UpdateController | undefined;
 
-const trayState: TrayState = { status: 'starting', notices: [], overlayUrls: [], autoStart: false, update: { status: 'none' } };
+/**
+ * The Store package starts with Windows through its manifest's startup task, which only Windows' startup settings
+ * turn on and off (and it passes no --hidden: the app starts with its window).
+ */
+const autoStartMode = fromStore ? 'settings' : 'switch';
+
+const trayState: TrayState = {
+  status: 'starting', notices: [], overlayUrls: [], autoStart: false, autoStartMode, update: { status: 'none' },
+};
 
 /** Logins of the channels the server runs: redacted wherever they appear in an error. */
 let runningChannels: string[] = [];
 
 /** How the app was installed. */
-const distribution = process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : app.isPackaged ? 'setup' : 'development';
+const distribution = fromStore ? 'store' : process.env.PORTABLE_EXECUTABLE_FILE ? 'portable' : app.isPackaged ? 'setup' : 'development';
 
 /** The main process' own errors, under the installation the server reported (see desktopTelemetry.ts). */
 const telemetry = createDesktopTelemetry({
@@ -210,6 +230,7 @@ const refreshTray = () => {
     copyOverlayUrl: copyOverlayUrl,
     restartBot: () => { void restartServer(); },
     setAutoStart,
+    openStartupSettings,
     quit: () => app.quit(),
     installUpdate,
     cancelUpdate: () => updates?.cancel(),
@@ -258,7 +279,13 @@ const autoStart: AutoStart = process.platform === 'linux'
   ? createLinuxAutoStart(linuxAutostartDir(process.env, app.getPath('home')), launchCommand)
   : createLoginItemAutoStart(app, launchCommand);
 
+const openStartupSettings = () => {
+  telemetry.track('start_with_system', { settings: true });
+  shell.openExternal(STARTUP_SETTINGS_URL).catch(logError('Could not open the startup settings'));
+};
+
 const readAutoStart = (): boolean => {
+  if (autoStartMode === 'settings') return false;
   try {
     return autoStart.isEnabled();
   } catch (error) {
@@ -268,6 +295,7 @@ const readAutoStart = (): boolean => {
 };
 
 const setAutoStart = (enabled: boolean): boolean => {
+  if (autoStartMode === 'settings') return false;
   telemetry.track('start_with_system', { enabled });
   try {
     autoStart.setEnabled(enabled);
@@ -598,7 +626,11 @@ const createWindow = (): BrowserWindow => {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      additionalArguments: [`--runge-version=${app.getVersion()}`, `--runge-app-origin=${APP_ORIGIN}`],
+      additionalArguments: [
+        `--runge-version=${app.getVersion()}`,
+        `--runge-app-origin=${APP_ORIGIN}`,
+        `--runge-start-with-system=${autoStartMode}`,
+      ],
     },
   });
   if (state.maximized) window.maximize();
@@ -671,7 +703,8 @@ const fromPanel = (event: IpcMainInvokeEvent) => !!event.senderFrame && isAppUrl
 
 const start = async () => {
   fs.mkdirSync(userData, { recursive: true });
-  app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
+  // The Store package has its own app ID, from its manifest: notifications use it.
+  if (!fromStore) app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
   const texts = messages();
 
   try {
@@ -708,6 +741,7 @@ const start = async () => {
   ipcMain.handle(DESKTOP_IPC.setStartWithSystem, (event, enabled: unknown) => (
     fromPanel(event) && typeof enabled === 'boolean' ? setAutoStart(enabled) : readAutoStart()
   ));
+  ipcMain.handle(DESKTOP_IPC.openStartupSettings, (event) => { if (fromPanel(event) && autoStartMode === 'settings') openStartupSettings(); });
   ipcMain.handle(DESKTOP_IPC.getUpdate, (event): UpdateState => (
     fromPanel(event) && updates ? updates.state() : { status: 'none' }
   ));
@@ -771,7 +805,7 @@ const start = async () => {
   // Started hidden, no window exists until the tray opens one (showPanel).
   const showWindow = !startedHidden || !tray;
   if (showWindow) mainWindow = createWindow();
-  if (app.isPackaged) {
+  if (checksForUpdates) {
     updates = createUpdateController({
       updater: createElectronUpdater((line) => console.log(line)),
       canInstall: canInstallUpdates,

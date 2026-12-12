@@ -30,8 +30,9 @@ describe('parseAppConfig', () => {
 
   it('reads how the desktop app was installed, when it says', () => {
     expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'portable' }).telemetry.distribution).toBe('portable');
+    expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'store' }).telemetry.distribution).toBe('store');
     expect(parseAppConfig(REQUIRED_ENV).telemetry).not.toHaveProperty('distribution');
-    expect(parseError({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'zip' }).message).toMatch(/TELEMETRY_DISTRIBUTION must be one of setup, portable, development/);
+    expect(parseError({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'zip' }).message).toMatch(/TELEMETRY_DISTRIBUTION must be one of setup, portable, store, development/);
   });
 
   it('builds the configuration from the environment', () => {

@@ -28,7 +28,7 @@ export type Distribution = typeof DISTRIBUTIONS[number];
 export const TELEMETRY_SWITCHES = ['on', 'off'] as const;
 
 /** How the desktop app was installed, which it tells its server for the statistics. */
-export const DESKTOP_PACKAGES = ['setup', 'portable', 'development'] as const;
+export const DESKTOP_PACKAGES = ['setup', 'portable', 'store', 'development'] as const;
 export type DesktopPackage = typeof DESKTOP_PACKAGES[number];
 
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */

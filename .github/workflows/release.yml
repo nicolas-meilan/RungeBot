@@ -41,7 +41,7 @@ jobs:
           gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
 
   windows:
-    name: Windows x64 (setup and portable)
+    name: Windows x64 (setup, portable, and Store package)
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -127,3 +127,17 @@ jobs:
       - name: Upload the update file
         working-directory: apps/desktop/release
         run: gh release upload "$TAG" latest.yml --clobber --repo "$GITHUB_REPOSITORY"
+
+      # The Microsoft Store package, from the same app the installer packs (the smoke-tested win-unpacked). Unsigned: the
+      # Store signs it, so it is not a release file (nobody could install it) but this run's artifact, which is uploaded
+      # to Partner Center by hand. Stable releases only: a package version is four numbers.
+      - name: Build the Microsoft Store package
+        if: env.PRERELEASE != 'true'
+        run: npx --yes corepack@0.34.5 yarn workspace @runge-bot/desktop exec electron-builder --win appx --x64 --prepackaged release/win-unpacked --publish never
+      - name: Keep the Microsoft Store package as an artifact
+        if: env.PRERELEASE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RungeBot-Store-${{ env.VERSION }}
+          path: apps/desktop/release/RungeBot-Store-${{ env.VERSION }}.appx
+          if-no-files-found: error

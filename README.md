@@ -283,6 +283,19 @@ The desktop app stores its database, backups, exports, overlay uploads, and logs
 
 At every start, the installed app (Windows setup) looks for a newer stable release on GitHub. If there is one whose update file is already published, it asks **Update and restart** or **Not now**. Updating downloads the installer (its SHA-512 is checked), stops the bot cleanly, installs the new version silently in the same folder, and opens RungeBot again; the data folder is kept. **Not now** is not remembered: the tray menu and the panel's menu keep offering the update until the app closes, and the next start asks again. Without a network connection, or without a newer release, nothing is shown. An installed pre-release (`-beta`) is offered newer pre-releases too; a stable version never is. The portable EXE does not update itself: it says that a new version exists and opens its release page. Started hidden with the system, the app shows a notification instead of the question.
 
+### Microsoft Store package
+
+`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which is uploaded to Partner Center by hand; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
+
+The app installed from the Store differs from the installer's in a few ways:
+
+- **Its own data.** Windows redirects what a packaged app writes under `%APPDATA%` to the package's folder, which other programs (Explorer) do not see. So the Store app keeps its database, backups, overlay uploads, and logs directly in `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Roaming\RungeBot`, where **Open data folder**, the logs, and the backups open the same files. It never reads the installer's `%APPDATA%\RungeBot`: to move a channel between the two, export it from one panel and import it in the other. **Uninstalling the Store app removes this folder**, backups included: export first.
+- **Updates come from the Store.** The app does not look for GitHub releases (the Store does not accept apps that update themselves).
+- **Starting with Windows** is the package's startup task: the tray item and the panel's button open Windows' startup apps settings, where it is turned on or off (the app cannot read or change it). Started this way, the app opens its window instead of staying in the tray: the task passes no arguments.
+- Notifications use the package's app ID, and the statistics report `distribution = store`.
+
+To try a package before sending it, turn on Windows' developer mode, extract the `.appx` (a ZIP file) into a folder, and register it from there: `Add-AppxPackage -Register <folder>\AppxManifest.xml`. Windows installs it unsigned in developer mode only. Remove it with `Get-AppxPackage *RungeBot* | Remove-AppxPackage`.
+
 ### Moving from `yarn start`
 
 1. Stop the server and close RungeBot if it is already open.
@@ -293,7 +306,7 @@ Keep a separate copy of the old database and key until confirming that the panel
 
 ### Code signing
 
-Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store. See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store, which RungeBot does for free (see [Microsoft Store package](#microsoft-store-package)). See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
 For public Windows downloads outside the Store, buy an **OV Authenticode code-signing certificate** from a trusted certificate authority, complete its identity checks, then sign every release with the same publisher identity. Microsoft's current guidance puts OV certificates around **USD 150–300/year**; the authority, key storage, taxes, and Argentina-specific availability affect the quote. Public keys are commonly held in a hardware token or HSM. If the CA provides a PFX file instead, electron-builder can use it during `yarn dist:desktop:setup` or `yarn dist:desktop:portable` when `CSC_LINK` points to that file and `CSC_KEY_PASSWORD` is set in the build environment. Keep the password out of committed files and shell history. Hardware-backed certificates need the CA's signing tool or a signing integration instead of a PFX path.
 

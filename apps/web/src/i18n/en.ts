@@ -608,6 +608,8 @@ export const en = {
     startWithSystem: {
       label: 'Start with the system',
       hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
+      settingsHint: 'RungeBot opens when you log in to Windows, so the bot runs without you starting it. Turn it on or off in Windows\' startup apps.',
+      openSettings: 'Open Windows settings',
     },
     keepRunningOnClose: {
       label: 'Keep running when closed',

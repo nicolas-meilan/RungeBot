@@ -610,6 +610,8 @@ export const es: Translation = {
     startWithSystem: {
       label: 'Iniciar con el sistema',
       hint: 'RungeBot se abre en la bandeja cuando inicias sesión en la computadora, así el bot corre sin abrir la ventana.',
+      settingsHint: 'RungeBot se abre cuando inicias sesión en Windows, así el bot corre sin que lo abras. Se activa o desactiva en las aplicaciones de inicio de Windows.',
+      openSettings: 'Abrir la configuración de Windows',
     },
     keepRunningOnClose: {
       label: 'Seguir en segundo plano al cerrar',
