@@ -144,3 +144,6 @@ apps/desktop/release/
 .astro/
 
 .claude
+
+# Internal roadmap notes (handoff, local state, accounts): never published
+docs/ROADMAP.local.md
