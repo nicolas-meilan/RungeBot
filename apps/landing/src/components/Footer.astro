@@ -20,12 +20,12 @@ const links = [
 ---
 
 <footer class="border-t border-line bg-bg/70 text-sm text-fg-muted backdrop-blur-sm">
-  <div class="wrap flex flex-col gap-4 py-8 md:flex-row md:items-center">
+  <div class="wrap-wide flex flex-col gap-4 py-8 xl:flex-row xl:items-center">
     <div>
       <p class="m-0">© {new Date().getFullYear()} {ABOUT.name}. {t.footer.notAffiliated}</p>
       <p class="m-0 mt-1">{t.footer.madeIn}</p>
     </div>
-    <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 md:ml-auto">
+    <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 xl:ml-auto xl:flex-nowrap">
       {links.map((link) => (
         <li><a href={link.href} class="text-fg-soft hover:text-fg">{link.label}</a></li>
       ))}
