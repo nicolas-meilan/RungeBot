@@ -22,7 +22,7 @@ const RELEASE_URL = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.
 const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }) => {
   let enabled = startWithSystem;
   let telemetry = true;
-  let minimize = false;
+  let keepRunning = true;
   const listeners = new Set<(state: UpdateState) => void>();
   const bridge: DesktopBridge & { emitUpdate: (state: UpdateState) => void } = {
     version: '9.9.9',
@@ -39,8 +39,8 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     cancelUpdate: vi.fn(async () => undefined),
     getTelemetry: vi.fn(async () => telemetry),
     setTelemetry: vi.fn(async (value: boolean) => { telemetry = value; return telemetry; }),
-    getMinimizeOnClose: vi.fn(async () => minimize),
-    setMinimizeOnClose: vi.fn(async (value: boolean) => { minimize = value; return minimize; }),
+    getKeepRunningOnClose: vi.fn(async () => keepRunning),
+    setKeepRunningOnClose: vi.fn(async (value: boolean) => { keepRunning = value; return keepRunning; }),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
@@ -164,17 +164,17 @@ describe('desktop settings', () => {
     expect(bridge.setStartWithSystem).toHaveBeenCalledWith(true);
   });
 
-  it('turns minimizing on close on and off in the app', async () => {
+  it('keeps running when closed by default, and turns it off so closing quits', async () => {
     const bridge = installBridge(false);
     mockSession();
     mockSettings();
     renderApp(SETTINGS_PATH);
-    const toggle = await screen.findByRole('switch', { name: 'Minimize on close' });
+    const toggle = await screen.findByRole('switch', { name: 'Keep running when closed' });
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(toggle);
-    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
-    expect(bridge.setMinimizeOnClose).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(bridge.setKeepRunningOnClose).toHaveBeenCalledWith(false);
   });
 
   it('turns the installation\'s statistics off and on in the privacy card', async () => {
@@ -198,7 +198,7 @@ describe('desktop settings', () => {
     expect(await screen.findByRole('switch', { name: 'Moderators can use this panel' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Desktop app' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Start with the system' })).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Minimize on close' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Keep running when closed' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Anonymous statistics of the app' })).toBeNull();
   });
 });

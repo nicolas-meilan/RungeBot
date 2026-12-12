@@ -9,12 +9,12 @@ export interface Preferences {
   lastDailyBackupAt?: number;
   /** The installation's switch for anonymous statistics and errors (on by default; still only once an account accepts). */
   telemetryEnabled: boolean;
-  /** Closing the window minimizes it instead of closing it (off by default). */
-  minimizeOnClose: boolean;
+  /** Closing the window keeps RungeBot running in the tray (on by default); off, it quits RungeBot. */
+  keepRunningOnClose: boolean;
 }
 
 export const PREFERENCES_FILE = 'preferences.json';
-const DEFAULT_PREFERENCES: Preferences = { trayHintShown: false, telemetryEnabled: true, minimizeOnClose: false };
+const DEFAULT_PREFERENCES: Preferences = { trayHintShown: false, telemetryEnabled: true, keepRunningOnClose: true };
 
 /** The saved preferences; the defaults for a missing, broken, or partly invalid file. */
 export const loadPreferences = (dir: string): Preferences => {
@@ -29,7 +29,7 @@ export const loadPreferences = (dir: string): Preferences => {
   return {
     trayHintShown: values.trayHintShown === true,
     telemetryEnabled: values.telemetryEnabled !== false,
-    minimizeOnClose: values.minimizeOnClose === true,
+    keepRunningOnClose: values.keepRunningOnClose !== false,
     ...(typeof values.lastDailyBackupAt === 'number' && Number.isFinite(values.lastDailyBackupAt)
       ? { lastDailyBackupAt: values.lastDailyBackupAt }
       : {}),

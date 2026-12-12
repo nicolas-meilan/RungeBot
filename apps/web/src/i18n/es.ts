@@ -611,9 +611,9 @@ export const es: Translation = {
       label: 'Iniciar con el sistema',
       hint: 'RungeBot se abre en la bandeja cuando inicias sesión en la computadora, así el bot corre sin abrir la ventana.',
     },
-    minimizeOnClose: {
-      label: 'Minimizar al cerrar',
-      hint: 'La X minimiza la ventana a la barra de tareas en lugar de cerrarla. El bot sigue funcionando igual.',
+    keepRunningOnClose: {
+      label: 'Seguir en segundo plano al cerrar',
+      hint: 'Al cerrar la ventana, RungeBot queda en la bandeja y el bot sigue respondiendo en tu chat.',
     },
     installationTelemetry: {
       label: 'Estadísticas anónimas de la app',

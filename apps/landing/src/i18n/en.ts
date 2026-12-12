@@ -172,7 +172,7 @@ export const en: Messages = {
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, and the overlay. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },
         { question: 'Can I use it alongside another bot?', answer: 'Yes. RungeBot is just another account in your chat, so it can run next to the bot you already use while you move your commands over.' },
-        { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray. The web panel will run it in the cloud, so you won\'t need to.' },
+        { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray, unless you turn off "Keep running when closed" in Settings. The web panel will run it in the cloud, so you won\'t need to.' },
         { question: 'Does the AI cost money?', answer: 'Not if you run it yourself: LM Studio and Ollama are free and run on your PC. RungeBot works with any server that speaks the OpenAI API.' },
       ],
     },

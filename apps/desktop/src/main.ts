@@ -58,6 +58,7 @@ import {
 import { createUpdateController, HOME_URL, legalPageUrl, type UpdateController } from './updates';
 import { forgetBrowsingData, forgetTwitchSession, isBotLoginUrl, isLogoutRequest } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
+import { decideWindowClose } from './windowClose';
 
 /** The public Twitch app's client ID, written into the bundle by scripts/bundle-desktop.mjs. */
 declare const __PUBLIC_CLIENT_ID__: string;
@@ -604,15 +605,19 @@ const createWindow = (): BrowserWindow => {
   window.once('ready-to-show', () => window.show());
   window.on('close', (event) => {
     saveWindow(window);
-    // With "Minimize on close" (Settings), the X minimizes the window instead; Quit still closes it.
-    if (!quitting && preferences.minimizeOnClose && !window.isMinimized()) {
+    const action = decideWindowClose({ quitting, hasTray: tray !== undefined, keepRunning: preferences.keepRunningOnClose });
+    // "Keep running when closed" off (Settings): the X quits RungeBot as Quit does. The window stays (hidden) until
+    // the server stopped, and before-quit closes it then.
+    if (action === 'quit') {
       event.preventDefault();
-      window.minimize();
+      window.hide();
+      app.quit();
       return;
     }
-    // Closing the window keeps the bot running in the tray; Quit (tray, Cmd+Q) really stops it. The window is
-    // destroyed, not hidden, so the panel's renderer does not hold memory while the bot runs (during a stream, a game).
-    if (quitting || !tray) return;
+    // On (the default), closing the window keeps the bot running in the tray; Quit (tray, Cmd+Q) really stops it. The
+    // window is destroyed, not hidden, so the panel's renderer does not hold memory while the bot runs (during a
+    // stream, a game).
+    if (action !== 'background') return;
     if (!preferences.trayHintShown) {
       const { title, body } = messages().trayHint;
       notify(title, body);
@@ -708,10 +713,10 @@ const start = async () => {
   ));
   ipcMain.handle(DESKTOP_IPC.installUpdate, (event) => { if (fromPanel(event)) installUpdate(); });
   ipcMain.handle(DESKTOP_IPC.cancelUpdate, (event) => { if (fromPanel(event)) updates?.cancel(); });
-  ipcMain.handle(DESKTOP_IPC.getMinimizeOnClose, (event) => fromPanel(event) && preferences.minimizeOnClose);
-  ipcMain.handle(DESKTOP_IPC.setMinimizeOnClose, (event, enabled: unknown) => {
-    if (fromPanel(event) && typeof enabled === 'boolean') updatePreferences({ minimizeOnClose: enabled });
-    return preferences.minimizeOnClose;
+  ipcMain.handle(DESKTOP_IPC.getKeepRunningOnClose, (event) => fromPanel(event) && preferences.keepRunningOnClose);
+  ipcMain.handle(DESKTOP_IPC.setKeepRunningOnClose, (event, enabled: unknown) => {
+    if (fromPanel(event) && typeof enabled === 'boolean') updatePreferences({ keepRunningOnClose: enabled });
+    return preferences.keepRunningOnClose;
   });
   ipcMain.handle(DESKTOP_IPC.getTelemetry, (event) => fromPanel(event) && preferences.telemetryEnabled);
   ipcMain.handle(DESKTOP_IPC.setTelemetry, (event, enabled: unknown) => (

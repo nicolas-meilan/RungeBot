@@ -609,9 +609,9 @@ export const en = {
       label: 'Start with the system',
       hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
     },
-    minimizeOnClose: {
-      label: 'Minimize on close',
-      hint: 'The X minimizes the window to the taskbar instead of closing it. The bot keeps running either way.',
+    keepRunningOnClose: {
+      label: 'Keep running when closed',
+      hint: 'Closing the window leaves RungeBot in the tray, and the bot keeps answering in your chat.',
     },
     installationTelemetry: {
       label: 'Anonymous statistics of the app',

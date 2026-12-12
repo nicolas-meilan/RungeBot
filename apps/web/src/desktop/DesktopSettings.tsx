@@ -58,12 +58,12 @@ const DesktopSettingsCard = ({ bridge }: { bridge: DesktopBridge }) => {
         hint={t('settings.startWithSystem.hint')}
       />
       <BridgeSwitch
-        id="minimize-on-close"
-        read={bridge.getMinimizeOnClose}
-        write={bridge.setMinimizeOnClose}
-        fallback={false}
-        label={t('settings.minimizeOnClose.label')}
-        hint={t('settings.minimizeOnClose.hint')}
+        id="keep-running-on-close"
+        read={bridge.getKeepRunningOnClose}
+        write={bridge.setKeepRunningOnClose}
+        fallback
+        label={t('settings.keepRunningOnClose.label')}
+        hint={t('settings.keepRunningOnClose.hint')}
       />
     </Card>
   );
