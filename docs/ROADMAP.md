@@ -78,10 +78,11 @@ Decisions:
 
 Steps:
 1. ✅ **I1. Store build**: the `appx` block in `apps/desktop/package.json` (identity `Rungekutta.RungeBot`, logos and unplated taskbar icons from `prepare-desktop-icons.mjs`, startup task), `yarn dist:desktop:store`, the runtime differences in the main process with tests, the panel's and the tray's startup settings, and the package as an artifact in `release.yml`. Tried as an installed package.
-2. **I2. First Store submission**: the listing, the age rating, and certification in Partner Center. Once published, winget also offers it through its `msstore` source. Later, optionally, submissions from `release.yml` with the `msstore` CLI.
+2. **I2. First Store submission**: the listing, the age rating, and certification in Partner Center. Once published, winget also offers it through its `msstore` source.
 3. ✅ **I3. winget**: the package `Rungekutta.RungeBot`. Its first version was submitted by hand; after each stable release, the `winget` job of `release.yml` runs a pinned Komac (its binary checked) to open the pull request in microsoft/winget-pkgs.
 4. ✅ **I4. Website**: Windows visitors' download buttons open the Store (Store ID `9N3RD4F4XN9R`), with GitHub's installer and portable build below; the SmartScreen answer names the Store and winget. It goes live with the merge to `main`, once the Store listing is published.
 5. ✅ **I5. Release checklist**: after each stable release, submit the Store package, follow winget's pull request, and send the installers to Microsoft's file submission page (Defender), in the README's "Publishing a release".
+6. **I6. Store submissions from `release.yml`**: after the Store package is built, the Windows job submits it to Partner Center with the `msstore` CLI (pinned), authenticated as a Microsoft Entra application; without its credentials the step only warns. The CLI publishes only `.msix` files and only updates an app that already has a published submission, so it starts after I2, and the release copies the `.appx` (the same format) as `.msix`. Order: once the first submission is published, the branch merges to `main` and the next stable release (0.1.6) is the first to reach the Store by itself, so the installer and the Store share a version from then on. If the automatic submission fails, the run artifact is still uploaded by hand.
 
 ## Plan F: server
 
