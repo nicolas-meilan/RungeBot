@@ -150,8 +150,8 @@ export const OverlayCanvas = ({
     } else if (asset?.mediaType.startsWith('image/')) {
       content = <img src={assetUrl(asset)} alt={asset.originalName} draggable={false} className="size-full object-contain" onLoad={(event) => measured(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} />;
     } else if (asset) {
-      content = <video src={assetUrl(asset)} controls className="size-full object-contain" onLoadedMetadata={(event) => measured(event.currentTarget.videoWidth, event.currentTarget.videoHeight)}
-        ref={(node) => { if (node) node.volume = Number(element.config.volume ?? 100) / 100; }}>
+      // A still frame without controls, like an image: the whole box drags. The preview tab plays it.
+      content = <video src={assetUrl(asset)} muted preload="metadata" className="pointer-events-none size-full object-contain" onLoadedMetadata={(event) => measured(event.currentTarget.videoWidth, event.currentTarget.videoHeight)}>
         <track kind="captions" src="data:text/vtt,WEBVTT" srcLang="en" label="Captions" />
       </video>;
     }
@@ -161,7 +161,7 @@ export const OverlayCanvas = ({
         className={cn('absolute cursor-move touch-none overflow-hidden rounded-md border shadow-lg', editing === index ? 'border-accent ring-2 ring-accent/50' : highlighted === index ? 'border-white ring-2 ring-white/60' : 'border-white/70')}
         style={{ left: `${layout.x / width * 100}%`, top: `${layout.y / height * 100}%`, width: `${layout.width / width * 100}%`, height: `${layout.height / height * 100}%`, zIndex: index + 1 }}
         onPointerDown={(event) => {
-          if ((event.target as HTMLElement).closest('audio, video, button')) return;
+          if ((event.target as HTMLElement).closest('button')) return;
           onSelectElement(index);
           begin(event, index, 'move');
         }}

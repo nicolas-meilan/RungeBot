@@ -875,6 +875,33 @@ describe('overlay', () => {
     expect(received.filter((request) => request.path === '/overlay/assets').map((request) => request.body)).toEqual(['new.png', 'broken.png']);
   });
 
+  it('drags a video box across the canvas like an image', async () => {
+    mockSession();
+    mockOverlayEditor();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+    await addElement('Image, audio, or video');
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }));
+    const library = await screen.findByRole('dialog', { name: 'File library' });
+    await userEvent.click(within(library).getByRole('button', { name: 'alert.webm' }));
+    await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
+
+    const canvas = document.querySelector<HTMLElement>('[data-overlay-canvas]')!;
+    // Drawn at the canvas resolution, so a pixel on screen is a pixel of the layout.
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 1920, bottom: 1080, width: 1920, height: 1080, toJSON: () => ({}) });
+    const video = (await within(canvas).findByLabelText('alert.webm')).querySelector('video')!;
+    expect(video.hasAttribute('controls')).toBe(false);
+    const x = screen.getByLabelText('alert.webm X') as HTMLInputElement;
+    const y = screen.getByLabelText('alert.webm Y') as HTMLInputElement;
+    const start = { x: Number(x.value), y: Number(y.value) };
+
+    fireEvent.pointerDown(video, { button: 0, pointerId: 1, clientX: 500, clientY: 500 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 400, clientY: 450 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    await waitFor(() => expect({ x: Number(x.value), y: Number(y.value) }).toEqual({ x: start.x - 100, y: start.y - 50 }));
+  });
+
   it('mutes and unmutes a volume, bringing back the last one', async () => {
     mockSession();
     const received = mockOverlayEditor();
