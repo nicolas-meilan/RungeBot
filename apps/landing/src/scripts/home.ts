@@ -59,6 +59,24 @@ function rotateAlert(): void {
   }, 4200);
 }
 
+/** The bot name example: the same chat, answered by another linked account every few seconds. */
+function rotateBotName(): void {
+  const box = document.querySelector<HTMLElement>('[data-bot-names]');
+  const names = box?.dataset.botNames?.split(',') ?? [];
+  if (!box || names.length < 2) return;
+  let index = 0;
+  setInterval(() => {
+    if (reducedMotion() || document.hidden) return;
+    index = (index + 1) % names.length;
+    const name = names[index]!;
+    box.querySelectorAll('[data-bot-name]').forEach((node) => { node.textContent = name; });
+    box.querySelectorAll('[data-bot-initial]').forEach((node) => { node.textContent = name.charAt(0).toUpperCase(); });
+    box.classList.remove('live');
+    void box.offsetWidth;
+    box.classList.add('live');
+  }, 3200);
+}
+
 /** Copy buttons (the Mercado Pago alias): shown only where the clipboard works. */
 function setUpCopyButtons(): void {
   if (!navigator.clipboard) return;
@@ -87,6 +105,7 @@ function openQuestionFromHash(): void {
 revealOnScroll();
 playChat();
 rotateAlert();
+rotateBotName();
 setUpCopyButtons();
 openQuestionFromHash();
 setUpDownloads(LATEST_RELEASE_API_URL);

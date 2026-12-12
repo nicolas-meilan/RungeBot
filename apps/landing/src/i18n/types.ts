@@ -104,6 +104,7 @@ export interface Messages {
       lead: string;
       commands: Feature;
       events: Feature & { follow: string; sub: string; raid: string };
+      botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
       overlay: Feature & { newSub: string };
       ai: Feature & { connected: string; url: string; model: string };

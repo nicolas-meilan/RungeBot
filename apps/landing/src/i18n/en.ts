@@ -78,6 +78,15 @@ export const en: Messages = {
         sub: 'subscribed for 6 months',
         raid: 'raided with 42 viewers',
       },
+      botName: {
+        title: 'Your bot, with any name you want',
+        text: 'The bot is a Twitch account you choose: it can carry your channel\'s name, your community\'s, or be your own account. No extra fee and no fixed name to live with.',
+        ticks: ['Any Twitch account you link: a second account or your own', 'With its own picture and color: chat sees your brand, not ours'],
+        weather: '21° in Buenos Aires, @sofi.exe',
+        join: 'add me to the queue',
+        joined: 'Done, @MateoGG, you are number 4',
+        caption: 'Same app, same commands: only the linked account changes.',
+      },
       lists: {
         title: 'Queues and giveaways without spreadsheets',
         text: 'Lists keep who plays with you next, who entered a giveaway, or anything you need, and clean themselves up when entries expire.',
@@ -106,6 +115,7 @@ export const en: Messages = {
       support: { yes: 'Yes', no: 'No', limited: 'Limited' },
       rows: [
         { label: 'Commands, timers, and giveaways', bots: 'yes', alerts: 'yes' },
+        { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'no' },
         { label: 'OBS alerts for events and for', highlight: 'commands', bots: 'no', alerts: 'limited' },
         { label: 'Your own AI in the chat', bots: 'no', alerts: 'no' },
         { label: 'Your whole channel in one file, to take anywhere', bots: 'no', alerts: 'no' },
@@ -171,6 +181,7 @@ export const en: Messages = {
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, and the overlay. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },
+        { question: 'Does the bot have to be called RungeBot?', answer: 'No. The bot is the Twitch account you link: a new account with any name you want, or your own. RungeBot is the app that runs it; your chat sees your name, at no cost.' },
         { question: 'Can I use it alongside another bot?', answer: 'Yes. RungeBot is just another account in your chat, so it can run next to the bot you already use while you move your commands over.' },
         { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray, unless you turn off "Keep running when closed" in Settings. The web panel will run it in the cloud, so you won\'t need to.' },
         { question: 'Does the AI cost money?', answer: 'Not if you run it yourself: LM Studio and Ollama are free and run on your PC. RungeBot works with any server that speaks the OpenAI API.' },

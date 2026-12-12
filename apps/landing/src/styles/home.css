@@ -589,6 +589,16 @@
     background: var(--color-accent-soft);
   }
 
+  /* The bot name example: each new name pops in (scripts/home.ts sets .live). */
+  .bot-name [data-bot-name] {
+    display: inline-block;
+  }
+
+  .bot-name.live [data-bot-name],
+  .bot-name.live [data-bot-initial] {
+    animation: pop 0.45s ease both;
+  }
+
   .canvas {
     aspect-ratio: 16 / 9;
     border-radius: 10px;

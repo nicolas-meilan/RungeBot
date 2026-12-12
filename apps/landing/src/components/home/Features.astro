@@ -18,9 +18,13 @@ const COMMANDS = [
 
 const QUEUE = ['gonza_tv', 'lunaplays', 'MateoGG', 'sofi.exe'];
 
+// Any linked account can be the bot: the chat example cycles through a few (scripts/home.ts).
+const BOT_NAMES = ['runge', 'nicolas', 'LaCuevaBot'];
+
 const items: { key: string; feature: Feature }[] = [
   { key: 'commands', feature: f.commands },
   { key: 'events', feature: f.events },
+  { key: 'botName', feature: f.botName },
   { key: 'lists', feature: f.lists },
   { key: 'overlay', feature: f.overlay },
   { key: 'ai', feature: f.ai },
@@ -50,6 +54,15 @@ const items: { key: string; feature: Feature }[] = [
             <div class="entry"><span>❤</span><span><b>lunaplays</b> <span class="text-fg-muted">{f.events.follow}</span></span></div>
             <div class="entry"><span>★</span><span><b>gonza_tv</b> <span class="text-fg-muted">{f.events.sub}</span></span></div>
             <div class="entry"><span>⚑</span><span><b>MateoGG</b> <span class="text-fg-muted">{f.events.raid}</span></span></div>
+          </div>
+        )}
+        {key === 'botName' && (
+          <div class="mock bot-name reveal delay-1" aria-hidden="true" data-bot-names={BOT_NAMES.join(',')}>
+            <div class="entry"><span>s</span><span><b>sofi.exe</b>: !clima</span></div>
+            <div class="entry entry-bot"><span data-bot-initial>{BOT_NAMES[0]![0]!.toUpperCase()}</span><span><b data-bot-name>{BOT_NAMES[0]}</b>: {f.botName.weather}</span></div>
+            <div class="entry"><span>m</span><span><b>MateoGG</b>: @<span data-bot-name>{BOT_NAMES[0]}</span> {f.botName.join}</span></div>
+            <div class="entry entry-bot"><span data-bot-initial>{BOT_NAMES[0]![0]!.toUpperCase()}</span><span><b data-bot-name>{BOT_NAMES[0]}</b>: {f.botName.joined}</span></div>
+            <span class="text-[13px] text-fg-muted">{f.botName.caption}</span>
           </div>
         )}
         {key === 'lists' && (
