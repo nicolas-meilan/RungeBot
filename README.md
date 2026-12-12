@@ -129,6 +129,7 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `ASSETS_DIR` | No | Folder with the files shipped with the bot: `data/`, `apps/web/dist` (the panel), and `apps/overlay/dist` (the overlay page), with that same layout. Packaged builds (the desktop app) set it; a relative path counts from the project folder. Default: the project folder. |
 | `LOG_FILE` | No | File the server also writes its log to, besides the console. It rotates at 5 MB and keeps 5 files. A relative path counts from `DATA_DIR`. Default: none (console only). |
 | `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
+| `HOST` | No | The address the HTTP server listens on. Default: `0.0.0.0` (every network interface, as a server in Docker or a VM needs). The desktop app uses `127.0.0.1`: only this computer reaches it, and Windows' firewall does not ask. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 | `CHANNEL_INACTIVITY_DAYS` | No | Days a channel may go without a stream and without panel use before the bot [pauses it](#pausing-channels) until it goes live again. `0` never pauses. Default: `30`. The desktop app always uses the default. |
 

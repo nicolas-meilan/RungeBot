@@ -50,6 +50,8 @@ export const buildServerEnv = (
     PUBLIC_CLIENT_ID: options.publicClientId,
     ENCRYPTION_KEY: options.encryptionKey,
     PORT: String(options.port),
+    // Only this computer: the panel, the Twitch login, and OBS use localhost, and Windows' firewall does not ask.
+    HOST: '127.0.0.1',
     APP_VERSION: options.appVersion,
     SERVER_MODE: 'all',
     TELEMETRY: options.telemetryEnabled ? 'on' : 'off',
