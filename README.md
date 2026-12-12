@@ -302,7 +302,7 @@ The app installed from the Store differs from the installer's in a few ways:
 
 The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files; its SmartScreen answer mentions winget either way.
 
-To try a package before sending it, turn on Windows' developer mode, extract the `.appx` (a ZIP file) into a folder, and register it from there: `Add-AppxPackage -Register <folder>\AppxManifest.xml`. Windows installs it unsigned in developer mode only. Remove it with `Get-AppxPackage *RungeBot* | Remove-AppxPackage`.
+To try a package before sending it, close any other RungeBot (they share port 6789), turn on Windows' developer mode, extract the `.appx` (a ZIP file) into a folder named as Windows names the package's folder, `Rungekutta.RungeBot_<version>.0_x64__navqaxpbnpw3a` (the app finds its data folder from that name; `navqaxpbnpw3a` is the publisher's ID, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a`), and register it from there: `Add-AppxPackage -Register <folder>\AppxManifest.xml`. Windows installs it unsigned in developer mode only, and runs it from that folder: keep it while the package is installed. Remove it with `Get-AppxPackage *RungeBot* | Remove-AppxPackage`.
 
 ### winget
 
