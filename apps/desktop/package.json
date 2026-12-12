@@ -94,7 +94,9 @@
       "artifactName": "RungeBot-Portable-${version}.${ext}"
     },
     "appx": {
-      "identityName": "RungeBot",
+      "identityName": "Rungekutta.RungeBot",
+      "publisher": "CN=C8A732C9-58C0-4AA0-9D74-8B3C9F8D90E0",
+      "publisherDisplayName": "Rungekutta",
       "applicationId": "RungeBot",
       "displayName": "RungeBot",
       "backgroundColor": "transparent",
