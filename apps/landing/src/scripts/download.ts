@@ -165,12 +165,26 @@ function appendLink(parent: HTMLElement, text: string, href: string): void {
 /**
  * Points every `[data-download]` link at the file for the platform and fills each `[data-download-meta]` line
  * (its texts come in data attributes, in the page's language). Only big buttons (`[data-download-button]`)
- * change their label and icon for another system.
+ * change their label and icon for another system. With `storeUrl` (the Microsoft Store), a Windows visitor's links
+ * open the Store, also without a release, and the version line offers GitHub's installer instead.
  */
-export function applyDownloads(root: Document | Element, release: LatestRelease | null, platform: Platform, locale: string): void {
+export function applyDownloads(
+  root: Document | Element,
+  release: LatestRelease | null,
+  platform: Platform,
+  locale: string,
+  storeUrl = '',
+): void {
   const download = release && (pickDownload(release, platform) ?? (platform === 'mobile' ? null : pickDownload(release, 'windows')));
-  if (download) {
-    root.querySelectorAll<HTMLAnchorElement>('a[data-download]').forEach((link) => { link.href = download.url; });
+  const toStore = !!storeUrl && platform === 'windows';
+  const url = toStore ? storeUrl : download?.url;
+  if (url) {
+    root.querySelectorAll<HTMLAnchorElement>('a[data-download]').forEach((link) => { link.href = url; });
+  }
+  if (toStore) {
+    root.querySelectorAll<HTMLElement>('[data-download-requirements]').forEach((line) => {
+      if (line.dataset.storeRequirements) line.textContent = line.dataset.storeRequirements;
+    });
   }
 
   if (download && download.platform !== 'windows') {
@@ -201,6 +215,10 @@ export function applyDownloads(root: Document | Element, release: LatestRelease 
         meta.append(fill(texts.unsupported ?? '', { system: SYSTEM_NAMES[platform] }), ' ');
       }
       meta.append(fill(texts.version ?? '', { version: release.version, date }));
+      // The button opens the Store: GitHub's file is a link here (the installer, or the portable when there is none).
+      if (toStore && download?.platform === 'windows') {
+        appendLink(meta, (download.alternate ? texts.installer : texts.portable) ?? '', download.url);
+      }
       if (download?.alternate) {
         appendLink(meta, (download.alternate.kind === 'portable' ? texts.portable : texts.deb) ?? '', download.alternate.url);
       }
@@ -211,8 +229,8 @@ export function applyDownloads(root: Document | Element, release: LatestRelease 
 }
 
 /** Wires the page's download buttons; called once by the home script. */
-export function setUpDownloads(apiUrl: string): void {
+export function setUpDownloads(apiUrl: string, storeUrl = ''): void {
   const platform = detectPlatform(navigator as NavigatorLike);
   const locale = document.documentElement.lang || 'en';
-  void loadLatestRelease(apiUrl).then((release) => applyDownloads(document, release, platform, locale));
+  void loadLatestRelease(apiUrl).then((release) => applyDownloads(document, release, platform, locale, storeUrl));
 }

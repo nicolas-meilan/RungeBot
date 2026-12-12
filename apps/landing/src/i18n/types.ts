@@ -83,6 +83,12 @@ export interface Messages {
       mobile: string;
       smartScreen: string;
       smartScreenLink: string;
+      /** Under the button when it opens the Microsoft Store (MICROSOFT_STORE_ID set). */
+      store: string;
+      /** The Store's line in the button, instead of the requirements. */
+      storeRequirements: string;
+      /** The link to GitHub's installer in the version line, when the button opens the Store. */
+      installer: string;
     };
     hero: {
       title: string;

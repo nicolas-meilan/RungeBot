@@ -173,9 +173,9 @@ describe('applyDownloads', () => {
           <span data-download-icon="windows"></span>
           <span data-download-icon="mac" hidden></span>
           <span data-download-icon="linux" hidden></span>
-          <span data-download-label>Download for Windows</span><small data-download-requirements>Windows 10 / 11</small>
+          <span data-download-label>Download for Windows</span><small data-download-requirements data-store-requirements="Microsoft Store · Windows 10 / 11">Windows 10 / 11</small>
         </a>
-        <p id="meta" hidden data-download-meta data-version="Version {version} · {date}" data-portable="Portable"
+        <p id="meta" hidden data-download-meta data-version="Version {version} · {date}" data-portable="Portable" data-installer="Installer (.exe)"
           data-deb=".deb package" data-all="All downloads" data-unsupported="No version for {system} yet." data-mobile="Open this on your PC."></p>
         <p id="hint" data-download-hint="windows">Windows may warn you.</p>
       </div>`;
@@ -244,6 +244,53 @@ describe('applyDownloads', () => {
     expect(page.button.href).toBe(RELEASES_URL);
     expect(page.header.href).toBe(RELEASES_URL);
     expect(page.meta.hidden).toBe(true);
+  });
+
+  describe('with the Microsoft Store', () => {
+    const STORE_URL = 'https://apps.microsoft.com/detail/9NTEST000000';
+
+    it('opens the Store on Windows and offers GitHub\'s installer and portable below', () => {
+      const page = renderPage();
+      applyDownloads(document, WINDOWS_ONLY, 'windows', 'en', STORE_URL);
+
+      expect(page.header.href).toBe(STORE_URL);
+      expect(page.button.href).toBe(STORE_URL);
+      expect(page.button.querySelector('[data-download-requirements]')?.textContent).toBe('Microsoft Store · Windows 10 / 11');
+      expect(page.meta.textContent).toBe('Version 1.4.0 · Dec 8, 2026 · Installer (.exe) · Portable · All downloads');
+      expect(links(page.meta)).toEqual([
+        ['Installer (.exe)', `${DOWNLOAD}RungeBot-Setup-1.4.0.exe`],
+        ['Portable', `${DOWNLOAD}RungeBot-Portable-1.4.0.exe`],
+        ['All downloads', PAGE_URL],
+      ]);
+    });
+
+    it('opens the Store on Windows also when GitHub does not answer', () => {
+      const page = renderPage();
+      applyDownloads(document, null, 'windows', 'en', STORE_URL);
+      expect(page.button.href).toBe(STORE_URL);
+      expect(page.meta.hidden).toBe(true);
+    });
+
+    it('names the portable as such when the release has no installer', () => {
+      const page = renderPage();
+      applyDownloads(document, release('RungeBot-Portable-1.4.0.exe'), 'windows', 'en', STORE_URL);
+      expect(links(page.meta)[0]).toEqual(['Portable', `${DOWNLOAD}RungeBot-Portable-1.4.0.exe`]);
+    });
+
+    it('leaves other systems and phones as they were', () => {
+      const linux = renderPage();
+      applyDownloads(document, EVERY_SYSTEM, 'linux', 'en', STORE_URL);
+      expect(linux.button.href).toBe(`${DOWNLOAD}RungeBot-1.4.0.AppImage`);
+
+      const mac = renderPage();
+      applyDownloads(document, WINDOWS_ONLY, 'mac', 'en', STORE_URL);
+      expect(mac.button.href).toBe(`${DOWNLOAD}RungeBot-Setup-1.4.0.exe`);
+      expect(mac.button.querySelector('[data-download-requirements]')?.textContent).toBe('Windows 10 / 11');
+
+      const phone = renderPage();
+      applyDownloads(document, WINDOWS_ONLY, 'mobile', 'en', STORE_URL);
+      expect(phone.button.href).toBe(RELEASES_URL);
+    });
   });
 
   it('falls back to the release page when it has no file for Windows either', () => {

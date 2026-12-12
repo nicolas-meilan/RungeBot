@@ -1,6 +1,6 @@
 /** The home's motion, its download buttons, and its copy button. Without JS the page shows everything, still. */
 
-import { LATEST_RELEASE_API_URL } from '../links';
+import { LATEST_RELEASE_API_URL, MICROSOFT_STORE_URL } from '../links';
 import { setUpDownloads } from './download';
 
 const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,4 +108,4 @@ rotateAlert();
 rotateBotName();
 setUpCopyButtons();
 openQuestionFromHash();
-setUpDownloads(LATEST_RELEASE_API_URL);
+setUpDownloads(LATEST_RELEASE_API_URL, MICROSOFT_STORE_URL);
