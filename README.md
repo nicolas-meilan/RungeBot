@@ -279,6 +279,12 @@ Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml)
 
 The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
 
+After the workflow of a stable release ends:
+
+1. **Microsoft Store:** download the run's `RungeBot-Store-<version>` artifact and submit the `.appx` in Partner Center (a new submission of the app, with what changed). Certification takes from hours to a few days; the Store then updates the installed apps.
+2. **winget:** the `winget` job's pull request in microsoft/winget-pkgs (its link is in the job's log) is merged by winget's checks and moderators; answer there if they ask for something.
+3. **Microsoft Defender:** submit `RungeBot-Setup-<version>.exe` and `RungeBot-Portable-<version>.exe` at [Microsoft's file submission page](https://www.microsoft.com/en-us/wdsi/filesubmission) as a **Software developer**, saying it is a false positive or a new release to check. It helps SmartScreen and Defender know the files sooner.
+
 ### Updates
 
 At every start, the installed app (Windows setup) looks for a newer stable release on GitHub. If there is one whose update file is already published, it asks **Update and restart** or **Not now**. Updating downloads the installer (its SHA-512 is checked), stops the bot cleanly, installs the new version silently in the same folder, and opens RungeBot again; the data folder is kept. **Not now** is not remembered: the tray menu and the panel's menu keep offering the update until the app closes, and the next start asks again. Without a network connection, or without a newer release, nothing is shown. An installed pre-release (`-beta`) is offered newer pre-releases too; a stable version never is. The portable EXE does not update itself: it says that a new version exists and opens its release page. Started hidden with the system, the app shows a notification instead of the question.
