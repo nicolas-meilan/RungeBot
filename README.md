@@ -303,7 +303,41 @@ The app installed from the Store differs from the installer's in a few ways:
 
 The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files; its SmartScreen answer mentions winget either way.
 
-To try a package before sending it, close any other RungeBot (they share port 6789), turn on Windows' developer mode, extract the `.appx` (a ZIP file) into a folder named as Windows names the package's folder, `Rungekutta.RungeBot_<version>.0_x64__navqaxpbnpw3a` (the app finds its data folder from that name; `navqaxpbnpw3a` is the publisher's ID, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a`), and register it from there: `Add-AppxPackage -Register <folder>\AppxManifest.xml`. Windows installs it unsigned in developer mode only, and runs it from that folder: keep it while the package is installed. Remove it with `Get-AppxPackage *RungeBot* | Remove-AppxPackage`.
+#### Building and trying a Store package locally
+
+A package to submit must be built with the release's build variables (the release workflow sets them; locally, `yarn dist:desktop:store` would take `PUBLIC_CLIENT_ID` from your `.env` and leave `TELEMETRY_KEY` out). Both are public repository variables, read here with the GitHub CLI:
+
+```bash
+export PUBLIC_CLIENT_ID="$(gh variable get PUBLIC_CLIENT_ID)" TELEMETRY_KEY="$(gh variable get TELEMETRY_KEY)"
+yarn dist:desktop:store          # apps/desktop/release/RungeBot-Store-<version>.appx
+yarn smoke:desktop <version>     # the app in release/win-unpacked (the same one the package holds) starts and answers
+```
+
+To try it before submitting it:
+
+1. Quit any other RungeBot (tray → **Quit**): both use port 6789. If the installer's copy starts with the system, turn that off while testing.
+2. Turn on **Settings → System → For developers → Developer Mode**: Windows installs an unsigned package only then.
+3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
+
+   ```powershell
+   $version = '0.1.5'   # the package's version
+   Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
+   $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
+   Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+   Copy-Item "apps\desktop\release\RungeBot-Store-$version.appx" "$env:TEMP\RungeBot-Store.zip" -Force
+   Expand-Archive "$env:TEMP\RungeBot-Store.zip" -DestinationPath $dir -Force
+   Add-AppxPackage -Register "$dir\AppxManifest.xml"
+   ```
+
+4. Open it from Start (search **RungeBot**) or with `explorer.exe "shell:AppsFolder\Rungekutta.RungeBot_navqaxpbnpw3a!RungeBot"`. It starts with empty data: log in again, or import an export.
+5. Check that:
+   - Windows' firewall does not ask (the server listens on `127.0.0.1`), and logging in the broadcaster and the bot asks for no camera.
+   - The panel, the Twitch logins, and an overlay in OBS (`http://localhost:6789/overlay/...`) work.
+   - **Help → Open data folder** opens `%LOCALAPPDATA%\Packages\Rungekutta.RungeBot_navqaxpbnpw3a\LocalCache\Roaming\RungeBot`, with files; **Back up now** writes there.
+   - The tray's **Start with Windows…** and the panel's button (Settings → Desktop app) open Windows' startup apps, with RungeBot listed.
+   - No "new version" notice appears, even with a newer release on GitHub.
+   - Notifications (Copy overlay URL from the tray) show as RungeBot, and the taskbar and Start icons are transparent, not on an accent-colored plate (Windows caches icons: unpin it, or restart Explorer, if it still shows the old one).
+6. Remove it, with its data: `Get-AppxPackage *RungeBot* | Remove-AppxPackage`, then delete `%USERPROFILE%\RungeBotStoreTest`.
 
 ### winget
 
