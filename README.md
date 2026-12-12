@@ -298,17 +298,17 @@ To try a package before sending it, turn on Windows' developer mode, extract the
 
 ### winget
 
-The Windows installer is also in winget, the Windows Package Manager, as `rungekutta.RungeBot`: `winget install RungeBot` downloads and installs it silently (per user), without the browser's download warning. After each stable release, the `winget` job of [release.yml](.github/workflows/release.yml) runs [Komac](https://github.com/russellbanks/Komac) (pinned, its binary checked) to open a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the new installer, reusing the previous version's manifest; winget's moderators and checks merge it. It needs a fork of microsoft/winget-pkgs in the repository owner's account and the repository secret `WINGET_TOKEN`, a **classic** token with the `public_repo` scope (fine-grained tokens do not work); without the secret, the job only warns.
+The Windows installer is also in winget, the Windows Package Manager, as `Rungekutta.RungeBot`: `winget install RungeBot` downloads and installs it silently (per user), without the browser's download warning. After each stable release, the `winget` job of [release.yml](.github/workflows/release.yml) runs [Komac](https://github.com/russellbanks/Komac) (pinned, its binary checked) to open a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the new installer, reusing the previous version's manifest; winget's moderators and checks merge it. It needs a fork of microsoft/winget-pkgs in the repository owner's account and the repository secret `WINGET_TOKEN`, a **classic** token with the `public_repo` scope (fine-grained tokens do not work); without the secret, the job only warns.
 
 The first version goes in by hand, once:
 
 ```powershell
 winget install RussellBanks.Komac
 $env:GITHUB_TOKEN = '<the classic token>'
-komac new rungekutta.RungeBot --version <version> --urls https://github.com/nicolas-meilan/RungeBot/releases/download/v<version>/RungeBot-Setup-<version>.exe --submit
+komac new Rungekutta.RungeBot --version <version> --urls https://github.com/nicolas-meilan/RungeBot/releases/download/v<version>/RungeBot-Setup-<version>.exe --submit
 ```
 
-Komac detects the NSIS installer and asks for the rest: publisher `rungekutta`, package name `RungeBot`, publisher and package URL `https://rungebot.app/`, privacy URL `https://rungebot.app/privacy/`, license `PolyForm Noncommercial 1.0.0` with URL `https://polyformproject.org/licenses/noncommercial/1.0.0`, short description `Twitch chat bot with a panel and OBS overlays`, moniker `rungebot`, tags `twitch`, `chatbot`, `obs`, `overlay`, `streaming`. The installer's silent mode (`/S`) skips its pages, the terms page included: the panel asks for the terms anyway.
+Komac detects the NSIS installer and asks for the rest: publisher `Rungekutta` (as in the Microsoft Store), package name `RungeBot`, publisher and package URL `https://rungebot.app/`, privacy URL `https://rungebot.app/privacy/`, license `PolyForm Noncommercial 1.0.0` with URL `https://polyformproject.org/licenses/noncommercial/1.0.0`, short description `Twitch chat bot with a panel and OBS overlays`, moniker `rungebot`, tags `twitch`, `chatbot`, `obs`, `overlay`, `streaming`. The installer's silent mode (`/S`) skips its pages, the terms page included: the panel asks for the terms anyway.
 
 ### Moving from `yarn start`
 
