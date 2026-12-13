@@ -140,6 +140,10 @@
     color: var(--color-fg-muted);
   }
 
+  .download [data-download-hint="windows"] {
+    white-space: nowrap;
+  }
+
   .download-meta a {
     color: var(--color-fg-soft);
     text-decoration: underline;

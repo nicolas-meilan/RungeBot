@@ -45,7 +45,7 @@ export const es: Messages = {
       all: 'Todas las descargas',
       unsupported: 'Todavía no hay versión para {system}: llega muy pronto.',
       mobile: 'RungeBot corre en una computadora: abre esta página en tu PC para descargarlo.',
-      smartScreen: 'Windows puede avisarte porque la app todavía no está firmada.',
+      smartScreen: '¿Windows dice que protegió tu PC?',
       smartScreenLink: 'Qué hacer',
       store: 'Desde la Microsoft Store: se instala sin avisos de Windows y se actualiza sola.',
       storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
