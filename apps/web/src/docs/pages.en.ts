@@ -41,17 +41,17 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'prefix', text: 'The prefix' },
       { type: 'paragraph', text: 'A message runs a command when it starts with the channel\'s prefix: `!` unless you change it in Settings. This guide writes everything with `!`. Inside the bot (templates, events, timers) commands are always named with `!`, so changing the prefix breaks nothing.' },
       { type: 'heading', id: 'roles', text: 'Permissions' },
-      { type: 'paragraph', text: 'Every command asks for a role. Whoever has that role or a higher one can use it:' },
+      { type: 'paragraph', text: 'Every command checks who can use it, each role on its own: whoever has one of the checked roles can. A moderator who is not a subscriber cannot use a command checked only for subscribers; one who is also a subscriber can. You can always use everything.' },
       {
         type: 'table',
         head: ['Role', 'Who'],
         rows: [
-          ['`BASIC`', 'Everyone (the default).'],
-          ['`SUBSCRIPTOR`', 'Subscribers and above.'],
-          ['`VIP`', 'VIPs and above.'],
-          ['`MOD`', 'Moderators and above.'],
-          ['`BOT`', 'The bot account and the broadcaster.'],
-          ['`BROADCASTER`', 'Only you.'],
+          ['`BASIC`', 'Everyone (the default; with it, the others are not needed).'],
+          ['`SUBSCRIPTOR`', 'Subscribers.'],
+          ['`VIP`', 'VIPs.'],
+          ['`MOD`', 'Moderators.'],
+          ['`BOT`', 'The bot account (besides the roles it has in the channel).'],
+          ['`BROADCASTER`', 'Only you: no other role checked.'],
         ],
       },
       { type: 'heading', id: 'separators', text: 'Separators' },
@@ -199,7 +199,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'paragraph', text: 'If someone without the role uses the command, the bot answers that they cannot.' },
       {
         type: 'example',
-        steps: [{ kind: 'command', aliases: ['rules'], role: 'MOD', response: '📜 Be kind, no spoilers, and have fun' }],
+        steps: [{ kind: 'command', aliases: ['rules'], roles: ['MOD'], response: '📜 Be kind, no spoilers, and have fun' }],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!rules', replies: ['📜 Be kind, no spoilers, and have fun'] },
           { kind: 'chat', user: 'viewer', message: '!rules', replies: ['You are not allowed to do that'] },

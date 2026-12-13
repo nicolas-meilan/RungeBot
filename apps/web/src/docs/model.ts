@@ -40,7 +40,8 @@ export interface CommandStep {
   /** Without the prefix: ['hola', 'buenas']. */
   aliases: string[];
   response: string;
-  role?: CommandRole;
+  /** Who can run it, each role on its own; default everyone. The broadcaster always can. */
+  roles?: CommandRole[];
   subcommand?: boolean;
   /** Splits the arguments by this text instead of /. */
   separator?: string;

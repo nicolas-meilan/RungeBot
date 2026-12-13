@@ -5,7 +5,6 @@ import {
   Command, CommandDefaults, CreateCommand, createCommandSchema, SetCommandDefaults, setCommandDefaultsSchema, UpdateCommand, updateCommandSchema,
 } from '@runge-bot/contracts/channels';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
-import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import type { ChatCommand } from '@runge-bot/core/domain/commands';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { COMMAND_DELIMITER, type ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
@@ -15,12 +14,12 @@ import { CurrentChannel, PanelGuard } from '../panelGuard';
 import { runUseCase, ZodBody } from './validation';
 
 /** A command as the panel reads it: the definition always carries its separator, / when none is stored. */
-const toCommand = ({ id, aliases, definition, description, requiredRole, isSubcommand }: ChatCommand): Command => ({
+const toCommand = ({ id, aliases, definition, description, allowedRoles, isSubcommand }: ChatCommand): Command => ({
   id,
   aliases,
   definition: { ...definition, argumentSeparator: definition.argumentSeparator ?? COMMAND_DELIMITER } as Command['definition'],
   description,
-  requiredRole,
+  allowedRoles,
   isSubcommand,
 });
 
@@ -52,7 +51,7 @@ export class CommandsController {
       body.aliases,
       body.definition as ChatCommandDefinition,
       body.description,
-      body.requiredRole as UserRole | undefined,
+      body.allowedRoles,
       body.isSubcommand,
     )));
   }
@@ -68,7 +67,7 @@ export class CommandsController {
       aliases: body.aliases,
       definition: body.definition as ChatCommandDefinition,
       description: body.description,
-      requiredRole: body.requiredRole as UserRole | undefined,
+      allowedRoles: body.allowedRoles,
       isSubcommand: body.isSubcommand,
     })));
   }

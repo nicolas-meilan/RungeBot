@@ -28,21 +28,22 @@ export const commandSchema = z.object({
   aliases: z.array(z.string()),
   definition: commandDefinitionSchema,
   description: z.string(),
-  /** BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER. */
-  requiredRole: z.string(),
+  /** Who can run it, each role on its own: [BASIC] is everyone, [] only the broadcaster (who always can). */
+  allowedRoles: z.array(z.string()),
   isSubcommand: z.boolean(),
 });
 export type Command = z.infer<typeof commandSchema>;
 
-/** The roles a command can require, from anyone to only the broadcaster. */
-export const COMMAND_ROLES = ['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT', 'BROADCASTER'] as const;
+/** The roles a command can let in, each on its own; the broadcaster always can, so it is not one of them. */
+export const COMMAND_ROLES = ['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT'] as const;
 
 /** POST /commands, and PUT /commands/:alias (replaces the whole command; its defaults stay). */
 export const createCommandSchema = z.object({
   aliases: z.array(name).min(1).max(20),
   definition: commandDefinitionSchema,
   description: z.string().max(500).optional(),
-  requiredRole: z.string().max(20).optional(),
+  /** Default [BASIC] (everyone). */
+  allowedRoles: z.array(z.string().max(20)).max(6).optional(),
   isSubcommand: z.boolean().optional(),
 });
 export type CreateCommand = z.infer<typeof createCommandSchema>;

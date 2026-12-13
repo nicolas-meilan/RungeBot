@@ -9,7 +9,7 @@ import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Hint, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -100,6 +100,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   const [form, setForm] = useState(initial);
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
+  const everyone = form.allowedRoles.includes('BASIC');
   const { attach: attachResponse, target: responseTarget } = useTemplateField<HTMLTextAreaElement>(form.response, (value) => set('response', value));
   const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(form.url, (value) => set('url', value));
   const { attach: attachBody, target: bodyTarget } = useTemplateField<HTMLTextAreaElement>(form.body, (value) => set('body', value));
@@ -130,19 +131,30 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         {!firstTime && guide}
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
-        <FormRow>
-          <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
-            <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
-          </Field>
-          <Field label={t('commandEditor.role')} htmlFor={`${id}-role`}>
-            <Select
-              id={`${id}-role`}
-              value={form.requiredRole}
-              onValueChange={(role) => set('requiredRole', role)}
-              options={COMMAND_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))}
-            />
-          </Field>
-        </FormRow>
+        <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
+          <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+        </Field>
+        <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
+          <div className="flex flex-wrap gap-x-5">
+            <Checkbox checked disabled>{roleLabel('BROADCASTER')}</Checkbox>
+            {COMMAND_ROLES.map((role) => (
+              <Checkbox
+                key={role}
+                checked={form.allowedRoles.includes(role)}
+                disabled={role !== 'BASIC' && everyone}
+                onChange={(event) => set('allowedRoles', event.target.checked
+                  ? [...form.allowedRoles, role]
+                  : form.allowedRoles.filter((allowed) => allowed !== role))}
+              >
+                {roleLabel(role)}
+              </Checkbox>
+            ))}
+          </div>
+          <Hint id={`${id}-roles-hint`}>
+            {everyone ? t('commandEditor.rolesEveryoneHint') : form.allowedRoles.length === 0 ? t('commandEditor.rolesNoneHint') : t('commandEditor.rolesHint')}
+          </Hint>
+        </fieldset>
         <Field
           label={t('commandEditor.response')}
           labelAction={<TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} />}

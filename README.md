@@ -384,18 +384,18 @@ For macOS, a **Developer ID Application** certificate plus notarization is a sep
 
 ### Permissions and roles
 
-Every command has a **required role**. A viewer can run it if their role is that one or higher:
+Every command lists the **roles that can run it**, each on its own: a viewer can run it when they have one of those roles. A viewer can have several (a moderator who is also a subscriber), and the bot account has `BOT` plus the roles it has in the channel. The broadcaster can always run everything. For example, a command for `SUBSCRIPTOR` alone is not for a moderator or a VIP who is not subscribed; one for `SUBSCRIPTOR` and `MOD` is for both.
 
 | Role | Who | Accepted names |
 | --- | --- | --- |
-| `BASIC` | Everyone (default) | `basic`, `all`, `todos`, `public`, `publico` |
-| `SUBSCRIPTOR` | Subscribers and above | `subscriptor`, `subscriber`, `sub`, `suscriptor` |
-| `VIP` | VIPs and above | `vip` |
-| `MOD` | Moderators and above | `mod`, `moderator`, `moderador` |
-| `BOT` | The bot account and the broadcaster | `bot` |
-| `BROADCASTER` | Only the broadcaster | `broadcaster`, `streamer` |
+| `BASIC` | Everyone (default; with it, the others are not needed) | `basic`, `all`, `todos`, `public`, `publico` |
+| `SUBSCRIPTOR` | Subscribers | `subscriptor`, `subscriber`, `sub`, `suscriptor` |
+| `VIP` | VIPs | `vip` |
+| `MOD` | Moderators | `mod`, `moderator`, `moderador` |
+| `BOT` | The bot account | `bot` |
+| `BROADCASTER` | Only the broadcaster: a command with no other role | `broadcaster`, `streamer` |
 
-The roles, their names, and which role can access what are defined in [`data/command-permissions.json`](data/command-permissions.json).
+The roles and their names are defined in [`data/command-permissions.json`](data/command-permissions.json). Built-in commands keep one required role each, which also lets in the roles above it (`BASIC` < `SUBSCRIPTOR` < `VIP` < `MOD` < `BOT` < `BROADCASTER`): info commands are for everyone and admin commands for the broadcaster (or moderators, see [channel settings](#channel-settings)). Until migration `022_command_allowed_roles` stored commands worked that way too; it gave each command the roles that let in the same people as before.
 
 ### Kinds of commands
 
@@ -530,7 +530,7 @@ Options go after the response and before the optional final description:
 
 | Option | Example | Description |
 | --- | --- | --- |
-| Permission | `/ MOD`, `/ permission=VIP` | Required role (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
+| Permission | `/ MOD`, `/ permission=VIP`, `/ role=sub,vip` | The roles that can run it, separated by commas (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
 | Subcommand | `/ subcommand`, `/ subcommand=true` | Marks the command as internal. See [Subcommands](#subcommands). |
 | Separator | `/ separator=" "` | Splits the positional input into several arguments. |
 | Optional arguments | `/ optional=title,tags` | Arguments that may be left out. They are typed after the required ones, in this order. |
@@ -664,7 +664,7 @@ Repeated `@` are collapsed into one, so `@{user}` works whether or not the viewe
 
 Permissions:
 
-- A command can only call commands whose permission is the same or lower. A `VIP` command cannot call a `MOD` command, but a `MOD` command can call a `VIP` one.
+- A command can only call commands that let in everyone it lets in. A `SUBSCRIPTOR` command can call a `SUBSCRIPTOR, MOD` command or a `BASIC` one, but not a `MOD` one.
 - **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. This is how a `BASIC` command can add the viewer to a list with `{command=(!addlistitem ...)}`. Built-in list commands return `true` or `false` so they can be used inside `if`.
 
 ### Limits
@@ -952,7 +952,7 @@ File format (every section and field marked optional can be left out):
     {
       "aliases": ["!hello", "!hi"],
       "description": "Greets the user",
-      "requiredRole": "basic",
+      "allowedRoles": ["SUBSCRIPTOR", "MOD"],
       "isSubcommand": false,
       "definition": {
         "response": "Hello, @{USER.username}!",
@@ -991,7 +991,7 @@ File format (every section and field marked optional can be left out):
 | `settings` | Optional. The [channel settings](#channel-settings) the channel changed; the ones left out use their default. |
 | `definition.response` | The only required part of a definition. |
 | `definition.request` | Makes it an endpoint command; it runs before `response` is rendered. |
-| `requiredRole` | Optional, default `basic`. |
+| `allowedRoles` | Optional, default everyone (`["BASIC"]`); `[]` is only the broadcaster. Exports from before `allowedRoles` have `requiredRole`, one role that also let in the ones above it, and are imported with the same access. |
 | `isSubcommand` | Optional, default `false`. |
 | `defaults` | Optional. `lookupValues` lets several keys share the same values. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
@@ -1036,7 +1036,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands, subcommands included. Each `definition` carries its `argumentSeparator`: `/` when none is stored. |
-| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. An `argumentSeparator` of `/` is the default and is not stored. |
+| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, allowedRoles?, isSubcommand? }`. An `argumentSeparator` of `/` is the default and is not stored. |
 | `PUT /commands/<alias>` | broadcaster, mods | Replaces the whole command, with the body of `POST` (aliases included); its default values stay. |
 | `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
 | `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |
@@ -1108,10 +1108,9 @@ erDiagram
     user ||--o{ chat_command_alias : owns
     chat_command_value ||--o{ chat_command_alias : exposed_as
     chat_command_value ||--o{ chat_command_default_value : has_defaults
-    chat_permission_role ||--o{ chat_command_value : required_by
+    chat_command_value ||--o{ chat_command_role : allowed_roles
+    chat_permission_role ||--o{ chat_command_role : allows
     chat_permission_role ||--o{ chat_permission_role_alias : named_by
-    chat_permission_role ||--o{ chat_permission_access : required_role
-    chat_permission_role ||--o{ chat_permission_access : viewer_role
     chat_permission_role ||--o{ chat_builtin_command_permission : required_by
     user ||--o| chat_channel_settings : configures
     user ||--o| channel_state : runs
@@ -1168,11 +1167,14 @@ erDiagram
         string target_field PK
         string values_json "JSON"
     }
+    chat_command_role {
+        int chat_command_value_id PK, FK
+        int role_id PK, FK
+    }
     chat_command_value {
         int id PK
         string value "definition JSON"
         string description
-        int required_role_id FK
         boolean is_subcommand "default false"
     }
     chat_event {
@@ -1197,10 +1199,6 @@ erDiagram
         int position "UK with list_id"
         string data_json "JSON"
         int created_at
-    }
-    chat_permission_access {
-        int required_role_id PK, FK
-        int viewer_role_id PK, FK
     }
     chat_permission_role {
         int id PK
@@ -1300,7 +1298,7 @@ erDiagram
 
 - `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
-- Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
+- Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_command_role` lists the roles that can run each command (none: only the broadcaster).
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.

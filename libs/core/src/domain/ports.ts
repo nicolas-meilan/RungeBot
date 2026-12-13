@@ -73,9 +73,6 @@ export interface CommandPermissionRepository {
   isCommandPermissionRole: (value: string) => value is UserRole;
   getBuiltinCommandRole: (alias: string) => UserRole | undefined;
   getCommandPermissionDescription: (role: UserRole) => string;
-  getAllowedViewerRoles: (requiredRole: UserRole) => ReadonlySet<UserRole>;
-  roleHasCommandAccess: (viewerRole: UserRole, requiredRole: UserRole) => boolean;
-  areCommandRolesCompatible: (parentRole: UserRole, referencedRole: UserRole) => boolean;
 }
 
 /** Per-channel options, kept in memory so permission checks and the AI stay synchronous. */

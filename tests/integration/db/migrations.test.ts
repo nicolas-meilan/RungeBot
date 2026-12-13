@@ -734,13 +734,14 @@ describe('020_user_public_id_triggers', () => {
 
 describe('021_usage_counters', () => {
   const upTo020 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '021'));
+  const upTo021 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '022'));
 
   it('adds the usage counters, which go with their account, and when the last heartbeat was sent', async () => {
     const db = await openLegacyDatabase();
     await migrateDatabase(db, { backupDir, migrations: upTo020 });
     const [{ telemetry_id: installationId }] = await rows<{ telemetry_id: string }>(db, 'SELECT telemetry_id FROM installation');
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['021_usage_counters'] });
+    await expect(migrateDatabase(db, { backupDir, migrations: upTo021 })).resolves.toMatchObject({ applied: ['021_usage_counters'] });
     expect(await rows(db, 'SELECT id, telemetry_id, last_heartbeat_at FROM installation')).toEqual([{ id: 1, telemetry_id: installationId, last_heartbeat_at: null }]);
     await sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 3)`.execute(db.kysely);
     await expect(sql`INSERT INTO telemetry_counter (user_id, name, count) VALUES (1, 'chat_commands', 1)`.execute(db.kysely)).rejects.toThrow(/UNIQUE|PRIMARY/);
@@ -750,7 +751,86 @@ describe('021_usage_counters', () => {
     expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
 
     const fresh = await open();
+    await migrateDatabase(fresh, { backupDir, migrations: upTo021 });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('022_command_allowed_roles', () => {
+  const upTo021 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '022'));
+  const ROLES = ['basic', 'subscriptor', 'vip', 'mod', 'bot', 'broadcaster'];
+
+  /** Up to 021, with the six roles, each letting in itself and the ones above it, and a command of each role. */
+  const openWithCommands = async (): Promise<Database> => {
+    const db = await openLegacyDatabase();
+    await migrateDatabase(db, { backupDir, migrations: upTo021 });
+    for (const [index, role] of ROLES.entries()) {
+      await sql`INSERT INTO chat_permission_role (id, role_key, description, sort_order) VALUES (${10 + index}, ${role}, ${`${role} o superior`}, ${index})`.execute(db.kysely);
+    }
+    for (const index of ROLES.keys()) {
+      for (const viewer of ROLES.slice(index)) {
+        await sql`INSERT INTO chat_permission_access (required_role_id, viewer_role_id) VALUES (${10 + index}, ${10 + ROLES.indexOf(viewer)})`.execute(db.kysely);
+      }
+    }
+    for (const [index, role] of ROLES.entries()) {
+      await sql`INSERT INTO chat_command_value (id, value, description, required_role_id, is_subcommand) VALUES (${50 + index * 3}, '{"response":"x"}', ${role}, ${10 + index}, ${index % 2})`.execute(db.kysely);
+      await sql`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, ${role}, ${50 + index * 3})`.execute(db.kysely);
+    }
+    await sql`INSERT INTO chat_command_default_value (chat_command_value_id, lookup_value, target_field, values_json) VALUES (53, 'a', '$result', '{"$result":"b"}')`.execute(db.kysely);
+    return db;
+  };
+
+  const rolesByCommand = async (db: Database) => {
+    const found = await rows<{ description: string; role_key: string }>(db, `SELECT command_values.description, roles.role_key FROM chat_command_role
+      JOIN chat_command_value AS command_values ON command_values.id = chat_command_role.chat_command_value_id
+      JOIN chat_permission_role AS roles ON roles.id = chat_command_role.role_id ORDER BY command_values.id, roles.sort_order`);
+    const result: Record<string, string[]> = Object.fromEntries(ROLES.map((role) => [role, []]));
+    for (const { description, role_key } of found) result[description].push(role_key);
+    return result;
+  };
+
+  it('gives each command the roles that let in who could run it, keeping the commands and their IDs, and leaves the schema of a new database', async () => {
+    const db = await openWithCommands();
+    const commands = await rows(db, 'SELECT id, value, description, is_subcommand FROM chat_command_value ORDER BY id');
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['022_command_allowed_roles'] });
+    expect(await rolesByCommand(db)).toEqual({
+      basic: ['basic'],
+      subscriptor: ['subscriptor', 'vip', 'mod', 'bot'],
+      vip: ['vip', 'mod', 'bot'],
+      mod: ['mod', 'bot'],
+      bot: ['bot'],
+      broadcaster: [],
+    });
+    expect(await rows(db, 'SELECT id, value, description, is_subcommand FROM chat_command_value ORDER BY id')).toEqual(commands);
+    expect(await rows(db, 'SELECT role_key, description FROM chat_permission_role ORDER BY sort_order')).toEqual([
+      { role_key: 'basic', description: 'todos' },
+      { role_key: 'subscriptor', description: 'suscriptores' },
+      { role_key: 'vip', description: 'vips' },
+      { role_key: 'mod', description: 'moderadores' },
+      { role_key: 'bot', description: 'bot' },
+      { role_key: 'broadcaster', description: 'broadcaster' },
+    ]);
+    expect(await rows(db, "SELECT name FROM sqlite_master WHERE name = 'chat_permission_access'")).toEqual([]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+
+    // Removing a command still removes its aliases, defaults, and roles.
+    await sql`DELETE FROM chat_command_value WHERE id = 53`.execute(db.kysely);
+    expect(await rows(db, 'SELECT * FROM chat_command_alias WHERE chat_command_value_id = 53')).toEqual([]);
+    expect(await rows(db, 'SELECT * FROM chat_command_default_value')).toEqual([]);
+    expect(await rows(db, 'SELECT * FROM chat_command_role WHERE chat_command_value_id = 53')).toEqual([]);
+
+    const fresh = await open();
     await migrateDatabase(fresh, { backupDir });
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+
+  it('follows the access table of the database, not the usual one', async () => {
+    const db = await openWithCommands();
+    await sql`DELETE FROM chat_permission_access WHERE required_role_id = 12 AND viewer_role_id = 13`.execute(db.kysely);
+    await sql`INSERT INTO chat_permission_access (required_role_id, viewer_role_id) VALUES (13, 10)`.execute(db.kysely);
+    await migrateDatabase(db, { backupDir });
+    expect(await rolesByCommand(db)).toMatchObject({ vip: ['vip', 'bot'], mod: ['basic'] });
   });
 });

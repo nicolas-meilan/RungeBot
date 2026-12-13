@@ -41,17 +41,17 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'prefix', text: 'El prefijo' },
       { type: 'paragraph', text: 'Un mensaje corre un comando cuando empieza con el prefijo del canal: `!` salvo que lo cambies en Configuración. Esta guía escribe todo con `!`. Dentro del bot (plantillas, eventos, timers) los comandos se nombran siempre con `!`, así cambiar el prefijo no rompe nada.' },
       { type: 'heading', id: 'roles', text: 'Permisos' },
-      { type: 'paragraph', text: 'Cada comando pide un rol. Lo puede usar quien tiene ese rol o uno más alto:' },
+      { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Vos siempre podés usar todo.' },
       {
         type: 'table',
         head: ['Rol', 'Quién'],
         rows: [
-          ['`BASIC`', 'Todos (el valor por defecto).'],
-          ['`SUBSCRIPTOR`', 'Suscriptores y los de arriba.'],
-          ['`VIP`', 'VIPs y los de arriba.'],
-          ['`MOD`', 'Moderadores y los de arriba.'],
-          ['`BOT`', 'La cuenta del bot y el broadcaster.'],
-          ['`BROADCASTER`', 'Solo vos.'],
+          ['`BASIC`', 'Todos (el valor por defecto; con este, los demás no hacen falta).'],
+          ['`SUBSCRIPTOR`', 'Suscriptores.'],
+          ['`VIP`', 'VIPs.'],
+          ['`MOD`', 'Moderadores.'],
+          ['`BOT`', 'La cuenta del bot (además de los roles que tenga en el canal).'],
+          ['`BROADCASTER`', 'Solo vos: sin ningún otro rol marcado.'],
         ],
       },
       { type: 'heading', id: 'separators', text: 'Separadores' },
@@ -199,7 +199,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'paragraph', text: 'Si alguien sin el rol usa el comando, el bot responde que no puede (en inglés, como todos sus mensajes fijos).' },
       {
         type: 'example',
-        steps: [{ kind: 'command', aliases: ['reglas'], role: 'MOD', response: '📜 Respeto ante todo, nada de spoilers y a divertirse' }],
+        steps: [{ kind: 'command', aliases: ['reglas'], roles: ['MOD'], response: '📜 Respeto ante todo, nada de spoilers y a divertirse' }],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!reglas', replies: ['📜 Respeto ante todo, nada de spoilers y a divertirse'] },
           { kind: 'chat', user: 'viewer', message: '!reglas', replies: ['You are not allowed to do that'] },

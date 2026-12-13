@@ -12,8 +12,9 @@ describe('panel contracts', () => {
     );
   });
 
-  it('lists every role a command can require', () => {
-    expect([...COMMAND_ROLES].sort()).toEqual(Object.values(UserRole).sort());
+  it('lists every role a command can let in', () => {
+    // The broadcaster always can, so a command never lists it.
+    expect([...COMMAND_ROLES].sort()).toEqual(Object.values(UserRole).filter((role) => role !== UserRole.BROADCASTER).sort());
   });
 
   it('describes every channel setting with its type', () => {

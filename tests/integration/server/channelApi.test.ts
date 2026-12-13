@@ -135,7 +135,7 @@ describe('channel API', () => {
   it('creates, reads, changes, and removes commands with the rules of the chat', async () => {
     const created = await as('streamer', channel('/commands'), { method: 'POST', body: COMMAND });
     expect(created).toMatchObject({
-      status: 201, body: { aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', requiredRole: 'BASIC', isSubcommand: false },
+      status: 201, body: { aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false },
     });
     await expect(as('streamer', channel('/commands'))).resolves.toMatchObject({ body: [{ aliases: ['hola', 'hi'] }] });
     await expect(as('streamer', channel('/commands/!HI'))).resolves.toMatchObject({ status: 200, body: { id: created.body.id } });
@@ -166,10 +166,10 @@ describe('channel API', () => {
     const replace = (body: unknown) => as('streamer', channel('/commands/rango'), { method: 'PUT', body });
 
     await expect(replace({
-      aliases: ['nivel', '!rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', requiredRole: 'VIP', isSubcommand: true,
+      aliases: ['nivel', '!rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', allowedRoles: ['mod', 'VIP'], isSubcommand: true,
     })).resolves.toMatchObject({
       status: 200,
-      body: { aliases: ['nivel', 'rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', requiredRole: 'VIP', isSubcommand: true },
+      body: { aliases: ['nivel', 'rango'], definition: { response: 'Nivel: {result}' }, description: 'Nivel', allowedRoles: ['VIP', 'MOD'], isSubcommand: true },
     });
     await expect(as('streamer', channel('/commands'))).resolves.toMatchObject({
       body: expect.arrayContaining([expect.objectContaining({ aliases: ['nivel', 'rango'], isSubcommand: true })]),
@@ -182,7 +182,7 @@ describe('channel API', () => {
       .resolves.toMatchObject({ status: 400, body: { message: 'otro already belongs to a command.' } });
     await expect(replace({ aliases: ['help'], definition: { response: 'x' } }))
       .resolves.toMatchObject({ status: 400, body: { message: 'help is reserved for a built-in command.' } });
-    await expect(replace({ aliases: ['nivel'], definition: { response: 'x' }, requiredRole: 'KING' }))
+    await expect(replace({ aliases: ['nivel'], definition: { response: 'x' }, allowedRoles: ['VIP', 'KING'] }))
       .resolves.toMatchObject({ status: 400, body: { message: 'The permission is not valid.' } });
     await expect(as('streamer', channel('/commands/nadie'), { method: 'PUT', body: { aliases: ['a'], definition: { response: 'x' } } }))
       .resolves.toMatchObject({ status: 400, body: { message: 'Command nadie not found.' } });

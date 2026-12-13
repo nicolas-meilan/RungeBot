@@ -290,6 +290,7 @@ export const es: Translation = {
     MOD: 'Moderadores',
     BOT: 'El bot',
     BROADCASTER: 'Streamer',
+    onlyBroadcaster: 'Solo el streamer',
   },
   commands: {
     title: 'Comandos',
@@ -350,6 +351,9 @@ export const es: Translation = {
     aliases: 'Alias',
     aliasesHint: 'Uno o más, separados por espacios: !hola !buenas',
     role: 'Quién lo puede usar',
+    rolesHint: 'Cada rol por separado: un moderador que no es suscriptor no usa un comando solo para suscriptores. El streamer siempre puede.',
+    rolesEveryoneHint: 'Cualquiera en el chat.',
+    rolesNoneHint: 'Solo el streamer.',
     response: 'Respuesta',
     responseHint: 'Una plantilla: texto con variables como {USER.displayName}, argumentos como {nombre} y funciones. Con un request, {ENDPOINT_RESPONSE...} tiene su respuesta.',
     descriptionHint: 'Lo que muestra !help para este comando.',

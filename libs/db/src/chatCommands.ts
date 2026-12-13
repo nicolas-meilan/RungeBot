@@ -1,5 +1,5 @@
 import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
-import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { UserRole, normalizeAllowedRoles } from '@runge-bot/core/actions/userRoles';
 import { getBuiltinCommandRoleGroups, type DbCommandPermissionRepository } from './commandPermissions';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
@@ -14,7 +14,9 @@ import {
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup } from '@runge-bot/core/useCases/commands';
 import type { ChannelSettingsRepository, ChatCommandRepository } from '@runge-bot/core/domain/ports';
 import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
+import type { Kysely } from 'kysely';
 import type { Database } from './database';
+import type { Tables } from './tables';
 
 type AliasRow = {
   alias: string;
@@ -22,7 +24,6 @@ type AliasRow = {
   user_id: number;
   value: string;
   description: string;
-  required_role: string;
   is_subcommand: number;
 };
 
@@ -75,23 +76,28 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
   const refreshChatCommandCache = async (): Promise<void> => {
     const rows: AliasRow[] = await kysely.selectFrom('chat_command_alias as aliases')
       .innerJoin('chat_command_value as values_table', 'values_table.id', 'aliases.chat_command_value_id')
-      .innerJoin('chat_permission_role as permission_role', 'permission_role.id', 'values_table.required_role_id')
       .select([
         'aliases.user_id', 'aliases.alias',
         'aliases.chat_command_value_id as command_value_id',
         'values_table.value', 'values_table.description',
-        'permission_role.role_key as required_role', 'values_table.is_subcommand',
+        'values_table.is_subcommand',
       ])
       .orderBy('aliases.alias')
       .execute();
+    const roleRows = await kysely.selectFrom('chat_command_role as command_roles')
+      .innerJoin('chat_permission_role as roles', 'roles.id', 'command_roles.role_id')
+      .select(['command_roles.chat_command_value_id as command_value_id', 'roles.role_key'])
+      .execute();
+    const rolesByCommand = new Map<number, UserRole[]>();
+    for (const { command_value_id, role_key } of roleRows) {
+      const role = permissions.parseCommandPermissionRole(role_key);
+      if (!role) throw new Error(`Chat command ${command_value_id} has an unknown permission "${role_key}".`);
+      rolesByCommand.set(command_value_id, [...(rolesByCommand.get(command_value_id) || []), role]);
+    }
     const commandsById = new Map<string, ChatCommand>();
 
     for (const row of rows) {
-      const requiredRole = permissions.parseCommandPermissionRole(row.required_role);
-      if (
-        !requiredRole
-        || (row.is_subcommand !== 0 && row.is_subcommand !== 1)
-      ) {
+      if (row.is_subcommand !== 0 && row.is_subcommand !== 1) {
         throw new Error(`Chat command ${row.command_value_id} has invalid permission metadata.`);
       }
       if (isBuiltinChatCommandAlias(row.alias)) continue;
@@ -102,7 +108,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
         aliases: [],
         definition: parseChatCommandDefinition(row.value),
         description: row.description,
-        requiredRole,
+        allowedRoles: normalizeAllowedRoles(rolesByCommand.get(row.command_value_id) || []),
         isSubcommand: row.is_subcommand === 1,
       };
       command.aliases.push(row.alias);
@@ -225,6 +231,16 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     return Number(numDeletedRows);
   };
 
+  /** Writes the roles of a command over the ones it had. */
+  const writeCommandRoles = async (query: Kysely<Tables>, commandId: number, allowedRoles: readonly UserRole[]): Promise<void> => {
+    await query.deleteFrom('chat_command_role').where('chat_command_value_id', '=', commandId).execute();
+    if (allowedRoles.length === 0) return;
+    await query.insertInto('chat_command_role')
+      .values(allowedRoles.map((role) => ({ chat_command_value_id: commandId, role_id: permissions.getCommandPermissionRoleId(role) })))
+      .execute();
+  };
+
+  /** Aliases of the commands that a viewer with only this role (besides everyone's) can run; all of them without one. */
   const getChatCommandAliases = (channelId: number, viewerRole?: UserRole): string[] => (
     [...new Set(
       [...new Map(
@@ -232,7 +248,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
           .filter((command) => (
             command.channelId === channelId
             && !command.isSubcommand
-            && (!viewerRole || permissions.getAllowedViewerRoles(command.requiredRole).has(viewerRole))
+            && (!viewerRole || command.allowedRoles.includes(UserRole.BASIC) || command.allowedRoles.includes(viewerRole))
           ))
           .map((command) => [command.id, command]),
       ).values()]
@@ -264,8 +280,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
 
   const addChatCommand = (channelId: number, newCommand: NewChatCommand): Promise<ChatCommand> => withMutationLock(async () => {
     await requireInitialization();
-    const { aliases, definition, description, requiredRole, isSubcommand } = newCommand;
-    const requiredRoleId = permissions.getCommandPermissionRoleId(requiredRole);
+    const { aliases, definition, description, allowedRoles, isSubcommand } = newCommand;
     const existingAlias = aliases.find((alias) => commandByUserAndAlias.has(cacheKey(channelId, alias)));
     if (existingAlias) throw new ChatCommandError(`${existingAlias} already belongs to a command.`);
 
@@ -274,15 +289,15 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
         .values({
           value: JSON.stringify(definition),
           description,
-          required_role_id: requiredRoleId,
           is_subcommand: Number(isSubcommand),
         })
         .executeTakeFirstOrThrow();
       const id = Number(inserted.insertId);
+      await writeCommandRoles(trx, id, allowedRoles);
       await trx.insertInto('chat_command_alias')
         .values(aliases.map((alias) => ({ user_id: channelId, alias, chat_command_value_id: id })))
         .execute();
-      return { id, channelId, aliases: [...aliases], definition, description, requiredRole, isSubcommand };
+      return { id, channelId, aliases: [...aliases], definition, description, allowedRoles: [...allowedRoles], isSubcommand };
     });
 
     aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
@@ -293,19 +308,18 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     await requireInitialization();
     const command = [...commandByUserAndAlias.values()].find(({ id }) => id === commandId);
     if (!command || command.channelId !== channelId) throw new ChatCommandError(`Command ${commandId} not found.`);
-    const { aliases, definition, description, requiredRole, isSubcommand } = changes;
+    const { aliases, definition, description, allowedRoles, isSubcommand } = changes;
     const takenAlias = aliases.find((alias) => {
       const owner = commandByUserAndAlias.get(cacheKey(channelId, alias));
       return owner !== undefined && owner.id !== commandId;
     });
     if (takenAlias) throw new ChatCommandError(`${takenAlias} already belongs to a command.`);
-    const requiredRoleId = permissions.getCommandPermissionRoleId(requiredRole);
-
     await db.transaction(async (trx) => {
       await trx.updateTable('chat_command_value')
-        .set({ value: JSON.stringify(definition), description, required_role_id: requiredRoleId, is_subcommand: Number(isSubcommand) })
+        .set({ value: JSON.stringify(definition), description, is_subcommand: Number(isSubcommand) })
         .where('id', '=', commandId)
         .execute();
+      await writeCommandRoles(trx, commandId, allowedRoles);
       // Only the aliases that go or come change: the ones that stay keep their row, and with it their order in exports.
       const removed = command.aliases.filter((alias) => !aliases.includes(alias));
       const added = aliases.filter((alias) => !command.aliases.includes(alias));
@@ -323,7 +337,7 @@ export const createChatCommandRepository = (db: Database, { channelSettings, per
     });
 
     command.aliases.forEach((alias) => commandByUserAndAlias.delete(cacheKey(channelId, alias)));
-    Object.assign(command, { aliases: [...aliases], definition, description, requiredRole, isSubcommand });
+    Object.assign(command, { aliases: [...aliases], definition, description, allowedRoles: [...allowedRoles], isSubcommand });
     aliases.forEach((alias) => commandByUserAndAlias.set(cacheKey(channelId, alias), command));
     return command;
   });

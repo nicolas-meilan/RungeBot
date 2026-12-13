@@ -32,7 +32,7 @@ describe('!addcommand', () => {
     expect(stored('hi')).toMatchObject({
       aliases: ['hola', 'hi'],
       definition: { response: 'Hola {USER.displayName}!' },
-      requiredRole: UserRole.BASIC,
+      allowedRoles: [UserRole.BASIC],
       isSubcommand: false,
       description: '',
     });
@@ -41,24 +41,28 @@ describe('!addcommand', () => {
   it('reads the permission, the subcommand flag, and the description from the trailing sections', async () => {
     await admin('!addcommand !vipcmd / Solo VIPs / vip / subcommand / Comando para / VIPs');
     expect(stored('vipcmd')).toMatchObject({
-      requiredRole: UserRole.VIP,
+      allowedRoles: [UserRole.VIP],
       isSubcommand: true,
       description: 'Comando para / VIPs',
     });
     await admin('!addcommand !modcmd / x / permission=moderador / subcommand=false');
-    expect(stored('modcmd')).toMatchObject({ requiredRole: UserRole.MOD, isSubcommand: false });
+    expect(stored('modcmd')).toMatchObject({ allowedRoles: [UserRole.MOD], isSubcommand: false });
+    await admin('!addcommand !varios / x / role=mod, sub');
+    expect(stored('varios')?.allowedRoles).toEqual([UserRole.SUBSCRIPTOR, UserRole.MOD]);
+    await admin('!addcommand !solo / x / broadcaster');
+    expect(stored('solo')?.allowedRoles).toEqual([]);
   });
 
   it('accepts accented permission names', async () => {
     await admin('!addcommand !pub / x / PÚBLICO');
-    expect(stored('pub')?.requiredRole).toBe(UserRole.BASIC);
+    expect(stored('pub')?.allowedRoles).toEqual([UserRole.BASIC]);
   });
 
   it('lets the response contain / when the description is marked with description:', async () => {
     await expect(admin('!addcommand !ratio / 1 / 2 / MOD / description: Muestra / la razón')).resolves.toEqual(['Command added: !ratio']);
     expect(stored('ratio')).toMatchObject({
       definition: { response: '1 / 2' },
-      requiredRole: UserRole.MOD,
+      allowedRoles: [UserRole.MOD],
       description: 'Muestra / la razón',
     });
   });
@@ -76,7 +80,7 @@ describe('!addcommand', () => {
     await expect(admin('!addcommand !clima / url=(https://api.example.com/w?c={city} GET response="{ENDPOINT_RESPONSE.t}") / MOD / Clima'))
       .resolves.toEqual(['Command added: !clima']);
     expect(stored('clima')).toMatchObject({
-      requiredRole: UserRole.MOD,
+      allowedRoles: [UserRole.MOD],
       description: 'Clima',
       definition: {
         response: '{ENDPOINT_RESPONSE.t}',
@@ -91,7 +95,7 @@ describe('!addcommand', () => {
   });
 
   it.each([
-    ['!addcommand !x', 'Usage: !addcommand !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD] [/ subcommand] [/ description]'],
+    ['!addcommand !x', 'Usage: !addcommand !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD or role=sub,vip] [/ subcommand] [/ description]'],
     ['!addcommand !x, / y', 'The aliases and the response are required.'],
     ['!addcommand !x / (unclosed', 'Command contains an unclosed quote or parenthesis.'],
     ['!addcommand !x / y / MOD / VIP', 'The permission is repeated.'],
@@ -99,7 +103,7 @@ describe('!addcommand', () => {
     ['!addcommand !x / y / subcommand / subcommand', 'The subcommand option is repeated.'],
     ['!addcommand !x / {a} {b} / separator=- / separator=+', 'The separator option is repeated.'],
     ['!addcommand !x / {a} / optional=a / optional=a', 'The optional option is repeated.'],
-    ['!addcommand !x / y / permission=admin', 'Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER.'],
+    ['!addcommand !x / y / permission=admin', 'Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER, or several separated by commas.'],
     ['!addcommand !x / {a} / separator=|', 'Command argument separators require at least two arguments.'],
     ['!addcommand !x / url=(https://api.example.com GET response="x") / separator=|', 'In a command with a request, separator and optional go inside url=(...).'],
     ['!addcommand !x / url=(http://api.example.com GET response="x")', 'Requests must start with an HTTPS URL followed by a method.'],

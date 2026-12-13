@@ -8,7 +8,7 @@ import {
 import {
   ChatCommand,
 } from '../domain/commands';
-import { UserRole } from '../actions/userRoles';
+import { allowedRolesFromRequiredRole, describeAllowedRoles } from '../actions/userRoles';
 import { ChannelContext } from '../domain/channel';
 import {
   getChatCommandArgumentNames,
@@ -46,7 +46,7 @@ export const COMMAND_DESCRIPTIONS: Record<BuiltinCommand, CommandDescription> = 
   ),
   [ADMIN_COMMANDS.ADD_COMMAND]: withArguments(
     'add a command, optionally with a request that runs before its response. Separate sections with / and array values with commas; set the permission and subcommand flag before the final description, which is optional and can also be added later with !addcommanddescription',
-    `${ADMIN_COMMANDS.ADD_COMMAND} !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD] [/ subcommand] [/ description]`,
+    `${ADMIN_COMMANDS.ADD_COMMAND} !command,!alias / response or url=(https://api.example.com PATCH body={field=value} response="Done") [/ MOD or role=sub,vip] [/ subcommand] [/ description]`,
   ),
   [ADMIN_COMMANDS.ADD_EVENT]: withArguments(
     'attach a text, endpoint, or existing command action to a Twitch event or Power Up; the event name is stored in lowercase',
@@ -99,21 +99,17 @@ const addCommands = (commands: Map<string, string>, values: string[], permission
   }
 };
 
-const getRoleDescription = (channel: ChannelContext, role: UserRole): string => (
-  channel.repos.permissions.getCommandPermissionDescription(role)
-);
-
 /** Every command of a broadcaster's channel, stored and built-in, with the description of its permission. */
 export const getCommandDefinitions = (channel: ChannelContext) => {
   const channelId = channel.id;
   const commands = new Map<string, string>();
   for (const command of channel.repos.chatCommands.getChatCommands(channelId)) {
-    addCommands(commands, command.aliases.map((alias) => `!${alias}`), getRoleDescription(channel, command.requiredRole));
+    addCommands(commands, command.aliases.map((alias) => `!${alias}`), describeAllowedRoles(channel, command.allowedRoles));
   }
   for (const command of getBuiltinCommands()) {
     const role = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channelId, command);
     if (!role) throw new Error(`Built-in command "${command}" has no configured permission role.`);
-    addCommands(commands, [command], getRoleDescription(channel, role));
+    addCommands(commands, [command], describeAllowedRoles(channel, allowedRolesFromRequiredRole(role)));
   }
   return commands;
 };

@@ -5,7 +5,6 @@ import { expect, vi } from 'vitest';
 import type { ChannelContext, CommandExecutedEvent } from '@runge-bot/core/domain/channel';
 import type { OverlayMediaType, OverlayTriggerRef } from '@runge-bot/core/domain/overlay';
 import type { ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
-import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import { toTwitchEvent } from '@runge-bot/twitch/eventSubMapper';
 import { DOC_USERS, type ApiAnswer, type CommandStep, type DocUser, type OverlayStep, type Reply, type SetupStep, type Turn } from '../../apps/web/src/docs/model';
 import { mediaTypeOf, toOverlayElement } from '../../apps/web/src/docs/overlaySteps';
@@ -78,7 +77,7 @@ export const applySteps = async (steps: SetupStep[]) => {
     switch (step.kind) {
     case 'command':
       await services.commands.addCommand(
-        OWNER_USER_ID, step.aliases, toCommandDefinition(step), step.description ?? '', step.role as UserRole | undefined, step.subcommand ?? false,
+        OWNER_USER_ID, step.aliases, toCommandDefinition(step), step.description ?? '', step.roles, step.subcommand ?? false,
       );
       break;
     case 'event':

@@ -11,8 +11,8 @@ beforeEach(async () => {
   ({ chatCommands: commands } = await bootApp());
 });
 
-const add = (aliases: string[], response: string, options: { role?: UserRole; sub?: boolean; description?: string } = {}) => (
-  getBootedServices().commands.addCommand(OWNER_USER_ID, aliases, { response }, options.description, options.role, options.sub)
+const add = (aliases: string[], response: string, options: { roles?: UserRole[]; sub?: boolean; description?: string } = {}) => (
+  getBootedServices().commands.addCommand(OWNER_USER_ID, aliases, { response }, options.description, options.roles, options.sub)
 );
 
 describe('runtime initialization', () => {
@@ -30,24 +30,24 @@ describe('runtime initialization', () => {
   it('refuses to change commands before it runs', async () => {
     await bootSchemaOnly();
     const fresh = getBootedRepos().chatCommands;
-    await expect(fresh.addChatCommand(OWNER_USER_ID, { aliases: ['x'], definition: { response: 'y' }, description: '', requiredRole: UserRole.BASIC, isSubcommand: false })).rejects.toThrow('Chat commands have not been initialized.');
+    await expect(fresh.addChatCommand(OWNER_USER_ID, { aliases: ['x'], definition: { response: 'y' }, description: '', allowedRoles: [UserRole.BASIC], isSubcommand: false })).rejects.toThrow('Chat commands have not been initialized.');
     await expect(fresh.removeChatCommand(OWNER_USER_ID, 'x')).rejects.toThrow('have not been initialized');
     await expect(fresh.getChatCommandDefaultValues(1, 'x')).rejects.toThrow('have not been initialized');
   });
 
   it('loads stored commands into the cache, skipping aliases that became built-in', async () => {
-    await add(['saludo', 'hola'], 'Hola!', { role: UserRole.VIP, description: 'Saluda' });
-    await execute(`INSERT INTO chat_command_value (value, description, required_role_id) VALUES ('{"response":"x"}', '', 1)`);
+    await add(['saludo', 'hola'], 'Hola!', { roles: [UserRole.VIP, UserRole.SUBSCRIPTOR], description: 'Saluda' });
+    await execute(`INSERT INTO chat_command_value (value, description) VALUES ('{"response":"x"}', '')`);
     await execute(`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, 'help', 2)`);
 
     const { chatCommands: reloaded } = await bootAppKeepingDatabase();
     const command = reloaded.getChatCommand(OWNER_USER_ID, '!HOLA');
-    expect(command).toMatchObject({ aliases: ['hola', 'saludo'], requiredRole: UserRole.VIP, description: 'Saluda' });
+    expect(command).toMatchObject({ aliases: ['hola', 'saludo'], allowedRoles: [UserRole.SUBSCRIPTOR, UserRole.VIP], description: 'Saluda' });
     expect(reloaded.getChatCommand(OWNER_USER_ID, '!help')).toBeUndefined();
   });
 
   it('rejects stored commands with invalid permission data', async () => {
-    await execute(`INSERT INTO chat_command_value (value, description, required_role_id, is_subcommand) VALUES ('{"response":"x"}', '', 1, 7)`);
+    await execute(`INSERT INTO chat_command_value (value, description, is_subcommand) VALUES ('{"response":"x"}', '', 7)`);
     await execute(`INSERT INTO chat_command_alias (user_id, alias, chat_command_value_id) VALUES (1, 'broken', 1)`);
     await expect(commands.refreshChatCommandCache()).rejects.toThrow('Chat command 1 has invalid permission metadata.');
   });
@@ -68,7 +68,7 @@ describe('addChatCommand', () => {
       ['!Dado', 'roll'],
       { response: '  Sacaste {random=(1,6)}\u0007 ' },
       '  Tira   un dado\u0000 ',
-      UserRole.SUBSCRIPTOR,
+      [UserRole.MOD, 'subscriptor', UserRole.BROADCASTER, UserRole.MOD],
       true,
     );
 
@@ -77,9 +77,11 @@ describe('addChatCommand', () => {
       aliases: ['dado', 'roll'],
       definition: { response: 'Sacaste {random=(1,6)}' },
       description: 'Tira un dado',
-      requiredRole: UserRole.SUBSCRIPTOR,
+      allowedRoles: [UserRole.SUBSCRIPTOR, UserRole.MOD],
       isSubcommand: true,
     });
+    expect(await query(`SELECT roles.role_key FROM chat_command_role JOIN chat_permission_role AS roles ON roles.id = role_id ORDER BY roles.sort_order`))
+      .toEqual([{ role_key: 'subscriptor' }, { role_key: 'mod' }]);
     expect(commands.getChatCommand(OWNER_USER_ID, 'roll')).toBe(command);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'dado' }, { alias: 'roll' }]);
   });
@@ -101,10 +103,10 @@ describe('addChatCommand', () => {
 
   it('validates the definition and the other fields', async () => {
     await expect(add(['x'], '  \u0007 ')).rejects.toThrow('The response cannot be empty.');
-    await expect(add(['x'], 'y', { role: 'ADMIN' as UserRole })).rejects.toThrow('The permission is not valid.');
+    await expect(add(['x'], 'y', { roles: ['ADMIN' as UserRole] })).rejects.toThrow('The permission is not valid.');
     await expect(getBootedServices().commands.addCommand(OWNER_USER_ID, ['x'], { response: '{a}', argumentSeparator: '|' }))
       .rejects.toThrow('Command argument separators require at least two arguments.');
-    await expect(getBootedServices().commands.addCommand(OWNER_USER_ID, ['x'], { response: 'y' }, '', UserRole.BASIC, 'yes' as never))
+    await expect(getBootedServices().commands.addCommand(OWNER_USER_ID, ['x'], { response: 'y' }, '', [UserRole.BASIC], 'yes' as never))
       .rejects.toThrow('The subcommand flag is not valid.');
   });
 
@@ -132,8 +134,8 @@ describe('addChatCommand', () => {
 describe('listing commands', () => {
   beforeEach(async () => {
     await add(['publico', 'pub'], 'a');
-    await add(['vip'], 'b', { role: UserRole.VIP });
-    await add(['mods'], 'c', { role: UserRole.MOD });
+    await add(['vip'], 'b', { roles: [UserRole.VIP] });
+    await add(['mods'], 'c', { roles: [UserRole.MOD] });
     await add(['interno'], 'd', { sub: true });
   });
 
@@ -141,7 +143,7 @@ describe('listing commands', () => {
     expect(commands.getChatCommandAliases(OWNER_USER_ID).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
     expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.BASIC).sort()).toEqual(['!pub', '!publico']);
     expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.VIP).sort()).toEqual(['!pub', '!publico', '!vip']);
-    expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.MOD).sort()).toEqual(['!mods', '!pub', '!publico', '!vip']);
+    expect(commands.getChatCommandAliases(OWNER_USER_ID, UserRole.MOD).sort()).toEqual(['!mods', '!pub', '!publico']);
     expect(commands.getChatCommandAliases(999)).toEqual([]);
   });
 

@@ -18,7 +18,8 @@ export type ChatCommand = {
   aliases: string[];
   definition: ChatCommandDefinition;
   description: string;
-  requiredRole: UserRole;
+  /** Who can run it, each role on its own (see AllowedRoles): BASIC alone is everyone, empty is only the broadcaster. */
+  allowedRoles: UserRole[];
   isSubcommand: boolean;
 };
 

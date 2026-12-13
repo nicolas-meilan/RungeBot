@@ -96,14 +96,14 @@ export const RECIPES: Recipe[] = [
         title: 'Shoutout para moderadores',
         summary: 'Un comando solo para moderadores que recomienda otro canal.',
         steps: [
-          { kind: 'command', aliases: ['so'], role: 'MOD', response: '📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜', description: 'Recomienda un canal' },
+          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Vayan a seguir a @{username=({canal})}: twitch.tv/{username=({canal})} 💜', description: 'Recomienda un canal' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Vayan a seguir a @beto: twitch.tv/beto 💜'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'El permiso `MOD` deja usarlo a moderadores y a quienes están por encima (el bot y tú).',
+          'Con `MOD` solo lo usan los moderadores (y tú, que siempre puedes).',
           '`{username=(...)}` saca la `@` y pasa el nombre a minúsculas, así el link funciona aunque escriban `@Beto`.',
           'Los mensajes fijos del bot, como el de permiso denegado, están en inglés.',
         ],
@@ -112,14 +112,14 @@ export const RECIPES: Recipe[] = [
         title: 'Shoutout for moderators',
         summary: 'A command only moderators can use that recommends another channel.',
         steps: [
-          { kind: 'command', aliases: ['so'], role: 'MOD', response: '📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜', description: 'Recommends a channel' },
+          { kind: 'command', aliases: ['so'], roles: ['MOD'], response: '📣 Go follow @{username=({channel})}: twitch.tv/{username=({channel})} 💜', description: 'Recommends a channel' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!so @Beto', replies: ['📣 Go follow @beto: twitch.tv/beto 💜'] },
           { kind: 'chat', user: 'viewer', message: '!so @Beto', replies: ['You are not allowed to do that'] },
         ],
         notes: [
-          'The `MOD` permission lets moderators and everyone above them (the bot and you) use it.',
+          'With `MOD` only moderators use it (and you, who always can).',
           '`{username=(...)}` removes the `@` and lowercases the name, so the link works even if they type `@Beto`.',
         ],
       },
@@ -138,7 +138,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['muerte'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '{silent=({command=(!updatelistitem contadores / muertes / {"value":"{math=({LIST.contadores.find(muertes).value} + 1)}"})})}💀 Muertes: {LIST.contadores.find(muertes).value}',
             description: 'Suma una muerte',
           },
@@ -146,7 +146,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['reiniciarmuertes'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '{silent=({command=(!updatelistitem contadores / muertes / {"value":"0"})})}Contador de muertes en 0 ✨',
             description: 'Pone el contador en 0',
           },
@@ -172,7 +172,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['death'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '{silent=({command=(!updatelistitem counters / deaths / {"value":"{math=({LIST.counters.find(deaths).value} + 1)}"})})}💀 Deaths: {LIST.counters.find(deaths).value}',
             description: 'Adds a death',
           },
@@ -180,7 +180,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['resetdeaths'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '{silent=({command=(!updatelistitem counters / deaths / {"value":"0"})})}Death counter back to 0 ✨',
             description: 'Sets the counter to 0',
           },
@@ -226,12 +226,12 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['siguiente'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '🎮 Le toca a @{LIST.cola.key.0}{silent=({command=(!removelistitem cola / {LIST.cola.key.0})})}',
             description: 'Llama al primero de la cola',
           },
-          { kind: 'command', aliases: ['cerrarcola'], role: 'MOD', response: '{silent=({command=(!listoff cola)})}🔒 La cola está cerrada', description: 'Cierra la cola' },
-          { kind: 'command', aliases: ['abrircola'], role: 'MOD', response: '{silent=({command=(!liston cola)})}🔓 La cola está abierta: usa !sumarme', description: 'Abre la cola' },
+          { kind: 'command', aliases: ['cerrarcola'], roles: ['MOD'], response: '{silent=({command=(!listoff cola)})}🔒 La cola está cerrada', description: 'Cierra la cola' },
+          { kind: 'command', aliases: ['abrircola'], roles: ['MOD'], response: '{silent=({command=(!liston cola)})}🔓 La cola está abierta: usa !sumarme', description: 'Abre la cola' },
         ],
         conversation: [
           { kind: 'chat', user: 'viewer', message: '!sumarme', replies: ['✅ Ana se sumó a la cola'] },
@@ -272,12 +272,12 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['next'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '🎮 Your turn, @{LIST.queue.key.0}{silent=({command=(!removelistitem queue / {LIST.queue.key.0})})}',
             description: 'Calls the first one in the queue',
           },
-          { kind: 'command', aliases: ['closequeue'], role: 'MOD', response: '{silent=({command=(!listoff queue)})}🔒 The queue is closed', description: 'Closes the queue' },
-          { kind: 'command', aliases: ['openqueue'], role: 'MOD', response: '{silent=({command=(!liston queue)})}🔓 The queue is open: type !join', description: 'Opens the queue' },
+          { kind: 'command', aliases: ['closequeue'], roles: ['MOD'], response: '{silent=({command=(!listoff queue)})}🔒 The queue is closed', description: 'Closes the queue' },
+          { kind: 'command', aliases: ['openqueue'], roles: ['MOD'], response: '{silent=({command=(!liston queue)})}🔓 The queue is open: type !join', description: 'Opens the queue' },
         ],
         conversation: [
           { kind: 'chat', user: 'viewer', message: '!join', replies: ['✅ Ana joined the queue'] },
@@ -318,7 +318,7 @@ export const RECIPES: Recipe[] = [
             ],
           },
           { kind: 'command', aliases: ['top'], response: '🏆 {sortlist=({LIST.torneo.value}, {LIST.torneo.puntos}, " | ", desc, number, numbered)}', description: 'Muestra el ranking' },
-          { kind: 'command', aliases: ['punto'], role: 'MOD', response: '{if=({LIST.torneo.find({username=({jugador})}).key} == "" / {jugador} no está en el torneo / {command=(!sumarpunto {username=({jugador})})})}', description: 'Suma un punto a un jugador' },
+          { kind: 'command', aliases: ['punto'], roles: ['MOD'], response: '{if=({LIST.torneo.find({username=({jugador})}).key} == "" / {jugador} no está en el torneo / {command=(!sumarpunto {username=({jugador})})})}', description: 'Suma un punto a un jugador' },
           {
             kind: 'command',
             aliases: ['sumarpunto'],
@@ -356,7 +356,7 @@ export const RECIPES: Recipe[] = [
             ],
           },
           { kind: 'command', aliases: ['top'], response: '🏆 {sortlist=({LIST.tournament.value}, {LIST.tournament.points}, " | ", desc, number, numbered)}', description: 'Shows the ranking' },
-          { kind: 'command', aliases: ['point'], role: 'MOD', response: '{if=({LIST.tournament.find({username=({player})}).key} == "" / {player} is not in the tournament / {command=(!addpoint {username=({player})})})}', description: 'Gives a player one point' },
+          { kind: 'command', aliases: ['point'], roles: ['MOD'], response: '{if=({LIST.tournament.find({username=({player})}).key} == "" / {player} is not in the tournament / {command=(!addpoint {username=({player})})})}', description: 'Gives a player one point' },
           {
             kind: 'command',
             aliases: ['addpoint'],
@@ -549,7 +549,7 @@ export const RECIPES: Recipe[] = [
         title: 'Cuenta regresiva',
         summary: 'Un comando que manda mensajes unos segundos después.',
         steps: [
-          { kind: 'command', aliases: ['cuenta'], role: 'MOD', response: '⏳ Arrancamos en 10 segundos...{delay=(5 / 5...)}{delay=(10 / ¡Ya! 🚀)}', description: 'Cuenta regresiva de 10 segundos' },
+          { kind: 'command', aliases: ['cuenta'], roles: ['MOD'], response: '⏳ Arrancamos en 10 segundos...{delay=(5 / 5...)}{delay=(10 / ¡Ya! 🚀)}', description: 'Cuenta regresiva de 10 segundos' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!cuenta', replies: ['⏳ Arrancamos en 10 segundos...'] },
@@ -565,7 +565,7 @@ export const RECIPES: Recipe[] = [
         title: 'Countdown',
         summary: 'A command that sends messages a few seconds later.',
         steps: [
-          { kind: 'command', aliases: ['countdown'], role: 'MOD', response: '⏳ Starting in 10 seconds...{delay=(5 / 5...)}{delay=(10 / Go! 🚀)}', description: '10-second countdown' },
+          { kind: 'command', aliases: ['countdown'], roles: ['MOD'], response: '⏳ Starting in 10 seconds...{delay=(5 / 5...)}{delay=(10 / Go! 🚀)}', description: '10-second countdown' },
         ],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!countdown', replies: ['⏳ Starting in 10 seconds...'] },
@@ -701,7 +701,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['titulo'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '✏️ Título nuevo: {titulo}',
             description: 'Cambia el título del stream',
             request: {
@@ -723,7 +723,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['juego'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '🎮 Categoría nueva: {juego}',
             description: 'Cambia la categoría del stream',
             request: {
@@ -752,7 +752,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['title'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '✏️ New title: {title}',
             description: 'Changes the stream title',
             request: {
@@ -774,7 +774,7 @@ export const RECIPES: Recipe[] = [
           {
             kind: 'command',
             aliases: ['game'],
-            role: 'MOD',
+            roles: ['MOD'],
             response: '🎮 New category: {game}',
             description: 'Changes the stream category',
             request: {
@@ -824,7 +824,7 @@ export const RECIPES: Recipe[] = [
               error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
             },
           },
-          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
@@ -832,7 +832,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'El bot tiene el permiso `clips:edit`, así que el request usa su token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
           '`!clip` revisa `{STREAM_IS_ONLINE}` antes de llamar al subcomando que hace el request.',
-          'El permiso `SUBSCRIPTOR` lo deja para suscriptores (y quienes están por encima), para que no se llene de clips.',
+          'Lo pueden usar suscriptores, VIPs y moderadores (cada casilla por separado), para que no se llene de clips.',
         ],
       },
       en: {
@@ -852,7 +852,7 @@ export const RECIPES: Recipe[] = [
               error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
             },
           },
-          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
         ],
         conversation: [
           { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
@@ -860,7 +860,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'The bot has the `clips:edit` permission, so the request uses its token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
           '`!clip` checks `{STREAM_IS_ONLINE}` before calling the subcommand that makes the request.',
-          'The `SUBSCRIPTOR` permission keeps it for subscribers (and everyone above them), so it does not fill up with clips.',
+          'Subscribers, VIPs, and moderators can use it (each box on its own), so it does not fill up with clips.',
         ],
       },
     },
@@ -1328,7 +1328,7 @@ export const RECIPES: Recipe[] = [
               error: 'No pude crear el clip (error {ENDPOINT_ERROR.status})',
             },
           },
-          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
+          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
           {
             kind: 'overlay',
             trigger: { command: 'clip' },
@@ -1365,7 +1365,7 @@ export const RECIPES: Recipe[] = [
               error: 'Could not create the clip (error {ENDPOINT_ERROR.status})',
             },
           },
-          { kind: 'command', aliases: ['clip'], role: 'SUBSCRIPTOR', response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
+          { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
           {
             kind: 'overlay',
             trigger: { command: 'clip' },

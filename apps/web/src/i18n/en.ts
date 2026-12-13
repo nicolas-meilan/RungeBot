@@ -288,6 +288,7 @@ export const en = {
     MOD: 'Moderators',
     BOT: 'The bot',
     BROADCASTER: 'Broadcaster',
+    onlyBroadcaster: 'Only the broadcaster',
   },
   commands: {
     title: 'Commands',
@@ -348,6 +349,9 @@ export const en = {
     aliases: 'Aliases',
     aliasesHint: 'One or more, separated by spaces: !hello !hi',
     role: 'Who can use it',
+    rolesHint: 'Each role on its own: a moderator who is not a subscriber cannot use a command only for subscribers. The broadcaster always can.',
+    rolesEveryoneHint: 'Anyone in the chat.',
+    rolesNoneHint: 'Only the broadcaster.',
     response: 'Response',
     responseHint: 'A template: text with variables such as {USER.displayName}, arguments such as {name}, and functions. With a request, {ENDPOINT_RESPONSE...} holds its answer.',
     descriptionHint: 'What !help shows for it.',

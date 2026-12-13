@@ -1,4 +1,4 @@
-import { UserRole } from '../../actions/userRoles';
+import { AllowedRoles, describeAllowedRoles } from '../../actions/userRoles';
 import { ChannelContext } from '../../domain/channel';
 
 import {
@@ -41,17 +41,14 @@ export const AI_DECISION_TYPES = {
   CONVERSATION: 'CONVERSATION',
 } as const;
 
-export const getAiRequiredRoleDescription = (channel: ChannelContext, role: UserRole): string => (
-  channel.repos.permissions.getCommandPermissionDescription(role)
-);
 
 export const getAiAccessDeniedMessage = (
   channel: ChannelContext,
   actionNotAllowed: string,
-  role: UserRole,
+  allowedRoles: AllowedRoles,
   command: string,
 ): string => (
-  `${actionNotAllowed}: you need to be ${getAiRequiredRoleDescription(channel, role)} to use ${command}.`
+  `${actionNotAllowed}: ${command} is for ${describeAllowedRoles(channel, allowedRoles)}.`
 );
 
 export const getAiCommandCompletedMessage = (command: string): string => `Done, I ran ${command}.`;

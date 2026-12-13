@@ -19,33 +19,17 @@ describe('command permissions', () => {
   it('seeds the six roles in order with their descriptions', async () => {
     expect(await query('SELECT role_key, description, sort_order FROM chat_permission_role ORDER BY sort_order')).toEqual([
       { role_key: 'basic', description: 'todos', sort_order: 0 },
-      { role_key: 'subscriptor', description: 'suscriptor o superior', sort_order: 1 },
-      { role_key: 'vip', description: 'vip o superior', sort_order: 2 },
-      { role_key: 'mod', description: 'moderador o superior', sort_order: 3 },
-      { role_key: 'bot', description: 'bot o broadcaster', sort_order: 4 },
+      { role_key: 'subscriptor', description: 'suscriptores', sort_order: 1 },
+      { role_key: 'vip', description: 'vips', sort_order: 2 },
+      { role_key: 'mod', description: 'moderadores', sort_order: 3 },
+      { role_key: 'bot', description: 'bot', sort_order: 4 },
       { role_key: 'broadcaster', description: 'broadcaster', sort_order: 5 },
     ]);
-    expect(permissions.getCommandPermissionDescription(UserRole.MOD)).toBe('moderador o superior');
+    expect(permissions.getCommandPermissionDescription(UserRole.MOD)).toBe('moderadores');
   });
 
-  it('gives each role access to its own level and every level above it', () => {
-    const matrix = ROLES.map((viewer) => ROLES.map((required) => Number(permissions.roleHasCommandAccess(viewer, required))));
-    expect(matrix).toEqual([
-      [1, 0, 0, 0, 0, 0],
-      [1, 1, 0, 0, 0, 0],
-      [1, 1, 1, 0, 0, 0],
-      [1, 1, 1, 1, 0, 0],
-      [1, 1, 1, 1, 1, 0],
-      [1, 1, 1, 1, 1, 1],
-    ]);
-  });
-
-  it('lets a command call commands of the same or a lower permission only', () => {
-    expect(permissions.areCommandRolesCompatible(UserRole.MOD, UserRole.VIP)).toBe(true);
-    expect(permissions.areCommandRolesCompatible(UserRole.MOD, UserRole.MOD)).toBe(true);
-    expect(permissions.areCommandRolesCompatible(UserRole.VIP, UserRole.MOD)).toBe(false);
-    expect(permissions.areCommandRolesCompatible(UserRole.BROADCASTER, UserRole.BASIC)).toBe(true);
-    expect(permissions.areCommandRolesCompatible(UserRole.BASIC, UserRole.BROADCASTER)).toBe(false);
+  it('maps every role to a database row', () => {
+    expect(new Set(ROLES.map((role) => permissions.getCommandPermissionRoleId(role))).size).toBe(ROLES.length);
   });
 
   it('parses role aliases in Spanish and English, with or without !', () => {
@@ -69,14 +53,12 @@ describe('command permissions', () => {
     ]);
   });
 
-  it('removes permissions of built-in commands that no longer exist and keeps custom role changes', async () => {
+  it('removes permissions of built-in commands that no longer exist', async () => {
     await execute('INSERT INTO chat_builtin_command_permission (alias, required_role_id) VALUES (?, 1)', ['oldcommand']);
-    await execute("DELETE FROM chat_permission_access WHERE required_role_id = (SELECT id FROM chat_permission_role WHERE role_key = 'vip') AND viewer_role_id = (SELECT id FROM chat_permission_role WHERE role_key = 'mod')");
     await permissions.initializeCommandPermissions([{ alias: '!help', requiredRole: UserRole.VIP }]);
 
     expect(await query('SELECT alias FROM chat_builtin_command_permission')).toEqual([{ alias: 'help' }]);
     expect(permissions.getBuiltinCommandRole('!help')).toBe(UserRole.VIP);
-    expect(permissions.roleHasCommandAccess(UserRole.MOD, UserRole.VIP)).toBe(false);
     expect(await query('SELECT COUNT(*) AS count FROM chat_permission_role')).toEqual([{ count: 6 }]);
   });
 
@@ -91,7 +73,7 @@ describe('command permissions before initialization', () => {
     await bootSchemaOnly();
     const permissions = getBootedRepos().permissions;
     expect(() => permissions.parseCommandPermissionRole('mod')).toThrow('Command permissions have not been initialized.');
-    expect(() => permissions.roleHasCommandAccess(UserRole.MOD, UserRole.MOD)).toThrow('have not been initialized');
+    expect(() => permissions.getCommandPermissionDescription(UserRole.MOD)).toThrow('have not been initialized');
     expect(() => permissions.getBuiltinCommandRole('!help')).toThrow('have not been initialized');
   });
 

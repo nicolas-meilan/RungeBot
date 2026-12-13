@@ -1,4 +1,4 @@
-import { UserRole } from '../actions/userRoles';
+import { UserRole, allowedRolesFromRequiredRole, normalizeAllowedRoles } from '../actions/userRoles';
 import { normalizeChatEventKey } from '../configuration/chatEvents';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
@@ -122,8 +122,19 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     if (entry.description !== undefined && typeof entry.description !== 'string') {
       throw new Error('description must be text.');
     }
-    const requiredRole = permissions.parseCommandPermissionRole(String(entry.requiredRole ?? UserRole.BASIC));
-    if (!requiredRole) throw new Error(`Unknown permission "${String(entry.requiredRole)}".`);
+    const parseRole = (value: unknown): UserRole => {
+      const role = typeof value === 'string' ? permissions.parseCommandPermissionRole(value) : undefined;
+      if (!role) throw new Error(`Unknown permission "${String(value)}".`);
+      return role;
+    };
+    let allowedRoles: UserRole[];
+    if (entry.allowedRoles !== undefined) {
+      if (!Array.isArray(entry.allowedRoles)) throw new Error('allowedRoles must be an array.');
+      allowedRoles = normalizeAllowedRoles(entry.allowedRoles.map(parseRole));
+    } else {
+      // Older exports have one role that also let in the roles above it.
+      allowedRoles = allowedRolesFromRequiredRole(entry.requiredRole === undefined ? UserRole.BASIC : parseRole(entry.requiredRole));
+    }
     if (entry.isSubcommand !== undefined && typeof entry.isSubcommand !== 'boolean') {
       throw new Error('isSubcommand must be a boolean.');
     }
@@ -135,7 +146,7 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     return {
       aliases,
       description: sanitizeChatMessageText(entry.description || '').replace(/\s+/g, ' ').trim(),
-      requiredRole,
+      allowedRoles,
       isSubcommand: entry.isSubcommand === true,
       definition,
       defaults,
