@@ -88,6 +88,8 @@ describe('addChatCommand', () => {
 
   it.each([
     [['bad-alias'], 'The alias "bad-alias" is not valid.'],
+    [['canción'], 'The alias "canción" is not valid.'],
+    [['año'], 'The alias "año" is not valid.'],
     [[], 'Give unique command aliases.'],
     [['same', '!SAME'], 'Give unique command aliases.'],
     [['help'], 'help is reserved for a built-in command.'],

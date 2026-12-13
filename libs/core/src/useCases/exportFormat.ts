@@ -1,4 +1,5 @@
 import { UserRole, allowedRolesFromRequiredRole, normalizeAllowedRoles } from '../actions/userRoles';
+import { isChatName } from '../domain/names';
 import { normalizeChatEventKey } from '../configuration/chatEvents';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
@@ -22,7 +23,7 @@ import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { normalizeChannelSetting } from './channelSettings';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
-import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
+import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, validateChatListName } from './lists';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -39,7 +40,7 @@ const asArray = (value: unknown, section: string): unknown[] => {
 
 const normalizeAlias = (rawAlias: unknown): string => {
   const alias = typeof rawAlias === 'string' ? rawAlias.trim().toLowerCase().replace(/^!/, '') : '';
-  if (!/^[a-z0-9]+$/.test(alias)) throw new Error(`Invalid command alias "${String(rawAlias)}".`);
+  if (!isChatName(alias)) throw new Error(`Invalid command alias "${String(rawAlias)}".`);
   if (isBuiltinChatCommandAlias(alias)) throw new Error(`!${alias} is a built-in command.`);
   return alias;
 };
@@ -202,8 +203,10 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   if (!isRecord(entry) || typeof entry.name !== 'string' || !Array.isArray(entry.items)) {
     throw new Error('Lists require a name and an items array.');
   }
-  const name = normalizeChatListName(entry.name);
-  if (!name || name.length > 100 || ['__proto__', 'prototype', 'constructor'].includes(name)) {
+  let name: string;
+  try {
+    name = validateChatListName(entry.name);
+  } catch {
     throw new Error(`Invalid list name "${entry.name}".`);
   }
   if (seen.has(name)) throw new Error(`List "${name}" is repeated.`);

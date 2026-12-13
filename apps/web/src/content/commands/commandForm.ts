@@ -18,7 +18,7 @@ export const roleLabel = (role: string): string => (
 );
 
 /** The order the panel shows the roles in; the broadcaster is not one a command lists, but the editor shows it. */
-export const ROLE_DISPLAY_ORDER = ['BASIC', 'VIP', 'SUBSCRIPTOR', 'MOD', 'BROADCASTER', 'BOT'] as const;
+export const ROLE_DISPLAY_ORDER = ['BASIC', 'VIP', 'SUBSCRIPTOR', 'MOD', 'BOT', 'BROADCASTER'] as const;
 
 const byDisplayOrder = (roles: readonly string[]): string[] => [...roles].sort((first, second) => (
   ROLE_DISPLAY_ORDER.indexOf(first as typeof ROLE_DISPLAY_ORDER[number]) - ROLE_DISPLAY_ORDER.indexOf(second as typeof ROLE_DISPLAY_ORDER[number])

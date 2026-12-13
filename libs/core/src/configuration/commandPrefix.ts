@@ -1,4 +1,5 @@
 import { ChannelContext } from '../domain/channel';
+import { CHAT_NAME_CHARACTERS } from '../domain/names';
 
 /**
  * The symbols a channel can start its commands with (the commandPrefix setting). Not / or ., which
@@ -47,5 +48,5 @@ export const displayCommand = (channel: ChannelContext, command: string): string
 export const displayCommandsInText = (channel: ChannelContext, text: string): string => {
   const prefix = getCommandPrefix(channel);
   if (prefix === INTERNAL_COMMAND_PREFIX) return text;
-  return text.replace(/(^|[\s,|[])!(?=[a-z0-9])/gi, (_match, before: string) => `${before}${prefix}`);
+  return text.replace(new RegExp(`(^|[\\s,|[])!(?=[${CHAT_NAME_CHARACTERS}])`, 'gi'), (_match, before: string) => `${before}${prefix}`);
 };

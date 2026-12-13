@@ -1,4 +1,5 @@
 import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
+import { isChatName } from '@runge-bot/core/domain/names';
 import { UserRole, normalizeAllowedRoles } from '@runge-bot/core/actions/userRoles';
 import { getBuiltinCommandRoleGroups, type DbCommandPermissionRepository } from './commandPermissions';
 import {
@@ -32,7 +33,7 @@ const cacheKey = (channelId: number, alias: string): string => `${channelId}:${a
 const commandAlias = (alias: string): string | undefined => {
   const formatted = alias.trim().toLowerCase();
   const normalized = formatted.replace(/^!/, '');
-  return /^[a-z0-9]+$/.test(normalized) ? normalized : undefined;
+  return isChatName(normalized) ? normalized : undefined;
 };
 
 const getBuiltinCommandPermissionSeeds = (): Array<{ alias: string; requiredRole: UserRole }> => {

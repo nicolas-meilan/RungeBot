@@ -1,4 +1,5 @@
 import { ChatPort } from '../domain/chat';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import { ChannelContext } from '../domain/channel';
 import {
   normalizeChatEventKey,
@@ -157,7 +158,7 @@ const executeTwitchEvent = async (params: {
     endpointError = { message: publicError };
   }
 
-  const eventCommandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+[\s\S]*?)?\s*\)\s*\}$/i.exec(action.trim());
+  const eventCommandMatch = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+[\\s\\S]*?)?\\s*\\)\\s*\\}$`, 'i').exec(action.trim());
   const executedCommand = eventCommandMatch ? `!${eventCommandMatch[1]!.toLowerCase()}` : undefined;
   await channel.overlay.commandExecuted({
     command: actionExecuted ? executedCommand ?? null : null,

@@ -405,7 +405,7 @@ The roles and their names are defined in [`data/command-permissions.json`](data/
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
 | **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
 
-Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and use only letters (a-z), numbers, and `_` (no accents, `ñ`, or other symbols), stored in lowercase. A stored command can have several aliases that share the same response, description, and permission.
 
 ### Command prefix
 
@@ -753,7 +753,7 @@ Here `!categoria valorant` uses `516575` as `game_id`, and the stored title and 
 
 ## Lists
 
-Lists store items for the channel (a queue, a set of messages, scores...). Each item is a JSON object with a unique `key`, a `value`, and any additional fields. Spaces in list names and field names become `_`.
+Lists store items for the channel (a queue, a set of messages, scores...). Each item is a JSON object with a unique `key`, a `value`, and any additional fields. List names follow the same rule as command names: letters (a-z), numbers, and `_`, stored in lowercase and found in any case (`{LIST.Cola...}` reads `cola`); spaces become `_` and any other character is rejected. Spaces in field names become `_`.
 
 ```text
 !addlist tournament players
@@ -1187,7 +1187,7 @@ erDiagram
     chat_list {
         int id PK
         int user_id FK "UK with name"
-        string name "UK with user_id"
+        string name "UK with user_id, lowercase a-z0-9_"
         boolean is_available "default true"
         int created_at
         int expire_after_minutes "nullable"

@@ -207,6 +207,15 @@ describe('commands calling commands', () => {
     await expect(send('!grita')).resolves.toEqual(['[viewer]']);
   });
 
+  it('runs and calls aliases with underscores, and reads lists by name in any case', async () => {
+    await addCommand(['sumar_punto'], 'punto para {word}', { sub: true });
+    await addCommand(['dar_punto'], '{command=(!sumar_punto {word})}');
+    await expect(send('!DAR_PUNTO ana')).resolves.toEqual(['punto para ana']);
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'Cola', { initialItem: { key: 'ana', value: 'Ana' } });
+    await addCommand(['quien'], '{LIST.Cola.find(ana).value} {LIST.COLA.ison}');
+    await expect(send('!quien')).resolves.toEqual(['Ana true']);
+  });
+
   it('refuses to call commands with a higher permission', async () => {
     await addCommand(['secreto'], 'mod only', { roles: [UserRole.MOD], sub: true });
     await addCommand(['publico'], '{command=(!secreto)}');

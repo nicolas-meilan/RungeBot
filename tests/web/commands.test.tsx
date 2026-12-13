@@ -208,7 +208,7 @@ describe('commands', () => {
     await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
     expect(screen.getByText('Only the broadcaster.')).toBeTruthy();
     expect(roles.getAllByRole('checkbox').map((box) => box.parentElement?.textContent))
-      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'Broadcaster', 'The bot']);
+      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'The bot', 'Broadcaster']);
     await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
     const vips = roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement;

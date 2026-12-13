@@ -288,7 +288,7 @@ export const es: Translation = {
     SUBSCRIPTOR: 'Suscriptores',
     VIP: 'VIPs',
     MOD: 'Moderadores',
-    BOT: 'El bot',
+    BOT: 'Bot',
     BROADCASTER: 'Streamer',
     onlyBroadcaster: 'Solo el streamer',
   },

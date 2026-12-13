@@ -1,4 +1,5 @@
 import { ADMIN_COMMANDS, AdminCommand } from '../configuration/builtinCommands';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
@@ -18,6 +19,9 @@ import {
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { MAX_LIST_EXPIRATION_MINUTES } from '../useCases/lists';
+
+/** !alias or !alias.field, the target of a default value. */
+const DEFAULT_VALUE_TARGET = new RegExp(`^(${CHAT_NAME_SOURCE})(?:\\.([a-z][a-z0-9_]*))?$`, 'i');
 
 /** The roles of a permission option, such as MOD or role=sub,vip; undefined when any of them is not a role. */
 const findCommandPermission = (channel: ChannelContext, value?: string): UserRole[] | undefined => {
@@ -309,7 +313,7 @@ const parseDefaultValueParts = (value: string): {
   if (sections.length < 3) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_COMMAND_DEFAULT_VALUE));
   }
-  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(DEFAULT_VALUE_TARGET);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
 
   const parsePart = (rawPart: string, splitArray: boolean): string | string[] => {
@@ -355,7 +359,7 @@ const parseDefaultValueRemoval = (value: string): {
   if (sections.length > 2 || !sections[0]) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_DEFAULT_VALUE));
   }
-  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(DEFAULT_VALUE_TARGET);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
   const lookupValue = sections[1]
     ? sanitizeChatMessageText(sections[1]).replace(/\s+/g, ' ').trim()
@@ -376,7 +380,7 @@ const parseCommandDescription = (value: string): { alias: string; description: s
     throw new ChatCommandError(error instanceof Error ? error.message : 'Invalid description format.');
   }
   const alias = sections[0]?.trim() || '';
-  if (!/^!?[a-z0-9]+$/i.test(alias)) {
+  if (!new RegExp(`^!?${CHAT_NAME_SOURCE}$`, 'i').test(alias)) {
     throw new ChatCommandError('Give a valid command alias.');
   }
   const description = sanitizeChatMessageText(sections.slice(1).join(' / '))

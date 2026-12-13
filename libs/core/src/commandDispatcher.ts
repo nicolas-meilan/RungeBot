@@ -1,4 +1,5 @@
 import logger from './utils/logger';
+import { CHAT_NAME_SOURCE } from './domain/names';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
 import { ChatPort, ChatUser } from './domain/chat';
@@ -653,7 +654,7 @@ export const executeChatEventAction = async (params: {
     ? sanitizeChatMessageText(params.runtimeContext.VALUE)
     : '';
 
-  const commandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+([\s\S]*?))?\s*\)\s*\}$/i.exec(action);
+  const commandMatch = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`, 'i').exec(action);
   if (commandMatch) {
     const alias = `!${commandMatch[1].toLowerCase()}`;
     const rawArguments = commandMatch[2]?.trim() || '';

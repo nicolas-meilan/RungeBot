@@ -1,4 +1,5 @@
 import { UserRole, normalizeAllowedRoles } from '../actions/userRoles';
+import { isChatName } from '../domain/names';
 import { getBuiltinCommands } from '../configuration/builtinCommands';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
@@ -32,7 +33,7 @@ export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAli
 /** Lowercase, without the leading ! (or another prefix symbol): only letters and numbers. */
 export const normalizeChatCommandAlias = (alias: string): string => {
   const normalized = stripCommandPrefix(alias.trim().toLowerCase());
-  if (!/^[a-z0-9]+$/.test(normalized)) {
+  if (!isChatName(normalized)) {
     throw new ChatCommandError(`The alias "${alias}" is not valid.`);
   }
   return normalized;

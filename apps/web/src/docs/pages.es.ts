@@ -141,7 +141,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         type: 'list',
         ordered: true,
         items: [
-          '**Alias**: uno o más nombres, separados por espacios (`!hola !buenas`). Solo letras y números.',
+          '**Alias**: uno o más nombres, separados por espacios (`!hola !buenas`). Solo letras (a-z), números y `_`; sin acentos ni `ñ`.',
           '**Permiso**: quién lo puede usar (ver [Permisos](/docs/start#roles)).',
           '**Respuesta**: la plantilla de lo que dice el bot. El botón **Variables y funciones** muestra lo que puedes usar.',
           '**Descripción**: lo que muestra `!help`; también ayuda a la IA a elegir el comando.',
@@ -488,7 +488,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'Una lista guarda **elementos**. Cada elemento es un objeto con una clave única (`key`), un valor (`value`) y los campos que quieras. Los comandos la leen con `{LIST...}` y la cambian con los comandos integrados de listas.' },
       { type: 'heading', id: 'create', text: 'Armar una lista en el panel' },
-      { type: 'list', ordered: true, items: ['En **Listas → Nueva lista**, elige un nombre (los espacios pasan a `_`).', 'En la página de la lista, agrega elementos: **Clave**, **Valor** y, si quieres, **Campos** extra en JSON (`{"puntos": 3}`).', 'Opcional: un **vencimiento** para que los elementos se borren solos (ver abajo).'] },
+      { type: 'list', ordered: true, items: ['En **Listas → Nueva lista**, elige un nombre: letras (a-z), números y `_`, guardado en minúsculas (los espacios pasan a `_`).', 'En la página de la lista, agrega elementos: **Clave**, **Valor** y, si quieres, **Campos** extra en JSON (`{"puntos": 3}`).', 'Opcional: un **vencimiento** para que los elementos se borren solos (ver abajo).'] },
       { type: 'paragraph', text: 'Cada elemento tiene además `timestamp`: cuándo se agregó, en milisegundos. Lo pone el bot.' },
       { type: 'heading', id: 'read', text: 'Leer una lista' },
       {

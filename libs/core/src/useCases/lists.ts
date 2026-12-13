@@ -1,4 +1,5 @@
 import { ChatCommandError } from '../domain/commands';
+import { isChatName } from '../domain/names';
 import { CHAT_LIST_TIMESTAMP_FIELD, ChatListExpirationChange, ChatListItem } from '../domain/lists';
 import type { ChatCommandRepository, ChatListRepository } from '../domain/ports';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -9,12 +10,17 @@ export const MAX_LIST_EXPIRATION_MINUTES = 366 * 24 * 60;
 
 const RESERVED_NAMES = ['__proto__', 'prototype', 'constructor'];
 
-export const normalizeChatListName = (value: string): string => value.trim().replace(/\s+/g, '_');
+/** A list name as typed, the way lists are stored and looked up: lowercase, spaces as underscores. */
+export const normalizeChatListName = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, '_');
 
-/** A list name that can be stored: 1 to 100 characters, spaces as underscores. */
+/**
+ * A list name that can be stored: 1 to 100 lowercase letters a-z, numbers, or underscores, like command
+ * aliases (spaces become underscores; accents, ñ, and other symbols are refused).
+ */
 export const validateChatListName = (rawName: string): string => {
   const name = normalizeChatListName(rawName);
   if (!name || name.length > 100) throw new ChatCommandError('The list name must have between 1 and 100 characters.');
+  if (!isChatName(name)) throw new ChatCommandError(`The list name "${rawName.trim()}" is not valid: use only letters (a-z), numbers, and _.`);
   if (RESERVED_NAMES.includes(name)) throw new ChatCommandError('That list name is reserved.');
   return name;
 };

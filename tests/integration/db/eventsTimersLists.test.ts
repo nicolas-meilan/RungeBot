@@ -100,6 +100,14 @@ describe('chat lists', () => {
     expect(await query('SELECT name, is_available FROM chat_list')).toEqual([{ name: 'cola_de_juego', is_available: 1 }]);
   });
 
+  it('stores list names in lowercase and finds them in any case', async () => {
+    await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'Cola_1')).resolves.toBe(true);
+    await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'COLA_1')).resolves.toBe(false);
+    await getBootedServices().lists.addItem(OWNER_USER_ID, 'cola_1', { key: 'ana', value: 'Ana' });
+    expect(await query('SELECT name FROM chat_list')).toEqual([{ name: 'cola_1' }]);
+    expect((await lists.getChatLists(OWNER_USER_ID)).cola_1.map(({ key }) => key)).toEqual(['ana']);
+  });
+
   it('adds an initial item when creating and to an existing list, ignoring repeated keys', async () => {
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'ana', value: 'Ana' } })).resolves.toBe(true);
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'beto', value: 'Beto' } })).resolves.toBe(true);
@@ -124,6 +132,10 @@ describe('chat lists', () => {
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, '   ')).rejects.toThrow('The list name must have between 1 and 100 characters.');
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'x'.repeat(101))).rejects.toThrow('between 1 and 100');
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, '__proto__')).rejects.toThrow('That list name is reserved.');
+    for (const name of ['año', 'canción', 'cola-juego', 'cola!']) {
+      await expect(getBootedServices().lists.saveList(OWNER_USER_ID, name))
+        .rejects.toThrow(`The list name "${name}" is not valid: use only letters (a-z), numbers, and _.`);
+    }
     await expect(getBootedServices().lists.saveList(999, 'q')).rejects.toThrow('The channel profile is not set up.');
   });
 
