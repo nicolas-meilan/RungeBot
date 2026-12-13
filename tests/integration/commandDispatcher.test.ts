@@ -31,8 +31,8 @@ const send = (message: string, user: ChatUser = CHAT_USERS.viewer) => {
 const addCommand = (
   aliases: string[],
   response: string,
-  options: { role?: UserRole; sub?: boolean } = {},
-) => getBootedServices().commands.addCommand(OWNER_USER_ID, aliases, { response }, '', options.role, options.sub);
+  options: { roles?: UserRole[]; sub?: boolean } = {},
+) => getBootedServices().commands.addCommand(OWNER_USER_ID, aliases, { response }, '', options.roles, options.sub);
 
 const notifications = () => overlay.commandExecuted.mock.calls.map(([event]) => event as Record<string, unknown>);
 
@@ -124,14 +124,25 @@ describe('stored commands', () => {
     expect(notifications()[0]).toMatchObject({ command: '!dado', data: { user: 'ana' } });
   });
 
-  it('denies commands above the user role, without notifying the overlay', async () => {
-    await addCommand(['modonly'], 'secreto', { role: UserRole.MOD });
+  it('denies commands to users without one of their roles, without notifying the overlay', async () => {
+    await addCommand(['modonly'], 'secreto', { roles: [UserRole.MOD] });
     await expect(send('!modonly')).resolves.toEqual(['You are not allowed to do that']);
     expect(overlay.commandExecuted).not.toHaveBeenCalled();
 
     chat.clear();
     await expect(send('!modonly', CHAT_USERS.mod)).resolves.toEqual(['secreto']);
-    await expect(send('!modonly', CHAT_USERS.bot)).resolves.toEqual(['secreto']);
+    await expect(send('!modonly', CHAT_USERS.vip)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!modonly', CHAT_USERS.bot)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!modonly', { ...CHAT_USERS.bot, isMod: true })).resolves.toEqual(['secreto']);
+    await expect(send('!modonly', CHAT_USERS.broadcaster)).resolves.toEqual(['secreto']);
+  });
+
+  it('keeps a subscriber command from a VIP who is not subscribed', async () => {
+    await addCommand(['subs'], 'para subs', { roles: [UserRole.SUBSCRIPTOR] });
+    await expect(send('!subs', CHAT_USERS.vip)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!subs', CHAT_USERS.mod)).resolves.toEqual(['You are not allowed to do that']);
+    await expect(send('!subs', CHAT_USERS.subscriber)).resolves.toEqual(['para subs']);
+    await expect(send('!subs', { ...CHAT_USERS.vip, isSubscriber: true })).resolves.toEqual(['para subs']);
   });
 
   it('does not run subcommands from the chat', async () => {
@@ -196,8 +207,17 @@ describe('commands calling commands', () => {
     await expect(send('!grita')).resolves.toEqual(['[viewer]']);
   });
 
+  it('runs and calls aliases with underscores, and reads lists by name in any case', async () => {
+    await addCommand(['sumar_punto'], 'punto para {word}', { sub: true });
+    await addCommand(['dar_punto'], '{command=(!sumar_punto {word})}');
+    await expect(send('!DAR_PUNTO ana')).resolves.toEqual(['punto para ana']);
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'Cola', { initialItem: { key: 'ana', value: 'Ana' } });
+    await addCommand(['quien'], '{LIST.Cola.find(ana).value} {LIST.COLA.ison}');
+    await expect(send('!quien')).resolves.toEqual(['Ana true']);
+  });
+
   it('refuses to call commands with a higher permission', async () => {
-    await addCommand(['secreto'], 'mod only', { role: UserRole.MOD, sub: true });
+    await addCommand(['secreto'], 'mod only', { roles: [UserRole.MOD], sub: true });
     await addCommand(['publico'], '{command=(!secreto)}');
     await expect(send('!publico', CHAT_USERS.mod)).resolves.toEqual(['You are not allowed to do that']);
   });
@@ -370,13 +390,13 @@ describe('endpoint commands', () => {
   });
 });
 
-describe('getCommandRequiredRole', () => {
-  it('returns the role of built-in and stored commands', async () => {
-    await addCommand(['vipcmd'], 'x', { role: UserRole.VIP });
-    expect(dispatcher.getCommandRequiredRole('!help', channel)).toBe(UserRole.BASIC);
-    expect(dispatcher.getCommandRequiredRole('!addcommand', channel)).toBe(UserRole.BROADCASTER);
-    expect(dispatcher.getCommandRequiredRole('!vipcmd', channel)).toBe(UserRole.VIP);
-    expect(dispatcher.getCommandRequiredRole('!nothing', channel)).toBeUndefined();
+describe('getCommandAllowedRoles', () => {
+  it('returns the roles of built-in and stored commands', async () => {
+    await addCommand(['vipcmd'], 'x', { roles: [UserRole.VIP] });
+    expect(dispatcher.getCommandAllowedRoles('!help', channel)).toEqual([UserRole.BASIC]);
+    expect(dispatcher.getCommandAllowedRoles('!addcommand', channel)).toEqual([]);
+    expect(dispatcher.getCommandAllowedRoles('!vipcmd', channel)).toEqual([UserRole.VIP]);
+    expect(dispatcher.getCommandAllowedRoles('!nothing', channel)).toBeUndefined();
   });
 });
 
@@ -401,7 +421,7 @@ describe('executeChatEventAction', () => {
   });
 
   it('runs stored commands with broadcaster permission, forwarding the event data', async () => {
-    await addCommand(['agradecer'], 'Gracias {USER.username}: {DATA.message}', { role: UserRole.MOD });
+    await addCommand(['agradecer'], 'Gracias {USER.username}: {DATA.message}', { roles: [UserRole.MOD] });
     await expect(runAction('{command=(!agradecer {DATA})}', { USER: { username: 'ana' }, DATA: { message: 'hola' } }))
       .resolves.toEqual({ response: 'Gracias ana: hola' });
   });

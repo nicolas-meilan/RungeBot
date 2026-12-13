@@ -1,4 +1,5 @@
-import { UserRole } from '../actions/userRoles';
+import { UserRole, allowedRolesFromRequiredRole, normalizeAllowedRoles } from '../actions/userRoles';
+import { isChatName } from '../domain/names';
 import { normalizeChatEventKey } from '../configuration/chatEvents';
 import {
   CHAT_COMMAND_DEFAULT_ARGUMENTS_FIELD,
@@ -22,7 +23,7 @@ import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { normalizeChannelSetting } from './channelSettings';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
-import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, normalizeChatListName } from './lists';
+import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, validateChatListName } from './lists';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -39,7 +40,7 @@ const asArray = (value: unknown, section: string): unknown[] => {
 
 const normalizeAlias = (rawAlias: unknown): string => {
   const alias = typeof rawAlias === 'string' ? rawAlias.trim().toLowerCase().replace(/^!/, '') : '';
-  if (!/^[a-z0-9]+$/.test(alias)) throw new Error(`Invalid command alias "${String(rawAlias)}".`);
+  if (!isChatName(alias)) throw new Error(`Invalid command alias "${String(rawAlias)}".`);
   if (isBuiltinChatCommandAlias(alias)) throw new Error(`!${alias} is a built-in command.`);
   return alias;
 };
@@ -122,8 +123,19 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     if (entry.description !== undefined && typeof entry.description !== 'string') {
       throw new Error('description must be text.');
     }
-    const requiredRole = permissions.parseCommandPermissionRole(String(entry.requiredRole ?? UserRole.BASIC));
-    if (!requiredRole) throw new Error(`Unknown permission "${String(entry.requiredRole)}".`);
+    const parseRole = (value: unknown): UserRole => {
+      const role = typeof value === 'string' ? permissions.parseCommandPermissionRole(value) : undefined;
+      if (!role) throw new Error(`Unknown permission "${String(value)}".`);
+      return role;
+    };
+    let allowedRoles: UserRole[];
+    if (entry.allowedRoles !== undefined) {
+      if (!Array.isArray(entry.allowedRoles)) throw new Error('allowedRoles must be an array.');
+      allowedRoles = normalizeAllowedRoles(entry.allowedRoles.map(parseRole));
+    } else {
+      // Older exports have one role: it becomes that role alone.
+      allowedRoles = allowedRolesFromRequiredRole(entry.requiredRole === undefined ? UserRole.BASIC : parseRole(entry.requiredRole));
+    }
     if (entry.isSubcommand !== undefined && typeof entry.isSubcommand !== 'boolean') {
       throw new Error('isSubcommand must be a boolean.');
     }
@@ -135,7 +147,7 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     return {
       aliases,
       description: sanitizeChatMessageText(entry.description || '').replace(/\s+/g, ' ').trim(),
-      requiredRole,
+      allowedRoles,
       isSubcommand: entry.isSubcommand === true,
       definition,
       defaults,
@@ -191,8 +203,10 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   if (!isRecord(entry) || typeof entry.name !== 'string' || !Array.isArray(entry.items)) {
     throw new Error('Lists require a name and an items array.');
   }
-  const name = normalizeChatListName(entry.name);
-  if (!name || name.length > 100 || ['__proto__', 'prototype', 'constructor'].includes(name)) {
+  let name: string;
+  try {
+    name = validateChatListName(entry.name);
+  } catch {
     throw new Error(`Invalid list name "${entry.name}".`);
   }
   if (seen.has(name)) throw new Error(`List "${name}" is repeated.`);

@@ -2,7 +2,7 @@ import { ChatPort, ChatUser } from '../../domain/chat';
 import { ChannelContext } from '../../domain/channel';
 
 import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
-import { executeCommand, getCommandRequiredRole } from '../../commandDispatcher';
+import { executeCommand, getCommandAllowedRoles } from '../../commandDispatcher';
 import { getBuiltinCommands } from '../../configuration/builtinCommands';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, splitChatMessage } from '../../utils/chatMessage';
@@ -54,9 +54,9 @@ export const executeAiCommand = async (
     return;
   }
 
-  const requiredRole = getCommandRequiredRole(command, channel);
-  if (requiredRole && !userHasAccess(user, requiredRole, channel)) {
-    sayAi(chat, channel, username, getAiAccessDeniedMessage(channel, ACTION_NOT_ALLOWED, requiredRole, command));
+  const allowedRoles = getCommandAllowedRoles(command, channel);
+  if (allowedRoles && !userHasAccess(user, allowedRoles, channel)) {
+    sayAi(chat, channel, username, getAiAccessDeniedMessage(channel, ACTION_NOT_ALLOWED, allowedRoles, command));
     logger.info(`AI command rejected for permissions: ${command}`);
     return;
   }

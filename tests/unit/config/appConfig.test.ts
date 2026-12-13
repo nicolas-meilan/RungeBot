@@ -30,8 +30,9 @@ describe('parseAppConfig', () => {
 
   it('reads how the desktop app was installed, when it says', () => {
     expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'portable' }).telemetry.distribution).toBe('portable');
+    expect(parseAppConfig({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'store' }).telemetry.distribution).toBe('store');
     expect(parseAppConfig(REQUIRED_ENV).telemetry).not.toHaveProperty('distribution');
-    expect(parseError({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'zip' }).message).toMatch(/TELEMETRY_DISTRIBUTION must be one of setup, portable, development/);
+    expect(parseError({ ...REQUIRED_ENV, TELEMETRY_DISTRIBUTION: 'zip' }).message).toMatch(/TELEMETRY_DISTRIBUTION must be one of setup, portable, store, development/);
   });
 
   it('builds the configuration from the environment', () => {
@@ -49,6 +50,7 @@ describe('parseAppConfig', () => {
       },
       server: {
         port: 7788,
+        host: '0.0.0.0',
         mode: 'all',
       },
       overlay: {
@@ -77,7 +79,7 @@ describe('parseAppConfig', () => {
     expect(config.dataDir).toBe('');
     expect(config.assetsDir).toBe('');
     expect(config.logFile).toBe('');
-    expect(config.server).toEqual({ port: 6789, mode: 'all' });
+    expect(config.server).toEqual({ port: 6789, host: '0.0.0.0', mode: 'all' });
     expect(config.overlay).toEqual({ botEventsUrl: '' });
     expect(config.ai).toEqual({ timeoutMs: 30_000, logTokenUsage: false });
     expect(config.channels).toEqual({ inactivityDays: 30 });
@@ -94,12 +96,13 @@ describe('parseAppConfig', () => {
     const config = parseAppConfig({
       ...REQUIRED_ENV,
       PORT: ' 8080 ',
+      HOST: ' 127.0.0.1 ',
       SERVER_MODE: 'api',
       AI_TIMEOUT_MS: '120000',
       AI_LOG_TOKEN_USAGE: 'true',
     });
     expect(config.twitch.loginRedirectUri).toBe('http://localhost:8080/auth/twitch/callback');
-    expect(config.server).toEqual({ port: 8080, mode: 'api' });
+    expect(config.server).toEqual({ port: 8080, host: '127.0.0.1', mode: 'api' });
     expect(config.ai.timeoutMs).toBe(120_000);
     expect(config.ai.logTokenUsage).toBe(true);
   });

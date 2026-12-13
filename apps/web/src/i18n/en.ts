@@ -288,6 +288,7 @@ export const en = {
     MOD: 'Moderators',
     BOT: 'The bot',
     BROADCASTER: 'Broadcaster',
+    onlyBroadcaster: 'Only the broadcaster',
   },
   commands: {
     title: 'Commands',
@@ -348,6 +349,9 @@ export const en = {
     aliases: 'Aliases',
     aliasesHint: 'One or more, separated by spaces: !hello !hi',
     role: 'Who can use it',
+    rolesHint: 'Each role on its own: a moderator who is not a subscriber cannot use a command only for subscribers. The broadcaster always can.',
+    rolesEveryoneHint: 'Anyone in the chat.',
+    rolesNoneHint: 'Only the broadcaster.',
     response: 'Response',
     responseHint: 'A template: text with variables such as {USER.displayName}, arguments such as {name}, and functions. With a request, {ENDPOINT_RESPONSE...} holds its answer.',
     descriptionHint: 'What !help shows for it.',
@@ -608,6 +612,8 @@ export const en = {
     startWithSystem: {
       label: 'Start with the system',
       hint: 'RungeBot opens in the tray when you log in to the computer, so the bot runs without opening the window.',
+      settingsHint: 'RungeBot opens when you log in to Windows, so the bot runs without you starting it. Turn it on or off in Windows\' startup apps.',
+      openSettings: 'Open Windows settings',
     },
     keepRunningOnClose: {
       label: 'Keep running when closed',

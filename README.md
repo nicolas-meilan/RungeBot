@@ -129,6 +129,7 @@ The broadcaster is **not** configured here: a channel is added from the command 
 | `ASSETS_DIR` | No | Folder with the files shipped with the bot: `data/`, `apps/web/dist` (the panel), and `apps/overlay/dist` (the overlay page), with that same layout. Packaged builds (the desktop app) set it; a relative path counts from the project folder. Default: the project folder. |
 | `LOG_FILE` | No | File the server also writes its log to, besides the console. It rotates at 5 MB and keeps 5 files. A relative path counts from `DATA_DIR`. Default: none (console only). |
 | `PORT` | No | The only HTTP port of the server: the Twitch logins, the [panel API](#panel-api), the [overlay pages](#obs-integration), the overlay events WebSocket, and `/health`. Default: `6789`. |
+| `HOST` | No | The address the HTTP server listens on. Default: `0.0.0.0` (every network interface, as a server in Docker or a VM needs). The desktop app uses `127.0.0.1`: only this computer reaches it, and Windows' firewall does not ask. |
 | `SERVER_MODE` | No | What the process runs: `all` (default: the bot and the HTTP server), `api` (only the HTTP server, without connecting to any chat), or `bot` (only the bot, without listening on `PORT`, so overlays get no events). |
 | `CHANNEL_INACTIVITY_DAYS` | No | Days a channel may go without a stream and without panel use before the bot [pauses it](#pausing-channels) until it goes live again. `0` never pauses. Default: `30`. The desktop app always uses the default. |
 
@@ -275,13 +276,91 @@ Both are x64 and are written to `apps/desktop/release/`. Portable means the app 
 
 ### Publishing a release
 
-Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
+Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. For a stable release it also builds the [Microsoft Store package](#microsoft-store-package) as an artifact of the run, submits it to the Store, and proposes the installer to [winget](#winget). There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
 
 The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
+
+After the workflow of a stable release ends:
+
+1. **Microsoft Store:** the `store` job submits the package (see [Store submissions from the release](#store-submissions-from-the-release)); follow the submission in Partner Center, and add what changed to the listing if needed. If the job was skipped or failed, download the run's `RungeBot-Store-<version>` artifact and submit the `.appx` there by hand. Certification takes from hours to a few days; the Store then updates the installed apps.
+2. **winget:** the `winget` job's pull request in microsoft/winget-pkgs (its link is in the job's log) is merged by winget's checks and moderators; answer there if they ask for something.
+3. **Microsoft Defender:** submit `RungeBot-Setup-<version>.exe` and `RungeBot-Portable-<version>.exe` at [Microsoft's file submission page](https://www.microsoft.com/en-us/wdsi/filesubmission) as a **Software developer**, saying it is a false positive or a new release to check. It helps SmartScreen and Defender know the files sooner.
 
 ### Updates
 
 At every start, the installed app (Windows setup) looks for a newer stable release on GitHub. If there is one whose update file is already published, it asks **Update and restart** or **Not now**. Updating downloads the installer (its SHA-512 is checked), stops the bot cleanly, installs the new version silently in the same folder, and opens RungeBot again; the data folder is kept. **Not now** is not remembered: the tray menu and the panel's menu keep offering the update until the app closes, and the next start asks again. Without a network connection, or without a newer release, nothing is shown. An installed pre-release (`-beta`) is offered newer pre-releases too; a stable version never is. The portable EXE does not update itself: it says that a new version exists and opens its release page. Started hidden with the system, the app shows a notification instead of the question.
+
+### Microsoft Store package
+
+`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which its `store` job submits to Partner Center; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
+
+The app installed from the Store differs from the installer's in a few ways:
+
+- **Its own data.** Windows redirects what a packaged app writes under `%APPDATA%` to the package's folder, which other programs (Explorer) do not see. So the Store app keeps its database, backups, overlay uploads, and logs directly in `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Roaming\RungeBot`, where **Open data folder**, the logs, and the backups open the same files. It never reads the installer's `%APPDATA%\RungeBot`: to move a channel between the two, export it from one panel and import it in the other. **Uninstalling the Store app removes this folder**, backups included: export first.
+- **Updates come from the Store.** The app does not look for GitHub releases (the Store does not accept apps that update themselves).
+- **Starting with Windows** is the package's startup task, **on by default** once the app has been opened (the installer's copy starts with it off): the tray item and the panel's button open Windows' startup apps settings, where it is turned on or off (the app cannot read or change it). Started this way, the app opens its window instead of staying in the tray: the task passes no arguments.
+- Notifications use the package's app ID, and the statistics report `distribution = store`.
+
+The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files; its SmartScreen answer mentions winget either way.
+
+#### Store submissions from the release
+
+The `store` job of [release.yml](.github/workflows/release.yml) submits each stable release's package with the [Microsoft Store CLI](https://github.com/microsoft/msstore-cli) (`msstore`, pinned): a new submission that replaces the previous package and keeps the listing, sent to certification; the Store publishes it once certified. The CLI accepts only `.msix` files, so the job copies the `.appx` (the same format) under that name. It only updates an app that already has a published submission: the first one goes in by hand. It signs in as a Microsoft Entra application, set up once:
+
+1. In Partner Center, **Account settings → User management → Microsoft Entra applications**, create (or add) an application with the **Manager** role, and add it a key (its secret; it expires, renew it before then).
+2. In the repository (Settings → Secrets and variables → Actions), the variables `MSSTORE_TENANT_ID` (the tenant ID), `MSSTORE_SELLER_ID` (Account settings → Legal info → Developer → Seller ID), and `MSSTORE_CLIENT_ID` (the application's client ID), and the secret `MSSTORE_CLIENT_SECRET` (the key).
+
+Without them the job only warns, and the run's artifact is submitted by hand. If a submission is already in progress in Partner Center, the job fails: finish or delete that submission and run the workflow again for the tag (Actions → Release → Run workflow), or submit the artifact by hand.
+
+#### Building and trying a Store package locally
+
+A package to submit must be built with the release's build variables (the release workflow sets them; locally, `yarn dist:desktop:store` would take `PUBLIC_CLIENT_ID` from your `.env` and leave `TELEMETRY_KEY` out). Both are public repository variables, read here with the GitHub CLI:
+
+```bash
+export PUBLIC_CLIENT_ID="$(gh variable get PUBLIC_CLIENT_ID)" TELEMETRY_KEY="$(gh variable get TELEMETRY_KEY)"
+yarn dist:desktop:store          # apps/desktop/release/RungeBot-Store-<version>.appx
+yarn smoke:desktop <version>     # the app in release/win-unpacked (the same one the package holds) starts and answers
+```
+
+To try it before submitting it:
+
+1. Quit any other RungeBot (tray → **Quit**): both use port 6789. If the installer's copy starts with the system, turn that off while testing.
+2. Turn on **Settings → System → For developers → Developer Mode**: Windows installs an unsigned package only then.
+3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
+
+   ```powershell
+   $version = '0.1.5'   # the package's version
+   Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
+   $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
+   Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+   Copy-Item "apps\desktop\release\RungeBot-Store-$version.appx" "$env:TEMP\RungeBot-Store.zip" -Force
+   Expand-Archive "$env:TEMP\RungeBot-Store.zip" -DestinationPath $dir -Force
+   Add-AppxPackage -Register "$dir\AppxManifest.xml"
+   ```
+
+4. Open it from Start (search **RungeBot**) or with `explorer.exe "shell:AppsFolder\Rungekutta.RungeBot_navqaxpbnpw3a!RungeBot"`. It starts with empty data: log in again, or import an export.
+5. Check that:
+   - Windows' firewall does not ask (the server listens on `127.0.0.1`), and logging in the broadcaster and the bot asks for no camera.
+   - The panel, the Twitch logins, and an overlay in OBS (`http://localhost:6789/overlay/...`) work.
+   - **Help → Open data folder** opens `%LOCALAPPDATA%\Packages\Rungekutta.RungeBot_navqaxpbnpw3a\LocalCache\Roaming\RungeBot`, with files; **Back up now** writes there.
+   - The tray's **Start with Windows…** and the panel's button (Settings → Desktop app) open Windows' startup apps, with RungeBot listed.
+   - No "new version" notice appears, even with a newer release on GitHub.
+   - Notifications (Copy overlay URL from the tray) show as RungeBot, and the taskbar and Start icons are transparent, not on an accent-colored plate (Windows caches icons: unpin it, or restart Explorer, if it still shows the old one).
+6. Remove it, with its data: `Get-AppxPackage *RungeBot* | Remove-AppxPackage`, then delete `%USERPROFILE%\RungeBotStoreTest`.
+
+### winget
+
+The Windows installer is also in winget, the Windows Package Manager, as `Rungekutta.RungeBot`: `winget install RungeBot` downloads and installs it silently (per user), without the browser's download warning. After each stable release, the `winget` job of [release.yml](.github/workflows/release.yml) runs [Komac](https://github.com/russellbanks/Komac) (pinned, its binary checked) to open a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the new installer, reusing the previous version's manifest; winget's moderators and checks merge it. It needs a fork of microsoft/winget-pkgs in the repository owner's account and the repository secret `WINGET_TOKEN`, a **classic** token with the `public_repo` scope (fine-grained tokens do not work); without the secret, the job only warns.
+
+The first version goes in by hand, once:
+
+```powershell
+winget install RussellBanks.Komac
+$env:GITHUB_TOKEN = '<the classic token>'
+komac new Rungekutta.RungeBot --version <version> --urls https://github.com/nicolas-meilan/RungeBot/releases/download/v<version>/RungeBot-Setup-<version>.exe --submit
+```
+
+Komac detects the NSIS installer and asks for the rest: publisher `Rungekutta` (as in the Microsoft Store), package name `RungeBot`, publisher and package URL `https://rungebot.app/`, publisher support URL `https://rungebot.app/#faq` (the questions, then the guide, Discord, and GitHub issues), privacy URL `https://rungebot.app/privacy/`, license `PolyForm Noncommercial 1.0.0` with URL `https://polyformproject.org/licenses/noncommercial/1.0.0`, short description `Free Twitch chat bot: commands, timers, giveaways, OBS alerts with text to speech, and your own AI.`, moniker `rungebot`, tags `twitch`, `chatbot`, `obs`, `overlay`, `streaming`. Upgrade behavior `install` (the new installer goes over the old one, as the app's own update does; the data folder is kept), scope `user`; installer switches, commands, file extensions, and protocols stay empty. The installer's silent mode (`/S`) skips its pages, the terms page included: the panel asks for the terms anyway.
 
 ### Moving from `yarn start`
 
@@ -293,7 +372,7 @@ Keep a separate copy of the old database and key until confirming that the panel
 
 ### Code signing
 
-Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store. See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+Signing identifies the publisher and protects the file from being altered after signing. It does **not** guarantee that SmartScreen immediately stops showing its “unrecognized app” warning: reputation for a new publisher and new file builds over time, and EV certificates no longer bypass that warning. Microsoft says the most reliable way to avoid download warnings is distribution through the Microsoft Store, which RungeBot does for free (see [Microsoft Store package](#microsoft-store-package)). See Microsoft's [SmartScreen reputation guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
 For public Windows downloads outside the Store, buy an **OV Authenticode code-signing certificate** from a trusted certificate authority, complete its identity checks, then sign every release with the same publisher identity. Microsoft's current guidance puts OV certificates around **USD 150–300/year**; the authority, key storage, taxes, and Argentina-specific availability affect the quote. Public keys are commonly held in a hardware token or HSM. If the CA provides a PFX file instead, electron-builder can use it during `yarn dist:desktop:setup` or `yarn dist:desktop:portable` when `CSC_LINK` points to that file and `CSC_KEY_PASSWORD` is set in the build environment. Keep the password out of committed files and shell history. Hardware-backed certificates need the CA's signing tool or a signing integration instead of a PFX path.
 
@@ -305,18 +384,18 @@ For macOS, a **Developer ID Application** certificate plus notarization is a sep
 
 ### Permissions and roles
 
-Every command has a **required role**. A viewer can run it if their role is that one or higher:
+Every command lists the **roles that can run it**, each on its own: a viewer can run it when they have one of those roles. A viewer can have several (a moderator who is also a subscriber), and the bot account has `BOT` plus the roles it has in the channel. The broadcaster can always run everything. For example, a command for `SUBSCRIPTOR` alone is not for a moderator or a VIP who is not subscribed; one for `SUBSCRIPTOR` and `MOD` is for both.
 
 | Role | Who | Accepted names |
 | --- | --- | --- |
-| `BASIC` | Everyone (default) | `basic`, `all`, `todos`, `public`, `publico` |
-| `SUBSCRIPTOR` | Subscribers and above | `subscriptor`, `subscriber`, `sub`, `suscriptor` |
-| `VIP` | VIPs and above | `vip` |
-| `MOD` | Moderators and above | `mod`, `moderator`, `moderador` |
-| `BOT` | The bot account and the broadcaster | `bot` |
-| `BROADCASTER` | Only the broadcaster | `broadcaster`, `streamer` |
+| `BASIC` | Everyone (default; with it, the others are not needed) | `basic`, `all`, `todos`, `public`, `publico` |
+| `SUBSCRIPTOR` | Subscribers | `subscriptor`, `subscriber`, `sub`, `suscriptor` |
+| `VIP` | VIPs | `vip` |
+| `MOD` | Moderators | `mod`, `moderator`, `moderador` |
+| `BOT` | The bot account | `bot` |
+| `BROADCASTER` | Only the broadcaster: a command with no other role | `broadcaster`, `streamer` |
 
-The roles, their names, and which role can access what are defined in [`data/command-permissions.json`](data/command-permissions.json).
+The roles and their names are defined in [`data/command-permissions.json`](data/command-permissions.json). Built-in commands keep one role each, which works the same way: info commands are for everyone and admin commands for the broadcaster (or moderators, see [channel settings](#channel-settings)). Until migration `022_command_allowed_roles`, a command's single role also let in the roles above it; the migration kept each command's role alone (a `MOD` command is for moderators only).
 
 ### Kinds of commands
 
@@ -326,7 +405,7 @@ The roles, their names, and which role can access what are defined in [`data/com
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
 | **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
 
-Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and keep only letters and numbers. A stored command can have several aliases that share the same response, description, and permission.
+Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and use only letters (a-z), numbers, and `_` (no accents, `ñ`, or other symbols), stored in lowercase. A stored command can have several aliases that share the same response, description, and permission.
 
 ### Command prefix
 
@@ -451,7 +530,7 @@ Options go after the response and before the optional final description:
 
 | Option | Example | Description |
 | --- | --- | --- |
-| Permission | `/ MOD`, `/ permission=VIP` | Required role (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
+| Permission | `/ MOD`, `/ permission=VIP`, `/ role=sub,vip` | The roles that can run it, separated by commas (default `BASIC`). See [Permissions and roles](#permissions-and-roles). |
 | Subcommand | `/ subcommand`, `/ subcommand=true` | Marks the command as internal. See [Subcommands](#subcommands). |
 | Separator | `/ separator=" "` | Splits the positional input into several arguments. |
 | Optional arguments | `/ optional=title,tags` | Arguments that may be left out. They are typed after the required ones, in this order. |
@@ -585,7 +664,7 @@ Repeated `@` are collapsed into one, so `@{user}` works whether or not the viewe
 
 Permissions:
 
-- A command can only call commands whose permission is the same or lower. A `VIP` command cannot call a `MOD` command, but a `MOD` command can call a `VIP` one.
+- A command can only call commands that let in everyone it lets in. A `SUBSCRIPTOR` command can call a `SUBSCRIPTOR, MOD` command or a `BASIC` one, but not a `MOD` one.
 - **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. This is how a `BASIC` command can add the viewer to a list with `{command=(!addlistitem ...)}`. Built-in list commands return `true` or `false` so they can be used inside `if`.
 
 ### Limits
@@ -674,7 +753,7 @@ Here `!categoria valorant` uses `516575` as `game_id`, and the stored title and 
 
 ## Lists
 
-Lists store items for the channel (a queue, a set of messages, scores...). Each item is a JSON object with a unique `key`, a `value`, and any additional fields. Spaces in list names and field names become `_`.
+Lists store items for the channel (a queue, a set of messages, scores...). Each item is a JSON object with a unique `key`, a `value`, and any additional fields. List names follow the same rule as command names: letters (a-z), numbers, and `_`, stored in lowercase and found in any case (`{LIST.Cola...}` reads `cola`); spaces become `_` and any other character is rejected. Spaces in field names become `_`.
 
 ```text
 !addlist tournament players
@@ -873,7 +952,7 @@ File format (every section and field marked optional can be left out):
     {
       "aliases": ["!hello", "!hi"],
       "description": "Greets the user",
-      "requiredRole": "basic",
+      "allowedRoles": ["SUBSCRIPTOR", "MOD"],
       "isSubcommand": false,
       "definition": {
         "response": "Hello, @{USER.username}!",
@@ -912,7 +991,7 @@ File format (every section and field marked optional can be left out):
 | `settings` | Optional. The [channel settings](#channel-settings) the channel changed; the ones left out use their default. |
 | `definition.response` | The only required part of a definition. |
 | `definition.request` | Makes it an endpoint command; it runs before `response` is rendered. |
-| `requiredRole` | Optional, default `basic`. |
+| `allowedRoles` | Optional, default everyone (`["BASIC"]`); `[]` is only the broadcaster. Exports from before `allowedRoles` have `requiredRole`, a single role, imported as that role alone. |
 | `isSubcommand` | Optional, default `false`. |
 | `defaults` | Optional. `lookupValues` lets several keys share the same values. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
@@ -957,7 +1036,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /commands`, `GET /commands/<alias>` | broadcaster, mods | The stored commands, subcommands included. Each `definition` carries its `argumentSeparator`: `/` when none is stored. |
-| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, requiredRole?, isSubcommand? }`. An `argumentSeparator` of `/` is the default and is not stored. |
+| `POST /commands` | broadcaster, mods | Creates a command: `{ aliases, definition: { response, argumentSeparator?, optionalArguments?, request? }, description?, allowedRoles?, isSubcommand? }`. An `argumentSeparator` of `/` is the default and is not stored. |
 | `PUT /commands/<alias>` | broadcaster, mods | Replaces the whole command, with the body of `POST` (aliases included); its default values stay. |
 | `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
 | `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |
@@ -1029,10 +1108,9 @@ erDiagram
     user ||--o{ chat_command_alias : owns
     chat_command_value ||--o{ chat_command_alias : exposed_as
     chat_command_value ||--o{ chat_command_default_value : has_defaults
-    chat_permission_role ||--o{ chat_command_value : required_by
+    chat_command_value ||--o{ chat_command_role : allowed_roles
+    chat_permission_role ||--o{ chat_command_role : allows
     chat_permission_role ||--o{ chat_permission_role_alias : named_by
-    chat_permission_role ||--o{ chat_permission_access : required_role
-    chat_permission_role ||--o{ chat_permission_access : viewer_role
     chat_permission_role ||--o{ chat_builtin_command_permission : required_by
     user ||--o| chat_channel_settings : configures
     user ||--o| channel_state : runs
@@ -1089,11 +1167,14 @@ erDiagram
         string target_field PK
         string values_json "JSON"
     }
+    chat_command_role {
+        int chat_command_value_id PK, FK
+        int role_id PK, FK
+    }
     chat_command_value {
         int id PK
         string value "definition JSON"
         string description
-        int required_role_id FK
         boolean is_subcommand "default false"
     }
     chat_event {
@@ -1106,7 +1187,7 @@ erDiagram
     chat_list {
         int id PK
         int user_id FK "UK with name"
-        string name "UK with user_id"
+        string name "UK with user_id, lowercase a-z0-9_"
         boolean is_available "default true"
         int created_at
         int expire_after_minutes "nullable"
@@ -1118,10 +1199,6 @@ erDiagram
         int position "UK with list_id"
         string data_json "JSON"
         int created_at
-    }
-    chat_permission_access {
-        int required_role_id PK, FK
-        int viewer_role_id PK, FK
     }
     chat_permission_role {
         int id PK
@@ -1221,7 +1298,7 @@ erDiagram
 
 - `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
 - A command (`chat_command_value`) stores its definition as JSON and can have several aliases. Each alias belongs to a channel: `(user_id, alias)` is unique. Default values point to the command, not to an alias.
-- Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_permission_access` lists which viewer roles meet each required role.
+- Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_command_role` lists the roles that can run each command (none: only the broadcaster).
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.

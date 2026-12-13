@@ -13,7 +13,6 @@ import { createServerNotices, type ServerNotices } from './services/serverNotice
 import { inactiveTelemetry, type ServerTelemetry } from './services/telemetry';
 import { inactiveUsageStats, type UsageStats } from './services/usageStats';
 
-const HOSTNAME = '0.0.0.0';
 /** Largest JSON body: the export of a channel with many commands passes Express's default 100 KB. */
 const JSON_BODY_LIMIT = '5mb';
 
@@ -26,10 +25,10 @@ export interface RunningApplication {
   stop: () => Promise<void>;
 }
 
-/** Starts the HTTP server (API, overlay pages, overlay events) on PORT, after its bootstrap hooks. */
-const listen = async (app: NestExpressApplication, port: number): Promise<string> => {
+/** Starts the HTTP server (API, overlay pages, overlay events) on HOST and PORT, after its bootstrap hooks. */
+const listen = async (app: NestExpressApplication, port: number, host: string): Promise<string> => {
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
-  await app.listen(port, HOSTNAME);
+  await app.listen(port, host);
   const address = app.getHttpServer().address() as AddressInfo;
   return `http://localhost:${address.port}`;
 };
@@ -53,7 +52,7 @@ export const startApplication = async (
   repos: Repositories,
   { onNotice, telemetry = inactiveTelemetry, usage = inactiveUsageStats }: StartApplicationOptions = {},
 ): Promise<RunningApplication> => {
-  const { mode, port } = getAppConfig().server;
+  const { mode, port, host } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
 
   const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry, usage);
@@ -68,7 +67,7 @@ export const startApplication = async (
   }
   try {
     if (mode === 'bot') await app.init();
-    else url = await listen(app as NestExpressApplication, port);
+    else url = await listen(app as NestExpressApplication, port, host);
   } catch (error) {
     await app.close();
     throw error;

@@ -17,6 +17,20 @@ export const roleLabel = (role: string): string => (
   role in ROLE_KEYS ? i18n.t(ROLE_KEYS[role as keyof typeof ROLE_KEYS]) : role
 );
 
+/** The order the panel shows the roles in; the broadcaster is not one a command lists, but the editor shows it. */
+export const ROLE_DISPLAY_ORDER = ['BASIC', 'VIP', 'SUBSCRIPTOR', 'MOD', 'BOT', 'BROADCASTER'] as const;
+
+const byDisplayOrder = (roles: readonly string[]): string[] => [...roles].sort((first, second) => (
+  ROLE_DISPLAY_ORDER.indexOf(first as typeof ROLE_DISPLAY_ORDER[number]) - ROLE_DISPLAY_ORDER.indexOf(second as typeof ROLE_DISPLAY_ORDER[number])
+));
+
+/** Who can run a command, in short: everyone, only the broadcaster, or its roles. */
+export const allowedRolesLabel = (roles: readonly string[]): string => {
+  if (roles.includes('BASIC')) return roleLabel('BASIC');
+  if (roles.length === 0) return i18n.t('roles.onlyBroadcaster');
+  return byDisplayOrder(roles).map(roleLabel).join(' · ');
+};
+
 export interface Header {
   name: string;
   value: string;
@@ -27,7 +41,8 @@ export interface CommandForm {
   aliases: string;
   response: string;
   description: string;
-  requiredRole: string;
+  /** Each role on its own; BASIC is everyone, none is only the broadcaster. */
+  allowedRoles: string[];
   isSubcommand: boolean;
   argumentSeparator: string;
   optionalArguments: string;
@@ -45,7 +60,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   aliases: '',
   response: '',
   description: '',
-  requiredRole: 'BASIC',
+  allowedRoles: ['BASIC'],
   isSubcommand: false,
   argumentSeparator: '/',
   optionalArguments: '',
@@ -76,13 +91,13 @@ export const readRequest = (command: Pick<Command, 'definition'>): CommandReques
 );
 
 export const toCommandForm = (command: Command): CommandForm => {
-  const { aliases, definition, description, requiredRole, isSubcommand } = command;
+  const { aliases, definition, description, allowedRoles, isSubcommand } = command;
   const request = readRequest(command);
   return {
     aliases: aliases.map(aliasLabel).join(' '),
     response: definition.response,
     description,
-    requiredRole,
+    allowedRoles,
     isSubcommand,
     argumentSeparator: definition.argumentSeparator ?? '',
     optionalArguments: (definition.optionalArguments ?? []).join(' '),
@@ -118,7 +133,7 @@ export const toCommandBody = (form: CommandForm): CreateCommand => {
   return {
     aliases: words(form.aliases),
     description: form.description,
-    requiredRole: form.requiredRole,
+    allowedRoles: form.allowedRoles.includes('BASIC') ? ['BASIC'] : form.allowedRoles,
     isSubcommand: form.isSubcommand,
     definition: {
       response: form.response,

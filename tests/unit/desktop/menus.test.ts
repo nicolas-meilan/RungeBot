@@ -10,6 +10,7 @@ const actions = (): TrayActions => ({
   copyOverlayUrl: vi.fn(),
   restartBot: vi.fn(),
   setAutoStart: vi.fn(),
+  openStartupSettings: vi.fn(),
   quit: vi.fn(),
   installUpdate: vi.fn(),
   cancelUpdate: vi.fn(),
@@ -27,7 +28,7 @@ const actions = (): TrayActions => ({
 });
 
 const state = (changes: Partial<TrayState> = {}): TrayState => ({
-  status: 'running', notices: [], overlayUrls: [], autoStart: false, update: { status: 'none' }, ...changes,
+  status: 'running', notices: [], overlayUrls: [], autoStart: false, autoStartMode: 'switch', update: { status: 'none' }, ...changes,
 });
 
 const item = (menu: MenuItemConstructorOptions[], label: string) => {
@@ -108,6 +109,17 @@ describe('buildTrayMenu', () => {
     expect(wired.setAutoStart).toHaveBeenCalledWith(false);
     expect(wired.quit).toHaveBeenCalledOnce();
     for (const action of Object.values(wired.help)) expect(action).toHaveBeenCalledOnce();
+  });
+
+  it('opens Windows\' startup settings from the Microsoft Store app instead of a checkbox', () => {
+    const wired = actions();
+    const menu = buildTrayMenu(state({ autoStartMode: 'settings' }), texts, wired);
+    expect(menu.some((entry) => entry.label === 'Iniciar con el sistema')).toBe(false);
+    const settings = item(menu, 'Iniciar con Windows…');
+    expect(settings.type).toBeUndefined();
+    click(settings);
+    expect(wired.openStartupSettings).toHaveBeenCalledOnce();
+    expect(wired.setAutoStart).not.toHaveBeenCalled();
   });
 });
 

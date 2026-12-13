@@ -36,6 +36,7 @@ describe('buildServerEnv', () => {
       PUBLIC_CLIENT_ID: 'public-id',
       ENCRYPTION_KEY: options.encryptionKey,
       PORT: '6789',
+      HOST: '127.0.0.1',
       APP_VERSION: '1.2.3',
       SERVER_MODE: 'all',
       TELEMETRY: 'on',
@@ -57,6 +58,7 @@ describe('buildServerEnv', () => {
       NODE_OPTIONS: '--require evil.js',
       ELECTRON_RUN_AS_NODE: '1',
       PORT: '1234',
+      HOST: '0.0.0.0',
       TELEMETRY_KEY: 'phc_other',
       TELEMETRY_HOST: 'https://elsewhere.test',
       UNDEFINED: undefined,
@@ -65,6 +67,7 @@ describe('buildServerEnv', () => {
     expect(env.SERVER_MODE).toBe('all');
     expect(env.DATA_DIR).toBe(options.dataDir);
     expect(env.PORT).toBe('6789');
+    expect(env.HOST).toBe('127.0.0.1');
     for (const name of ['PRIVATE_CLIENT_SECRET', 'TELEMETRY_HOST', 'LOGIN_REDIRECT_URI', 'NODE_OPTIONS', 'ELECTRON_RUN_AS_NODE', 'UNDEFINED']) {
       expect(env).not.toHaveProperty(name);
     }

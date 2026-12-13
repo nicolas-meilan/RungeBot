@@ -69,7 +69,7 @@ const StepCard = ({ step }: { step: SetupStep }) => {
     fields = (
         <>
           <StepField label={f('aliases')}><CodeValue code={name} what={f('aliases')} /></StepField>
-          {step.role && step.role !== 'BASIC' && <StepField label={f('role')}><Plain><code className={inlineCodeClass}>{step.role}</code></Plain></StepField>}
+          {step.roles && !step.roles.includes('BASIC') && <StepField label={f('role')}><Plain><code className={inlineCodeClass}>{step.roles.join(', ')}</code></Plain></StepField>}
           {step.subcommand && <StepField label={f('subcommand')}><Plain>{t('docs.steps.fields.yes')}</Plain></StepField>}
           {step.optional?.length ? <StepField label={f('optional')}><CodeValue code={step.optional.join(' ')} what={f('optional')} /></StepField> : null}
           {step.separator && <StepField label={f('separator')}><Plain>{step.separator === ' ' ? t('docs.steps.fields.space') : <code className={inlineCodeClass}>{step.separator}</code>}</Plain></StepField>}

@@ -42,15 +42,15 @@ describe('command lists', () => {
     ]);
   });
 
-  it('!vipcommands lists the commands up to VIP', async () => {
+  it('!vipcommands lists the commands a VIP can run: their own and everyone\'s', async () => {
     const [answer] = await send('!vipcommands');
     expect(answer.startsWith('VIP commands: 💻 ')).toBe(true);
-    expect(answer.split(' 💻 ').slice(1)).toEqual(['!alfa', '!sub', '!vipx', '!zeta']);
+    expect(answer.split(' 💻 ').slice(1)).toEqual(['!alfa', '!vipx', '!zeta']);
   });
 
   it('!modcommands adds the delegable admin commands only when mods are allowed to use them', async () => {
     const [withoutAdmin] = await send('!modcommands');
-    expect(withoutAdmin.split(' 💻 ').slice(1)).toEqual(['!alfa', '!modx', '!sub', '!vipx', '!zeta']);
+    expect(withoutAdmin.split(' 💻 ').slice(1)).toEqual(['!alfa', '!modx', '!zeta']);
 
     await admin('!allowmodsadmincommands on');
     const answer = (await send('!modcommands')).join(' 💻 ');
@@ -89,7 +89,7 @@ describe('!help', () => {
   it('shows the admin permission as moderators once they are allowed', async () => {
     await admin('!allowmodsadmincommands on');
     const [answer] = await send('!help !addlist');
-    expect(answer.endsWith('permission: moderador o superior.')).toBe(true);
+    expect(answer.endsWith('permission: moderadores.')).toBe(true);
     const [settings] = await (chat.clear(), send('!help !allowmodsadmincommands'));
     expect(settings.endsWith('permission: broadcaster.')).toBe(true);
   });
@@ -100,13 +100,13 @@ describe('!help', () => {
 
   it.each([
     ['!addcommand !hola / Hola', '!hola: no description set; usage: no arguments; permission: todos.'],
-    ['!addcommand !eco / {VALUE} / VIP / repite', '!eco: repite; usage: !eco [text]; permission: vip o superior.'],
-    ['!addcommand !json / {DATA.user_name} / MOD', '!json: no description set; usage: !json {"user_name":"..."}; permission: moderador o superior.'],
-    ['!addcommand !raw / {DATA} / BOT', '!raw: no description set; usage: !raw {"field":"..."}; permission: bot o broadcaster.'],
+    ['!addcommand !eco / {VALUE} / VIP / repite', '!eco: repite; usage: !eco [text]; permission: vips.'],
+    ['!addcommand !json / {DATA.user_name} / MOD', '!json: no description set; usage: !json {"user_name":"..."}; permission: moderadores.'],
+    ['!addcommand !raw / {DATA} / BOT', '!raw: no description set; usage: !raw {"field":"..."}; permission: bot.'],
     ['!addcommand !uno / {player}', '!uno: no description set; usage: !uno <player>; permission: todos.'],
     ['!addcommand !espacio / {a} {b} / separator=" "', '!espacio: no description set; usage: !espacio <a> <b>; permission: todos.'],
     ['!addcommand !barra / {a} {b} / separator=|', '!barra: no description set; usage: !barra <a>|<b>; permission: todos.'],
-    ['!addcommand !extra / {a} {b} {c} / optional=c / SUBSCRIPTOR', '!extra: no description set; usage: !extra <a> / <b> [/ <c>]; permission: suscriptor o superior.'],
+    ['!addcommand !extra / {a} {b} {c} / optional=c / SUBSCRIPTOR', '!extra: no description set; usage: !extra <a> / <b> [/ <c>]; permission: suscriptores.'],
   ])('describes stored commands: %s', async (definition, help) => {
     await admin(definition);
     const alias = definition.split(' ')[1];

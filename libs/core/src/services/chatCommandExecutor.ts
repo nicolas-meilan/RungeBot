@@ -1,4 +1,5 @@
 import { MAX_COMMAND_COOLDOWN_SECONDS } from './commandCooldowns';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import { randomInt } from 'crypto';
 import { HttpClient, HttpResponse, isHttpRequestError } from '../domain/http';
 import { normalizeTwitchUsername } from '../utils/twitchUsername';
@@ -780,7 +781,7 @@ const parseAliasReference = (
     return undefined;
   }
   const commandBody = inner.slice(prefixMatch[0].length, -1).trim();
-  const match = commandBody.match(/^(![a-z0-9]+)(?:\s+([\s\S]+))?$/i);
+  const match = commandBody.match(new RegExp(`^(!${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]+))?$`, 'i'));
   if (!match) return undefined;
   const alias = match[1];
   if (!match[2]) return { alias };
@@ -871,6 +872,8 @@ const findClosingDelimiter = (
 const resolveTemplateVariable = (path: string, context: Record<string, unknown>): unknown => {
   const segments = path.split('.');
   const rootName = segments.shift() || '';
+  // List names are stored in lowercase, so {LIST.Cola...} finds the list cola.
+  if (rootName === 'LIST' && segments[0]) segments[0] = segments[0].toLowerCase();
   let current = context[rootName];
   if (current === undefined) {
     const argumentRecord = context.ENDPOINT_ARGUMENT;
@@ -1006,7 +1009,7 @@ const evaluateCommandExpression = async (
       if (!resolveTemplateCommand) {
         throw new Error('Command references are not available in this context.');
       }
-      const match = body.trim().match(/^!([a-z0-9]+)(?:\s+([\s\S]*))?$/i);
+      const match = body.trim().match(new RegExp(`^!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*))?$`, 'i'));
       if (!match) {
         throw new Error(`Command references must use {${normalizedFunctionName}=(!alias ...)} syntax.`);
       }

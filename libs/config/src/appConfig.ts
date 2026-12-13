@@ -6,6 +6,8 @@ import { PACKAGE_ROOT } from './packageRoot';
 const MIN_ENCRYPTION_KEY_LENGTH = 32;
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_PORT = 6789;
+/** Every network interface: a server in a container or a VM is reached from outside it. */
+const DEFAULT_HOST = '0.0.0.0';
 const DEFAULT_CHANNEL_INACTIVITY_DAYS = 30;
 /** PostHog's ingestion host in the EU region, where the RungeBot project lives. */
 const DEFAULT_TELEMETRY_HOST = 'https://eu.i.posthog.com';
@@ -28,7 +30,7 @@ export type Distribution = typeof DISTRIBUTIONS[number];
 export const TELEMETRY_SWITCHES = ['on', 'off'] as const;
 
 /** How the desktop app was installed, which it tells its server for the statistics. */
-export const DESKTOP_PACKAGES = ['setup', 'portable', 'development'] as const;
+export const DESKTOP_PACKAGES = ['setup', 'portable', 'store', 'development'] as const;
 export type DesktopPackage = typeof DESKTOP_PACKAGES[number];
 
 /** Empty or blank values count as missing, so a "KEY=" line in .env means "not set". */
@@ -62,6 +64,7 @@ const envSchema = z.object({
   PUBLIC_CLIENT_ID: optionalText,
   LOGIN_REDIRECT_URI: z.preprocess(blankToUndefined, z.url({ error: 'must be a URL' }).optional()),
   PORT: z.preprocess(blankToUndefined, port.default(DEFAULT_PORT)),
+  HOST: z.preprocess(blankToUndefined, z.string().trim().default(DEFAULT_HOST)),
   SERVER_MODE: z.preprocess(
     blankToUndefined,
     z.enum(SERVER_MODES, { error: `must be one of ${SERVER_MODES.join(', ')}` }).default('all'),
@@ -126,6 +129,8 @@ export type AppConfig = {
   /** The single HTTP port serves the API, the overlay pages, and the overlay events WebSocket. */
   server: {
     port: number;
+    /** HOST: the address the HTTP server listens on (every interface by default; the desktop app, only this computer). */
+    host: string;
     mode: ServerMode;
   };
   overlay: {
@@ -193,6 +198,7 @@ export const parseAppConfig = (env: Record<string, string | undefined>): AppConf
     },
     server: {
       port: values.PORT,
+      host: values.HOST,
       mode: values.SERVER_MODE,
     },
     overlay: {

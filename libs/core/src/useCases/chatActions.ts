@@ -1,4 +1,5 @@
 import { isBuiltinCommand, isChannelSettingsCommand } from '../configuration/builtinCommands';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import { CHAT_EVENT_DATA_ARGUMENT } from '../configuration/chatCommandVariables';
 import { ChatCommandError } from '../domain/commands';
 import type { ChatCommandRepository } from '../domain/ports';
@@ -18,7 +19,7 @@ export const normalizeChatAction = (chatCommands: ChatCommandRepository, channel
       throw new ChatCommandError(error instanceof Error ? error.message : 'Invalid request definition.');
     }
   } else if (/^\{\s*command\s*=\s*\(/i.test(action)) {
-    const commandReferencePattern = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+([\s\S]*?))?\s*\)\s*\}$/i;
+    const commandReferencePattern = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`, 'i');
     const commandMatch = commandReferencePattern.exec(action);
     if (!commandMatch) {
       throw new ChatCommandError(`Wrap the command call in {command=(...)}, for example {command=(!onsub ${CHAT_EVENT_DATA_ARGUMENT})}.`);

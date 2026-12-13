@@ -12,7 +12,8 @@
     "dist": "node ../../scripts/dist-desktop.mjs",
     "dist:setup": "node ../../scripts/dist-desktop.mjs --setup",
     "dist:portable": "node ../../scripts/dist-desktop.mjs --portable",
-    "dist:windows": "node ../../scripts/dist-desktop.mjs --all"
+    "dist:windows": "node ../../scripts/dist-desktop.mjs --all",
+    "dist:store": "node ../../scripts/dist-desktop.mjs --store"
   },
   "dependencies": {
     "@runge-bot/contracts": "workspace:*",
@@ -91,6 +92,20 @@
     },
     "portable": {
       "artifactName": "RungeBot-Portable-${version}.${ext}"
+    },
+    "appx": {
+      "identityName": "Rungekutta.RungeBot",
+      "publisher": "CN=C8A732C9-58C0-4AA0-9D74-8B3C9F8D90E0",
+      "publisherDisplayName": "Rungekutta",
+      "applicationId": "RungeBot",
+      "displayName": "RungeBot",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US",
+        "es"
+      ],
+      "addAutoLaunchExtension": true,
+      "artifactName": "RungeBot-Store-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

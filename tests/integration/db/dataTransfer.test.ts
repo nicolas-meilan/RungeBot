@@ -44,13 +44,27 @@ const sampleData = () => ({
 });
 
 describe('parseExportedData', () => {
+  it('reads the roles of each command, each on its own', () => {
+    const parsed = getBootedServices().channels.parseExportedData({
+      commands: [
+        { aliases: ['a'], allowedRoles: ['vip', 'SUB', 'streamer'], definition: { response: 'x' } },
+        { aliases: ['b'], allowedRoles: [], definition: { response: 'x' } },
+        { aliases: ['c'], definition: { response: 'x' } },
+      ],
+    });
+    expect(parsed.commands.map(({ allowedRoles }) => allowedRoles)).toEqual([[UserRole.SUBSCRIPTOR, UserRole.VIP], [], [UserRole.BASIC]]);
+    expect(() => getBootedServices().channels.parseExportedData({ commands: [{ aliases: ['a'], allowedRoles: 'vip', definition: { response: 'x' } }] }))
+      .toThrow('Command !a: allowedRoles must be an array.');
+  });
+
   it('normalizes a valid file', () => {
     const parsed = getBootedServices().channels.parseExportedData(sampleData());
     expect(parsed.settings).toEqual({ allowModAdminCommands: true });
     expect(parsed.commands[0]).toEqual({
       aliases: ['rango', 'rank'],
       description: 'Muestra el rango',
-      requiredRole: UserRole.MOD,
+      // An older export: its single role becomes that role alone.
+      allowedRoles: [UserRole.MOD],
       isSubcommand: false,
       definition: { response: 'Rango de {player}: {region}' },
       defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
@@ -144,7 +158,7 @@ describe('import and export', () => {
         {
           aliases: ['!rango', '!rank'],
           description: 'Muestra el rango',
-          requiredRole: UserRole.MOD,
+          allowedRoles: [UserRole.MOD],
           definition: { response: 'Rango de {player}: {region}' },
           defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
         },
@@ -243,7 +257,7 @@ describe('import and export', () => {
     expect(exported.commands[0]).toEqual({
       aliases: ['!rango', '!rank'],
       description: 'New range command',
-      requiredRole: UserRole.VIP,
+      allowedRoles: [UserRole.VIP],
       definition: { response: 'New: {player}' },
       defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Legend' } }],
     });

@@ -3,13 +3,13 @@ import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-ro
 import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { COMMAND_ROLES, commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
+import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Hint, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -21,7 +21,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery } from '../resources';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
+  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
 } from './commandForm';
 
 /** Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. */
@@ -100,6 +100,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   const [form, setForm] = useState(initial);
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
+  const everyone = form.allowedRoles.includes('BASIC');
   const { attach: attachResponse, target: responseTarget } = useTemplateField<HTMLTextAreaElement>(form.response, (value) => set('response', value));
   const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(form.url, (value) => set('url', value));
   const { attach: attachBody, target: bodyTarget } = useTemplateField<HTMLTextAreaElement>(form.body, (value) => set('body', value));
@@ -130,19 +131,33 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         {!firstTime && guide}
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
-        <FormRow>
-          <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
-            <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
-          </Field>
-          <Field label={t('commandEditor.role')} htmlFor={`${id}-role`}>
-            <Select
-              id={`${id}-role`}
-              value={form.requiredRole}
-              onValueChange={(role) => set('requiredRole', role)}
-              options={COMMAND_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))}
-            />
-          </Field>
-        </FormRow>
+        <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
+          <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+        </Field>
+        <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
+          <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
+          <div className="flex flex-wrap gap-x-5">
+            {ROLE_DISPLAY_ORDER.map((role) => (role === 'BROADCASTER'
+              // The broadcaster always can.
+              ? <Checkbox key={role} checked disabled>{roleLabel(role)}</Checkbox>
+              : (
+                <Checkbox
+                  key={role}
+                  checked={form.allowedRoles.includes(role)}
+                  disabled={role !== 'BASIC' && everyone}
+                  // Everyone leaves no other role checked.
+                  onChange={(event) => set('allowedRoles', event.target.checked
+                    ? (role === 'BASIC' ? ['BASIC'] : [...form.allowedRoles, role])
+                    : form.allowedRoles.filter((allowed) => allowed !== role))}
+                >
+                  {roleLabel(role)}
+                </Checkbox>
+              )))}
+          </div>
+          <Hint id={`${id}-roles-hint`}>
+            {everyone ? t('commandEditor.rolesEveryoneHint') : form.allowedRoles.length === 0 ? t('commandEditor.rolesNoneHint') : t('commandEditor.rolesHint')}
+          </Hint>
+        </fieldset>
         <Field
           label={t('commandEditor.response')}
           labelAction={<TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} />}

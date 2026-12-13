@@ -41,17 +41,17 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'prefix', text: 'The prefix' },
       { type: 'paragraph', text: 'A message runs a command when it starts with the channel\'s prefix: `!` unless you change it in Settings. This guide writes everything with `!`. Inside the bot (templates, events, timers) commands are always named with `!`, so changing the prefix breaks nothing.' },
       { type: 'heading', id: 'roles', text: 'Permissions' },
-      { type: 'paragraph', text: 'Every command asks for a role. Whoever has that role or a higher one can use it:' },
+      { type: 'paragraph', text: 'Every command checks who can use it, each role on its own: whoever has one of the checked roles can. A moderator who is not a subscriber cannot use a command checked only for subscribers; one who is also a subscriber can. You can always use everything.' },
       {
         type: 'table',
         head: ['Role', 'Who'],
         rows: [
-          ['`BASIC`', 'Everyone (the default).'],
-          ['`SUBSCRIPTOR`', 'Subscribers and above.'],
-          ['`VIP`', 'VIPs and above.'],
-          ['`MOD`', 'Moderators and above.'],
-          ['`BOT`', 'The bot account and the broadcaster.'],
-          ['`BROADCASTER`', 'Only you.'],
+          ['`BASIC`', 'Everyone (the default; with it, the others are not needed).'],
+          ['`SUBSCRIPTOR`', 'Subscribers.'],
+          ['`VIP`', 'VIPs.'],
+          ['`MOD`', 'Moderators.'],
+          ['`BOT`', 'The bot account (besides the roles it has in the channel).'],
+          ['`BROADCASTER`', 'Only you: no other role checked.'],
         ],
       },
       { type: 'heading', id: 'separators', text: 'Separators' },
@@ -141,7 +141,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         type: 'list',
         ordered: true,
         items: [
-          '**Aliases**: one or more names, separated by spaces (`!hello !hi`). Letters and numbers only.',
+          '**Aliases**: one or more names, separated by spaces (`!hello !hi`). Only letters (a-z), numbers, and `_`; no accents or `ñ`.',
           '**Permission**: who can use it (see [Permissions](/docs/start#roles)).',
           '**Response**: the template of what the bot says. The **Variables and functions** button shows what you can use.',
           '**Description**: what `!help` shows; it also helps the AI pick the command.',
@@ -199,7 +199,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'paragraph', text: 'If someone without the role uses the command, the bot answers that they cannot.' },
       {
         type: 'example',
-        steps: [{ kind: 'command', aliases: ['rules'], role: 'MOD', response: '📜 Be kind, no spoilers, and have fun' }],
+        steps: [{ kind: 'command', aliases: ['rules'], roles: ['MOD'], response: '📜 Be kind, no spoilers, and have fun' }],
         conversation: [
           { kind: 'chat', user: 'mod', message: '!rules', replies: ['📜 Be kind, no spoilers, and have fun'] },
           { kind: 'chat', user: 'viewer', message: '!rules', replies: ['You are not allowed to do that'] },
@@ -488,7 +488,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'A list keeps **items**. Each item is an object with a unique key (`key`), a value (`value`), and any fields you want. Commands read it with `{LIST...}` and change it with the built-in list commands.' },
       { type: 'heading', id: 'create', text: 'Set up a list in the panel' },
-      { type: 'list', ordered: true, items: ['In **Lists → New list**, pick a name (spaces become `_`).', 'On the list\'s page, add items: **Key**, **Value** and, if you want, extra **Fields** in JSON (`{"points": 3}`).', 'Optional: an **expiration** so items are removed by themselves (see below).'] },
+      { type: 'list', ordered: true, items: ['In **Lists → New list**, pick a name: letters (a-z), numbers, and `_`, stored in lowercase (spaces become `_`).', 'On the list\'s page, add items: **Key**, **Value** and, if you want, extra **Fields** in JSON (`{"points": 3}`).', 'Optional: an **expiration** so items are removed by themselves (see below).'] },
       { type: 'paragraph', text: 'Every item also has `timestamp`: when it was added, in milliseconds. The bot sets it.' },
       { type: 'heading', id: 'read', text: 'Reading a list' },
       {

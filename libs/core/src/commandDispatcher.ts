@@ -1,4 +1,5 @@
 import logger from './utils/logger';
+import { CHAT_NAME_SOURCE } from './domain/names';
 
 import { sanitizeChatMessageText, splitChatMessage } from './utils/chatMessage';
 import { ChatPort, ChatUser } from './domain/chat';
@@ -6,8 +7,11 @@ import { ChannelContext, CommandExecutedEvent, DelayedResponse } from './domain/
 
 import {
   ACTION_NOT_ALLOWED,
-  UserRole,
-  getUserRole,
+  AllowedRoles,
+  allowedRolesFromRequiredRole,
+  getUserRoles,
+  areAllowedRolesCompatible,
+  isBroadcasterUser,
   userHasAccess,
 } from './actions/userRoles';
 
@@ -66,19 +70,17 @@ type CommandExecutionMetadata = {
   argumentsDepth?: number;
 };
 
-export const getCommandRequiredRole = (command: string, channel: ChannelContext): UserRole | undefined => {
-  const channelId = channel.id;
-  const builtinRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channelId, command);
-  if (builtinRole) return builtinRole;
-  const chatCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
-  if (chatCommand) return chatCommand.requiredRole;
-  return undefined;
+/** Who can run a command: a built-in by its role, a stored one by its roles. */
+export const getCommandAllowedRoles = (command: string, channel: ChannelContext): AllowedRoles | undefined => {
+  const builtinRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channel.id, command);
+  if (builtinRole) return allowedRolesFromRequiredRole(builtinRole);
+  return channel.repos.chatCommands.getChatCommand(channel.id, command)?.allowedRoles;
 };
 
-const getRequiredBuiltinRole = (command: string, channel: ChannelContext): UserRole => {
+const getBuiltinAllowedRoles = (command: string, channel: ChannelContext): AllowedRoles => {
   const requiredRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channel.id, command);
   if (!requiredRole) throw new Error(`Built-in command "${command}" has no configured permission role.`);
-  return requiredRole;
+  return allowedRolesFromRequiredRole(requiredRole);
 };
 
 export const parseCommandMessage = (message: string): { command: string; value: string } => {
@@ -115,7 +117,7 @@ const nonEmpty = (values: ChatCommandArguments): ChatCommandArguments | undefine
 type DefinitionExecution = {
   definition: ChatCommandDefinition;
   argumentInput: string | ChatCommandArguments;
-  requiredRole: UserRole;
+  allowedRoles: AllowedRoles;
   commandPath: number[];
   user: ChatUser;
   channel: ChannelContext;
@@ -131,7 +133,7 @@ type DefinitionExecution = {
 const executeDefinition = async ({
   definition,
   argumentInput,
-  requiredRole,
+  allowedRoles,
   commandPath,
   user,
   channel,
@@ -184,10 +186,10 @@ const executeDefinition = async ({
       resolveCommandReference: async (alias, referencedArguments, forwardAllArguments) => {
         const referencedCommand = channel.repos.chatCommands.getChatCommand(channel.id, alias);
         if (!referencedCommand) throw new Error(`Request body references an unknown command "${alias}".`);
-        if (!channel.repos.permissions.areCommandRolesCompatible(requiredRole, referencedCommand.requiredRole)) {
+        if (!areAllowedRolesCompatible(allowedRoles, referencedCommand.allowedRoles)) {
           throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
         }
-        if (!userHasAccess(user, referencedCommand.requiredRole, channel)) {
+        if (!userHasAccess(user, referencedCommand.allowedRoles, channel)) {
           throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
         }
         const childArgumentNames = new Set(getChatCommandArgumentNames(referencedCommand.definition));
@@ -223,7 +225,7 @@ const executeDefinition = async ({
         : async (resolvedValue) => (await channel.repos.chatCommands.getChatCommandDefaultValues(commandId, resolvedValue))?.body,
       resolveTemplateCommand: createTemplateCommandResolver(
         chat,
-        requiredRole,
+        allowedRoles,
         commandPath,
         user,
         channel,
@@ -275,7 +277,7 @@ const executeStoredChatCommand = async (
   return executeDefinition({
     definition: chatCommand.definition,
     argumentInput,
-    requiredRole: chatCommand.requiredRole,
+    allowedRoles: chatCommand.allowedRoles,
     commandPath: [...commandPath, chatCommand.id],
     user,
     channel,
@@ -289,7 +291,7 @@ const executeStoredChatCommand = async (
 
 const createTemplateCommandResolver = (
   chat: ChatPort,
-  parentRole: UserRole,
+  parentRoles: AllowedRoles,
   commandPath: number[],
   user: ChatUser,
   channel: ChannelContext,
@@ -334,10 +336,10 @@ const createTemplateCommandResolver = (
 
   const nestedCommand = channel.repos.chatCommands.getChatCommand(channel.id, normalizedAlias);
   if (!nestedCommand) throw new Error(`Unknown stored command reference "${normalizedAlias}".`);
-  if (!channel.repos.permissions.areCommandRolesCompatible(parentRole, nestedCommand.requiredRole)) {
+  if (!areAllowedRolesCompatible(parentRoles, nestedCommand.allowedRoles)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
   }
-  if (!userHasAccess(user, nestedCommand.requiredRole, channel)) {
+  if (!userHasAccess(user, nestedCommand.allowedRoles, channel)) {
     throw new ChatCommandPermissionError(ACTION_NOT_ALLOWED);
   }
   const response = await executeStoredChatCommand(
@@ -409,7 +411,7 @@ const executeCommandInternal = async (
 ): Promise<boolean> => {
   if (isBuiltinCommand(command)) {
     // Event and timer actions run as the broadcaster, so they pass this check.
-    if (!userHasAccess(user, getRequiredBuiltinRole(command, channel), channel)) {
+    if (!userHasAccess(user, getBuiltinAllowedRoles(command, channel), channel)) {
       chat.say(channel.name, ACTION_NOT_ALLOWED);
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
       return false;
@@ -424,8 +426,9 @@ const executeCommandInternal = async (
   if (!chatCommand) return false;
   if (chatCommand.isSubcommand) return false;
 
-  if (!userHasAccess(user, chatCommand.requiredRole, channel)) {
+  if (!userHasAccess(user, chatCommand.allowedRoles, channel)) {
     chat.say(channel.name, ACTION_NOT_ALLOWED);
+    logger.info(`Command ${command} rejected: the user's roles (${[...getUserRoles(user, channel)].join(', ')}) are not allowed.`);
     return false;
   }
 
@@ -448,7 +451,7 @@ const executeCommandInternal = async (
           isMod: user.isMod,
           isVip: user.isVip,
           isSub: user.isSubscriber,
-          isBroadcaster: getUserRole(user, channel) === UserRole.BROADCASTER,
+          isBroadcaster: isBroadcasterUser(user, channel),
         },
         VALUE: sanitizeChatMessageText(value),
         STREAM_IS_ONLINE: channel.stream.isOnline,
@@ -490,7 +493,7 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
   if (!isBuiltinCommand(command) && !storedCommand) return [];
   // During its cooldown a command does nothing, not even answer; mods and the broadcaster skip it.
   const cooldownCommand = isBuiltinCommand(command) ? undefined : storedCommand;
-  const skipsCooldown = params.user.isMod || getUserRole(params.user, channel) === UserRole.BROADCASTER;
+  const skipsCooldown = params.user.isMod || isBroadcasterUser(params.user, channel);
   if (cooldownCommand && !skipsCooldown && isCommandCoolingDown(channel, cooldownCommand)) {
     logger.info(`Command ${command} is in its cooldown.`);
     return [];
@@ -651,7 +654,7 @@ export const executeChatEventAction = async (params: {
     ? sanitizeChatMessageText(params.runtimeContext.VALUE)
     : '';
 
-  const commandMatch = /^\{\s*command\s*=\s*\(\s*!([a-z0-9]+)(?:\s+([\s\S]*?))?\s*\)\s*\}$/i.exec(action);
+  const commandMatch = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`, 'i').exec(action);
   if (commandMatch) {
     const alias = `!${commandMatch[1].toLowerCase()}`;
     const rawArguments = commandMatch[2]?.trim() || '';
@@ -663,7 +666,7 @@ export const executeChatEventAction = async (params: {
         params.runtimeContext,
         createTemplateCommandResolver(
           params.chat,
-          UserRole.BROADCASTER,
+          [],
           [],
           user,
           channel,
@@ -709,7 +712,8 @@ export const executeChatEventAction = async (params: {
   const response = await executeDefinition({
     definition,
     argumentInput: {},
-    requiredRole: UserRole.BROADCASTER,
+    // Only the broadcaster: event and timer actions run with the broadcaster's permissions.
+    allowedRoles: [],
     commandPath: [],
     user,
     channel,

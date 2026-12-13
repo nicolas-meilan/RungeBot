@@ -56,11 +56,6 @@ export interface ChatPermissionRoleAliasTable {
   role_id: number;
 }
 
-export interface ChatPermissionAccessTable {
-  required_role_id: number;
-  viewer_role_id: number;
-}
-
 export interface ChatBuiltinCommandPermissionTable {
   alias: string;
   required_role_id: number;
@@ -70,8 +65,13 @@ export interface ChatCommandValueTable {
   id: Generated<number>;
   value: string;
   description: string;
-  required_role_id: number;
   is_subcommand: Generated<number>;
+}
+
+/** The roles that can run a command, each on its own; none means only the broadcaster. */
+export interface ChatCommandRoleTable {
+  chat_command_value_id: number;
+  role_id: number;
 }
 
 export interface ChatCommandAliasTable {
@@ -213,10 +213,10 @@ export interface Tables {
   bot: BotTable;
   chat_permission_role: ChatPermissionRoleTable;
   chat_permission_role_alias: ChatPermissionRoleAliasTable;
-  chat_permission_access: ChatPermissionAccessTable;
   chat_builtin_command_permission: ChatBuiltinCommandPermissionTable;
   chat_command_value: ChatCommandValueTable;
   chat_command_alias: ChatCommandAliasTable;
+  chat_command_role: ChatCommandRoleTable;
   chat_command_default_value: ChatCommandDefaultValueTable;
   chat_channel_settings: ChatChannelSettingsTable;
   channel_state: ChannelStateTable;

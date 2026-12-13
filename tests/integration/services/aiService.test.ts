@@ -75,7 +75,7 @@ beforeEach(async () => {
   vi.mocked(logger.error).mockClear();
   await getBootedServices().commands.addCommand(OWNER_USER_ID, ['saludo'], { response: 'Hola {USER.username}, {VALUE}' }, 'saluda');
   await getBootedServices().commands.addCommand(OWNER_USER_ID, ['silencio'], { response: '{VALUE}' }, '');
-  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['ban'], { response: 'Baneado {VALUE}' }, 'banea', UserRole.MOD);
+  await getBootedServices().commands.addCommand(OWNER_USER_ID, ['ban'], { response: 'Baneado {VALUE}' }, 'banea', [UserRole.MOD]);
 });
 
 describe('mentions', () => {
@@ -111,7 +111,7 @@ describe('mentions', () => {
     expect(messages[1].content).toBe('[user: viewer] hola , qué hacés?');
     expect(messages[0].content).toContain("You are botty, the bot assistant of streamer's Twitch channel.");
     expect(messages[0].content).toContain('- (!saludo): saluda; usage: !saludo [text]; permission: todos');
-    expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderador o superior');
+    expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderadores');
     expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (aiModel display_name match)');
     expect(logger.info).toHaveBeenCalledWith('AI model context limit discovered: 100000');
   });
@@ -319,7 +319,7 @@ describe('commands chosen by the AI', () => {
   it('checks the permission of the user who asked', async () => {
     aiServer([answer('', { name: '!ban', value: 'troll' }), answer('', { name: '!ban', value: 'troll' })]);
     await mention('@botty baneá a troll');
-    expect(chat.messages()).toEqual(['@viewer, You are not allowed to do that: you need to be moderador o superior to use (!ban).']);
+    expect(chat.messages()).toEqual(['@viewer, You are not allowed to do that: (!ban) is for moderadores.']);
     expect(logger.info).toHaveBeenCalledWith('AI command rejected for permissions: !ban');
 
     chat.clear();

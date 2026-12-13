@@ -28,6 +28,8 @@ export interface DesktopMessages {
     copyOverlayUrl: string;
     restartBot: string;
     startWithSystem: string;
+    /** The Store package's item: it opens the system's startup settings. */
+    startWithSystemSettings: string;
     help: string;
     quit: string;
     openDataFolder: string;
@@ -113,6 +115,7 @@ const en: DesktopMessages = {
     copyOverlayUrl: 'Copy overlay URL',
     restartBot: 'Restart bot',
     startWithSystem: 'Start with the system',
+    startWithSystemSettings: 'Start with Windows…',
     help: 'Help',
     quit: 'Quit',
     openDataFolder: 'Open data folder',
@@ -195,6 +198,7 @@ const es: DesktopMessages = {
     copyOverlayUrl: 'Copiar URL del overlay',
     restartBot: 'Reiniciar bot',
     startWithSystem: 'Iniciar con el sistema',
+    startWithSystemSettings: 'Iniciar con Windows…',
     help: 'Ayuda',
     quit: 'Salir',
     openDataFolder: 'Abrir carpeta de datos',

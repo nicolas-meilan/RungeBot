@@ -1,4 +1,5 @@
 import { ABOUT } from '@panel/about';
+import { MICROSOFT_STORE_URL, WINGET_INSTALL_COMMAND } from '../links';
 import type { Messages } from './types';
 
 export const es: Messages = {
@@ -46,6 +47,9 @@ export const es: Messages = {
       mobile: 'RungeBot corre en una computadora: abre esta página en tu PC para descargarlo.',
       smartScreen: 'Windows puede avisarte porque la app todavía no está firmada.',
       smartScreenLink: 'Qué hacer',
+      store: 'Desde la Microsoft Store: se instala sin avisos de Windows y se actualiza sola.',
+      storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
+      installer: 'Instalador (.exe)',
     },
     hero: {
       title: 'Tu chat de Twitch, en',
@@ -177,7 +181,9 @@ export const es: Messages = {
         ask: 'Reporta en GitHub',
       },
       items: [
-        { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: 'RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva. Haz clic en "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.' },
+        { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: MICROSOFT_STORE_URL
+          ? `Sí. Si lo instalas desde la Microsoft Store, Windows no avisa: la Store revisa la app y la firma. El instalador de GitHub todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas", o instálalo con winget (${WINGET_INSTALL_COMMAND}). El código está abierto en GitHub, y cada release lista el checksum de cada archivo.`
+          : `Sí. El instalador de RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". Para evitar el aviso, instálalo con winget (${WINGET_INSTALL_COMMAND}). El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas y el overlay. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
         { question: '¿Funciona con OBS?', answer: 'Sí. Copias la URL del overlay y la agregas como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },

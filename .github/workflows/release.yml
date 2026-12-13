@@ -41,7 +41,7 @@ jobs:
           gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
 
   windows:
-    name: Windows x64 (setup and portable)
+    name: Windows x64 (setup, portable, and Store package)
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -127,3 +127,130 @@ jobs:
       - name: Upload the update file
         working-directory: apps/desktop/release
         run: gh release upload "$TAG" latest.yml --clobber --repo "$GITHUB_REPOSITORY"
+
+      # The Microsoft Store package, from the same app the installer packs (the smoke-tested win-unpacked). Unsigned: the
+      # Store signs it, so it is not a release file (nobody could install it) but this run's artifact, which the store
+      # job submits to Partner Center (or which is uploaded by hand). Stable releases only: a package version is four numbers.
+      - name: Build the Microsoft Store package
+        if: env.PRERELEASE != 'true'
+        run: npx --yes corepack@0.34.5 yarn workspace @runge-bot/desktop exec electron-builder --win appx --x64 --prepackaged release/win-unpacked --publish never
+      - name: Keep the Microsoft Store package as an artifact
+        if: env.PRERELEASE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RungeBot-Store-${{ env.VERSION }}
+          path: apps/desktop/release/RungeBot-Store-${{ env.VERSION }}.appx
+          if-no-files-found: error
+
+  # Submits the Store package to Partner Center with the Microsoft Store CLI (msstore), signed in as a Microsoft Entra
+  # application with the Manager role: the repository variables MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, and
+  # MSSTORE_CLIENT_ID, and the secret MSSTORE_CLIENT_SECRET. The CLI publishes only .msix files (an .appx is the same
+  # format) and only updates an app with a published submission (the first goes in by hand). The new submission
+  # replaces the previous package and goes to certification; the Store publishes it once certified. Stable releases
+  # only; without the credentials the job only warns, and the run artifact is uploaded by hand. A separate job: if the
+  # submission fails, the artifact is still there. The CLI and its setup action are pinned.
+  store:
+    name: Microsoft Store submission
+    needs: windows
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      MSSTORE_APP_ID: 9N3RD4F4XN9R
+      MSSTORE_TENANT_ID: ${{ vars.MSSTORE_TENANT_ID }}
+      MSSTORE_SELLER_ID: ${{ vars.MSSTORE_SELLER_ID }}
+      MSSTORE_CLIENT_ID: ${{ vars.MSSTORE_CLIENT_ID }}
+      MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the release and the credentials
+        id: check
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            echo "$TAG is a pre-release: the Store gets stable versions only."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$MSSTORE_TENANT_ID" || -z "$MSSTORE_SELLER_ID" || -z "$MSSTORE_CLIENT_ID" || -z "$MSSTORE_CLIENT_SECRET" ]]; then
+            echo "::warning::Set the variables MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, and MSSTORE_CLIENT_ID and the secret MSSTORE_CLIENT_SECRET to submit each release to the Microsoft Store. Upload this run's Store package by hand."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download the Store package
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: RungeBot-Store-${{ env.VERSION }}
+          path: store
+
+      - name: Install the Microsoft Store CLI
+        if: steps.check.outputs.skip != 'true'
+        uses: microsoft/setup-msstore-cli@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.5
+
+      - name: Submit to the Microsoft Store
+        if: steps.check.outputs.skip != 'true'
+        working-directory: store
+        run: |
+          cp "RungeBot-Store-$VERSION.appx" "RungeBot-Store-$VERSION.msix"
+          msstore reconfigure --tenantId "$MSSTORE_TENANT_ID" --sellerId "$MSSTORE_SELLER_ID" \
+            --clientId "$MSSTORE_CLIENT_ID" --clientSecret "$MSSTORE_CLIENT_SECRET"
+          msstore publish "RungeBot-Store-$VERSION.msix" --appId "$MSSTORE_APP_ID" --replacePackages
+
+  # Proposes the new installer to winget (the Windows Package Manager community repository, microsoft/winget-pkgs):
+  # `winget install RungeBot` then installs it without the browser's download warning. Komac opens the pull request
+  # from the repository owner's fork with the classic token WINGET_TOKEN (public_repo scope), reusing the previous
+  # version's manifest. The package's first version goes in by hand (README, "winget"). Stable releases only; without
+  # the token the job only warns. Komac is pinned and its binary checked: it holds the token.
+  winget:
+    name: winget (Windows installer)
+    needs: windows
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      WINGET_ID: Rungekutta.RungeBot
+      KOMAC_VERSION: 2.17.2
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+      GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      KOMAC_FORK_OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Check the release and the token
+        id: check
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            echo "$TAG is a pre-release: winget gets stable versions only."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$GITHUB_TOKEN" ]]; then
+            echo "::warning::Set the secret WINGET_TOKEN (a classic token with public_repo scope) to propose each release to winget."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Komac
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          file="komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$file" "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/$file"
+          echo "$KOMAC_SHA256  $file" | sha256sum -c -
+          mkdir -p komac && tar -xzf "$file" -C komac
+          chmod +x komac/komac
+          echo "$PWD/komac" >> "$GITHUB_PATH"
+
+      - name: Propose the installer to winget
+        if: steps.check.outputs.skip != 'true'
+        env:
+          FORCE_HYPERLINK: '0'
+        run: |
+          if ! komac list-versions "$WINGET_ID" > /dev/null; then
+            echo "::error::$WINGET_ID is not in winget-pkgs yet: submit its first version by hand (README, winget)."
+            exit 1
+          fi
+          komac sync-fork
+          komac update "$WINGET_ID" --version "$VERSION" \
+            --urls "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/RungeBot-Setup-$VERSION.exe" \
+            --release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --submit
+          komac cleanup --only-merged

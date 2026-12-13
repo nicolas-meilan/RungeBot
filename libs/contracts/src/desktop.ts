@@ -12,11 +12,19 @@ export const DESKTOP_BRIDGE_KEY = 'rungeDesktop';
 export const desktopPlatformSchema = z.enum(['win32', 'darwin', 'linux']);
 export type DesktopPlatform = z.infer<typeof desktopPlatformSchema>;
 
+/**
+ * How the app starts with the system: `switch`, the app turns it on and off; `settings`, only the system's startup
+ * settings do (the Microsoft Store package, whose startup task the app cannot read or change).
+ */
+export const startWithSystemModeSchema = z.enum(['switch', 'settings']);
+export type StartWithSystemMode = z.infer<typeof startWithSystemModeSchema>;
+
 /** What the app tells the panel about itself. */
 export const desktopInfoSchema = z.object({
   /** The installed version of the app. */
   version: z.string(),
   platform: desktopPlatformSchema,
+  startWithSystem: startWithSystemModeSchema,
 });
 export type DesktopInfo = z.infer<typeof desktopInfoSchema>;
 
@@ -42,6 +50,7 @@ export const DESKTOP_IPC = {
   openExternal: 'runge-desktop:open-external',
   getStartWithSystem: 'runge-desktop:get-start-with-system',
   setStartWithSystem: 'runge-desktop:set-start-with-system',
+  openStartupSettings: 'runge-desktop:open-startup-settings',
   getUpdate: 'runge-desktop:get-update',
   installUpdate: 'runge-desktop:install-update',
   cancelUpdate: 'runge-desktop:cancel-update',
@@ -56,10 +65,12 @@ export const DESKTOP_IPC = {
 export interface DesktopBridge extends DesktopInfo {
   /** Opens an http(s) or mailto link in the system browser or mail app. Other links are ignored. */
   openExternal: (url: string) => Promise<void>;
-  /** Whether the app starts, hidden in the tray, when the user logs in to the system. */
+  /** Whether the app starts, hidden in the tray, when the user logs in to the system (`switch` mode only). */
   getStartWithSystem: () => Promise<boolean>;
   /** Turns starting with the system on or off; resolves with the new value. */
   setStartWithSystem: (enabled: boolean) => Promise<boolean>;
+  /** Opens the system's startup settings, where the Microsoft Store package starts with the system (`settings` mode). */
+  openStartupSettings: () => Promise<void>;
   /** Whether a newer release is available, and how its download or installation goes. */
   getUpdate: () => Promise<UpdateState>;
   /** Calls `listener` with every change of the update state; returns the function that stops it. */

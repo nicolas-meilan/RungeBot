@@ -1,108 +1,101 @@
 # Roadmap
 
-Objetivo: un bot **multicanal** cuyo mismo código corra como **app de escritorio** (un streamer la instala y la usa sin tocar un `.env`) y en un **servidor** (AWS), con el panel y el overlay servidos por el mismo server.
+RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a **desktop app** (a streamer installs it and uses it without editing any configuration file) and on a **server**, with the panel and the overlay served by the same process. [CLAUDE.md](../CLAUDE.md) describes the current architecture; the [README](../README.md) documents how to use it.
 
-> Para retomar en un chat nuevo: leer este archivo, el roadmap del plan en curso y [CLAUDE.md](../CLAUDE.md) (que describe la arquitectura actual). Cada paso se hace en una conversación nueva y, al terminarlo, se actualiza el roadmap del plan (✅ y "Cómo quedó") y la línea de estado. Cuando un plan termina, su roadmap se borra y acá queda una línea.
->
-> **Estado (10/12/2026)**: hechos los Planes A (bot base), B (backend listo para empaquetar: monorepo, Kysely, migraciones, Nest en un puerto, login web, API), C (panel), D (overlay) y E (app de escritorio para Windows: server embebido en Electron, tray, instalador NSIS y portable, release en GitHub Actions y actualización al iniciar; entró a `main` con el PR #11). `database.db` está en la migración `020_user_public_id_triggers` (rama `feat/telemetry`, aplicada el 11/12/2026); una rama sin las migraciones 019 y 020 no arranca con esa base (volver al backup `backup/database-20261211-134336-pre-migration.db`). Entorno: Node 26 LTS para desarrollo (`.nvmrc`), `engines` `>=24.12` porque el server de escritorio corre en el Node de Electron 45 (24.23); Node 25+ no trae Corepack (`npm install -g corepack` + `corepack enable`). **Plan G** (terminado; el detalle por paso quedó en el historial de git, `docs/ROADMAP-G.md`), la landing, publicada en `rungebot.app` desde el merge del PR #11 (10/12/2026): G1 hecho; G2 hecho (contenido del mockup, privacidad y términos completos, SEO; falta la revisión del usuario); G3 hecho (el botón descarga el instalador del sistema del visitante desde el último release, con versión, fecha y ayuda de SmartScreen; falta probarlo en un celular con la página publicada); G4 hecho (Acerca de, el menú Ayuda de la app, el README y cada release llevan a la home; falta un release con esa versión); G6 hecho (la guía del panel, prerenderizada con sus propios componentes en `/docs/` y `/es/docs/` de la landing). G5 hecho (`rungebot.app`, con `rungebot.com` redirigiendo, HTTPS forzado). Después, la landing pasa a español si el navegador lo prefiere (rama `feat/landing-language`). Ciclo de vida de los canales (rama `feat/channel-lifecycle`, 10/12/2026): pausa manual del bot desde el panel, pausa sola tras `CHANNEL_INACTIVITY_DAYS` (30) sin stream ni uso del panel y vuelta sola al salir en vivo, tokens rechazados que se borran y frenan sus canales, y "Desconectar mi cuenta" (revoca en Twitch). Después H (medición y aceptación de términos, terminado; el detalle por paso y el manual quedaron en el historial de git, `docs/ROADMAP-H.md` y `docs/ROADMAP-H-manual.md`; rama `feat/telemetry`: plan revisado el 11/12/2026; H1 hecho el 11/12/2026 (port, redactor, config, migración `019_telemetry`, textos legales con `LEGAL_VERSION`, licencia con check en el instalador, links); falta que el usuario pruebe el instalador y apruebe los textos; H2 hecho el 11/12/2026 (errores del server y del main de Electron a PostHog, redactados y deduplicados; el redactor pasó a `libs/contracts`; source maps inyectados y subidos en `release.yml`); falta que el usuario revise el error de prueba en PostHog y que un release suba los maps; H3 hecho el 11/12/2026 (`app_started`, contadores por canal en `telemetry_counter`, migración `021_usage_counters`, `heartbeat` y `channel_heartbeat` diarios; `database.db` recibe la 021 en el próximo arranque; dashboard "RungeBot uso" creado en PostHog el 11/12/2026); H4 hecho el 11/12/2026 (pantalla de términos por cuenta, switches de cuenta y de instalación, posthog-js en el panel solo con permiso, errores del overlay por el server); falta probarlo en la app; H5 hecho el 11/12/2026 (Cloudflare Web Analytics en la landing y su guía con `CLOUDFLARE_ANALYTICS_TOKEN`, `yarn downloads` con las descargas por archivo de cada release); falta ver las visitas en Cloudflare después del próximo deploy; H6 descartado; el Plan H queda completo salvo esas verificaciones manuales) y F (servidor). **Plan I** (12/12/2026, en curso): Windows sin SmartScreen con la Microsoft Store y winget; Linux, macOS y la firma quedan en "Escritorio: lo que sigue".
+## Where it stands
 
-## Pendientes de prueba manual (de C, D, E, G y H)
+Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migrations, one-port Nest server, web login, API), the web panel (C), the OBS overlay (D), the Windows desktop app (E: the server embedded in Electron, tray, NSIS installer and portable build, GitHub releases, updates at startup), the website at [rungebot.app](https://rungebot.app/) (G, with the panel's guide), channel lifecycle (manual pause, automatic pause after `CHANNEL_INACTIVITY_DAYS` without activity and resume when the channel goes live, disconnecting an account), and anonymous usage and error statistics with consent (H).
 
-- Con Twitch de verdad: login del panel, alta de canal y bot, edición de contenido, settings y export/import desde el panel.
-- Overlay en OBS con eventos reales. Confirmar que los overlays viejos (`!tts`, `!eventtts`, `!clip`, `!topclip`, `!agenterandom`) están recreados como elementos y que `backup/<broadcaster>.zip` está al día (`yarn export`).
-- Escritorio en dev o empaquetado: tray (cada ítem), esconder y reabrir la ventana, primera notificación, reiniciar bot, copiar URL del overlay, backup ahora, guardar e importar la clave de recuperación, iniciar con el sistema, Acerca de desde el menú, y las notificaciones de avisos (por ejemplo, revocar la app de un bot en Twitch).
-- Instalador en una máquina o VM Windows sin Node ni el repo: instalar, login, alta, overlay en OBS, instalar una versión mayor encima con los datos intactos, y desinstalar conservando y borrando datos.
-- Ciclo de vida de los canales con Twitch de verdad: pausar y reanudar desde Bot (el bot sale y vuelve al chat), pausa por inactividad (bajar `last_active_at` en una copia con `DATA_DIR`) y vuelta al salir en vivo, "Desconectar mi cuenta" (la app desaparece de las conexiones de Twitch) y quitar la app desde Twitch con el bot corriendo (al próximo refresh se frena el canal).
-- Landing (Plan G): revisar los textos de la home, privacidad y términos; probar el botón de descarga en un celular con la página publicada; publicar un release con los links a la home (Acerca de, menú Ayuda) y confirmar que el job `notes` de `release.yml` suma el link a las notas.
-- Telemetría (Plan H, PostHog proyecto `395076`, región UE; nunca cargar tarjeta en PostHog ni en Cloudflare): en el proyecto, confirmar "Discard client IP data" activado, autocapture, session replay y heatmaps apagados y error tracking prendido; anotar las cuotas gratis vigentes. Revisar los textos legales (privacidad y términos) y el mail de contacto. Probar el instalador NSIS (muestra los términos y no deja seguir sin el check). En Error tracking, el error de prueba (`source = h2_test`, instalación `dev-test-h2`) con `version`, `mode` y stack, y el login, el `Bearer` y el usuario de Windows tapados. En un release, que pase el paso "Upload the source maps to PostHog" y aparezcan los Symbol sets. En la app: la pantalla de términos aparece con una cuenta nueva y no vuelve, y los switches "Compartir estadísticas anónimas de mi canal" y "Estadísticas anónimas de esta app" funcionan. Revisar a mano los primeros eventos (`page_viewed`, `panel_action`, errores): sin tokens, logins, rutas con el usuario ni URLs del overlay. Ver las visitas en Cloudflare Web Analytics después del próximo deploy de la landing, y anotar la foto inicial de `yarn downloads` después del primer release. Borrar la clave personal de PostHog que se usó para crear el dashboard.
-- Releases: publicar el pre-release `v0.1.0-beta.1` (setup, portable y `latest.yml`), instalarlo, publicar `v0.1.0-beta.2` y probar el diálogo de actualización: "Ahora no" y volver a abrir, el aviso en el tray y el panel, cancelar la descarga y aceptar (reinicia en la versión nueva con los datos intactos).
+In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store and winget.
 
-## Reglas para cada paso
+Next: Linux and macOS builds, then the server (F).
 
-1. **El bot sigue andando en local al terminar cada paso**: `yarn start` levanta todos los canales listos y los scripts siguen funcionando. No hay pasos "a medio camino".
-2. Cada paso es un PR chico, con `yarn verify` en verde, y el README y CLAUDE.md actualizados. Antes de cada paso que toque la base: `yarn backup`.
-3. **Pensado para empaquetar**: nada depende del `cwd` ni de que exista el repo, nada corre con `ts-node` en producción, no se suman dependencias nativas sin confirmar que se pueden recompilar para Electron, y todo lo que arranca algo tiene su `stop()`.
-4. **Una sola base de código, varias formas de correr**. Nada de `if (electron)` en el core: las diferencias viven en la app que arma todo.
-5. Lo que es por canal se indexa por `channel.id` (el `user.id` de la base), no por el Twitch ID. No hay estado de módulo por canal.
-6. Sin SQL propio de SQLite en código nuevo (para que F2 pueda sumar Postgres).
+## Principles for every step
 
-## Modos de ejecución
+1. **The bot keeps working locally after every step**: `yarn start` runs every ready channel and the scripts keep working. No half-done steps.
+2. Every step is a small change with `yarn verify` passing and the README and CLAUDE.md up to date. Before a step that touches the database: `yarn backup`.
+3. **Built to be packaged**: nothing depends on the working directory or on the repository being present, nothing runs on `ts-node` in production, no native dependency is added without checking it works in Electron, and everything that starts something has its `stop()`.
+4. **One codebase, several ways to run it**. No `if (electron)` in the core: the differences live in the app that assembles everything.
+5. Anything per channel is keyed by the database ID (`channel.id`), not by a platform's ID. No per-channel module state.
+6. No SQLite-specific SQL in new code, so that F2 can add Postgres.
 
-| Modo | Procesos | Base | Bus | Front y overlay |
+## Ways to run it
+
+| Mode | Processes | Database | Bus | Panel and overlay |
 |---|---|---|---|---|
-| **Dev local** (`yarn start`) | uno, modo `all` | SQLite (`DATA_DIR`) | en memoria | el server, un solo puerto |
-| **App de escritorio** (Electron, Plan E) | uno, modo `all` en un `utilityProcess` | SQLite en `userData` | en memoria | el server; la ventana abre el panel |
-| **Servidor simple** (F1) | uno, modo `all` en Docker | SQLite + Litestream a S3 | en memoria | S3 + CloudFront, o el server |
-| **Servidor separado** (F3) | `api` (N réplicas) + `bot` (1) | Postgres | Postgres `LISTEN/NOTIFY` o Redis | S3 + CloudFront |
+| **Local** (`yarn start`) | one, mode `all` | SQLite (`DATA_DIR`) | in memory | the server, one port |
+| **Desktop app** (Electron) | one, mode `all` in a `utilityProcess` | SQLite in `userData` | in memory | the server; the window opens the panel |
+| **Simple server** (F1) | one, mode `all` in Docker | SQLite + Litestream to S3 | in memory | S3 + CloudFront, or the server |
+| **Split server** (F3) | `api` (N replicas) + `bot` (1) | Postgres | Postgres `LISTEN/NOTIFY` or Redis | S3 + CloudFront |
 
-## Decisiones vigentes
+## Decisions
 
-| Tema | Decisión | Motivo |
+| Topic | Decision | Why |
 |---|---|---|
-| Orden | **Local primero**: escritorio (E), después la landing (G) y la medición de uso y errores (H), y por último el servidor (F). Las letras no siguen el orden: F ya estaba planeado. | El caso principal es el streamer que instala la app; la landing es donde la descarga, la medición necesita la política de privacidad de la landing, y el servidor reusa todo lo anterior. |
-| Arquitectura | Core en TypeScript puro + adapters (Twitch, DB, HTTP, IA) mediante ports. El chat, la CLI y la API llaman a los mismos servicios. | El core se testea sin I/O y no se duplican validaciones. |
-| Framework | Nest 12 solo en `apps/server`, con `@Inject(token)` explícito y sin `emitDecoratorMetadata`. | Vitest compila los decorators sin SWC nativo. Nest 12 es ESM y el server CommonJS: lo carga `require(esm)` (Node ≥ 22.12, también en Electron). |
-| Procesos | Modos `all`, `api` y `bot` del mismo server. `EventBus` / `BotControl` en memoria en `all`; Postgres o Redis en modo separado. | Deployar la API sin cortar el chat; el bot no se replica. |
-| Un puerto | API, WS, overlay, callback de OAuth y panel por un solo puerto HTTP. | Un ejecutable no puede pedir que se abran varios puertos. |
-| Base de datos | SQLite en local, escritorio y servidor simple; Postgres en servidor separado. Kysely, schema portable, migraciones versionadas con backup previo. | Electron necesita SQLite; procesos separados no comparten un archivo. |
-| Config | La del deploy (env validada con Zod; en Electron la arma la app) separada de la del canal (en la base, editable desde el panel y la CLI). | Un streamer no edita un `.env`. |
-| Ejecutable | **Solo Electron**, con un instalador por sistema (Windows hoy; macOS y Linux después), releases en GitHub (`release.yml`, al publicar un release) y actualización al iniciar con electron-updater (solo el setup NSIS instala; el portable y los demás abren la página de descarga). | El server ya es Node + Nest + `better-sqlite3`, que Electron corre tal cual, y trae ventana, tray e instalador. |
-| App de Twitch | `DISTRIBUTION=desktop` usa la app **Public** (`PUBLIC_CLIENT_ID`, sin secret); `server` la **Confidential**. Authorization Code + PKCE en las dos. | Un ejecutable no puede guardar un secret. Los refresh tokens de la Public son de un solo uso: un solo refresher por proceso. |
-| Auth del panel | Login con Twitch; sesión en cookie `HttpOnly` + `SameSite=Strict`, sin CORS. Entran el broadcaster y, con `allowModPanel`, sus mods. | Un solo mecanismo para el ejecutable y el servidor. |
-| Driver de SQLite | `better-sqlite3` (binarios precompilados N-API); Electron carga el mismo prebuild, sin recompilar (va en `app.asar.unpacked`). | Kysely no trae dialecto para `sqlite3`. |
+| Order | **Local first**: the desktop app (E), then the website (G) and usage and error statistics (H), and the server (F) last. The letters do not follow the order: F was planned earlier. | The main case is a streamer who installs the app; the website is where they download it, the statistics need the website's privacy policy, and the server reuses everything before it. |
+| Architecture | A pure TypeScript core plus adapters (Twitch, database, HTTP, AI) behind ports. The chat, the CLI, and the API call the same services. | The core is tested without I/O and validations are not duplicated. |
+| Framework | Nest 12 only in `apps/server`, with explicit `@Inject(token)` and no `emitDecoratorMetadata`. | Vitest compiles the decorators without native SWC. Nest 12 is ESM and the server CommonJS: `require(esm)` loads it (Node ≥ 22.12, Electron too). |
+| Processes | Modes `all`, `api`, and `bot` of the same server. `EventBus` and `BotControl` in memory in `all`; Postgres or Redis when split. | Deploy the API without cutting the chat; the bot is not replicated. |
+| One port | API, WebSocket, overlay, OAuth callback, and panel on a single HTTP port. | An executable cannot ask for several ports to be opened. |
+| Database | SQLite locally, in the desktop app, and on a simple server; Postgres on a split server. Kysely, a portable schema, versioned migrations with a backup first. | Electron needs SQLite; separate processes cannot share a file. |
+| Configuration | The deployment's (environment validated with Zod; the desktop app builds it) apart from each channel's (in the database, editable from the panel and the CLI). | A streamer does not edit a `.env` file. |
+| Executable | **Electron only**, one installer per system (Windows today; macOS and Linux next), GitHub releases (`release.yml`), and updates at startup with electron-updater (only the NSIS setup installs them; the portable build and other systems open the download page). | The server is already Node + Nest + `better-sqlite3`, which Electron runs as is, and Electron brings the window, the tray, and the installer. |
+| Twitch app | `DISTRIBUTION=desktop` uses the **public** app (`PUBLIC_CLIENT_ID`, no secret); `server` the **confidential** one. Authorization code + PKCE in both. | An executable cannot keep a secret. The public app's refresh tokens are single-use: one refresher per process. |
+| Panel sign-in | Twitch login; the session in an `HttpOnly` + `SameSite=Strict` cookie, no CORS. The broadcaster signs in and, with `allowModPanel`, their moderators. | One mechanism for the executable and the server. |
+| SQLite driver | `better-sqlite3` (prebuilt N-API binaries); Electron loads the same prebuild without rebuilding it (in `app.asar.unpacked`). | Kysely has no dialect for `sqlite3`. |
+| Windows distribution | The Microsoft Store (an MSIX package the Store signs) and winget, next to the unsigned installer on GitHub. A paid code-signing certificate is optional. | The Store is the most reliable way to avoid SmartScreen's warning, and both are free. |
 
-Decisión abierta: **cuándo sumar Postgres a CI** (F2); se adelanta si aparece SQL no portable.
+Open decision: **when to run the tests against Postgres in CI** (F2); earlier if non-portable SQL shows up.
 
-## Plan E: app de escritorio (hecho para Windows)
+## Plan E: desktop app (done for Windows)
 
-Server embebible y bundleado con esbuild, `apps/desktop` (Electron 45: `utilityProcess`, tray, menús, notificaciones, iniciar con el sistema, backup diario, clave en `safeStorage`), Acerca de en el panel, instalador NSIS y portable con electron-builder, `release.yml` y actualización al iniciar. La arquitectura está en [CLAUDE.md](../CLAUDE.md); el detalle de cada paso, en el historial de git (`docs/ROADMAP-E.md`).
+An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utilityProcess`, tray, menus, notifications, start with the system, daily backup, the key in `safeStorage`), an About page in the panel, an NSIS installer and a portable build with electron-builder, `release.yml`, and updates at startup. The architecture is in [CLAUDE.md](../CLAUDE.md); the step-by-step plan is in the git history (`docs/ROADMAP-E.md`).
 
-### Escritorio: lo que sigue
+### Desktop: what comes next
 
-- **Linux x64**: AppImage y `.deb` (ya configurados en electron-builder), job en `release.yml`, validación en Ubuntu (instalar, usar, actualizar; el AppImage se actualiza con electron-updater, el `.deb` abre la página del release). `safeStorage` sin keyring guarda la clave casi en claro (avisar) y el tray depende del escritorio (GNOME necesita AppIndicator).
-- **macOS**: DMG arm64 y x64 (firma ad-hoc), empezando por Apple Silicon; si el build x64 falla en un runner ARM, runner Intel. Sin notarizar, Gatekeeper pide "Abrir igualmente" y el Llavero puede volver a pedir permiso después de cada actualización.
-- **Firma y extras (ex E8, opcional)**: lo gratis (Store, winget) va en el Plan I; acá queda lo pago: certificado Authenticode en Windows y Developer ID + notarización en macOS (con costo; SmartScreen puede seguir avisando hasta ganar reputación), y release notes dentro de la app después de actualizar.
+- **Linux x64**: AppImage and `.deb` (already configured in electron-builder), a job in `release.yml`, and testing on Ubuntu (install, use, update; the AppImage updates with electron-updater, the `.deb` opens the release page). Without a keyring, `safeStorage` keeps the key almost in plain text (the app should say so), and the tray depends on the desktop environment (GNOME needs AppIndicator).
+- **macOS**: arm64 and x64 DMGs (ad-hoc signed), Apple Silicon first; an Intel runner if the x64 build fails on an ARM one. Without notarization, Gatekeeper asks for "Open Anyway", and the Keychain may ask again after each update.
+- **Paid signing and extras (optional)**: an Authenticode certificate on Windows and a Developer ID with notarization on macOS (SmartScreen may still warn until the publisher builds reputation), and release notes inside the app after an update.
 
-## Plan G: landing page
+## Plan G: website (done)
 
-Terminado (el detalle por paso quedó en el historial de git, `docs/ROADMAP-G.md`): `apps/landing` con Astro + Tailwind en GitHub Pages con el dominio `rungebot.app`. G1 esqueleto, deploy y política de privacidad (✅), G2 contenido (funciones, cómo empezar, FAQ, donaciones con Mercado Pago solo para Argentina) (✅), G3 botón de descarga según el sistema desde el último release (✅), G4 link a la home desde Acerca de, el menú Ayuda, el README y los releases (✅), G5 dominio `rungebot.app` (✅), G6 guía del panel publicada en la landing (✅).
+`apps/landing`, Astro + Tailwind on GitHub Pages at `rungebot.app` (`rungebot.com` redirects): features, getting started, questions, donations, privacy policy and terms, a download button for the visitor's system from the latest release, links from the app's About page and Help menu, and the panel's guide prerendered under `/docs/`. English and Spanish. The step-by-step plan is in the git history (`docs/ROADMAP-G.md`).
 
-## Plan H: medición de uso y errores
+## Plan H: usage and error statistics (done)
 
-Terminado (el detalle por paso quedó en el historial de git, `docs/ROADMAP-H.md`): PostHog Cloud UE (free tier, límites de facturación en cero) detrás de un port `Telemetry` del core, igual en escritorio, web, servidor y landing; anónimo (IDs aleatorios de instalación y de canal, sin datos de Twitch ni IP), contadores agregados en un heartbeat diario; opt-out en todos los modos (`TELEMETRY`, prendido por defecto), sin mandar nada hasta que alguna cuenta acepta los términos en el panel, con switch por cuenta y de la instalación. La landing mide con Cloudflare Web Analytics y los contadores de descarga de GitHub. H1 base y privacidad, H2 errores de server y escritorio, H3 uso, H4 panel y overlay, H5 landing (H6, crashes nativos con Sentry, descartado).
+PostHog Cloud (EU) behind a `Telemetry` port of the core, the same in the desktop app, the web version, the server, and the website. Anonymous (random installation and channel IDs, no Twitch data, no IP addresses), with counters added up in a daily heartbeat. Opt-out in every mode (`TELEMETRY`, on by default), nothing sent until an account accepts the terms in the panel, with a switch per account and one per installation. The website counts visits with Cloudflare Web Analytics and downloads with GitHub's counters. The step-by-step plan is in the git history (`docs/ROADMAP-H.md`).
 
-## Plan I: Windows sin SmartScreen (lo gratis)
+## Plan I: Windows without SmartScreen warnings (in progress)
 
-Objetivo: que quien instala en Windows no vea el aviso de SmartScreen (o lo vea lo menos posible y sepa qué hacer), sin pagar un certificado. Canales: **Microsoft Store** (MSIX que firma Microsoft), **winget** (el NSIS de GitHub) y la landing que los recomienda. La firma paga (Authenticode) sigue en "Escritorio: lo que sigue".
+Goal: Windows users install RungeBot without SmartScreen's warning, or at least know what to do about it, without paying for a certificate. Channels: the **Microsoft Store** (an MSIX package the Store signs), **winget** (GitHub's installer), and the website pointing to both. The README documents each one ("Microsoft Store package", "winget", "Publishing a release").
 
-> Para retomar: el paso en curso es **I1**, en `main` (se trabaja sin ramas desde el 11/12/2026).
+Decisions:
+- An AppX/MSIX package built by electron-builder (target `appx`), unsigned: the Store signs it. The app detects it with `process.windowsStore`; that build never looks for GitHub releases (the Store updates it, and does not accept apps that update themselves), skips `setAppUserModelId`, and reports `distribution = store`.
+- Its data lives in the package's real folder (`%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming\RungeBot`), not in the redirected `%APPDATA%`, which Explorer does not see. So the Store app never reads the installer's data (a channel moves with an export and an import), and uninstalling it removes its data, backups included: the Store listing and the website say so.
+- Starting with Windows is the manifest's startup task, on by default once the app has been opened; only Windows' startup settings turn it off, which the tray and the panel open. It passes no arguments, so the app starts with its window.
+- The package is not a GitHub release file (unsigned, it installs only through the Store): `release.yml` keeps it as an artifact of the run and submits it from there (I6), or it is uploaded to Partner Center by hand.
+- The desktop app's server listens on `127.0.0.1` only (`HOST`), so Windows' firewall does not ask; Chromium gets fake media devices, so Twitch's login pages listing them do not make Windows ask for camera access.
 
-Decisiones (12/12/2026):
-- Paquete AppX/MSIX con electron-builder (target `appx`), sin firmar: lo firma la Store. Se detecta con `process.windowsStore`; ese build no crea el `UpdateController` (actualiza la Store, y la certificación rechaza apps que se actualizan solas), no llama a `setAppUserModelId` y reporta `distribution = 'store'`.
-- Iniciar con Windows en la Store: `StartupTask` del manifiesto (`addAutoLaunchExtension`), que el usuario activa en Configuración → Aplicaciones → Inicio; el toggle del tray abre `ms-settings:startupapps`. La tarea no pasa argumentos: arranca con ventana (sin `--hidden`), aceptado por ahora.
-- Datos: en un paquete AppX `%APPDATA%` está virtualizado, así que desinstalar la versión de la Store borra la base y los backups diarios, y la Store y el NSIS tienen datos separados. Se avisa en la ficha y en la FAQ (exportar antes); no se mueven los datos.
-- El `.appx` no va al release de GitHub (sin firma no se instala fuera de la Store): `release.yml` lo sube como artifact del workflow y el primer envío a Partner Center es manual.
+Steps:
+1. ✅ **I1. Store build**: the `appx` block in `apps/desktop/package.json` (identity `Rungekutta.RungeBot`, logos and unplated taskbar icons from `prepare-desktop-icons.mjs`, startup task), `yarn dist:desktop:store`, the runtime differences in the main process with tests, the panel's and the tray's startup settings, and the package as an artifact in `release.yml`. Tried as an installed package.
+2. **I2. First Store submission**: the listing, the age rating, and certification in Partner Center. Once published, winget also offers it through its `msstore` source.
+3. ✅ **I3. winget**: the package `Rungekutta.RungeBot`. Its first version was submitted by hand; after each stable release, the `winget` job of `release.yml` runs a pinned Komac (its binary checked) to open the pull request in microsoft/winget-pkgs.
+4. ✅ **I4. Website**: Windows visitors' download buttons open the Store (Store ID `9N3RD4F4XN9R`), with GitHub's installer and portable build below; the SmartScreen answer names the Store and winget. It goes live with the merge to `main`, once the Store listing is published.
+5. ✅ **I5. Release checklist**: after each stable release, submit the Store package, follow winget's pull request, and send the installers to Microsoft's file submission page (Defender), in the README's "Publishing a release".
+6. **I6. Store submissions from `release.yml`**: after the Store package is built, the Windows job submits it to Partner Center with the `msstore` CLI (pinned), authenticated as a Microsoft Entra application; without its credentials the step only warns. The CLI publishes only `.msix` files and only updates an app that already has a published submission, so it starts after I2, and the release copies the `.appx` (the same format) as `.msix`. Order: once the first submission is published, the branch merges to `main` and the next stable release (0.1.6) is the first to reach the Store by itself, so the installer and the Store share a version from then on. If the automatic submission fails, the run artifact is still uploaded by hand. Written (the `store` job; set-up steps in the README, "Store submissions from the release"); pending its first run with 0.1.6.
 
-Pasos:
-1. **I0. Cuentas (usuario)**: cuenta individual de Partner Center (gratis), nombre "RungeBot" reservado, y de *Product identity* `Package/Identity/Name`, `Publisher` (`CN=…`) y `PublisherDisplayName` (públicos). Para winget: fork de `microsoft/winget-pkgs` y PAT clásico con `public_repo` como secret `WINGET_TOKEN`.
-2. **I1. Build de la Store**: bloque `appx` en `apps/desktop/package.json` (identidad, logos desde `prepare-desktop-icons.mjs`, `addAutoLaunchExtension`), `yarn dist:desktop:store`, las diferencias de runtime en `main.ts`/`autoStart.ts`/`serverEnv.ts` con tests, y el artifact en `release.yml`. Verificación: `yarn verify`; en Modo desarrollador, `Add-AppxPackage -Register` del manifiesto y probar server, overlay en OBS (`localhost:6789`, sin aviso nuevo del firewall: el server escucha en `0.0.0.0`), notificaciones e inicio con Windows.
-3. **I2. Primer envío (usuario, manual)**: subir el `.appx`, ficha (descripción, capturas, privacidad de la landing, aviso de datos al desinstalar), cuestionario de edad, certificación. Con la app publicada, winget la ofrece sola por la fuente `msstore`. Después, opcional: automatizar con `msstore` CLI en `release.yml`.
-4. **I3. winget**: primer manifiesto a mano con `wingetcreate` (ID tipo `NicolasMeilan.RungeBot`, `nullsoft`, scope `user`, silencioso `/S`); job en `release.yml` (`winget-releaser` con `WINGET_TOKEN`) que abre el PR en cada release estable, después de subir `latest.yml`. No depende de la Store.
-5. **I4. Landing y docs**: en Windows el botón principal pasa a la Store, con el `.exe`, el portable y `winget install` como alternativas (`download.ts`, `en.ts`/`es.ts`, tests); la FAQ de SmartScreen recomienda Store o winget y muestra capturas de "Más información → Ejecutar de todas formas" (las saca el usuario, Windows en inglés y en español); README y CLAUDE.md (distribución `store`).
-6. **I5. WDSI (usuario, sin código)**: subir cada `.exe` como "Software developer" en el portal de envío de archivos de Microsoft; queda en la checklist de release del README.
+## Plan F: server
 
-## Plan F: Servidor
+1. **F1. Simple server**: a Docker image with the three entry points (`all`, `api`, `bot`), EC2 or Lightsail with docker compose, SQLite with Litestream to S3, the front end on S3 + CloudFront.
+2. **F2. Postgres**: a Postgres dialect in `libs/db`, migrations running on both, and CI running the integration tests against Postgres. Known work: migrations `001` and `002` are raw SQLite DDL (Postgres needs its own baseline, with `GENERATED ... AS IDENTITY`), and the export orders by `rowid` (aliases, defaults, events, and timers need order columns).
+3. **F3. Split processes**: a bus over Postgres `LISTEN/NOTIFY` (or Redis), ECS (the API with N replicas, the bot with one task), RDS, and Secrets Manager. Panel sessions are already in the database (`panel_session`).
+4. **F4. Multi-tenant**: EventSub chat with a shared bot (`user:bot` / `channel:bot`) instead of tmi.js; endpoint commands with an allowlist or blocked private and metadata addresses, timeouts, a size limit, and quotas; sharding by channel.
 
-1. **F1. Servidor simple**: una imagen Docker con los tres entrypoints (`all`, `api`, `bot`), EC2 o Lightsail con docker compose, SQLite con Litestream a S3, front en S3 + CloudFront.
-2. **F2. Postgres**: dialecto Postgres en `libs/db`, las migraciones corren en los dos y CI corre los tests de integración contra Postgres. Pendientes conocidos: las migraciones `001`/`002` son DDL crudo de SQLite (Postgres necesita su propia línea base, con `GENERATED ... AS IDENTITY`), y el export ordena por `rowid` (hay que sumar columnas de orden en alias, defaults, eventos y timers).
-3. **F3. Procesos separados**: bus con Postgres `LISTEN/NOTIFY` (o Redis), ECS (api con N réplicas, bot con 1 task), RDS y Secrets Manager. Las sesiones del panel ya están en la base (`panel_session`).
-4. **F4. Multi-tenant**: EventSub chat con bot compartido (`user:bot` / `channel:bot`) en lugar de tmi.js; endpoints de comandos con allowlist o bloqueo de IPs privadas y metadata, timeouts, tamaño máximo y cuotas; sharding por canal.
+## Known limitations
 
-## Hallazgos para tener en cuenta
-
-- **Endpoint commands**: en un servidor multi-tenant son un riesgo de SSRF y de abuso (F4). En el ejecutable el riesgo es del propio streamer.
-- **Bot = broadcaster**: el trigger de la IA es `@<bot username>` por defecto, así que si el bot es el propio streamer, cualquier viewer que lo arrobe dispara la IA. Se cambia con el setting `aiTrigger`.
-- **Clave de IA**: el cliente de IA no manda auth. Cuando haga falta (`aiApiKey`), va cifrada y fuera del export, como las variables.
-- **Settings cambiados desde la CLI**: se aplican al reiniciar el bot; desde la API, al instante (en modo `all`). Con procesos separados hace falta el bus de F3.
-- **Doble refresh entre procesos**: un script que refresca tokens mientras el bot corre puede quemar un refresh token de un solo uso (app Public). En el ejecutable no hay CLI.
-- **Token del overlay regenerado desde la CLI**: el bot cierra los overlays viejos recién con el siguiente evento del canal; desde la API se cortan en el momento.
+- **Endpoint commands** call the URLs a channel configures. On the desktop app that is the streamer's own choice; a multi-tenant server needs the limits of F4 before offering them.
+- **When the bot is the broadcaster's own account**, the AI's default trigger is `@<bot username>`, so any viewer who mentions the streamer reaches the AI. The `aiTrigger` setting changes it.
+- **AI key**: the AI client sends no authentication yet. When it does (`aiApiKey`), the key will be encrypted and left out of exports, like user variables.
+- **Settings changed from the CLI** apply when the bot restarts; from the panel, at once (in mode `all`). Split processes need F3's bus.
+- **Token refreshes across processes**: a script that refreshes tokens while the bot runs can spend a single-use refresh token (public app). The desktop app has no CLI.
+- **Regenerating an overlay token from the CLI** closes the old overlays only with the channel's next event; from the panel they close at once.

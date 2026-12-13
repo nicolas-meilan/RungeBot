@@ -1,4 +1,5 @@
 import { ADMIN_COMMANDS, AdminCommand } from '../configuration/builtinCommands';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import { getChatEventSourceType } from '../configuration/chatEvents';
 import logger from '../utils/logger';
@@ -19,21 +20,34 @@ import {
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { MAX_LIST_EXPIRATION_MINUTES } from '../useCases/lists';
 
-const findCommandPermission = (channel: ChannelContext, value?: string): UserRole | undefined => channel.repos.permissions.parseCommandPermissionRole(
-  (value || 'BASIC')
+/** !alias or !alias.field, the target of a default value. */
+const DEFAULT_VALUE_TARGET = new RegExp(`^(${CHAT_NAME_SOURCE})(?:\\.([a-z][a-z0-9_]*))?$`, 'i');
+
+/** The roles of a permission option, such as MOD or role=sub,vip; undefined when any of them is not a role. */
+const findCommandPermission = (channel: ChannelContext, value?: string): UserRole[] | undefined => {
+  const names = (value || 'BASIC')
     .trim()
     .replace(/^(?:permission|role)\s*[:=]\s*/i, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toUpperCase(),
-);
-
-const parseCommandPermission = (channel: ChannelContext, value?: string): UserRole => {
-  const role = findCommandPermission(channel, value);
-  if (!role) {
-    throw new ChatCommandError('Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER.');
+    .toUpperCase()
+    .split(',')
+    .map((name) => name.trim());
+  const roles: UserRole[] = [];
+  for (const name of names) {
+    const role = name ? channel.repos.permissions.parseCommandPermissionRole(name) : undefined;
+    if (!role) return undefined;
+    roles.push(role);
   }
-  return role;
+  return roles;
+};
+
+const parseCommandPermission = (channel: ChannelContext, value?: string): UserRole[] => {
+  const roles = findCommandPermission(channel, value);
+  if (!roles) {
+    throw new ChatCommandError('Invalid permission. Use BASIC, SUBSCRIPTOR, VIP, MOD, BOT, or BROADCASTER, or several separated by commas.');
+  }
+  return roles;
 };
 
 const isCommandOption = (channel: ChannelContext, value: string): boolean => {
@@ -61,7 +75,7 @@ const parseAddCommand = (channel: ChannelContext, value: string): {
   aliases: string[];
   definition: ChatCommandDefinition;
   description: string;
-  requiredRole: UserRole;
+  allowedRoles: UserRole[];
   isSubcommand: boolean;
 } => {
   let aliasesText: string;
@@ -103,7 +117,7 @@ const parseAddCommand = (channel: ChannelContext, value: string): {
   }
 
   const descriptionParts: string[] = [];
-  let permission: UserRole | undefined;
+  let permission: UserRole[] | undefined;
   let isSubcommand = false;
   let subcommandFlagWasSet = false;
   let argumentSeparator: string | undefined;
@@ -164,7 +178,7 @@ const parseAddCommand = (channel: ChannelContext, value: string): {
     throw new ChatCommandError('The aliases and the response are required.');
   }
 
-  const requiredRole = permission || UserRole.BASIC;
+  const allowedRoles = permission || [UserRole.BASIC];
   if (/^url\s*=/i.test(responseText)) {
     if (argumentSeparator !== undefined || optionalArguments) {
       throw new ChatCommandError('In a command with a request, separator and optional go inside url=(...).');
@@ -174,7 +188,7 @@ const parseAddCommand = (channel: ChannelContext, value: string): {
         aliases,
         definition: parseChatCommandRequestDirective(responseText),
         description,
-        requiredRole,
+        allowedRoles,
         isSubcommand,
       };
     } catch (error) {
@@ -192,7 +206,7 @@ const parseAddCommand = (channel: ChannelContext, value: string): {
   } catch (error) {
     throw new ChatCommandError(error instanceof Error ? error.message : 'Invalid command definition.');
   }
-  return { aliases, definition, description, requiredRole, isSubcommand };
+  return { aliases, definition, description, allowedRoles, isSubcommand };
 };
 
 const parseAddEvent = (value: string): {
@@ -299,7 +313,7 @@ const parseDefaultValueParts = (value: string): {
   if (sections.length < 3) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_COMMAND_DEFAULT_VALUE));
   }
-  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(DEFAULT_VALUE_TARGET);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
 
   const parsePart = (rawPart: string, splitArray: boolean): string | string[] => {
@@ -345,7 +359,7 @@ const parseDefaultValueRemoval = (value: string): {
   if (sections.length > 2 || !sections[0]) {
     throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_DEFAULT_VALUE));
   }
-  const targetMatch = stripCommandPrefix(sections[0].trim()).match(/^([a-z0-9]+)(?:\.([a-z][a-z0-9_]*))?$/i);
+  const targetMatch = stripCommandPrefix(sections[0].trim()).match(DEFAULT_VALUE_TARGET);
   if (!targetMatch) throw new ChatCommandError('The command must be a valid alias, optionally followed by .field.');
   const lookupValue = sections[1]
     ? sanitizeChatMessageText(sections[1]).replace(/\s+/g, ' ').trim()
@@ -366,7 +380,7 @@ const parseCommandDescription = (value: string): { alias: string; description: s
     throw new ChatCommandError(error instanceof Error ? error.message : 'Invalid description format.');
   }
   const alias = sections[0]?.trim() || '';
-  if (!/^!?[a-z0-9]+$/i.test(alias)) {
+  if (!new RegExp(`^!?${CHAT_NAME_SOURCE}$`, 'i').test(alias)) {
     throw new ChatCommandError('Give a valid command alias.');
   }
   const description = sanitizeChatMessageText(sections.slice(1).join(' / '))
@@ -382,7 +396,7 @@ const addCommand: BuiltinCommandHandler = async ({ chat, channel, value }) => {
       aliases,
       definition,
       description,
-      requiredRole,
+      allowedRoles,
       isSubcommand,
     } = parseAddCommand(channel, value || '');
     const command = await channel.services.commands.addCommand(
@@ -390,7 +404,7 @@ const addCommand: BuiltinCommandHandler = async ({ chat, channel, value }) => {
       aliases,
       definition,
       description,
-      requiredRole,
+      allowedRoles,
       isSubcommand,
     );
     chat.say(channel.name, `Command added: ${command.aliases.map((alias) => `!${alias}`).join(' ')}`);

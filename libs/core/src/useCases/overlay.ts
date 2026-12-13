@@ -1,4 +1,5 @@
 import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE, normalizeChatEventKey } from '../configuration/chatEvents';
+import { CHAT_NAME_SOURCE } from '../domain/names';
 import {
   OverlayError, type NewOverlayElement, type OverlayElementType, type OverlaySettings, type OverlayTrigger,
   type OverlayTriggerRef,
@@ -246,7 +247,7 @@ export const createOverlayService = ({ overlay, chatCommands }: {
 });
 
 const ENDPOINT_PATH = /\bENDPOINT_RESPONSE\.([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)/g;
-const COMMAND_CALL = /\{command=\(\s*!?([a-z0-9]+)/gi;
+const COMMAND_CALL = new RegExp(`\\{command=\\(\\s*!?(${CHAT_NAME_SOURCE})`, 'gi');
 
 /**
  * The {ENDPOINT_RESPONSE...} paths an overlay element of this command can use, as its templates use

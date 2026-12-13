@@ -15,6 +15,9 @@ export type ExportedCommandDefault = {
 export type ExportedCommand = {
   aliases: string[];
   description: string;
+  /** Absent: everyone. Empty: only the broadcaster. */
+  allowedRoles?: UserRole[];
+  /** Older exports: a single role, imported as that role alone. Read on import, never written. */
   requiredRole?: UserRole;
   isSubcommand?: boolean;
   definition: ChatCommandDefinition;

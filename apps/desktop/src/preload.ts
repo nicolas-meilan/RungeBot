@@ -25,7 +25,11 @@ const parseUpdate = (value: unknown): UpdateState => {
   return parsed.success ? parsed.data : NO_UPDATE;
 };
 
-const info = desktopInfoSchema.safeParse({ version: argument('version'), platform: process.platform });
+const info = desktopInfoSchema.safeParse({
+  version: argument('version'),
+  platform: process.platform,
+  startWithSystem: argument('start-with-system'),
+});
 
 if (info.success && window.location.origin === argument('app-origin')) {
   const bridge: DesktopBridge = {
@@ -33,6 +37,7 @@ if (info.success && window.location.origin === argument('app-origin')) {
     openExternal: async (url) => { await ipcRenderer.invoke(DESKTOP_IPC.openExternal, url); },
     getStartWithSystem: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getStartWithSystem)) === true,
     setStartWithSystem: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setStartWithSystem, enabled === true)) === true,
+    openStartupSettings: async () => { await ipcRenderer.invoke(DESKTOP_IPC.openStartupSettings); },
     getUpdate: async () => parseUpdate(await ipcRenderer.invoke(DESKTOP_IPC.getUpdate)),
     onUpdate: (listener) => {
       const handler = (_event: unknown, state: unknown) => listener(parseUpdate(state));

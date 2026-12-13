@@ -1,4 +1,5 @@
-import { UserRole } from '../actions/userRoles';
+import { UserRole, normalizeAllowedRoles } from '../actions/userRoles';
+import { isChatName } from '../domain/names';
 import { getBuiltinCommands } from '../configuration/builtinCommands';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
@@ -32,7 +33,7 @@ export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAli
 /** Lowercase, without the leading ! (or another prefix symbol): only letters and numbers. */
 export const normalizeChatCommandAlias = (alias: string): string => {
   const normalized = stripCommandPrefix(alias.trim().toLowerCase());
-  if (!/^[a-z0-9]+$/.test(normalized)) {
+  if (!isChatName(normalized)) {
     throw new ChatCommandError(`The alias "${alias}" is not valid.`);
   }
   return normalized;
@@ -107,7 +108,7 @@ export type ChatCommandDefaultValueInput = {
 /** Stored commands of a channel: the rules shared by the chat, the CLI, and the API. */
 export interface CommandService {
   getCommand: (channelId: number, alias: string) => ChatCommand | undefined;
-  addCommand: (channelId: number, rawAliases: string[], definition: ChatCommandDefinition, description?: string, requiredRole?: UserRole, isSubcommand?: boolean) => Promise<ChatCommand>;
+  addCommand: (channelId: number, rawAliases: string[], definition: ChatCommandDefinition, description?: string, allowedRoles?: readonly string[], isSubcommand?: boolean) => Promise<ChatCommand>;
   /** Replaces the aliases, definition, description, role, and subcommand flag of the command with that alias; its defaults stay. */
   updateCommand: (channelId: number, rawAlias: string, changes: ChatCommandChanges) => Promise<ChatCommand>;
   updateDescription: (channelId: number, rawAlias: string, description: string) => Promise<ChatCommand>;
@@ -128,7 +129,8 @@ export type ChatCommandChanges = {
   aliases: string[];
   definition: ChatCommandDefinition;
   description?: string;
-  requiredRole?: UserRole;
+  /** Who can run it, each role on its own; default everyone. BROADCASTER is dropped (they always can). */
+  allowedRoles?: readonly string[];
   isSubcommand?: boolean;
 };
 
@@ -146,13 +148,16 @@ export const createCommandService = ({ chatCommands, permissions }: {
     aliases: rawAliases,
     definition,
     description = '',
-    requiredRole = UserRole.BASIC,
+    allowedRoles: rawAllowedRoles = [UserRole.BASIC],
     isSubcommand = false,
   }: ChatCommandChanges): NewChatCommand => {
     const aliases = rawAliases.map(normalizeChatCommandAlias);
-    if (!permissions.isCommandPermissionRole(requiredRole)) {
-      throw new ChatCommandError('The permission is not valid.');
-    }
+    if (!Array.isArray(rawAllowedRoles)) throw new ChatCommandError('The permission is not valid.');
+    const allowedRoles = normalizeAllowedRoles(rawAllowedRoles.map((rawRole) => {
+      const role = typeof rawRole === 'string' ? rawRole.trim().toUpperCase() : '';
+      if (!permissions.isCommandPermissionRole(role)) throw new ChatCommandError('The permission is not valid.');
+      return role;
+    }));
     if (typeof isSubcommand !== 'boolean') {
       throw new ChatCommandError('The subcommand flag is not valid.');
     }
@@ -181,13 +186,13 @@ export const createCommandService = ({ chatCommands, permissions }: {
       aliases,
       definition: normalizedDefinition,
       description: normalizeDescription(description),
-      requiredRole,
+      allowedRoles,
       isSubcommand,
     };
   };
 
-  const addCommand: CommandService['addCommand'] = async (channelId, aliases, definition, description, requiredRole, isSubcommand) => (
-    chatCommands.addChatCommand(channelId, normalizeCommand({ aliases, definition, description, requiredRole, isSubcommand }))
+  const addCommand: CommandService['addCommand'] = async (channelId, aliases, definition, description, allowedRoles, isSubcommand) => (
+    chatCommands.addChatCommand(channelId, normalizeCommand({ aliases, definition, description, allowedRoles, isSubcommand }))
   );
 
   const updateCommand: CommandService['updateCommand'] = async (channelId, rawAlias, changes) => {

@@ -19,7 +19,7 @@ const mockSettings = () => network.use(
 const RELEASE_URL = 'https://github.com/nicolas-meilan/RungeBot/releases/tag/v1.2.0';
 
 /** Puts a desktop bridge in the window, as the app's preload script does. `emitUpdate` plays the main process. */
-const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }) => {
+const installBridge = (startWithSystem = false, update: UpdateState = { status: 'none' }, changes: Partial<DesktopBridge> = {}) => {
   let enabled = startWithSystem;
   let telemetry = true;
   let keepRunning = true;
@@ -27,9 +27,11 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
   const bridge: DesktopBridge & { emitUpdate: (state: UpdateState) => void } = {
     version: '9.9.9',
     platform: 'win32',
+    startWithSystem: 'switch',
     openExternal: vi.fn(async () => undefined),
     getStartWithSystem: vi.fn(async () => enabled),
     setStartWithSystem: vi.fn(async (value: boolean) => { enabled = value; return enabled; }),
+    openStartupSettings: vi.fn(async () => undefined),
     getUpdate: vi.fn(async () => update),
     onUpdate: (listener) => {
       listeners.add(listener);
@@ -42,6 +44,7 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     getKeepRunningOnClose: vi.fn(async () => keepRunning),
     setKeepRunningOnClose: vi.fn(async (value: boolean) => { keepRunning = value; return keepRunning; }),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
+    ...changes,
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
   return bridge;
@@ -162,6 +165,19 @@ describe('desktop settings', () => {
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
     expect(bridge.setStartWithSystem).toHaveBeenCalledWith(true);
+  });
+
+  it('opens Windows\' startup settings in the Microsoft Store app, which cannot turn it on by itself', async () => {
+    const bridge = installBridge(false, { status: 'none' }, { startWithSystem: 'settings' });
+    mockSession();
+    mockSettings();
+    renderApp(SETTINGS_PATH);
+    const open = await screen.findByRole('button', { name: /Open Windows settings/ });
+    expect(screen.getByText('Start with the system')).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Start with the system' })).toBeNull();
+    await userEvent.click(open);
+    expect(bridge.openStartupSettings).toHaveBeenCalled();
+    expect(bridge.getStartWithSystem).not.toHaveBeenCalled();
   });
 
   it('keeps running when closed by default, and turns it off so closing quits', async () => {

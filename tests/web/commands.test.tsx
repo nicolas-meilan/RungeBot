@@ -6,7 +6,7 @@ import type { Command } from '@runge-bot/contracts/channels';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 const HOLA: Command = {
-  id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', requiredRole: 'BASIC', isSubcommand: false,
+  id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false,
 };
 const RANGO: Command = {
   id: 2,
@@ -16,7 +16,7 @@ const RANGO: Command = {
     request: { method: 'GET', url: 'https://api.test/rank', headers: { Authorization: 'Bearer {API_KEY}' }, error: 'No anda' },
   },
   description: '',
-  requiredRole: 'VIP',
+  allowedRoles: ['VIP', 'MOD'],
   isSubcommand: true,
 };
 
@@ -35,7 +35,7 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
     http.post('/api/channels/00000000-0000-4000-8000-000000000001/commands', async ({ request }) => {
       const body = await request.json() as Partial<Omit<Command, 'id'>> & Pick<Command, 'aliases' | 'definition'>;
       received.push({ method: 'POST', path: '/commands', body });
-      const created = { description: '', requiredRole: 'BASIC', isSubcommand: false, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
+      const created = { description: '', allowedRoles: ['BASIC'], isSubcommand: false, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
       commands.push(created);
       return HttpResponse.json(created, { status: 201 });
     }),
@@ -124,7 +124,7 @@ describe('commands', () => {
   });
 
   it('filters by endpoint, role, and type, and clears the filters', async () => {
-    const MOD: Command = { ...HOLA, id: 3, aliases: ['mod'], requiredRole: 'MOD' };
+    const MOD: Command = { ...HOLA, id: 3, aliases: ['mod'], allowedRoles: ['MOD'] };
     mockSession();
     mockCommands([HOLA, RANGO, MOD]);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
@@ -201,7 +201,21 @@ describe('commands', () => {
 
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
-    await chooseOption('Who can use it', 'Moderators');
+    const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
+    expect((roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement).disabled).toBe(true);
+    expect((roles.getByRole('checkbox', { name: 'Moderators' }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Anyone in the chat.')).toBeTruthy();
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    expect(screen.getByText('Only the broadcaster.')).toBeTruthy();
+    expect(roles.getAllByRole('checkbox').map((box) => box.parentElement?.textContent))
+      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'The bot', 'Broadcaster']);
+    await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    const vips = roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement;
+    expect([vips.checked, vips.disabled]).toEqual([false, true]);
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Moderators' }));
     await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');
     await userEvent.click(screen.getByLabelText('Call an API before answering'));
     await chooseOption('Method', 'POST');
@@ -230,7 +244,7 @@ describe('commands', () => {
       body: {
         aliases: ['!clima', '!tiempo'],
         description: '',
-        requiredRole: 'MOD',
+        allowedRoles: ['SUBSCRIPTOR', 'MOD'],
         isSubcommand: false,
         definition: {
           response: 'Hace {result.temp}',
@@ -281,7 +295,9 @@ describe('commands', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '!rango' })).toBeTruthy();
     expect((await screen.findByLabelText('URL') as HTMLInputElement).value).toBe('https://api.test/rank');
     expect((screen.getByLabelText('Header 1 value') as HTMLInputElement).value).toBe('Bearer {API_KEY}');
-    expect(screen.getByLabelText('Who can use it').textContent).toBe('VIPs');
+    const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
+    expect(['Broadcaster', 'Everyone', 'Subscribers', 'VIPs', 'Moderators', 'The bot']
+      .map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked)).toEqual([true, false, false, true, true, false]);
     expect((screen.getByLabelText(/Subcommand/) as HTMLInputElement).checked).toBe(true);
 
     const response = screen.getByLabelText('Response');

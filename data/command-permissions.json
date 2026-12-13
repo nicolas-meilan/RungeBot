@@ -3,38 +3,32 @@
     {
       "key": "basic",
       "description": "todos",
-      "aliases": ["basic", "all", "todos", "public", "publico"],
-      "access": ["basic", "subscriptor", "vip", "mod", "bot", "broadcaster"]
+      "aliases": ["basic", "all", "todos", "public", "publico"]
     },
     {
       "key": "subscriptor",
-      "description": "suscriptor o superior",
-      "aliases": ["subscriptor", "subscriber", "sub", "suscriptor"],
-      "access": ["subscriptor", "vip", "mod", "bot", "broadcaster"]
+      "description": "suscriptores",
+      "aliases": ["subscriptor", "subscriber", "sub", "suscriptor"]
     },
     {
       "key": "vip",
-      "description": "VIP o superior",
-      "aliases": ["vip"],
-      "access": ["vip", "mod", "bot", "broadcaster"]
+      "description": "vips",
+      "aliases": ["vip"]
     },
     {
       "key": "mod",
-      "description": "moderador o superior",
-      "aliases": ["mod", "moderator", "moderador"],
-      "access": ["mod", "bot", "broadcaster"]
+      "description": "moderadores",
+      "aliases": ["mod", "moderator", "moderador"]
     },
     {
       "key": "bot",
-      "description": "bot o broadcaster",
-      "aliases": ["bot"],
-      "access": ["bot", "broadcaster"]
+      "description": "bot",
+      "aliases": ["bot"]
     },
     {
       "key": "broadcaster",
       "description": "broadcaster",
-      "aliases": ["broadcaster", "streamer"],
-      "access": ["broadcaster"]
+      "aliases": ["broadcaster", "streamer"]
     }
   ],
   "builtinCommandRoleGroups": [

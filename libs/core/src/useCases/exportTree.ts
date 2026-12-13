@@ -1,6 +1,8 @@
 import type {
   ExportedCommand, ExportedData, ExportedEvent, ExportedList, ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
 } from '../domain/dataTransfer';
+import { CHAT_NAME_SOURCE } from '../domain/names';
+import { normalizeChatListName } from './lists';
 
 /**
  * What a partial export starts from: one command (by any of its aliases), one event, one timer, one
@@ -21,15 +23,15 @@ const stringsIn = (value: unknown): string[] => {
 };
 
 const referencedAliases = (value: unknown): string[] => stringsIn(value).flatMap((text) => (
-  [...text.matchAll(/\{(?:command|withevent)\s*=\s*\(\s*!([a-z0-9]+)/gi)].map((match) => match[1]!.toLowerCase())
+  [...text.matchAll(new RegExp(`\\{(?:command|withevent)\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})`, 'gi'))].map((match) => match[1]!.toLowerCase())
 ));
 
 const referencedLists = (value: unknown): string[] => stringsIn(value).flatMap((text) => (
-  [...text.matchAll(/\{LIST\.([^.{}]+)\./gi)].map((match) => match[1]!.trim().replace(/\s+/g, '_').toLowerCase())
+  [...text.matchAll(/\{LIST\.([^.{}]+)\./gi)].map((match) => normalizeChatListName(match[1]!))
 ));
 
 const aliasKey = (alias: string): string => alias.replace(/^!/, '').toLowerCase();
-const listName = (list: ExportedList): string => list.name.trim().replace(/\s+/g, '_').toLowerCase();
+const listName = (list: ExportedList): string => normalizeChatListName(list.name);
 
 /**
  * One command, event, timer, list, or overlay alert with everything it needs to work in another
@@ -84,7 +86,7 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
     includedTimers.add(timer);
     follow(timer.action);
   } else if ('list' in root) {
-    const list = listsByName.get(root.list.trim().replace(/\s+/g, '_').toLowerCase());
+    const list = listsByName.get(normalizeChatListName(root.list));
     if (!list) return undefined;
     pendingLists.push(list);
   } else {

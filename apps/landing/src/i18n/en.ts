@@ -1,4 +1,5 @@
 import { ABOUT } from '@panel/about';
+import { MICROSOFT_STORE_URL, WINGET_INSTALL_COMMAND } from '../links';
 import type { Messages } from './types';
 
 export const en: Messages = {
@@ -46,6 +47,9 @@ export const en: Messages = {
       mobile: 'RungeBot runs on a computer: open this page on your PC to download it.',
       smartScreen: 'Windows may warn you because the app is not signed yet.',
       smartScreenLink: 'What to do',
+      store: 'From the Microsoft Store: it installs without Windows warnings and updates by itself.',
+      storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
+      installer: 'Installer (.exe)',
     },
     hero: {
       title: 'Your Twitch chat, on',
@@ -177,7 +181,9 @@ export const en: Messages = {
         ask: 'Report on GitHub',
       },
       items: [
-        { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: 'RungeBot is not signed yet, so SmartScreen warns about it as it does with any new app. Click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.' },
+        { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: MICROSOFT_STORE_URL
+          ? `Yes. Install it from the Microsoft Store and Windows does not warn: the Store checks the app and signs it. The installer on GitHub is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway", or install it with winget (${WINGET_INSTALL_COMMAND}). The code is open on GitHub, and every release lists the checksum of each file.`
+          : `Yes. RungeBot's installer is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway". To skip the warning, install it with winget (${WINGET_INSTALL_COMMAND}). The code is open on GitHub, and every release lists the checksum of each file.` },
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, and the overlay. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },

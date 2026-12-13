@@ -288,8 +288,9 @@ export const es: Translation = {
     SUBSCRIPTOR: 'Suscriptores',
     VIP: 'VIPs',
     MOD: 'Moderadores',
-    BOT: 'El bot',
+    BOT: 'Bot',
     BROADCASTER: 'Streamer',
+    onlyBroadcaster: 'Solo el streamer',
   },
   commands: {
     title: 'Comandos',
@@ -350,6 +351,9 @@ export const es: Translation = {
     aliases: 'Alias',
     aliasesHint: 'Uno o más, separados por espacios: !hola !buenas',
     role: 'Quién lo puede usar',
+    rolesHint: 'Cada rol por separado: un moderador que no es suscriptor no usa un comando solo para suscriptores. El streamer siempre puede.',
+    rolesEveryoneHint: 'Cualquiera en el chat.',
+    rolesNoneHint: 'Solo el streamer.',
     response: 'Respuesta',
     responseHint: 'Una plantilla: texto con variables como {USER.displayName}, argumentos como {nombre} y funciones. Con un request, {ENDPOINT_RESPONSE...} tiene su respuesta.',
     descriptionHint: 'Lo que muestra !help para este comando.',
@@ -610,6 +614,8 @@ export const es: Translation = {
     startWithSystem: {
       label: 'Iniciar con el sistema',
       hint: 'RungeBot se abre en la bandeja cuando inicias sesión en la computadora, así el bot corre sin abrir la ventana.',
+      settingsHint: 'RungeBot se abre cuando inicias sesión en Windows, así el bot corre sin que lo abras. Se activa o desactiva en las aplicaciones de inicio de Windows.',
+      openSettings: 'Abrir la configuración de Windows',
     },
     keepRunningOnClose: {
       label: 'Seguir en segundo plano al cerrar',

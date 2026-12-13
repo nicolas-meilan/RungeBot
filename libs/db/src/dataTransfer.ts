@@ -1,4 +1,4 @@
-import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { UserRole, normalizeAllowedRoles } from '@runge-bot/core/actions/userRoles';
 import type { ChatEventSourceType } from '@runge-bot/core/configuration/chatEvents';
 import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type {
@@ -23,15 +23,27 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   const exportCommands = async (userId: number): Promise<ExportedCommand[]> => {
     const rows = await kysely.selectFrom('chat_command_alias as aliases')
       .innerJoin('chat_command_value as command_values', 'command_values.id', 'aliases.chat_command_value_id')
-      .innerJoin('chat_permission_role as roles', 'roles.id', 'command_values.required_role_id')
       .select([
         'command_values.id', 'aliases.alias', 'command_values.value', 'command_values.description',
-        'roles.role_key', 'command_values.is_subcommand',
+        'command_values.is_subcommand',
       ])
       .where('aliases.user_id', '=', userId)
       .orderBy('command_values.id')
       .orderBy(sql`aliases.rowid`)
       .execute();
+    const roleRows = await kysely.selectFrom('chat_command_role as command_roles')
+      .innerJoin('chat_permission_role as roles', 'roles.id', 'command_roles.role_id')
+      .select(['command_roles.chat_command_value_id as id', 'roles.role_key'])
+      .where('command_roles.chat_command_value_id', 'in', kysely.selectFrom('chat_command_alias')
+        .select('chat_command_value_id')
+        .where('user_id', '=', userId))
+      .execute();
+    const rolesByCommand = new Map<number, UserRole[]>();
+    for (const row of roleRows) {
+      const role = permissions.parseCommandPermissionRole(row.role_key);
+      if (!role) throw new Error(`Command ${row.id} has an unknown permission "${row.role_key}".`);
+      rolesByCommand.set(row.id, [...(rolesByCommand.get(row.id) || []), role]);
+    }
     const defaultRows = await kysely.selectFrom('chat_command_default_value as defaults')
       .select(['defaults.chat_command_value_id', 'defaults.lookup_value', 'defaults.target_field', 'defaults.values_json'])
       .where('defaults.chat_command_value_id', 'in', kysely.selectFrom('chat_command_alias')
@@ -62,13 +74,13 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         existing.aliases.push(`!${row.alias}`);
         continue;
       }
-      const requiredRole = permissions.parseCommandPermissionRole(row.role_key);
-      if (!requiredRole) throw new Error(`Command !${row.alias} has an unknown permission "${row.role_key}".`);
+      const allowedRoles = normalizeAllowedRoles(rolesByCommand.get(row.id) || []);
       const defaults = [...(defaultsByCommand.get(row.id)?.values() || [])];
       commands.set(row.id, {
         aliases: [`!${row.alias}`],
         description: row.description,
-        ...(requiredRole !== UserRole.BASIC ? { requiredRole } : {}),
+        // Absent is everyone; an empty list is only the broadcaster.
+        ...(allowedRoles.includes(UserRole.BASIC) ? {} : { allowedRoles }),
         ...(row.is_subcommand === 1 ? { isSubcommand: true } : {}),
         definition: parseChatCommandDefinition(row.value),
         ...(defaults.length > 0 ? { defaults } : {}),
@@ -223,7 +235,6 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     const values = {
       value: JSON.stringify(command.definition),
       description: command.description,
-      required_role_id: permissions.getCommandPermissionRoleId(command.requiredRole || UserRole.BASIC),
       is_subcommand: Number(command.isSubcommand === true),
     };
     let id: number;
@@ -237,6 +248,13 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     }
     for (const alias of command.aliases) {
       await trx.insertInto('chat_command_alias').values({ user_id: userId, alias, chat_command_value_id: id }).execute();
+    }
+    await trx.deleteFrom('chat_command_role').where('chat_command_value_id', '=', id).execute();
+    const allowedRoles = command.allowedRoles || [UserRole.BASIC];
+    if (allowedRoles.length > 0) {
+      await trx.insertInto('chat_command_role')
+        .values(allowedRoles.map((role) => ({ chat_command_value_id: id, role_id: permissions.getCommandPermissionRoleId(role) })))
+        .execute();
     }
     await insertDefaults(trx, id, command.defaults);
     return id;

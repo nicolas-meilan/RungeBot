@@ -1,5 +1,5 @@
 import type { MenuItemConstructorOptions } from 'electron';
-import type { UpdateState } from '@runge-bot/contracts/desktop';
+import type { StartWithSystemMode, UpdateState } from '@runge-bot/contracts/desktop';
 import type { OverlayUrl, ServerNotice } from '@runge-bot/contracts/serverProcess';
 import type { DesktopMessages } from './messages';
 
@@ -12,6 +12,8 @@ export interface TrayState {
   notices: ServerNotice[];
   overlayUrls: OverlayUrl[];
   autoStart: boolean;
+  /** `settings`: the item opens the system's startup settings instead of being a checkbox (the Store package). */
+  autoStartMode: StartWithSystemMode;
   update: UpdateState;
 }
 
@@ -35,6 +37,7 @@ export interface TrayActions {
   copyOverlayUrl: (url: string) => void;
   restartBot: () => void;
   setAutoStart: (enabled: boolean) => void;
+  openStartupSettings: () => void;
   quit: () => void;
   /** Installs the available release (or opens its page when the app cannot install it). */
   installUpdate: () => void;
@@ -107,7 +110,9 @@ export const buildTrayMenu = (state: TrayState, texts: DesktopMessages, actions:
   overlayItem(state.status === 'running' ? state.overlayUrls : [], texts, actions.copyOverlayUrl),
   { label: texts.menu.restartBot, enabled: state.status === 'running', click: actions.restartBot },
   { type: 'separator' },
-  { label: texts.menu.startWithSystem, type: 'checkbox', checked: state.autoStart, click: (item) => actions.setAutoStart(item.checked) },
+  state.autoStartMode === 'settings'
+    ? { label: texts.menu.startWithSystemSettings, click: actions.openStartupSettings }
+    : { label: texts.menu.startWithSystem, type: 'checkbox', checked: state.autoStart, click: (item) => actions.setAutoStart(item.checked) },
   { label: texts.menu.help, submenu: helpItems(texts, actions.help, true) },
   { type: 'separator' },
   { label: texts.menu.quit, click: actions.quit },

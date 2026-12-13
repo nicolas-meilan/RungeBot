@@ -11,13 +11,13 @@ const setup = () => {
 };
 
 describe('ListService.saveList', () => {
-  it('saves the trimmed name, the item, and the normalized expiration', async () => {
+  it('saves the trimmed name in lowercase, the item, and the normalized expiration', async () => {
     const { chatLists, service } = setup();
     await expect(service.saveList(1, ' Cola ', {
       initialItem: { key: 'ana', value: 'Ana' },
       expiration: { minutes: 30, action: ' {command=(!PREMIO {DATA.key})} ' },
     })).resolves.toBe(true);
-    expect(chatLists.saveChatList).toHaveBeenCalledWith(1, 'Cola', {
+    expect(chatLists.saveChatList).toHaveBeenCalledWith(1, 'cola', {
       initialItem: { key: 'ana', value: 'Ana' },
       expiration: { minutes: 30, action: '{command=(!premio {DATA.key})}' },
     });
