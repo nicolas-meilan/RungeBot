@@ -789,16 +789,16 @@ describe('022_command_allowed_roles', () => {
     return result;
   };
 
-  it('gives each command the roles that let in who could run it, keeping the commands and their IDs, and leaves the schema of a new database', async () => {
+  it('keeps the role of each command alone, keeping the commands and their IDs, and leaves the schema of a new database', async () => {
     const db = await openWithCommands();
     const commands = await rows(db, 'SELECT id, value, description, is_subcommand FROM chat_command_value ORDER BY id');
 
     await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['022_command_allowed_roles'] });
     expect(await rolesByCommand(db)).toEqual({
       basic: ['basic'],
-      subscriptor: ['subscriptor', 'vip', 'mod', 'bot'],
-      vip: ['vip', 'mod', 'bot'],
-      mod: ['mod', 'bot'],
+      subscriptor: ['subscriptor'],
+      vip: ['vip'],
+      mod: ['mod'],
       bot: ['bot'],
       broadcaster: [],
     });
@@ -826,11 +826,4 @@ describe('022_command_allowed_roles', () => {
     expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
   });
 
-  it('follows the access table of the database, not the usual one', async () => {
-    const db = await openWithCommands();
-    await sql`DELETE FROM chat_permission_access WHERE required_role_id = 12 AND viewer_role_id = 13`.execute(db.kysely);
-    await sql`INSERT INTO chat_permission_access (required_role_id, viewer_role_id) VALUES (13, 10)`.execute(db.kysely);
-    await migrateDatabase(db, { backupDir });
-    expect(await rolesByCommand(db)).toMatchObject({ vip: ['vip', 'bot'], mod: ['basic'] });
-  });
 });

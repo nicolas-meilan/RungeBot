@@ -88,11 +88,11 @@ describe('normalizeAllowedRoles', () => {
 });
 
 describe('allowedRolesFromRequiredRole', () => {
-  it('lets in the same people a required role and the ones above it did', () => {
+  it('keeps a single role alone, and none for the broadcaster', () => {
     expect(allowedRolesFromRequiredRole(BASIC)).toEqual([BASIC]);
-    expect(allowedRolesFromRequiredRole(SUBSCRIPTOR)).toEqual([SUBSCRIPTOR, VIP, MOD, BOT]);
-    expect(allowedRolesFromRequiredRole(VIP)).toEqual([VIP, MOD, BOT]);
-    expect(allowedRolesFromRequiredRole(MOD)).toEqual([MOD, BOT]);
+    expect(allowedRolesFromRequiredRole(SUBSCRIPTOR)).toEqual([SUBSCRIPTOR]);
+    expect(allowedRolesFromRequiredRole(VIP)).toEqual([VIP]);
+    expect(allowedRolesFromRequiredRole(MOD)).toEqual([MOD]);
     expect(allowedRolesFromRequiredRole(BOT)).toEqual([BOT]);
     expect(allowedRolesFromRequiredRole(BROADCASTER)).toEqual([]);
   });

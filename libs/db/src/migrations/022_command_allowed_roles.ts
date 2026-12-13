@@ -12,12 +12,11 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
 };
 
 /**
- * A command lists the roles that can run it, each on its own (a moderator who is not a subscriber no longer
- * runs a subscriber command), instead of one required role that chat_permission_access mapped to the roles
- * it let in (until now, that role and the ones above it). Each command gets the roles its required role let
- * in, read from that table, so nobody gains or loses access: only basic when everyone could, and never the
- * broadcaster, who now always can (a broadcaster command gets none). The access table goes, and the role
- * descriptions stop saying "or higher".
+ * A command lists the roles that can run it, each on its own (a moderator who is not a subscriber does not run
+ * a subscriber command), instead of one required role that chat_permission_access also opened to the roles
+ * above it. Each command keeps its role alone (a moderator command is for moderators, not for the bot or
+ * anyone else), and a broadcaster command gets none, since the broadcaster always can. The access table goes,
+ * and the role descriptions stop saying "or higher".
  */
 export const commandAllowedRolesMigration: Migration = {
   up: async (db: Kysely<any>) => {
@@ -29,16 +28,10 @@ export const commandAllowedRolesMigration: Migration = {
       FOREIGN KEY (role_id) REFERENCES chat_permission_role(id) ON DELETE CASCADE
     )`).execute(db);
     await sql.raw(`INSERT INTO chat_command_role (chat_command_value_id, role_id)
-      SELECT command_values.id, access.viewer_role_id
+      SELECT command_values.id, command_values.required_role_id
       FROM chat_command_value AS command_values
-      JOIN chat_permission_access AS access ON access.required_role_id = command_values.required_role_id
-      JOIN chat_permission_role AS viewer ON viewer.id = access.viewer_role_id
-      WHERE viewer.role_key <> 'broadcaster'
-        AND (viewer.role_key = 'basic' OR NOT EXISTS (
-          SELECT 1 FROM chat_permission_access AS everyone
-          JOIN chat_permission_role AS basic ON basic.id = everyone.viewer_role_id
-          WHERE everyone.required_role_id = command_values.required_role_id AND basic.role_key = 'basic'
-        ))`).execute(db);
+      JOIN chat_permission_role AS roles ON roles.id = command_values.required_role_id
+      WHERE roles.role_key <> 'broadcaster'`).execute(db);
 
     await sql.raw(`CREATE TABLE chat_command_value_new (
       id INTEGER PRIMARY KEY,

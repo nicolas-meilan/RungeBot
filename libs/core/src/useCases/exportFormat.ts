@@ -132,7 +132,7 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
       if (!Array.isArray(entry.allowedRoles)) throw new Error('allowedRoles must be an array.');
       allowedRoles = normalizeAllowedRoles(entry.allowedRoles.map(parseRole));
     } else {
-      // Older exports have one role that also let in the roles above it.
+      // Older exports have one role: it becomes that role alone.
       allowedRoles = allowedRolesFromRequiredRole(entry.requiredRole === undefined ? UserRole.BASIC : parseRole(entry.requiredRole));
     }
     if (entry.isSubcommand !== undefined && typeof entry.isSubcommand !== 'boolean') {

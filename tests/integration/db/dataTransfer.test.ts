@@ -63,8 +63,8 @@ describe('parseExportedData', () => {
     expect(parsed.commands[0]).toEqual({
       aliases: ['rango', 'rank'],
       description: 'Muestra el rango',
-      // An older export: its single role also let in the ones above it.
-      allowedRoles: [UserRole.MOD, UserRole.BOT],
+      // An older export: its single role becomes that role alone.
+      allowedRoles: [UserRole.MOD],
       isSubcommand: false,
       definition: { response: 'Rango de {player}: {region}' },
       defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
@@ -158,7 +158,7 @@ describe('import and export', () => {
         {
           aliases: ['!rango', '!rank'],
           description: 'Muestra el rango',
-          allowedRoles: [UserRole.MOD, UserRole.BOT],
+          allowedRoles: [UserRole.MOD],
           definition: { response: 'Rango de {player}: {region}' },
           defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
         },
@@ -257,7 +257,7 @@ describe('import and export', () => {
     expect(exported.commands[0]).toEqual({
       aliases: ['!rango', '!rank'],
       description: 'New range command',
-      allowedRoles: [UserRole.VIP, UserRole.MOD, UserRole.BOT],
+      allowedRoles: [UserRole.VIP],
       definition: { response: 'New: {player}' },
       defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Legend' } }],
     });

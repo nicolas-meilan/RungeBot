@@ -69,7 +69,7 @@ type CommandExecutionMetadata = {
   argumentsDepth?: number;
 };
 
-/** Who can run a command: a built-in by its required role (and the roles above it), a stored one by its own roles. */
+/** Who can run a command: a built-in by its role, a stored one by its roles. */
 export const getCommandAllowedRoles = (command: string, channel: ChannelContext): AllowedRoles | undefined => {
   const builtinRole = channel.repos.channelSettings.getBuiltinCommandRequiredRole(channel.id, command);
   if (builtinRole) return allowedRolesFromRequiredRole(builtinRole);

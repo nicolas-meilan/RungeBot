@@ -36,20 +36,12 @@ export const normalizeAllowedRoles = (roles: Iterable<UserRole>): UserRole[] => 
 };
 
 /**
- * The allowed roles that let in the same people as a single required role did, when each role also let in
- * the ones above it (BASIC < SUBSCRIPTOR < VIP < MOD < BOT < BROADCASTER). Built-in commands still have a
- * required role; imports of older exports bring one.
+ * The allowed roles of a single role: that role alone, or none for the broadcaster (who always can). Built-in
+ * commands still have one role; imports of older exports bring one.
  */
-export const allowedRolesFromRequiredRole = (role: UserRole): UserRole[] => {
-  switch (role) {
-  case UserRole.BASIC: return [UserRole.BASIC];
-  case UserRole.SUBSCRIPTOR: return [UserRole.SUBSCRIPTOR, UserRole.VIP, UserRole.MOD, UserRole.BOT];
-  case UserRole.VIP: return [UserRole.VIP, UserRole.MOD, UserRole.BOT];
-  case UserRole.MOD: return [UserRole.MOD, UserRole.BOT];
-  case UserRole.BOT: return [UserRole.BOT];
-  case UserRole.BROADCASTER: return [];
-  }
-};
+export const allowedRolesFromRequiredRole = (role: UserRole): UserRole[] => (
+  role === UserRole.BROADCASTER ? [] : [role]
+);
 
 const isChannelBroadcaster = (user: ChatUser, channel: ChannelContext): boolean => (
   user.username.toLowerCase() === channel.broadcaster.twitchUsername || user.isBroadcaster

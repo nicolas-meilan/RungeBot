@@ -395,7 +395,7 @@ Every command lists the **roles that can run it**, each on its own: a viewer can
 | `BOT` | The bot account | `bot` |
 | `BROADCASTER` | Only the broadcaster: a command with no other role | `broadcaster`, `streamer` |
 
-The roles and their names are defined in [`data/command-permissions.json`](data/command-permissions.json). Built-in commands keep one required role each, which also lets in the roles above it (`BASIC` < `SUBSCRIPTOR` < `VIP` < `MOD` < `BOT` < `BROADCASTER`): info commands are for everyone and admin commands for the broadcaster (or moderators, see [channel settings](#channel-settings)). Until migration `022_command_allowed_roles` stored commands worked that way too; it gave each command the roles that let in the same people as before.
+The roles and their names are defined in [`data/command-permissions.json`](data/command-permissions.json). Built-in commands keep one role each, which works the same way: info commands are for everyone and admin commands for the broadcaster (or moderators, see [channel settings](#channel-settings)). Until migration `022_command_allowed_roles`, a command's single role also let in the roles above it; the migration kept each command's role alone (a `MOD` command is for moderators only).
 
 ### Kinds of commands
 
@@ -991,7 +991,7 @@ File format (every section and field marked optional can be left out):
 | `settings` | Optional. The [channel settings](#channel-settings) the channel changed; the ones left out use their default. |
 | `definition.response` | The only required part of a definition. |
 | `definition.request` | Makes it an endpoint command; it runs before `response` is rendered. |
-| `allowedRoles` | Optional, default everyone (`["BASIC"]`); `[]` is only the broadcaster. Exports from before `allowedRoles` have `requiredRole`, one role that also let in the ones above it, and are imported with the same access. |
+| `allowedRoles` | Optional, default everyone (`["BASIC"]`); `[]` is only the broadcaster. Exports from before `allowedRoles` have `requiredRole`, a single role, imported as that role alone. |
 | `isSubcommand` | Optional, default `false`. |
 | `defaults` | Optional. `lookupValues` lets several keys share the same values. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |

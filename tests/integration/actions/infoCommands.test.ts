@@ -89,7 +89,7 @@ describe('!help', () => {
   it('shows the admin permission as moderators once they are allowed', async () => {
     await admin('!allowmodsadmincommands on');
     const [answer] = await send('!help !addlist');
-    expect(answer.endsWith('permission: moderadores, bot.')).toBe(true);
+    expect(answer.endsWith('permission: moderadores.')).toBe(true);
     const [settings] = await (chat.clear(), send('!help !allowmodsadmincommands'));
     expect(settings.endsWith('permission: broadcaster.')).toBe(true);
   });
