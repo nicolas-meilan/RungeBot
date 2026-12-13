@@ -207,6 +207,13 @@ describe('commands', () => {
     expect(screen.getByText('Anyone in the chat.')).toBeTruthy();
     await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
     expect(screen.getByText('Only the broadcaster.')).toBeTruthy();
+    expect(roles.getAllByRole('checkbox').map((box) => box.parentElement?.textContent))
+      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'Broadcaster', 'The bot']);
+    await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    const vips = roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement;
+    expect([vips.checked, vips.disabled]).toEqual([false, true]);
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Moderators' }));
     await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');

@@ -17,11 +17,18 @@ export const roleLabel = (role: string): string => (
   role in ROLE_KEYS ? i18n.t(ROLE_KEYS[role as keyof typeof ROLE_KEYS]) : role
 );
 
+/** The order the panel shows the roles in; the broadcaster is not one a command lists, but the editor shows it. */
+export const ROLE_DISPLAY_ORDER = ['BASIC', 'VIP', 'SUBSCRIPTOR', 'MOD', 'BROADCASTER', 'BOT'] as const;
+
+const byDisplayOrder = (roles: readonly string[]): string[] => [...roles].sort((first, second) => (
+  ROLE_DISPLAY_ORDER.indexOf(first as typeof ROLE_DISPLAY_ORDER[number]) - ROLE_DISPLAY_ORDER.indexOf(second as typeof ROLE_DISPLAY_ORDER[number])
+));
+
 /** Who can run a command, in short: everyone, only the broadcaster, or its roles. */
 export const allowedRolesLabel = (roles: readonly string[]): string => {
   if (roles.includes('BASIC')) return roleLabel('BASIC');
   if (roles.length === 0) return i18n.t('roles.onlyBroadcaster');
-  return roles.map(roleLabel).join(' · ');
+  return byDisplayOrder(roles).map(roleLabel).join(' · ');
 };
 
 export interface Header {

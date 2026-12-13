@@ -3,7 +3,7 @@ import { ChevronDown, Download, Pencil, Plus, SquareTerminal, X } from 'lucide-r
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { COMMAND_ROLES, commandSchema, type Command } from '@runge-bot/contracts/channels';
+import { commandSchema, type Command } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Badge, MethodBadge } from '../../ui/Badge';
 import { CommandAliasBadge } from '../../ui/CommandAliasBadge';
@@ -19,7 +19,7 @@ import { GuideLink } from '../../docs/GuideLink';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
-import { aliasLabel, allowedRolesLabel, readRequest, roleLabel, type CommandRequest } from './commandForm';
+import { aliasLabel, allowedRolesLabel, readRequest, ROLE_DISPLAY_ORDER, roleLabel, type CommandRequest } from './commandForm';
 
 const commandListSchema = z.array(commandSchema);
 
@@ -87,8 +87,7 @@ const CommandFilterBar = ({ filters, onChange }: { filters: CommandFilters; onCh
           onValueChange={(value) => set('role', value)}
           options={[
             { value: 'all', label: t('commands.filters.anyRole') },
-            ...COMMAND_ROLES.map((role) => ({ value: role, label: roleLabel(role) })),
-            { value: 'BROADCASTER', label: t('roles.onlyBroadcaster') },
+            ...ROLE_DISPLAY_ORDER.map((role) => ({ value: role, label: role === 'BROADCASTER' ? t('roles.onlyBroadcaster') : roleLabel(role) })),
           ]}
         />
       </div>
