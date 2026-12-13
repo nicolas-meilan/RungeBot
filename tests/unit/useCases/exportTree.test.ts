@@ -71,6 +71,16 @@ describe('exportDataTree', () => {
     expect(result?.overlay).toMatchObject({ width: 1280, height: 720 });
   });
 
+  it('exports the lists a command changes with list functions', () => {
+    const data = channelData();
+    data.commands.push({
+      aliases: ['!join'],
+      description: '',
+      definition: { response: '{if=({addlistitem=( Roster , {USER.username})} == true / in / {listoff=(unused)})}' },
+    });
+    expect(names(exportDataTree(data, { command: '!join' }))).toMatchObject({ commands: ['!join'], lists: ['roster', 'unused'] });
+  });
+
   it('leaves the overlay out of a command with no alert in its tree', () => {
     const result = exportDataTree(channelData(), { command: '!expiry' });
     expect(names(result)).toMatchObject({ commands: ['!expiry'], alerts: undefined });

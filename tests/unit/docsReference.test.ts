@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
-import { getAdminCommands, getInfoCommands } from '@runge-bot/core/configuration/builtinCommands';
+import { getAdminCommands, getInfoCommands, LIST_FUNCTION_NAMES } from '@runge-bot/core/configuration/builtinCommands';
 import { BUILTIN_REQUEST_VARIABLES, RUNTIME_VARIABLES } from '@runge-bot/core/configuration/chatCommandVariables';
 import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
 import { DOCS_PAGE_IDS, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
@@ -16,7 +16,7 @@ import {
 const LANGUAGES: DocsLanguage[] = ['es', 'en'];
 
 /** The template functions the engine knows (chatCommandExecutor's function pattern). */
-const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate', 'command', 'withevent', 'silent', 'delay'];
+const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate', 'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES];
 
 const headings = (language: DocsLanguage, page: DocsPageId) => DOCS_PAGES[language][page].blocks
   .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');

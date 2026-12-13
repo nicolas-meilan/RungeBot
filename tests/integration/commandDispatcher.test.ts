@@ -263,6 +263,46 @@ describe('commands calling commands', () => {
     await expect(send('!add beto')).resolves.toEqual(['En cola: ana, beto']);
   });
 
+  it('changes lists with list functions, answering true or false like the commands', async () => {
+    await addCommand(['armar'], '{addlist=(cola)} {addlist=(cola)}');
+    await expect(send('!armar')).resolves.toEqual(['true false']);
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['sumarme'], {
+      response: '{if=({addlistitem=(cola, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / Adentro {USER.displayName} / Ya estabas)}',
+    });
+    await addCommand(['cola'], 'Cola: {join=({LIST.cola.value}, ", ")}');
+    await expect(send('!sumarme')).resolves.toEqual(['Adentro Viewer']);
+    await expect(send('!sumarme')).resolves.toEqual(['Ya estabas']);
+    await addCommand(['cambiar'], '{updatelistitem=(cola, viewer, "Viewer, el primero")} {updatelistitem=(cola, viewer, {"puntos":2})}');
+    await expect(send('!cambiar')).resolves.toEqual(['true true']);
+    await expect(send('!cola')).resolves.toEqual(['Cola: Viewer, el primero']);
+    await addCommand(['abrir'], '{listoff=(cola)}{addlistitem=(cola, nadie)}{liston=(cola)}{addlistitem=(cola, "it\'s me")}');
+    await expect(send('!abrir')).resolves.toEqual(['truefalsetruetrue']);
+    await addCommand(['vaciar'], '{removelistitem=(cola, viewer)} {removelistitem=(cola, viewer)} {cleanlist=(cola)} {removelist=(cola)} {removelist=(cola)}');
+    await expect(send('!vaciar')).resolves.toEqual(['true false true true false']);
+  });
+
+  it('passes a list function argument whole, slashes included, and refreshes {LIST} after it', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'juegos');
+    await addCommand(['sugerir'], '{silent=({addlistitem=(juegos, {VALUE})})}Juegos: {join=({LIST.juegos.value}, " | ")}');
+    await expect(send('!sugerir Half-Life 2 / Episode One')).resolves.toEqual(['Juegos: Half-Life 2 / Episode One']);
+    await expect(send('!sugerir AC/DC Rocks')).resolves.toEqual(['Juegos: Half-Life 2 / Episode One | AC/DC Rocks']);
+  });
+
+  it('keeps the expiration action of addlist as written', async () => {
+    await addCommand(['armar'], '{addlist=(sorteo, 12h, "{ITEM.value}, se terminó tu lugar")} {addlist=(otra, {"key":"a","value":"A"}, 1d, Chau {ITEM.value})}');
+    await expect(send('!armar', CHAT_USERS.broadcaster)).resolves.toEqual(['true true']);
+    expect(await query('SELECT name, expire_after_minutes, on_expire_action FROM chat_list ORDER BY name')).toEqual([
+      { name: 'otra', expire_after_minutes: 24 * 60, on_expire_action: 'Chau {ITEM.value}' },
+      { name: 'sorteo', expire_after_minutes: 12 * 60, on_expire_action: '{ITEM.value}, se terminó tu lugar' },
+    ]);
+  });
+
+  it('answers false for list functions with wrong arguments', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q');
+    await addCommand(['mal'], '{addlistitem=(q)} {addlistitem=(q, {"key":})} {updatelistitem=(q, a)} {removelistitem=(q, a, b)} {cleanlist=()} {addlist=(q, 10x)}');
+    await expect(send('!mal')).resolves.toEqual(['false false false false false false']);
+  });
+
   it('never lets templates change channel settings', async () => {
     await addCommand(['hack'], '{command=(!allowmodsadmincommands on)}');
     await expect(send('!hack', CHAT_USERS.broadcaster)).resolves.toEqual(['You are not allowed to do that']);
@@ -437,6 +477,14 @@ describe('executeChatEventAction', () => {
     expect(chat.say).not.toHaveBeenCalled();
     await runAction('{command=(!addlistitem q / {"key":"b","value":"B"})}');
     expect(chat.messages()).toEqual(['true']);
+  });
+
+  it('runs list functions in event actions', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'seguidores');
+    await expect(runAction('{addlistitem=(seguidores, {USER.username})}', { USER: { username: 'ana' } }, false))
+      .resolves.toEqual({ response: 'true' });
+    await expect(runAction('{if=({addlistitem=(seguidores, {USER.username})} == true / nuevo / repetido)}', { USER: { username: 'ana' } }, false))
+      .resolves.toEqual({ response: 'repetido' });
   });
 
   it('fails for unknown commands and for the channel settings command', async () => {

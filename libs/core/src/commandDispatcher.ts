@@ -16,6 +16,7 @@ import {
 } from './actions/userRoles';
 
 import { runAdminCommand } from './actions/adminCommands';
+import { runListCommandFromFunction } from './actions/listCommands';
 import { runInfoCommand } from './actions/infoCommands';
 import { BuiltinCommandHandler } from './actions/type';
 import {
@@ -44,7 +45,13 @@ import {
   TemplateRuntimeContext,
 } from './configuration/chatCommandVariables';
 
-import { BuiltinCommand, isBuiltinCommand, isChannelSettingsCommand, isInfoCommand } from './configuration/builtinCommands';
+import {
+  BuiltinCommand,
+  isBuiltinCommand,
+  isChannelSettingsCommand,
+  isInfoCommand,
+  isListCommand,
+} from './configuration/builtinCommands';
 import { commandOverlayTriggers } from './services/overlayTriggers';
 import { isCommandCoolingDown, startCommandCooldown } from './services/commandCooldowns';
 import { displayCommandsInText, INTERNAL_COMMAND_PREFIX } from './configuration/commandPrefix';
@@ -300,6 +307,13 @@ const createTemplateCommandResolver = (
   output: CommandSideOutput,
 ): TemplateCommandResolver => async (alias, rawArguments, renderValue, options) => {
   const normalizedAlias = `!${alias.replace(/^!/, '').toLowerCase()}`;
+  if (options?.listArguments) {
+    // A list function: authorized by the command that uses it, like a list built-in called from a template.
+    if (!isListCommand(normalizedAlias)) throw new Error(`"${normalizedAlias}" is not a list function.`);
+    const response = String(await runListCommandFromFunction(channel, normalizedAlias, options.listArguments));
+    await refreshListTemplateData(channel, runtimeContext);
+    return response;
+  }
   const argumentsText = rawArguments === CHAT_EVENT_DATA_ARGUMENT
     ? ''
     : rawArguments

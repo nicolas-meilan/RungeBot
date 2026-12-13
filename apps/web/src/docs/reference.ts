@@ -147,8 +147,8 @@ export const VARIABLES: ReferenceEntry[] = [
     insert: '{LIST.}',
     contexts: EVERYWHERE,
     description: {
-      es: 'Las listas del canal: `{LIST.nombre.value}` (todos los valores), `{LIST.nombre.find(clave).campo}` (un elemento), `{LIST.nombre.ison}` (si está abierta).',
-      en: 'The channel\'s lists: `{LIST.name.value}` (every value), `{LIST.name.find(key).field}` (one item), `{LIST.name.ison}` (whether it is open).',
+      es: 'Las listas del canal: `{LIST.nombre.value}` (todos los valores), `{LIST.nombre.find(clave).campo}` (un elemento), `{LIST.nombre.ison}` (si está abierta). En el editor de un canal aparecen también las listas que tiene, con sus campos.',
+      en: 'The channel\'s lists: `{LIST.name.value}` (every value), `{LIST.name.find(key).field}` (one item), `{LIST.name.ison}` (whether it is open). In a channel\'s editor, its own lists show up too, with their fields.',
     },
     example: { es: '{separator=({LIST.cola.value}, ", ")}', en: '{separator=({LIST.queue.value}, ", ")}' },
     page: 'lists',
@@ -445,10 +445,10 @@ export const FUNCTIONS: ReferenceEntry[] = [
     insert: '{silent=()}',
     contexts: EVERYWHERE,
     description: {
-      es: 'Corre lo de adentro sin mostrar nada en el chat. Sirve para esconder el `true`/`false` de los comandos de listas.',
-      en: 'Runs what is inside without showing anything in the chat. Useful to hide the `true`/`false` of list commands.',
+      es: 'Corre lo de adentro sin mostrar nada en el chat. Sirve para esconder el `true`/`false` de las funciones de listas.',
+      en: 'Runs what is inside without showing anything in the chat. Useful to hide the `true`/`false` of the list functions.',
     },
-    example: { es: '{silent=({command=(!addlistitem cola / {"key":"{USER.username}","value":"{USER.displayName}"})})}', en: '{silent=({command=(!addlistitem queue / {"key":"{USER.username}","value":"{USER.displayName}"})})}' },
+    example: { es: '{silent=({addlistitem=(cola, {USER.username})})}', en: '{silent=({addlistitem=(queue, {USER.username})})}' },
     page: 'functions',
     anchor: 'silent',
   },
@@ -463,6 +463,102 @@ export const FUNCTIONS: ReferenceEntry[] = [
     example: { es: '{delay=(30 / ¡Se termina el tiempo!)}', en: '{delay=(30 / Time is up!)}' },
     page: 'functions',
     anchor: 'delay',
+  },
+  {
+    name: 'addlistitem',
+    insert: '{addlistitem=(,)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Agrega un elemento a una lista: un texto (que es la clave y el valor) o un JSON `{"key":"...","value":"..."}`. Responde `true`, o `false` si la clave ya está o la lista está cerrada.',
+      en: 'Adds an item to a list: a text (both its key and its value) or a JSON `{"key":"...","value":"..."}`. Answers `true`, or `false` when the key is taken or the list is closed.',
+    },
+    example: { es: '{addlistitem=(cola, {"key":"{USER.username}","value":"{USER.displayName}"})}', en: '{addlistitem=(queue, {"key":"{USER.username}","value":"{USER.displayName}"})}' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'updatelistitem',
+    insert: '{updatelistitem=(, , )}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Cambia el elemento con esa clave: un texto pasa a ser su valor, un JSON cambia esos campos. Funciona con la lista cerrada. Responde `true` o `false`.',
+      en: 'Changes the item with that key: a text becomes its value, a JSON changes those fields. Works on closed lists. Answers `true` or `false`.',
+    },
+    example: { es: '{updatelistitem=(torneo, {USER.username}, {"puntos":4})}', en: '{updatelistitem=(tournament, {USER.username}, {"points":4})}' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'removelistitem',
+    insert: '{removelistitem=(,)}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Borra el elemento con esa clave. Responde `true`, o `false` si no estaba.',
+      en: 'Removes the item with that key. Answers `true`, or `false` when it was not there.',
+    },
+    example: { es: '{removelistitem=(cola, {LIST.cola.key.0})}', en: '{removelistitem=(queue, {LIST.queue.key.0})}' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'cleanlist',
+    insert: '{cleanlist=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Borra todos los elementos de una lista sin borrar la lista.',
+      en: 'Removes every item of a list without removing the list.',
+    },
+    example: { es: '{cleanlist=(cola)}', en: '{cleanlist=(queue)}' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'liston',
+    insert: '{liston=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Abre una lista para que acepte elementos nuevos.',
+      en: 'Opens a list so it takes new items.',
+    },
+    example: { es: '{silent=({liston=(cola)})}🔓 Cola abierta', en: '{silent=({liston=(queue)})}🔓 Queue open' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'listoff',
+    insert: '{listoff=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Cierra una lista: no acepta elementos nuevos, pero se pueden cambiar y borrar los que tiene.',
+      en: 'Closes a list: it takes no new items, but the ones it has can still change or go.',
+    },
+    example: { es: '{silent=({listoff=(cola)})}🔒 Cola cerrada', en: '{silent=({listoff=(queue)})}🔒 Queue closed' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'addlist',
+    insert: '{addlist=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Crea una lista, o cambia su vencimiento: nombre, y opcionales un elemento JSON, la duración (`30m`, `12h`, `14d`, `off`) y la acción por cada elemento vencido, que se guarda tal cual.',
+      en: 'Creates a list, or changes its expiration: name, and optionally a JSON item, the duration (`30m`, `12h`, `14d`, `off`), and the action for each expired item, stored as written.',
+    },
+    example: { es: '{addlist=(sorteo, 12h, {ITEM.value} salió del sorteo)}', en: '{addlist=(giveaway, 12h, {ITEM.value} left the giveaway)}' },
+    page: 'lists',
+    anchor: 'change',
+  },
+  {
+    name: 'removelist',
+    insert: '{removelist=()}',
+    contexts: EVERYWHERE,
+    description: {
+      es: 'Borra una lista y todos sus elementos.',
+      en: 'Removes a list and all of its items.',
+    },
+    example: { es: '{removelist=(sorteo)}', en: '{removelist=(giveaway)}' },
+    page: 'lists',
+    anchor: 'change',
   },
 ];
 
@@ -526,8 +622,8 @@ export const ADMIN_BUILTINS: BuiltinReference[] = [
   { command: '!removetimer', usage: 'nombre', description: { es: 'Borra un timer.', en: 'Removes a timer.' } },
   { command: '!addlist', usage: 'nombre [/ {elemento}] [/ duración [/ acción]]', description: { es: 'Crea una lista o cambia su vencimiento.', en: 'Creates a list or changes its expiration.' } },
   { command: '!removelist', usage: 'nombre', description: { es: 'Borra una lista y sus elementos.', en: 'Removes a list and its items.' } },
-  { command: '!addlistitem', usage: 'lista / {"key":"...","value":"..."}', description: { es: 'Agrega un elemento. Responde `true` o `false`.', en: 'Adds an item. Answers `true` or `false`.' } },
-  { command: '!updatelistitem', usage: 'lista / clave / {"campo":"valor"}', description: { es: 'Cambia campos de un elemento. Responde `true` o `false`.', en: 'Changes fields of an item. Answers `true` or `false`.' } },
+  { command: '!addlistitem', usage: 'lista / texto | lista / {"key":"...","value":"..."}', description: { es: 'Agrega un elemento: un texto es su clave y su valor. Responde `true` o `false`.', en: 'Adds an item: a text is both its key and its value. Answers `true` or `false`.' } },
+  { command: '!updatelistitem', usage: 'lista / clave / texto | lista / clave / {"campo":"valor"}', description: { es: 'Cambia un elemento: un texto pasa a ser su valor. Responde `true` o `false`.', en: 'Changes an item: a text becomes its value. Answers `true` or `false`.' } },
   { command: '!removelistitem', usage: 'lista / clave', description: { es: 'Borra un elemento. Responde `true` o `false`.', en: 'Removes an item. Answers `true` or `false`.' } },
   { command: '!cleanlist', usage: 'lista', description: { es: 'Borra todos los elementos de una lista.', en: 'Removes every item of a list.' } },
   { command: '!liston', usage: 'lista', description: { es: 'Abre una lista para elementos nuevos.', en: 'Opens a list for new items.' } },
@@ -618,3 +714,33 @@ export const overlayVariablesFor = (
   const fields = EVENTS.find(({ key }) => key === eventKey)?.fields ?? [];
   return [...own, ...fields.map((field) => dataField(field, { es: `El campo \`${field}\` que manda Twitch.`, en: `The \`${field}\` field Twitch sends.` }))];
 };
+
+/** A field a template can read with a dot: letters, numbers, _ and -. */
+const READABLE_FIELD = /^[A-Za-z0-9_-]+$/;
+const ITEM_FIELDS_SKIPPED = new Set(['key', 'value', 'timestamp']);
+
+/**
+ * The channel's own lists as ready-to-insert variables, after the generic LIST: for each list its values,
+ * keys, one item by key, whether it is open, and every other field its items have.
+ */
+export const channelListEntries = (lists: Array<{ name: string; items: Array<Record<string, unknown>> }>): ReferenceEntry[] => (
+  lists.flatMap(({ name, items }) => {
+    const entry = (path: string, description: Localized): ReferenceEntry => ({
+      name: `LIST.${name}.${path}`, insert: `{LIST.${name}.${path}}`, contexts: EVERYWHERE, description, page: 'lists', anchor: 'read',
+    });
+    const fields = [...new Set(items.flatMap(Object.keys))].filter((field) => !ITEM_FIELDS_SKIPPED.has(field) && READABLE_FIELD.test(field));
+    return [
+      entry('value', { es: `Los valores de la lista \`${name}\`, en orden.`, en: `Every value of the \`${name}\` list, in order.` }),
+      entry('key', { es: `Las claves de la lista \`${name}\`, en orden.`, en: `Every key of the \`${name}\` list, in order.` }),
+      entry('find().value', {
+        es: `Un elemento de \`${name}\` por su clave: escríbela entre los paréntesis y cambia \`value\` por el campo que quieras.`,
+        en: `One item of \`${name}\` by its key: type it between the parentheses and change \`value\` to the field you want.`,
+      }),
+      entry('ison', { es: `\`true\` si la lista \`${name}\` está abierta.`, en: `\`true\` while the \`${name}\` list is open.` }),
+      ...fields.map((field) => entry(field, {
+        es: `El campo \`${field}\` de cada elemento de \`${name}\`, en orden.`,
+        en: `The \`${field}\` field of every item of \`${name}\`, in order.`,
+      })),
+    ];
+  })
+);

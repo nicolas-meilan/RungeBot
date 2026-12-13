@@ -314,6 +314,28 @@ describe('lists', () => {
     await expect(admin('!removelist cola_de_juego')).resolves.toEqual(['false']);
   });
 
+  it('takes a text as the item or its new value, and JSON only from { to }', async () => {
+    const items = async () => (await query<{ data_json: string }>('SELECT data_json FROM chat_list_item ORDER BY id'))
+      .map((row) => JSON.parse(row.data_json) as Record<string, unknown>);
+    await admin('!addlist q');
+    await expect(admin('!addlistitem q / ana')).resolves.toEqual(['true']);
+    await expect(admin('!addlistitem q / ana')).resolves.toEqual(['false']);
+    await expect(admin('!addlistitem q / AC/DC')).resolves.toEqual(['true']);
+    await expect(admin('!addlistitem q / {"key":"web","value":"https://example.com/a"}')).resolves.toEqual(['true']);
+    await expect(admin('!addlistitem q / {solo una llave')).resolves.toEqual(['true']);
+    await expect(admin('!addlistitem q / {no es json}')).resolves.toEqual(['false']);
+    await expect(admin('!updatelistitem q / ana / Ana María')).resolves.toEqual(['true']);
+    await expect(admin('!updatelistitem q / web / {"puntos":3}')).resolves.toEqual(['true']);
+    await expect(admin('!updatelistitem q / web / {mal}')).resolves.toEqual(['false']);
+    expect(await items()).toEqual([
+      expect.objectContaining({ key: 'ana', value: 'Ana María' }),
+      expect.objectContaining({ key: 'AC/DC', value: 'AC/DC' }),
+      expect.objectContaining({ key: 'web', value: 'https://example.com/a', puntos: 3 }),
+      expect.objectContaining({ key: '{solo una llave', value: '{solo una llave' }),
+    ]);
+    await expect(admin('!removelistitem q / AC/DC')).resolves.toEqual(['true']);
+  });
+
   it('creates a list with an item, an expiration, and an expiration action', async () => {
     await expect(admin('!addlist q / {"key":"a","value":"A"} / 14d / Chau {ITEM.value}')).resolves.toEqual(['true']);
     expect(await query('SELECT name, expire_after_minutes, on_expire_action FROM chat_list')).toEqual([

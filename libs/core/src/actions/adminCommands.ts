@@ -1,4 +1,4 @@
-import { ADMIN_COMMANDS, AdminCommand } from '../configuration/builtinCommands';
+import { ADMIN_COMMANDS, AdminCommand, ListCommand } from '../configuration/builtinCommands';
 import { CHAT_NAME_SOURCE } from '../domain/names';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import { getChatEventSourceType } from '../configuration/chatEvents';
@@ -9,7 +9,6 @@ import { UserRole } from './userRoles';
 import { CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP, ChatCommandError } from '../domain/commands';
 import { ChatEventError } from '../domain/events';
 import { ChatTimerError } from '../domain/timers';
-import { ChatListExpirationChange } from '../domain/lists';
 import { ChannelContext } from '../domain/channel';
 import {
   ChatCommandDefinition,
@@ -18,7 +17,7 @@ import {
   splitTopLevelCommandSections,
 } from '../services/chatCommandExecutor';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
-import { MAX_LIST_EXPIRATION_MINUTES } from '../useCases/lists';
+import { runListCommandFromChat } from './listCommands';
 
 /** !alias or !alias.field, the target of a default value. */
 const DEFAULT_VALUE_TARGET = new RegExp(`^(${CHAT_NAME_SOURCE})(?:\\.([a-z][a-z0-9_]*))?$`, 'i');
@@ -252,50 +251,6 @@ const parseAddTimer = (value: string): {
   const [name, minutes, action, description = ''] = sections.map((section) => sanitizeChatMessageText(section).trim());
   if (!name || !minutes || !action) throw new ChatCommandError('The timer name, minutes, and action are required.');
   return { name, minutes, action, description };
-};
-
-const LIST_EXPIRATION_OFF = 'off';
-const LIST_DURATION_UNIT_MINUTES: Record<string, number> = { m: 1, h: 60, d: 24 * 60 };
-
-const parseListDuration = (value: string): number => {
-  const match = /^(\d+)\s*([mhd])$/i.exec(value.trim());
-  const minutes = match ? Number(match[1]) * LIST_DURATION_UNIT_MINUTES[match[2].toLowerCase()] : NaN;
-  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_LIST_EXPIRATION_MINUTES) {
-    throw new ChatCommandError('The duration must be a number followed by m, h, or d (for example 30m, 12h, or 14d), up to 366 days.');
-  }
-  return minutes;
-};
-
-const parseAddList = (value: string): {
-  name: string;
-  initialItem?: unknown;
-  expiration?: ChatListExpirationChange;
-} => {
-  const sections = splitTopLevelCommandSections(value);
-  const name = sections[0]?.trim();
-  if (!name) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_LIST));
-  const rest = sections.slice(1).map((section) => section.trim());
-  let initialItem: unknown;
-  if (rest[0]?.startsWith('{')) {
-    try { initialItem = JSON.parse(rest.shift()!); } catch { throw new ChatCommandError('The initial item must be a valid JSON object.'); }
-  }
-  if (rest.length > 2 || rest.some((section) => !section)) {
-    throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_LIST));
-  }
-  const [duration, action] = rest;
-  if (duration === undefined) return { name, initialItem };
-  if (duration.toLowerCase() === LIST_EXPIRATION_OFF) {
-    if (action !== undefined) throw new ChatCommandError('off cannot have an action.');
-    return { name, initialItem, expiration: null };
-  }
-  return {
-    name,
-    initialItem,
-    expiration: {
-      minutes: parseListDuration(duration),
-      action,
-    },
-  };
 };
 
 const parseDefaultValueParts = (value: string): {
@@ -592,107 +547,9 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
   }
 };
 
-const addList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const { name, initialItem, expiration } = parseAddList(value || '');
-    const saved = await channel.services.lists.saveList(channel.id, name, { initialItem, expiration });
-    chat.say(channel.name, String(saved));
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to create chat list:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const removeList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const name = (value || '').trim();
-    if (!name) throw new ChatCommandError('Give the list name.');
-    const removed = await channel.services.lists.removeList(channel.id, name);
-    chat.say(channel.name, String(removed));
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to remove chat list:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const addListItem: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const sections = splitTopLevelCommandSections(value || '');
-    if (sections.length !== 2 || !sections[0]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.ADD_LIST_ITEM));
-    let item: unknown;
-    try { item = JSON.parse(sections[1]); } catch { throw new ChatCommandError('The item must be a valid JSON object.'); }
-    const inserted = await channel.services.lists.addItem(channel.id, sections[0], item);
-    chat.say(channel.name, String(inserted !== false));
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to add chat list item:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const updateListItem: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const sections = splitTopLevelCommandSections(value || '');
-    if (sections.length !== 3 || !sections[0] || !sections[1]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.UPDATE_LIST_ITEM));
-    let changes: unknown;
-    try { changes = JSON.parse(sections[2]); } catch { throw new ChatCommandError('The changes must be a valid JSON object.'); }
-    const updated = await channel.services.lists.updateItem(channel.id, sections[0], sections[1], changes);
-    chat.say(channel.name, String(updated));
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to update chat list item:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const removeListItem: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const sections = splitTopLevelCommandSections(value || '');
-    if (sections.length !== 2 || !sections[0] || !sections[1]) throw new ChatCommandError(getUsageMessage(ADMIN_COMMANDS.REMOVE_LIST_ITEM));
-    const removed = await channel.services.lists.removeItem(channel.id, sections[0], sections[1]);
-    chat.say(channel.name, String(removed));
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to remove chat list item:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const cleanList: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  try {
-    const name = (value || '').trim();
-    if (!name) throw new ChatCommandError('Give the list name.');
-    await channel.services.lists.cleanList(channel.id, name);
-    chat.say(channel.name, 'true');
-  } catch (error) {
-    if (error instanceof ChatCommandError) { chat.say(channel.name, 'false'); return; }
-    logger.error('Failed to clean chat list:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const turnListOn: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  const name = (value || '').trim();
-  if (!name) { chat.say(channel.name, 'false'); return; }
-  try {
-    chat.say(channel.name, String(await channel.services.lists.setAvailability(channel.id, name, true)));
-  } catch (error) {
-    logger.error('Failed to activate chat list:', error);
-    chat.say(channel.name, 'false');
-  }
-};
-
-const turnListOff: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  const name = (value || '').trim();
-  if (!name) { chat.say(channel.name, 'false'); return; }
-  try {
-    chat.say(channel.name, String(await channel.services.lists.setAvailability(channel.id, name, false)));
-  } catch (error) {
-    logger.error('Failed to deactivate chat list:', error);
-    chat.say(channel.name, 'false');
-  }
+/** The list commands answer true or false, so a template can tell whether they worked. */
+const listCommand = (command: ListCommand): BuiltinCommandHandler => async ({ chat, channel, value }) => {
+  chat.say(channel.name, String(await runListCommandFromChat(channel, command, value || '')));
 };
 
 const allowModsAdminCommands: BuiltinCommandHandler = async ({ chat, channel, value }) => {
@@ -724,14 +581,14 @@ const ADMIN_COMMAND_HANDLERS: Record<AdminCommand, BuiltinCommandHandler> = {
   [ADMIN_COMMANDS.REMOVE_EVENT]: removeEvent,
   [ADMIN_COMMANDS.ADD_TIMER]: addTimer,
   [ADMIN_COMMANDS.REMOVE_TIMER]: removeTimer,
-  [ADMIN_COMMANDS.ADD_LIST]: addList,
-  [ADMIN_COMMANDS.REMOVE_LIST]: removeList,
-  [ADMIN_COMMANDS.ADD_LIST_ITEM]: addListItem,
-  [ADMIN_COMMANDS.UPDATE_LIST_ITEM]: updateListItem,
-  [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: removeListItem,
-  [ADMIN_COMMANDS.CLEAN_LIST]: cleanList,
-  [ADMIN_COMMANDS.LIST_ON]: turnListOn,
-  [ADMIN_COMMANDS.LIST_OFF]: turnListOff,
+  [ADMIN_COMMANDS.ADD_LIST]: listCommand(ADMIN_COMMANDS.ADD_LIST),
+  [ADMIN_COMMANDS.REMOVE_LIST]: listCommand(ADMIN_COMMANDS.REMOVE_LIST),
+  [ADMIN_COMMANDS.ADD_LIST_ITEM]: listCommand(ADMIN_COMMANDS.ADD_LIST_ITEM),
+  [ADMIN_COMMANDS.UPDATE_LIST_ITEM]: listCommand(ADMIN_COMMANDS.UPDATE_LIST_ITEM),
+  [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: listCommand(ADMIN_COMMANDS.REMOVE_LIST_ITEM),
+  [ADMIN_COMMANDS.CLEAN_LIST]: listCommand(ADMIN_COMMANDS.CLEAN_LIST),
+  [ADMIN_COMMANDS.LIST_ON]: listCommand(ADMIN_COMMANDS.LIST_ON),
+  [ADMIN_COMMANDS.LIST_OFF]: listCommand(ADMIN_COMMANDS.LIST_OFF),
   [ADMIN_COMMANDS.ALLOW_MODS_ADMIN_COMMANDS]: allowModsAdminCommands,
 };
 

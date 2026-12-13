@@ -1,13 +1,19 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { BookOpen, Braces, ExternalLink, Search, X } from 'lucide-react';
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useCallback, useContext, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { apiRequest } from '../api/apiClient';
+import { channelResourceKey } from '../api/keys';
+import { CurrentChannelContext } from '../channel/currentChannel';
+import { listListSchema } from '../content/lists/lists';
+import { channelPath } from '../content/resources';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Input } from '../ui/form';
 import type { TemplateContext } from './model';
-import { entriesFor, FUNCTIONS, REQUEST_VARIABLES, VARIABLES, type ReferenceEntry } from './reference';
+import { channelListEntries, entriesFor, FUNCTIONS, REQUEST_VARIABLES, VARIABLES, type ReferenceEntry } from './reference';
 import { CopyButton, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
 
 /** Where the cursor goes after inserting: inside the first (), before a closing .}, or at the end. */
@@ -52,6 +58,24 @@ export const useTemplateField = <Element extends HTMLInputElement | HTMLTextArea
     },
   };
   return { attach, target };
+};
+
+/**
+ * The variables with the channel's own lists after the generic LIST, read while the help is open (the same
+ * query as the Lists page, so a change to a list shows here too).
+ */
+const useVariablesWithLists = (enabled: boolean): ReferenceEntry[] => {
+  const channel = useContext(CurrentChannelContext);
+  const path = channel ? channelPath(channel.id, 'lists') : '';
+  const lists = useQuery({
+    queryKey: channel ? [...channelResourceKey(channel.id, 'lists'), path] : ['no-channel-lists'],
+    queryFn: () => apiRequest(path, listListSchema),
+    enabled: enabled && channel !== undefined,
+  });
+  return useMemo(() => {
+    const own = channelListEntries(lists.data ?? []);
+    return VARIABLES.flatMap((entry) => (entry.name === 'LIST' ? [entry, ...own] : [entry]));
+  }, [lists.data]);
 };
 
 const Entry = ({ entry, target, allowSecrets, onInserted }: {
@@ -118,14 +142,15 @@ export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = 
   const inserted = useRef(false);
 
   const onlyVariables = variables !== undefined;
+  const channelVariables = useVariablesWithLists(open && !onlyVariables);
   const docsHref = onlyVariables ? `/docs/${variables[0]?.page ?? ''}` : '/docs';
 
   const entries = useMemo(() => {
-    const all = variables ?? (tab === 'variables' ? entriesFor([...VARIABLES, ...REQUEST_VARIABLES], contexts) : entriesFor(FUNCTIONS, contexts));
+    const all = variables ?? (tab === 'variables' ? entriesFor([...channelVariables, ...REQUEST_VARIABLES], contexts) : entriesFor(FUNCTIONS, contexts));
     const words = query.trim().toLowerCase();
     if (!words) return all;
     return all.filter((entry) => `${entry.name} ${pick(entry.description, language)}`.toLowerCase().includes(words));
-  }, [tab, contexts, variables, query, language]);
+  }, [tab, contexts, variables, channelVariables, query, language]);
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) inserted.current = false; }}>

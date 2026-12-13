@@ -28,6 +28,29 @@ export const ADMIN_COMMANDS = {
   ALLOW_MODS_ADMIN_COMMANDS: '!allowmodsadmincommands',
 } as const;
 
+/**
+ * The built-ins that change lists. Each one is also a template function named like the command without
+ * its !, with the same arguments separated by commas: {addlistitem=(queue, {USER.username})}.
+ */
+export const LIST_COMMANDS = [
+  ADMIN_COMMANDS.ADD_LIST,
+  ADMIN_COMMANDS.REMOVE_LIST,
+  ADMIN_COMMANDS.ADD_LIST_ITEM,
+  ADMIN_COMMANDS.UPDATE_LIST_ITEM,
+  ADMIN_COMMANDS.REMOVE_LIST_ITEM,
+  ADMIN_COMMANDS.CLEAN_LIST,
+  ADMIN_COMMANDS.LIST_ON,
+  ADMIN_COMMANDS.LIST_OFF,
+] as const;
+export type ListCommand = typeof LIST_COMMANDS[number];
+
+export const isListCommand = (command: string): command is ListCommand => (
+  (LIST_COMMANDS as readonly string[]).includes(command)
+);
+
+/** The template function names of the list built-ins: addlist, addlistitem, liston, ... */
+export const LIST_FUNCTION_NAMES = LIST_COMMANDS.map((command) => command.slice(1));
+
 export type InfoCommand = typeof INFO_COMMANDS[keyof typeof INFO_COMMANDS];
 export type AdminCommand = typeof ADMIN_COMMANDS[keyof typeof ADMIN_COMMANDS];
 export type BuiltinCommand = InfoCommand | AdminCommand;

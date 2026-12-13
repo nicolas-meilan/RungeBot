@@ -80,13 +80,13 @@ export const COMMAND_DESCRIPTIONS: Record<BuiltinCommand, CommandDescription> = 
   ),
   [ADMIN_COMMANDS.REMOVE_LIST]: withArguments('remove a channel list and all of its items', `${ADMIN_COMMANDS.REMOVE_LIST} list_name`),
   [ADMIN_COMMANDS.ADD_LIST_ITEM]: withArguments(
-    'add a JSON item to an existing list; every item needs a key and a value, and the key must be unique in the list',
-    `${ADMIN_COMMANDS.ADD_LIST_ITEM} list_name / {"key":"id","value":"text","optional field":"data"}`,
+    'add an item to an existing list: a text is both its key and its value, or a JSON object (from { to }) with a key, a value, and any other fields; the key must be unique in the list',
+    `${ADMIN_COMMANDS.ADD_LIST_ITEM} list_name / text | list_name / {"key":"id","value":"text","optional field":"data"}`,
   ),
   [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: withArguments('remove the list item whose key matches', `${ADMIN_COMMANDS.REMOVE_LIST_ITEM} list_name / key`),
   [ADMIN_COMMANDS.UPDATE_LIST_ITEM]: withArguments(
-    'change fields of the list item whose key matches; merges the given JSON into the item, never changes its key, and works even when the list is off',
-    `${ADMIN_COMMANDS.UPDATE_LIST_ITEM} list_name / key / {"field":"new value"}`,
+    'change the list item whose key matches: a text becomes its value, a JSON object (from { to }) is merged into it; never changes its key, and works even when the list is off',
+    `${ADMIN_COMMANDS.UPDATE_LIST_ITEM} list_name / key / new value | list_name / key / {"field":"new value"}`,
   ),
   [ADMIN_COMMANDS.CLEAN_LIST]: withArguments('remove every item of a list without deleting the list', `${ADMIN_COMMANDS.CLEAN_LIST} list_name`),
   [ADMIN_COMMANDS.LIST_ON]: withArguments('turn a list on so it accepts new items', `${ADMIN_COMMANDS.LIST_ON} list_name`),

@@ -11,6 +11,7 @@ import {
 } from './chatCommandVariables';
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
 import { ChannelContext, DelayedResponse } from '../domain/channel';
+import { ADMIN_COMMANDS, LIST_FUNCTION_NAMES, ListCommand } from '../configuration/builtinCommands';
 
 /** The argument separator of a command that stores none. */
 export const COMMAND_DELIMITER = '/';
@@ -49,7 +50,11 @@ export type TemplateCommandResolver = (
   alias: string,
   rawArguments: string,
   renderValue: (template: string) => Promise<string>,
-  options?: { withEvent?: boolean },
+  options?: {
+    withEvent?: boolean;
+    /** A list function's arguments, already separated and rendered: the alias is its list command. */
+    listArguments?: string[];
+  },
 ) => Promise<unknown>;
 /** Arguments that a person typed wrong, or did not type: its message is for the chat. */
 export class ChatCommandArgumentError extends Error {}
@@ -963,6 +968,73 @@ const findComparison = (source: string): { index: number; operator: string } | u
   return undefined;
 };
 
+/**
+ * Separates a list function's arguments at each top-level comma. A quote groups only when it opens an
+ * argument, so "a, b" is one argument and an apostrophe inside a text, as in it's, is just a letter.
+ */
+const splitListFunctionArguments = (source: string): string[] => {
+  const values: string[] = [];
+  let start = 0;
+  let quote = '';
+  let escaped = false;
+  let depth = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === '\\') escaped = true;
+      else if (character === quote) quote = '';
+    } else if ((character === '"' || character === '\'') && !source.slice(start, index).trim()) {
+      quote = character;
+    } else if (character === '{' || character === '[' || character === '(') {
+      depth += 1;
+    } else if (character === '}' || character === ']' || character === ')') {
+      depth -= 1;
+    } else if (character === ',' && depth === 0) {
+      values.push(source.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  if (quote || depth !== 0) throw new Error('A list function has an unclosed quote or delimiter.');
+  values.push(source.slice(start).trim());
+  return values;
+};
+
+const QUOTED_ARGUMENT = /^(['"])([\s\S]*)\1$/;
+const unquoteArgument = (argument: string): string | undefined => {
+  const quoted = QUOTED_ARGUMENT.exec(argument);
+  return quoted ? quoted[2].replace(/\\(['"\\])/g, '$1') : undefined;
+};
+
+/**
+ * The arguments of a list function, rendered one after the other. The expiration action of addlist
+ * runs later for each expired item, with {ITEM...}, so it is kept as written.
+ */
+const renderListFunctionArguments = async (
+  command: ListCommand,
+  body: string,
+  render: (template: string) => Promise<string>,
+): Promise<string[]> => {
+  const parameters = splitListFunctionArguments(body);
+  const values: string[] = [];
+  for (const [index, parameter] of parameters.entries()) {
+    const actionIndex = values[1]?.trim().startsWith('{') ? 3 : 2;
+    if (command === ADMIN_COMMANDS.ADD_LIST && index === actionIndex) {
+      values.push(unquoteArgument(parameter) ?? parameter);
+    } else {
+      values.push(await render(unquoteArgument(parameter) ?? parameter));
+    }
+  }
+  return values;
+};
+
+const TEMPLATE_FUNCTION_NAMES = [
+  'math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate',
+  'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES,
+];
+const TEMPLATE_FUNCTION_PATTERN = new RegExp(`^(${TEMPLATE_FUNCTION_NAMES.join('|')})\\s*=\\s*\\(`, 'i');
+const isListFunctionName = (name: string): boolean => LIST_FUNCTION_NAMES.includes(name);
+
 const evaluateCommandExpression = async (
   rawExpression: string,
   context: Record<string, unknown>,
@@ -974,9 +1046,7 @@ const evaluateCommandExpression = async (
   const expression = rawExpression.trim();
   if (!expression) return '';
 
-  const functionPrefixMatch = expression.match(
-    /^(math|random|if|join|separator|split|truncate|sortlist|username|compareDate|command|withevent|silent|delay)\s*=\s*\(/i,
-  );
+  const functionPrefixMatch = expression.match(TEMPLATE_FUNCTION_PATTERN);
   if (
     functionPrefixMatch
     && findClosingDelimiter(expression, functionPrefixMatch[0].length - 1, '(', ')') === expression.length - 1
@@ -1027,6 +1097,21 @@ const evaluateCommandExpression = async (
         ),
         { withEvent: normalizedFunctionName === 'withevent' },
       );
+    }
+    if (isListFunctionName(normalizedFunctionName)) {
+      if (!resolveTemplateCommand) {
+        throw new Error('List functions are not available in this context.');
+      }
+      const command = `!${normalizedFunctionName}` as ListCommand;
+      const render = (templateText: string) => renderTemplateInternal(
+        templateText,
+        context,
+        state,
+        depth + 1,
+        resolveTemplateCommand,
+      );
+      const listArguments = await renderListFunctionArguments(command, body, render);
+      return resolveTemplateCommand(command, '', render, { listArguments });
     }
     if (normalizedFunctionName === 'join' || normalizedFunctionName === 'separator' || normalizedFunctionName === 'split') {
       const parameters = splitTopLevelValues(body);

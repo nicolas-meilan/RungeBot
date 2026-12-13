@@ -466,8 +466,8 @@ They require the **broadcaster**. The broadcaster can let moderators use them wi
 | `!removetimer` | `name` | Removes a timer. |
 | `!addlist` | `name [/ {first item}] [/ duration [/ action]]` | Creates a list, or changes an existing one: adds the item and sets the expiration that are given. See [Lists](#lists). |
 | `!removelist` | `name` | Removes a list and its items. |
-| `!addlistitem` | `list / {"key":"...","value":"..."}` | Adds an item to a list. |
-| `!updatelistitem` | `list / key / {"field":"value"}` | Changes fields of an item. |
+| `!addlistitem` | `list / text` or `list / {"key":"...","value":"..."}` | Adds an item to a list. A text is both its key and its value. |
+| `!updatelistitem` | `list / key / text` or `list / key / {"field":"value"}` | Changes an item. A text becomes its value; JSON changes those fields. |
 | `!removelistitem` | `list / key` | Removes an item. |
 | `!cleanlist` | `list` | Removes every item of a list. |
 | `!liston` / `!listoff` | `list` | Opens or closes a list for new items. |
@@ -643,7 +643,8 @@ User variables are never exported, because their values are secrets. Set them ag
 | `sortlist=(values, sortBy, sep, asc\|desc[, text\|number][, numbered])` | Sorts values by another property and joins them. | `{sortlist=({LIST.queue.value}, {LIST.queue.points}, ", ", desc, number, numbered)}` |
 | `command=(!alias args)` | Runs another command and inserts its result. | `{command=(!greetingtext)}` |
 | `withevent=(!alias args)` | Like `command`, but also sends that command's `COMMAND_EXECUTED` message to the overlay, as if it ran from the chat. Use it only where the overlay should react; `command` sends nothing. | `{withevent=(!eventtts {DATA.user_name} sent {DATA.bits} bits)}` |
-| `silent=(text)` | Runs what is inside, such as commands, and shows nothing in the chat. Its text goes to the overlay as `silentResponse`. Useful to hide the `true`/`false` of list commands. | `{silent=({command=(!addlistitem queue / ...)})}` |
+| `silent=(text)` | Runs what is inside, such as commands, and shows nothing in the chat. Its text goes to the overlay as `silentResponse`. Useful to hide the `true`/`false` of list functions. | `{silent=({addlistitem=(queue, {USER.username})})}` |
+| `addlistitem=(list, item)`, `updatelistitem=(list, key, changes)`, `removelistitem=(list, key)`, `cleanlist=(list)`, `liston=(list)`, `listoff=(list)`, `addlist=(name[, {item}][, duration[, action]])`, `removelist=(list)` | The list functions: the same as the built-in list commands, with the arguments separated by commas, answering `true` or `false`. See [Lists](#lists). | `{addlistitem=(queue, {USER.username})}` |
 | `delay=(seconds / text)` | Sends the text to the chat as a separate message after 1 to 300 seconds, and shows nothing in place. The seconds are a plain number; the text is rendered right away and may contain `/`. Up to 3 per command, including the commands it calls. Messages still pending when the bot stops are not sent. Not available in event arguments, URLs, headers, or bodies. | `Processing...{delay=(20 / Done: {ENDPOINT_RESPONSE.data.0.id})}` |
 
 Expressions can be nested:
@@ -665,7 +666,7 @@ Repeated `@` are collapsed into one, so `@{user}` works whether or not the viewe
 Permissions:
 
 - A command can only call commands that let in everyone it lets in. A `SUBSCRIPTOR` command can call a `SUBSCRIPTOR, MOD` command or a `BASIC` one, but not a `MOD` one.
-- **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. This is how a `BASIC` command can add the viewer to a list with `{command=(!addlistitem ...)}`. Built-in list commands return `true` or `false` so they can be used inside `if`.
+- **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. The list functions are authorized the same way: this is how a `BASIC` command can add the viewer to a list with `{addlistitem=(...)}`. List commands and functions return `true` or `false` so they can be used inside `if`.
 
 ### Limits
 
@@ -758,6 +759,8 @@ Lists store items for the channel (a queue, a set of messages, scores...). Each 
 ```text
 !addlist tournament players
 !addlistitem tournament_players / {"key":"p1","value":"Someone","points":12}
+!addlistitem tournament_players / p2
+!updatelistitem tournament_players / p2 / Someone else
 !updatelistitem tournament_players / p1 / {"points":15}
 !removelistitem tournament_players / p1
 !cleanlist tournament_players
@@ -765,10 +768,26 @@ Lists store items for the channel (a queue, a set of messages, scores...). Each 
 !removelist tournament_players
 ```
 
+- The item of `!addlistitem` is JSON when it starts with `{` and ends with `}`; anything else is a text that becomes both its `key` and its `value`. Likewise, a text sent to `!updatelistitem` becomes the item's new `value`. Malformed JSON fails.
+- The last part (the item, or the changes) is taken whole, so it may contain `/`: `!addlistitem games / Half-Life 2 / Episode One`.
 - `!addlistitem` fails when the key already exists or the list is closed (`!listoff`).
 - Every item has a `timestamp` field with the time it was added, in milliseconds. The bot sets it: items sent to `!addlistitem` or `!updatelistitem` cannot include it.
 - `!updatelistitem` merges the given fields into the item, never changes its `key`, and works on closed lists.
 - List commands answer `true` or `false`, so they can be used inside `if`.
+
+Templates change lists with the list functions. Each one is named like its built-in command without the `!`, takes the same arguments separated by commas (put a text with a comma in quotes), and answers `true` or `false`. Each argument is rendered on its own, so values with `/` or commas arrive whole; the expiration action of `addlist` is stored as written, with its `{ITEM...}`.
+
+| Function | Same as |
+| --- | --- |
+| `{addlistitem=(list, text)}` / `{addlistitem=(list, {"key":"...","value":"..."})}` | `!addlistitem` |
+| `{updatelistitem=(list, key, text)}` / `{updatelistitem=(list, key, {"field":"value"})}` | `!updatelistitem` |
+| `{removelistitem=(list, key)}` | `!removelistitem` |
+| `{cleanlist=(list)}` | `!cleanlist` |
+| `{liston=(list)}` / `{listoff=(list)}` | `!liston` / `!listoff` |
+| `{addlist=(name[, {item}][, duration[, action]])}` | `!addlist` |
+| `{removelist=(list)}` | `!removelist` |
+
+`{command=(!addlistitem list / ...)}` keeps working too.
 
 In templates:
 
@@ -779,10 +798,10 @@ In templates:
 | `{LIST.name.ison}` | `true` if the list is open. |
 | `{LIST.name.find(key).timestamp}` | When the item was added, in milliseconds. |
 
-Missing optional fields render as `void`. Lists are refreshed after each list command, so a template can modify a list and show it in the same response:
+Missing optional fields render as `void`. Lists are refreshed after each list function or command, so a template can modify a list and show it in the same response:
 
 ```text
-!addcommand !join / {if=({command=(!addlistitem players / {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}
+!addcommand !join / {if=({addlistitem=(players, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}
 !addcommand !players / {separator=({LIST.players.value}, ", ")}
 ```
 

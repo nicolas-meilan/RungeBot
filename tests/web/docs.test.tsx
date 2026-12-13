@@ -2,10 +2,15 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import type { Event } from '@runge-bot/contracts/channels';
+import type { Event, List } from '@runge-bot/contracts/channels';
 import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const FOLLOW: Event = { sourceType: 'eventsub', eventKey: 'onfollow', action: 'Gracias ', description: '' };
+
+/** The channel's lists, which the variables and functions panel reads when it opens. */
+const mockLists = (lists: List[] = []) => network.use(
+  http.get('/api/channels/00000000-0000-4000-8000-000000000001/lists', () => HttpResponse.json(lists)),
+);
 
 describe('documentation', () => {
   it('opens without a session, with a way to log in', async () => {
@@ -99,6 +104,7 @@ describe('documentation in the panel', () => {
   it('shows a new command how to write it, and opens its variables and functions', async () => {
     mockSession();
     mockPanelEvents();
+    mockLists();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
     const help = await screen.findByRole('complementary', { name: 'Help' });
     expect(within(help).getByRole('heading', { name: 'How do I write the response?' })).toBeTruthy();
@@ -118,6 +124,7 @@ describe('template help in the editors', () => {
     mockSession();
     mockPanelEvents();
     network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/events', () => HttpResponse.json([FOLLOW])));
+    mockLists();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onfollow');
     const action = await screen.findByLabelText('Action') as HTMLTextAreaElement;
     await waitFor(() => expect(action.value).toBe('Gracias '));
@@ -139,6 +146,26 @@ describe('template help in the editors', () => {
 
     await userEvent.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'zzzz');
     expect(within(panel).getByText('Nothing matches.')).toBeTruthy();
+  });
+
+  it('offers the channel\'s own lists with the fields their items have', async () => {
+    const action = await openEventEditor();
+    mockLists([{ name: 'torneo', isAvailable: true, expiration: null, items: [{ key: 'ana', value: 'Ana', puntos: 3, timestamp: 1 }] }]);
+    action.focus();
+    action.setSelectionRange(0, 0);
+    await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
+    const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
+    expect(await within(panel).findByText('{LIST.torneo.value}')).toBeTruthy();
+    expect(within(panel).getByText('{LIST.torneo.key}')).toBeTruthy();
+    expect(within(panel).getByText('{LIST.torneo.ison}')).toBeTruthy();
+    expect(within(panel).getByText('{LIST.torneo.puntos}')).toBeTruthy();
+    expect(within(panel).queryByText('{LIST.torneo.timestamp}')).toBeNull();
+    await userEvent.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'torneo');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Insert LIST.torneo.find().value' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(action.value).toBe('{LIST.torneo.find().value}Gracias ');
+    expect(action.selectionStart).toBe('{LIST.torneo.find('.length);
   });
 
   it('inserts a variable where the cursor was', async () => {

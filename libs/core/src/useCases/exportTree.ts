@@ -2,6 +2,7 @@ import type {
   ExportedCommand, ExportedData, ExportedEvent, ExportedList, ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
 } from '../domain/dataTransfer';
 import { CHAT_NAME_SOURCE } from '../domain/names';
+import { LIST_FUNCTION_NAMES } from '../configuration/builtinCommands';
 import { normalizeChatListName } from './lists';
 
 /**
@@ -26,9 +27,13 @@ const referencedAliases = (value: unknown): string[] => stringsIn(value).flatMap
   [...text.matchAll(new RegExp(`\\{(?:command|withevent)\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})`, 'gi'))].map((match) => match[1]!.toLowerCase())
 ));
 
-const referencedLists = (value: unknown): string[] => stringsIn(value).flatMap((text) => (
-  [...text.matchAll(/\{LIST\.([^.{}]+)\./gi)].map((match) => normalizeChatListName(match[1]!))
-));
+const LIST_FUNCTION_REFERENCE = new RegExp(`\\{(?:${LIST_FUNCTION_NAMES.join('|')})\\s*=\\s*\\(\\s*([a-z0-9_]+)\\s*[,)]`, 'gi');
+
+/** Lists read with {LIST.name...} or changed with a list function such as {addlistitem=(name, ...)}. */
+const referencedLists = (value: unknown): string[] => stringsIn(value).flatMap((text) => [
+  ...[...text.matchAll(/\{LIST\.([^.{}]+)\./gi)].map((match) => normalizeChatListName(match[1]!)),
+  ...[...text.matchAll(LIST_FUNCTION_REFERENCE)].map((match) => normalizeChatListName(match[1]!)),
+]);
 
 const aliasKey = (alias: string): string => alias.replace(/^!/, '').toLowerCase();
 const listName = (list: ExportedList): string => normalizeChatListName(list.name);
