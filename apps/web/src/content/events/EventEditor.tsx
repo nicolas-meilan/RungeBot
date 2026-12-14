@@ -15,7 +15,8 @@ import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
-import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
+import { currentLanguage } from '../../i18n';
 
 const BackToEvents = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
@@ -39,7 +40,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const firstCreate = useFirstCreateGuide(String(channelId), 'events');
   const isAdding = !event;
   const [reward, setReward] = useState('');
-  const [action, setAction] = useState(event?.action ?? '');
+  const [action, setAction] = useState(event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
   const [description, setDescription] = useState(event?.description ?? '');
   const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
 

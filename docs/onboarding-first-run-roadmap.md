@@ -97,7 +97,7 @@ Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two
 - Use a spotlight/coach mark with a dimmed backdrop, a visible next/back/skip path, and keyboard/focus support. Avoid a blocking full-screen tutorial.
 - After saving, show the command and a clear way to test or edit it.
 
-Delivered in Part 4: when a user chooses to create their first item manually, Commands, Events, Timers, and Lists open a short optional spotlight guide. A successful manual save marks that resource as created on this installation; importing records does not mark it. The command guide preloads `!hola` / `!hello` and a localized `{USER.displayName}` greeting. Back, next, and skip/finish are keyboard-operable buttons, and the backdrop does not block the form. Overlay onboarding is deferred.
+Delivered in Part 4: when a user chooses to create their first item manually, Commands, Events, Timers, and Lists open a short optional spotlight guide. A successful manual save marks that resource as created on this installation; importing records does not mark it. The command guide preloads `!hola` / `!hello` and a localized `{USER.displayName}` greeting. First event actions start with an editable localized greeting to the event user; first timers start with an editable greeting to chat, since timers have no viewer who triggered them. Back, next, and skip/finish are keyboard-operable buttons, and the backdrop does not block the form. Overlay onboarding is deferred.
 
 **Exit criteria:** met for the walkthrough and replay path. Manual visual review at narrow viewport sizes remains useful before release.
 

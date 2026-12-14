@@ -285,12 +285,12 @@ export const es: Translation = {
     } },
     events: { steps: {
       name: { title: 'Elige un evento', text: 'Esta acción se ejecuta cuando ocurre el evento de Twitch elegido. El nombre del evento aparece en el título de la página.' },
-      reply: { title: 'Escribe la respuesta del chat', text: 'Usa los datos del evento o la ayuda de plantillas para personalizar lo que dice RungeBot.' },
+      reply: { title: 'Escribe la respuesta del chat', text: 'Ya agregamos un saludo con el nombre de quien disparó el evento. Puedes editarlo o borrarlo, y usar la ayuda de plantillas para personalizar el mensaje.' },
       save: { title: 'Guarda la acción del evento', text: 'Guárdala y, cuando quieras, prueba el evento desde la pantalla Eventos.' },
     } },
     timers: { steps: {
       name: { title: 'Ponle nombre al timer', text: 'Elige un nombre corto para encontrarlo fácilmente después.' },
-      reply: { title: 'Define el intervalo y el mensaje', text: 'Elige cada cuánto se ejecuta y qué dice. Los timers funcionan solo mientras estás en vivo.' },
+      reply: { title: 'Define el intervalo y el mensaje', text: 'Ya agregamos un saludo para el chat. Puedes editarlo o borrarlo y elegir cada cuánto se ejecuta. Recuerda que los timers funcionan solo mientras estás en vivo.' },
       save: { title: 'Guarda el timer', text: 'Guárdalo y revísalo desde Timers. Se ejecutará mientras tu canal esté en vivo.' },
     } },
     lists: { steps: {

@@ -15,7 +15,8 @@ import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
-import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
+import { currentLanguage } from '../../i18n';
 
 const BackToTimers = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const firstCreate = useFirstCreateGuide(String(channelId), 'timers');
   const [name, setName] = useState(timer?.name ?? '');
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
-  const [action, setAction] = useState(timer?.action ?? '');
+  const [action, setAction] = useState(timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
   const [description, setDescription] = useState(timer?.description ?? '');
   const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
 

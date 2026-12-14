@@ -3,8 +3,19 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
+import type { Language } from '../i18n';
 
 export type GuidedResource = 'commands' | 'events' | 'timers' | 'lists';
+
+/** Editable starter copy for the first event/timer action. A timer has no viewer context, so its greeting addresses chat. */
+export const firstCreateAction = (resource: 'events' | 'timers', language: Language) => {
+  if (resource === 'events') return language === 'es'
+    ? '👋 ¡Hola, {USER.displayName}! Gracias por ser parte del stream 💜'
+    : '👋 Hi, {USER.displayName}! Thanks for being part of the stream 💜';
+  return language === 'es'
+    ? '👋 ¡Hola, chat! ¿Cómo andan? 💜'
+    : '👋 Hi, chat! How’s everyone doing? 💜';
+};
 
 const doneKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_created:${channelId}`;
 const pendingKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide:${channelId}`;

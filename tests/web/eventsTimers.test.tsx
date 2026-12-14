@@ -73,6 +73,7 @@ describe('events', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Raid' })).toBeTruthy();
     expect(screen.getByText('Incoming raid.')).toBeTruthy();
 
+    await userEvent.clear(screen.getByLabelText('Action'));
     await userEvent.type(screen.getByLabelText('Action'), ' ');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
@@ -109,6 +110,7 @@ describe('events', () => {
     expect(await screen.findByText(/No reward has its own action/)).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'New reward action' }));
     await userEvent.type(await screen.findByLabelText('Reward title'), 'Hydrate!');
+    await userEvent.clear(screen.getByLabelText('Action'));
     await userEvent.type(screen.getByLabelText('Action'), 'Agua');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/events'));
@@ -183,6 +185,7 @@ describe('timers', () => {
     const minutes = screen.getByLabelText('Every (minutes)');
     await userEvent.clear(minutes);
     await userEvent.type(minutes, '5000');
+    await userEvent.clear(screen.getByLabelText('Action'));
     await userEvent.type(screen.getByLabelText('Action'), 'Tomen agua');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
