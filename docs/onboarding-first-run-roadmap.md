@@ -41,7 +41,7 @@ Each message should be short, friendly, editable, and localized with the chosen 
 ### Commands
 
 - `!unirme` / `!join` and `!salir` / `!leave`: add the chatter to or remove them from a named list. Offer localized command names, but explain that command names can be edited independently from response text.
-- `!followage` / `!followacho`: report the viewer's follow duration using Twitch's follower endpoint and the user's `moderator:read:followers` scope.
+- `!followage` (same in Spanish and English): report the viewer's follow duration using Twitch's follower endpoint and the user's `moderator:read:followers` scope.
 - `!titulo` / `!title` and `!juego` / `!game` (with localized `!categoria` / `!category` alias): change the stream title/category. Restrict these to moderators and explain the broadcaster token's `channel:manage:broadcast` permission.
 - Keep `!hola` / `!hello` for the manual first-command example, not in the starter pack.
 
@@ -74,7 +74,7 @@ Delivered in Part 1: `RecipeLink` opens the existing recipe guide in a new tab a
 - Add all listed items from one confirmation, avoid overwriting existing matches on retry, and show a clear success summary.
 - Confirm the choice before applying; explain that the bot will post these messages in the selected language.
 
-Delivered starter pack update: one review list with no per-item toggles; one confirmation adds every listed item. It includes a localized queue, `!followage` and its internal helper, moderator-only `!titulo`/`!title`, a category lookup helper, and `!juego` / `!categoria` aliases (`!game` / `!category` in English). `!hola` / `!hello` stays in the manual tutorial. The five event messages are short welcomes/thanks; reapplying preserves existing matching data. `compareDate` now accepts `en` as an optional third argument so follow-age units match the selected content language.
+Delivered starter pack update: one review list with no per-item toggles; one confirmation adds every listed item. Bot-facing preset text is read from the selected i18next locale. The signup list is named `lista` in either locale, and join responses distinguish a closed list, an existing signup, and a successful signup. It includes the single `!followage` command (same alias in Spanish and English), moderator-only `!titulo`/`!title`, and category commands `!juego` / `!categoria` (`!game` / `!category` in English). A hidden category lookup subcommand remains because changing category requires looking up its Twitch ID before the channel update; it is not shown as a separate preset item. `!hola` / `!hello` stays in the manual tutorial. The five event messages are short welcomes/thanks; reapplying preserves existing matching data. Signup controls use the list status to distinguish open from closed. Username setup now explicitly says this is the control panel username, not the bot/chat identity.
 
 First-run entry follow-up: once a broadcaster channel has loaded commands, events, timers, and lists and all four are empty, the dashboard asks whether to review the starter pack, even before the bot is connected/ready. The prompt explains its contents and lets the user choose English or Spanish. Accepting opens the review; nothing is saved until the user confirms there. Declining is remembered per channel, and the pack can still be reopened from the dashboard. The prompt waits for all four queries to succeed and does not count overlay configuration in this iteration. The dashboard remounts the entry state when switching channels.
 
