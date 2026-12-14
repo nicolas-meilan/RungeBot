@@ -292,7 +292,7 @@ At every start, the installed app (Windows setup) looks for a newer stable relea
 
 ### Microsoft Store package
 
-`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which its `store` job submits to Partner Center; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
+`yarn dist:desktop:store` builds `apps/desktop/release/RungeBot-Store-<version>.appx`, the package for the Microsoft Store (x64, stable versions only: a package version is four numbers). Its minimum Windows is 10.0.17763.0 (Windows 10 1809, `minVersion` in the `appx` block): the Store rejects `.msix` packages for older versions, and the release submits it as `.msix`. It is unsigned: the Store signs it when it publishes it, so Windows trusts the install and SmartScreen shows no warning, but nobody can install the file outside the Store. The release workflow builds it from the same app as the installer (`--prepackaged release/win-unpacked`) and keeps it as an artifact of the run, which its `store` job submits to Partner Center; it is not a release file. Its logos come from `assets/rungebot.png` ([prepare-desktop-icons.mjs](scripts/prepare-desktop-icons.mjs) writes them to `apps/desktop/build/icons/appx/`).
 
 The app installed from the Store differs from the installer's in a few ways:
 
@@ -329,7 +329,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.2.0'   # the package's version
+   $version = '0.2.1'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue

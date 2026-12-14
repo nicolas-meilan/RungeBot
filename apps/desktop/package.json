@@ -1,7 +1,7 @@
 {
   "name": "@runge-bot/desktop",
   "productName": "RungeBot",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "RungeBot desktop app: the server, the panel, and the overlay in one program.",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -98,6 +98,7 @@
       "publisher": "CN=C8A732C9-58C0-4AA0-9D74-8B3C9F8D90E0",
       "publisherDisplayName": "Rungekutta",
       "applicationId": "RungeBot",
+      "minVersion": "10.0.17763.0",
       "displayName": "RungeBot",
       "backgroundColor": "transparent",
       "languages": [
