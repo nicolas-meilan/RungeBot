@@ -1982,6 +1982,9 @@ export const executeChatCommandDefinition = async (
   const { request } = definition;
   if (!request) return renderTemplate(definition.response, responseContext, resolveTemplateCommand, output);
   if (!http) throw new Error('Command requests are unavailable here.');
+  // Definitions can be saved directly through the API (presets and recipes) instead of being
+  // parsed from the request DSL. Apply the same built-in Bearer-token normalization at runtime.
+  const requestHeaderTemplates = normalizeEndpointHeaders(request.headers);
 
   // Arguments used by the request are required unless declared optional; response-only ones may be empty.
   for (const name of new Set(findArgumentPlaceholders([request.url, request.body]))) {
@@ -2005,7 +2008,7 @@ export const executeChatCommandDefinition = async (
   const requestUrl = await replaceUrlTemplates(request.url, requestContext, resolveTemplateCommand);
   const requestHeaders = Object.fromEntries(
     await Promise.all(
-      Object.entries(request.headers).map(async ([name, value]) => [
+      Object.entries(requestHeaderTemplates).map(async ([name, value]) => [
         name,
         await replaceHeaderTemplates(value, requestContext, resolveTemplateCommand),
       ]),

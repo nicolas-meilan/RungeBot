@@ -80,7 +80,7 @@ First-run entry follow-up: once a broadcaster channel has loaded commands, event
 
 Invalid channel deep links now redirect to the first channel assigned to the signed-in account; if there are no assigned channels, the existing not-found message remains so the user can continue setup.
 
-`!followage` uses the existing Twitch `moderator:read:followers` broadcaster scope and the `compareDate` template helper; the helper now accepts an optional `en` third argument for localized duration units. Twitch authorization failures report the HTTP status and name the required scope instead of claiming the viewer is not following. The title/category commands use `channel:manage:broadcast` and are moderator-only. They change title/category; they do not display current values.
+`!followage` uses the existing Twitch `moderator:read:followers` broadcaster scope and the `compareDate` template helper; the helper now accepts an optional `en` third argument for localized duration units. Twitch authorization failures report the HTTP status and name the required scope instead of claiming the viewer is not following. Requests built directly from saved presets/recipes now normalize bare built-in Twitch tokens to Bearer authorization at execution time; the starter pack also stores the scheme explicitly. The title/category commands use `channel:manage:broadcast` and are moderator-only. They change title/category; they do not display current values.
 
 **Exit criteria:** the full listed preset is reviewable, bilingual, batch-applied, and preserves existing matching items. Read-only stream-information commands remain follow-up work.
 

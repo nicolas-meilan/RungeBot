@@ -58,7 +58,7 @@ const starterCommands = (language: Language, listName: string): CreateCommand[] 
         response: `{if=({USER.isBroadcaster} == true / ${content(language, 'followage.self')} / {if=({ENDPOINT_RESPONSE.data.0.followed_at} == void / ${content(language, 'followage.notFollowing')} / ${content(language, 'followage.response')})})}`,
         request: {
           method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}',
-          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
           error: content(language, 'followage.error'),
         },
       },
@@ -69,7 +69,7 @@ const starterCommands = (language: Language, listName: string): CreateCommand[] 
         response: content(language, 'title.response'), argumentSeparator: '/',
         request: {
           method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
           body: { title: `{${titleArgument}}` }, error: content(language, 'title.error'),
         },
       },
@@ -91,7 +91,7 @@ const starterCommands = (language: Language, listName: string): CreateCommand[] 
         response: content(language, 'category.response'), argumentSeparator: '/',
         request: {
           method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
           body: { game_id: `{command=(!${spanish ? 'idjuego' : 'gameid'} {${gameArgument}})}` },
           error: content(language, 'category.error'),
         },
