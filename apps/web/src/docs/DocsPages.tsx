@@ -1,8 +1,9 @@
 import { Link, Navigate, Outlet, useLocation, useParams, useRouterState } from '@tanstack/react-router';
-import { BookOpen, Check, ChevronDown, Download, Heart, Languages, LogIn, PanelsTopLeft } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Download, Heart, Languages, LogIn, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DonateButton } from '../about/PanelDialogs';
+import { ABOUT } from '../about/aboutInfo';
 import { LANGUAGE_NAMES } from '../i18n';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { useSession } from '../session/session';
@@ -104,14 +105,14 @@ const PanelButton = () => {
   const session = useSession();
   if (session.data) {
     return (
-      <Button asChild size="sm" variant="primary">
-        <Link to="/"><PanelsTopLeft aria-hidden />{t('docs.openPanel')}</Link>
+      <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">
+        <Link to="/"><PanelsTopLeft aria-hidden /><span className="max-sm:sr-only">{t('docs.openPanel')}</span></Link>
       </Button>
     );
   }
   return (
-    <Button asChild size="sm" variant="primary">
-      <Link to="/"><LogIn aria-hidden />{t('docs.logIn')}</Link>
+    <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">
+      <Link to="/"><LogIn aria-hidden /><span className="max-sm:sr-only">{t('docs.logIn')}</span></Link>
     </Button>
   );
 };
@@ -146,11 +147,11 @@ const SiteLanguageMenu = ({ site, page }: { site: DocsSite; page: string }) => {
     <details ref={menu} className="group relative">
       <summary
         aria-label={t('language.label')}
-        className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-[10px] border border-line-strong bg-surface/80 px-2.5 text-[13px] font-medium text-fg transition-colors hover:border-accent/60 [&::-webkit-details-marker]:hidden"
+        className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-[10px] border border-line-strong bg-surface/80 px-2.5 text-[13px] font-medium text-fg transition-colors hover:border-accent/60 max-sm:px-2 [&::-webkit-details-marker]:hidden"
       >
         <Languages className="size-4 text-fg-muted" aria-hidden />
-        <span className="max-sm:sr-only">{LANGUAGE_NAMES[site.language]}</span>
-        <ChevronDown className="size-3.5 text-fg-muted transition-transform group-open:rotate-180" aria-hidden />
+        <span className="max-md:sr-only">{LANGUAGE_NAMES[site.language]}</span>
+        <ChevronDown className="size-3.5 text-fg-muted transition-transform group-open:rotate-180 max-sm:hidden" aria-hidden />
       </summary>
       <ul className="absolute top-[calc(100%+8px)] right-0 z-30 m-0 w-44 list-none rounded-xl border border-line-strong bg-raised p-1 shadow-pop">
         {DOCS_SITE_LANGUAGES.map((language) => (
@@ -187,9 +188,14 @@ const SiteActions = ({ site }: { site: DocsSite }) => {
   const page = pathname.startsWith(`${current}/`) ? pathname.slice(current.length) : pathname;
   return (
     <>
+      <Button asChild size="sm" variant="secondary" className="max-lg:size-8 max-lg:px-0">
+        <a href={`${ABOUT.homeUrl}docs/ai.md`} target="_blank" rel="noreferrer" title={t('docs.aiGuide')}>
+          <Sparkles aria-hidden /><span className="max-lg:sr-only">{t('docs.aiGuide')}</span>
+        </a>
+      </Button>
       <SiteLanguageMenu site={site} page={page} />
-      <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">
-        <a href={site.homes[site.language]}><Download aria-hidden /><span className="max-sm:sr-only">{t('docs.download')}</span></a>
+      <Button asChild size="sm" variant="primary" className="max-md:size-8 max-md:px-0">
+        <a href={site.homes[site.language]}><Download aria-hidden /><span className="max-md:sr-only">{t('docs.download')}</span></a>
       </Button>
       <Button
         asChild
@@ -216,22 +222,27 @@ export const DocsLayout = () => {
   const brand = (
     <>
       <img className="size-11 object-contain" src={LOGO_URL} alt="" />
-      <span className="text-lg font-bold tracking-tight text-fg">RungeBot</span>
-      <span className="hidden text-sm text-fg-muted sm:inline">{t('docs.title')}</span>
+      <span className="text-base font-bold tracking-tight text-fg sm:text-lg">RungeBot</span>
+      <span className="text-xs text-fg-muted sm:text-sm">{t('docs.title')}</span>
     </>
   );
   return (
     <div className="relative min-h-dvh bg-bg">
       <Backdrop className="fixed" />
       <header className="sticky top-0 z-30 border-b border-line bg-nav/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex min-h-16 max-w-[1400px] max-[440px]:flex-wrap items-center gap-2 px-3 py-2 sm:h-16 sm:flex-nowrap sm:px-3 sm:py-0 md:px-6">
           {site
-            ? <a href={site.homes[site.language]} className="flex items-center gap-2 no-underline" aria-label={t('docs.siteHome')}>{brand}</a>
-            : <Link to="/docs/$page" params={{ page: 'start' }} className="flex items-center gap-2 no-underline">{brand}</Link>}
-          <div className="ml-auto flex items-center gap-2">
+            ? <a href={site.homes[site.language]} className="flex shrink-0 items-center gap-2 no-underline" aria-label={t('docs.siteHome')}>{brand}</a>
+            : <Link to="/docs/$page" params={{ page: 'start' }} className="flex shrink-0 items-center gap-2 no-underline">{brand}</Link>}
+          <div className="ml-auto flex shrink-0 items-center gap-2 max-[440px]:ml-0 max-[440px]:w-full max-[440px]:justify-end">
             {site ? <SiteActions site={site} /> : (
               <>
-                <LanguageSelect className="w-36" />
+                <Button asChild size="sm" variant="secondary" className="max-lg:size-8 max-lg:px-0">
+                  <a href={`${ABOUT.homeUrl}docs/ai.md`} target="_blank" rel="noreferrer" title={t('docs.aiGuide')}>
+                    <Sparkles aria-hidden /><span className="max-lg:sr-only">{t('docs.aiGuide')}</span>
+                  </a>
+                </Button>
+                <LanguageSelect className="w-36 max-sm:w-9" iconOnlyOnSmall />
                 <PanelButton />
                 <DonateButton size="sm" />
               </>

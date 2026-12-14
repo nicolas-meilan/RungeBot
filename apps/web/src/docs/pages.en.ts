@@ -64,6 +64,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
           'If it is your first time: [Commands](/docs/commands), then [Variables](/docs/variables) and [Functions](/docs/functions).',
           'To copy something ready: the [Recipes](/docs/recipes), each one tested end to end.',
           'In the panel, the editors have a **Variables and functions** button that shows what you can use there and inserts it at the cursor.',
+          'To manage RungeBot with an AI agent, paste [the AI configuration guide](https://rungebot.app/docs/ai.md) into the agent chat and ask it to help create a command or other configuration.',
         ],
       },
       { type: 'recipes' },

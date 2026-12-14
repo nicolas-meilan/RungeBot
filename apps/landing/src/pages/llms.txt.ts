@@ -33,6 +33,7 @@ Like other Twitch chat bots, it has commands, timers, and giveaways. Unlike them
 - [Home in Spanish](${absolute(pageUrl('es', ''))})
 - [Download](${RELEASES_URL}): the latest release for Windows
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
+- [AI configuration guide](${absolute(`${guideUrl('en').replace(/start\/$/, '')}ai.md`)}): instructions for agents helping create RungeBot commands and settings; paste this URL into an agent chat
 - [Source code](${ABOUT.repositoryUrl})
 - [Discord community](${ABOUT.discordUrl})
 - [Privacy](${absolute(pageUrl('en', 'privacy'))})

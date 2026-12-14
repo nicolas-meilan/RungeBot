@@ -6,7 +6,7 @@ import { Select } from '../ui/Select';
 import { chooseLanguage, currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES } from '.';
 
 /** Picks the panel's language; with a session, it is saved for that account. */
-export const LanguageSelect = ({ className }: { className?: string }) => {
+export const LanguageSelect = ({ className, iconOnlyOnSmall = false }: { className?: string; iconOnlyOnSmall?: boolean }) => {
   const { t } = useTranslation();
   const session = useSession();
   const userId = session.data?.user.id;
@@ -15,7 +15,10 @@ export const LanguageSelect = ({ className }: { className?: string }) => {
       <Languages className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
       <Select
         aria-label={t('language.label')}
-        className="h-9 bg-surface/80 pl-9 text-[13px]"
+        className={cn(
+          'h-9 bg-surface/80 pl-9 text-[13px]',
+          iconOnlyOnSmall && 'max-sm:pl-0 max-sm:[&>span:first-child]:sr-only max-sm:[&_svg]:hidden',
+        )}
         value={currentLanguage()}
         onValueChange={(language) => { if (isLanguage(language)) chooseLanguage(language, userId); }}
         options={LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_NAMES[language] }))}
