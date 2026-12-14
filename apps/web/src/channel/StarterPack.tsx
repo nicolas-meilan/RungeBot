@@ -80,7 +80,7 @@ const starterCommands = (language: Language, listName: string): CreateCommand[] 
         response: '{ENDPOINT_RESPONSE.data.0.id}',
         request: {
           method: 'GET', url: `https://api.twitch.tv/helix/games?name={${gameArgument}}`,
-          headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          headers: { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
           error: content(language, 'category.lookupError'),
         },
       },
