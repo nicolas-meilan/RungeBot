@@ -64,7 +64,9 @@ const starterCommands = (language: Language, listName: string): CreateCommand[] 
       description: spanish ? 'Muestra cuánto tiempo llevas siguiendo este canal.' : 'Shows how long you have followed this channel.',
       allowedRoles: ['BASIC'],
       definition: {
-        response: `{command=(!followageresponse)}`,
+        response: spanish
+          ? '{if=({USER.isBroadcaster} == true / ¡Eres quien creó el canal, no puedes seguirte a ti mismo! 😄 / {command=(!followageresponse)})}'
+          : '{if=({USER.isBroadcaster} == true / You own this channel, so you cannot follow yourself! 😄 / {command=(!followageresponse)})}',
       },
     },
     {
