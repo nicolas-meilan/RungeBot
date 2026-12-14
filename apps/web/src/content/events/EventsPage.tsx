@@ -11,7 +11,7 @@ import { cn } from '../../ui/cn';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -109,6 +109,7 @@ export const EventsPage = () => {
         actions={(
           <>
             <GuideLink page="events" />
+            <RecipeLink group="events" />
             <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }}>
               <Plus aria-hidden />
               {t('events.newReward')}
@@ -153,7 +154,9 @@ export const EventsPage = () => {
           <section aria-labelledby="rewards-title" className={cn(SECTION_CLASS, 'border-t border-line pt-5')}>
             <CardHeader id="rewards-title" title={t('events.rewardsTitle')} icon={<Gift aria-hidden />} />
             {rewards.length === 0 ? (
-              <EmptyState icon={<Gift />} title={t('events.rewardsEmptyTitle')}>{t('events.rewardsEmpty')}</EmptyState>
+              <EmptyState icon={<Gift />} title={t('events.rewardsEmptyTitle')} secondaryAction={<RecipeLink group="events" />}>
+                {t('events.rewardsEmpty')}
+              </EmptyState>
             ) : matchingRewards.length === 0 ? (
               <p className="m-0 text-sm text-fg-muted">{t('events.noMatch')}</p>
             ) : (

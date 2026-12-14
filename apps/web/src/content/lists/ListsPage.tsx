@@ -13,7 +13,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage, explainError } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { GuideLink } from '../../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -154,7 +154,7 @@ export const ListsPage = () => {
   });
   return (
     <>
-      <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<GuideLink page="lists" />} />
+      <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<><GuideLink page="lists" /><RecipeLink group="lists" /></>} />
       <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} onCreated={setSearch} />
         <SearchBar
@@ -167,7 +167,7 @@ export const ListsPage = () => {
         {lists.isPending && <TableSkeleton />}
         <ErrorMessage error={lists.error} />
         {lists.data?.length === 0 && (
-          <EmptyState icon={<ListChecks />} title={t('lists.emptyTitle')}>{t('lists.emptyText')}</EmptyState>
+          <EmptyState icon={<ListChecks />} title={t('lists.emptyTitle')} secondaryAction={<RecipeLink group="lists" />}>{t('lists.emptyText')}</EmptyState>
         )}
         {lists.data && lists.data.length > 0 && shown.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('lists.noMatch')}</p>}
         {shown.length > 0 && (

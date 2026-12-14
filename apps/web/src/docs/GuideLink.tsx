@@ -1,4 +1,4 @@
-import { BookOpen, ExternalLink } from 'lucide-react';
+import { BookOpen, ChefHat, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import type { DocsPageId } from './model';
@@ -10,6 +10,18 @@ export const GuideLink = ({ page, section }: { page: DocsPageId; section?: strin
     <Button asChild variant="secondary">
       <a href={`/docs/${page}${section ? `#${section}` : ''}`} target="_blank" rel="noreferrer">
         <BookOpen aria-hidden />{t('docs.guide')}<ExternalLink className="size-3!" aria-hidden />
+      </a>
+    </Button>
+  );
+};
+
+/** Opens recipes at the group most relevant to the current section. */
+export const RecipeLink = ({ group }: { group: 'basics' | 'events' | 'lists' | 'overlay' }) => {
+  const { t } = useTranslation();
+  return (
+    <Button asChild variant="secondary">
+      <a href={`/docs/recipes#${group}`} target="_blank" rel="noreferrer">
+        <ChefHat aria-hidden />{t('editorGuide.recipes')}<ExternalLink className="size-3!" aria-hidden />
       </a>
     </Button>
   );

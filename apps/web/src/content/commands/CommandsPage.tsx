@@ -15,7 +15,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
@@ -297,14 +297,14 @@ export const CommandsPage = () => {
       <PageHeader
         title={t('commands.title')}
         description={t('commands.description')}
-        actions={<><GuideLink page="commands" />{newCommand}</>}
+        actions={<><GuideLink page="commands" /><RecipeLink group="basics" />{newCommand}</>}
       />
       <Card aria-label={t('commands.title')}>
         <CommandFilterBar filters={filters} onChange={setFilters} />
         {commands.isPending && <TableSkeleton />}
         <ErrorMessage error={commands.error} />
         {commands.data?.length === 0 && (
-          <EmptyState icon={<SquareTerminal />} title={t('commands.emptyTitle')} action={newCommand}>
+          <EmptyState icon={<SquareTerminal />} title={t('commands.emptyTitle')} action={newCommand} secondaryAction={<RecipeLink group="basics" />}>
             {t('commands.emptyText')}
           </EmptyState>
         )}

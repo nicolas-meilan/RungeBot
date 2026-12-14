@@ -40,17 +40,18 @@ export const PageHeader = (props: Parameters<typeof PageHeaderContent>[0]) => {
 };
 
 /** A list with nothing in it yet: what it is for and how to add the first one. */
-export const EmptyState = ({ icon, title, children, action }: {
+export const EmptyState = ({ icon, title, children, action, secondaryAction }: {
   icon: ReactNode;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  secondaryAction?: ReactNode;
 }) => (
   <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line-strong px-6 py-10 text-center">
     <span className="grid size-12 place-items-center rounded-xl bg-accent-soft text-accent [&_svg]:size-6" aria-hidden>{icon}</span>
     <p className="m-0 text-[15px] font-semibold text-fg">{title}</p>
     {children && <p className="m-0 max-w-md text-sm text-fg-muted">{children}</p>}
-    {action}
+    {(action || secondaryAction) && <div className="flex flex-wrap items-center justify-center gap-2">{action}{secondaryAction}</div>}
   </div>
 );
 

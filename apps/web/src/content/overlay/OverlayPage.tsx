@@ -13,7 +13,7 @@ import { cn } from '../../ui/cn';
 import { BackIcon, PageHeader } from '../../ui/layout';
 import { explainError } from '../../ui/messages';
 import { useToast } from '../../ui/Toast';
-import { GuideLink } from '../../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { BrowserSource } from './BrowserSource';
 import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
@@ -195,6 +195,7 @@ export const OverlayPage = () => {
       <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
         <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
         <GuideLink page="channel" section="overlay" />
+        <RecipeLink group="overlay" />
       </>} />
       <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(15.6rem,19.2rem)_minmax(0,1fr)]">
         <div data-testid="overlay-trigger-column" className={cn('flex min-h-0 min-w-0 flex-col', item && '@max-3xl:hidden')}>

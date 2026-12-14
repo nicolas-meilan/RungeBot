@@ -22,7 +22,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { TwitchLoginLink } from '../ui/TwitchButton';
 import { BotStatusPill } from './BotStatusPill';
 import { useCurrentChannel } from './currentChannel';
-import { GuideLink } from '../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../docs/GuideLink';
 
 const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: string; children: ReactNode; on: boolean }) => (
   <div className="flex items-center gap-4 rounded-xl border border-line bg-bg/50 p-4">
@@ -184,7 +184,7 @@ export const ChannelHome = () => {
       <PageHeader
         title={channel.name}
         description={channel.access === 'moderator' ? t('home.moderator') : t('home.broadcaster')}
-        actions={<GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} />}
+        actions={<><GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} /><RecipeLink group="basics" /></>}
       />
       <div className="grid gap-5 xl:grid-cols-2">
         {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}

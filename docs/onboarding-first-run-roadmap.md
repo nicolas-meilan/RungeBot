@@ -51,7 +51,7 @@ Do not promise a command in the starter pack if it requires permissions, data, o
 
 The work is split into reviewable parts. Each part should land as its own commit on `docs/onboarding-first-run-roadmap`.
 
-### Part 1 — First-run map and empty states (in progress)
+### Part 1 — First-run map and empty states (complete)
 
 - Before Twitch is connected, keep the setup page focused on connecting the channel and bot, with a route to basic recipes for users who want to explore first.
 - Once the channel is ready, make basic recipes reachable from the channel home.
@@ -59,7 +59,9 @@ The work is split into reviewable parts. Each part should land as its own commit
 - Add a recipe action to relevant empty states while keeping the page's primary creation action.
 - Offer the starter-pack wizard from a dismissible channel-home card rather than blocking the first visit. Keep a way to reopen it from channel home after dismissal; Part 2 will implement the card and wizard.
 
-**Exit criteria:** a user can reach a starting example before connecting Twitch, after channel setup, and from every named section, including when its content is empty. The future starter-pack invitation can be dismissed and reopened from channel home.
+Delivered in Part 1: `RecipeLink` opens the existing recipe guide in a new tab at the matching section. Setup and channel home link to basics; Commands, Events, Overlay, Timers, and Lists link to their relevant groups. Command, event reward, timer, and list empty states provide a recipe action; the command creation action remains available.
+
+**Exit criteria:** met for recipe discovery. The starter-pack invitation is a Part 2 follow-up and will be dismissible/reopenable from channel home.
 
 ### Part 2 — Previewable bilingual starter pack (not started)
 

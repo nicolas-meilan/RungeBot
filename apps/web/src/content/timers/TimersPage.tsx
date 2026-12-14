@@ -12,7 +12,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
-import { GuideLink } from '../../docs/GuideLink';
+import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -87,7 +87,7 @@ export const TimersPage = () => {
   );
   return (
     <>
-      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" />{newTimer}</>} />
+      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" /><RecipeLink group="events" />{newTimer}</>} />
       <Card aria-label={t('timers.title')}>
         <SearchBar
           id="timer-search"
@@ -102,7 +102,7 @@ export const TimersPage = () => {
         </p>
         {timers.isPending && <TableSkeleton />}
         <ErrorMessage error={timers.error} />
-        {timers.data?.length === 0 && <EmptyState icon={<Clock />} title={t('timers.emptyTitle')}>{t('timers.emptyText')}</EmptyState>}
+        {timers.data?.length === 0 && <EmptyState icon={<Clock />} title={t('timers.emptyTitle')} secondaryAction={<RecipeLink group="events" />}>{t('timers.emptyText')}</EmptyState>}
         {timers.data && timers.data.length > 0 && shown.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('timers.noMatch')}</p>}
         {shown.length > 0 && (
           <div className="data-table-wrap">
