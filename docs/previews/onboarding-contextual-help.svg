@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">RungeBot recipes and guided command preview</title>
+  <desc id="desc">A dark themed commands page with an in-context recipe card and a guided spotlight that points to the new command button.</desc>
+  <defs>
+    <linearGradient id="accent" x2="1"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity=".35"/></filter>
+  </defs>
+  <rect width="1200" height="760" rx="26" fill="#151620"/>
+  <rect width="228" height="760" rx="26" fill="#11121a"/><path d="M228 0v760" stroke="#2a2b37"/>
+  <circle cx="30" cy="32" r="8" fill="#a78bfa"/><text x="49" y="38" fill="#f4f2fa" font-family="Inter,Arial" font-size="16" font-weight="700">RungeBot</text>
+  <text x="26" y="96" fill="#818393" font-family="Inter,Arial" font-size="11" font-weight="700" letter-spacing="1">CHANNEL</text>
+  <rect x="18" y="109" width="192" height="42" rx="10" fill="#20212d"/><circle cx="39" cy="130" r="9" fill="#926ce3"/><text x="57" y="135" fill="#e6e4ee" font-family="Inter,Arial" font-size="13">mychannel</text><text x="191" y="135" fill="#8e90a0" font-family="Arial" font-size="13">⌄</text>
+  <g font-family="Inter,Arial" font-size="13"><text x="27" y="190" fill="#a4a5b3">⌂</text><text x="51" y="190" fill="#a4a5b3">Home</text><text x="27" y="233" fill="#c4b2ff">⌘</text><rect x="14" y="211" width="198" height="39" rx="9" fill="#2b2639"/><text x="51" y="236" fill="#e6dcff" font-weight="600">Commands</text><text x="27" y="279" fill="#a4a5b3">✦</text><text x="51" y="279" fill="#a4a5b3">Events</text><text x="27" y="322" fill="#a4a5b3">▧</text><text x="51" y="322" fill="#a4a5b3">Overlay</text><text x="27" y="365" fill="#a4a5b3">◷</text><text x="51" y="365" fill="#a4a5b3">Timers</text><text x="27" y="408" fill="#a4a5b3">☷</text><text x="51" y="408" fill="#a4a5b3">Lists</text></g>
+  <text x="269" y="62" fill="#868898" font-family="Inter,Arial" font-size="12">Channel / Commands</text>
+  <text x="269" y="112" fill="#f1eff8" font-family="Inter,Arial" font-size="28" font-weight="700">Commands</text>
+  <text x="269" y="140" fill="#a3a4b2" font-family="Inter,Arial" font-size="14">Create replies and shortcuts for your chat.</text>
+  <rect x="938" y="87" width="216" height="43" rx="11" fill="url(#accent)" filter="url(#shadow)"/><text x="1046" y="114" text-anchor="middle" fill="#171522" font-family="Inter,Arial" font-size="14" font-weight="700">＋ New command</text>
+  <rect x="269" y="169" width="885" height="87" rx="15" fill="#242330" stroke="#51466d"/>
+  <rect x="286" y="187" width="39" height="39" rx="11" fill="#392f50"/><text x="305" y="212" text-anchor="middle" fill="#c6b6ff" font-family="Arial" font-size="20">✦</text>
+  <text x="339" y="196" fill="#f1eff8" font-family="Inter,Arial" font-size="15" font-weight="650">Need an idea? Try a recipe</text>
+  <text x="339" y="219" fill="#a8a8b8" font-family="Inter,Arial" font-size="12">Start with a greeting command, a queue, or a useful stream shortcut.</text>
+  <rect x="953" y="190" width="179" height="36" rx="9" fill="#302a42" stroke="#655586"/><text x="1042" y="213" text-anchor="middle" fill="#e1d7ff" font-family="Inter,Arial" font-size="12" font-weight="600">Browse command recipes →</text>
+  <rect x="269" y="281" width="885" height="369" rx="15" fill="#1d1e29" stroke="#30313e"/>
+  <text x="294" y="320" fill="#f0eef7" font-family="Inter,Arial" font-size="15" font-weight="650">Your commands</text>
+  <rect x="294" y="343" width="835" height="1" fill="#30313e"/>
+  <circle cx="695" cy="452" r="32" fill="#282838"/><text x="695" y="460" text-anchor="middle" fill="#b9a5ff" font-family="Arial" font-size="23">⌘</text>
+  <text x="695" y="512" text-anchor="middle" fill="#eceaf4" font-family="Inter,Arial" font-size="17" font-weight="650">Your first command is one step away</text>
+  <text x="695" y="540" text-anchor="middle" fill="#9d9eac" font-family="Inter,Arial" font-size="13">Create a greeting or start from a recipe that fits your channel.</text>
+  <rect x="618" y="561" width="154" height="36" rx="9" fill="#302a42" stroke="#655586"/><text x="695" y="584" text-anchor="middle" fill="#e1d7ff" font-family="Inter,Arial" font-size="12" font-weight="600">Explore recipes</text>
+  <path d="M0 0h1200v760H0z M921 70h250v77H921z" fill="#090a10" fill-opacity=".64" fill-rule="evenodd"/>
+  <circle cx="1050" cy="109" r="52" fill="none" stroke="#c9b7ff" stroke-width="2"/>
+  <path d="M1050 164c-5 38-27 48-65 63" fill="none" stroke="#c9b7ff" stroke-width="2" stroke-dasharray="5 5"/>
+  <rect x="757" y="223" width="373" height="158" rx="16" fill="#242431" stroke="#a78bfa" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="782" y="258" fill="#c3b1ff" font-family="Inter,Arial" font-size="11" font-weight="700" letter-spacing="1">CREATE YOUR FIRST COMMAND · 1 OF 3</text>
+  <text x="782" y="292" fill="#f3f1fa" font-family="Inter,Arial" font-size="18" font-weight="700">Let’s make a greeting</text>
+  <text x="782" y="319" fill="#b0b0be" font-family="Inter,Arial" font-size="13">Choose “New command”. We’ll help you add</text>
+  <text x="782" y="338" fill="#b0b0be" font-family="Inter,Arial" font-size="13">a name and a reply that greets the chatter.</text>
+  <text x="782" y="365" fill="#9c9dad" font-family="Inter,Arial" font-size="12">Skip guide</text>
+  <rect x="1030" y="347" width="79" height="28" rx="8" fill="url(#accent)"/><text x="1069" y="366" text-anchor="middle" fill="#171522" font-family="Inter,Arial" font-size="11" font-weight="700">Got it</text>
+</svg>

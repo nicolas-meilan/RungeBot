@@ -1,0 +1,123 @@
+# First-run onboarding roadmap
+
+## Problem
+
+A first-time RungeBot user opens a capable but empty panel. The user has to know what a command, event, overlay, timer, or list is before the app gives them a useful next step. This roadmap proposes a welcoming first-run setup and help that stays close to the work area.
+
+## Product direction
+
+- Give the user a working starting point in a few deliberate choices, with a preview before anything is added.
+- Keep the language of the app separate from the language of messages the bot sends to chat.
+- Make recipes discoverable from the relevant screen, with examples that can be adapted or installed.
+- Teach by helping the user create a real first command, then let them dismiss or revisit the guide.
+- Make starter content understandable, editable, and safe to remove.
+
+## Language behavior and preset choice
+
+The current panel initializes i18next from a saved browser choice, then `navigator` language detection, with English as its fallback. Electron's main process reads `app.getLocale()` for native desktop messages. The loading page reads Chromium's `navigator.language`. On an English Windows installation these normally resolve to an English locale (`en-US` or similar), so the existing desktop strings are English; Spanish locales select Spanish. A previous saved panel choice takes precedence in the panel.
+
+The preset wizard should treat these as two distinct choices:
+
+1. **Panel language**: continue using the existing saved preference/browser detection behavior.
+2. **Preset content language**: choose English or Spanish for the messages the bot will send in chat. Suggest the panel language initially, but show the choice and allow switching before creating anything. Do not infer a streamer's audience language from the operating system, and do not silently default chat messages to Spanish.
+
+Persist the choice for the setup flow so returning users can see which language they selected. If a preset has already been added, offer an explicit way to add the other language; do not silently duplicate commands or events.
+
+## Proposed starter pack
+
+Show a preview and allow the user to include or skip each group. The first-run flow should produce useful defaults without locking the user into them.
+
+### Events
+
+- Follow: welcome the new follower.
+- Subscription: thank a new subscriber; include a distinct gift-subscription response where supported by the event model.
+- Bits: thank the viewer and include the amount.
+- Raid: welcome the raiders and include the incoming party size.
+
+Each message should be short, friendly, editable, and localized with the chosen preset language. Keep dynamic values visible in the preview so the user can see what the bot will substitute.
+
+### Commands
+
+- `!followage`: show how long the chatter has followed, when that information is available.
+- `!game` (or `!category`): show the current stream category.
+- `!title`: show the current stream title.
+- `!unirme` / `!join` and `!salir` / `!leave`: add the chatter to or remove them from a named list. Offer localized command names, but explain that command names can be edited independently from response text.
+
+The list pair should include friendly confirmations and handle duplicate joins, attempts to leave when absent, and a closed list. The closed-list response must explain that signups are closed. Include a short customization hint for the list name and its open/closed state.
+
+Do not promise a command in the starter pack if it requires permissions, data, or a setup step that has not been completed. Show a requirement in the preview and let the user skip it. In particular, commands that change the stream title/category should be a later optional action behind a clear broadcaster/moderator permission check, not an enabled-by-default viewer command.
+
+## Work plan
+
+The work is split into reviewable parts. Each part should land as its own commit on `docs/onboarding-first-run-roadmap`.
+
+### Part 1 — First-run map and empty states (in progress)
+
+- Before Twitch is connected, keep the setup page focused on connecting the channel and bot, with a route to basic recipes for users who want to explore first.
+- Once the channel is ready, make basic recipes reachable from the channel home.
+- Add a contextual recipe entry point to Commands, Events, Overlay, Timers, and Lists. Each entry point opens the matching section of the existing recipe guide.
+- Add a recipe action to relevant empty states while keeping the page's primary creation action.
+- Offer the starter-pack wizard from a dismissible channel-home card rather than blocking the first visit. Keep a way to reopen it from channel home after dismissal; Part 2 will implement the card and wizard.
+
+**Exit criteria:** a user can reach a starting example before connecting Twitch, after channel setup, and from every named section, including when its content is empty. The future starter-pack invitation can be dismissed and reopened from channel home.
+
+### Part 2 — Previewable bilingual starter pack (not started)
+
+- Design an onboarding wizard with a visible English/Spanish content-language selector and a detected-language suggestion.
+- Let users preview and select event, command, and list groups before applying them.
+- Add the follow, subscription, bits, raid, information-command, and list-command examples above, using supported variables and current permissions.
+- Apply selected items as editable records, avoid duplicates on retry, and provide a clear success summary with links to each created item.
+- Confirm the choice before applying; explain that the bot will post these messages in the selected language.
+
+**Exit criteria:** first-time users can select a language and create a useful, editable starting configuration; retrying setup does not create duplicates; skipped groups remain skipped.
+
+### Part 3 — Recipes as in-app actions (not started)
+
+- Promote recipes in each relevant section as cards with an outcome, estimated effort, and “Preview” / “Use recipe” actions.
+- Start with practical recipes: welcome new followers, thank subscribers/bits/raids, create a greeting command, create a signup list, and show stream information.
+- Keep the documentation recipe as the explanation and source of truth; the app recipe should take the user to a prefilled editor or guided configuration.
+- Add search or category filters once there are enough recipes to need them.
+
+**Exit criteria:** every recipe clearly states what it creates and lets the user review/edit before saving.
+
+### Part 4 — Guided first command (not started)
+
+- After setup or when the user enters an empty Commands page, offer a short optional walkthrough to create `!hola` or `!hello`.
+- Guide the user to the “New command” action, then explain only the fields required for a simple text command.
+- Prefill a response that greets the chatter who invoked it, using the correct template variable. Let the user edit before saving.
+- Use a spotlight/coach mark with a dimmed backdrop, a visible next/back/skip path, and keyboard/focus support. Avoid a blocking full-screen tutorial.
+- After saving, show the command and a clear way to test or edit it.
+
+**Exit criteria:** a user can complete, skip, or exit the walkthrough at every step; the saved command responds to the invoking chatter; the guide can be replayed.
+
+### Part 5 — Learn and improve (not started)
+
+- Track privacy-conscious, aggregate funnel outcomes: onboarding opened, groups selected, setup completed, recipe opened/used, walkthrough completed/skipped.
+- Review where new users stop and prioritize improvements based on observed friction.
+- Add optional recipes for timers and overlays, ensuring examples explain external setup such as OBS browser sources.
+
+## Open product decisions
+
+- Should first-run setup be offered immediately after Twitch connection, or as a dismissible card on the channel home?
+- Should event examples be checked by default while commands/lists remain individually selectable?
+- Should `!join` and `!leave` coexist with localized aliases, or should the chosen language determine the default names?
+- Which current template variables and built-ins support follow age, category, title, subscription variants, bit amounts, raid size, and list state without extra setup?
+- How should a user reset, update, or add a second starter pack without overwriting edits?
+- What is the smallest useful recipe set for Overlay and Timers, where a useful example may require OBS or external assets?
+
+## Suggested rollout
+
+1. Complete Part 1 and verify contextual links and empty states.
+2. Implement Part 2 with a preview, explicit content-language choice, and idempotent apply behavior.
+3. Implement Part 3 as reviewable in-app recipes.
+4. Implement Part 4 as an optional, accessible `!hola` / `!hello` walkthrough.
+5. Implement Part 5 after the earlier parts have produced a usable flow.
+
+## Temporary planning artifacts
+
+The roadmap and SVG previews in this branch are planning artifacts. After all parts are implemented and the work is integrated, remove `docs/onboarding-first-run-roadmap.md` and both files under `docs/previews/` in a cleanup commit. Keep durable user-facing documentation for shipped features in the regular product docs.
+
+## Visual previews
+
+- [First-run setup and language choice](previews/onboarding-first-run.svg)
+- [Contextual recipes and first-command guide](previews/onboarding-contextual-help.svg)
