@@ -1,0 +1,95 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { chooseLanguage } from '../../apps/web/src/i18n';
+import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
+
+const CHANNEL_ID = '00000000-0000-4000-8000-000000000001';
+
+describe('first-run starter pack', () => {
+  it('adds the complete localized preset, uses explicit Twitch auth headers, and hides the home entry when done', async () => {
+    const channel = { ...SESSION.channels[0]!, broadcasterConnected: false, ready: false, bot: null };
+    mockSession({ ...SESSION, channels: [channel] });
+    mockStatus({ running: false, online: false, paused: null });
+    const commands: Array<Record<string, unknown>> = [];
+    const events: Array<{ key: string; action: string }> = [];
+    const lists: string[] = [];
+    network.use(
+      http.get(`/api/channels/${CHANNEL_ID}/commands`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/events`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/timers`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/lists`, () => HttpResponse.json([])),
+      http.post(`/api/channels/${CHANNEL_ID}/commands`, async ({ request }) => {
+        const body = await request.json() as Record<string, unknown>;
+        commands.push(body);
+        const aliases = body.aliases as string[];
+        return HttpResponse.json({ ...body, id: commands.length, aliases: aliases.map((alias) => alias.toLowerCase()), description: body.description ?? '', allowedRoles: body.allowedRoles ?? ['BASIC'], isSubcommand: body.isSubcommand ?? false }, { status: 201 });
+      }),
+      http.put(`/api/channels/${CHANNEL_ID}/events/eventsub/:eventKey`, async ({ params, request }) => {
+        const body = await request.json() as { action: string };
+        events.push({ key: String(params.eventKey), action: body.action });
+        return HttpResponse.json({ sourceType: 'eventsub', eventKey: String(params.eventKey), action: body.action, description: '' });
+      }),
+      http.put(`/api/channels/${CHANNEL_ID}/lists/:name`, ({ params }) => {
+        lists.push(String(params.name));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    // Choosing the preset language must not change the panel language.
+    chooseLanguage('en', SESSION.user.id);
+    renderApp(`/channels/${CHANNEL_ID}`);
+    const firstRun = await screen.findByRole('dialog', { name: 'Your channel is ready for its first setup' });
+    expect(firstRun.style.zIndex).toBe('1000');
+    const modalLanguage = within(firstRun).getByRole('combobox', { name: 'Language' });
+    await userEvent.click(modalLanguage);
+    await userEvent.click(await screen.findByRole('option', { name: 'Español' }));
+    await userEvent.click(within(firstRun).getByRole('button', { name: 'Yes, review it' }));
+
+    const review = await screen.findByRole('dialog', { name: 'Review your starter pack' });
+    expect(screen.getByRole('heading', { name: 'Review your starter pack' })).toBeTruthy();
+    expect(review.textContent).toContain('¡Bienvenido al canal, {DATA.user_name}!');
+    expect(review.textContent).toContain('!followage');
+    expect(review.textContent).not.toContain('!followacho');
+    expect(review.textContent).not.toContain('!hola');
+    await userEvent.click(within(review).getByRole('button', { name: 'Add all items' }));
+
+    await waitFor(() => expect(commands).toHaveLength(6));
+    await waitFor(() => expect(events).toHaveLength(5));
+    expect(lists).toEqual(['lista']);
+    const byAlias = new Map(commands.map((command) => [(command.aliases as string[])[0], command]));
+    expect([...byAlias.keys()]).toEqual(expect.arrayContaining(['unirme', 'salir', 'followage', 'titulo', 'idjuego', 'juego']));
+    expect((byAlias.get('followage')!.aliases as string[])).toEqual(['followage']);
+    expect((byAlias.get('followage')!.definition as { request: { headers: Record<string, string> } }).request.headers).toEqual({
+      Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}',
+    });
+    expect((byAlias.get('titulo')!.definition as { request: { headers: Record<string, string> } }).request.headers.Authorization).toBe('Bearer {TWITCH_USER_ACCESS_TOKEN}');
+    expect((byAlias.get('juego')!.definition as { request: { headers: Record<string, string> } }).request.headers.Authorization).toBe('Bearer {TWITCH_USER_ACCESS_TOKEN}');
+    expect((byAlias.get('idjuego')!.definition as { request: { headers: Record<string, string> } }).request.headers.Authorization).toBe('Bearer {TWITCH_BOT_ACCESS_TOKEN}');
+    expect((byAlias.get('unirme')!.definition as { response: string }).response).toContain('{LIST.lista.ison}');
+    expect((byAlias.get('unirme')!.definition as { response: string }).response).toContain('la lista está cerrada');
+    expect((byAlias.get('unirme')!.definition as { response: string }).response).toContain('ya estás en la lista');
+    expect(events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
+    expect(screen.queryByRole('button', { name: 'Abrir configuración del preset' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('records a no decision and does not reopen the automatic prompt', async () => {
+    const channel = { ...SESSION.channels[0]!, broadcasterConnected: false, ready: false, bot: null };
+    mockSession({ ...SESSION, channels: [channel] });
+    mockStatus({ running: false, online: false, paused: null });
+    network.use(
+      http.get(`/api/channels/${CHANNEL_ID}/commands`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/events`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/timers`, () => HttpResponse.json([])),
+      http.get(`/api/channels/${CHANNEL_ID}/lists`, () => HttpResponse.json([])),
+    );
+    renderApp(`/channels/${CHANNEL_ID}`);
+    expect(await screen.findByRole('dialog', { name: 'Your channel is ready for its first setup' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'No, maybe later' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Open starter pack setup' })).toBeTruthy();
+    expect(localStorage.getItem(`runge_bot_starter_pack_prompted:${CHANNEL_ID}`)).toBe('1');
+  });
+});

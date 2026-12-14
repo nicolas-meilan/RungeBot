@@ -188,8 +188,8 @@ const FirstRunPackPrompt = ({ open, language, onLanguageChange, onAccept, onDecl
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onDecline(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby="starter-pack-first-run-description" className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col items-start gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-left shadow-pop outline-none">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" style={{ zIndex: 999 }} />
+        <Dialog.Content aria-describedby="starter-pack-first-run-description" className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col items-start gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-left shadow-pop outline-none" style={{ zIndex: 1000 }}>
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><PackagePlus aria-hidden /></span>
             <div><Dialog.Title className="m-0 text-xl font-bold text-fg">{t('starterPack.firstRunTitle')}</Dialog.Title><Dialog.Description id="starter-pack-first-run-description" className="mt-1 mb-0 text-sm text-fg-muted">{t('starterPack.firstRunDescription')}</Dialog.Description></div>
@@ -274,8 +274,8 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby="starter-pack-description" className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" style={{ zIndex: 999 }} />
+        <Dialog.Content aria-describedby="starter-pack-description" className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none" style={{ zIndex: 1000 }}>
           <div className="flex items-start justify-between gap-4">
             <div><Dialog.Title className="m-0 text-xl font-bold text-fg">{automatic ? t('starterPack.firstRunReviewTitle') : t('starterPack.dialogTitle')}</Dialog.Title><Dialog.Description id="starter-pack-description" className="mt-1 mb-0 text-sm text-fg-muted">{automatic ? t('starterPack.firstRunReviewDescription') : t('starterPack.dialogDescription')}</Dialog.Description></div>
             <Dialog.Close asChild><Button variant="ghost" size="iconSm" aria-label={t('common.close')}><X aria-hidden /></Button></Dialog.Close>
