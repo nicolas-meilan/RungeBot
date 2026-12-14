@@ -59,6 +59,8 @@ if (!template.includes('import(') || template.includes('type="module"')) {
 await rm(join(work, 'client/src'), { recursive: true });
 await rm(join(dist, 'docs'), { recursive: true, force: true });
 await cp(join(work, 'client'), join(dist, 'docs'), { recursive: true });
+// The AI guide is maintained with the panel docs and published as plain Markdown for agents to read.
+await cp(join(web, 'src/docs/ai.md'), join(dist, 'docs/ai.md'));
 
 const server = await import(pathToFileURL(join(work, 'server/server.js')).href);
 const languageRoot = (language) => (language === 'en' ? siteBase : `${siteBase}${language}/`);

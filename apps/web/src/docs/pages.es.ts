@@ -63,6 +63,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
           '**¿Todavía no conectaste el bot?** Empieza por [Tu canal y el bot](/docs/channel).',
           'Si es tu primera vez: [Comandos](/docs/commands), después [Variables](/docs/variables) y [Funciones](/docs/functions).',
           'Para copiar algo armado: las [Recetas](/docs/recipes), cada una probada de punta a punta.',
+          'Para gestionar RungeBot con un agente de IA, pegá [la guía para IA](https://rungebot.app/docs/ai.md) en el chat del agente y pedile ayuda para crear un comando u otra configuración.',
           'En el panel, los editores tienen un botón **Variables y funciones** que muestra lo que puedes usar ahí y lo inserta donde está el cursor.',
         ],
       },

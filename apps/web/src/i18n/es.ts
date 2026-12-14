@@ -911,6 +911,7 @@ export const es: Translation = {
     logIn: 'Iniciar sesión',
     download: 'Descargar',
     siteHome: 'Inicio de RungeBot',
+    aiGuide: 'Usar con un agente de IA',
     open: 'Documentación',
     guide: 'Guía',
     pageNotFound: 'Esa página de la documentación no existe.',

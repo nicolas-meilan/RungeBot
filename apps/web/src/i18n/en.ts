@@ -909,6 +909,7 @@ export const en = {
     logIn: 'Log in',
     download: 'Download',
     siteHome: 'RungeBot home',
+    aiGuide: 'Use with an AI agent',
     open: 'Documentation',
     guide: 'Guide',
     pageNotFound: 'That page of the documentation does not exist.',
