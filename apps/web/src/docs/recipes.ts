@@ -1201,6 +1201,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Sube `follow.gif` y `follow.mp3` con **Elige un archivo** de cada elemento: quedan en la biblioteca del canal para usarlos en otros disparadores.',
+          'Para mostrar la alerta en el stream, agrega el overlay del panel como **fuente de navegador** en OBS: [Agregarlo a OBS](/docs/overlay#setup).',
           'Los tres elementos arrancan juntos (sin espera) y duran 6 segundos. Arrastra cada caja en el lienzo para ubicarla; el sonido no tiene caja.',
           '`{DATA.user_name}` es el nombre de quien siguió el canal. Para agradecer también en el chat, suma la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
           'Antes de guardar, pruébala con **Probar alerta** en la pestaña **Vista previa** del lienzo.',
@@ -1225,6 +1226,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Upload `follow.gif` and `follow.mp3` with each element\'s **Choose a file**: they stay in the channel\'s library for other triggers.',
+          'To show the alert on stream, add the panel overlay as a **browser source** in OBS: [Add it to OBS](/docs/overlay#setup).',
           'The three elements start together (no delay) and last 6 seconds. Drag each box on the canvas to place it; the sound has no box.',
           '`{DATA.user_name}` is the name of whoever followed. To thank them in the chat too, add the recipe [Thank follows, subs, gifts, bits, and raids](/docs/recipes/thanks).',
           'Before saving, try it with **Test alert** in the canvas\'s **Preview** tab.',
@@ -1264,6 +1266,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'Un video con sonido es un solo elemento: el volumen es el del video.',
+          'Para mostrar estas alertas en el stream, agrega el overlay del panel como **fuente de navegador** en OBS: [Agregarlo a OBS](/docs/overlay#setup).',
           'El texto del sub tiene 1 segundo de espera, así aparece cuando el video ya arrancó.',
           'El overlay no corre funciones: muestra los datos como llegan. El tier llega como `1000`, `2000` o `3000`; para mostrarlo como 1, 2 o 3, calcúlalo en el chat como en la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
           'En un regalo anónimo `{DATA.user_name}` llega vacío y el texto empieza con «regaló».',
@@ -1296,6 +1299,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           'A video with sound is a single element: the volume is the video\'s.',
+          'To show these alerts on stream, add the panel overlay as a **browser source** in OBS: [Add it to OBS](/docs/overlay#setup).',
           'The sub text waits 1 second, so it shows once the video has started.',
           'The overlay runs no functions: it shows the data as it arrives. The tier arrives as `1000`, `2000`, or `3000`; to show it as 1, 2, or 3, work it out in the chat as in the recipe [Thank follows, subs, gifts, bits, and raids](/docs/recipes/thanks).',
           'In an anonymous gift `{DATA.user_name}` is empty and the text starts with “gifted”.',

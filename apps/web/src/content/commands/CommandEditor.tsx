@@ -16,6 +16,7 @@ import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
+import { trackPanelEvent } from '../../telemetry/telemetryClient';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
@@ -267,7 +268,10 @@ export const NewCommandPage = () => {
   return (
     <>
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
-      <FirstCommandCoach active={tour.active} onClose={tour.finish} />
+      <FirstCommandCoach active={tour.active} onClose={(outcome) => {
+        trackPanelEvent(`first_command_guide_${outcome}`);
+        tour.finish();
+      }} />
       <CommandFormView
         initial={tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM}
         firstTime
@@ -278,6 +282,7 @@ export const NewCommandPage = () => {
         onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
+            if (tour.active) trackPanelEvent('first_command_guide_completed', { completed_by: 'saving' });
             tour.finish();
             const alias = command.aliases[0];
             const displayName = aliasLabel(alias);

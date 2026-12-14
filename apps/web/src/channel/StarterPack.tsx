@@ -6,6 +6,7 @@ import { commandSchema, eventSchema, type CreateCommand } from '@runge-bot/contr
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useToast } from '../ui/Toast';
+import { trackPanelEvent } from '../telemetry/telemetryClient';
 import { currentLanguage, type Language } from '../i18n';
 import { useCurrentChannel } from './currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
@@ -157,11 +158,11 @@ export const StarterPackEntry = () => {
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={state.dismiss}>{t('starterPack.later')}</Button>
-            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>{t('starterPack.start')}<ChevronRight aria-hidden /></Button>
+            <Button variant="primary" size="sm" onClick={() => { trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}>{t('starterPack.start')}<ChevronRight aria-hidden /></Button>
           </div>
         </Card>
       )}
-      {state.dismissed && <Button variant="secondary" size="sm" className="w-fit" onClick={() => setOpen(true)}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
+      {state.dismissed && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
       <StarterPackDialog open={open} onClose={() => setOpen(false)} onComplete={state.dismiss} />
     </>
   );
@@ -245,6 +246,12 @@ const StarterPackDialog = ({ open, onClose, onComplete }: { open: boolean; onClo
         }
       }
       showToast({ tone: 'success', title: added ? t('starterPack.done') : t('starterPack.noChanges') });
+      trackPanelEvent('starter_pack_completed', {
+        events: includeEvents,
+        greeting: includeGreeting,
+        queue: includeQueue,
+        stream_controls: includeStreamControls,
+      });
       onComplete();
       onClose();
     } catch (cause) {
@@ -274,19 +281,19 @@ const StarterPackDialog = ({ open, onClose, onComplete }: { open: boolean; onClo
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4">
-              <input id="starter-pack-events" aria-label={t('starterPack.events.title')} type="checkbox" checked={includeEvents} onChange={(event) => setIncludeEvents(event.target.checked)} className="mt-1 accent-violet-400" />
+              <input id="starter-pack-events" aria-label={t('starterPack.events.title')} type="checkbox" checked={includeEvents} onChange={(event) => { setIncludeEvents(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'events', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
               <span><strong className="block text-sm text-fg">{t('starterPack.events.title')}</strong><span className="mt-1 block text-xs text-fg-muted">{t('starterPack.events.summary')}</span><span className="mt-3 block text-xs leading-5 text-fg-soft">{localizedEvents.map(({ label }) => label).join(' · ')}</span></span>
             </div>
             <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4">
-              <input id="starter-pack-greeting" aria-label={t('starterPack.greeting')} type="checkbox" checked={includeGreeting} onChange={(event) => setIncludeGreeting(event.target.checked)} className="mt-1 accent-violet-400" />
+              <input id="starter-pack-greeting" aria-label={t('starterPack.greeting')} type="checkbox" checked={includeGreeting} onChange={(event) => { setIncludeGreeting(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'greeting', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
               <span><strong className="block text-sm text-fg">{t('starterPack.greeting')}</strong><span className="mt-1 block text-xs text-fg-muted">{language === 'es' ? '!hola' : '!hello'} · {language === 'es' ? '¡Hola, {USER.displayName}!' : 'Hi, {USER.displayName}!'}</span></span>
             </div>
             <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:col-span-2">
-              <input id="starter-pack-queue" aria-label={t('starterPack.queueTitle')} type="checkbox" checked={includeQueue} onChange={(event) => setIncludeQueue(event.target.checked)} className="mt-1 accent-violet-400" />
+              <input id="starter-pack-queue" aria-label={t('starterPack.queueTitle')} type="checkbox" checked={includeQueue} onChange={(event) => { setIncludeQueue(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'queue', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
               <span><strong className="block text-sm text-fg">{t('starterPack.queueTitle')}</strong><span className="mt-1 block text-xs text-fg-muted">{t('starterPack.queueSummary', { commands: labels.display, list: labels.list })}</span></span>
             </div>
             <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:col-span-2">
-              <input id="starter-pack-stream-controls" aria-label={t('starterPack.streamTitle')} type="checkbox" checked={includeStreamControls} onChange={(event) => setIncludeStreamControls(event.target.checked)} className="mt-1 accent-violet-400" />
+              <input id="starter-pack-stream-controls" aria-label={t('starterPack.streamTitle')} type="checkbox" checked={includeStreamControls} onChange={(event) => { setIncludeStreamControls(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'stream_controls', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
               <span><strong className="block text-sm text-fg">{t('starterPack.streamTitle')}</strong><span className="mt-1 block text-xs text-fg-muted">{language === 'es' ? '!titulo / !juego' : '!title / !game'} · {t('starterPack.streamDescription')}</span><span className="mt-2 block text-xs text-warn">{t('starterPack.streamPermission')}</span></span>
             </div>
           </div>

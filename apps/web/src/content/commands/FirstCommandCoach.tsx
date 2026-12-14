@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { Language } from '../../i18n';
 import { Button } from '../../ui/Button';
 import { useCurrentChannel } from '../../channel/currentChannel';
+import { trackPanelEvent } from '../../telemetry/telemetryClient';
 
 const TOUR_KEY = 'runge_bot_first_command_tour';
 const targetNames = ['command-name', 'command-response', 'command-save'] as const;
@@ -20,6 +21,7 @@ export const useFirstCommandTour = (channelId: string) => {
     active,
     begin: () => {
       try { sessionStorage.setItem(key, '1'); } catch { /* The guide still works in this page. */ }
+      trackPanelEvent('first_command_guide_opened');
       setActive(true);
     },
     finish: () => {

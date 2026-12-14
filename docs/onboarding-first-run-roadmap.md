@@ -101,11 +101,15 @@ Delivered in Part 4: the Commands header always offers the optional guide, so it
 
 **Exit criteria:** met for the walkthrough and replay path. Manual visual review at narrow viewport sizes remains useful before release.
 
-### Part 5 — Learn and improve (not started)
+### Part 5 — Learn and improve (complete)
 
-- Track privacy-conscious, aggregate funnel outcomes: onboarding opened, groups selected, setup completed, recipe opened/used, walkthrough completed/skipped.
+- Track privacy-conscious, aggregate funnel outcomes: onboarding opened, groups selected, setup completed, recipe opened/used, walkthrough completed/skipped. Use existing opt-in panel telemetry and fixed event/property names only; never send chat text, command names, recipe/user-entered text, or channel names.
 - Review where new users stop and prioritize improvements based on observed friction.
 - Add optional recipes for timers and overlays, ensuring examples explain external setup such as OBS browser sources.
+
+Delivered in Part 5: starter-pack opens, group toggles and completion are tracked, along with recipe-group/card opens and setup-step opens and the first-command guide's open, complete, and skip outcomes. These fixed events go through the panel's existing opt-in telemetry; no extra collection starts for users who did not opt in. They contain only catalog groups/topics, catalog recipe IDs, fixed group names, and boolean choices, not channel names, command names, event text, list names, or chat data. Recipe action links record intent to view copyable setup steps, not proof that the user completed them. The existing timer rotation and overlay alert recipes are surfaced in their respective panels; the overlay recipes now link directly to the documented OBS browser-source setup.
+
+**Exit criteria:** met for privacy-conscious funnel signals and contextual timer/overlay recipes. Review event trends in the existing PostHog project after enough opted-in use has accumulated; no in-app dashboard is added.
 
 ## Open product decisions
 
