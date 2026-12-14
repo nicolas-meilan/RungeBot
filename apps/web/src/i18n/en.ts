@@ -270,6 +270,19 @@ export const en = {
     preview: 'Preview',
     use: 'See setup steps',
   },
+  firstCommandTour: {
+    start: 'Create a command with a guide',
+    progress: 'FIRST COMMAND · {{current}} OF {{total}}',
+    back: 'Back',
+    next: 'Next',
+    skip: 'Skip guide',
+    finish: 'Finish guide',
+    steps: {
+      name: { title: 'Give it a name', text: 'This is what people type in chat. We filled in !hello; you can change it before saving.' },
+      reply: { title: 'Choose what it says', text: 'The response greets whoever used the command. {USER.displayName} inserts their chat name.' },
+      save: { title: 'Save and try it in chat', text: 'Review both fields and save. Then type !hello in your channel to see the bot answer.' },
+    },
+  },
   about: {
     community: 'Community',
     back: 'Back to the panel',

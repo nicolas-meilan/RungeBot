@@ -4,6 +4,7 @@ import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
+import { currentLanguage } from '../../i18n';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -19,6 +20,7 @@ import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery } from '../resources';
+import { FirstCommandCoach, firstCommandInitial, useFirstCommandTour } from './FirstCommandCoach';
 import { CommandDefaults } from './CommandDefaults';
 import {
   aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
@@ -132,7 +134,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
-          <Input id={`${id}-aliases`} className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+          <Input id={`${id}-aliases`} data-tour-target="command-name" className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
         </Field>
         <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
           <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
@@ -164,7 +166,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
           htmlFor={`${id}-response`}
           hint={t('commandEditor.responseHint')}
         >
-          <Textarea ref={attachResponse} id={`${id}-response`} value={form.response} onChange={(event) => set('response', event.target.value)} required />
+          <Textarea ref={attachResponse} id={`${id}-response`} data-tour-target="command-response" value={form.response} onChange={(event) => set('response', event.target.value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
           <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
@@ -232,7 +234,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         {localError && <Alert>{localError}</Alert>}
         <ErrorMessage error={firstTime ? undefined : saveError} />
         <FormActions className="pt-0">
-          <Button type="submit" variant="primary" disabled={saving}>{submitLabel}</Button>
+          <Button type="submit" variant="primary" disabled={saving} data-tour-target="command-save">{submitLabel}</Button>
           {saved && <Success>{t('common.saved')}</Success>}
         </FormActions>
       </div>
@@ -254,6 +256,7 @@ const BackToCommands = ({ channelId }: { channelId: string }) => {
 export const NewCommandPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const tour = useFirstCommandTour(String(channel.id));
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
@@ -264,8 +267,9 @@ export const NewCommandPage = () => {
   return (
     <>
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
+      <FirstCommandCoach active={tour.active} onClose={tour.finish} />
       <CommandFormView
-        initial={EMPTY_COMMAND_FORM}
+        initial={tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM}
         firstTime
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
@@ -274,6 +278,7 @@ export const NewCommandPage = () => {
         onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
+            tour.finish();
             const alias = command.aliases[0];
             const displayName = aliasLabel(alias);
             showToast({

@@ -272,6 +272,19 @@ export const es: Translation = {
     preview: 'Ver resultado',
     use: 'Ver pasos para armarla',
   },
+  firstCommandTour: {
+    start: 'Crear un comando con guía',
+    progress: 'PRIMER COMANDO · {{current}} DE {{total}}',
+    back: 'Atrás',
+    next: 'Siguiente',
+    skip: 'Saltar la guía',
+    finish: 'Terminar guía',
+    steps: {
+      name: { title: 'Ponle un nombre', text: 'Es lo que la gente escribe en el chat. Ya pusimos !hola; puedes cambiarlo antes de guardar.' },
+      reply: { title: 'Elige qué va a responder', text: 'La respuesta saluda a quien usó el comando. {USER.displayName} inserta su nombre del chat.' },
+      save: { title: 'Guarda y pruébalo en el chat', text: 'Revisa los dos campos y guarda. Después escribe !hola en tu canal para ver qué responde el bot.' },
+    },
+  },
   about: {
     community: 'Comunidad',
     back: 'Volver al panel',

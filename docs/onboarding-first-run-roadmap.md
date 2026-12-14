@@ -89,7 +89,7 @@ Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two
 
 **Exit criteria:** met. Each card explains what it creates and leads to copyable steps the user can review and adapt before saving.
 
-### Part 4 — Guided first command (not started)
+### Part 4 — Guided first command (complete)
 
 - After setup or when the user enters an empty Commands page, offer a short optional walkthrough to create `!hola` or `!hello`.
 - Guide the user to the “New command” action, then explain only the fields required for a simple text command.
@@ -97,7 +97,9 @@ Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two
 - Use a spotlight/coach mark with a dimmed backdrop, a visible next/back/skip path, and keyboard/focus support. Avoid a blocking full-screen tutorial.
 - After saving, show the command and a clear way to test or edit it.
 
-**Exit criteria:** a user can complete, skip, or exit the walkthrough at every step; the saved command responds to the invoking chatter; the guide can be replayed.
+Delivered in Part 4: the Commands header always offers the optional guide, so it can be replayed after commands exist; the empty state keeps its normal create and recipe actions. The guide opens the new-command form with `!hola` / `!hello` and a localized `{USER.displayName}` greeting, then spotlights the alias, response, and save controls. Back, next, and skip/finish are keyboard-operable buttons; the backdrop does not block the form. Saving completes the guide and shows the existing success toast with a link to the command.
+
+**Exit criteria:** met for the walkthrough and replay path. Manual visual review at narrow viewport sizes remains useful before release.
 
 ### Part 5 — Learn and improve (not started)
 
