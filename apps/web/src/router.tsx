@@ -112,6 +112,9 @@ const ChannelLayout = () => {
   const session = useLoggedInSession();
   const { channelId } = channelRoute.useParams();
   const channel = session.channels.find((option) => String(option.id) === channelId);
+  if (!channel && session.channels[0]) {
+    return <Navigate to="/channels/$channelId" params={{ channelId: String(session.channels[0].id) }} replace />;
+  }
   return (
     <Shell session={session} channel={channel}>
       {channel ? (

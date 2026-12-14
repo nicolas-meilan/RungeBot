@@ -162,7 +162,7 @@ export const StarterPackEntry = () => {
   const [automatic, setAutomatic] = useState(false);
   const empty = commands.isSuccess && events.isSuccess && timers.isSuccess && lists.isSuccess
     && commands.data.length === 0 && events.data.length === 0 && timers.data.length === 0 && lists.data.length === 0;
-  const showFirstRunPrompt = channel.access === 'broadcaster' && channel.ready && empty && !promptHandled;
+  const showFirstRunPrompt = channel.access === 'broadcaster' && empty && !promptHandled;
   const recordPromptDecision = () => {
     try { localStorage.setItem(`${PROMPT_KEY}:${channel.id}`, '1'); } catch { /* The choice lasts for this page view. */ }
     setPromptHandled(true);
@@ -178,7 +178,7 @@ export const StarterPackEntry = () => {
     recordPromptDecision();
     state.dismiss();
   };
-  if (channel.access !== 'broadcaster' || !channel.ready) return null;
+  if (channel.access !== 'broadcaster') return null;
   return (
     <>
       {!state.dismissed && (

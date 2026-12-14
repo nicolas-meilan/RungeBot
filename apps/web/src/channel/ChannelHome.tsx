@@ -187,7 +187,7 @@ export const ChannelHome = () => {
         description={channel.access === 'moderator' ? t('home.moderator') : t('home.broadcaster')}
         actions={<><GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} /><RecipeLink group="basics" /></>}
       />
-      <div className="mb-5 flex flex-col gap-3"><StarterPackEntry /></div>
+      <div className="mb-5 flex flex-col gap-3"><StarterPackEntry key={channel.id} /></div>
       <div className="grid gap-5 xl:grid-cols-2">
         {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}
         <StatusCard channelId={channel.id} />
