@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel } from '@runge-bot/contracts/session';
@@ -22,6 +22,10 @@ export const BotLoginForm = ({ channel, returnTo }: { channel: PanelChannel; ret
 
   return (
     <div className="flex flex-col gap-4">
+      <p role="note" className="m-0 flex items-start gap-3 rounded-xl border border-warn/35 bg-warn-soft px-4 py-3 text-sm text-fg-soft">
+        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
+        <span>{t('botLogin.moderatorWarning')}</span>
+      </p>
       {channel.bot && channel.broadcasterConnected && !channel.ready && (
         <p className="m-0 text-sm text-fg-muted">{t('botLogin.relogin', { bot: channel.bot })}</p>
       )}

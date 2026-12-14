@@ -3,10 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../session/session';
 import { cn } from '../ui/cn';
 import { Select } from '../ui/Select';
-import { chooseLanguage, currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES } from '.';
+import { chooseLanguage, currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from '.';
 
 /** Picks the panel's language; with a session, it is saved for that account. */
-export const LanguageSelect = ({ className, iconOnlyOnSmall = false }: { className?: string; iconOnlyOnSmall?: boolean }) => {
+export const LanguageSelect = ({ className, iconOnlyOnSmall = false, value, onValueChange }: {
+  className?: string;
+  iconOnlyOnSmall?: boolean;
+  /** Optional controlled selection for content whose language differs from the panel language. */
+  value?: Language;
+  onValueChange?: (language: Language) => void;
+}) => {
   const { t } = useTranslation();
   const session = useSession();
   const userId = session.data?.user.id;
@@ -19,8 +25,12 @@ export const LanguageSelect = ({ className, iconOnlyOnSmall = false }: { classNa
           'h-9 bg-surface/80 pl-9 text-[13px]',
           iconOnlyOnSmall && 'max-sm:pl-0 max-sm:[&>span:first-child]:sr-only max-sm:[&_svg]:hidden',
         )}
-        value={currentLanguage()}
-        onValueChange={(language) => { if (isLanguage(language)) chooseLanguage(language, userId); }}
+        value={value ?? currentLanguage()}
+        onValueChange={(language) => {
+          if (!isLanguage(language)) return;
+          if (onValueChange) onValueChange(language);
+          else chooseLanguage(language, userId);
+        }}
         options={LANGUAGES.map((language) => ({ value: language, label: LANGUAGE_NAMES[language] }))}
       />
     </div>

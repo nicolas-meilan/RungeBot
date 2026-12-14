@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, ChevronRight, PackagePlus, X } from 'lucide-react';
+import { ChevronRight, PackagePlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { commandSchema, eventSchema, timerSchema, type CreateCommand } from '@runge-bot/contracts/channels';
@@ -14,10 +14,12 @@ import { listListSchema } from '../content/lists/lists';
 import { eventListSchema } from '../content/events/events';
 import { z } from 'zod';
 import { ErrorMessage } from '../ui/messages';
+import { LanguageSelect } from '../i18n/LanguageSelect';
 
 const commandListSchema = z.array(commandSchema);
 const timerListSchema = z.array(timerSchema);
 const DISMISSED_KEY = 'runge_bot_starter_pack_dismissed';
+const COMPLETED_KEY = 'runge_bot_starter_pack_completed';
 const PROMPT_KEY = 'runge_bot_starter_pack_prompted';
 
 const isPromptHandled = (channelId: string) => {
@@ -104,13 +106,23 @@ const nameForLanguage = () => ({ list: 'lista' });
 
 const useDismissed = (channelId: string) => {
   const key = `${DISMISSED_KEY}:${channelId}`;
+  const completedKey = `${COMPLETED_KEY}:${channelId}`;
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(key) === '1'; } catch { return false; }
   });
+  const [completed, setCompleted] = useState(() => {
+    try { return localStorage.getItem(completedKey) === '1'; } catch { return false; }
+  });
   return {
     dismissed,
+    completed,
     dismiss: () => {
       try { localStorage.setItem(key, '1'); } catch { /* The link still reopens setup for this page view. */ }
+      setDismissed(true);
+    },
+    complete: () => {
+      try { localStorage.setItem(completedKey, '1'); } catch { /* Completion only needs to last this page view. */ }
+      setCompleted(true);
       setDismissed(true);
     },
   };
@@ -131,7 +143,7 @@ export const StarterPackEntry = () => {
   const [automatic, setAutomatic] = useState(false);
   const empty = commands.isSuccess && events.isSuccess && timers.isSuccess && lists.isSuccess
     && commands.data.length === 0 && events.data.length === 0 && timers.data.length === 0 && lists.data.length === 0;
-  const showFirstRunPrompt = channel.access === 'broadcaster' && empty && !promptHandled;
+  const showFirstRunPrompt = channel.access === 'broadcaster' && empty && !promptHandled && !state.completed;
   const recordPromptDecision = () => {
     try { localStorage.setItem(`${PROMPT_KEY}:${channel.id}`, '1'); } catch { /* The choice lasts for this page view. */ }
     setPromptHandled(true);
@@ -150,21 +162,21 @@ export const StarterPackEntry = () => {
   if (channel.access !== 'broadcaster') return null;
   return (
     <>
-      {!state.dismissed && (
+      {!state.dismissed && !state.completed && (
         <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/35 bg-accent-soft/20">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><PackagePlus aria-hidden /></span>
             <div><h2 className="m-0 text-sm font-semibold text-fg">{t('starterPack.title')}</h2><p className="mt-1 mb-0 text-sm text-fg-muted">{t('starterPack.description')}</p></div>
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={state.dismiss}>{t('starterPack.later')}</Button>
+            <Button variant="secondary" size="sm" onClick={state.dismiss}>{t('starterPack.later')}</Button>
             <Button variant="primary" size="sm" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}>{t('starterPack.start')}<ChevronRight aria-hidden /></Button>
           </div>
         </Card>
       )}
-      {state.dismissed && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
+      {state.dismissed && !state.completed && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
       <FirstRunPackPrompt open={showFirstRunPrompt} language={language} onLanguageChange={setLanguage} onAccept={acceptPrompt} onDecline={declinePrompt} />
-      <StarterPackDialog key={`${open}-${language}`} open={open} initialLanguage={language} automatic={automatic} onClose={() => { setAutomatic(false); setOpen(false); }} onComplete={state.dismiss} />
+      <StarterPackDialog key={`${open}-${language}`} open={open} initialLanguage={language} automatic={automatic} onClose={() => { setAutomatic(false); setOpen(false); }} onComplete={state.complete} />
     </>
   );
 };
@@ -177,7 +189,7 @@ const FirstRunPackPrompt = ({ open, language, onLanguageChange, onAccept, onDecl
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onDecline(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content aria-describedby="starter-pack-first-run-description" className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 shadow-pop outline-none">
+        <Dialog.Content aria-describedby="starter-pack-first-run-description" className="fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col items-start gap-5 overflow-y-auto rounded-2xl border border-line bg-surface p-6 text-left shadow-pop outline-none">
           <div className="flex items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><PackagePlus aria-hidden /></span>
             <div><Dialog.Title className="m-0 text-xl font-bold text-fg">{t('starterPack.firstRunTitle')}</Dialog.Title><Dialog.Description id="starter-pack-first-run-description" className="mt-1 mb-0 text-sm text-fg-muted">{t('starterPack.firstRunDescription')}</Dialog.Description></div>
@@ -186,14 +198,12 @@ const FirstRunPackPrompt = ({ open, language, onLanguageChange, onAccept, onDecl
             <p className="m-0 text-sm font-semibold text-fg">{t('starterPack.firstRunIncludesTitle')}</p>
             <p className="m-0 text-xs leading-relaxed text-fg-muted">{t('starterPack.firstRunIncludes')}</p>
           </div>
-          <section className="flex flex-col gap-2" aria-labelledby="starter-pack-first-run-language">
+          <section className="flex w-full flex-col items-start gap-2" aria-labelledby="starter-pack-first-run-language">
             <h3 id="starter-pack-first-run-language" className="m-0 text-sm font-semibold text-fg">{t('starterPack.language')}</h3>
             <p className="m-0 text-xs text-fg-muted">{t('starterPack.firstRunLanguageHint')}</p>
-            <div className="flex gap-2">
-              {(['en', 'es'] as const).map((value) => <Button key={value} variant={language === value ? 'primary' : 'secondary'} aria-pressed={language === value} onClick={() => onLanguageChange(value)}>{value === 'en' ? 'English' : 'Español'}{language === value && <Check aria-hidden />}</Button>)}
-            </div>
+            <LanguageSelect value={language} onValueChange={onLanguageChange} className="w-40" />
           </section>
-          <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+          <div className="flex w-full flex-wrap justify-start gap-2 border-t border-line pt-4">
             <Button variant="secondary" onClick={onDecline}>{t('starterPack.firstRunNo')}</Button>
             <Button variant="primary" onClick={onAccept}>{t('starterPack.firstRunYes')}<ChevronRight aria-hidden /></Button>
           </div>
@@ -274,9 +284,7 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
           <section className="flex flex-col gap-2" aria-labelledby="starter-pack-language">
             <h3 id="starter-pack-language" className="m-0 text-sm font-semibold text-fg">{t('starterPack.language')}</h3>
             <p className="m-0 text-xs text-fg-muted">{t('starterPack.languageHint')}</p>
-            <div className="flex gap-2">
-              {(['en', 'es'] as const).map((value) => <Button key={value} variant={language === value ? 'primary' : 'secondary'} aria-pressed={language === value} onClick={() => setLanguage(value)}>{value === 'en' ? 'English' : 'Español'}{language === value && <Check aria-hidden />}</Button>)}
-            </div>
+            <LanguageSelect value={language} onValueChange={setLanguage} className="w-40" />
           </section>
 
           <div className="grid gap-4 md:grid-cols-2">

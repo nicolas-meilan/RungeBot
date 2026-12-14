@@ -82,6 +82,8 @@ Invalid channel deep links now redirect to the first channel assigned to the sig
 
 `!followage` uses the existing Twitch `moderator:read:followers` broadcaster scope and the `compareDate` template helper; the helper now accepts an optional `en` third argument for localized duration units. Twitch authorization failures report the HTTP status and name the required scope instead of claiming the viewer is not following. Every Twitch request in the starter pack explicitly sets `Authorization: Bearer {TWITCH_USER_ACCESS_TOKEN}` or `Bearer {TWITCH_BOT_ACCESS_TOKEN}` as required. The title/category commands use `channel:manage:broadcast` and are moderator-only. They change title/category; they do not display current values.
 
+First-run follow-up polish: the preset language uses the shared language select without changing the panel's language. Its automatic prompt is left-aligned, and “Later” is a standard secondary button. Completing the preset hides its home entry for that channel. The shared bot login form displays a highlighted reminder that the bot's Twitch account must be a channel moderator; this appears during initial setup and when changing the bot.
+
 **Exit criteria:** the full listed preset is reviewable, bilingual, batch-applied, and preserves existing matching items. Read-only stream-information commands remain follow-up work.
 
 ### Part 3 — Recipes as in-app actions (complete)

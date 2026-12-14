@@ -155,6 +155,7 @@ export const en = {
   },
   botLogin: {
     relogin: 'The bot of this channel is {{bot}}, but it has to log in again before it can run the channel.',
+    moderatorWarning: 'For the bot to work correctly, the Twitch account you set up as the bot must be a moderator in your channel. Add it as a moderator on Twitch before continuing.',
     loginLabel: "Bot's Twitch login",
     loginHint: 'The Twitch account that writes in the chat of #{{channel}}. It can be your own account ({{channel}}) or a separate one.',
     ownNote: 'Your own account will be the bot: it writes in the chat as you.',

@@ -157,6 +157,7 @@ export const es: Translation = {
   },
   botLogin: {
     relogin: 'El bot de este canal es {{bot}}, pero tiene que volver a iniciar sesión para poder correr el canal.',
+    moderatorWarning: 'Para que el bot funcione correctamente, la cuenta de Twitch que configures como bot debe ser moderadora de tu canal. Agrégala como moderadora en Twitch antes de continuar.',
     loginLabel: 'Usuario de Twitch del bot',
     loginHint: 'La cuenta de Twitch que escribe en el chat de #{{channel}}. Puede ser tu propia cuenta ({{channel}}) o una aparte.',
     ownNote: 'Tu propia cuenta va a ser el bot: escribe en el chat como tú.',
