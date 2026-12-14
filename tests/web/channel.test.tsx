@@ -48,6 +48,7 @@ describe('channel layout', () => {
 
   it('offers the starter pack on an empty channel before the bot is ready', async () => {
     const channel = { ...SESSION.channels[0]!, broadcasterConnected: false, ready: false };
+    localStorage.removeItem('runge_bot_starter_pack_prompted:00000000-0000-4000-8000-000000000001');
     mockSession({ ...SESSION, channels: [channel] });
     network.use(
       http.get('/api/channels/:channelId/commands', () => HttpResponse.json([])),
@@ -57,6 +58,13 @@ describe('channel layout', () => {
     );
     renderApp('/channels/00000000-0000-4000-8000-000000000001');
     expect(await screen.findByRole('dialog')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: /Yes|SÃ­/ }));
+    expect(await screen.findAllByText(/!followage/)).not.toHaveLength(0);
+    expect(screen.getAllByText(/!titulo|!title/)).not.toHaveLength(0);
+    expect(screen.getAllByText(/!juego|!game/)).not.toHaveLength(0);
+    expect(screen.getAllByText(/!categoria|!category/)).not.toHaveLength(0);
+    expect(screen.queryByText(/!hola|!hello/)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('shows a page for unknown paths', async () => {

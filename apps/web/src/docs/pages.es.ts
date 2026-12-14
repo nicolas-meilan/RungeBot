@@ -298,7 +298,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       },
       { type: 'heading', level: 3, id: 'compareDate', text: 'compareDate: diferencia entre fechas' },
       { type: 'code', code: '{compareDate=(fecha1, fecha2)}' },
-      { type: 'paragraph', text: 'Calcula cuánto tiempo hay entre las dos fechas, sin importar cuál es anterior. Acepta fechas ISO 8601, timestamps Unix en segundos o milisegundos y un `!` final opcional. Devuelve años, meses, días, horas, minutos y segundos; si alguna fecha no es válida, queda vacío.' },
+      { type: 'paragraph', text: 'Calcula cuánto tiempo hay entre las dos fechas, sin importar cuál es anterior. Acepta fechas ISO 8601 y timestamps Unix en segundos o milisegundos. Devuelve años, meses, días, horas, minutos y segundos; si alguna fecha no es válida, queda vacío. Puedes agregar `en` como tercer argumento para devolver las unidades en inglés.' },
       { type: 'example', steps: [{ kind: 'command', aliases: ['antiguedad'], response: 'La cuenta existía hace {compareDate=(2025-06-03T00:18:34Z!, 2026-08-06T14:18:34Z)}' }], conversation: [{ kind: 'chat', user: 'viewer', message: '!antiguedad', replies: ['La cuenta existía hace 1 año, 2 meses, 3 días y 14 horas'] }] },
       { type: 'heading', level: 3, id: 'separator', text: 'separator: unir valores' },
       { type: 'paragraph', text: 'Une una lista de valores (como `{LIST.equipo.value}`) con el texto que le digas. También se escribe `join`.' },

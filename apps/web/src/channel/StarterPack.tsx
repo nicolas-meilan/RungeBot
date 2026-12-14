@@ -28,26 +28,19 @@ type StarterEvent = { key: string; action: string; label: string };
 
 const starterEvents = (language: Language): StarterEvent[] => language === 'es'
   ? [
-    { key: 'onfollow', label: 'Follow', action: '¡Gracias por el follow, {DATA.user_name}! 💜' },
-    { key: 'onsub', label: 'Suscripción', action: '🎉 ¡{DATA.user_name} se suscribió con tier {math=({DATA.tier} / 1000)}! Bienvenido a la familia' },
-    { key: 'ongift', label: 'Regalo de suscripción', action: '🎁 {if=({DATA.is_anonymous} == true / Alguien anónimo / {DATA.user_name})} regaló {DATA.total} subs. ¡Gracias!' },
-    { key: 'onbits', label: 'Bits', action: '💎 {DATA.user_name} tiró {DATA.bits} bits: {MESSAGE}' },
-    { key: 'onraid', label: 'Raid', action: '🚀 ¡Raid de {DATA.from_broadcaster_user_name} con {DATA.viewers} personas! Vayan a seguirlo: twitch.tv/{DATA.from_broadcaster_user_login}' },
+    { key: 'onfollow', label: 'Follow', action: '¡Bienvenido al canal, {DATA.user_name}!' },
+    { key: 'onsub', label: 'Suscripción', action: '¡Gracias por suscribirte, {DATA.user_name}!' },
+    { key: 'ongift', label: 'Regalo de suscripción', action: '¡Gracias por regalar una suscripción!' },
+    { key: 'onbits', label: 'Bits', action: '¡Gracias por los bits, {DATA.user_name}!' },
+    { key: 'onraid', label: 'Raid', action: '¡Gracias por la raid, {DATA.from_broadcaster_user_name}!' },
   ]
   : [
-    { key: 'onfollow', label: 'Follow', action: 'Thanks for the follow, {DATA.user_name}! 💜' },
-    { key: 'onsub', label: 'Subscription', action: '🎉 {DATA.user_name} subscribed at tier {math=({DATA.tier} / 1000)}! Welcome to the family' },
-    { key: 'ongift', label: 'Gift subscription', action: '🎁 {if=({DATA.is_anonymous} == true / Someone anonymous / {DATA.user_name})} gifted {DATA.total} subs. Thank you!' },
-    { key: 'onbits', label: 'Bits', action: '💎 {DATA.user_name} cheered {DATA.bits} bits: {MESSAGE}' },
-    { key: 'onraid', label: 'Raid', action: '🚀 Raid from {DATA.from_broadcaster_user_name} with {DATA.viewers} people! Go follow them: twitch.tv/{DATA.from_broadcaster_user_login}' },
+    { key: 'onfollow', label: 'Follow', action: 'Welcome to the channel, {DATA.user_name}!' },
+    { key: 'onsub', label: 'Subscription', action: 'Thanks for subscribing, {DATA.user_name}!' },
+    { key: 'ongift', label: 'Gift subscription', action: 'Thanks for gifting a subscription!' },
+    { key: 'onbits', label: 'Bits', action: 'Thanks for the bits, {DATA.user_name}!' },
+    { key: 'onraid', label: 'Raid', action: 'Thanks for the raid, {DATA.from_broadcaster_user_name}!' },
   ];
-
-const greetingCommand = (language: Language): CreateCommand => ({
-  aliases: [language === 'es' ? 'hola' : 'hello'],
-  description: language === 'es' ? 'Saluda a quien usa el comando.' : 'Greets whoever uses the command.',
-  allowedRoles: ['BASIC'],
-  definition: { response: language === 'es' ? '¡Hola, {USER.displayName}! Qué bueno verte por aquí 💜' : 'Hi, {USER.displayName}! Great to see you here 💜' },
-});
 
 const listCommands = (language: Language, listName: string): CreateCommand[] => language === 'es'
   ? [
@@ -59,79 +52,74 @@ const listCommands = (language: Language, listName: string): CreateCommand[] => 
     { aliases: ['leave'], description: 'Takes you out of the queue.', allowedRoles: ['BASIC'], definition: { response: `{if=({removelistitem=(${listName}, {USER.username})} == true / {USER.displayName} left the queue / {USER.displayName}, you were not in the queue)}` } },
   ];
 
-const streamCommands = (language: Language): CreateCommand[] => language === 'es'
-  ? [
+const starterCommands = (language: Language, listName: string): CreateCommand[] => {
+  const spanish = language === 'es';
+  const titleArgument = spanish ? 'titulo' : 'title';
+  const gameArgument = spanish ? 'juego' : 'game';
+  const gameAliases = spanish ? ['juego', 'categoria'] : ['game', 'category'];
+  return [
+    ...listCommands(language, listName),
     {
-      aliases: ['titulo'], description: 'Cambia el título del stream (solo moderadores).', allowedRoles: ['MOD'],
+      aliases: ['followage', spanish ? 'followacho' : 'followtime'],
+      description: spanish ? 'Muestra cuánto tiempo llevas siguiendo este canal.' : 'Shows how long you have followed this channel.',
+      allowedRoles: ['BASIC'],
       definition: {
-        response: '✏️ Título nuevo: {titulo}', argumentSeparator: '/',
+        response: `{command=(!followageresponse)}`,
+      },
+    },
+    {
+      aliases: ['followageresponse'], description: spanish ? 'Consulta internamente la fecha del follow.' : 'Looks up the follow date internally.', isSubcommand: true,
+      definition: {
+        response: spanish
+          ? '{if=({ENDPOINT_RESPONSE.data.0.followed_at} == void / @{USER.username} todavía no sigue este canal. / 💜 ¡@{USER.username} sigue a @{BROADCASTER} desde hace {compareDate=({ENDPOINT_RESPONSE.data.0.followed_at}, {TIMESTAMP}, es)}! Gracias por ser parte de la comunidad.}'
+          : '{if=({ENDPOINT_RESPONSE.data.0.followed_at} == void / @{USER.username} is not following this channel yet. / 💜 @{USER.username} has followed @{BROADCASTER} for {compareDate=({ENDPOINT_RESPONSE.data.0.followed_at}, {TIMESTAMP}, en)}! Thanks for being part of the community.}',
         request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+          method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}',
           headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { title: '{titulo}' }, error: 'No pude cambiar el título (error {ENDPOINT_ERROR.status})',
+          error: spanish ? 'No pude consultar el followage de {USER.username}. ¿Seguro que sigue el canal?' : 'Could not find a follow for {USER.username}. Are they following the channel?',
         },
       },
     },
     {
-      aliases: ['idjuego'], description: 'Busca el ID de una categoría de Twitch.', allowedRoles: ['MOD'], isSubcommand: true,
+      aliases: [spanish ? 'titulo' : 'title'], description: spanish ? 'Cambia el título del stream. Solo moderadores.' : 'Changes the stream title. Moderators only.', allowedRoles: ['MOD'],
+      definition: {
+        response: spanish ? '✏️ Título nuevo: {titulo}' : '✏️ New title: {title}', argumentSeparator: '/',
+        request: {
+          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
+          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          body: { title: `{${titleArgument}}` }, error: spanish ? 'No pude cambiar el título (error {ENDPOINT_ERROR.status})' : 'Could not change the title (error {ENDPOINT_ERROR.status})',
+        },
+      },
+    },
+    {
+      aliases: [spanish ? 'idjuego' : 'gameid'], description: spanish ? 'Busca internamente el ID de una categoría de Twitch.' : 'Looks up a Twitch category ID internally.', isSubcommand: true,
       definition: {
         response: '{ENDPOINT_RESPONSE.data.0.id}',
         request: {
-          method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}',
-          headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'No encontré la categoría {juego}',
+          method: 'GET', url: `https://api.twitch.tv/helix/games?name={${gameArgument}}`,
+          headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
+          error: spanish ? 'No encontré la categoría {juego}' : 'Could not find the category {game}',
         },
       },
     },
     {
-      aliases: ['juego'], description: 'Cambia la categoría del stream (solo moderadores).', allowedRoles: ['MOD'],
+      aliases: gameAliases, description: spanish ? 'Cambia la categoría del stream. Solo moderadores.' : 'Changes the stream category. Moderators only.', allowedRoles: ['MOD'],
       definition: {
-        response: '🎮 Categoría nueva: {juego}', argumentSeparator: '/',
+        response: spanish ? '🎮 Categoría nueva: {juego}' : '🎮 New category: {game}', argumentSeparator: '/',
         request: {
           method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
           headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { game_id: '{command=(!idjuego {juego})}' }, error: 'No pude cambiar la categoría (error {ENDPOINT_ERROR.status})',
-        },
-      },
-    },
-  ]
-  : [
-    {
-      aliases: ['title'], description: 'Changes the stream title (moderators only).', allowedRoles: ['MOD'],
-      definition: {
-        response: '✏️ New title: {title}', argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { title: '{title}' }, error: 'Could not change the title (error {ENDPOINT_ERROR.status})',
-        },
-      },
-    },
-    {
-      aliases: ['gameid'], description: 'Looks up a Twitch category ID.', allowedRoles: ['MOD'], isSubcommand: true,
-      definition: {
-        response: '{ENDPOINT_RESPONSE.data.0.id}',
-        request: {
-          method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}',
-          headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'Could not find the category {game}',
-        },
-      },
-    },
-    {
-      aliases: ['game'], description: 'Changes the stream category (moderators only).', allowedRoles: ['MOD'],
-      definition: {
-        response: '🎮 New category: {game}', argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { game_id: '{command=(!gameid {game})}' }, error: 'Could not change the category (error {ENDPOINT_ERROR.status})',
+          body: { game_id: `{command=(!${spanish ? 'idjuego' : 'gameid'} {${gameArgument}})}` },
+          error: spanish ? 'No pude cambiar la categoría (error {ENDPOINT_ERROR.status})' : 'Could not change the category (error {ENDPOINT_ERROR.status})',
         },
       },
     },
   ];
+};
 
 const nameForLanguage = (language: Language) => language === 'es'
-  ? { list: 'cola', display: '!unirme / !salir' }
-  : { list: 'queue', display: '!join / !leave' };
+  ? { list: 'cola', display: '!unirme · !salir' }
+  : { list: 'queue', display: '!join · !leave' };
 
 const useDismissed = (channelId: string) => {
   const key = `${DISMISSED_KEY}:${channelId}`;
@@ -239,10 +227,6 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
   const channel = useCurrentChannel();
   const { showToast } = useToast();
   const [language, setLanguage] = useState<Language>(initialLanguage);
-  const [includeEvents, setIncludeEvents] = useState(true);
-  const [includeGreeting, setIncludeGreeting] = useState(true);
-  const [includeQueue, setIncludeQueue] = useState(true);
-  const [includeStreamControls, setIncludeStreamControls] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
@@ -253,16 +237,15 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
   const saveList = useChannelWrite(channel.id, 'lists');
   const labels = nameForLanguage(language);
   const localizedEvents = starterEvents(language);
-  const streamPack = streamCommands(language);
+  const commandsToAdd = starterCommands(language, labels.list);
 
   const hasCommand = (alias: string) => commands.data?.some((command) => command.aliases.some((existing) => existing.toLowerCase() === alias.toLowerCase())) ?? false;
   const hasEvent = (eventKey: string) => events.data?.some((event) => event.sourceType === 'eventsub' && event.eventKey === eventKey && event.action.length > 0) ?? false;
   const hasList = lists.data?.some((list) => list.name.toLowerCase() === labels.list.toLowerCase()) ?? false;
   const ready = commands.isSuccess && events.isSuccess && lists.isSuccess;
-  const remaining = Number(includeEvents && localizedEvents.some(({ key }) => !hasEvent(key)))
-    + Number(includeGreeting && !hasCommand(language === 'es' ? 'hola' : 'hello'))
-    + Number(includeQueue && !hasList && listCommands(language, labels.list).some(({ aliases }) => !hasCommand(aliases[0])))
-    + Number(includeStreamControls && streamPack.some(({ aliases }) => !hasCommand(aliases[0])));
+  const remainingCommands = commandsToAdd.filter((command) => !hasCommand(command.aliases[0]!));
+  const remainingEvents = localizedEvents.filter(({ key }) => !hasEvent(key));
+  const remaining = remainingCommands.length + remainingEvents.length + Number(!hasList);
 
   const apply = async () => {
     if (!ready) return;
@@ -270,53 +253,23 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
     setError('');
     let added = 0;
     try {
-      if (includeEvents) {
-        for (const event of localizedEvents) {
-          if (hasEvent(event.key)) continue;
-          await saveEvent.mutateAsync({ path: channelPath(channel.id, 'events', 'eventsub', event.key), method: 'PUT', body: { action: event.action } });
-          added += 1;
-        }
+      for (const command of remainingCommands) {
+        await saveCommand.mutateAsync({ path: channelPath(channel.id, 'commands'), method: 'POST', body: command });
+        added += 1;
       }
-      if (includeGreeting) {
-        const command = greetingCommand(language);
-        if (!hasCommand(command.aliases[0])) {
-          await saveCommand.mutateAsync({ path: channelPath(channel.id, 'commands'), method: 'POST', body: command });
-          added += 1;
-        }
+      for (const event of remainingEvents) {
+        await saveEvent.mutateAsync({ path: channelPath(channel.id, 'events', 'eventsub', event.key), method: 'PUT', body: { action: event.action } });
+        added += 1;
       }
-      if (includeQueue) {
-        const pair = listCommands(language, labels.list);
-        if (!hasList) {
-          for (const command of pair) {
-            if (hasCommand(command.aliases[0])) continue;
-            await saveCommand.mutateAsync({ path: channelPath(channel.id, 'commands'), method: 'POST', body: command });
-            added += 1;
-          }
-          await saveList.mutateAsync({ path: channelPath(channel.id, 'lists', labels.list), method: 'PUT', body: {} });
-          added += 1;
-        }
-      }
-      if (includeStreamControls) {
-        const [titleCommand, gameLookupCommand, gameCommand] = streamPack;
-        if (!hasCommand(titleCommand.aliases[0])) {
-          await saveCommand.mutateAsync({ path: channelPath(channel.id, 'commands'), method: 'POST', body: titleCommand });
-          added += 1;
-        }
-        const hasLookup = hasCommand(gameLookupCommand.aliases[0]);
-        const hasGame = hasCommand(gameCommand.aliases[0]);
-        if (!hasLookup && !hasGame) {
-          for (const command of [gameLookupCommand, gameCommand]) {
-            await saveCommand.mutateAsync({ path: channelPath(channel.id, 'commands'), method: 'POST', body: command });
-            added += 1;
-          }
-        }
+      if (!hasList) {
+        await saveList.mutateAsync({ path: channelPath(channel.id, 'lists', labels.list), method: 'PUT', body: {} });
+        added += 1;
       }
       showToast({ tone: 'success', title: added ? t('starterPack.done') : t('starterPack.noChanges') });
       trackPanelEvent('starter_pack_completed', {
-        events: includeEvents,
-        greeting: includeGreeting,
-        queue: includeQueue,
-        stream_controls: includeStreamControls,
+        events: true,
+        commands: true,
+        queue: true,
       });
       onComplete();
       onClose();
@@ -345,23 +298,21 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
             </div>
           </section>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4">
-              <input id="starter-pack-events" aria-label={t('starterPack.events.title')} type="checkbox" checked={includeEvents} onChange={(event) => { setIncludeEvents(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'events', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
-              <span><strong className="block text-sm text-fg">{t('starterPack.events.title')}</strong><span className="mt-1 block text-xs text-fg-muted">{t('starterPack.events.summary')}</span><span className="mt-3 block text-xs leading-5 text-fg-soft">{localizedEvents.map(({ label }) => label).join(' · ')}</span></span>
-            </div>
-            <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4">
-              <input id="starter-pack-greeting" aria-label={t('starterPack.greeting')} type="checkbox" checked={includeGreeting} onChange={(event) => { setIncludeGreeting(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'greeting', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
-              <span><strong className="block text-sm text-fg">{t('starterPack.greeting')}</strong><span className="mt-1 block text-xs text-fg-muted">{language === 'es' ? '!hola' : '!hello'} · {language === 'es' ? '¡Hola, {USER.displayName}!' : 'Hi, {USER.displayName}!'}</span></span>
-            </div>
-            <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:col-span-2">
-              <input id="starter-pack-queue" aria-label={t('starterPack.queueTitle')} type="checkbox" checked={includeQueue} onChange={(event) => { setIncludeQueue(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'queue', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
-              <span><strong className="block text-sm text-fg">{t('starterPack.queueTitle')}</strong><span className="mt-1 block text-xs text-fg-muted">{t('starterPack.queueSummary', { commands: labels.display, list: labels.list })}</span></span>
-            </div>
-            <div className="flex gap-3 rounded-xl border border-line bg-bg/50 p-4 sm:col-span-2">
-              <input id="starter-pack-stream-controls" aria-label={t('starterPack.streamTitle')} type="checkbox" checked={includeStreamControls} onChange={(event) => { setIncludeStreamControls(event.target.checked); trackPanelEvent('starter_pack_group_toggled', { group: 'stream_controls', selected: event.target.checked }); }} className="mt-1 accent-violet-400" />
-              <span><strong className="block text-sm text-fg">{t('starterPack.streamTitle')}</strong><span className="mt-1 block text-xs text-fg-muted">{language === 'es' ? '!titulo / !juego' : '!title / !game'} · {t('starterPack.streamDescription')}</span><span className="mt-2 block text-xs text-warn">{t('starterPack.streamPermission')}</span></span>
-            </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <section aria-labelledby="starter-pack-commands-title" className="rounded-2xl border border-accent/25 bg-accent-soft/10 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2"><h3 id="starter-pack-commands-title" className="m-0 text-sm font-semibold text-fg">{t('starterPack.commandsTitle')}</h3><span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">{commandsToAdd.length}</span></div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {commandsToAdd.map((command) => <li key={command.aliases[0]} className="flex items-start gap-2 rounded-lg border border-line bg-surface/80 px-3 py-2.5"><span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-accent-soft font-mono text-[10px] font-bold text-accent">!</span><span className="min-w-0"><strong className="block font-mono text-xs text-fg">{command.aliases.map((alias) => `!${alias}`).join(' · ')}</strong><span className="mt-1 block text-xs leading-relaxed text-fg-muted">{command.description}</span></span></li>)}
+              </ul>
+              <p className="mt-3 mb-0 rounded-lg bg-warn/10 px-3 py-2 text-xs leading-relaxed text-fg-muted">{t('starterPack.streamPermission')}</p>
+              <p className="mt-2 mb-0 text-xs text-fg-muted">{t('starterPack.commandHelpers', { list: labels.list })}</p>
+            </section>
+            <section aria-labelledby="starter-pack-events-title" className="rounded-2xl border border-line bg-bg/50 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2"><h3 id="starter-pack-events-title" className="m-0 text-sm font-semibold text-fg">{t('starterPack.events.title')}</h3><span className="rounded-full bg-raised px-2.5 py-1 text-xs font-medium text-fg-muted">{localizedEvents.length}</span></div>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {localizedEvents.map((event) => <li key={event.key} className="rounded-lg border border-line bg-surface/80 px-3 py-2.5"><strong className="block text-xs text-fg">{event.label}</strong><span className="mt-1 block text-xs leading-relaxed text-fg-muted">{event.action}</span></li>)}
+              </ul>
+            </section>
           </div>
 
           <p className="m-0 rounded-lg bg-raised px-3 py-2 text-xs text-fg-muted">{t('starterPack.existingHint')}</p>

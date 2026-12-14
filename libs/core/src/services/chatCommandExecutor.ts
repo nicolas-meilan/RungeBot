@@ -1178,7 +1178,8 @@ const evaluateCommandExpression = async (
     }
     if (normalizedFunctionName === 'comparedate') {
       const parameters = splitTopLevelValues(body);
-      if (parameters.length !== 2) throw new Error('compareDate requires two dates separated by a comma.');
+      if (parameters.length < 2 || parameters.length > 3) throw new Error('compareDate requires two dates and an optional language separated by commas.');
+      const language = parameters[2]?.trim().toLowerCase() === 'en' ? 'en' : 'es';
       const parseDate = async (parameter: string): Promise<Date | undefined> => {
         const value = (await renderTemplateInternal(parameter, context, state, depth + 1, resolveTemplateCommand)).trim().replace(/!$/, '');
         const numeric = /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
@@ -1215,13 +1216,12 @@ const evaluateCommandExpression = async (
       const hours = Math.floor(remainder / 3_600_000); remainder %= 3_600_000;
       const minutes = Math.floor(remainder / 60_000); remainder %= 60_000;
       const seconds = Math.floor(remainder / 1_000);
-      const units: [number, string, string][] = [
-        [years, 'año', 'años'], [months, 'mes', 'meses'], [days, 'día', 'días'],
-        [hours, 'hora', 'horas'], [minutes, 'minuto', 'minutos'], [seconds, 'segundo', 'segundos'],
-      ];
+      const units: [number, string, string][] = language === 'en'
+        ? [[years, 'year', 'years'], [months, 'month', 'months'], [days, 'day', 'days'], [hours, 'hour', 'hours'], [minutes, 'minute', 'minutes'], [seconds, 'second', 'seconds']]
+        : [[years, 'año', 'años'], [months, 'mes', 'meses'], [days, 'día', 'días'], [hours, 'hora', 'horas'], [minutes, 'minuto', 'minutos'], [seconds, 'segundo', 'segundos']];
       const parts = units.filter(([amount]) => amount > 0).map(([amount, singular, plural]) => `${amount} ${amount === 1 ? singular : plural}`);
-      if (!parts.length) return 'menos de un segundo';
-      const duration = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+      if (!parts.length) return language === 'en' ? 'less than a second' : 'menos de un segundo';
+      const duration = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} ${language === 'en' ? 'and' : 'y'} ${parts[parts.length - 1]}`;
       return duration;
     }
     if (normalizedFunctionName === 'truncate') {

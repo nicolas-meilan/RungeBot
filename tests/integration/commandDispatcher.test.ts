@@ -118,6 +118,14 @@ describe('stored commands', () => {
     vi.useRealTimers();
   });
 
+  it('returns compareDate duration units in the requested language', async () => {
+    await addCommand(['ageen'], '{compareDate=(2026-01-01T00:00:00Z, 2026-01-02T01:00:00Z, en)}');
+    await addCommand(['agees'], '{compareDate=(2026-01-01T00:00:00Z, 2026-01-02T01:00:00Z)}');
+    await send('!ageen');
+    await send('!agees');
+    expect(chat.messages()).toEqual(['1 day and 1 hour', '1 día y 1 hora']);
+  });
+
   it('reports the command arguments to the overlay', async () => {
     await addCommand(['dado'], '{user} sacó algo');
     await send('!dado ana');
