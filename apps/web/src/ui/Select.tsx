@@ -45,6 +45,7 @@ export const Select = ({ id, value, onValueChange, options, placeholder, disable
       <RadixSelect.Content
         position="popper"
         sideOffset={6}
+        style={{ zIndex: 1001 }}
         className={cn(
           'z-50 max-h-[min(var(--radix-select-content-available-height),320px)] min-w-[var(--radix-select-trigger-width)] overflow-hidden',
           'rounded-xl border border-line-strong bg-raised text-fg shadow-pop',

@@ -44,6 +44,10 @@ describe('first-run starter pack', () => {
     expect(firstRun.style.zIndex).toBe('1000');
     const modalLanguage = within(firstRun).getByRole('combobox', { name: 'Language' });
     await userEvent.click(modalLanguage);
+    const languageOptions = await screen.findAllByRole('option');
+    expect(languageOptions).toHaveLength(2);
+    expect(screen.getByRole('option', { name: 'English' })).toBeTruthy();
+    expect(screen.getByRole('listbox').parentElement?.style.zIndex).toBe('1001');
     await userEvent.click(await screen.findByRole('option', { name: 'Español' }));
     await userEvent.click(within(firstRun).getByRole('button', { name: 'Yes, review it' }));
 
