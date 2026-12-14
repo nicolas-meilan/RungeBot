@@ -21,6 +21,8 @@ The preset wizard should treat these as two distinct choices:
 1. **Panel language**: continue using the existing saved preference/browser detection behavior.
 2. **Preset content language**: choose English or Spanish for the messages the bot will send in chat. Suggest the panel language initially, but show the choice and allow switching before creating anything. Do not infer a streamer's audience language from the operating system, and do not silently default chat messages to Spanish.
 
+For a broadcaster opening a ready channel with no configured commands, events, timers, or lists, show a one-time first-run prompt on the channel dashboard. Offer the panel language as the initial suggestion plus an explicit English/Spanish choice, and give clear **Yes, review it** / **No, maybe later** choices. Yes opens the existing preset review with its basic groups selected; nothing is written until the user reviews and confirms. No records the choice for that channel, while the existing starter-pack entry remains available to reopen it. Do not show this prompt to moderators/viewers, while channel setup is still loading, or when any of those resources already has content. Overlay setup is deliberately outside this emptiness check for this iteration.
+
 Persist the choice for the setup flow so returning users can see which language they selected. If a preset has already been added, offer an explicit way to add the other language; do not silently duplicate commands or events.
 
 ## Proposed starter pack
@@ -74,6 +76,8 @@ Delivered in Part 1: `RecipeLink` opens the existing recipe guide in a new tab a
 
 Delivered in Part 2: the channel home has a dismissible starter-pack card and a reopen action. The dialog suggests the panel language but lets the user choose English or Spanish for chat output. It previews and selectively applies localized follow/sub/gift/bits/raid messages, a greeting command, and a queue with join/leave commands. Existing event actions, aliases, and a same-named list are left untouched. Optional `!title`/`!game` (Spanish `!titulo`/`!juego`) controls are off by default, moderator-only, and explain the required Twitch permission. Reapplying skips matching items; partial failures can be retried.
 
+First-run entry follow-up: once a ready broadcaster channel has loaded commands, events, timers, and lists and all four are empty, the dashboard asks whether to review the starter pack. The prompt explains its contents and lets the user choose English or Spanish. Accepting opens the review with the basic groups selected; nothing is saved until the user confirms there. Declining is remembered per channel, and the pack can still be reopened from the dashboard. The prompt waits for all four queries to succeed and does not count overlay configuration in this iteration.
+
 `!followage` is not included yet: the current command template has no follow-age data or duration formatting. Add it only after its Twitch API scopes and implementation are verified. The optional stream controls change title/category; they do not display the current values.
 
 **Exit criteria:** met for the supported starter pack. The follow-age and read-only stream-information commands remain explicit follow-up work, not seeded as unsupported commands.
@@ -113,7 +117,6 @@ Delivered in Part 5: starter-pack opens, group toggles and completion are tracke
 
 ## Open product decisions
 
-- Should first-run setup be offered immediately after Twitch connection, or as a dismissible card on the channel home?
 - Should event examples be checked by default while commands/lists remain individually selectable?
 - Should `!join` and `!leave` coexist with localized aliases, or should the chosen language determine the default names?
 - Which current template variables and built-ins support follow age, category, title, subscription variants, bit amounts, raid size, and list state without extra setup?
