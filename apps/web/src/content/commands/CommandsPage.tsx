@@ -17,7 +17,7 @@ import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
-import { GuidedCommandButton } from './FirstCommandCoach';
+import { useFirstCreateGuide } from '../FirstCreateGuide';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
@@ -278,6 +278,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
 export const CommandsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const firstCreate = useFirstCreateGuide(String(channel.id), 'commands');
   const [search, setSearch] = useSearchFilter();
   const [facetFilters, setFacetFilters] = useState(NO_FILTERS);
   const filters: CommandFilters = { ...facetFilters, search };
@@ -288,7 +289,7 @@ export const CommandsPage = () => {
   const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
   const shown = subcommandsLast((commands.data ?? []).filter((command) => matches(command, filters)));
   const newCommand = (
-    <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/commands/new" params={{ channelId: String(channel.id) }}>
+    <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/commands/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
       <Plus aria-hidden />
       {t('commands.new')}
     </Link>
@@ -299,7 +300,7 @@ export const CommandsPage = () => {
       <PageHeader
         title={t('commands.title')}
         description={t('commands.description')}
-        actions={<><GuideLink page="commands" /><RecipeLink group="basics" /><GuidedCommandButton />{newCommand}</>}
+        actions={<><GuideLink page="commands" /><RecipeLink group="basics" />{newCommand}</>}
       />
       <RecipeSpotlight group="basics" topic="commands" />
       <Card aria-label={t('commands.title')}>

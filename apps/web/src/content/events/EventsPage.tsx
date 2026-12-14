@@ -16,13 +16,14 @@ import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
+import { useFirstCreateGuide } from '../FirstCreateGuide';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
 /** A part of the page's card: the Twitch events, or the channel point rewards. */
 const SECTION_CLASS = 'flex flex-col gap-4';
 
-const EventActions = ({ channelId, canExport, sourceType, eventKey, event }: {
-  channelId: string; canExport: boolean; sourceType: EventSource; eventKey: string; event?: Event;
+const EventActions = ({ channelId, canExport, sourceType, eventKey, event, onFirstSetup }: {
+  channelId: string; canExport: boolean; sourceType: EventSource; eventKey: string; event?: Event; onFirstSetup: () => void;
 }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'events');
@@ -47,6 +48,7 @@ const EventActions = ({ channelId, canExport, sourceType, eventKey, event }: {
           className={event ? buttonVariants({ variant: 'secondary', size: 'iconSm' }) : buttonVariants({ variant: 'secondary', size: 'sm' })}
           to="/channels/$channelId/events/$sourceType/$eventKey"
           params={{ channelId: String(channelId), sourceType, eventKey }}
+          onClick={onFirstSetup}
           aria-label={event ? t('events.editLabel', { event: label }) : t('events.setUpLabel', { event: label })}
           title={event ? t('common.edit') : undefined}
         >
@@ -81,6 +83,7 @@ const ActionCell = ({ event }: { event?: Event }) => {
 export const EventsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const firstCreate = useFirstCreateGuide(String(channel.id), 'events');
   const [search, setSearch] = useSearchFilter();
   const events = useChannelQuery(channel.id, 'events', channelPath(channel.id, 'events'), eventListSchema);
   const find = (sourceType: EventSource, eventKey: string) => events.data?.find((event) => (
@@ -111,7 +114,7 @@ export const EventsPage = () => {
           <>
             <GuideLink page="events" />
             <RecipeLink group="events" />
-            <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }}>
+            <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
               <Plus aria-hidden />
               {t('events.newReward')}
             </Link>
@@ -139,13 +142,13 @@ export const EventsPage = () => {
                 <table className="data-table">
                   <colgroup><col className="w-[18%]" /><col className="w-[24%]" /><col /><col className="w-[112px]" /></colgroup>
                   <thead><tr><th>{t('events.columns.event')}</th><th>{t('events.columns.when')}</th><th>{t('common.action')}</th><th><span className="visually-hidden">{t('common.actions')}</span></th></tr></thead>
-                  <tbody>
+                      <tbody>
                     {orderedEventKeys.map((eventKey) => (
                       <tr key={eventKey}>
                         <td data-label={t('events.columns.event')} className="font-semibold text-fg">{eventSubLabel(eventKey)}</td>
                         <td data-label={t('events.columns.when')} className="text-fg-muted">{eventSubWhen(eventKey)}</td>
                         <ActionCell event={find('eventsub', eventKey)} />
-                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} /></td>
+                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="eventsub" eventKey={eventKey} event={find('eventsub', eventKey)} onFirstSetup={firstCreate.begin} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -172,7 +175,7 @@ export const EventsPage = () => {
                         <td data-label={t('events.columns.reward')} className="font-semibold [overflow-wrap:anywhere] text-fg">{event.eventKey}</td>
                         <ActionCell event={event} />
                         <td data-label={t('common.description')} className="text-fg-soft">{event.description || <span className="text-fg-muted">—</span>}</td>
-                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="powerup" eventKey={event.eventKey} event={event} /></td>
+                        <td data-actions=""><EventActions channelId={channel.id} canExport={channel.access === 'broadcaster'} sourceType="powerup" eventKey={event.eventKey} event={event} onFirstSetup={firstCreate.begin} /></td>
                       </tr>
                     ))}
                   </tbody>

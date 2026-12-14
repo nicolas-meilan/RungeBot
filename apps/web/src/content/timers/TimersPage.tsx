@@ -17,6 +17,7 @@ import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
+import { useFirstCreateGuide } from '../FirstCreateGuide';
 
 export const timerListSchema = z.array(timerSchema);
 
@@ -74,6 +75,7 @@ const TimerRow = ({ channelId, canExport, timer }: { channelId: string; canExpor
 export const TimersPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const firstCreate = useFirstCreateGuide(String(channel.id), 'timers');
   const [search, setSearch] = useSearchFilter();
   const timers = useChannelQuery(channel.id, 'timers', channelPath(channel.id, 'timers'), timerListSchema);
   const text = search.trim().toLowerCase();
@@ -81,7 +83,7 @@ export const TimersPage = () => {
     !text || [timer.name, timer.action, timer.description].some((value) => value.toLowerCase().includes(text))
   ));
   const newTimer = (
-    <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }}>
+    <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
       <Plus aria-hidden />
       {t('timers.new')}
     </Link>

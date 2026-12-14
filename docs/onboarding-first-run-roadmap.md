@@ -97,7 +97,7 @@ Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two
 - Use a spotlight/coach mark with a dimmed backdrop, a visible next/back/skip path, and keyboard/focus support. Avoid a blocking full-screen tutorial.
 - After saving, show the command and a clear way to test or edit it.
 
-Delivered in Part 4: the Commands header always offers the optional guide, so it can be replayed after commands exist; the empty state keeps its normal create and recipe actions. The guide opens the new-command form with `!hola` / `!hello` and a localized `{USER.displayName}` greeting, then spotlights the alias, response, and save controls. Back, next, and skip/finish are keyboard-operable buttons; the backdrop does not block the form. Saving completes the guide and shows the existing success toast with a link to the command.
+Delivered in Part 4: when a user chooses to create their first item manually, Commands, Events, Timers, and Lists open a short optional spotlight guide. A successful manual save marks that resource as created on this installation; importing records does not mark it. The command guide preloads `!hola` / `!hello` and a localized `{USER.displayName}` greeting. Back, next, and skip/finish are keyboard-operable buttons, and the backdrop does not block the form. Overlay onboarding is deferred.
 
 **Exit criteria:** met for the walkthrough and replay path. Manual visual review at narrow viewport sizes remains useful before release.
 

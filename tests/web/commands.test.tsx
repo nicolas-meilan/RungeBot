@@ -199,7 +199,9 @@ describe('commands', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
     await screen.findByRole('heading', { level: 1, name: 'New command' });
 
+    await userEvent.clear(screen.getByLabelText('Aliases'));
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
+    await userEvent.clear(screen.getByLabelText('Response'));
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
     const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
     expect((roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement).disabled).toBe(true);

@@ -15,6 +15,7 @@ import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
+import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 
 const BackToTimers = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const { showToast } = useToast();
   const save = useChannelWrite(channelId, 'timers', timerSchema);
   const isAdding = !timer;
+  const firstCreate = useFirstCreateGuide(String(channelId), 'timers');
   const [name, setName] = useState(timer?.name ?? '');
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? '');
@@ -46,6 +48,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
       { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), action, description } },
       {
         onSuccess: (saved) => {
+          if (isAdding) firstCreate.complete();
           if (!isAdding) {
             void navigate({ to: '/channels/$channelId/timers', params: { channelId: String(channelId) } });
             return;
@@ -80,6 +83,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
 
   return (
     <div className="flex flex-col gap-5">
+      {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} onClose={firstCreate.dismiss} />}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
         {!isAdding && guide}
@@ -87,7 +91,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           <FormRow>
             {!timer && (
               <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
-                <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} required />
+                <Input id={`${id}-name`} data-first-create={firstCreate.active ? 'timers-name' : undefined} value={name} onChange={(event) => setName(event.target.value)} required />
               </Field>
             )}
             <Field label={t('timerEditor.minutes')} htmlFor={`${id}-minutes`}>
@@ -103,14 +107,14 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
             </Field>
           </FormRow>
           <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['timer']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
-            <Textarea ref={attachAction} id={`${id}-action`} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
+            <Textarea ref={attachAction} id={`${id}-action`} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
           <ErrorMessage error={isAdding ? undefined : save.error} />
           <FormActions>
-            <Button type="submit" variant="primary" disabled={save.isPending}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
+            <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'timers-save' : undefined}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
           </FormActions>
         </Card>
       </form>

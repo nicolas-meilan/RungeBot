@@ -272,18 +272,31 @@ export const es: Translation = {
     preview: 'Ver resultado',
     use: 'Ver pasos para armarla',
   },
-  firstCommandTour: {
-    start: 'Crear un comando con guía',
-    progress: 'PRIMER COMANDO · {{current}} DE {{total}}',
+  firstCreateGuides: {
+    progress: 'PRIMERA VEZ · {{current}} DE {{total}}',
     back: 'Atrás',
     next: 'Siguiente',
     skip: 'Saltar la guía',
     finish: 'Terminar guía',
-    steps: {
+    commands: { steps: {
       name: { title: 'Ponle un nombre', text: 'Es lo que la gente escribe en el chat. Ya pusimos !hola; puedes cambiarlo antes de guardar.' },
       reply: { title: 'Elige qué va a responder', text: 'La respuesta saluda a quien usó el comando. {USER.displayName} inserta su nombre del chat.' },
       save: { title: 'Guarda y pruébalo en el chat', text: 'Revisa los dos campos y guarda. Después escribe !hola en tu canal para ver qué responde el bot.' },
-    },
+    } },
+    events: { steps: {
+      name: { title: 'Elige un evento', text: 'Esta acción se ejecuta cuando ocurre el evento de Twitch elegido. El nombre del evento aparece en el título de la página.' },
+      reply: { title: 'Escribe la respuesta del chat', text: 'Usa los datos del evento o la ayuda de plantillas para personalizar lo que dice RungeBot.' },
+      save: { title: 'Guarda la acción del evento', text: 'Guárdala y, cuando quieras, prueba el evento desde la pantalla Eventos.' },
+    } },
+    timers: { steps: {
+      name: { title: 'Ponle nombre al timer', text: 'Elige un nombre corto para encontrarlo fácilmente después.' },
+      reply: { title: 'Define el intervalo y el mensaje', text: 'Elige cada cuánto se ejecuta y qué dice. Los timers funcionan solo mientras estás en vivo.' },
+      save: { title: 'Guarda el timer', text: 'Guárdalo y revísalo desde Timers. Se ejecutará mientras tu canal esté en vivo.' },
+    } },
+    lists: { steps: {
+      name: { title: 'Ponle nombre a la lista', text: 'Elige un nombre corto. Los comandos pueden sumar y quitar usuarios de esta lista.' },
+      save: { title: 'Crea la lista', text: 'Créala y ábrela para sumar elementos o usarla desde un comando del chat.' },
+    } },
   },
   about: {
     community: 'Comunidad',

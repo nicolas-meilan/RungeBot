@@ -19,6 +19,7 @@ import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
+import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
 export const AvailabilityButton = ({ channelId, list, onFailure }: { channelId: string; list: List; onFailure?: (error: unknown) => void }) => {
@@ -95,6 +96,7 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
   const navigate = useNavigate();
   const { showToast } = useToast();
   const create = useChannelWrite(channelId, 'lists');
+  const firstCreate = useFirstCreateGuide(String(channelId), 'lists');
   const [name, setName] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -103,6 +105,7 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
       { path: channelPath(channelId, 'lists', name.trim()), method: 'PUT', body: {} },
       {
         onSuccess: () => {
+          firstCreate.complete();
           setName('');
           onCreated(listName);
           showToast({
@@ -126,17 +129,20 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
     );
   };
   return (
+    <>
+    <FirstCreateCoach resource="lists" active={firstCreate.active} onClose={firstCreate.dismiss} />
     <form className="flex flex-col gap-3" onSubmit={submit} aria-label={t('lists.createLabel')}>
       <div className="flex flex-wrap items-end gap-2.5">
         <Field label={t('lists.newLabel')} htmlFor={`${id}-name`} className="w-full sm:w-80">
-          <Input id={`${id}-name`} placeholder={t('lists.newPlaceholder')} value={name} onChange={(event) => setName(event.target.value)} required />
+          <Input id={`${id}-name`} data-first-create={firstCreate.active ? 'lists-name' : undefined} placeholder={t('lists.newPlaceholder')} value={name} onFocus={firstCreate.begin} onChange={(event) => setName(event.target.value)} required />
         </Field>
-        <Button type="submit" variant="primary" disabled={create.isPending}>
+        <Button type="submit" variant="primary" disabled={create.isPending} data-first-create={firstCreate.active ? 'lists-save' : undefined}>
           <Plus aria-hidden />
           {t('lists.create')}
         </Button>
       </div>
     </form>
+    </>
   );
 };
 

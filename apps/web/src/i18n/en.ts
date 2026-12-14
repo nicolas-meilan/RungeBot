@@ -270,18 +270,31 @@ export const en = {
     preview: 'Preview',
     use: 'See setup steps',
   },
-  firstCommandTour: {
-    start: 'Create a command with a guide',
-    progress: 'FIRST COMMAND · {{current}} OF {{total}}',
+  firstCreateGuides: {
+    progress: 'FIRST TIME · {{current}} OF {{total}}',
     back: 'Back',
     next: 'Next',
     skip: 'Skip guide',
     finish: 'Finish guide',
-    steps: {
+    commands: { steps: {
       name: { title: 'Give it a name', text: 'This is what people type in chat. We filled in !hello; you can change it before saving.' },
       reply: { title: 'Choose what it says', text: 'The response greets whoever used the command. {USER.displayName} inserts their chat name.' },
       save: { title: 'Save and try it in chat', text: 'Review both fields and save. Then type !hello in your channel to see the bot answer.' },
-    },
+    } },
+    events: { steps: {
+      name: { title: 'Choose an event', text: 'This event action runs when the selected Twitch event happens. The event name is shown in the page heading.' },
+      reply: { title: 'Write the chat response', text: 'Use the event data or template helper to personalize what RungeBot says.' },
+      save: { title: 'Save the event action', text: 'Save it, then try the event from the Events page when you are ready.' },
+    } },
+    timers: { steps: {
+      name: { title: 'Name the timer', text: 'Choose a short name so you can find this timer later.' },
+      reply: { title: 'Set the interval and message', text: 'Choose how often it runs and what it says. Timers only run while your stream is live.' },
+      save: { title: 'Save the timer', text: 'Save it, then check it from the Timers page. It will run while your channel is live.' },
+    } },
+    lists: { steps: {
+      name: { title: 'Name the list', text: 'Choose a short name. Commands can add and remove viewers from this list.' },
+      save: { title: 'Create the list', text: 'Create it, then open it to add items or use it from a chat command.' },
+    } },
   },
   about: {
     community: 'Community',
