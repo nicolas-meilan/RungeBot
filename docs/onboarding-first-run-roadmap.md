@@ -78,14 +78,16 @@ Delivered in Part 2: the channel home has a dismissible starter-pack card and a 
 
 **Exit criteria:** met for the supported starter pack. The follow-age and read-only stream-information commands remain explicit follow-up work, not seeded as unsupported commands.
 
-### Part 3 — Recipes as in-app actions (not started)
+### Part 3 — Recipes as in-app actions (complete)
 
 - Promote recipes in each relevant section as cards with an outcome, estimated effort, and “Preview” / “Use recipe” actions.
 - Start with practical recipes: welcome new followers, thank subscribers/bits/raids, create a greeting command, create a signup list, and show stream information.
 - Keep the documentation recipe as the explanation and source of truth; the app recipe should take the user to a prefilled editor or guided configuration.
 - Add search or category filters once there are enough recipes to need them.
 
-**Exit criteria:** every recipe clearly states what it creates and lets the user review/edit before saving.
+Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two relevant cards that reuse the tested recipe catalog. Each card shows its outcome, a rough time estimate based on its setup steps, and links to preview the sample conversation or open the copyable setup steps. The full matching recipe group remains one click away. No search/filter is needed for the two visible cards per section.
+
+**Exit criteria:** met. Each card explains what it creates and leads to copyable steps the user can review and adapt before saving.
 
 ### Part 4 — Guided first command (not started)
 

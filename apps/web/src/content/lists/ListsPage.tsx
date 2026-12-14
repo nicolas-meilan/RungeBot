@@ -14,6 +14,7 @@ import { ErrorMessage, explainError } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
+import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -155,6 +156,7 @@ export const ListsPage = () => {
   return (
     <>
       <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<><GuideLink page="lists" /><RecipeLink group="lists" /></>} />
+      <RecipeSpotlight group="lists" topic="lists" />
       <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} onCreated={setSearch} />
         <SearchBar

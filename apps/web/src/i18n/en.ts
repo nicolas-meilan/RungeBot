@@ -262,6 +262,14 @@ export const en = {
       raid: 'Raid',
     },
   },
+  recipesSpotlight: {
+    title: 'Ready-to-use recipes',
+    description: 'Pick an example and see what it does before you add it.',
+    all: 'All recipes',
+    minutes: 'about {{count}} min',
+    preview: 'Preview',
+    use: 'See setup steps',
+  },
   about: {
     community: 'Community',
     back: 'Back to the panel',

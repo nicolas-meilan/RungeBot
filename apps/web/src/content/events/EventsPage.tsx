@@ -12,6 +12,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
+import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -117,6 +118,7 @@ export const EventsPage = () => {
           </>
         )}
       />
+      <RecipeSpotlight group="events" topic="events" />
       <Card aria-label={t('events.title')}>
         <SearchBar
           id="event-search"

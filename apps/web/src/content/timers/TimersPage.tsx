@@ -13,6 +13,7 @@ import { EmptyState, PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
+import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -88,6 +89,7 @@ export const TimersPage = () => {
   return (
     <>
       <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" /><RecipeLink group="events" />{newTimer}</>} />
+      <RecipeSpotlight group="events" topic="timers" />
       <Card aria-label={t('timers.title')}>
         <SearchBar
           id="timer-search"

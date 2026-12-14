@@ -16,6 +16,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
+import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { SearchField, useSearchFilter } from '../searchFilter';
@@ -299,6 +300,7 @@ export const CommandsPage = () => {
         description={t('commands.description')}
         actions={<><GuideLink page="commands" /><RecipeLink group="basics" />{newCommand}</>}
       />
+      <RecipeSpotlight group="basics" topic="commands" />
       <Card aria-label={t('commands.title')}>
         <CommandFilterBar filters={filters} onChange={setFilters} />
         {commands.isPending && <TableSkeleton />}

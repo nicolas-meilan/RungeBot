@@ -264,6 +264,14 @@ export const es: Translation = {
       raid: 'Raid',
     },
   },
+  recipesSpotlight: {
+    title: 'Recetas listas para usar',
+    description: 'Elige un ejemplo y mira qué hace antes de agregarlo.',
+    all: 'Todas las recetas',
+    minutes: '{{count}} min aprox.',
+    preview: 'Ver resultado',
+    use: 'Ver pasos para armarla',
+  },
   about: {
     community: 'Comunidad',
     back: 'Volver al panel',
