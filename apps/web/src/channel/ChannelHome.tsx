@@ -23,6 +23,7 @@ import { TwitchLoginLink } from '../ui/TwitchButton';
 import { BotStatusPill } from './BotStatusPill';
 import { useCurrentChannel } from './currentChannel';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
+import { StarterPackEntry } from './StarterPack';
 
 const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: string; children: ReactNode; on: boolean }) => (
   <div className="flex items-center gap-4 rounded-xl border border-line bg-bg/50 p-4">
@@ -186,6 +187,7 @@ export const ChannelHome = () => {
         description={channel.access === 'moderator' ? t('home.moderator') : t('home.broadcaster')}
         actions={<><GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} /><RecipeLink group="basics" /></>}
       />
+      <div className="mb-5 flex flex-col gap-3"><StarterPackEntry /></div>
       <div className="grid gap-5 xl:grid-cols-2">
         {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}
         <StatusCard channelId={channel.id} />

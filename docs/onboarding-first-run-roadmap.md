@@ -38,14 +38,14 @@ Each message should be short, friendly, editable, and localized with the chosen 
 
 ### Commands
 
-- `!followage`: show how long the chatter has followed, when that information is available.
-- `!game` (or `!category`): show the current stream category.
-- `!title`: show the current stream title.
+- `!hola` / `!hello`: greet the chatter who used the command.
 - `!unirme` / `!join` and `!salir` / `!leave`: add the chatter to or remove them from a named list. Offer localized command names, but explain that command names can be edited independently from response text.
+- Optional `!titulo` / `!title` and `!juego` / `!game`: change the stream title/category. Keep these unchecked by default, restrict them to moderators, and explain that they need the broadcaster token's `channel:manage:broadcast` permission.
+- `!followage` and read-only stream information are follow-up commands; do not seed them until the bot can fetch the needed data and format follow duration reliably.
 
 The list pair should include friendly confirmations and handle duplicate joins, attempts to leave when absent, and a closed list. The closed-list response must explain that signups are closed. Include a short customization hint for the list name and its open/closed state.
 
-Do not promise a command in the starter pack if it requires permissions, data, or a setup step that has not been completed. Show a requirement in the preview and let the user skip it. In particular, commands that change the stream title/category should be a later optional action behind a clear broadcaster/moderator permission check, not an enabled-by-default viewer command.
+Do not promise a command in the starter pack if it requires permissions, data, or a setup step that has not been completed. Show a requirement in the preview and let the user skip it. Commands that change the stream title/category must stay an optional action behind a clear broadcaster/moderator permission check, not an enabled-by-default viewer command.
 
 ## Work plan
 
@@ -63,15 +63,20 @@ Delivered in Part 1: `RecipeLink` opens the existing recipe guide in a new tab a
 
 **Exit criteria:** met for recipe discovery. The starter-pack invitation is a Part 2 follow-up and will be dismissible/reopenable from channel home.
 
-### Part 2 — Previewable bilingual starter pack (not started)
+### Part 2 — Previewable bilingual starter pack (complete)
 
 - Design an onboarding wizard with a visible English/Spanish content-language selector and a detected-language suggestion.
 - Let users preview and select event, command, and list groups before applying them.
-- Add the follow, subscription, bits, raid, information-command, and list-command examples above, using supported variables and current permissions.
+- Add the follow, subscription, bits, raid, greeting, and list-command examples using supported variables and current permissions.
+- Offer stream title/category changes as an optional, unchecked group that explains its moderator role and Twitch permission requirement.
 - Apply selected items as editable records, avoid duplicates on retry, and provide a clear success summary with links to each created item.
 - Confirm the choice before applying; explain that the bot will post these messages in the selected language.
 
-**Exit criteria:** first-time users can select a language and create a useful, editable starting configuration; retrying setup does not create duplicates; skipped groups remain skipped.
+Delivered in Part 2: the channel home has a dismissible starter-pack card and a reopen action. The dialog suggests the panel language but lets the user choose English or Spanish for chat output. It previews and selectively applies localized follow/sub/gift/bits/raid messages, a greeting command, and a queue with join/leave commands. Existing event actions, aliases, and a same-named list are left untouched. Optional `!title`/`!game` (Spanish `!titulo`/`!juego`) controls are off by default, moderator-only, and explain the required Twitch permission. Reapplying skips matching items; partial failures can be retried.
+
+`!followage` is not included yet: the current command template has no follow-age data or duration formatting. Add it only after its Twitch API scopes and implementation are verified. The optional stream controls change title/category; they do not display the current values.
+
+**Exit criteria:** met for the supported starter pack. The follow-age and read-only stream-information commands remain explicit follow-up work, not seeded as unsupported commands.
 
 ### Part 3 — Recipes as in-app actions (not started)
 
@@ -104,6 +109,7 @@ Delivered in Part 1: `RecipeLink` opens the existing recipe guide in a new tab a
 - Should event examples be checked by default while commands/lists remain individually selectable?
 - Should `!join` and `!leave` coexist with localized aliases, or should the chosen language determine the default names?
 - Which current template variables and built-ins support follow age, category, title, subscription variants, bit amounts, raid size, and list state without extra setup?
+- What additional Twitch permission, request chaining, and duration formatting would make `!followage` accurate for each chatter?
 - How should a user reset, update, or add a second starter pack without overwriting edits?
 - What is the smallest useful recipe set for Overlay and Timers, where a useful example may require OBS or external assets?
 
