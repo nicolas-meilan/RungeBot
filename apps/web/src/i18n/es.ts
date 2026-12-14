@@ -277,7 +277,7 @@ export const es: Translation = {
       followage: {
         description: 'Muestra cuánto tiempo llevas siguiendo este canal.', self: '¡Eres quien creó el canal, no puedes seguirte a ti mismo! 😄',
         notFollowing: '@{USER.username} todavía no sigue este canal.', response: '💜 ¡@{USER.username} sigue a @{BROADCASTER} desde hace {compareDate=({ENDPOINT_RESPONSE.data.0.followed_at}, {TIMESTAMP}, es)}! Gracias por ser parte de la comunidad.',
-        error: 'No pude consultar el followage de {USER.username}. ¿Seguro que sigue el canal?',
+        error: 'Twitch rechazó la consulta de followage (HTTP {ENDPOINT_ERROR.status}). Revisa el permiso moderator:read:followers de la cuenta conectada del canal.',
       },
       title: { description: 'Cambia el título del stream. Solo moderadores.', response: '✏️ Título nuevo: {titulo}', error: 'No pude cambiar el título (error {ENDPOINT_ERROR.status})' },
       category: { description: 'Cambia la categoría del stream. Solo moderadores.', response: '🎮 Categoría nueva: {juego}', error: 'No pude cambiar la categoría (error {ENDPOINT_ERROR.status})', lookupError: 'No encontré la categoría {juego}' },

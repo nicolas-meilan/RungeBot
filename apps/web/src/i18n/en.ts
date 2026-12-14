@@ -275,7 +275,7 @@ export const en = {
       followage: {
         description: 'Shows how long you have followed this channel.', self: 'You own this channel, so you cannot follow yourself! 😄',
         notFollowing: '@{USER.username} is not following this channel yet.', response: '💜 @{USER.username} has followed @{BROADCASTER} for {compareDate=({ENDPOINT_RESPONSE.data.0.followed_at}, {TIMESTAMP}, en)}! Thanks for being part of the community.',
-        error: 'Could not find a follow for {USER.username}. Are they following the channel?',
+        error: 'Twitch rejected the followage request (HTTP {ENDPOINT_ERROR.status}). Check that the channel account has the moderator:read:followers permission.',
       },
       title: { description: 'Changes the stream title. Moderators only.', response: '✏️ New title: {title}', error: 'Could not change the title (error {ENDPOINT_ERROR.status})' },
       category: { description: 'Changes the stream category. Moderators only.', response: '🎮 New category: {game}', error: 'Could not change the category (error {ENDPOINT_ERROR.status})', lookupError: 'Could not find the category {game}' },
