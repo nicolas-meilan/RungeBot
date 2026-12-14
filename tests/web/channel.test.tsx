@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ACTIVITY } from '../../apps/web/src/events/panelEvents';
-import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Panel' })).getAllByRole('listitem')
   .map((item) => item.textContent);
@@ -39,11 +39,24 @@ describe('channel layout', () => {
     expect(screen.getByLabelText('Channel').textContent).toBe('friend (moderator)');
   });
 
-  it('does not show a channel outside the session', async () => {
+  it('redirects a channel outside the session to the first assigned channel', async () => {
     mockSession();
-    renderApp('/channels/99');
-    expect(await screen.findByRole('heading', { name: 'Channel not found' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    const { history } = renderApp('/channels/99');
+    expect(await screen.findByRole('heading', { level: 1, name: 'streamer' })).toBeTruthy();
+    expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001');
+  });
+
+  it('offers the starter pack on an empty channel before the bot is ready', async () => {
+    const channel = { ...SESSION.channels[0]!, broadcasterConnected: false, ready: false };
+    mockSession({ ...SESSION, channels: [channel] });
+    network.use(
+      http.get('/api/channels/:channelId/commands', () => HttpResponse.json([])),
+      http.get('/api/channels/:channelId/events', () => HttpResponse.json([])),
+      http.get('/api/channels/:channelId/timers', () => HttpResponse.json([])),
+      http.get('/api/channels/:channelId/lists', () => HttpResponse.json([])),
+    );
+    renderApp('/channels/00000000-0000-4000-8000-000000000001');
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('shows a page for unknown paths', async () => {
