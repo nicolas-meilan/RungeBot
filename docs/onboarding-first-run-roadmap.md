@@ -85,7 +85,7 @@ Delivered in Part 2: the channel home has a dismissible starter-pack card and a 
 - Keep the documentation recipe as the explanation and source of truth; the app recipe should take the user to a prefilled editor or guided configuration.
 - Add search or category filters once there are enough recipes to need them.
 
-Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two relevant cards that reuse the tested recipe catalog. Each card shows its outcome, a rough time estimate based on its setup steps, and links to preview the sample conversation or open the copyable setup steps. The full matching recipe group remains one click away. No search/filter is needed for the two visible cards per section.
+Delivered in Part 3: Commands, Events, Overlay, Timers, and Lists show up to two relevant cards that reuse the tested recipe catalog. Each card shows its outcome, a rough time estimate based on its setup steps, and links to preview the sample conversation or open the copyable setup steps. The full matching recipe group remains one click away. On Overlay, the spotlight sits inside the workspace's second column so it does not take a full-width row above the editor. No search/filter is needed for the two visible cards per section.
 
 **Exit criteria:** met. Each card explains what it creates and leads to copyable steps the user can review and adapt before saving.
 

@@ -198,7 +198,6 @@ export const OverlayPage = () => {
         <GuideLink page="channel" section="overlay" />
         <RecipeLink group="overlay" />
       </>} />
-      <RecipeSpotlight group="overlay" topic="overlay" />
       <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(15.6rem,19.2rem)_minmax(0,1fr)]">
         <div data-testid="overlay-trigger-column" className={cn('flex min-h-0 min-w-0 flex-col', item && '@max-3xl:hidden')}>
           <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={requestSelect} />
@@ -207,6 +206,7 @@ export const OverlayPage = () => {
           data-testid="overlay-workspace"
           className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain', !item && '@max-3xl:hidden')}
         >
+          <RecipeSpotlight group="overlay" topic="overlay" compact />
           {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
           <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">
             <OverlayCanvas

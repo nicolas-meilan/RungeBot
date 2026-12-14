@@ -8,14 +8,14 @@ type RecipeGroup = Extract<Recipe['group'], 'basics' | 'events' | 'lists' | 'ove
 type RecipeTopic = 'commands' | 'events' | 'lists' | 'overlay' | 'timers';
 
 /** A short, in-context selection from the tested recipe guide. */
-export const RecipeSpotlight = ({ group, topic }: { group: RecipeGroup; topic: RecipeTopic }) => {
+export const RecipeSpotlight = ({ group, topic, compact = false }: { group: RecipeGroup; topic: RecipeTopic; compact?: boolean }) => {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage?.startsWith('es') ? 'es' : 'en';
   const recipes = RECIPES.filter((recipe) => recipe.group === group && recipe.topics.includes(topic)).slice(0, 2);
   if (!recipes.length) return null;
 
   return (
-    <section aria-labelledby={`recipes-${topic}-title`} className="mb-5 rounded-2xl border border-accent/25 bg-accent-soft/10 p-4 sm:p-5">
+    <section aria-labelledby={`recipes-${topic}-title`} className={`${compact ? 'mb-0' : 'mb-5'} rounded-2xl border border-accent/25 bg-accent-soft/10 p-4 sm:p-5`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent"><ChefHat className="size-4" aria-hidden /></span>
