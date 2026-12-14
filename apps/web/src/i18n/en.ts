@@ -264,7 +264,7 @@ export const en = {
       events: {
         onfollow: { label: 'Follow', action: 'Welcome to the channel, {DATA.user_name}!' },
         onsub: { label: 'Subscription', action: 'Thanks for subscribing, {DATA.user_name}!' },
-        ongift: { label: 'Gift subscription', action: 'Thanks for gifting a subscription!' },
+        ongift: { label: 'Gift subscription', action: '{if=({DATA.is_anonymous} == true / Thanks, anonymous user, for gifting a subscription! / {if=({DATA.user_name} == void / Thanks, anonymous user, for gifting a subscription! / {if=({DATA.user_name} == "" / Thanks, anonymous user, for gifting a subscription! / Thanks {DATA.user_name} for gifting a subscription!)})})}' },
         onbits: { label: 'Bits', action: 'Thanks for the bits, {DATA.user_name}!' },
         onraid: { label: 'Raid', action: 'Thanks for the raid, {DATA.from_broadcaster_user_name}!' },
       },

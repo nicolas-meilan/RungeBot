@@ -54,9 +54,18 @@ describe('first-run starter pack', () => {
     const review = await screen.findByRole('dialog', { name: 'Review your starter pack' });
     expect(screen.getByRole('heading', { name: 'Review your starter pack' })).toBeTruthy();
     expect(review.textContent).toContain('¡Bienvenido al canal, {DATA.user_name}!');
+    expect(review.textContent).toContain('¡Gracias, usuario anónimo, por regalar una suscripción!');
+    expect(review.textContent).toContain('{DATA.is_anonymous} == true');
+    expect(review.textContent).toContain('{DATA.user_name} == void');
     expect(review.textContent).toContain('!followage');
     expect(review.textContent).not.toContain('!followacho');
     expect(review.textContent).not.toContain('!hola');
+    const reviewLanguage = within(review).getByRole('combobox', { name: 'Language' });
+    await userEvent.click(reviewLanguage);
+    await userEvent.click(await screen.findByRole('option', { name: 'English' }));
+    expect(review.textContent).toContain('Thanks, anonymous user, for gifting a subscription!');
+    await userEvent.click(reviewLanguage);
+    await userEvent.click(await screen.findByRole('option', { name: 'Español' }));
     await userEvent.click(within(review).getByRole('button', { name: 'Add all items' }));
 
     await waitFor(() => expect(commands).toHaveLength(6));
@@ -75,6 +84,7 @@ describe('first-run starter pack', () => {
     expect((byAlias.get('unirme')!.definition as { response: string }).response).toContain('la lista está cerrada');
     expect((byAlias.get('unirme')!.definition as { response: string }).response).toContain('ya estás en la lista');
     expect(events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
+    expect(events.find(({ key }) => key === 'ongift')?.action).toBe('{if=({DATA.is_anonymous} == true / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == void / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == "" / ¡Gracias, usuario anónimo, por regalar una suscripción! / ¡Gracias {DATA.user_name} por regalar una suscripción!)})})}');
     expect(screen.queryByRole('button', { name: 'Abrir configuración del preset' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

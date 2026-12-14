@@ -266,7 +266,7 @@ export const es: Translation = {
       events: {
         onfollow: { label: 'Follow', action: '¡Bienvenido al canal, {DATA.user_name}!' },
         onsub: { label: 'Suscripción', action: '¡Gracias por suscribirte, {DATA.user_name}!' },
-        ongift: { label: 'Regalo de suscripción', action: '¡Gracias por regalar una suscripción!' },
+        ongift: { label: 'Regalo de suscripción', action: '{if=({DATA.is_anonymous} == true / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == void / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == "" / ¡Gracias, usuario anónimo, por regalar una suscripción! / ¡Gracias {DATA.user_name} por regalar una suscripción!)})})}' },
         onbits: { label: 'Bits', action: '¡Gracias por los bits, {DATA.user_name}!' },
         onraid: { label: 'Raid', action: '¡Gracias por la raid, {DATA.from_broadcaster_user_name}!' },
       },

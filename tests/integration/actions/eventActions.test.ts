@@ -69,6 +69,20 @@ describe('Twitch events', () => {
     expect(chat.messages()).toEqual(['Raider trae gente: Raider', 'Cheer100 hola|Cheer100 hola|100']);
   });
 
+  it('thanks the gift-sub giver by name and uses an anonymous fallback when Twitch omits the name', async () => {
+    await addEvent('eventsub', 'ongift', '{if=({DATA.is_anonymous} == true / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == void / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == "" / ¡Gracias, usuario anónimo, por regalar una suscripción! / ¡Gracias {DATA.user_name} por regalar una suscripción!)})})}');
+    await runEvent('channel.subscription.gift', { user_name: 'Ana', is_anonymous: false, total: 1 });
+    await runEvent('channel.subscription.gift', { user_name: null, is_anonymous: true, total: 1 });
+    await runEvent('channel.subscription.gift', { user_name: null, is_anonymous: false, total: 1 });
+    await runEvent('channel.subscription.gift', { user_name: '', is_anonymous: false, total: 1 });
+    expect(chat.messages()).toEqual([
+      '¡Gracias Ana por regalar una suscripción!',
+      '¡Gracias, usuario anónimo, por regalar una suscripción!',
+      '¡Gracias, usuario anónimo, por regalar una suscripción!',
+      '¡Gracias, usuario anónimo, por regalar una suscripción!',
+    ]);
+  });
+
   it('reports the command when the action calls one, without firing its overlay trigger', async () => {
     await addEvent('eventsub', 'onfollow', '{command=(!GRACIAS {DATA})}');
     await runEvent('channel.follow', { user_name: 'Beto' });
