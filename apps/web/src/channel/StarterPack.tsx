@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronRight, PackagePlus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { commandSchema, eventSchema, timerSchema, type CreateCommand } from '@runge-bot/contracts/channels';
 import { Button } from '../ui/Button';
@@ -21,6 +21,7 @@ const timerListSchema = z.array(timerSchema);
 const DISMISSED_KEY = 'runge_bot_starter_pack_dismissed';
 const COMPLETED_KEY = 'runge_bot_starter_pack_completed';
 const PROMPT_KEY = 'runge_bot_starter_pack_prompted';
+const COMMANDS_CREATED_KEY = 'runge_bot_commands_created';
 
 const isPromptHandled = (channelId: string) => {
   try { return localStorage.getItem(`${PROMPT_KEY}:${channelId}`) === '1'; } catch { return false; }
@@ -137,10 +138,19 @@ export const StarterPackEntry = () => {
   const events = useChannelQuery(channel.id, 'events', channelPath(channel.id, 'events'), eventListSchema);
   const timers = useChannelQuery(channel.id, 'timers', channelPath(channel.id, 'timers'), timerListSchema);
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
+  const commandsCreatedKey = `${COMMANDS_CREATED_KEY}:${channel.id}`;
+  const [commandsCreated] = useState(() => {
+    try { return localStorage.getItem(commandsCreatedKey) === '1'; } catch { return false; }
+  });
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<Language>(currentLanguage());
   const [promptHandled, setPromptHandled] = useState(() => isPromptHandled(String(channel.id)));
   const [automatic, setAutomatic] = useState(false);
+  useEffect(() => {
+    if (!commands.isSuccess || commands.data.length === 0 || commandsCreated) return;
+    try { localStorage.setItem(commandsCreatedKey, '1'); } catch { /* Keep this page view up to date without storage. */ }
+  }, [commands.isSuccess, commands.data, commandsCreated, commandsCreatedKey]);
+  const commandsAlreadyCreated = commandsCreated || (commands.isSuccess && commands.data.length > 0);
   const empty = commands.isSuccess && events.isSuccess && timers.isSuccess && lists.isSuccess
     && commands.data.length === 0 && events.data.length === 0 && timers.data.length === 0 && lists.data.length === 0;
   const showFirstRunPrompt = channel.access === 'broadcaster' && empty && !promptHandled && !state.completed;
@@ -162,7 +172,7 @@ export const StarterPackEntry = () => {
   if (channel.access !== 'broadcaster') return null;
   return (
     <>
-      {!state.dismissed && !state.completed && (
+      {!state.dismissed && !state.completed && !commandsAlreadyCreated && (
         <Card className="flex flex-wrap justify-between gap-4 border-accent/35 bg-accent-soft/20">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><PackagePlus aria-hidden /></span>
@@ -174,7 +184,7 @@ export const StarterPackEntry = () => {
           </div>
         </Card>
       )}
-      {state.dismissed && !state.completed && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
+      {state.dismissed && !state.completed && !commandsAlreadyCreated && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
       <FirstRunPackPrompt open={showFirstRunPrompt} language={language} onLanguageChange={setLanguage} onAccept={acceptPrompt} onDecline={declinePrompt} />
       <StarterPackDialog key={`${open}-${language}`} open={open} initialLanguage={language} automatic={automatic} onClose={() => { setAutomatic(false); setOpen(false); }} onComplete={state.complete} />
     </>
