@@ -163,7 +163,7 @@ export const StarterPackEntry = () => {
   return (
     <>
       {!state.dismissed && !state.completed && (
-        <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/35 bg-accent-soft/20">
+        <Card className="flex flex-wrap justify-between gap-4 border-accent/35 bg-accent-soft/20">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><PackagePlus aria-hidden /></span>
             <div><h2 className="m-0 text-sm font-semibold text-fg">{t('starterPack.title')}</h2><p className="mt-1 mb-0 text-sm text-fg-muted">{t('starterPack.description')}</p></div>
