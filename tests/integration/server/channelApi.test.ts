@@ -324,10 +324,15 @@ describe('channel API', () => {
 
   it('reads, changes, and resets settings, which the bot sees at once', async () => {
     await expect(as('streamer', channel('/settings'))).resolves.toMatchObject({
-      body: { settings: { allowModAdminCommands: false, aiMemoryMessages: 10, allowModPanel: false }, stored: {} },
+      body: { settings: { allowModAdminCommands: false, aiChatEnabled: true, aiChatLanguage: 'en', aiMemoryMessages: 5, aiCooldownSeconds: 5, allowModPanel: false }, stored: {} },
     });
     await expect(as('streamer', channel('/settings/aimemorymessages'), { method: 'PUT', body: { value: 20 } }))
       .resolves.toMatchObject({ status: 200, body: { settings: { aiMemoryMessages: 20 }, stored: { aiMemoryMessages: 20 } } });
+    await expect(as('streamer', channel('/settings/aiChatEnabled'), { method: 'PUT', body: { value: false } }))
+      .resolves.toMatchObject({ status: 200, body: { settings: { aiChatEnabled: false }, stored: { aiChatEnabled: false } } });
+    expect(getBootedRepos().channelSettings.getChannelSettings(OWNER_USER_ID).aiChatEnabled).toBe(false);
+    await expect(as('streamer', channel('/settings/aiChatEnabled'), { method: 'DELETE' }))
+      .resolves.toMatchObject({ status: 200, body: { settings: { aiChatEnabled: true }, stored: { aiMemoryMessages: 20 } } });
     expect(getBootedRepos().channelSettings.getChannelSettings(OWNER_USER_ID).aiMemoryMessages).toBe(20);
     await expect(as('streamer', channel('/settings/aiMemoryMessages'), { method: 'PUT', body: { value: '20' } }))
       .resolves.toMatchObject({ status: 400, body: { message: 'aiMemoryMessages must be a whole number between 1 and 50.' } });

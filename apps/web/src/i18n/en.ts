@@ -662,7 +662,7 @@ export const en = {
     commandsTitle: 'Commands',
     moderatorsTitle: 'Moderators',
     aiTitle: 'AI',
-    aiDescription: 'Chat messages with the trigger go to an OpenAI-compatible server, which answers in the chat.',
+    aiDescription: 'The AI replies in chat when someone mentions it.',
     formLabel: '{{label}} setting',
     saved: '{{label}} saved.',
     reset: '{{label}} is back to its default.',
@@ -681,8 +681,16 @@ export const en = {
     },
     aiUrl: {
       label: 'Server URL',
-      hint: 'Base URL of the server, for example http://localhost:1234. Empty: the AI is off.',
+      hint: 'Server compatible with OpenAI Chat Completions. For example: http://localhost:1234/v1. Empty: the AI is off.',
       placeholder: 'Off',
+    },
+    aiChatEnabled: {
+      label: 'Reply in chat',
+      hint: 'Enable or pause AI replies to chat mentions.',
+    },
+    aiChatLanguage: {
+      label: 'AI chat language',
+      hint: 'Uses the panel language by default. Changing this does not change the panel language.',
     },
     aiModel: {
       label: 'Model',
@@ -701,6 +709,10 @@ export const en = {
     aiMemoryMessages: {
       label: 'Messages it remembers',
       hint: 'How many messages of the conversation the AI keeps, from 1 to 50.',
+    },
+    aiCooldownSeconds: {
+      label: 'AI cooldown (seconds)',
+      hint: 'Wait between AI replies: 0 disables it. Default: 5 seconds.',
     },
     aiTrigger: {
       label: 'Trigger',

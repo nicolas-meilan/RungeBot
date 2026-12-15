@@ -245,9 +245,12 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | Setting | Default | Description |
 | --- | --- | --- |
 | `allowModAdminCommands` | `false` | `true` lets moderators use the admin commands. Also changed from the chat with `!allowmodsadmincommands`. |
-| `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), e.g. `http://localhost:1234`. |
+| `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), including `/v1`, e.g. `http://localhost:1234/v1`. |
+| `aiChatEnabled` | `true` | Enables or pauses AI replies to chat mentions. |
+| `aiChatLanguage` | `en` | Language used for AI replies in chat (`en` or `es`). The settings panel initially selects the user's panel language and saves it for this channel. |
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
-| `aiMemoryMessages` | `10` | Messages of the conversation the AI remembers (1 to 50). |
+| `aiMemoryMessages` | `5` | Messages of the conversation the AI remembers (1 to 50). |
+| `aiCooldownSeconds` | `5` | Seconds between AI replies in the channel (0 disables it; maximum 3600). |
 | `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with a symbol that `commandPrefix` accepts. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
 | `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
 | `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
@@ -877,7 +880,7 @@ A common pattern is a timer that picks a random message from a list:
 
 ## AI assistant
 
-When a chat message mentions the bot (`@<bot username>`, or the channel's `aiTrigger`), it is sent to the channel's AI server (`aiUrl`, an OpenAI-compatible server such as LM Studio). Without `aiUrl` the AI is off in that channel and mentions are ordinary messages.
+When a chat message mentions the bot (`@<bot username>`, or the channel's `aiTrigger`), it is sent to the channel's AI server (`aiUrl`), which must support the OpenAI Chat Completions API. The `aiChatEnabled` setting controls whether the AI replies to chat mentions. Without `aiUrl` the AI is off in that channel and mentions are ordinary messages.
 
 ```text
 @your_bot what rank is the streamer?
@@ -886,7 +889,7 @@ When a chat message mentions the bot (`@<bot username>`, or the channel's `aiTri
 Configure it per channel with [`yarn channel:config`](#channel-settings):
 
 ```sh
-yarn channel:config my_channel aiUrl http://localhost:1234
+yarn channel:config my_channel aiUrl http://localhost:1234/v1
 yarn channel:config my_channel aiModel qwen3-8b
 ```
 
@@ -901,9 +904,9 @@ Good command descriptions make the AI choose better. Subcommands are never offer
 
 Details:
 
-- The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages.
+- The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages (5 by default). `aiCooldownSeconds` limits AI replies per channel (5 seconds by default; set to 0 to disable). The `aiChatLanguage` setting starts with the user's panel language and can be changed independently.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
-- The bot asks `/api/v1/models` for the model whose name matches `aiModel` (or the first one) and its `context_length`, again every 15 minutes or when `aiUrl` or `aiModel` change. If a prompt would not fit, it answers with a fixed message instead of sending it. If the server does not report `context_length`, this check is skipped.
+- The bot asks `/models` for the model whose name matches `aiModel` (or the first one), again every 15 minutes or when `aiUrl` or `aiModel` change. Servers that do not provide model metadata still work with the configured model name.
 - Fixed AI messages are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
 
 ## OBS integration
@@ -966,7 +969,7 @@ File format (every section and field marked optional can be left out):
 
 ```json
 {
-  "settings": { "allowModAdminCommands": false, "aiUrl": "http://localhost:1234" },
+  "settings": { "allowModAdminCommands": false, "aiUrl": "http://localhost:1234/v1" },
   "commands": [
     {
       "aliases": ["!hello", "!hi"],

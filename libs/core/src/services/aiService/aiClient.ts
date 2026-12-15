@@ -33,6 +33,7 @@ type AiModel = {
 
 type AiModelsResponse = {
   models?: AiModel[];
+  data?: Array<{ id?: string }>;
 };
 
 /** Largest AI request or response body, in bytes. */
@@ -110,14 +111,15 @@ const fetchModels = async (channel: ChannelContext, cache: AiModelCache, options
   try {
     const response = await channel.http.request({
       method: 'GET',
-      url: `${getBaseUrl(aiUrl)}/api/v1/models`,
+      url: `${getBaseUrl(aiUrl)}/models`,
       headers: await getAiHeaders(channel),
       timeoutMs: options.timeoutMs,
       maxBytes: AI_MAX_BYTES,
     });
     if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);
 
-    const models = (response.data as AiModelsResponse | undefined)?.models || [];
+    const modelResponse = response.data as AiModelsResponse | undefined;
+    const models = modelResponse?.models || modelResponse?.data?.map((model) => ({ key: model.id, display_name: model.id })) || [];
     const matchedModel = models.find((model) => (
       !!model.display_name && normalizeModelName(model.display_name) === normalizeModelName(aiModel)
     ));
@@ -133,7 +135,7 @@ const fetchModels = async (channel: ChannelContext, cache: AiModelCache, options
       logger.info(`AI model context limit discovered: ${cache.maxContextTokens}`);
     }
   } catch {
-    logger.warn('AI model context limit could not be discovered from /api/v1/models');
+    logger.warn('AI model context limit could not be discovered from /models');
     cache.maxContextTokens = undefined;
   }
 };
@@ -210,7 +212,7 @@ export const requestAiCompletion = async (
   const headers = await getAiHeaders(channel);
   const post = (responseFormat: object) => channel.http.request({
     method: 'POST',
-    url: `${getBaseUrl(aiUrl)}/v1/chat/completions`,
+    url: `${getBaseUrl(aiUrl)}/chat/completions`,
     headers,
     body: {
       model: cache.selectedModelKey || aiModel,

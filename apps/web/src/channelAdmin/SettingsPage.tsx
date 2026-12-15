@@ -1,5 +1,5 @@
 import { Shield, Sparkles, SquareTerminal } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { settingsSchema, type ChannelSettingKey, type ChannelSettings, type Settings } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../channel/currentChannel';
@@ -14,6 +14,8 @@ import { Switch } from '../ui/Switch';
 import { GuideLink } from '../docs/GuideLink';
 import { DesktopSettings } from '../desktop/DesktopSettings';
 import { PrivacySettings } from '../telemetry/StatsSettings';
+import { LanguageSelect } from '../i18n/LanguageSelect';
+import { currentLanguage, type Language } from '../i18n';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
@@ -155,6 +157,41 @@ const AiApiKeyForm = ({ settings }: { settings: Settings }) => {
   );
 };
 
+/** Uses the panel language initially; the saved AI language can then change independently. */
+const AiChatLanguageSetting = ({ settings }: { settings: Settings }) => {
+  const { t, i18n } = useTranslation();
+  const channel = useCurrentChannel();
+  const save = useChannelWrite(channel.id, 'settings');
+  const choseLanguage = useRef(false);
+  const syncedLanguage = useRef(false);
+  const language: Language = settings.stored.aiChatLanguage === undefined ? currentLanguage() : settings.settings.aiChatLanguage;
+
+  useEffect(() => {
+    if (choseLanguage.current || syncedLanguage.current || settings.stored.aiChatLanguage !== undefined) return;
+    const panelLanguage = currentLanguage();
+    if (settings.settings.aiChatLanguage === panelLanguage) return;
+    syncedLanguage.current = true;
+    save.mutate({ path: channelPath(channel.id, 'settings', 'aiChatLanguage'), method: 'PUT', body: { value: panelLanguage } });
+  }, [channel.id, i18n.resolvedLanguage, save, settings.settings.aiChatLanguage, settings.stored.aiChatLanguage]);
+
+  return (
+    <div className={settingBoxClass}>
+      <Field label={t('settings.aiChatLanguage.label')} hint={t('settings.aiChatLanguage.hint')}>
+        <LanguageSelect
+          ariaLabel={t('settings.aiChatLanguage.label')}
+          value={language}
+          onValueChange={(value) => {
+            choseLanguage.current = true;
+            save.mutate({ path: channelPath(channel.id, 'settings', 'aiChatLanguage'), method: 'PUT', body: { value } });
+          }}
+          className="w-40"
+        />
+      </Field>
+      <ErrorMessage error={save.error} />
+    </div>
+  );
+};
+
 /** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
   const { t } = useTranslation();
@@ -195,6 +232,7 @@ export const SettingsPage = () => {
               icon={<Sparkles aria-hidden />}
               description={t('settings.aiDescription')}
             />
+            <SwitchSetting settingKey="aiChatEnabled" settings={data} />
             <div className="grid gap-3 lg:grid-cols-2">
               <ValueSettingForm
                 settingKey="aiUrl"
@@ -212,6 +250,8 @@ export const SettingsPage = () => {
                 numeric
                 settings={data}
               />
+              <ValueSettingForm settingKey="aiCooldownSeconds" numeric settings={data} />
+              <AiChatLanguageSetting settings={data} />
               <ValueSettingForm
                 settingKey="aiTrigger"
                 placeholder={channel.bot ? `@${channel.bot}` : t('settings.aiTrigger.placeholder')}

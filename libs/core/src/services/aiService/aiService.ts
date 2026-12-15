@@ -10,7 +10,7 @@ import {
   getAiMention,
   AI_NO_RESPONSE_MESSAGE,
   AiOptions,
-  isAiEnabled,
+  isAiChatEnabled,
 } from './aiConfig';
 import {
   AiContextLimitError,
@@ -53,6 +53,8 @@ export interface AiSession {
   queue: ChannelQueue;
   memory: ConversationMemory;
   models: AiModelCache;
+  /** When the channel last accepted an AI mention. */
+  lastReplyAt: number;
   /** Timeout and token logging of the deploy, the same for every channel. */
   options: AiOptions;
 }
@@ -62,6 +64,7 @@ export const createAiSession = (options: AiOptions): AiSession => ({
   queue: new ChannelQueue(AI_MAX_QUEUE_SIZE),
   memory: { messages: [] },
   models: createAiModelCache(),
+  lastReplyAt: 0,
 });
 
 const askAiInternal = async (
@@ -124,7 +127,7 @@ export const askAiQueued = async (
 
 /** Whether a chat message goes to the AI: the channel set an AI server and the message has its trigger. */
 export const isAiMention = (message: string, channel: ChannelContext): boolean => (
-  isAiEnabled(channel) && message.toLowerCase().includes(getAiMention(channel).toLowerCase())
+  isAiChatEnabled(channel) && message.toLowerCase().includes(getAiMention(channel).toLowerCase())
 );
 
 export const handleAiMention = async (
@@ -134,6 +137,11 @@ export const handleAiMention = async (
   user: ChatUser,
   message: string,
 ): Promise<void> => {
+  if (!isAiChatEnabled(channel)) return;
+  const cooldownMs = channel.repos.channelSettings.getChannelSettings(channel.id).aiCooldownSeconds * 1000;
+  const now = Date.now();
+  if (cooldownMs > 0 && now - session.lastReplyAt < cooldownMs) return;
+  session.lastReplyAt = now;
   const username = user.username || 'chat';
   const result = await askAiQueued(session, channel, username, message);
 

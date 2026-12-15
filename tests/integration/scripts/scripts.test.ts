@@ -349,8 +349,11 @@ describe('channel:config script', () => {
       output: [
         'allowModAdminCommands = false (default)',
         'aiUrl = (empty) (default)',
+        'aiChatEnabled = true (default)',
+        'aiChatLanguage = en (default)',
         'aiModel = (empty) (default)',
-        'aiMemoryMessages = 10 (default)',
+        'aiMemoryMessages = 5 (default)',
+        'aiCooldownSeconds = 5 (default)',
         'aiTrigger = (empty) (default)',
         'allowModPanel = false (default)',
         'commandPrefix = ! (default)',
@@ -361,8 +364,8 @@ describe('channel:config script', () => {
     await expect(runScript('channelConfig', ['streamer', 'aiModel', 'Qwen', '3'])).resolves.toMatchObject({
       output: ['aiModel of streamer set to Qwen 3. Restart the bot to apply it.'],
     });
-    await runScript('channelConfig', ['streamer', 'aiUrl', 'http://localhost:1234']);
-    expect(await query('SELECT ai_url, ai_model FROM chat_channel_settings')).toEqual([{ ai_url: 'http://localhost:1234', ai_model: 'Qwen 3' }]);
+    await runScript('channelConfig', ['streamer', 'aiUrl', 'http://localhost:1234/v1']);
+    expect(await query('SELECT ai_url, ai_model FROM chat_channel_settings')).toEqual([{ ai_url: 'http://localhost:1234/v1', ai_model: 'Qwen 3' }]);
 
     log.mockClear();
     await expect(runScript('channelConfig', ['streamer', 'aiurl', '--reset'])).resolves.toMatchObject({

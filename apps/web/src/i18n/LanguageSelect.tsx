@@ -6,12 +6,13 @@ import { Select } from '../ui/Select';
 import { chooseLanguage, currentLanguage, isLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from '.';
 
 /** Picks the panel's language; with a session, it is saved for that account. */
-export const LanguageSelect = ({ className, iconOnlyOnSmall = false, value, onValueChange }: {
+export const LanguageSelect = ({ className, iconOnlyOnSmall = false, value, onValueChange, ariaLabel }: {
   className?: string;
   iconOnlyOnSmall?: boolean;
   /** Optional controlled selection for content whose language differs from the panel language. */
   value?: Language;
   onValueChange?: (language: Language) => void;
+  ariaLabel?: string;
 }) => {
   const { t } = useTranslation();
   const session = useSession();
@@ -20,7 +21,7 @@ export const LanguageSelect = ({ className, iconOnlyOnSmall = false, value, onVa
     <div className={cn('relative', className)}>
       <Languages className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-fg-muted" aria-hidden />
       <Select
-        aria-label={t('language.label')}
+        aria-label={ariaLabel ?? t('language.label')}
         className={cn(
           'h-9 bg-surface/80 pl-9 text-[13px]',
           iconOnlyOnSmall && 'max-sm:pl-0 max-sm:[&>span:first-child]:sr-only max-sm:[&_svg]:hidden',

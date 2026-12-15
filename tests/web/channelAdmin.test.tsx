@@ -5,15 +5,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
 import type { Editor } from '@tiptap/core';
 import { EditorView } from '@codemirror/view';
-import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { chooseOption, mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown; credentials?: RequestCredentials }>;
 
 const DEFAULTS: ChannelSettings = {
   allowModAdminCommands: false,
   aiUrl: '',
+  aiChatEnabled: true,
+  aiChatLanguage: 'en',
   aiModel: '',
-  aiMemoryMessages: 10,
+  aiMemoryMessages: 5,
+  aiCooldownSeconds: 5,
   aiTrigger: '',
   allowModPanel: false,
   commandPrefix: '!',
@@ -218,6 +221,27 @@ describe('settings', () => {
       { method: 'PUT', path: '/settings/allowModPanel', body: { value: true } },
       { method: 'PUT', path: '/settings/allowModAdminCommands', body: { value: true } },
     ]);
+  });
+
+  it('pauses and resumes AI replies in chat', async () => {
+    mockSession();
+    const { received } = mockSettings();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    const toggle = await screen.findByRole('switch', { name: 'Reply in chat' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(received).toEqual([{ method: 'PUT', path: '/settings/aiChatEnabled', body: { value: false } }]);
+  });
+
+  it('changes the AI language without changing the panel language', async () => {
+    mockSession();
+    const { received } = mockSettings();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    await screen.findByRole('combobox', { name: 'AI chat language' });
+    await chooseOption('AI chat language', /Esp/);
+    await waitFor(() => expect(received).toContainEqual({ method: 'PUT', path: '/settings/aiChatLanguage', body: { value: 'es' } }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
   });
 
   it('saves a value, shows the server\'s error, and resets it to its default', async () => {

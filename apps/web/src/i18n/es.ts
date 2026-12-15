@@ -664,7 +664,7 @@ export const es: Translation = {
     commandsTitle: 'Comandos',
     moderatorsTitle: 'Moderadores',
     aiTitle: 'IA',
-    aiDescription: 'Los mensajes del chat con el disparador van a un servidor compatible con OpenAI, que responde en el chat.',
+    aiDescription: 'La IA responde en el chat cuando alguien la menciona.',
     formLabel: 'Opción {{label}}',
     saved: '{{label}}: guardado.',
     reset: '{{label}} volvió a su valor por defecto.',
@@ -683,8 +683,16 @@ export const es: Translation = {
     },
     aiUrl: {
       label: 'URL del servidor',
-      hint: 'URL base del servidor, por ejemplo http://localhost:1234. Vacía: la IA está apagada.',
+      hint: 'Servidor compatible con OpenAI Chat Completions. Por ejemplo: http://localhost:1234/v1. Vacía: la IA está apagada.',
       placeholder: 'Apagada',
+    },
+    aiChatEnabled: {
+      label: 'Responder en el chat',
+      hint: 'Habilita o pausa las respuestas de la IA a las menciones en el chat.',
+    },
+    aiChatLanguage: {
+      label: 'Idioma de la IA en el chat',
+      hint: 'Por defecto usa el idioma del panel. Cambiarlo acá no cambia el idioma del panel.',
     },
     aiModel: {
       label: 'Modelo',
@@ -703,6 +711,10 @@ export const es: Translation = {
     aiMemoryMessages: {
       label: 'Mensajes que recuerda',
       hint: 'Cuántos mensajes de la conversación guarda la IA, de 1 a 50.',
+    },
+    aiCooldownSeconds: {
+      label: 'Enfriamiento de la IA (segundos)',
+      hint: 'Espera entre respuestas de la IA: 0 la desactiva. Por defecto: 5 segundos.',
     },
     aiTrigger: {
       label: 'Disparador',

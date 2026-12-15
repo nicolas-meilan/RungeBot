@@ -845,7 +845,7 @@ describe('023_list_names', () => {
       await sql`INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (${id}, 0, '{"key":"a","value":"A"}', 1)`.execute(db.kysely);
     }
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language'] });
     expect(await rows(db, 'SELECT id, user_id, name FROM chat_list ORDER BY id')).toEqual([
       { id: 10, user_id: 1, name: 'cola' },
       { id: 12, user_id: 1, name: 'cancion_de_ano' },
@@ -863,6 +863,21 @@ describe('023_list_names', () => {
     expect(await rows(db, 'SELECT * FROM chat_list_item WHERE list_id = 10')).toEqual([]);
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     expect(await rows(db, 'PRAGMA foreign_key_check')).toEqual([]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('025_ai_chat_enabled', () => {
+  it('adds the chat AI switch while leaving existing channels enabled by default', async () => {
+    const db = await openLegacyDatabase();
+    const upTo024 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '025'));
+    await migrateDatabase(db, { backupDir, migrations: upTo024 });
+    await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1)`.execute(db.kysely);
+    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language'] });
+    expect(await rows(db, 'SELECT ai_chat_enabled, ai_chat_language FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ ai_chat_enabled: null, ai_chat_language: null }]);
 
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });

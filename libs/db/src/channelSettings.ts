@@ -19,8 +19,11 @@ type SettingsRow = Pick<ChatChannelSettingsTable, (typeof CHANNEL_SETTING_COLUMN
 export const CHANNEL_SETTING_COLUMNS = {
   allowModAdminCommands: 'allow_mod_admin_commands',
   aiUrl: 'ai_url',
+  aiChatEnabled: 'ai_chat_enabled',
+  aiChatLanguage: 'ai_chat_language',
   aiModel: 'ai_model',
   aiMemoryMessages: 'ai_memory_messages',
+  aiCooldownSeconds: 'ai_cooldown_seconds',
   aiTrigger: 'ai_trigger',
   allowModPanel: 'allow_mod_panel',
   commandPrefix: 'command_prefix',

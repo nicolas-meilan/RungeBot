@@ -116,9 +116,10 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         rows: [
           ['Prefijo de comandos', 'El símbolo con el que empiezan los comandos (por defecto `!`). Ver [El prefijo](/docs/start#prefix).'],
           ['Moderadores', 'Las dos opciones de [Moderadores](#moderators).'],
-          ['IA: URL del servidor', 'Un servidor compatible con OpenAI. Vacía, la IA está apagada.'],
+          ['IA: responder en el chat', 'Puedes pausar o habilitar las respuestas a menciones sin borrar el resto de la configuración.'],
+          ['IA: URL del servidor', 'Un servidor compatible con OpenAI Chat Completions, por ejemplo http://localhost:1234/v1. Vacía, la IA está apagada.'],
           ['IA: API key', 'Solo si el servidor la pide, como OpenAI (URL `https://api.openai.com`). Se guarda encriptada, se envía como token Bearer y no se vuelve a mostrar: puedes reemplazarla o quitarla.'],
-          ['IA: modelo, mensajes que recuerda y disparador', 'El modelo (vacío: el primero del servidor), cuántos mensajes recuerda (1 a 50) y el texto que manda un mensaje a la IA (vacío: `@` y el usuario del bot).'],
+          ['IA: idioma, modelo, memoria, enfriamiento y disparador', 'El idioma de las respuestas empieza con el del panel y se puede cambiar por separado. También puedes elegir el modelo, la memoria, el enfriamiento y el disparador.'],
         ],
       },
       { type: 'heading', id: 'overlay', text: 'Overlay en OBS' },

@@ -9,7 +9,7 @@ import logger from '@runge-bot/core/utils/logger';
 
 
 const network = useMockNetwork();
-const MODELS_URL = 'https://ai.test/api/v1/models';
+const MODELS_URL = 'https://ai.test/v1/models';
 const COMPLETIONS_URL = 'https://ai.test/v1/chat/completions';
 
 type Completion = { model: string; response_format: { type: string }; messages: { role: string; content: string }[] };
@@ -50,7 +50,7 @@ let session: import('@runge-bot/core/services/aiService/aiService').AiSession;
 
 /** The channel's AI settings, as yarn channel:config would save them. */
 const configureAi = async (settings: Record<string, string> = {}) => {
-  for (const [key, value] of Object.entries({ aiUrl: 'https://ai.test/', aiModel: 'Test Model', aiMemoryMessages: '4', ...settings })) {
+  for (const [key, value] of Object.entries({ aiUrl: 'https://ai.test/v1/', aiChatEnabled: 'true', aiChatLanguage: 'es', aiModel: 'Test Model', aiMemoryMessages: '4', aiCooldownSeconds: '0', ...settings })) {
     await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, key, value);
   }
 };
@@ -89,6 +89,42 @@ describe('mentions', () => {
     expect(aiService.isAiMention('hola @botty', channel)).toBe(false);
   });
 
+  it('does not detect or answer mentions when chat AI is disabled', async () => {
+    await configureAi({ aiChatEnabled: 'false' });
+    aiServer([answer('should not be sent')]);
+    expect(aiService.isAiMention('@botty hola', channel)).toBe(false);
+    await mention('@botty hola');
+    expect(completions).toHaveLength(0);
+    expect(chat.messages()).toEqual([]);
+  });
+
+  it('uses the configured AI chat language in its system prompt', async () => {
+    await configureAi({ aiChatLanguage: 'en' });
+    aiServer([answer('Hello!')]);
+    await mention('@botty hello');
+    expect(completions[0].messages[0].content).toContain('Reply in the language identified by the ISO 639-1 code "en". Match the user\'s tone and phrasing naturally while keeping responses short, direct, and friendly.');
+    expect(completions[0].messages[0].content).toContain('rungebot.app');
+    expect(completions[0].messages[0].content).not.toContain('Always answer in Argentine Spanish');
+  });
+
+  it('limits chat AI replies by the configured cooldown', async () => {
+    await configureAi({ aiCooldownSeconds: '5' });
+    aiServer([answer('uno'), answer('dos')]);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    try {
+      await mention('@botty uno');
+      now.mockReturnValue(14_999);
+      await mention('@botty bloqueado');
+      expect(completions).toHaveLength(1);
+      now.mockReturnValue(15_000);
+      await mention('@botty dos');
+      expect(completions).toHaveLength(2);
+      expect(chat.messages()).toEqual(['@viewer, uno', '@viewer, dos']);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('uses the trigger of the channel instead of the bot mention, as plain text', async () => {
     await configureAi({ aiTrigger: 'b.t' });
     expect(aiService.isAiMention('hola @botty', channel)).toBe(false);
@@ -110,6 +146,7 @@ describe('mentions', () => {
     expect(messages.map(({ role }) => role)).toEqual(['system', 'user']);
     expect(messages[1].content).toBe('[user: viewer] hola , qué hacés?');
     expect(messages[0].content).toContain("You are botty, the bot assistant of streamer's Twitch channel.");
+    expect(messages[0].content).toContain('If someone asks about RungeBot or how to use it, tell them they can find more information at https://rungebot.app.');
     expect(messages[0].content).toContain('- (!saludo): saluda; usage: !saludo [text]; permission: todos');
     expect(messages[0].content).toContain('- (!ban): banea; usage: !ban [text]; permission: moderadores');
     expect(logger.info).toHaveBeenCalledWith('AI model selected: test-model (aiModel display_name match)');
@@ -185,14 +222,14 @@ describe('model discovery', () => {
     expect(modelRequests).toBe(2);
     expect(completions.map(({ model }) => model)).toEqual(['test-model', 'other']);
 
-    network.use(http.get('https://ai2.test/api/v1/models', () => {
+    network.use(http.get('https://ai2.test/v1/models', () => {
       modelRequests += 1;
       return HttpResponse.json({ models: [] });
     }), http.post('https://ai2.test/v1/chat/completions', async ({ request }) => {
       completions.push(await request.json() as Completion);
       return HttpResponse.json({ choices: [{ message: { content: answer('c') } }] });
     }));
-    await configureAi({ aiUrl: 'https://ai2.test', aiModel: 'Other' });
+    await configureAi({ aiUrl: 'https://ai2.test/v1', aiModel: 'Other' });
     await mention('@botty c');
     expect(modelRequests).toBe(3);
     expect(completions[2].model).toBe('Other');
@@ -202,7 +239,7 @@ describe('model discovery', () => {
     aiServer([answer('ok')], 'error');
     await mention('@botty hola');
     expect(completions[0].model).toBe('Test Model');
-    expect(logger.warn).toHaveBeenCalledWith('AI model context limit could not be discovered from /api/v1/models');
+    expect(logger.warn).toHaveBeenCalledWith('AI model context limit could not be discovered from /models');
     expect(chat.messages()).toEqual(['@viewer, ok']);
   });
 

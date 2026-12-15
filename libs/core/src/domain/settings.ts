@@ -3,10 +3,16 @@ export type ChannelSettings = {
   allowModAdminCommands: boolean;
   /** Base URL of the channel's OpenAI-compatible AI server. Empty: the AI is off in the channel. */
   aiUrl: string;
+  /** Whether the AI responds to chat mentions. Other AI features can have separate settings. */
+  aiChatEnabled: boolean;
+  /** Language used by the AI in chat. */
+  aiChatLanguage: 'en' | 'es';
   /** display_name of the model to use. Empty: the first model the server lists. */
   aiModel: string;
   /** How many messages of the conversation the AI remembers. */
   aiMemoryMessages: number;
+  /** Minimum seconds between AI replies in this channel; zero disables the cooldown. */
+  aiCooldownSeconds: number;
   /** Text that sends a chat message to the AI. Empty: @ plus the username of the channel's bot. */
   aiTrigger: string;
   /** Lets the channel's Twitch moderators use the panel (commands, events, timers, lists, chat messages). */
@@ -20,8 +26,11 @@ export type ChannelSettingKey = keyof ChannelSettings;
 export const DEFAULT_CHANNEL_SETTINGS: Readonly<ChannelSettings> = Object.freeze({
   allowModAdminCommands: false,
   aiUrl: '',
+  aiChatEnabled: true,
+  aiChatLanguage: 'en',
   aiModel: '',
-  aiMemoryMessages: 10,
+  aiMemoryMessages: 5,
+  aiCooldownSeconds: 5,
   aiTrigger: '',
   allowModPanel: false,
   commandPrefix: '!',

@@ -14,12 +14,15 @@ export interface AiOptions {
 
 /** The AI settings of a channel: its endpoint, model, memory, and trigger. */
 export const getAiSettings = (channel: ChannelContext) => {
-  const { aiUrl, aiModel, aiMemoryMessages, aiTrigger } = channel.repos.channelSettings.getChannelSettings(channel.id);
-  return { aiUrl, aiModel, aiMemoryMessages, aiTrigger };
+  const { aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger } = channel.repos.channelSettings.getChannelSettings(channel.id);
+  return { aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger };
 };
 
 /** Whether the channel set an AI server. Without one, mentions are ordinary chat messages. */
-export const isAiEnabled = (channel: ChannelContext): boolean => getAiSettings(channel).aiUrl !== '';
+export const isAiChatEnabled = (channel: ChannelContext): boolean => {
+  const settings = getAiSettings(channel);
+  return settings.aiChatEnabled && settings.aiUrl !== '';
+};
 
 /** The text that sends a chat message to the AI: the channel's aiTrigger, or @ plus the username of its bot. */
 export const getAiMention = (channel: ChannelContext): string => (
@@ -63,12 +66,13 @@ const getAiCommandsGuide = (channel: ChannelContext) => [...getCommandDefinition
 
 const getAiIdentityPrompt = (channel: ChannelContext) => {
   const broadcaster = channel.broadcaster.twitchUsername;
+  const language = getAiSettings(channel).aiChatLanguage;
   return [
     'IDENTITY AND PERSONALITY',
     `You are ${channel.bot.twitchUsername}, the bot assistant of ${broadcaster}'s Twitch channel.`,
     `${broadcaster} is the streamer/broadcaster and owner of the channel. You are not ${broadcaster}: never speak in first person as the streamer or attribute made-up experiences, opinions, or results to them.`,
     `When ${broadcaster} writes to you, it is the streamer talking to you directly; their messages can bring instructions, corrections, or confirmed information about the stream.`,
-    'Always answer in Argentine Spanish with voseo: short, natural, direct, and friendly. Use humor, emojis, or slang only when they fit, without forcing or repeating them.',
+    `Reply in the language identified by the ISO 639-1 code "${language}". Match the user's tone and phrasing naturally while keeping responses short, direct, and friendly.`,
   ].join('\n');
 };
 
@@ -95,6 +99,7 @@ const getAiCommandPrompt = (channel: ChannelContext) => [
 const AI_CONVERSATION_PROMPT = [
   `${AI_DECISION_TYPES.CONVERSATION}`,
   'The answer when no command does what was asked: greetings, questions, opinions, jokes, and casual chat.',
+  'If someone asks about RungeBot or how to use it, tell them they can find more information at https://rungebot.app.',
   'If you are asked for data that no command provides and that is not in the conversation, say you do not know it or have no command for it. Do not make it up.',
 ].join('\n');
 

@@ -22,6 +22,9 @@ import { userPublicIdTriggersMigration } from './020_user_public_id_triggers';
 import { usageCountersMigration } from './021_usage_counters';
 import { commandAllowedRolesMigration } from './022_command_allowed_roles';
 import { listNamesMigration } from './023_list_names';
+import { aiCooldownMigration } from './024_ai_cooldown';
+import { aiChatEnabledMigration } from './025_ai_chat_enabled';
+import { aiChatLanguageMigration } from './026_ai_chat_language';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -54,4 +57,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '021_usage_counters': usageCountersMigration,
   '022_command_allowed_roles': commandAllowedRolesMigration,
   '023_list_names': listNamesMigration,
+  '024_ai_cooldown': aiCooldownMigration,
+  '025_ai_chat_enabled': aiChatEnabledMigration,
+  '026_ai_chat_language': aiChatLanguageMigration,
 };

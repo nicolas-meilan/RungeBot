@@ -13,6 +13,7 @@ export const MAX_AI_MODEL_LENGTH = 200;
 export const MAX_AI_TRIGGER_LENGTH = 50;
 export const MIN_AI_MEMORY_MESSAGES = 1;
 export const MAX_AI_MEMORY_MESSAGES = 50;
+export const MAX_AI_COOLDOWN_SECONDS = 3600;
 
 const hasControlCharacters = (text: string): boolean => [...text].some((character) => {
   const code = character.charCodeAt(0);
@@ -69,6 +70,18 @@ const normalizeAiMemoryMessages = (value: unknown): number => {
   return value;
 };
 
+const normalizeAiCooldownSeconds = (value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_AI_COOLDOWN_SECONDS) {
+    throw new Error(`aiCooldownSeconds must be a whole number between 0 and ${MAX_AI_COOLDOWN_SECONDS}.`);
+  }
+  return value;
+};
+
+const normalizeAiChatLanguage = (value: unknown): 'en' | 'es' => {
+  if (value !== 'en' && value !== 'es') throw new Error('aiChatLanguage must be en or es.');
+  return value;
+};
+
 const normalizeBoolean = (key: ChannelSettingKey, value: unknown): boolean => {
   if (typeof value !== 'boolean') throw new Error(`${key} must be true or false.`);
   return value;
@@ -77,8 +90,11 @@ const normalizeBoolean = (key: ChannelSettingKey, value: unknown): boolean => {
 const NORMALIZERS: { [Key in ChannelSettingKey]: (value: unknown) => ChannelSettings[Key] } = {
   allowModAdminCommands: (value) => normalizeBoolean('allowModAdminCommands', value),
   aiUrl: normalizeAiUrl,
+  aiChatEnabled: (value) => normalizeBoolean('aiChatEnabled', value),
+  aiChatLanguage: normalizeAiChatLanguage,
   aiModel: (value) => requireText('aiModel', value, MAX_AI_MODEL_LENGTH),
   aiMemoryMessages: normalizeAiMemoryMessages,
+  aiCooldownSeconds: normalizeAiCooldownSeconds,
   aiTrigger: normalizeAiTrigger,
   allowModPanel: (value) => normalizeBoolean('allowModPanel', value),
   commandPrefix: normalizeCommandPrefix,

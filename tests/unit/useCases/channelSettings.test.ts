@@ -10,6 +10,10 @@ const setup = () => {
 describe('ChannelSettingsService.setSetting', () => {
   it.each([
     ['aiurl', ' http://localhost:1234/ ', 'aiUrl', 'http://localhost:1234/'],
+    ['aiChatEnabled', 'false', 'aiChatEnabled', false],
+    ['aiChatLanguage', 'en', 'aiChatLanguage', 'en'],
+    ['aiCooldownSeconds', '0', 'aiCooldownSeconds', 0],
+    ['aiCooldownSeconds', '120', 'aiCooldownSeconds', 120],
     ['aiModel', '  Qwen 3  ', 'aiModel', 'Qwen 3'],
     ['AIMEMORYMESSAGES', ' 12 ', 'aiMemoryMessages', 12],
     ['aiTrigger', '@ia', 'aiTrigger', '@ia'],
@@ -32,6 +36,10 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiMemoryMessages', '0', 'aiMemoryMessages must be a whole number between 1 and 50.'],
     ['aiMemoryMessages', '51', 'aiMemoryMessages must be a whole number between 1 and 50.'],
     ['aiMemoryMessages', '2.5', 'aiMemoryMessages must be a whole number between 1 and 50.'],
+    ['aiCooldownSeconds', '-1', 'aiCooldownSeconds must be a whole number between 0 and 3600.'],
+    ['aiCooldownSeconds', '3601', 'aiCooldownSeconds must be a whole number between 0 and 3600.'],
+    ['aiCooldownSeconds', '1.5', 'aiCooldownSeconds must be a whole number between 0 and 3600.'],
+    ['aiChatLanguage', 'fr', 'aiChatLanguage must be en or es.'],
     ['aiTrigger', '!ia', 'aiTrigger cannot start with !, which can start commands.'],
     ['aiTrigger', '?ia', 'aiTrigger cannot start with ?, which can start commands.'],
     ['commandPrefix', '/', 'commandPrefix must be one of these symbols: ! # $ % & * + - : ; = ? ^ ~ |'],
@@ -42,7 +50,7 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiTrigger', 'hey bot', 'aiTrigger cannot contain spaces.'],
     ['aiTrigger', 'x'.repeat(51), 'aiTrigger must have between 1 and 50 characters.'],
     ['allowModAdminCommands', 'yes', 'allowModAdminCommands must be true or false.'],
-    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiModel, aiMemoryMessages, aiTrigger, allowModPanel, commandPrefix.'],
+    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger, allowModPanel, commandPrefix.'],
   ])('rejects %s = %j', async (key, value, message) => {
     const { channelSettings, service } = setup();
     await expect(service.setSetting(7, key, value)).rejects.toThrow(message);

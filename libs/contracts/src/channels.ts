@@ -149,8 +149,11 @@ export type SetVariable = z.infer<typeof setVariableSchema>;
 export const channelSettingsSchema = z.object({
   allowModAdminCommands: z.boolean(),
   aiUrl: z.string(),
+  aiChatEnabled: z.boolean(),
+  aiChatLanguage: z.enum(['en', 'es']),
   aiModel: z.string(),
   aiMemoryMessages: z.number().int(),
+  aiCooldownSeconds: z.number().int(),
   aiTrigger: z.string(),
   allowModPanel: z.boolean(),
   commandPrefix: z.string(),
