@@ -15,6 +15,7 @@ import { eventListSchema } from '../content/events/events';
 import { z } from 'zod';
 import { ErrorMessage } from '../ui/messages';
 import { LanguageSelect } from '../i18n/LanguageSelect';
+import { FirstRunGuide } from './FirstRunGuide';
 
 const commandListSchema = z.array(commandSchema);
 const timerListSchema = z.array(timerSchema);
@@ -153,6 +154,7 @@ export const StarterPackEntry = () => {
   const commandsAlreadyCreated = commandsCreated || (commands.isSuccess && commands.data.length > 0);
   const empty = commands.isSuccess && events.isSuccess && timers.isSuccess && lists.isSuccess
     && commands.data.length === 0 && events.data.length === 0 && timers.data.length === 0 && lists.data.length === 0;
+  const starterDataLoaded = commands.isSuccess && events.isSuccess && timers.isSuccess && lists.isSuccess;
   const showFirstRunPrompt = channel.access === 'broadcaster' && empty && !promptHandled && !state.completed;
   const recordPromptDecision = () => {
     try { localStorage.setItem(`${PROMPT_KEY}:${channel.id}`, '1'); } catch { /* The choice lasts for this page view. */ }
@@ -187,6 +189,7 @@ export const StarterPackEntry = () => {
       {state.dismissed && !state.completed && !commandsAlreadyCreated && <Button variant="secondary" size="sm" className="w-fit" onClick={() => { setLanguage(currentLanguage()); setAutomatic(false); trackPanelEvent('starter_pack_opened', { surface: 'channel_home' }); setOpen(true); }}><PackagePlus aria-hidden />{t('starterPack.reopen')}</Button>}
       <FirstRunPackPrompt open={showFirstRunPrompt} language={language} onLanguageChange={setLanguage} onAccept={acceptPrompt} onDecline={declinePrompt} />
       <StarterPackDialog key={`${open}-${language}`} open={open} initialLanguage={language} automatic={automatic} onClose={() => { setAutomatic(false); setOpen(false); }} onComplete={state.complete} />
+      <FirstRunGuide channel={channel} readyToShow={starterDataLoaded && !open && (promptHandled || !empty)} />
     </>
   );
 };

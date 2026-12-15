@@ -294,6 +294,18 @@ export const es: Translation = {
       raid: 'Raid',
     },
   },
+  firstRunGuide: {
+    step: 'Paso {{current}} de {{total}}',
+    channelLabel: 'Canal que vas a configurar',
+    separateAccount: 'Te conviene crear otra cuenta de Twitch para el bot. Así el bot escribe con su propio usuario y tu cuenta queda para administrar el canal.',
+    connectFirst: 'Primero conecta el canal {{channel}} con tu cuenta de Twitch. Después podrás iniciar sesión con la cuenta del bot.',
+    skip: 'Saltar tutorial', back: 'Atrás', next: 'Continuar', finish: 'Terminar',
+    steps: {
+      language: { title: 'Elige el idioma', description: 'Selecciona el idioma del panel. Puedes cambiarlo más adelante desde el menú.' },
+      channel: { title: 'Elige un canal', description: 'Selecciona el canal de Twitch donde quieres configurar RungeBot.' },
+      bot: { title: 'Configura la cuenta del bot', description: 'Escribe el usuario de Twitch del bot y luego inicia sesión con esa cuenta.' },
+    },
+  },
   recipesSpotlight: {
     title: 'Recetas listas para usar',
     description: 'Elige un ejemplo y mira qué hace antes de agregarlo.',

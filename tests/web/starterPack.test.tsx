@@ -86,7 +86,7 @@ describe('first-run starter pack', () => {
     expect(events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
     expect(events.find(({ key }) => key === 'ongift')?.action).toBe('{if=({DATA.is_anonymous} == true / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == void / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == "" / ¡Gracias, usuario anónimo, por regalar una suscripción! / ¡Gracias {DATA.user_name} por regalar una suscripción!)})})}');
     expect(screen.queryByRole('button', { name: 'Abrir configuración del preset' })).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'Choose your language' })).toBeTruthy();
   });
 
   it('records a no decision and does not reopen the automatic prompt', async () => {
@@ -102,8 +102,7 @@ describe('first-run starter pack', () => {
     renderApp(`/channels/${CHANNEL_ID}`);
     expect(await screen.findByRole('dialog', { name: 'Your channel is ready for its first setup' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'No, maybe later' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await screen.findByRole('button', { name: 'Open starter pack setup' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Choose your language' })).toBeTruthy();
     expect(localStorage.getItem(`runge_bot_starter_pack_prompted:${CHANNEL_ID}`)).toBe('1');
   });
 });
