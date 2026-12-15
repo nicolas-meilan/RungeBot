@@ -250,6 +250,7 @@ export const buildPreviewMessage = (
 /** The custom HTML element as the editor's canvas shows it (the overlay runtime builds the same). */
 export const composeHtmlDocument = ({ html, css, js }: { html: string; css: string; js: string }) => [
   '<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">',
+  '<meta name="color-scheme" content="dark">',
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; object-src \'none\'; form-action \'none\';">',
   `<style>html,body{margin:0;background:transparent!important}\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>\n</head>\n<body>\n${html}`,
   `<script>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>\n</body>\n</html>`,

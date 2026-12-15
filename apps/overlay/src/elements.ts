@@ -82,6 +82,7 @@ const WEB_PAGE_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popu
 const customDocument = (code: { html: string; css: string; js: string }, context: TemplateContext): string => {
   const security = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src https: wss:; object-src \'none\'; form-action \'none\';">';
   const head = [
+    '<meta name="color-scheme" content="dark">',
     security,
     WITHOUT_OBS,
     `<style>${code.css.replace(/<\/style/gi, '<\\/style')}</style>`,
