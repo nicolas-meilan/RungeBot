@@ -19,6 +19,7 @@ import { DOCS_PAGES } from './pages';
 import { findRecipe, RECIPES } from './recipes';
 import { InlineText, useDocsLanguage } from './shared';
 import { DOCS_SITE_LANGUAGES, useDocsSite, type DocsSite } from './site/site';
+import { DESKTOP_PANEL_HISTORY_INDEX } from './DocsLink';
 
 const navLinkClass = 'block rounded-lg px-3 py-1.5 text-sm text-fg-muted no-underline transition-colors hover:bg-raised hover:text-fg';
 const activeNavLinkClass = cn(navLinkClass, 'bg-active font-medium text-fg hover:bg-active');
@@ -106,7 +107,15 @@ const PanelButton = () => {
   const session = useSession();
   if (getDesktopBridge()) {
     return (
-      <Button size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0" onClick={() => window.history.back()}>
+      <Button size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0" onClick={() => {
+        const panelIndex = Number(window.sessionStorage.getItem(DESKTOP_PANEL_HISTORY_INDEX));
+        const currentIndex = window.history.state?.__TSR_index;
+        if (Number.isInteger(panelIndex) && typeof currentIndex === 'number' && panelIndex < currentIndex) {
+          window.history.go(panelIndex - currentIndex);
+        } else {
+          window.history.back();
+        }
+      }}>
         <BackIcon aria-hidden /><span className="max-sm:sr-only">{t('docs.backToPanel')}</span>
       </Button>
     );

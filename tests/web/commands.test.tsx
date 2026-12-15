@@ -389,22 +389,36 @@ describe('commands', () => {
       getUpdate: async () => ({ status: 'none' }),
     };
     const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
+    window.history.replaceState({ __TSR_index: 0 }, '');
     const response = await screen.findByLabelText('Response') as HTMLTextAreaElement;
     await userEvent.clear(response);
-    await userEvent.type(response, 'Respuesta todavía sin guardar');
+    await userEvent.type(response, 'Draft still unsaved');
 
     await userEvent.click(screen.getByRole('link', { name: 'Guide' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
     await act(async () => { await history.back(); });
 
     expect(await screen.findByLabelText('Response')).toBeTruthy();
-    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Draft still unsaved');
 
     await userEvent.click(screen.getAllByRole('link', { name: 'Documentation' })[0]!);
     expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
-    await act(async () => { await history.back(); });
+    await userEvent.click(screen.getAllByRole('link', { name: 'Lists' })[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
+    await userEvent.click(screen.getAllByRole('link', { name: 'Events' })[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
+
+    // The memory router drives the rendered app; model Electron's browser history index and go().
+    // DocsLink captured the panel entry at index 0; the guide now has three entries after it.
+    window.history.replaceState({ __TSR_index: 3 }, '');
+    const go = vi.spyOn(window.history, 'go').mockImplementation((delta = 0) => {
+      void (async () => { for (let step = 0; step < Math.abs(delta); step++) await history.back(); })();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the panel' }));
+    await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/rango'));
+    expect(go).toHaveBeenCalledWith(-3);
     expect(await screen.findByLabelText('Response')).toBeTruthy();
-    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Draft still unsaved');
   });
 
   it('deletes every alias of a command after confirming', async () => {
