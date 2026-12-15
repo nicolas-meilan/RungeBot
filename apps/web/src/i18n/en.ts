@@ -1003,6 +1003,7 @@ export const en = {
     index: 'Contents',
     onThisPage: 'On this page',
     openPanel: 'Open the panel',
+    backToPanel: 'Back to the panel',
     logIn: 'Log in',
     download: 'Download',
     siteHome: 'RungeBot home',

@@ -7,6 +7,7 @@ import { ABOUT } from '../about/aboutInfo';
 import { LANGUAGE_NAMES } from '../i18n';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { useSession } from '../session/session';
+import { getDesktopBridge } from '../desktop/desktopBridge';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
@@ -103,6 +104,13 @@ const DocsNav = ({ onNavigate }: { onNavigate?: () => void }) => {
 const PanelButton = () => {
   const { t } = useTranslation();
   const session = useSession();
+  if (getDesktopBridge()) {
+    return (
+      <Button size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0" onClick={() => window.history.back()}>
+        <BackIcon aria-hidden /><span className="max-sm:sr-only">{t('docs.backToPanel')}</span>
+      </Button>
+    );
+  }
   if (session.data) {
     return (
       <Button asChild size="sm" variant="primary" className="max-sm:size-8 max-sm:px-0">

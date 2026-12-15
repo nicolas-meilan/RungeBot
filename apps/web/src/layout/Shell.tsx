@@ -19,6 +19,7 @@ import { PageHeaderSlot } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { Select } from '../ui/Select';
 import { sectionsFor, type SectionPath } from './sections';
+import { DocsLink } from '../docs/DocsLink';
 
 const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '': House,
@@ -229,18 +230,16 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                 })}
               </ul>
             )}
-            <a
+            <DocsLink
               className={cn(itemClass, 'mt-3 border border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
               href="/docs"
-              target="_blank"
-              rel="noreferrer"
               title={collapsed ? t('docs.open') : undefined}
               onClick={closeMenu}
             >
               <BookOpen aria-hidden />
               <span className={cn(whenCollapsed('lg:sr-only'))}>{t('docs.open')}</span>
               <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
-            </a>
+            </DocsLink>
           </div>
           <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
             <ConnectionStatus connection={connection} collapsed={collapsed} />
@@ -264,7 +263,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             <UpdateBadge><img className="size-11 object-contain" src={LOGO_URL} alt="" /></UpdateBadge>
             <span className="text-xl font-bold tracking-tight">RungeBot</span>
             <Button asChild variant="ghost" size="icon" className="ml-auto text-accent">
-              <a href="/docs" target="_blank" rel="noreferrer" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></a>
+              <DocsLink href="/docs" aria-label={t('docs.open')} title={t('docs.open')}><BookOpen aria-hidden /></DocsLink>
             </Button>
           </header>
           {/*

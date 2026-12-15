@@ -1005,6 +1005,7 @@ export const es: Translation = {
     index: 'Índice',
     onThisPage: 'En esta página',
     openPanel: 'Ir al panel',
+    backToPanel: 'Volver al panel',
     logIn: 'Iniciar sesión',
     download: 'Descargar',
     siteHome: 'Inicio de RungeBot',

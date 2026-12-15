@@ -15,6 +15,7 @@ import { Input } from '../ui/form';
 import type { TemplateContext } from './model';
 import { channelListEntries, entriesFor, FUNCTIONS, REQUEST_VARIABLES, VARIABLES, type ReferenceEntry } from './reference';
 import { CopyButton, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
+import { DocsLink } from './DocsLink';
 
 /** Where the cursor goes after inserting: inside the first (), before a closing .}, or at the end. */
 const caretOffset = (text: string): number => {
@@ -102,14 +103,12 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
           </Button>
         )}
         <CopyButton text={entry.insert} what={entry.name} showLabel />
-        <a
+        <DocsLink
           className="ml-auto inline-flex items-center gap-1 text-xs text-fg-muted no-underline hover:text-fg"
           href={`/docs/${entry.page}#${entry.anchor}`}
-          target="_blank"
-          rel="noreferrer"
         >
           {t('templateHelp.more')}<ExternalLink className="size-3" aria-hidden />
-        </a>
+        </DocsLink>
       </div>
     </li>
   );

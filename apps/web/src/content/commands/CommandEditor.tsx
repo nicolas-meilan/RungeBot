@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { currentLanguage } from '../../i18n';
+import { getDesktopBridge } from '../../desktop/desktopBridge';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -100,7 +101,20 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 }) => {
   const { t } = useTranslation();
   const id = useId();
-  const [form, setForm] = useState(initial);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const draftKey = `command-draft:${pathname}`;
+  const [form, setForm] = useState<CommandForm>(() => {
+    if (!getDesktopBridge()) return initial;
+    try {
+      const draft = sessionStorage.getItem(draftKey);
+      return draft ? { ...initial, ...JSON.parse(draft) as Partial<CommandForm> } : initial;
+    } catch { return initial; }
+  });
+  useEffect(() => {
+    if (!getDesktopBridge()) return;
+    if (saved) sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, JSON.stringify(form));
+  }, [draftKey, form, saved]);
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
   const everyone = form.allowedRoles.includes('BASIC');
@@ -291,6 +305,7 @@ export const NewCommandPage = () => {
         onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
+            sessionStorage.removeItem(`command-draft:${window.location.pathname}`);
             tour.complete();
             const alias = command.aliases[0];
             const displayName = aliasLabel(alias);

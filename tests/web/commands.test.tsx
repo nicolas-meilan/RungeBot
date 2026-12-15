@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
+import { DESKTOP_BRIDGE_KEY } from '@runge-bot/contracts/desktop';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 const HOLA: Command = {
@@ -62,6 +63,11 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
 
 afterEach(() => vi.restoreAllMocks());
+
+afterEach(() => {
+  delete (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY];
+  sessionStorage.clear();
+});
 
 describe('commands', () => {
   it('downloads one command export archive, the file the import reads', async () => {
@@ -324,6 +330,32 @@ describe('commands', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/nivel'));
     expect(api.received.at(-1)).toMatchObject({ method: 'PUT', path: '/commands/rango', body: { aliases: ['!nivel', '!rango'] } });
     expect(await screen.findByRole('heading', { level: 1, name: '!nivel, !rango' })).toBeTruthy();
+  });
+
+  it('restores an unsaved command draft after opening and returning from the docs on desktop', async () => {
+    mockSession();
+    mockCommands();
+    (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = {
+      onUpdate: () => () => undefined,
+      getUpdate: async () => ({ status: 'none' }),
+    };
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
+    const response = await screen.findByLabelText('Response') as HTMLTextAreaElement;
+    await userEvent.clear(response);
+    await userEvent.type(response, 'Respuesta todavía sin guardar');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Guide' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
+    await act(async () => { await history.back(); });
+
+    expect(await screen.findByLabelText('Response')).toBeTruthy();
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
+
+    await userEvent.click(screen.getAllByRole('link', { name: 'Documentation' })[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
+    await act(async () => { await history.back(); });
+    expect(await screen.findByLabelText('Response')).toBeTruthy();
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
   });
 
   it('deletes every alias of a command after confirming', async () => {

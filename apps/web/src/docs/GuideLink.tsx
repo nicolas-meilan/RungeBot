@@ -3,15 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../ui/Button';
 import type { DocsPageId } from './model';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
+import { DocsLink } from './DocsLink';
 
 /** "Guide": the documentation's page (and section) about what this screen does, in a new tab. */
 export const GuideLink = ({ page, section }: { page: DocsPageId; section?: string }) => {
   const { t } = useTranslation();
   return (
     <Button asChild variant="secondary">
-      <a href={`/docs/${page}${section ? `#${section}` : ''}`} target="_blank" rel="noreferrer">
+      <DocsLink href={`/docs/${page}${section ? `#${section}` : ''}`}>
         <BookOpen aria-hidden />{t('docs.guide')}<ExternalLink className="size-3!" aria-hidden />
-      </a>
+      </DocsLink>
     </Button>
   );
 };
@@ -21,9 +22,9 @@ export const RecipeLink = ({ group }: { group: 'basics' | 'events' | 'lists' | '
   const { t } = useTranslation();
   return (
     <Button asChild variant="secondary">
-      <a href={`/docs/recipes#${group}`} target="_blank" rel="noreferrer" onClick={() => trackPanelEvent('recipe_opened', { group, entry_point: 'context_link' })}>
+      <DocsLink href={`/docs/recipes#${group}`} onClick={() => trackPanelEvent('recipe_opened', { group, entry_point: 'context_link' })}>
         <ChefHat aria-hidden />{t('editorGuide.recipes')}<ExternalLink className="size-3!" aria-hidden />
-      </a>
+      </DocsLink>
     </Button>
   );
 };
