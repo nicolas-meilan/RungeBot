@@ -204,18 +204,26 @@ describe('commands', () => {
     await userEvent.clear(screen.getByLabelText('Response'));
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
     const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
-    expect((roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement).disabled).toBe(true);
-    expect((roles.getByRole('checkbox', { name: 'Moderators' }) as HTMLInputElement).disabled).toBe(true);
+    const broadcaster = roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement;
+    const everyone = roles.getByRole('checkbox', { name: 'Everyone' }) as HTMLInputElement;
+    expect([broadcaster.checked, broadcaster.disabled, everyone.checked]).toEqual([false, false, true]);
     expect(screen.getByText('Anyone in the chat.')).toBeTruthy();
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    await userEvent.click(broadcaster);
     expect(screen.getByText('Only the broadcaster.')).toBeTruthy();
-    expect(roles.getAllByRole('checkbox').map((box) => box.parentElement?.textContent))
-      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'The bot', 'Broadcaster']);
+    expect([broadcaster.checked, everyone.checked]).toEqual([true, false]);
     await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
-    const vips = roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement;
-    expect([vips.checked, vips.disabled]).toEqual([false, true]);
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    expect([broadcaster.checked, (roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement).checked, everyone.checked])
+      .toEqual([true, true, false]);
+    await userEvent.click(everyone);
+    expect([broadcaster.checked, everyone.checked]).toEqual([false, true]);
+    expect(['VIPs', 'Subscribers', 'Moderators', 'The bot'].map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked))
+      .toEqual([false, false, false, false]);
+    await userEvent.click(everyone);
+    for (const name of ['VIPs', 'Subscribers', 'Moderators', 'The bot']) await userEvent.click(roles.getByRole('checkbox', { name }));
+    expect([broadcaster.checked, everyone.checked]).toEqual([false, true]);
+    expect(['VIPs', 'Subscribers', 'Moderators', 'The bot'].map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked))
+      .toEqual([false, false, false, false]);
+    await userEvent.click(everyone);
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Moderators' }));
     await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');

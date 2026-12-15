@@ -141,17 +141,29 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
           <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
           <div className="flex flex-wrap gap-x-5">
             {ROLE_DISPLAY_ORDER.map((role) => (role === 'BROADCASTER'
-              // The broadcaster always can.
-              ? <Checkbox key={role} checked disabled>{roleLabel(role)}</Checkbox>
+              // The broadcaster is implicit for role access; selecting it from Everyone means broadcaster only.
+              ? <Checkbox
+                  key={role}
+                  checked={!everyone}
+                  disabled={!everyone}
+                  onChange={() => set('allowedRoles', [])}
+                >{roleLabel(role)}</Checkbox>
               : (
                 <Checkbox
                   key={role}
                   checked={form.allowedRoles.includes(role)}
-                  disabled={role !== 'BASIC' && everyone}
-                  // Everyone leaves no other role checked.
-                  onChange={(event) => set('allowedRoles', event.target.checked
-                    ? (role === 'BASIC' ? ['BASIC'] : [...form.allowedRoles, role])
-                    : form.allowedRoles.filter((allowed) => allowed !== role))}
+                  // Everyone and individual roles are mutually exclusive.
+                  onChange={(event) => {
+                    if (role === 'BASIC') {
+                      set('allowedRoles', event.target.checked ? ['BASIC'] : []);
+                      return;
+                    }
+                    const nextRoles = event.target.checked
+                      ? [...form.allowedRoles.filter((allowed) => allowed !== 'BASIC'), role]
+                      : form.allowedRoles.filter((allowed) => allowed !== role);
+                    const everyRole = ROLE_DISPLAY_ORDER.filter((candidate) => candidate !== 'BASIC' && candidate !== 'BROADCASTER');
+                    set('allowedRoles', everyRole.every((candidate) => nextRoles.includes(candidate)) ? ['BASIC'] : nextRoles);
+                  }}
                 >
                   {roleLabel(role)}
                 </Checkbox>
