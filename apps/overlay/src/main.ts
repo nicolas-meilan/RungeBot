@@ -119,7 +119,9 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
       let message: OverlayBotMessage;
       try { message = JSON.parse(event.data) as OverlayBotMessage; } catch { return; }
       if (message.type === 'OVERLAY_CONFIG_CHANGED') void loadConfig().catch(() => undefined);
-      else if (config) run(config.triggers, config, message);
+      else if (message.type === 'RUNGE_OVERLAY_PREVIEW') {
+        if (isPreview(message, runtime.token)) preview(message);
+      } else if (config) run(config.triggers, config, message);
     };
     socket.onclose = (event) => {
       if (event.code === POLICY_VIOLATION) {

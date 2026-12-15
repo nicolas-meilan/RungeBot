@@ -7,7 +7,7 @@ import type { Editor } from '@tiptap/core';
 import { EditorView } from '@codemirror/view';
 import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
-type Received = Array<{ method: string; path: string; body?: unknown }>;
+type Received = Array<{ method: string; path: string; body?: unknown; credentials?: RequestCredentials }>;
 
 const DEFAULTS: ChannelSettings = {
   allowModAdminCommands: false,
@@ -109,6 +109,10 @@ const mockOverlayEditor = () => {
     }),
     http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json([])),
     http.get(`${channelApi}/assets`, () => HttpResponse.json(assets)),
+    http.post(`${channelApi}/preview`, async ({ request }) => {
+      received.push({ method: 'POST', path: '/overlay/preview', body: await request.json(), credentials: request.credentials });
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.post(`${channelApi}/assets`, async ({ request }) => {
       const name = decodeURIComponent(request.headers.get('X-File-Name') ?? '');
       received.push({ method: 'POST', path: '/overlay/assets', body: name });
@@ -683,6 +687,14 @@ describe('overlay', () => {
       config: expect.objectContaining({ triggers: [expect.objectContaining({ key: 'eventsub:onfollow', elements: [expect.objectContaining({ type: 'text', position: 0 })] })] }),
       event: expect.objectContaining({ value: expect.objectContaining({ overlayTriggers: ['eventsub:onfollow'] }) }),
     }) }]);
+    await waitFor(() => expect(received).toContainEqual(expect.objectContaining({
+      method: 'POST', path: '/overlay/preview', body: expect.objectContaining({
+        type: 'RUNGE_OVERLAY_PREVIEW', config: expect.any(Object), event: expect.any(Object),
+      }),
+    })));
+    const panelPreview = received.find((request) => request.path === '/overlay/preview')!;
+    expect(panelPreview.body).not.toHaveProperty('token');
+    expect(panelPreview.credentials).toBe('same-origin');
     vi.unstubAllGlobals();
 
     await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));

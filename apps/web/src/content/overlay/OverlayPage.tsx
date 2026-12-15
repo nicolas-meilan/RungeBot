@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  overlayAssetSchema, overlayCatalogSchema, overlaySettingsSchema, overlayTriggerSchema,
+  overlayAssetSchema, overlayCatalogSchema, overlayPreviewSchema, overlaySettingsSchema, overlayTriggerSchema,
   type OverlayAsset, type OverlayElementType, type OverlaySettings,
 } from '@runge-bot/contracts/overlay';
 import { overlaySchema } from '@runge-bot/contracts/channels';
@@ -13,6 +13,7 @@ import { cn } from '../../ui/cn';
 import { BackIcon, PageHeader } from '../../ui/layout';
 import { explainError } from '../../ui/messages';
 import { useToast } from '../../ui/Toast';
+import { apiRequest } from '../../api/apiClient';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { BrowserSource } from './BrowserSource';
@@ -179,8 +180,8 @@ export const OverlayPage = () => {
     onError: failed,
   });
 
-  /** Shows the draft in the preview iframe and in every overlay of this token open in this browser. */
-  const preview = () => {
+  /** Shows the draft locally and sends it through the authenticated panel session to connected overlays. */
+  const preview = async () => {
     if (!draft || !item || !url) return;
     const message = buildPreviewMessage({ overlayUrl: url, width, height, item, draft, assets: assetList });
     previewFrame.current?.contentWindow?.postMessage(message, new URL(url, window.location.href).origin);
@@ -188,6 +189,12 @@ export const OverlayPage = () => {
       const overlays = new BroadcastChannel(PREVIEW_CHANNEL);
       overlays.postMessage(message);
       overlays.close();
+    }
+    const previewRequest = { type: message.type, config: message.config, event: message.event };
+    try {
+      await apiRequest(channelPath(channel.id, 'overlay', 'preview'), undefined, { method: 'POST', body: overlayPreviewSchema.parse(previewRequest) });
+    } catch (error) {
+      failed(error);
     }
   };
 

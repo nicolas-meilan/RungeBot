@@ -22,6 +22,7 @@ const { WebSocket } = await vi.importActual<typeof import('ws')>('ws');
 
 type BotEventsModule = typeof import('../../../apps/server/src/services/botEvents');
 type CommandEvent = import('@runge-bot/core/domain/channel').CommandExecutedEvent;
+type Preview = import('@runge-bot/contracts/overlay').OverlayPreview;
 type TriggerRef = import('@runge-bot/core/domain/overlay').OverlayTriggerRef;
 type FiredTrigger = import('@runge-bot/core/domain/overlay').OverlayFiredTrigger;
 let server: InstanceType<BotEventsModule['BotEventsServer']>;
@@ -106,6 +107,18 @@ const commandEvent = (overrides: Partial<CommandEvent> = {}): CommandEvent => ({
   overlayTriggers: [{ sourceType: 'command', commandId: 1 }],
   ...overrides,
 });
+
+const overlayPreview: Preview = {
+  type: 'RUNGE_OVERLAY_PREVIEW',
+  config: {
+    width: 1920,
+    height: 1080,
+    triggers: [{
+      key: 'command:1', trigger: { sourceType: 'command', commandId: 1 }, enabled: true, elements: [],
+    }],
+  },
+  event: { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['command:1'] } },
+};
 
 describe('bot events server', () => {
   it('starts nothing until asked', async () => {
@@ -305,6 +318,31 @@ describe('bot events server', () => {
     expect(other.messages()[0]).toMatchObject({ key: '!otro' });
     expect(first.messages()).toHaveLength(1);
     expect(logger.info).toHaveBeenCalledWith('Overlay event sent: !hola (chat) to 2 overlay(s).');
+  });
+
+  it('sends a preview to every overlay of its channel, adds the current overlay token, and excludes other channels', async () => {
+    await startServer();
+    const first = await connect(TOKEN_A);
+    const second = await connect(TOKEN_A);
+    const other = await connect(TOKEN_B);
+
+    await server.sendPreview(1, overlayPreview);
+
+    await vi.waitFor(() => expect(second.messages()).toHaveLength(1));
+    expect(first.messages()).toEqual([{ ...overlayPreview, token: TOKEN_A }]);
+    expect(second.messages()).toEqual([{ ...overlayPreview, token: TOKEN_A }]);
+    expect(other.messages()).toEqual([]);
+  });
+
+  it('does not send a preview through sockets with an obsolete overlay token', async () => {
+    await startServer();
+    const stale = await connect(TOKEN_A);
+    channelTokens.set(1, 'regenerated-overlay-token');
+
+    await server.sendPreview(1, overlayPreview);
+
+    await expect(stale.closed).resolves.toBe(1008);
+    expect(stale.messages()).toEqual([]);
   });
 
   it('sends nothing to a channel without overlays', async () => {

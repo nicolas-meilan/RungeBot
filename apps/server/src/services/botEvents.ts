@@ -3,6 +3,7 @@ import type { Duplex } from 'stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
+import type { OverlayPreview } from '@runge-bot/contracts/overlay';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
 import type { ChannelRepository, OverlayRepository } from '@runge-bot/core/domain/ports';
 import { overlayTriggerKey } from '@runge-bot/contracts/overlay';
@@ -214,6 +215,24 @@ export class BotEventsServer implements ChannelOverlays {
       if (sent) logger.info(`Overlay event sent: ${sanitizeCommandEventText(name, 100)} (${event.source}) to ${sent} overlay(s).`);
     } catch (error) {
       logger.error('Could not send the overlay event:', error instanceof Error ? error.message : error);
+    }
+  }
+
+  /** Sends an authenticated panel preview to every currently connected overlay for this channel. */
+  public async sendPreview(channelId: number, preview: OverlayPreview): Promise<void> {
+    const overlays = this.overlays.get(channelId);
+    if (!overlays?.size) return;
+    const currentToken = await this.channels.getOverlayToken(channelId);
+    if (!currentToken) return;
+    const payload = JSON.stringify({ ...preview, token: currentToken });
+    if (Buffer.byteLength(payload, 'utf8') > 512 * 1024) throw new Error('Overlay preview payload is too large.');
+    for (const [ws, token] of overlays) {
+      if (token !== currentToken) {
+        this.forget(channelId, ws);
+        ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
+      } else if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      }
     }
   }
 

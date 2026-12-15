@@ -119,6 +119,23 @@ export const overlayPublicConfigSchema = z.object({
 });
 export type OverlayPublicConfig = z.infer<typeof overlayPublicConfigSchema>;
 
+/** A one-off trigger preview sent by the authenticated panel to the channel's connected overlays. */
+export const overlayPreviewSchema = z.object({
+  type: z.literal('RUNGE_OVERLAY_PREVIEW'),
+  config: z.object({
+    width: z.number().int().min(1).max(16384),
+    height: z.number().int().min(1).max(16384),
+    triggers: z.array(z.object({
+      key: z.string().min(1).max(200),
+      trigger: overlayTriggerRefSchema,
+      enabled: z.boolean(),
+      elements: z.array(overlayElementSchema).max(40),
+    }).strict()).length(1),
+  }).strict(),
+  event: z.record(z.string(), z.unknown()),
+}).strict();
+export type OverlayPreview = z.infer<typeof overlayPreviewSchema>;
+
 /**
  * POST /overlay/<token>/errors: an error of the overlay page, sent to the server, which reports it (redacted) with the
  * installation's telemetry when the channel shares its statistics. Never more than a message and a stack.

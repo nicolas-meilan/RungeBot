@@ -86,6 +86,13 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/overlay', undefined, true],
   ['POST', '/overlay/token', undefined, true],
   ['GET', '/overlay/settings', undefined, true],
+  ['POST', '/overlay/preview', {
+    type: 'RUNGE_OVERLAY_PREVIEW',
+    config: { width: 1920, height: 1080, triggers: [{
+      key: 'command:1', trigger: { sourceType: 'command', commandId: 1 }, enabled: true, elements: [],
+    }] },
+    event: { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['command:1'] } },
+  }, true],
   ['PUT', '/overlay/settings', { width: 1280, height: 720 }, true],
   ['GET', '/overlay/catalog', undefined, true],
   ['PUT', '/overlay/triggers', { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [] }, true],
@@ -131,6 +138,24 @@ describe('channel API permissions', () => {
 
 describe('channel API', () => {
   beforeEach(() => start());
+
+  it('accepts only a valid panel preview and keeps the overlay token out of the request body', async () => {
+    const preview = {
+      type: 'RUNGE_OVERLAY_PREVIEW',
+      config: { width: 1920, height: 1080, triggers: [{
+        key: 'command:1', trigger: { sourceType: 'command', commandId: 1 }, enabled: true, elements: [],
+      }] },
+      event: { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['command:1'] } },
+    };
+    await expect(as('streamer', channel('/overlay/preview'), { method: 'POST', body: preview }))
+      .resolves.toMatchObject({ status: 204 });
+    await expect(as('streamer', channel('/overlay/preview'), {
+      method: 'POST', body: { ...preview, token: 'overlay-token-must-not-be-sent' },
+    })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/overlay/preview'), {
+      method: 'POST', body: { ...preview, config: { ...preview.config, width: 0 } },
+    })).resolves.toMatchObject({ status: 400 });
+  });
 
   it('creates, reads, changes, and removes commands with the rules of the chat', async () => {
     const created = await as('streamer', channel('/commands'), { method: 'POST', body: COMMAND });
