@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { packageFamilyName, storeDataDir } from '../../../apps/desktop/src/storePackage';
 
-const executable = 'C:\\Program Files\\WindowsApps\\12345Publisher.RungeBot_0.2.2.0_x64__8wekyb3d8bbwe\\app\\RungeBot.exe';
+const executable = 'C:\\Program Files\\WindowsApps\\12345Publisher.RungeBot_0.2.6.0_x64__8wekyb3d8bbwe\\app\\RungeBot.exe';
 
 describe('the Microsoft Store package', () => {
   it('reads the package family name from the folder the package is installed in', () => {
