@@ -15,6 +15,7 @@ import { Input } from '../ui/form';
 import type { TemplateContext } from './model';
 import { channelListEntries, entriesFor, FUNCTIONS, REQUEST_VARIABLES, VARIABLES, type ReferenceEntry } from './reference';
 import { CopyButton, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
+import { DocsLink } from './DocsLink';
 
 /** Where the cursor goes after inserting: inside the first (), before a closing .}, or at the end. */
 const caretOffset = (text: string): number => {
@@ -102,14 +103,12 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
           </Button>
         )}
         <CopyButton text={entry.insert} what={entry.name} showLabel />
-        <a
+        <DocsLink
           className="ml-auto inline-flex items-center gap-1 text-xs text-fg-muted no-underline hover:text-fg"
           href={`/docs/${entry.page}#${entry.anchor}`}
-          target="_blank"
-          rel="noreferrer"
         >
           {t('templateHelp.more')}<ExternalLink className="size-3" aria-hidden />
-        </a>
+        </DocsLink>
       </div>
     </li>
   );
@@ -120,7 +119,7 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
  * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one. With
  * `variables` it lists only those (the overlay's), without functions.
  */
-export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = false, label, className, linkStyle = false }: {
+export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = false, label, className, linkStyle = false, firstCreatePanelTarget, onOpenChange }: {
   contexts?: TemplateContext[];
   /** Only these variables, instead of what the contexts can use. */
   variables?: ReferenceEntry[];
@@ -132,6 +131,10 @@ export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = 
   className?: string;
   /** Show the dialog trigger as an inline documentation link. */
   linkStyle?: boolean;
+  /** Spotlight the whole panel in the first-create guide. */
+  firstCreatePanelTarget?: string;
+  /** Notify an enclosing guide when this panel opens or closes. */
+  onOpenChange?: (open: boolean) => void;
 }) => {
   const { t } = useTranslation();
   const language = useDocsLanguage();
@@ -153,7 +156,7 @@ export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = 
   }, [tab, contexts, variables, channelVariables, query, language]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); if (next) inserted.current = false; }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); onOpenChange?.(next); if (next) inserted.current = false; }}>
       <Dialog.Trigger asChild>
         {linkStyle ? (
           <button type="button" className={cn('inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline', className)}>
@@ -171,6 +174,7 @@ export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = 
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
         <Dialog.Content
           className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-surface shadow-pop outline-none"
+          data-first-create={firstCreatePanelTarget}
           onCloseAutoFocus={(event) => {
             if (!inserted.current || !target) return;
             event.preventDefault();

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../ui/cn';
 import type { DocsPageId, TemplateContext } from './model';
 import { TemplateHelp, type TemplateTarget } from './TemplateHelp';
+import { DocsLink } from './DocsLink';
 
 export type EditorGuideKind = 'command' | 'event' | 'timer' | 'expiration';
 
@@ -20,12 +21,12 @@ export const GuideLinks = ({ page, section }: { page: DocsPageId; section?: stri
   const { t } = useTranslation();
   return (
     <>
-      <a className={linkClass} href={`/docs/${page}${section ? `#${section}` : ''}`} target="_blank" rel="noreferrer">
+      <DocsLink className={linkClass} href={`/docs/${page}${section ? `#${section}` : ''}`}>
         <BookOpen className="size-3.5" aria-hidden />{t('editorGuide.guide')}<ExternalLink className="size-3" aria-hidden />
-      </a>
-      <a className={linkClass} href="/docs/recipes" target="_blank" rel="noreferrer">
+      </DocsLink>
+      <DocsLink className={linkClass} href="/docs/recipes">
         <ChefHat className="size-3.5" aria-hidden />{t('editorGuide.recipes')}<ExternalLink className="size-3" aria-hidden />
-      </a>
+      </DocsLink>
     </>
   );
 };

@@ -2,9 +2,9 @@ import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Post, Put, Req, UseGuards,
 } from '@nestjs/common';
 import {
-  overlayTriggerInputSchema, overlayTriggerKey, overlayTriggerRemovalSchema, overlaySettingsSchema,
+  overlayPreviewSchema, overlayTriggerInputSchema, overlayTriggerKey, overlayTriggerRemovalSchema, overlaySettingsSchema,
   type OverlayAsset as OverlayAssetAnswer, type OverlayCatalogItem, type OverlayElement as OverlayElementAnswer,
-  type OverlaySettings, type OverlayTrigger as OverlayTriggerAnswer, type OverlayTriggerRef,
+  type OverlayPreview, type OverlaySettings, type OverlayTrigger as OverlayTriggerAnswer, type OverlayTriggerRef,
 } from '@runge-bot/contracts/overlay';
 import { getBuiltinCommands } from '@runge-bot/core/configuration/builtinCommands';
 import { getChatCommandArgumentNames } from '@runge-bot/core/services/chatCommandExecutor';
@@ -84,6 +84,16 @@ export class OverlayPanelController {
     const saved = await runOverlayUseCase(() => this.services.overlay.saveSettings(channel.databaseId, body));
     this.overlays.sendOverlayConfigChanged(channel.databaseId);
     return saved;
+  }
+
+  /** A one-off editor preview; PanelGuard requires the panel session cookie and broadcaster access. */
+  @Post('preview')
+  @HttpCode(204)
+  async preview(
+    @CurrentChannel() channel: PanelChannel,
+    @Body(new ZodBody(overlayPreviewSchema)) body: OverlayPreview,
+  ): Promise<void> {
+    await this.overlays.sendPreview(channel.databaseId, body);
   }
 
   /** Every trigger the channel can use (its commands, the built-ins, Twitch events, and its rewards), with what is saved. */

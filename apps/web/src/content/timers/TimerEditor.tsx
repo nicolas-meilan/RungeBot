@@ -37,6 +37,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const save = useChannelWrite(channelId, 'timers', timerSchema);
   const isAdding = !timer;
   const firstCreate = useFirstCreateGuide(String(channelId), 'timers');
+  const [variablesOpen, setVariablesOpen] = useState(false);
   const [name, setName] = useState(timer?.name ?? '');
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
@@ -84,7 +85,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
 
   return (
     <div className="flex flex-col gap-5">
-      {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} onClose={firstCreate.dismiss} />}
+      {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
         {!isAdding && guide}
@@ -107,7 +108,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
               />
             </Field>
           </FormRow>
-          <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['timer']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
+          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'timers-variables' : undefined}><TemplateHelp contexts={['timer']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'timers-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
             <Textarea ref={attachAction} id={`${id}-action`} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>

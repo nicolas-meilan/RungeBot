@@ -308,16 +308,19 @@ export const en = {
     commands: { steps: {
       name: { title: 'Give it a name', text: 'This is what people type in chat. We filled in !hello; you can change it before saving.' },
       reply: { title: 'Choose what it says', text: 'The response greets whoever used the command. {USER.displayName} inserts their chat name.' },
+      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the “Variables and functions” button beside Response. Search the available options and insert one at the cursor.' },
       save: { title: 'Save and try it in chat', text: 'Review both fields and save. Then type !hello in your channel to see the bot answer.' },
     } },
     events: { steps: {
       name: { title: 'Choose an event', text: 'This event action runs when the selected Twitch event happens. The event name is shown in the page heading.' },
-      reply: { title: 'Write the chat response', text: 'We added a greeting with the event user’s name. Edit or delete it, and use the template helper to personalize the message.' },
+      reply: { title: 'Write the chat response', text: 'We added a greeting with the event user’s name. Edit or delete it.' },
+      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable, such as a viewer’s name, or a function, use the “Variables and functions” button beside Action. It shows what you can use for this event and inserts it at the cursor.' },
       save: { title: 'Save the event action', text: 'Save it, then try the event from the Events page when you are ready.' },
     } },
     timers: { steps: {
       name: { title: 'Name the timer', text: 'Choose a short name so you can find this timer later.' },
       reply: { title: 'Set the interval and message', text: 'We added a friendly greeting for chat. Edit or delete it, choose how often it runs, and remember timers only run while your stream is live.' },
+      variables: { title: 'Personalize with variables and functions', text: 'To insert a variable or function, use the “Variables and functions” button beside Action. It shows what is available in a timer and inserts it at the cursor.' },
       save: { title: 'Save the timer', text: 'Save it, then check it from the Timers page. It will run while your channel is live.' },
     } },
     lists: { steps: {
@@ -1003,6 +1006,7 @@ export const en = {
     index: 'Contents',
     onThisPage: 'On this page',
     openPanel: 'Open the panel',
+    backToPanel: 'Back to the panel',
     logIn: 'Log in',
     download: 'Download',
     siteHome: 'RungeBot home',

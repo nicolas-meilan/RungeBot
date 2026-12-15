@@ -18,19 +18,21 @@ export const firstCreateAction = (resource: 'events' | 'timers', language: Langu
 };
 
 const doneKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_created:${channelId}`;
+const dismissedKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide_dismissed:${channelId}`;
 const pendingKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide:${channelId}`;
 
 /** Imports do not count: only a successful manual creation writes this completion marker. */
 export const useFirstCreateGuide = (channelId: string, resource: GuidedResource) => {
   const done = doneKey(channelId, resource);
+  const dismissed = dismissedKey(channelId, resource);
   const pending = pendingKey(channelId, resource);
   const [active, setActive] = useState(() => {
-    try { return localStorage.getItem(done) !== '1' && sessionStorage.getItem(pending) === '1'; } catch { return false; }
+    try { return localStorage.getItem(done) !== '1' && localStorage.getItem(dismissed) !== '1' && sessionStorage.getItem(pending) === '1'; } catch { return false; }
   });
   return {
     active,
     begin: () => {
-      try { if (localStorage.getItem(done) === '1') return; sessionStorage.setItem(pending, '1'); } catch { /* The destination still works without storage. */ }
+      try { if (localStorage.getItem(done) === '1' || localStorage.getItem(dismissed) === '1') return; sessionStorage.setItem(pending, '1'); } catch { /* The destination still works without storage. */ }
       trackPanelEvent('first_manual_create_guide_opened', { resource });
       setActive(true);
     },
@@ -42,7 +44,7 @@ export const useFirstCreateGuide = (channelId: string, resource: GuidedResource)
       setActive(false);
     },
     dismiss: () => {
-      try { sessionStorage.removeItem(pending); } catch { /* The guide can still be dismissed for this page view. */ }
+      try { localStorage.setItem(dismissed, '1'); sessionStorage.removeItem(pending); } catch { /* The guide can still be dismissed for this page view. */ }
       trackPanelEvent('first_manual_create_guide_skipped', { resource });
       setActive(false);
     },
@@ -50,25 +52,28 @@ export const useFirstCreateGuide = (channelId: string, resource: GuidedResource)
 };
 
 const steps: Record<GuidedResource, readonly string[]> = {
-  commands: ['name', 'reply', 'save'],
-  events: ['name', 'reply', 'save'],
-  timers: ['name', 'reply', 'save'],
+  commands: ['name', 'reply', 'variables', 'save'],
+  events: ['name', 'reply', 'variables', 'save'],
+  timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
 };
 const guideCopy = {
   commands: [
     { title: 'firstCreateGuides.commands.steps.name.title', text: 'firstCreateGuides.commands.steps.name.text' },
     { title: 'firstCreateGuides.commands.steps.reply.title', text: 'firstCreateGuides.commands.steps.reply.text' },
+    { title: 'firstCreateGuides.commands.steps.variables.title', text: 'firstCreateGuides.commands.steps.variables.text' },
     { title: 'firstCreateGuides.commands.steps.save.title', text: 'firstCreateGuides.commands.steps.save.text' },
   ],
   events: [
     { title: 'firstCreateGuides.events.steps.name.title', text: 'firstCreateGuides.events.steps.name.text' },
     { title: 'firstCreateGuides.events.steps.reply.title', text: 'firstCreateGuides.events.steps.reply.text' },
+    { title: 'firstCreateGuides.events.steps.variables.title', text: 'firstCreateGuides.events.steps.variables.text' },
     { title: 'firstCreateGuides.events.steps.save.title', text: 'firstCreateGuides.events.steps.save.text' },
   ],
   timers: [
     { title: 'firstCreateGuides.timers.steps.name.title', text: 'firstCreateGuides.timers.steps.name.text' },
     { title: 'firstCreateGuides.timers.steps.reply.title', text: 'firstCreateGuides.timers.steps.reply.text' },
+    { title: 'firstCreateGuides.timers.steps.variables.title', text: 'firstCreateGuides.timers.steps.variables.text' },
     { title: 'firstCreateGuides.timers.steps.save.title', text: 'firstCreateGuides.timers.steps.save.text' },
   ],
   lists: [
@@ -78,8 +83,8 @@ const guideCopy = {
 } as const;
 
 /** Short spotlight guide shared by the first manual create flow for each section. */
-export const FirstCreateCoach = ({ resource, active, onClose }: {
-  resource: GuidedResource; active: boolean; onClose: () => void;
+export const FirstCreateCoach = ({ resource, active, onClose, showVariablesPanel = false }: {
+  resource: GuidedResource; active: boolean; onClose: () => void; showVariablesPanel?: boolean;
 }) => {
   const { t } = useTranslation();
   const maskId = `create-tour-${useId().replaceAll(':', '')}`;
@@ -89,19 +94,26 @@ export const FirstCreateCoach = ({ resource, active, onClose }: {
   useEffect(() => {
     if (!active) return;
     const update = () => {
-      const target = document.querySelector<HTMLElement>(`[data-first-create="${resource}-${resourceSteps[step]}"]`);
+      const stepName = resourceSteps[step];
+      const spotlightVariablesPanel = showVariablesPanel && stepName === 'variables';
+      const targetName = spotlightVariablesPanel ? 'variablesPanel' : stepName;
+      const target = document.querySelector<HTMLElement>(`[data-first-create="${resource}-${targetName}"]`);
       if (!target) return;
       const box = target.getBoundingClientRect();
       const width = 340;
-      const left = Math.max(12, Math.min(window.innerWidth - width - 12, box.left + box.width / 2 - width / 2));
-      const top = box.bottom + 210 < window.innerHeight ? box.bottom + 14 : Math.max(12, box.top - 200);
+      const left = spotlightVariablesPanel
+        ? Math.max(12, Math.min(window.innerWidth - width - 12, box.left - width - 14))
+        : Math.max(12, Math.min(window.innerWidth - width - 12, box.left + box.width / 2 - width / 2));
+      const top = spotlightVariablesPanel
+        ? Math.max(12, Math.min(window.innerHeight - 180, box.top + 160))
+        : box.bottom + 210 < window.innerHeight ? box.bottom + 14 : Math.max(12, box.top - 200);
       setRect({ x: box.left - 8, y: box.top - 8, width: box.width + 16, height: box.height + 16, left, top });
     };
     const frame = requestAnimationFrame(update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
-  }, [active, resource, resourceSteps, step]);
+  }, [active, resource, resourceSteps, showVariablesPanel, step]);
   if (!active || typeof document === 'undefined') return null;
   const close = () => { setStep(0); onClose(); };
   const next = () => step === resourceSteps.length - 1 ? close() : setStep((value) => value + 1);

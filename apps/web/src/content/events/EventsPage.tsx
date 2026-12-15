@@ -48,7 +48,7 @@ const EventActions = ({ channelId, canExport, sourceType, eventKey, event, onFir
           className={event ? buttonVariants({ variant: 'secondary', size: 'iconSm' }) : buttonVariants({ variant: 'secondary', size: 'sm' })}
           to="/channels/$channelId/events/$sourceType/$eventKey"
           params={{ channelId: String(channelId), sourceType, eventKey }}
-          onClick={onFirstSetup}
+          onClick={() => { if (!event) onFirstSetup(); }}
           aria-label={event ? t('events.editLabel', { event: label }) : t('events.setUpLabel', { event: label })}
           title={event ? t('common.edit') : undefined}
         >

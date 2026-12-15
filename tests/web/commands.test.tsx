@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
+import { DESKTOP_BRIDGE_KEY } from '@runge-bot/contracts/desktop';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 const HOLA: Command = {
@@ -62,6 +63,11 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((row) => (row as HTMLTableRowElement).cells[0].textContent);
 
 afterEach(() => vi.restoreAllMocks());
+
+afterEach(() => {
+  delete (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY];
+  sessionStorage.clear();
+});
 
 describe('commands', () => {
   it('downloads one command export archive, the file the import reads', async () => {
@@ -192,6 +198,55 @@ describe('commands', () => {
     expect(await screen.findByText(/No commands yet/)).toBeTruthy();
   });
 
+  it('spotlights the open variables and functions panel without adding a guide step', async () => {
+    mockSession();
+    mockPanelEvents();
+    mockCommands([]);
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/lists', () => HttpResponse.json([])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText(/3 OF 4/)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: 'Variables and functions' }));
+
+    const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
+    expect(panel.getAttribute('data-first-create')).toBe('commands-variablesPanel');
+    expect(screen.getByText(/3 OF 4/)).toBeTruthy();
+    expect(screen.queryByText(/4 OF 5/)).toBeNull();
+  });
+
+  it('does not show the first-create guide again after skipping it', async () => {
+    mockSession();
+    mockCommands([]);
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    expect(await screen.findByText(/FIRST TIME/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip guide' }));
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+
+    await act(async () => { await history.back(); });
+    await userEvent.click((await screen.findAllByRole('link', { name: 'New command' })).at(-1)!);
+    await screen.findByLabelText('Response');
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+  });
+
+  it('does not show the first-create guide again after finishing it', async () => {
+    mockSession();
+    mockCommands([]);
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    for (let step = 0; step < 3; step++) await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish guide' }));
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+
+    await act(async () => { await history.back(); });
+    await userEvent.click((await screen.findAllByRole('link', { name: 'New command' })).at(-1)!);
+    await screen.findByLabelText('Response');
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+  });
+
   it('creates a command with a request, filters the list, and opens its detail from the toast', async () => {
     mockSession();
     const api = mockCommands();
@@ -204,18 +259,26 @@ describe('commands', () => {
     await userEvent.clear(screen.getByLabelText('Response'));
     await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
     const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
-    expect((roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement).disabled).toBe(true);
-    expect((roles.getByRole('checkbox', { name: 'Moderators' }) as HTMLInputElement).disabled).toBe(true);
+    const broadcaster = roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement;
+    const everyone = roles.getByRole('checkbox', { name: 'Everyone' }) as HTMLInputElement;
+    expect([broadcaster.checked, broadcaster.disabled, everyone.checked]).toEqual([false, false, true]);
     expect(screen.getByText('Anyone in the chat.')).toBeTruthy();
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    await userEvent.click(broadcaster);
     expect(screen.getByText('Only the broadcaster.')).toBeTruthy();
-    expect(roles.getAllByRole('checkbox').map((box) => box.parentElement?.textContent))
-      .toEqual(['Everyone', 'VIPs', 'Subscribers', 'Moderators', 'The bot', 'Broadcaster']);
+    expect([broadcaster.checked, everyone.checked]).toEqual([true, false]);
     await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
-    const vips = roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement;
-    expect([vips.checked, vips.disabled]).toEqual([false, true]);
-    await userEvent.click(roles.getByRole('checkbox', { name: 'Everyone' }));
+    expect([broadcaster.checked, (roles.getByRole('checkbox', { name: 'VIPs' }) as HTMLInputElement).checked, everyone.checked])
+      .toEqual([true, true, false]);
+    await userEvent.click(everyone);
+    expect([broadcaster.checked, everyone.checked]).toEqual([false, true]);
+    expect(['VIPs', 'Subscribers', 'Moderators', 'The bot'].map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked))
+      .toEqual([false, false, false, false]);
+    await userEvent.click(everyone);
+    for (const name of ['VIPs', 'Subscribers', 'Moderators', 'The bot']) await userEvent.click(roles.getByRole('checkbox', { name }));
+    expect([broadcaster.checked, everyone.checked]).toEqual([false, true]);
+    expect(['VIPs', 'Subscribers', 'Moderators', 'The bot'].map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked))
+      .toEqual([false, false, false, false]);
+    await userEvent.click(everyone);
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Moderators' }));
     await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');
@@ -316,6 +379,32 @@ describe('commands', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/nivel'));
     expect(api.received.at(-1)).toMatchObject({ method: 'PUT', path: '/commands/rango', body: { aliases: ['!nivel', '!rango'] } });
     expect(await screen.findByRole('heading', { level: 1, name: '!nivel, !rango' })).toBeTruthy();
+  });
+
+  it('restores an unsaved command draft after opening and returning from the docs on desktop', async () => {
+    mockSession();
+    mockCommands();
+    (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = {
+      onUpdate: () => () => undefined,
+      getUpdate: async () => ({ status: 'none' }),
+    };
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
+    const response = await screen.findByLabelText('Response') as HTMLTextAreaElement;
+    await userEvent.clear(response);
+    await userEvent.type(response, 'Respuesta todavía sin guardar');
+
+    await userEvent.click(screen.getByRole('link', { name: 'Guide' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
+    await act(async () => { await history.back(); });
+
+    expect(await screen.findByLabelText('Response')).toBeTruthy();
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
+
+    await userEvent.click(screen.getAllByRole('link', { name: 'Documentation' })[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
+    await act(async () => { await history.back(); });
+    expect(await screen.findByLabelText('Response')).toBeTruthy();
+    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Respuesta todavía sin guardar');
   });
 
   it('deletes every alias of a command after confirming', async () => {

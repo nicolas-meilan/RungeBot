@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RECIPES } from './recipes';
 import type { Recipe } from './model';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
+import { DocsLink } from './DocsLink';
 
 type RecipeGroup = Extract<Recipe['group'], 'basics' | 'events' | 'lists' | 'overlay'>;
 type RecipeTopic = 'commands' | 'events' | 'lists' | 'overlay' | 'timers';
@@ -24,7 +25,7 @@ export const RecipeSpotlight = ({ group, topic, compact = false }: { group: Reci
             <p className="m-0 text-xs text-fg-muted">{t('recipesSpotlight.description')}</p>
           </div>
         </div>
-        <a href={`/docs/recipes#${group}`} target="_blank" rel="noreferrer" onClick={() => trackPanelEvent('recipe_opened', { group, entry_point: topic })} className="text-xs font-medium text-accent no-underline hover:underline">{t('recipesSpotlight.all')}<ArrowUpRight className="ml-1 inline size-3" aria-hidden /></a>
+        <DocsLink href={`/docs/recipes#${group}`} onClick={() => trackPanelEvent('recipe_opened', { group, entry_point: topic })} className="text-xs font-medium text-accent no-underline hover:underline">{t('recipesSpotlight.all')}<ArrowUpRight className="ml-1 inline size-3" aria-hidden /></DocsLink>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {recipes.map((recipe) => {
@@ -40,8 +41,8 @@ export const RecipeSpotlight = ({ group, topic, compact = false }: { group: Reci
                 <p className="m-0 line-clamp-2 text-xs leading-relaxed text-fg-muted">{content.summary}</p>
               </div>
               <div className="mt-auto flex flex-wrap gap-2">
-                <a href={`/docs/recipes/${recipe.id}#recipe-chat`} target="_blank" rel="noreferrer" onClick={() => trackPanelEvent('recipe_opened', { recipe: recipe.id, entry_point: topic })} className="rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-fg no-underline hover:bg-active">{t('recipesSpotlight.preview')}</a>
-                <a href={`/docs/recipes/${recipe.id}#recipe-steps`} target="_blank" rel="noreferrer" onClick={() => trackPanelEvent('recipe_used', { recipe: recipe.id, entry_point: topic })} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent no-underline hover:bg-accent-strong">{t('recipesSpotlight.use')}</a>
+                <DocsLink href={`/docs/recipes/${recipe.id}#recipe-chat`} onClick={() => trackPanelEvent('recipe_opened', { recipe: recipe.id, entry_point: topic })} className="rounded-lg border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-fg no-underline hover:bg-active">{t('recipesSpotlight.preview')}</DocsLink>
+                <DocsLink href={`/docs/recipes/${recipe.id}#recipe-steps`} onClick={() => trackPanelEvent('recipe_used', { recipe: recipe.id, entry_point: topic })} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent no-underline hover:bg-accent-strong">{t('recipesSpotlight.use')}</DocsLink>
               </div>
             </article>
           );

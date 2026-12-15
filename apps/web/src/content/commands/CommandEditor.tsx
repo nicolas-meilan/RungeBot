@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { currentLanguage } from '../../i18n';
+import { getDesktopBridge } from '../../desktop/desktopBridge';
 import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -87,10 +88,11 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false }: {
+const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false, onVariablesOpenChange }: {
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
+  onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
   onSave: (body: CreateCommand) => void;
   onValidationError?: (message: string) => void;
@@ -100,7 +102,20 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 }) => {
   const { t } = useTranslation();
   const id = useId();
-  const [form, setForm] = useState(initial);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const draftKey = `command-draft:${pathname}`;
+  const [form, setForm] = useState<CommandForm>(() => {
+    if (!getDesktopBridge()) return initial;
+    try {
+      const draft = sessionStorage.getItem(draftKey);
+      return draft ? { ...initial, ...JSON.parse(draft) as Partial<CommandForm> } : initial;
+    } catch { return initial; }
+  });
+  useEffect(() => {
+    if (!getDesktopBridge()) return;
+    if (saved) sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, JSON.stringify(form));
+  }, [draftKey, form, saved]);
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
   const everyone = form.allowedRoles.includes('BASIC');
@@ -141,17 +156,29 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
           <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
           <div className="flex flex-wrap gap-x-5">
             {ROLE_DISPLAY_ORDER.map((role) => (role === 'BROADCASTER'
-              // The broadcaster always can.
-              ? <Checkbox key={role} checked disabled>{roleLabel(role)}</Checkbox>
+              // The broadcaster is implicit for role access; selecting it from Everyone means broadcaster only.
+              ? <Checkbox
+                  key={role}
+                  checked={!everyone}
+                  disabled={!everyone}
+                  onChange={() => set('allowedRoles', [])}
+                >{roleLabel(role)}</Checkbox>
               : (
                 <Checkbox
                   key={role}
                   checked={form.allowedRoles.includes(role)}
-                  disabled={role !== 'BASIC' && everyone}
-                  // Everyone leaves no other role checked.
-                  onChange={(event) => set('allowedRoles', event.target.checked
-                    ? (role === 'BASIC' ? ['BASIC'] : [...form.allowedRoles, role])
-                    : form.allowedRoles.filter((allowed) => allowed !== role))}
+                  // Everyone and individual roles are mutually exclusive.
+                  onChange={(event) => {
+                    if (role === 'BASIC') {
+                      set('allowedRoles', event.target.checked ? ['BASIC'] : []);
+                      return;
+                    }
+                    const nextRoles = event.target.checked
+                      ? [...form.allowedRoles.filter((allowed) => allowed !== 'BASIC'), role]
+                      : form.allowedRoles.filter((allowed) => allowed !== role);
+                    const everyRole = ROLE_DISPLAY_ORDER.filter((candidate) => candidate !== 'BASIC' && candidate !== 'BROADCASTER');
+                    set('allowedRoles', everyRole.every((candidate) => nextRoles.includes(candidate)) ? ['BASIC'] : nextRoles);
+                  }}
                 >
                   {roleLabel(role)}
                 </Checkbox>
@@ -163,7 +190,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         </fieldset>
         <Field
           label={t('commandEditor.response')}
-          labelAction={<TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} />}
+          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
           hint={t('commandEditor.responseHint')}
         >
@@ -258,6 +285,7 @@ export const NewCommandPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const tour = useFirstCreateGuide(String(channel.id), 'commands');
+  const [variablesOpen, setVariablesOpen] = useState(false);
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
@@ -268,10 +296,11 @@ export const NewCommandPage = () => {
   return (
     <>
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
-      <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} />
+      <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} showVariablesPanel={variablesOpen} />
       <CommandFormView
         initial={tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM}
         firstTime
+        onVariablesOpenChange={setVariablesOpen}
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         saveError={save.error}
@@ -279,6 +308,7 @@ export const NewCommandPage = () => {
         onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
+            sessionStorage.removeItem(`command-draft:${window.location.pathname}`);
             tour.complete();
             const alias = command.aliases[0];
             const displayName = aliasLabel(alias);
