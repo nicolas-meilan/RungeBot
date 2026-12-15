@@ -38,6 +38,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const { showToast } = useToast();
   const save = useChannelWrite(channelId, 'events', eventSchema);
   const firstCreate = useFirstCreateGuide(String(channelId), 'events');
+  const [variablesOpen, setVariablesOpen] = useState(false);
   const isAdding = !event;
   const [reward, setReward] = useState('');
   const [action, setAction] = useState(event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
@@ -50,7 +51,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
       { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description } },
       {
         onSuccess: (saved) => {
-          firstCreate.complete();
+          if (isAdding) firstCreate.complete();
           if (!isAdding) {
             void navigate({ to: '/channels/$channelId/events', params: { channelId: String(channelId) } });
             return;
@@ -86,8 +87,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
 
   return (
     <div className="flex flex-col gap-5">
-      <FirstCreateCoach resource="events" active={firstCreate.active} onClose={firstCreate.dismiss} />
-      {firstCreate.active && eventKey !== undefined && <p data-first-create="events-name" className="m-0 rounded-lg border border-accent/30 bg-accent-soft/10 px-3 py-2 text-sm text-fg-muted">{eventLabel(sourceType, eventKey)}</p>}
+      {isAdding && <FirstCreateCoach resource="events" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
+      {isAdding && firstCreate.active && eventKey !== undefined && <p data-first-create="events-name" className="m-0 rounded-lg border border-accent/30 bg-accent-soft/10 px-3 py-2 text-sm text-fg-muted">{eventLabel(sourceType, eventKey)}</p>}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
         {!isAdding && guide}
@@ -97,7 +98,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
               <Input id={`${id}-reward`} data-first-create={firstCreate.active && eventKey === undefined ? 'events-name' : undefined} value={reward} onChange={(change) => setReward(change.target.value)} required />
             </Field>
           )}
-          <Field label={t('common.action')} labelAction={<TemplateHelp contexts={['event']} target={actionTarget} />} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
             <Textarea ref={attachAction} id={`${id}-action`} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>

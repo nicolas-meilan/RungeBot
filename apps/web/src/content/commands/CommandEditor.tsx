@@ -88,10 +88,11 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false }: {
+const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false, onVariablesOpenChange }: {
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
+  onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
   onSave: (body: CreateCommand) => void;
   onValidationError?: (message: string) => void;
@@ -189,7 +190,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         </fieldset>
         <Field
           label={t('commandEditor.response')}
-          labelAction={<TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} />}
+          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
           hint={t('commandEditor.responseHint')}
         >
@@ -284,6 +285,7 @@ export const NewCommandPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const tour = useFirstCreateGuide(String(channel.id), 'commands');
+  const [variablesOpen, setVariablesOpen] = useState(false);
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
@@ -294,10 +296,11 @@ export const NewCommandPage = () => {
   return (
     <>
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
-      <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} />
+      <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} showVariablesPanel={variablesOpen} />
       <CommandFormView
         initial={tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM}
         firstTime
+        onVariablesOpenChange={setVariablesOpen}
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         saveError={save.error}

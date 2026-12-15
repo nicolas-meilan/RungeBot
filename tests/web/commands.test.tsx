@@ -198,6 +198,55 @@ describe('commands', () => {
     expect(await screen.findByText(/No commands yet/)).toBeTruthy();
   });
 
+  it('spotlights the open variables and functions panel without adding a guide step', async () => {
+    mockSession();
+    mockPanelEvents();
+    mockCommands([]);
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/lists', () => HttpResponse.json([])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText(/3 OF 4/)).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: 'Variables and functions' }));
+
+    const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
+    expect(panel.getAttribute('data-first-create')).toBe('commands-variablesPanel');
+    expect(screen.getByText(/3 OF 4/)).toBeTruthy();
+    expect(screen.queryByText(/4 OF 5/)).toBeNull();
+  });
+
+  it('does not show the first-create guide again after skipping it', async () => {
+    mockSession();
+    mockCommands([]);
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    expect(await screen.findByText(/FIRST TIME/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip guide' }));
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+
+    await act(async () => { await history.back(); });
+    await userEvent.click((await screen.findAllByRole('link', { name: 'New command' })).at(-1)!);
+    await screen.findByLabelText('Response');
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+  });
+
+  it('does not show the first-create guide again after finishing it', async () => {
+    mockSession();
+    mockCommands([]);
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    for (let step = 0; step < 3; step++) await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish guide' }));
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+
+    await act(async () => { await history.back(); });
+    await userEvent.click((await screen.findAllByRole('link', { name: 'New command' })).at(-1)!);
+    await screen.findByLabelText('Response');
+    expect(screen.queryByText(/FIRST TIME/)).toBeNull();
+  });
+
   it('creates a command with a request, filters the list, and opens its detail from the toast', async () => {
     mockSession();
     const api = mockCommands();

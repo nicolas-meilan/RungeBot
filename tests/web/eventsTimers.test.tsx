@@ -37,6 +37,16 @@ const rowOf = (region: string, name: string) => within(screen.getByRole('region'
   .getByRole('cell', { name }).closest('tr')!;
 
 describe('events', () => {
+  it('keeps the events guide available when the commands guide was dismissed', async () => {
+    localStorage.setItem('runge_bot_manual_commands_guide_dismissed:00000000-0000-4000-8000-000000000001', '1');
+    mockSession();
+    mockEvents([]);
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events');
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Set up Follow' }));
+    expect(await screen.findByText(/FIRST TIME · 1 OF 4/)).toBeTruthy();
+  });
+
   it('shows every Twitch event with its action and the rewards with their own', async () => {
     mockSession();
     mockEvents([FOLLOW, HYDRATE]);
