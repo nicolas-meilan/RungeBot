@@ -12,10 +12,12 @@ import { ErrorMessage, Success } from '../ui/messages';
 import { FormSkeleton } from '../ui/Skeleton';
 import { Switch } from '../ui/Switch';
 import { GuideLink } from '../docs/GuideLink';
+import { RecipeLink } from '../docs/GuideLink';
 import { DesktopSettings } from '../desktop/DesktopSettings';
 import { PrivacySettings } from '../telemetry/StatsSettings';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { currentLanguage, type Language } from '../i18n';
+import { useLocation } from '@tanstack/react-router';
 
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
@@ -195,17 +197,19 @@ const AiChatLanguageSetting = ({ settings }: { settings: Settings }) => {
 /** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
   const { t } = useTranslation();
+  const isAiPage = useLocation({ select: (location) => location.pathname.endsWith('/ai') });
   const channel = useCurrentChannel();
   const settings = useChannelQuery(channel.id, 'settings', channelPath(channel.id, 'settings'), settingsSchema);
   const data = settings.data;
   return (
     <>
-      <PageHeader title={t('settings.title')} description={t('settings.description')} actions={<GuideLink page="channel" section="settings" />} />
+      <PageHeader title={isAiPage ? t('settings.aiTitle') : t('settings.title')} description={isAiPage ? t('settings.aiDescription') : t('settings.description')} actions={isAiPage ? <><GuideLink page="ai" /><RecipeLink group="basics" recipeId="groq-chat-ai" label={t('settings.aiRecipeLink')} /></> : <GuideLink page="channel" section="settings" />} />
       {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (
         <div className="grid items-stretch gap-5 xl:grid-cols-2">
-          <DesktopSettings />
+          {!isAiPage && <DesktopSettings />}
+          {!isAiPage && <>
           <Card aria-labelledby="commands-title">
             <CardHeader id="commands-title" title={t('settings.commandsTitle')} icon={<SquareTerminal aria-hidden />} />
             <ValueSettingForm
@@ -225,7 +229,8 @@ export const SettingsPage = () => {
               settings={data}
             />
           </Card>
-          <Card aria-labelledby="ai-title" className="xl:col-span-2">
+          </>}
+          {isAiPage && <Card aria-labelledby="ai-title" className="xl:col-span-2">
             <CardHeader
               id="ai-title"
               title={t('settings.aiTitle')}
@@ -258,10 +263,13 @@ export const SettingsPage = () => {
                 settings={data}
               />
             </div>
-          </Card>
-          <PrivacySettings />
+          </Card>}
+          {!isAiPage && <PrivacySettings />}
         </div>
       )}
     </>
   );
 };
+
+/** The AI controls have their own top-level channel menu page. */
+export const AiSettingsPage = () => <SettingsPage />;

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import {
-  Bot, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
+  Bot, Brain, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -11,9 +11,10 @@ import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type Overlay
 import { RECIPES } from './recipes';
 import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
 import { CodeValue, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
+import { useDocsSite } from './site/site';
 
 const STEP_ICONS: Record<SetupStep['kind'], LucideIcon> = {
-  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal, overlay: MonitorPlay,
+  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal, overlay: MonitorPlay, ai: Brain,
 };
 
 /** One field of a step: its label and what goes in it. */
@@ -166,6 +167,19 @@ const StepCard = ({ step }: { step: SetupStep }) => {
           <StepField label={f('field')}><CodeValue code={step.field} what={f('field')} /></StepField>
           <StepField label={f('key')}><CodeValue code={step.key} what={f('key')} /></StepField>
           <StepField label={f('values')}><CodeValue code={JSON.stringify(step.values)} what={f('values')} /></StepField>
+        </>
+    );
+    break;
+  case 'ai':
+    title = t('docs.steps.ai', { provider: step.provider });
+    where = t('docs.steps.aiWhere');
+    fields = (
+        <>
+          <StepField label={t('docs.steps.fields.url')}><CodeValue code={step.url} what={t('docs.steps.fields.url')} /></StepField>
+          <StepField label={t('docs.steps.fields.model')}><CodeValue code={step.model} what={t('docs.steps.fields.model')} /></StepField>
+          <StepField label={t('docs.steps.fields.trigger')}><CodeValue code={step.trigger} what={t('docs.steps.fields.trigger')} /></StepField>
+          <StepField label={t('docs.steps.fields.language')}><Plain>{t(step.language === 'es' ? 'docs.steps.fields.spanish' : 'docs.steps.fields.english')}</Plain></StepField>
+          <StepField label={t('docs.steps.fields.apiKey')}><Plain>{t('docs.steps.fields.provideOwnKey')}</Plain></StepField>
         </>
     );
     break;
@@ -459,9 +473,11 @@ const SectionHeading = ({ id, text, level = 2 }: { id: string; text: string; lev
 };
 
 export const BlockView = ({ block, page }: { block: Block; page: DocsPageId }) => {
+  const site = useDocsSite();
   switch (block.type) {
   case 'heading': return <SectionHeading id={block.id} text={block.text} level={block.level} />;
   case 'paragraph': return <p className="m-0 text-[15px] leading-relaxed text-fg-soft"><InlineText text={block.text} /></p>;
+  case 'image': return <figure className="m-0 flex flex-col gap-2"><img src={site ? `${site.basepaths.en === '/' ? '' : site.basepaths.en.replace(/\/+$/, '')}/docs/${block.src.replace(/^\/+/, '')}` : `/docs/${block.src.replace(/^\/+/, '')}`} alt={block.alt} className="w-full rounded-xl border border-line" /><figcaption className="text-xs text-fg-muted">{block.caption}</figcaption></figure>;
   case 'list': {
     const ListTag = block.ordered ? 'ol' : 'ul';
     return (

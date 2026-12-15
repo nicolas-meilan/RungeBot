@@ -30,7 +30,7 @@ describe('channel layout', () => {
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
       'Home', 'Commands', 'Events', 'Timers', 'Lists',
-      'Overlay', 'Bot', 'Variables', 'Settings', 'Export & import',
+      'Overlay', 'Artificial Intelligence', 'Bot', 'Variables', 'Settings', 'Export & import',
     ]);
 
     await chooseOption('Channel', 'friend (moderator)');

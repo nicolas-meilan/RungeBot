@@ -226,7 +226,7 @@ describe('settings', () => {
   it('pauses and resumes AI replies in chat', async () => {
     mockSession();
     const { received } = mockSettings();
-    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
     const toggle = await screen.findByRole('switch', { name: 'Reply in chat' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(toggle);
@@ -237,17 +237,17 @@ describe('settings', () => {
   it('changes the AI language without changing the panel language', async () => {
     mockSession();
     const { received } = mockSettings();
-    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
     await screen.findByRole('combobox', { name: 'AI chat language' });
     await chooseOption('AI chat language', /Esp/);
     await waitFor(() => expect(received).toContainEqual({ method: 'PUT', path: '/settings/aiChatLanguage', body: { value: 'es' } }));
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'AI' })).toBeTruthy();
   });
 
   it('saves a value, shows the server\'s error, and resets it to its default', async () => {
     mockSession();
     const { received } = mockSettings({ aiUrl: 'http://localhost:1234' });
-    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
     const url = await screen.findByLabelText('Server URL');
     expect((url as HTMLInputElement).value).toBe('http://localhost:1234');
     expect(screen.getByLabelText('Trigger').getAttribute('placeholder')).toBe('@botty');
@@ -281,7 +281,7 @@ describe('settings', () => {
   it('saves the AI API key without showing it, and removes it', async () => {
     mockSession();
     const { received } = mockSettings();
-    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
     const form = within(await screen.findByRole('form', { name: 'API key setting' }));
     const input = form.getByLabelText('API key') as HTMLInputElement;
     expect(input.type).toBe('password');
@@ -321,7 +321,7 @@ describe('settings', () => {
     mockSession();
     const settings = mockSettings();
     const events = mockPanelEvents();
-    renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
     const model = await screen.findByLabelText('Model');
     await waitFor(() => expect(events.clients).toHaveLength(1));
 

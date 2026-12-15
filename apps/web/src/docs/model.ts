@@ -129,7 +129,17 @@ export interface OverlayStep {
   elements: OverlayElementStep[];
 }
 
-export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep | OverlayStep;
+/** A provider setup for the channel's chat AI. The API key itself is never part of a recipe. */
+export interface AiStep {
+  kind: 'ai';
+  provider: string;
+  url: string;
+  model: string;
+  trigger: string;
+  language: 'en' | 'es';
+}
+
+export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep | OverlayStep | AiStep;
 
 /** An answer of the bot. `pattern` (a regular expression) checks answers that change, such as random ones. */
 export type Reply = string | { shown: string; pattern: string };
@@ -167,6 +177,8 @@ export interface RecipeContent {
   conversation: Turn[];
   /** Short explanations of how it works. */
   notes: string[];
+  /** Mock provider responses for this language of the recipe. */
+  api?: ApiAnswer[];
 }
 
 /** The groups of the recipes page, in order. */
@@ -204,6 +216,7 @@ export interface ExampleBlock {
 export type Block =
   | { type: 'heading'; id: string; text: string; level?: 2 | 3 }
   | { type: 'paragraph'; text: string }
+  | { type: 'image'; src: string; alt: string; caption: string }
   | { type: 'list'; items: string[]; ordered?: boolean }
   | { type: 'code'; code: string; caption?: string }
   | { type: 'table'; head: string[]; rows: string[][] }
@@ -217,7 +230,7 @@ export type Block =
   | { type: 'recipes'; group?: RecipeGroup };
 
 export const DOCS_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'builtins', 'recipes', 'help',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'ai', 'builtins', 'recipes', 'help',
 ] as const;
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];

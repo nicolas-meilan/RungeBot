@@ -99,6 +99,13 @@ export const applySteps = async (steps: SetupStep[]) => {
     case 'overlay':
       await applyOverlayStep(step);
       break;
+    case 'ai':
+      await services.channelSettings.setSetting(OWNER_USER_ID, 'aiUrl', step.url);
+      await services.channelSettings.setSetting(OWNER_USER_ID, 'aiModel', step.model);
+      await services.channelSettings.setSetting(OWNER_USER_ID, 'aiTrigger', step.trigger);
+      await services.channelSettings.setSetting(OWNER_USER_ID, 'aiChatLanguage', step.language);
+      await getBootedRepos().userVariables.setUserVariable(OWNER_USER_ID, 'AI_API_KEY', 'test-only-key');
+      break;
     }
   }
 };
@@ -137,6 +144,9 @@ const expectOverlay = async (channel: ChannelContext, runs: CommandExecutedEvent
 /** Replays the turns of a conversation in the channel, checking the bot's answers (and the overlay) after each one. */
 export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat: FakeChat; channel: ChannelContext }) => {
   const dispatcher = await import('@runge-bot/core/commandDispatcher');
+  const usesAi = (await getBootedServices().channelSettings.getSettings(OWNER_USER_ID)).aiUrl !== '';
+  const aiService = usesAi ? await import('@runge-bot/core/services/aiService/aiService') : undefined;
+  const aiSession = aiService?.createAiSession({ timeoutMs: 1000, logTokenUsage: false });
   const { default: executeTwitchEvent } = await import('@runge-bot/core/actions/eventActions');
   const runs: CommandExecutedEvent[] = [];
   const channel: ChannelContext = {
@@ -150,6 +160,9 @@ export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat
     case 'chat': {
       const { command, value } = dispatcher.parseCommandMessage(turn.message);
       await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
+      if (aiService && aiSession && aiService.isAiMention(turn.message, channel)) {
+        await aiService.handleAiMention(aiSession, chat.client, channel, docChatUser(turn.user), turn.message);
+      }
       expectReplies(chat.messages(), turn.replies, `${turn.user}: ${turn.message}`);
       await expectOverlay(channel, runs, turn, `${turn.user}: ${turn.message}`);
       break;

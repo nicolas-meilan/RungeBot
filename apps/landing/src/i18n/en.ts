@@ -103,8 +103,8 @@ export const en: Messages = {
       },
       ai: {
         title: 'Bring your own AI to the chat',
-        text: 'Plug in any AI that speaks the OpenAI API, like LM Studio, Ollama, or vLLM running on your own PC. Mention the bot and it answers in chat, or runs the right command for you.',
-        ticks: ['Your model: pick it and how many messages it remembers', 'Runs locally: free, private, and without usage limits', 'Choose what wakes it up: a mention or your own trigger'],
+        text: 'Connect services such as Groq, the OpenAI API for ChatGPT models, Together AI, or Cerebras; you can also run local models with LM Studio, Ollama, or vLLM. Mention the bot and it answers in chat, or runs the right command for you.',
+        ticks: ['Choose the provider, model, and how many messages it remembers', 'Use a hosted service or connect a model running on your computer', 'Choose what wakes it up: a bot mention or your own trigger'],
         connected: 'Connected',
         url: 'Server URL',
         model: 'Model',
@@ -190,7 +190,7 @@ export const en: Messages = {
         { question: 'Does the bot have to be called RungeBot?', answer: 'No. The bot is the Twitch account you link: a new account with any name you want, or your own. RungeBot is the app that runs it; your chat sees your name, at no cost.' },
         { question: 'Can I use it alongside another bot?', answer: 'Yes. RungeBot is just another account in your chat, so it can run next to the bot you already use while you move your commands over.' },
         { question: 'Does my PC need to stay on?', answer: 'With the desktop app, the bot runs while RungeBot is open; closing the window keeps it in the tray, unless you turn off "Keep running when closed" in Settings. The web panel will run it in the cloud, so you won\'t need to.' },
-        { question: 'Does the AI cost money?', answer: 'Not if you run it yourself: LM Studio and Ollama are free and run on your PC. RungeBot works with any server that speaks the OpenAI API.' },
+        { question: 'Does the AI cost money?', answer: 'It depends on the provider. Groq and others offer access subject to quotas and terms; local models have no per-call fee, but use your computer’s resources. The OpenAI API is billed separately from a ChatGPT subscription. Check each provider’s current pricing and limits.' },
       ],
     },
     cta: {

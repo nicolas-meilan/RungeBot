@@ -18,12 +18,16 @@ export const GuideLink = ({ page, section }: { page: DocsPageId; section?: strin
 };
 
 /** Opens recipes at the group most relevant to the current section. */
-export const RecipeLink = ({ group }: { group: 'basics' | 'events' | 'lists' | 'overlay' }) => {
+export const RecipeLink = ({ group, recipeId, label }: {
+  group: 'basics' | 'events' | 'lists' | 'overlay';
+  recipeId?: string;
+  label?: string;
+}) => {
   const { t } = useTranslation();
   return (
     <Button asChild variant="secondary">
-      <DocsLink href={`/docs/recipes#${group}`} onClick={() => trackPanelEvent('recipe_opened', { group, entry_point: 'context_link' })}>
-        <ChefHat aria-hidden />{t('editorGuide.recipes')}<ExternalLink className="size-3!" aria-hidden />
+      <DocsLink href={recipeId ? `/docs/recipes/${recipeId}` : `/docs/recipes#${group}`} onClick={() => trackPanelEvent('recipe_opened', { ...(recipeId ? { recipe: recipeId } : { group }), entry_point: 'context_link' })}>
+        <ChefHat aria-hidden />{label ?? t('editorGuide.recipes')}<ExternalLink className="size-3!" aria-hidden />
       </DocsLink>
     </Button>
   );

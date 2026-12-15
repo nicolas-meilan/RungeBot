@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '/lists': ListChecks,
   '/variables': KeyRound,
   '/settings': Settings,
+  '/ai': Brain,
   '/overlay': MonitorPlay,
   '/data': ArrowDownUp,
 };
@@ -46,8 +47,8 @@ const navItemClass = cn(
 );
 const activeNavItemClass = cn(
   navItemClass,
-  'bg-active text-fg hover:bg-active',
-  "before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-accent before:content-['']",
+  'bg-accent-soft text-accent shadow-sm hover:bg-accent-soft',
+  "before:absolute before:inset-y-1.5 before:-left-3 before:w-1 before:rounded-r-full before:bg-accent before:content-['']",
 );
 
 /** Where this browser keeps whether the menu is collapsed (wide windows only). */

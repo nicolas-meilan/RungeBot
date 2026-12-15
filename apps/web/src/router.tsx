@@ -39,6 +39,7 @@ const ListsPage = lazyRouteComponent(() => import('./content/lists/ListsPage'), 
 const ListPage = lazyRouteComponent(() => import('./content/lists/ListPage'), 'ListPage');
 const VariablesPage = lazyRouteComponent(() => import('./content/variables/VariablesPage'), 'VariablesPage');
 const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
+const AiSettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'AiSettingsPage');
 const OverlayPage = lazyRouteComponent(() => import('./content/overlay/OverlayPage'), 'OverlayPage');
 const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
 const BotPage = lazyRouteComponent(() => import('./channel/BotPage'), 'BotPage');
@@ -146,6 +147,7 @@ const BroadcasterOnly = ({ children }: { children: ReactNode }) => {
 
 const Variables = () => <BroadcasterOnly><VariablesPage /></BroadcasterOnly>;
 const Settings = () => <BroadcasterOnly><SettingsPage /></BroadcasterOnly>;
+const AiSettings = () => <BroadcasterOnly><AiSettingsPage /></BroadcasterOnly>;
 const Overlay = () => <BroadcasterOnly><OverlayPage /></BroadcasterOnly>;
 const ExportImport = () => <BroadcasterOnly><ExportImportPage /></BroadcasterOnly>;
 const BotSection = () => <BroadcasterOnly><BotPage /></BroadcasterOnly>;
@@ -184,6 +186,7 @@ const listsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lis
 const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/lists/$name', component: ListPage });
 const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
+const aiSettingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/ai', component: AiSettings });
 const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', component: Overlay });
 const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
 const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot', component: BotSection });
@@ -204,7 +207,7 @@ const routeTree = rootRoute.addChildren([
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,
-    botRoute, settingsRoute, overlayRoute, exportImportRoute,
+    botRoute, settingsRoute, aiSettingsRoute, overlayRoute, exportImportRoute,
   ]),
 ]);
 

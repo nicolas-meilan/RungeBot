@@ -103,8 +103,8 @@ export const es: Messages = {
       },
       ai: {
         title: 'Tu propia IA en el chat',
-        text: 'Conecta cualquier IA que hable la API de OpenAI, como LM Studio, Ollama o vLLM corriendo en tu computadora. Menciona al bot y te responde en el chat, o ejecuta el comando por ti.',
-        ticks: ['Tu modelo: elígelo y cuántos mensajes recuerda', 'Corre en local: gratis, privado y sin límites de uso', 'Elige qué la despierta: una mención o tu propio disparador'],
+        text: 'Conecta servicios como Groq, la API de OpenAI para modelos de ChatGPT, Together AI o Cerebras; también puedes usar modelos locales con LM Studio, Ollama o vLLM. Menciona al bot y responde en el chat, o ejecuta el comando adecuado por ti.',
+        ticks: ['Elige el proveedor, el modelo y cuántos mensajes recuerda', 'Usa servicios en la nube o conecta un modelo que corre en tu computadora', 'Elige qué la activa: una mención al bot o tu propio disparador'],
         connected: 'Conectada',
         url: 'URL del servidor',
         model: 'Modelo',
@@ -190,7 +190,7 @@ export const es: Messages = {
         { question: '¿El bot tiene que llamarse RungeBot?', answer: 'No. El bot es la cuenta de Twitch que vinculas: una cuenta nueva con el nombre que quieras, o tu propia cuenta. RungeBot es la app que la maneja; en tu chat se ve tu nombre, sin pagar nada.' },
         { question: '¿Puedo usarlo junto con otro bot?', answer: 'Sí. RungeBot es una cuenta más en tu chat, así que puede convivir con el bot que ya usas mientras pasas tus comandos.' },
         { question: '¿Tengo que dejar la computadora encendida?', answer: 'Con la app de escritorio, el bot corre mientras RungeBot está abierto; si cierras la ventana sigue en la bandeja, salvo que apagues "Seguir en segundo plano al cerrar" en Configuración. El panel web lo va a correr en la nube, así que no va a hacer falta.' },
-        { question: '¿La IA cuesta dinero?', answer: 'No si la ejecutas tú: LM Studio y Ollama son gratis y corren en tu computadora. RungeBot funciona con cualquier servidor que hable la API de OpenAI.' },
+        { question: '¿La IA cuesta dinero?', answer: 'Depende del proveedor. Groq y otros ofrecen acceso sujeto a cuotas y condiciones; los modelos locales no cobran por llamada, aunque usan los recursos de tu computadora. La API de OpenAI se paga por separado de la suscripción de ChatGPT. Revisa los precios y límites vigentes de cada proveedor.' },
       ],
     },
     cta: {

@@ -25,7 +25,7 @@ describe.each(RECIPES.flatMap((recipe) => LANGUAGES.map((language) => ({ recipe,
   ({ recipe, language }) => {
     it('works as the documentation shows', async () => {
       const content = recipe.content[language];
-      const apis = mockApis(network, recipe.api);
+      const apis = mockApis(network, content.api ?? recipe.api);
       if (content.conversation.some((turn) => turn.kind === 'wait')) vi.useFakeTimers({ toFake: ['setTimeout'] });
       const chat = createFakeChat();
       const channel = createTestChannel({ stream: { isOnline: recipe.online ?? false } });
