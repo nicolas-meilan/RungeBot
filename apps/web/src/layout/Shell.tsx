@@ -223,8 +223,14 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                         title={collapsed ? t(section.labelKey) : undefined}
                         onClick={closeMenu}
                       >
-                        <Icon aria-hidden />
-                        <span className={cn(whenCollapsed('lg:sr-only'))}>{t(section.labelKey)}</span>
+                        <Icon
+                          aria-hidden
+                          className={cn(section.path === '/ai' && 'text-[#d79bff]')}
+                        />
+                        <span className={cn(
+                          whenCollapsed('lg:sr-only'),
+                          section.path === '/ai' && 'bg-gradient-to-r from-[#c6a0ff] to-[#f08adb] bg-clip-text font-semibold text-transparent',
+                        )}>{t(section.labelKey)}</span>
                       </Link>
                     </li>
                   );

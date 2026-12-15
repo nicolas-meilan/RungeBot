@@ -20,7 +20,12 @@ describe('channel layout', () => {
     expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001');
     expect(await screen.findByText('Bot running')).toBeTruthy();
     expect(screen.getByText('Stream offline')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+    const home = screen.getByRole('link', { name: 'Home' });
+    expect(home.getAttribute('aria-current')).toBe('page');
+    expect(home.className).toContain('bg-accent-soft');
+    expect(home.className).toContain('text-accent');
+    const ai = screen.getByRole('link', { name: 'Artificial Intelligence' });
+    expect(within(ai).getByText('Artificial Intelligence').className).toContain('bg-gradient-to-r');
   });
 
   it('shows the broadcaster every section and hides the broadcaster-only ones from moderators', async () => {
