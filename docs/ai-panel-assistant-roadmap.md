@@ -1,6 +1,6 @@
 # AI guide and panel assistant
 
-Planning document: it and `docs/previews/ai-panel-*.png` are removed when the work is integrated.
+Planning document, removed when the work is integrated.
 
 Two separate pieces:
 
@@ -18,7 +18,7 @@ Today the guide is written by hand and sends the agent to the documentation page
 
 ## 2. Setting
 
-`aiPanelEnabled`, on by default, next to `aiChatEnabled` (migration adding `ai_panel_enabled`). The assistant is available when it is on **and** the channel has an `aiUrl`; turning the chat AI off does not affect it.
+`aiHelperEnabled`, on by default, above `aiChatEnabled` on the AI page (migration adding `ai_helper_enabled`). The assistant is available when it is on **and** the channel has an `aiUrl`; turning the chat AI off does not affect it.
 
 ## 3. Assistant in the server
 
@@ -27,6 +27,7 @@ Today the guide is written by hand and sends the agent to the documentation page
 - New items are saved directly. Deleting or replacing an existing one waits for the person's confirmation in the panel; the server runs it, not the model.
 - The links come from what the server saved, never from text written by the model.
 - Conversation in memory, per channel and account: last 20 messages, cleared after 2 hours without use, when the server starts, or with "New conversation".
+- It answers in the language the person writes in.
 - Broadcaster only. The model never gets tokens, API keys, or the values of variables. Content of the channel (such as list items) is data, not instructions.
 
 ## 4. Assistant in the panel
@@ -36,20 +37,16 @@ Today the guide is written by hand and sends the agent to the documentation page
 - Result cards linking to the command, event, timer, list, or overlay alert. Open pages refresh through `channel.changed`.
 - English and Spanish, keyboard and screen reader support.
 
-![Button](previews/ai-panel-button.png)
-![Chat](previews/ai-panel-chat.png)
-![States](previews/ai-panel-states.png)
-![Setting](previews/ai-panel-setting.png)
 
 ## Commits
 
 Each one with `yarn verify` passing:
 
 1. Generated public guide with the import format.
-2. `aiPanelEnabled` setting, migration, and switch.
+2. `aiHelperEnabled` setting, migration, and switch.
 3. Assistant in the server: prompt, tools, memory, API.
 4. Button and chat in the panel.
-5. User documentation, README, and CLAUDE.md; remove this plan and its previews.
+5. User documentation, README, and CLAUDE.md; remove this plan.
 
 ## Risks
 
