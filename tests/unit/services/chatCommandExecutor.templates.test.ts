@@ -111,6 +111,21 @@ describe('random', () => {
     expect(randomInt).toHaveBeenCalledWith(1, 4);
   });
 
+  it('picks one value of a list, however long, with the same chance', async () => {
+    const value = Array.from({ length: 2000 }, (_, index) => `viewer${index}`);
+    randomInt.mockReturnValue(1234);
+    await expect(render('{random=({LIST.raffle.value})}', { LIST: { raffle: { value } } })).resolves.toBe('viewer1234');
+    expect(randomInt).toHaveBeenCalledWith(0, 2000);
+  });
+
+  it('picks nothing from a list that is empty or does not exist', async () => {
+    const template = '{if=({LIST.raffle.value.0} == void / nobody / {random=({LIST.raffle.value})})}[{random=({LIST.raffle.value})}]';
+    await expect(render(template, { LIST: { raffle: { value: [] } } })).resolves.toBe('nobody[]');
+    await expect(render(template, { LIST: {} })).resolves.toBe('nobody[]');
+    expect(randomInt).not.toHaveBeenCalled();
+    await expect(render('{random=({VALUE})}', { VALUE: 'ana' })).rejects.toThrow('between two and twenty');
+  });
+
   it('rejects inverted, fractional, or too wide ranges', async () => {
     await expect(render('{random=(6,1)}', {})).rejects.toThrow(/random ranges/);
     await expect(render('{random=(1.5,3)}', {})).rejects.toThrow(/random ranges/);

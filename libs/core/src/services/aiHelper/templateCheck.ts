@@ -1,0 +1,190 @@
+import { isBuiltinCommand, isChannelSettingsCommand, isListCommand, ADMIN_COMMANDS } from '../../configuration/builtinCommands';
+import { BUILTIN_REQUEST_VARIABLES, isRuntimeVariable, isUserVariableName, RUNTIME_VARIABLES, type RuntimeVariable } from '../../configuration/chatCommandVariables';
+import type { Repositories } from '../../domain/ports';
+import {
+  getChatCommandArgumentNames, rehearseChatTemplate, REHEARSAL_SAMPLE, TEMPLATE_FUNCTION_NAMES,
+  type ChatCommandDefinition, type TemplateCommandResolver,
+} from '../chatCommandExecutor';
+
+/*
+ * Models make up syntax, and the engine writes in the chat what it does not know. So what the helper
+ * writes is rehearsed before it is saved: the engine runs the whole template, both sides of each if too,
+ * with sample values and without touching anything, and here every name it uses is checked.
+ */
+
+/** What is wrong with a template, for the model to fix. */
+export class TemplateCheckError extends Error {}
+
+export interface TemplateCheckTarget {
+  channelId: number;
+  repos: Repositories;
+}
+
+type Where = 'command' | 'subcommand' | 'event' | 'timer' | 'expiration';
+
+const EVERYWHERE: RuntimeVariable[] = ['BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'LIST'];
+const VARIABLES: Record<Where, RuntimeVariable[]> = {
+  command: [...EVERYWHERE, 'USER', 'VALUE', 'DATA'],
+  // It has those of whatever calls it.
+  subcommand: (Object.keys(RUNTIME_VARIABLES) as RuntimeVariable[]).filter((name) => !name.startsWith('ENDPOINT_')),
+  event: [...EVERYWHERE, 'USER', 'VALUE', 'DATA', 'MESSAGE', 'EVENT_NAME', 'EVENT_TYPE'],
+  timer: [...EVERYWHERE, 'USER', 'TIMER_NAME'],
+  expiration: [...EVERYWHERE, 'ITEM', 'LIST_NAME'],
+};
+
+const USER_SAMPLE: Record<string, unknown> = {
+  username: 'ana', displayName: 'Ana', id: REHEARSAL_SAMPLE, isMod: false, isVip: false, isSub: false, isBroadcaster: false,
+};
+
+/** What models take for the size of a list or a way to pick from it: the engine reads them as fields, always empty. */
+const NOT_LIST_FIELDS = new Set(['length', 'count', 'size', 'total', 'random', 'first', 'last', 'items']);
+
+const ARGUMENT_COUNTS: Record<string, [min: number, max: number]> = {
+  [ADMIN_COMMANDS.ADD_LIST]: [1, 4],
+  [ADMIN_COMMANDS.ADD_LIST_ITEM]: [2, 2],
+  [ADMIN_COMMANDS.UPDATE_LIST_ITEM]: [3, 3],
+  [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: [2, 2],
+};
+
+interface Scope {
+  where: Where;
+  /** Besides the runtime variables of where it runs. */
+  extra?: RuntimeVariable[];
+  /** The {lowercase} arguments of the command. */
+  argumentNames?: string[];
+  /** The command's own names: it cannot call itself. */
+  aliases?: string[];
+  /** A request's URL, headers, or body, which also have the tokens, IDs, and the streamer's variables. */
+  inRequest?: boolean;
+}
+
+const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope: Scope) => {
+  const lists = new Set((await repos.chatLists.getChatListDetails(channelId)).map(({ name }) => name));
+  const allowed = [...VARIABLES[scope.where], ...(scope.extra ?? [])];
+  const argumentNames = scope.argumentNames ?? [];
+
+  const requireList = (rawName: string): void => {
+    const name = rawName.trim().toLowerCase();
+    if (!lists.has(name)) throw new TemplateCheckError(`There is no list ${name}: create it first with save_list.`);
+  };
+
+  const listValue = ([name, field, index, ...rest]: string[]): unknown => {
+    if (!name || !field) throw new TemplateCheckError('Read a list as {LIST.name.value}, {LIST.name.value.0}, or {LIST.name.find(key).field}.');
+    requireList(name);
+    if (field === 'ison' && index === undefined) return true;
+    if (NOT_LIST_FIELDS.has(field.toLowerCase()) || rest.length || (index !== undefined && !/^\d+$/.test(index))) {
+      throw new TemplateCheckError(`{LIST.${[name, field, index, ...rest].filter(Boolean).join('.')}} does not exist. A list gives {LIST.${name}.value} (all), {LIST.${name}.value.0} (first), {LIST.${name}.ison}, and {random=({LIST.${name}.value})} picks one.`);
+    }
+    return index === undefined ? [REHEARSAL_SAMPLE, '2'] : REHEARSAL_SAMPLE;
+  };
+
+  const variable = (path: string): unknown => {
+    const [root, ...fields] = path.split('.');
+    // What a missing value is compared with.
+    if (path === 'void') return '';
+    if (!fields.length && argumentNames.includes(root)) return REHEARSAL_SAMPLE;
+    if (isRuntimeVariable(root)) {
+      if (!allowed.includes(root)) throw new TemplateCheckError(`{${root}} has no value here. Here there are: ${allowed.join(', ')}.`);
+      if (root === 'LIST') return listValue(fields);
+      if (root === 'USER') {
+        if (fields.length !== 1 || !(fields[0] in USER_SAMPLE)) throw new TemplateCheckError(`{${path}} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
+        return USER_SAMPLE[fields[0]];
+      }
+      if (root === 'STREAM_IS_ONLINE') return true;
+      return REHEARSAL_SAMPLE;
+    }
+    if (scope.inRequest && !fields.length && (isUserVariableName(root) || BUILTIN_REQUEST_VARIABLES.some(({ name }) => name === root))) return REHEARSAL_SAMPLE;
+    throw new TemplateCheckError(`${path} is not a variable. Variables here: ${allowed.join(', ')}. Quote it if it is a text: "${path}".`);
+  };
+
+  const unknown = (expression: string): never => {
+    const name = /^\s*([A-Za-z_][\w.-]*)\s*=/.exec(expression)?.[1];
+    if (name && TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) {
+      throw new TemplateCheckError(`{${expression}} is badly written: functions are {${name}=(...)}, with nothing after the parenthesis.`);
+    }
+    throw new TemplateCheckError(name
+      ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}.`
+      : `{${expression}} is not a variable or a function.`);
+  };
+
+  const resolver: TemplateCommandResolver = async (alias, rawArguments, renderValue, options) => {
+    const command = `!${alias.replace(/^!/, '').toLowerCase()}`;
+    if (options?.listArguments) {
+      const listArguments = options.listArguments.map((argument) => argument.trim());
+      const [min, max] = ARGUMENT_COUNTS[command] ?? [1, 1];
+      if (listArguments.length < min || listArguments.length > max || listArguments.some((argument) => !argument)) {
+        throw new TemplateCheckError(`${command.slice(1)} takes ${min === max ? min : `${min} to ${max}`} values separated by commas. Quote a value that has a comma.`);
+      }
+      if (command !== ADMIN_COMMANDS.ADD_LIST) requireList(listArguments[0]);
+      for (const argument of listArguments.slice(1)) {
+        if (!argument.startsWith('{') || !argument.endsWith('}')) continue;
+        try {
+          JSON.parse(argument);
+        } catch {
+          throw new TemplateCheckError(`${command.slice(1)}: ${argument} is not valid JSON.`);
+        }
+      }
+      return 'true';
+    }
+    if (rawArguments && rawArguments !== '{DATA}') await renderValue(rawArguments);
+    if (scope.aliases?.includes(command.slice(1))) throw new TemplateCheckError(`${command} cannot call itself.`);
+    const known = isBuiltinCommand(command) ? !isChannelSettingsCommand(command) : !!repos.chatCommands.getChatCommand(channelId, command);
+    if (!known) throw new TemplateCheckError(`There is no command ${command}: create it first with save_command.`);
+    // A list built-in called as a command separates with /, and its list is the first value.
+    if (isListCommand(command) && command !== ADMIN_COMMANDS.ADD_LIST) requireList(rawArguments.split('/')[0]);
+    return REHEARSAL_SAMPLE;
+  };
+
+  return async (template: string, what: string): Promise<void> => {
+    try {
+      await rehearseChatTemplate(template, { variable, unknown }, resolver);
+    } catch (error) {
+      throw new TemplateCheckError(`${what} would not work: ${error instanceof Error ? error.message : String(error)} Nothing was saved. Fix it and try again.`);
+    }
+  };
+};
+
+const textsOf = (value: unknown): string[] => {
+  if (typeof value === 'string') return [value];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : [];
+};
+
+/** Rejects with a TemplateCheckError when some template of the command would fail, or show in the chat as it is written. */
+export const checkCommandTemplates = async (
+  target: TemplateCheckTarget,
+  { aliases, definition, isSubcommand }: { aliases: string[]; definition: ChatCommandDefinition; isSubcommand: boolean },
+): Promise<void> => {
+  const base: Scope = { where: isSubcommand ? 'subcommand' : 'command', aliases, argumentNames: getChatCommandArgumentNames(definition) };
+  const { request } = definition;
+  const checkResponse = await createRehearsal(target, request ? { ...base, extra: ['ENDPOINT_RESPONSE', 'ENDPOINT_ARGUMENT'] } : base);
+  await checkResponse(definition.response, 'response');
+  if (!request) return;
+  const checkRequest = await createRehearsal(target, { ...base, inRequest: true });
+  for (const template of textsOf([request.url, request.headers, request.body])) await checkRequest(template, 'request');
+  const checkFailure = await createRehearsal(target, { ...base, extra: ['ENDPOINT_ERROR', 'ENDPOINT_ARGUMENT'] });
+  await checkFailure(request.error, 'request.error');
+};
+
+/** The same for the action of an event, a timer, or the expiration of a list. */
+export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'event' | 'timer' | 'expiration', action: string): Promise<void> => {
+  // Stored, it would send the request: only a command can, and the person accepts it.
+  if (/^\s*(?:url\s*=|\{\s*")/i.test(action)) {
+    throw new TemplateCheckError('An action cannot send a request: save a subcommand with it and call it with {command=(!alias)}.');
+  }
+  await (await createRehearsal(target, { where }))(action, 'The action');
+};
+
+const ALERT_VARIABLES = ['USER', 'EVENT', 'DATA', 'MESSAGE', 'VALUE', 'RESPONSE', 'SILENT_RESPONSE', 'ENDPOINT_RESPONSE', 'EVENT_NAME', 'EVENT_TYPE', 'OVERLAY_HOST'];
+
+/** The text of an alert: the overlay fills its variables and has no functions. */
+export const checkAlertText = (text: string): void => {
+  for (const [expression, inside] of text.matchAll(/\{([^{}]*)\}?/g)) {
+    const [root, field] = inside.split('.');
+    if (!expression.endsWith('}') || !/^[A-Z][A-Z_]*(?:\.[A-Za-z0-9_-]+)*$/.test(inside) || !ALERT_VARIABLES.includes(root)) {
+      throw new TemplateCheckError(`${expression} does not work in an alert: it has variables (${ALERT_VARIABLES.join(', ')}) and no functions. Put the function in the command and show {RESPONSE}. Nothing was saved.`);
+    }
+    if (root === 'USER' && field !== undefined && !(field in USER_SAMPLE)) {
+      throw new TemplateCheckError(`${expression} does not exist in an alert: use {USER.displayName} or {USER.username}. Nothing was saved.`);
+    }
+  }
+};

@@ -144,6 +144,20 @@ describe('AI helper', () => {
     ]);
   });
 
+  it('does not save what would not work, and says so when the model does not fix it', async () => {
+    const draw = (response: string): Step => [['save_command', { aliases: ['sortear'], response, allowedRoles: [] }]];
+    const invented = draw('{random.pick=(participantes)} ¡Felicidades {USER.displayName}! {list.clear=participantes}');
+    model([['save_list', { name: 'participantes' }]], invented, '¡Listo, creé !sortear!');
+    expect((await send('Armá un sorteo')).at(-1)).toMatchObject({ error: 'not-saved', results: [{ kind: 'list', name: 'participantes' }] });
+    expect(lastToolAnswer()).toMatch(/^ERROR: response would not work: There is no function random\.pick.*Nothing was saved/);
+    expect(getBootedRepos().chatCommands.getChatCommand(OWNER_USER_ID, 'sortear')).toBeUndefined();
+
+    model(invented, draw('Ganó {random=({LIST.participantes.value})}'), 'Listo.');
+    const answer = (await send('Probá de nuevo')).at(-1)!;
+    expect(answer).toMatchObject({ results: [{ kind: 'command', name: 'sortear', action: 'created' }] });
+    expect(answer.error).toBeUndefined();
+  });
+
   it('waits for the person to replace or remove something', async () => {
     const { commands } = getBootedServices();
     await commands.addCommand(OWNER_USER_ID, ['redes', 'social'], { response: 'viejo', cooldownSeconds: 9 }, 'mis redes');
@@ -261,6 +275,9 @@ describe('AI helper', () => {
     expect((await send('Hola')).at(-1)).toMatchObject({ text: '', error: 'rate-limit' });
     model(401);
     expect((await send('Hola')).at(-1)!.error).toBe('key');
+    // LM Studio says 200 to any path.
+    network.use(http.post('https://ai.test/v1/chat/completions', () => HttpResponse.json({ error: 'Unexpected endpoint or method.' })));
+    expect((await send('Hola')).at(-1)!.error).toBe('url');
     model([['save_list', { name: 'cola' }]], 500);
     expect((await send('Creá la cola')).at(-1)).toMatchObject({ error: 'unavailable', results: [{ name: 'cola' }] });
     // A call the server could not read is tried again.

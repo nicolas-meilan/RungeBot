@@ -291,7 +291,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         conversation: [{ kind: 'chat', user: 'viewer', message: '!doble 21', replies: ['21 por 2 es 42'] }],
       },
       { type: 'heading', level: 3, id: 'random', text: 'random: azar' },
-      { type: 'paragraph', text: 'Con dos números da un entero entre ellos (incluidos). Con textos elige uno: cada opción menos la última lleva su porcentaje (`texto:porcentaje`), y la última se lleva lo que falta hasta 100. De 2 a 20 opciones.' },
+      { type: 'paragraph', text: 'Con dos números da un entero entre ellos (incluidos). Con textos elige uno: cada opción menos la última lleva su porcentaje (`texto:porcentaje`), y la última se lleva lo que falta hasta 100. De 2 a 20 opciones. Con los valores de una lista del canal, `{random=({LIST.sorteo.value})}`, elige uno: todos tienen la misma probabilidad y no importa cuántos sean. Si la lista está vacía, no escribe nada.' },
       {
         type: 'example',
         steps: [{ kind: 'command', aliases: ['pesca'], response: '🎣 {USER.displayName} pescó {random=(una bota vieja:50,un pez:40,¡un tiburón!)}' }],
@@ -554,6 +554,18 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
           { kind: 'chat', user: 'viewer', message: '!participo', replies: ['Ana, ya estabas anotado'] },
         ],
       },
+      { type: 'paragraph', text: 'Para sortear, `random` elige un elemento de la lista y `cleanlist` la vacía para la próxima. Deja el comando solo para ti:' },
+      {
+        type: 'example',
+        steps: [
+          { kind: 'list', name: 'sorteo', items: [{ key: 'ana', value: 'Ana' }] },
+          { kind: 'command', aliases: ['sortear'], roles: ['BROADCASTER'], response: '{if=({LIST.sorteo.value.0} == void / No hay participantes / 🎉 ¡Felicidades {random=({LIST.sorteo.value})}!)}{silent=({cleanlist=(sorteo)})}' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'broadcaster', message: '!sortear', replies: ['🎉 ¡Felicidades Ana!'] },
+          { kind: 'chat', user: 'broadcaster', message: '!sortear', replies: ['No hay participantes'] },
+        ],
+      },
       { type: 'paragraph', text: 'Con un solo texto alcanza cuando la clave y el valor son lo mismo:' },
       {
         type: 'example',
@@ -753,7 +765,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'panel-helper', text: '4. Pídele ayuda en el panel' },
       { type: 'paragraph', text: 'Con la URL del servidor puesta, el panel muestra un botón de colores abajo a la derecha, solo para quien es dueño del canal. Abre un chat: escribe lo que quieres, como `Crea un comando !dado que tire un número del 1 al 6`, y el asistente lo crea y deja un enlace para verlo. Responde en el idioma en que le escribes.' },
       { type: 'code', caption: 'Ejemplos para pedirle', code: 'Crea un comando !dado que tire un número del 1 al 6\nCada 30 minutos recuerda en el chat que existe !dado\nCuando me hagan un raid, agradece en el chat y muestra un texto en OBS\nBorra el comando !dado' },
-      { type: 'list', items: ['Crea y cambia comandos, eventos, timers, listas y alertas de texto del overlay. Las imágenes, los videos y los sonidos los agregas tú en **Overlay**.', 'Para borrar o reemplazar algo, o para crear un comando que hace un pedido a una API, te muestra el cambio y espera que lo aceptes.', 'Recuerda los últimos 20 mensajes. Empieza de cero después de 2 horas sin uso, cuando se reinicia el bot o con **Nueva conversación**.', 'No recibe tus claves, los valores de tus variables ni lo que hay dentro de tus listas.', 'Para ocultarlo, apaga **Asistente del panel** en **Inteligencia Artificial**. No cambia las respuestas en el chat.'] },
+      { type: 'list', items: ['Crea y cambia comandos, eventos, timers, listas y alertas de texto del overlay. Las imágenes, los videos y los sonidos los agregas tú en **Overlay**.', 'Para borrar o reemplazar algo, o para crear un comando que hace un pedido a una API, te muestra el cambio y espera que lo aceptes.', 'Recuerda los últimos 20 mensajes. Empieza de cero después de 2 horas sin uso, cuando se reinicia el bot o con **Nueva conversación**.', 'Antes de guardar, el bot ensaya lo que escribió la IA: si usa una función, una variable, una lista o un comando que no existe, no lo guarda y le pide que lo corrija.', 'No recibe tus claves, los valores de tus variables ni lo que hay dentro de tus listas.', 'Para ocultarlo, apaga **Asistente del panel** en **Inteligencia Artificial**. No cambia las respuestas en el chat.'] },
       { type: 'note', tone: 'warning', text: 'La IA puede equivocarse: revisa lo que crea. Cada mensaje usa la cuota de tu proveedor, y un pedido con varios pasos hace varias solicitudes.' },
       { type: 'heading', id: 'external-guide', text: '5. Usa otra IA con la guía externa' },
       { type: 'paragraph', text: 'También puedes usar ChatGPT, Claude o cualquier otra IA, sin conectar nada en el panel. [La guía para IA](https://rungebot.app/docs/ai.md) es pública y está escrita para que la lea una IA, no una persona: en pocas palabras le enseña las variables, las funciones, los eventos y el formato de importación.' },
@@ -764,7 +776,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'troubleshooting', text: 'Si no responde' },
       { type: 'list', items: ['Revisa que la URL base coincida con la configuración indicada por tu proveedor.', 'Verifica que la API key esté guardada y activa en Groq. Si hace falta, reemplázala en el panel.', 'Revisa que el ID del modelo siga disponible y que tu cuenta tenga acceso.', 'Comprueba que **Responder en el chat** esté activo y que estés usando el disparador configurado.', 'Si Groq alcanzó un límite de uso o devuelve un error, espera o revisa el panel y la documentación de Groq.'] },
       { type: 'heading', id: 'helper-troubleshooting', text: 'Si el asistente del panel falla' },
-      { type: 'list', items: ['**No aparece el botón**: tiene que estar la URL del servidor, **Asistente del panel** encendido, y debes ser dueño del canal, no moderador.', '**Dice que creó algo, pero no hay una tarjeta con su enlace**: no se creó. Pídeselo de nuevo, con más detalle.', '**Avisa que el servidor no acepta más pedidos**: llegaste al límite de tu proveedor. Espera un minuto o pide menos cosas a la vez.', '**Nunca crea nada**: el modelo tiene que poder usar herramientas (tool calling). Prueba con otro, por ejemplo `openai/gpt-oss-20b`.'] },
+      { type: 'list', items: ['**No aparece el botón**: tiene que estar la URL del servidor, **Asistente del panel** encendido, y debes ser dueño del canal, no moderador.', '**Dice que creó algo, pero no hay una tarjeta con su enlace**: no se creó. Pídeselo de nuevo, con más detalle.', '**Avisa que algo no se guardó**: lo que escribió no iba a funcionar y no logró corregirlo. Pídeselo de otra forma o prueba un modelo más grande: los chicos inventan más.', '**Avisa que la URL no responde como un servidor de IA**: revisa que sea la correcta, la que indica tu proveedor.', '**Avisa que el servidor no acepta más pedidos**: llegaste al límite de tu proveedor. Espera un minuto o pide menos cosas a la vez.', '**Nunca crea nada**: el modelo tiene que poder usar herramientas (tool calling). Prueba con otro, por ejemplo `openai/gpt-oss-20b`.'] },
       { type: 'note', tone: 'tip', text: 'RungeBot usa la URL base del proveedor para consultar los modelos disponibles y enviar las solicitudes de chat. Cada servicio indica en su documentación cuál es la URL base compatible.' },
     ],
   },

@@ -639,6 +639,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
+| `random=(array)` | One value of a list, all with the same chance and without a limit of items. Empty when there are none. | `{random=({LIST.raffle.value})}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
 | `compareDate=(date1, date2)` | Shows the time between two dates in Spanish, regardless of which comes first. Accepts ISO 8601, Unix seconds or milliseconds, and an optional trailing `!`. Invalid dates render empty. | `{compareDate=({DATA.start_date}, {DATA.end_date})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
@@ -917,6 +918,7 @@ With an `aiUrl` and `aiHelperEnabled` on (the default), the broadcaster sees a f
 
 - It reads, creates, and changes commands, events, timers, lists, and text alerts of the overlay, through the same checks as the panel, and links to each one. It answers in the language of the person.
 - Deleting or replacing something, and saving a command with a request (it can send the channel's tokens), waits until the person accepts it in the panel.
+- What it writes is rehearsed with the template engine before it is saved ([templateCheck.ts](libs/core/src/services/aiHelper/templateCheck.ts)): both sides of every `if` run with sample values and without effects. Unknown functions, variables, lists, or commands go back to the model as an error; if it does not fix them, the panel says that something was not saved.
 - The conversation lives in the server's memory, one per channel: the last 20 messages, cleared after 2 hours without use, on restart, or with **New conversation**. A message can take up to 8 requests to the AI server.
 - The AI server receives the conversation and the channel's configuration it asks for. It never receives tokens, API keys, values of user variables, or the items of lists (viewers can write them).
 

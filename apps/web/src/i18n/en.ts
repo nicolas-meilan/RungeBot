@@ -1243,9 +1243,11 @@ export const en = {
     error: {
       context: 'The conversation is too long for this model. Start a new one, or load the model with more context.',
       'rate-limit': 'The AI server does not accept more requests for now. Wait a minute and try again.',
+      url: 'The URL does not answer like an AI server. Check in the AI settings that it is the right one, as your provider gives it.',
       key: 'The AI server rejected the API key. Check it in the AI settings.',
       timeout: 'The AI took too long to answer. Try again.',
       unavailable: 'The AI server did not answer. Check the URL and the model in the AI settings.',
+      'not-saved': 'Something was not saved because it would not work, even if the AI says otherwise. What was saved has its card. Ask in another way or try a larger model.',
       incomplete: 'The AI did not finish. Ask it to continue, or ask for less at once.',
     },
   },

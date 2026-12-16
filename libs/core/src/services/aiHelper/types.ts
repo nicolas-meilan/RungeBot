@@ -28,7 +28,7 @@ export interface AiHelperConfirmation extends AiHelperItem {
 }
 
 /** Why an answer is missing or cut; the panel says it in its language. */
-export type AiHelperErrorCode = 'context' | 'rate-limit' | 'key' | 'timeout' | 'unavailable' | 'incomplete';
+export type AiHelperErrorCode = 'context' | 'rate-limit' | 'key' | 'url' | 'timeout' | 'unavailable' | 'incomplete' | 'not-saved';
 
 export interface AiHelperMessage {
   id: string;

@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { checkActionTemplate, checkAlertText, checkCommandTemplates } from '@runge-bot/core/services/aiHelper/templateCheck';
+import type { ChatCommandRequest } from '@runge-bot/core/services/chatCommandExecutor';
+import { allExamples } from '../../../apps/web/src/docs/pages';
+import { RECIPES } from '../../../apps/web/src/docs/recipes';
+import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
+import { applySteps } from '../../helpers/docs';
+
+// What the AI helper writes is rehearsed before it is saved: what would not work is rejected, and all that works passes.
+
+const target = () => ({ channelId: OWNER_USER_ID, repos: getBootedRepos() });
+
+const check = (response: string, request?: Partial<ChatCommandRequest>, isSubcommand = false) => checkCommandTemplates(target(), {
+  aliases: ['prueba'],
+  definition: { response, ...(request ? { request: { method: 'GET', url: 'https://api.test/x', headers: {}, error: 'No', ...request } } : {}) },
+  isSubcommand,
+});
+
+beforeEach(async () => {
+  await bootApp();
+});
+
+describe('AI helper template check', () => {
+  beforeEach(async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'participantes');
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola'], { response: 'Hola' });
+  });
+
+  it.each([
+    ['{random.pick=(participantes)} ¡Felicidades {USER.displayName}! {list.clear=participantes}', /no function random\.pick/],
+    ['{list.clear=participantes}', /no function list\.clear/],
+    ['{cleanlist=participantes}', /badly written/],
+    ['{random=(1,6)+1}', /badly written/],
+    ['{if=({VALUE} == 1 / sí / {winner=(x)})}', /no function winner/],
+    ['{if=({USER.username} == streamer / sí / no)}', /streamer is not a variable.*Quote it/],
+    ['{if=({VALUE} / sí / no)}', /comparison operator/],
+    ['{USER.name}', /USER has: username, displayName/],
+    ['{user.name}', /user\.name is not a variable/],
+    ['{API_KEY}', /API_KEY is not a variable/],
+    ['{TIMER_NAME}', /no value here/],
+    ['{ENDPOINT_RESPONSE.x}', /no value here/],
+    ['{LIST.otra.value}', /no list otra/],
+    ['{LIST.participantes.length}', /does not exist/],
+    ['{LIST.participantes.value.length}', /does not exist/],
+    ['{LIST.participantes.random}', /does not exist/],
+    ['{addlistitem=(otra, x)}', /no list otra/],
+    ['{addlistitem=(participantes)}', /takes 2 values/],
+    ['{addlistitem=(participantes, {"key":"a" "value":"b"})}', /not valid JSON/],
+    ['{math=(hola + 1)}', /invalid value/],
+    ['{random=(a,b)}', /not a variable/],
+    ['{command=(!nada)}', /no command !nada/],
+    ['{command=(!prueba)}', /cannot call itself/],
+    ['{delay=(hola)}', /delay requires/],
+    ['Hola {USER.displayName', /unclosed/],
+  ])('rejects %s', async (response, reason) => {
+    await expect(check(response)).rejects.toThrow(reason);
+  });
+
+  it.each([
+    '🎉 ¡Felicidades {random=({LIST.participantes.value})}! {silent=({cleanlist=(participantes)})}',
+    '{if=({LIST.participantes.value.0} == void / No hay nadie / Ganó {random=({LIST.participantes.value})})}',
+    '{math=(10 / ({n} - 1))} {random=(5,{n})}',
+    '{if=({USER.username} == "streamer" / sí / no)} {if=({DATA.is_gift} == true / regalo / no)}',
+    '{command=(!hola {VALUE})} {sortlist=({LIST.participantes.value}, {LIST.participantes.puntos}, " | ", desc, number, numbered)}',
+    '{LIST.participantes.find({USER.username}).puntos}',
+  ])('accepts %s', async (response) => {
+    await expect(check(response)).resolves.toBeUndefined();
+  });
+
+  it('checks each part of a request with its own variables', async () => {
+    await expect(check('{ENDPOINT_RESPONSE.data.0.id}', {
+      url: 'https://api.test/x?id={TWITCH_BROADCASTER_ID}&q={texto}', headers: { Authorization: '{MI_CLAVE}' }, error: 'Falló {ENDPOINT_ERROR.status}',
+    })).resolves.toBeUndefined();
+    await expect(check('ok', { url: 'https://api.test/{urlencode=({VALUE})}' })).rejects.toThrow(/request would not work.*no function urlencode/);
+    await expect(check('ok', { error: '{ENDPOINT_RESPONSE.x}' })).rejects.toThrow(/request\.error/);
+  });
+
+  it('knows what each action has, and that none sends a request', async () => {
+    await expect(checkActionTemplate(target(), 'event', 'Gracias {DATA.user_name}: {MESSAGE}')).resolves.toBeUndefined();
+    await expect(checkActionTemplate(target(), 'timer', 'Hola {DATA.user_name}')).rejects.toThrow(/DATA} has no value here/);
+    await expect(checkActionTemplate(target(), 'timer', 'Hola {nombre}')).rejects.toThrow(/nombre is not a variable/);
+    await expect(checkActionTemplate(target(), 'expiration', '{ITEM.value} salió de {LIST_NAME}')).resolves.toBeUndefined();
+    await expect(checkActionTemplate(target(), 'event', 'url=(https://api.test GET response="x")')).rejects.toThrow(/cannot send a request/);
+    await expect(checkActionTemplate(target(), 'event', '{"response":"x"}')).rejects.toThrow(/cannot send a request/);
+  });
+
+  it('rejects functions and unknown variables in an alert', () => {
+    expect(() => checkAlertText('{USER.displayName}: {DATA.viewers}\n{RESPONSE}')).not.toThrow();
+    for (const text of ['{random=(1,6)}', '{nombre}', '{LIST.cola.value}', '{USER.name}', '{USER.displayName']) expect(() => checkAlertText(text), text).toThrow();
+  });
+});
+
+describe('every documented template', () => {
+  const setups = [
+    ...allExamples().map(({ language, page, index, example }) => ({ name: `${language}/${page} ${index}`, steps: example.steps ?? [] })),
+    ...RECIPES.flatMap((recipe) => (['es', 'en'] as const).map((language) => ({ name: `${language} ${recipe.id}`, steps: recipe.content[language].steps }))),
+  ];
+
+  it.each(setups)('passes the check: $name', async ({ steps }) => {
+    await applySteps(steps.filter(({ kind }) => ['command', 'event', 'timer', 'list'].includes(kind)));
+    const repos = getBootedRepos();
+    for (const command of repos.chatCommands.getChatCommands(OWNER_USER_ID, { includeSubcommands: true })) await checkCommandTemplates(target(), command);
+    for (const step of steps) {
+      if (step.kind === 'event' || step.kind === 'timer') await checkActionTemplate(target(), step.kind, step.action);
+      if (step.kind === 'list' && step.expiration?.action) await checkActionTemplate(target(), 'expiration', step.expiration.action);
+    }
+  });
+});

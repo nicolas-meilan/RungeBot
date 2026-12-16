@@ -1245,9 +1245,11 @@ export const es: Translation = {
     error: {
       context: 'La conversación es demasiado larga para este modelo. Empieza una nueva, o carga el modelo con más contexto.',
       'rate-limit': 'El servidor de la IA no acepta más pedidos por ahora. Espera un minuto y prueba de nuevo.',
+      url: 'La URL no responde como un servidor de IA. Revisa en la configuración de la IA que sea la correcta, la que indica tu proveedor.',
       key: 'El servidor de la IA rechazó la API key. Revísala en la configuración de la IA.',
       timeout: 'La IA tardó demasiado en responder. Prueba de nuevo.',
       unavailable: 'El servidor de la IA no respondió. Revisa la URL y el modelo en la configuración de la IA.',
+      'not-saved': 'Algo no se guardó porque no iba a funcionar, aunque la IA diga lo contrario. Lo guardado tiene su tarjeta. Pídeselo de otra forma o prueba un modelo más grande.',
       incomplete: 'La IA no terminó. Pídele que siga, o pide menos cosas a la vez.',
     },
   },

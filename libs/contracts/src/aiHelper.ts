@@ -35,7 +35,7 @@ export const aiHelperMessageSchema = z.object({
   results: z.array(aiHelperResultSchema),
   confirmations: z.array(aiHelperConfirmationSchema),
   /** Why the answer is missing or cut. What `results` says was done, was done. */
-  error: z.enum(['context', 'rate-limit', 'key', 'timeout', 'unavailable', 'incomplete']).optional(),
+  error: z.enum(['context', 'rate-limit', 'key', 'url', 'timeout', 'unavailable', 'incomplete', 'not-saved']).optional(),
 });
 export type AiHelperMessage = z.infer<typeof aiHelperMessageSchema>;
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { isHttpRequestError, type HttpClient } from '../../domain/http';
 import logger from '../../utils/logger';
 import {
-  AiContextLimitError, AiHttpError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolMessage,
+  AiContextLimitError, AiHttpError, AiUnexpectedAnswerError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolMessage,
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
 import { AI_HELPER_TOOLS, getAiHelperPrompt } from './prompt';
@@ -52,12 +52,14 @@ export const isAiHelperEnabled = (channel: Pick<AiHelperTarget, 'id' | 'repos'>)
 };
 
 const isAiServerError = (error: unknown): boolean => (
-  error instanceof AiContextLimitError || error instanceof AiHttpError || isHttpRequestError(error)
+  error instanceof AiContextLimitError || error instanceof AiHttpError || error instanceof AiUnexpectedAnswerError || isHttpRequestError(error)
 );
 
 const errorCodeOf = (error: unknown): AiHelperErrorCode => {
   if (error instanceof AiContextLimitError) return 'context';
+  if (error instanceof AiUnexpectedAnswerError) return 'url';
   if (error instanceof AiHttpError) {
+    if (error.status === 404) return 'url';
     if (error.status === 429) return 'rate-limit';
     if (error.status === 413) return 'context';
     return error.status === 401 || error.status === 403 ? 'key' : 'unavailable';
@@ -151,11 +153,14 @@ export class AiHelper {
       { role: 'system', content: system },
       ...conversation.messages.filter(({ text }) => text).map(({ role, text }) => ({ role, content: text })),
     ];
+    // What was asked to be saved and is still wrong: the model may say it is done.
+    const failed = new Set<string>();
     for (let step = 0; step < MAX_STEPS; step += 1) {
       const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, this.options.ai);
       if (!toolCalls.length) {
         answer.text = content;
         if (!content && !answer.results.length && !answer.confirmations.length) answer.error = 'incomplete';
+        else if (failed.size) answer.error = 'not-saved';
         return;
       }
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
@@ -163,6 +168,8 @@ export class AiHelper {
       for (const call of toolCalls) {
         const outcome = await runAiHelperTool(channel, call.function.name, call.function.arguments);
         messages.push({ role: 'tool', tool_call_id: call.id, content: outcome.answer });
+        if (outcome.result || outcome.change) failed.delete(call.function.name);
+        else if (call.function.name.startsWith('save_')) failed.add(call.function.name);
         if (outcome.result) await this.record(channel.id, conversation, answer, outcome.result);
         if (outcome.change) this.ask(conversation, answer, outcome.change);
       }

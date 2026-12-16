@@ -77,6 +77,14 @@ export class AiHttpError extends Error {
   }
 }
 
+/** What answers at the URL is not a Chat Completions API: some servers (LM Studio) say 200 to any path. */
+export class AiUnexpectedAnswerError extends Error {
+  constructor() {
+    super('The answer is not a chat completion: check that aiUrl is the right URL');
+    this.name = 'AiUnexpectedAnswerError';
+  }
+}
+
 /**
  * What the AI server said about its models: the model to ask and its context limit. It belongs to
  * one endpoint (URL and configured model); when the channel changes either, it starts over.
@@ -268,6 +276,7 @@ export const requestAiToolCompletion = async (
   if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);
 
   const data = (response.data || {}) as ChatCompletionResponse;
+  if (!Array.isArray(data.choices)) throw new AiUnexpectedAnswerError();
   if (options.logTokenUsage) logTokenUsage(messages, data);
   const message = data.choices?.[0]?.message;
   return { content: message?.content?.trim() ?? '', toolCalls: message?.tool_calls ?? [] };
@@ -281,6 +290,11 @@ const logHttpError = (status: number, data: unknown): void => {
 export const logAiRequestError = (error: unknown, options: Pick<AiOptions, 'timeoutMs'>): void => {
   if (error instanceof AiHttpError) {
     logHttpError(error.status, error.data);
+    return;
+  }
+
+  if (error instanceof AiUnexpectedAnswerError) {
+    logger.error(`AI error: ${error.message}`);
     return;
   }
 

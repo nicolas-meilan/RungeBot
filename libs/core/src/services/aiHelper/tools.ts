@@ -10,8 +10,9 @@ import { normalizeEventKey } from '../../useCases/events';
 import { normalizeChatListItem, validateChatListName } from '../../useCases/lists';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger } from '../../useCases/overlay';
 import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/timers';
-import type { ChatCommandDefinition } from '../chatCommandExecutor';
+import { getChatCommandArgumentNames, type ChatCommandDefinition } from '../chatCommandExecutor';
 import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
+import { checkActionTemplate, checkAlertText, checkCommandTemplates, TemplateCheckError } from './templateCheck';
 import type { AiHelperItem, AiHelperResult } from './types';
 
 /*
@@ -132,20 +133,22 @@ const findAlert = async (channel: AiHelperChannel, ref: OverlayTriggerRef): Prom
 );
 
 /** Saves something new now, or leaves the change for the person to accept. */
-const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, save }: {
+const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, note = '', save }: {
   item: AiHelperItem;
   exists: boolean;
   detail: string;
   alwaysAsk?: boolean;
+  /** Something else the model should know. */
+  note?: string;
   save: () => Promise<unknown>;
 }): Promise<AiHelperToolOutcome> => {
   const result: AiHelperResult = { ...item, action: exists ? 'updated' : 'created' };
   if (!exists && !alwaysAsk) {
     await save();
-    return { answer: `Saved: ${item.kind} ${item.name}.`, result };
+    return { answer: `Saved: ${item.kind} ${item.name}.${note}`, result };
   }
   return {
-    answer: `WAITING: ${item.kind} ${item.name} is not ${exists ? 'changed' : 'saved'} until the person accepts it in the panel.`,
+    answer: `WAITING: ${item.kind} ${item.name} is not ${exists ? 'changed' : 'saved'} until the person accepts it in the panel.${note}`,
     change: {
       item,
       change: exists ? 'replace' : 'create',
@@ -158,7 +161,7 @@ const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, save }: {
   };
 };
 
-const saveCommand = async ({ id, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const saveCommand = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
   if (!aliases.length) throw new ToolArgumentError('aliases needs at least one name.');
   const owners = aliases.flatMap((alias) => services.commands.getCommand(id, alias) ?? []);
@@ -188,12 +191,15 @@ const saveCommand = async ({ id, services }: AiHelperChannel, args: ToolArgument
   };
   // Checked now: the model can fix a mistake, the person who accepts it could not.
   services.commands.checkCommand(command);
+  await checkCommandTemplates({ channelId: id, repos }, command);
+  const argumentNames = getChatCommandArgumentNames(command.definition);
 
   return saveOrAsk({
     item: { kind: 'command', name: command.aliases[0] },
     exists: !!existing,
     detail: request ? `${String(request.method)} ${String(request.url)}\n${response}` : response,
     alwaysAsk: !!request,
+    note: argumentNames.length ? ` It needs these arguments: ${argumentNames.join(', ')}.` : '',
     save: () => (existing
       ? services.commands.updateCommand(id, existing.aliases[0], command)
       : services.commands.addCommand(id, command.aliases, command.definition, command.description, command.allowedRoles, command.isSubcommand)),
@@ -204,6 +210,7 @@ const saveEvent = async ({ id, repos, services }: AiHelperChannel, args: ToolArg
   const eventKey = normalizeEventKey(readText(args, 'event'));
   const sourceType = eventSource(args.source, eventKey);
   const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
+  await checkActionTemplate({ channelId: id, repos }, 'event', action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
   return saveOrAsk({
@@ -218,6 +225,7 @@ const saveTimer = async ({ id, repos, services }: AiHelperChannel, args: ToolArg
   const name = normalizeChatTimerName(readText(args, 'name'));
   const minutes = parseChatTimerMinutes(optionalNumber(args, 'minutes') ?? '');
   const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
+  await checkActionTemplate({ channelId: id, repos }, 'timer', action);
   const existing = (await repos.chatTimers.getChatTimers(id)).find((timer) => timer.name === name);
   const description = optionalText(args, 'description') ?? existing?.description;
   return saveOrAsk({
@@ -236,6 +244,7 @@ const saveList = async ({ id, repos, services }: AiHelperChannel, args: ToolArgu
   const minutes = optionalNumber(args, 'expireAfterMinutes');
   const onExpire = optionalText(args, 'onExpire')?.trim();
   if (onExpire && minutes === undefined) throw new ToolArgumentError('onExpire needs expireAfterMinutes.');
+  if (onExpire) await checkActionTemplate({ channelId: id, repos }, 'expiration', onExpire);
   return saveOrAsk({
     item: { kind: 'list', name },
     exists: (await repos.chatLists.getChatListDetails(id)).some((list) => list.name === name),
@@ -253,6 +262,7 @@ const saveList = async ({ id, repos, services }: AiHelperChannel, args: ToolArgu
 const saveAlert = async (channel: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const { id, services } = channel;
   const text = readText(args, 'text');
+  checkAlertText(text);
   const { ref, item } = findAlertTrigger(channel, args.source, readText(args, 'name'));
   const { width, height } = await services.overlay.getSettings(id);
   const hidden = args.hidden === true;
@@ -399,7 +409,7 @@ const parseArguments = (raw: string): ToolArguments => {
 
 /** Errors that say what is wrong with what was asked; any other is a failure of ours. */
 export const isExplainedError = (error: unknown): error is Error => (
-  error instanceof ToolArgumentError || error instanceof ChatCommandError || error instanceof ChatEventError
+  error instanceof ToolArgumentError || error instanceof TemplateCheckError || error instanceof ChatCommandError || error instanceof ChatEventError
   || error instanceof ChatTimerError || error instanceof OverlayError
 );
 

@@ -290,7 +290,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         conversation: [{ kind: 'chat', user: 'viewer', message: '!double 21', replies: ['21 times 2 is 42'] }],
       },
       { type: 'heading', level: 3, id: 'random', text: 'random: chance' },
-      { type: 'paragraph', text: 'With two numbers it gives a whole number between them (both included). With texts it picks one: every choice but the last one carries its percent (`text:percent`), and the last one takes what is left up to 100. From 2 to 20 choices.' },
+      { type: 'paragraph', text: 'With two numbers it gives a whole number between them (both included). With texts it picks one: every choice but the last one carries its percent (`text:percent`), and the last one takes what is left up to 100. From 2 to 20 choices. With the values of a channel list, `{random=({LIST.raffle.value})}`, it picks one: all have the same chance, however many there are. If the list is empty, it writes nothing.' },
       {
         type: 'example',
         steps: [{ kind: 'command', aliases: ['fish'], response: '🎣 {USER.displayName} caught {random=(an old boot:50,a fish:40,a shark!)}' }],
@@ -553,6 +553,18 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
           { kind: 'chat', user: 'viewer', message: '!enter', replies: ['Ana, you were already in'] },
         ],
       },
+      { type: 'paragraph', text: 'To draw a winner, `random` picks one item of the list and `cleanlist` empties it for the next time. Keep the command for yourself:' },
+      {
+        type: 'example',
+        steps: [
+          { kind: 'list', name: 'raffle', items: [{ key: 'ana', value: 'Ana' }] },
+          { kind: 'command', aliases: ['draw'], roles: ['BROADCASTER'], response: '{if=({LIST.raffle.value.0} == void / Nobody joined / 🎉 Congratulations {random=({LIST.raffle.value})}!)}{silent=({cleanlist=(raffle)})}' },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'broadcaster', message: '!draw', replies: ['🎉 Congratulations Ana!'] },
+          { kind: 'chat', user: 'broadcaster', message: '!draw', replies: ['Nobody joined'] },
+        ],
+      },
       { type: 'paragraph', text: 'A single text is enough when the key and the value are the same:' },
       {
         type: 'example',
@@ -752,7 +764,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'panel-helper', text: '4. Ask it for help in the panel' },
       { type: 'paragraph', text: 'With the server URL set, the panel shows a colorful button at the bottom right, only for the channel owner. It opens a chat: write what you want, such as `Create a command !dice that rolls a number from 1 to 6`, and the assistant creates it and leaves a link to see it. It answers in the language you write in.' },
       { type: 'code', caption: 'Examples to ask for', code: 'Create a command !dice that rolls a number from 1 to 6\nEvery 30 minutes remind the chat that !dice exists\nWhen I get a raid, say thanks in the chat and show a text in OBS\nDelete the command !dice' },
-      { type: 'list', items: ['It creates and changes commands, events, timers, lists, and text alerts of the overlay. You add images, videos, and sounds yourself in **Overlay**.', 'To delete or replace something, or to create a command that calls an API, it shows you the change and waits for you to accept it.', 'It remembers the last 20 messages. It starts over after 2 hours without use, when the bot restarts, or with **New conversation**.', 'It does not receive your keys, the values of your variables, or what is inside your lists.', 'To hide it, turn off **Panel helper** in **Artificial Intelligence**. Chat replies do not change.'] },
+      { type: 'list', items: ['It creates and changes commands, events, timers, lists, and text alerts of the overlay. You add images, videos, and sounds yourself in **Overlay**.', 'To delete or replace something, or to create a command that calls an API, it shows you the change and waits for you to accept it.', 'It remembers the last 20 messages. It starts over after 2 hours without use, when the bot restarts, or with **New conversation**.', 'Before saving, the bot rehearses what the AI wrote: when it uses a function, a variable, a list, or a command that does not exist, it is not saved and the AI has to fix it.', 'It does not receive your keys, the values of your variables, or what is inside your lists.', 'To hide it, turn off **Panel helper** in **Artificial Intelligence**. Chat replies do not change.'] },
       { type: 'note', tone: 'warning', text: 'The AI can make mistakes: check what it creates. Every message uses your provider quota, and a request with several steps makes several calls.' },
       { type: 'heading', id: 'external-guide', text: '5. Use another AI with the external guide' },
       { type: 'paragraph', text: 'You can also use ChatGPT, Claude, or any other AI, without connecting anything in the panel. [The AI guide](https://rungebot.app/docs/ai.md) is public and written for an AI to read, not a person: in few words it teaches the variables, the functions, the events, and the import format.' },
@@ -763,7 +775,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'troubleshooting', text: 'If it does not reply' },
       { type: 'list', items: ['Check the URL ends in `/openai/v1` and does not include `/chat/completions`.', 'Make sure the API key is saved and active in Groq. Replace it in the panel if needed.', 'Check that the model ID is still available and your account can access it.', 'Make sure **Reply in chat** is enabled and you used the configured trigger.', 'If Groq reached a usage limit or returns an error, wait or check Groq’s console and documentation.'] },
       { type: 'heading', id: 'helper-troubleshooting', text: 'If the panel helper fails' },
-      { type: 'list', items: ['**The button is missing**: the server URL must be set, **Panel helper** must be on, and you must own the channel, not moderate it.', '**It says it created something, but there is no card with its link**: it was not created. Ask again, with more detail.', '**It says the server does not accept more requests**: you reached the limit of your provider. Wait a minute or ask for less at once.', '**It never creates anything**: the model must be able to use tools (tool calling). Try another one, such as `openai/gpt-oss-20b`.'] },
+      { type: 'list', items: ['**The button is missing**: the server URL must be set, **Panel helper** must be on, and you must own the channel, not moderate it.', '**It says it created something, but there is no card with its link**: it was not created. Ask again, with more detail.', '**It says something was not saved**: what it wrote would not work and it could not fix it. Ask in another way or try a larger model: small ones make up more.', '**It says the URL does not answer like an AI server**: check that it is the right one, as your provider gives it.', '**It says the server does not accept more requests**: you reached the limit of your provider. Wait a minute or ask for less at once.', '**It never creates anything**: the model must be able to use tools (tool calling). Try another one, such as `openai/gpt-oss-20b`.'] },
       { type: 'note', tone: 'tip', text: 'RungeBot uses the provider base URL to discover available models and send chat requests. Each service documents its compatible base URL.' },
     ],
   },
