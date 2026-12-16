@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MAX_LIST_EXPIRATION_MINUTES } from '@runge-bot/core/useCases/lists';
+import { MAX_CHAT_TIMER_MINUTES } from '@runge-bot/core/useCases/timers';
+import { MAX_CHAT_ACTION_LENGTH } from '@runge-bot/core/useCases/events';
+import { MAX_OVERLAY_SECONDS } from '@runge-bot/core/useCases/overlay';
+import { MAX_COMMAND_COOLDOWN_SECONDS } from '@runge-bot/core/services/commandCooldowns';
+import { COMMAND_ROLE_ORDER } from '@runge-bot/core/actions/userRoles';
+import { aiGuide, AI_GUIDE_EXAMPLE } from '../../../apps/web/src/docs/aiGuide';
+import { EVENTS, FUNCTIONS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES } from '../../../apps/web/src/docs/reference';
+import { bootApp, createTestChannel, getBootedRepos, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
+import { chatUser, createFakeChat } from '../../helpers/chat';
+
+// The guide external AI agents read (docs/ai.md): complete, true, and short.
+
+beforeEach(async () => {
+  await bootApp();
+});
+
+describe('AI guide', () => {
+  it('stays small: agents pay for every token', () => {
+    // About 4 characters per token.
+    expect(Math.ceil(aiGuide().length / 4)).toBeLessThanOrEqual(4000);
+  });
+
+  it('names every variable, function, and event', () => {
+    const guide = aiGuide();
+    for (const { insert } of [...VARIABLES, ...REQUEST_VARIABLES, ...FUNCTIONS]) expect(guide).toContain(insert);
+    for (const { name } of OVERLAY_VARIABLES) expect(guide).toContain(name);
+    for (const { key } of EVENTS) expect(guide).toContain(`- ${key}:`);
+  });
+
+  it('names the limits and roles of the core', () => {
+    const guide = aiGuide();
+    expect(guide).toContain(`every 1-${MAX_CHAT_TIMER_MINUTES} minutes`);
+    expect(guide).toContain(`(up to ${MAX_LIST_EXPIRATION_MINUTES})`);
+    expect(guide).toContain(`\`cooldownSeconds\` 1-${MAX_COMMAND_COOLDOWN_SECONDS}`);
+    expect(guide).toContain(`\`durationSeconds\` 1-${MAX_OVERLAY_SECONDS}`);
+    expect(guide).toContain(`up to ${MAX_CHAT_ACTION_LENGTH} characters`);
+    expect(guide).toContain(COMMAND_ROLE_ORDER.join(', '));
+  });
+
+  it('shows a file that imports and works', async () => {
+    const json = /```json\n([\s\S]+?)\n```/.exec(aiGuide())![1]!;
+    const { channels } = getBootedServices();
+    const data = channels.parseExportedData(JSON.parse(json));
+    expect(data.commands).toHaveLength(AI_GUIDE_EXAMPLE.commands.length);
+    const { importUserData } = getBootedRepos().dataTransfer;
+    await importUserData(OWNER_USER_ID, data, false);
+    await getBootedRepos().chatCommands.refreshChatCommandCache();
+
+    const chat = createFakeChat();
+    const channel = createTestChannel();
+    const { executeCommand, parseCommandMessage } = await import('@runge-bot/core/commandDispatcher');
+    const leo = chatUser({ id: '7', username: 'leo', displayName: 'Leo' });
+    for (const message of ['!join', '!join', '!roll']) await executeCommand({ chat: chat.client, channel, user: leo, ...parseCommandMessage(message) });
+    expect(chat.messages().slice(0, 2)).toEqual(['You are in!', 'You are already in, or it is closed']);
+    expect(chat.messages()[2]).toMatch(/^Leo rolled [1-6]$/);
+    expect(await getBootedRepos().overlay.listTriggers(OWNER_USER_ID)).toHaveLength(1);
+  });
+});

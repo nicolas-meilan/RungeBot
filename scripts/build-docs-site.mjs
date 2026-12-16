@@ -61,10 +61,10 @@ await rm(join(dist, 'docs'), { recursive: true, force: true });
 await cp(join(work, 'client'), join(dist, 'docs'), { recursive: true });
 await mkdir(join(dist, 'docs/assets'), { recursive: true });
 await cp(join(web, 'public/docs/assets'), join(dist, 'docs/assets'), { recursive: true });
-// The AI guide is maintained with the panel docs and published as plain Markdown for agents to read.
-await cp(join(web, 'src/docs/ai.md'), join(dist, 'docs/ai.md'));
 
 const server = await import(pathToFileURL(join(work, 'server/server.js')).href);
+// The guide for AI agents, plain Markdown written from the documentation's reference.
+await writeFile(join(dist, 'docs/ai.md'), server.aiGuide());
 const languageRoot = (language) => (language === 'en' ? siteBase : `${siteBase}${language}/`);
 const pageAddress = (language, path) => `${languageRoot(language)}${path.replace(/^\//, '')}`;
 
