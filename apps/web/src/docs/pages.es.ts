@@ -138,6 +138,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'Un comando es un nombre (con uno o más alias) y una respuesta. La gente lo escribe en el chat con el prefijo y el bot contesta.' },
       { type: 'heading', id: 'create', text: 'Crear un comando en el panel' },
+      { type: 'note', tone: 'tip', text: '¿Quieres un comando de Twitch, como cambiar la categoría, dar VIP, `!uptime` o `!timeout`? En **Comandos → Nuevo comando**, **Ver presets** tiene muchos listos, en español e inglés: eliges uno, se completa el formulario (con su request y sus subcomandos) y solo queda crearlo.' },
       { type: 'paragraph', text: 'En **Comandos → Nuevo comando**:' },
       {
         type: 'list',

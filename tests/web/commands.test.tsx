@@ -1,9 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
 import { DESKTOP_BRIDGE_KEY } from '@runge-bot/contracts/desktop';
+import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
 import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
 
 const HOLA: Command = {
@@ -351,6 +352,80 @@ describe('commands', () => {
     const defaultsCard = await screen.findByRole('region', { name: 'Default values' });
     expect(defaultsCard.id).toBe('defaultvalues');
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+  });
+
+  describe('Twitch presets', () => {
+    const openPresets = async () => {
+      renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
+      await userEvent.click(await screen.findByRole('button', { name: /Use a Twitch preset/ }));
+      return screen.findByRole('dialog', { name: 'Twitch presets' });
+    };
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+
+    it('fills in the form, and creates the subcommand with the command', async () => {
+      mockSession();
+      const api = mockCommands();
+      const dialog = await openPresets();
+      await userEvent.type(within(dialog).getByLabelText('Search presets'), 'category');
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!game !category/ }));
+
+      expect(screen.queryByRole('dialog', { name: 'Twitch presets' })).toBeNull();
+      expect(value('Aliases')).toBe('!game !category');
+      expect(value('URL')).toBe('https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}');
+      expect([value('Header 1 name'), value('Header 1 value')]).toEqual(['Authorization', 'Bearer {TWITCH_USER_ACCESS_TOKEN}']);
+      expect([value('Header 2 name'), value('Header 2 value')]).toEqual(['Client-Id', '{TWITCH_APP_CLIENT_ID}']);
+      expect((screen.getByRole('checkbox', { name: 'Moderators' }) as HTMLInputElement).checked).toBe(true);
+      expect(screen.getByText(/It uses !gameid/)).toBeTruthy();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+      await waitFor(() => expect(api.received).toHaveLength(2));
+      expect(api.received[0]!.body).toMatchObject({ aliases: ['gameid'], isSubcommand: true });
+      expect(api.received[1]!.body).toMatchObject({ aliases: ['!game', '!category'], allowedRoles: ['MOD'], definition: { request: { body: { game_id: '{command=(!gameid {game})}' } } } });
+    });
+
+    it('changes the language of the presets only', async () => {
+      mockSession();
+      mockCommands();
+      const dialog = await openPresets();
+      await chooseOption('Language of the presets', 'Español');
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!titulo/ }));
+      expect(value('Aliases')).toBe('!titulo');
+      expect(value('Description')).toBe('Cambia el título del stream.');
+      expect(screen.getByRole('heading', { level: 1, name: 'New command' })).toBeTruthy();
+    });
+
+    it('filters by group and says when none matches', async () => {
+      mockSession();
+      mockCommands();
+      const dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Moderation' }));
+      expect(within(dialog).getByRole('button', { name: /^!timeout/ })).toBeTruthy();
+      expect(within(dialog).queryByRole('button', { name: /^!title/ })).toBeNull();
+      await userEvent.type(within(dialog).getByLabelText('Search presets'), '!title');
+      expect(within(dialog).getByText('No preset matches the search.')).toBeTruthy();
+    });
+
+    it('reuses the same subcommand, and renames it when another command has its name', async () => {
+      const { subcommands: [userId] } = twitchPreset('en', 'vip');
+      const stored: Command = { id: 5, aliases: ['userid'], description: '', allowedRoles: ['BASIC'], isSubcommand: true, definition: userId!.definition };
+      mockSession();
+      const api = mockCommands([stored]);
+      let dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!vip /i }));
+      await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+      await waitFor(() => expect(api.received).toHaveLength(1));
+      expect(api.received[0]!.body).toMatchObject({ aliases: ['!vip'], allowedRoles: [] });
+
+      cleanup();
+      api.received.length = 0;
+      api.set([{ ...HOLA, aliases: ['userid'] }]);
+      dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!vip /i }));
+      expect(value('URL')).toContain('user_id={command=(!userid2 {user})}');
+      await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+      await waitFor(() => expect(api.received).toHaveLength(2));
+      expect(api.received[0]!.body).toMatchObject({ aliases: ['userid2'], isSubcommand: true });
+    });
   });
 
   it('edits a command, shows the server message, and follows a new first alias', async () => {

@@ -12,6 +12,7 @@ import { useCurrentChannel } from './currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { listListSchema } from '../content/lists/lists';
 import { eventListSchema } from '../content/events/events';
+import { twitchPreset } from '../content/commands/twitchPresets';
 import { z } from 'zod';
 import { ErrorMessage } from '../ui/messages';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -47,62 +48,14 @@ const listCommands = (language: Language, listName: string): CreateCommand[] => 
   ];
 };
 
-const starterCommands = (language: Language, listName: string): CreateCommand[] => {
-  const spanish = language === 'es';
-  const titleArgument = spanish ? 'titulo' : 'title';
-  const gameArgument = spanish ? 'juego' : 'game';
-  const gameAliases = spanish ? ['juego', 'categoria'] : ['game', 'category'];
-  return [
-    ...listCommands(language, listName),
-    {
-      aliases: ['followage'],
-      description: content(language, 'followage.description'),
-      allowedRoles: ['BASIC'],
-      definition: {
-        response: `{if=({USER.isBroadcaster} == true / ${content(language, 'followage.self')} / {if=({ENDPOINT_RESPONSE.data.0.followed_at} == void / ${content(language, 'followage.notFollowing')} / ${content(language, 'followage.response')})})}`,
-        request: {
-          method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          error: content(language, 'followage.error'),
-        },
-      },
-    },
-    {
-      aliases: [spanish ? 'titulo' : 'title'], description: content(language, 'title.description'), allowedRoles: ['MOD'],
-      definition: {
-        response: content(language, 'title.response'), argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { title: `{${titleArgument}}` }, error: content(language, 'title.error'),
-        },
-      },
-    },
-    {
-      aliases: [spanish ? 'idjuego' : 'gameid'], description: spanish ? 'Busca internamente el ID de una categoría de Twitch.' : 'Looks up a Twitch category ID internally.', isSubcommand: true,
-      definition: {
-        response: '{ENDPOINT_RESPONSE.data.0.id}',
-        request: {
-          method: 'GET', url: `https://api.twitch.tv/helix/games?name={${gameArgument}}`,
-          headers: { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          error: content(language, 'category.lookupError'),
-        },
-      },
-    },
-    {
-      aliases: gameAliases, description: content(language, 'category.description'), allowedRoles: ['MOD'],
-      definition: {
-        response: content(language, 'category.response'), argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { game_id: `{command=(!${spanish ? 'idjuego' : 'gameid'} {${gameArgument}})}` },
-          error: content(language, 'category.error'),
-        },
-      },
-    },
-  ];
-};
+/** The list commands, and the Twitch presets every channel starts with (after the subcommands they call). */
+const starterCommands = (language: Language, listName: string): CreateCommand[] => [
+  ...listCommands(language, listName),
+  ...['followage', 'title', 'category'].flatMap((id) => {
+    const { command, subcommands } = twitchPreset(language, id);
+    return [...subcommands, command];
+  }),
+];
 
 const nameForLanguage = () => ({ list: 'lista' });
 

@@ -137,6 +137,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'A command is a name (with one or more aliases) and a response. People type it in the chat with the prefix and the bot answers.' },
       { type: 'heading', id: 'create', text: 'Create a command in the panel' },
+      { type: 'note', tone: 'tip', text: 'Do you want a Twitch command, such as changing the category, giving VIP, `!uptime`, or `!timeout`? In **Commands → New command**, **See presets** has many ready to use, in English and Spanish: pick one, the form is filled in (with its request and its subcommands), and you only have to create it.' },
       { type: 'paragraph', text: 'In **Commands → New command**:' },
       {
         type: 'list',

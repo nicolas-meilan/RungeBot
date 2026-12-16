@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-ro
 import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { currentLanguage } from '../../i18n';
 import { getDesktopBridge } from '../../desktop/desktopBridge';
@@ -27,16 +28,39 @@ import { CommandDefaults } from './CommandDefaults';
 import {
   aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
 } from './commandForm';
+import { callsSubcommand, fitTwitchPreset, type TwitchPreset } from './twitchPresets';
+import { TwitchPresetPicker } from './TwitchPresetPicker';
 
-/** Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. */
+const commandListSchema = z.array(commandSchema);
+
+/** What the form saves: the command, and the subcommands its preset brought. */
+interface CommandSave {
+  body: CreateCommand;
+  subcommands: CreateCommand[];
+}
+
+/**
+ * Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. First it
+ * creates the preset's subcommands that the command still calls and the channel does not have.
+ */
 const useSaveCommand = (channelId: string, alias?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateCommand) => apiRequest(
-      alias ? channelPath(channelId, 'commands', alias) : channelPath(channelId, 'commands'),
-      commandSchema,
-      { method: alias ? 'PUT' : 'POST', body },
-    ),
+    mutationFn: async ({ body, subcommands }: CommandSave) => {
+      const commandsPath = channelPath(channelId, 'commands');
+      const called = subcommands.filter(({ aliases }) => callsSubcommand(body, aliases[0]!));
+      if (called.length > 0) {
+        const stored = new Set((await apiRequest(commandsPath, commandListSchema)).flatMap(({ aliases }) => aliases));
+        for (const subcommand of called.filter(({ aliases }) => !stored.has(aliases[0]!))) {
+          await apiRequest(commandsPath, commandSchema, { method: 'POST', body: subcommand });
+        }
+      }
+      return apiRequest(
+        alias ? channelPath(channelId, 'commands', alias) : commandsPath,
+        commandSchema,
+        { method: alias ? 'PUT' : 'POST', body },
+      );
+    },
     // Not awaited: a renamed command leaves its page right away, before its old address reloads.
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: channelResourceKey(channelId, 'commands') });
@@ -94,7 +118,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
-  onSave: (body: CreateCommand) => void;
+  onSave: (save: CommandSave) => void;
   onValidationError?: (message: string) => void;
   saving: boolean;
   saveError: unknown;
@@ -102,6 +126,8 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 }) => {
   const { t } = useTranslation();
   const id = useId();
+  const channel = useCurrentChannel();
+  const storedCommands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const draftKey = `command-draft:${pathname}`;
   const [form, setForm] = useState<CommandForm>(() => {
@@ -129,7 +155,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
     try {
       const body = toCommandBody(form);
       setLocalError(undefined);
-      onSave(body);
+      onSave({ body, subcommands: form.preset?.subcommands ?? [] });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (onValidationError) setLocalError(undefined);
@@ -138,12 +164,26 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
     }
   };
 
+  const applyPreset = (preset: TwitchPreset) => {
+    const { command, subcommands, needsBotMod = false } = fitTwitchPreset(preset, storedCommands.data ?? []);
+    setLocalError(undefined);
+    setForm({ ...toCommandForm(command), preset: { subcommands, needsBotMod } });
+  };
+
   const guide = (
     <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
   );
 
   return (
     <div className="flex flex-col gap-5">
+      {firstTime && <TwitchPresetPicker onPick={applyPreset} />}
+      {form.preset && (
+        <div role="status" className="flex flex-col gap-1 rounded-xl border border-twitch/60 bg-twitch/10 px-4 py-3 text-sm text-fg-soft">
+          <p className="m-0">{t('twitchPresets.filled')}</p>
+          {form.preset.subcommands.length > 0 && <p className="m-0">{t('twitchPresets.createsToo', { names: form.preset.subcommands.map(({ aliases }) => aliasLabel(aliases[0]!)).join(', ') })}</p>}
+          {form.preset.needsBotMod && <p className="m-0">{t('twitchPresets.needsBotMod')}</p>}
+        </div>
+      )}
       {firstTime && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
         {!firstTime && guide}
