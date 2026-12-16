@@ -423,6 +423,37 @@ describe('commands', () => {
       await waitFor(() => expect(api.received).toHaveLength(2));
       expect(api.received[0]!.body).toMatchObject({ aliases: ['userid2'], isSubcommand: true });
     });
+
+    it('fits the subcommands again when the channel changed after the preset filled the form', async () => {
+      mockSession();
+      const api = mockCommands([]);
+      const dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!vip /i }));
+      expect(await templateValue('URL')).toContain('(!userid {user})');
+      api.set([{ ...HOLA, aliases: ['userid'] }]);
+      await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
+      await waitFor(() => expect(api.received).toHaveLength(2));
+      expect(api.received[0]!.body).toMatchObject({ aliases: ['userid2'] });
+      expect(JSON.stringify(api.received[1]!.body)).toContain('(!userid2 {user})');
+    });
+
+    it('says when the channel has the command, or another one with its name', async () => {
+      const { command } = twitchPreset('en', 'title');
+      const stored: Command = { ...HOLA, aliases: ['title'], definition: command.definition };
+      mockSession();
+      const api = mockCommands([stored]);
+      let dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!title/ }));
+      expect(await screen.findByText(/You already have this command: !title/)).toBeTruthy();
+
+      cleanup();
+      api.set([{ ...HOLA, aliases: ['title'] }]);
+      dialog = await openPresets();
+      await userEvent.click(within(dialog).getByRole('button', { name: /^!title/ }));
+      expect(await screen.findByText(/Another command already uses !title/)).toBeTruthy();
+      await userEvent.type(screen.getByLabelText('Aliases'), 'new');
+      expect(screen.queryByText(/Another command already uses/)).toBeNull();
+    });
   });
 
   it('edits a command, shows the server message, and follows a new first alias', async () => {

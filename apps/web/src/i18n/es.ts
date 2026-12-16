@@ -503,6 +503,8 @@ export const es: Translation = {
     none: 'Ningún preset coincide con la búsqueda.',
     includes: 'Incluye {{names}}',
     filled: 'El preset completó el formulario: revísalo y crea el comando.',
+    alreadyCreated: 'Ya tienes este comando: {{name}} hace lo mismo. No hace falta crearlo de nuevo.',
+    nameTaken: 'Otro comando ya usa {{name}}: cambia el nombre antes de crear este.',
     createsToo: 'Usa {{names}}: lo que tu canal no tenga se crea junto con el comando.',
     needsBotMod: 'El bot tiene que ser moderador de tu canal (/mod).',
     needsNewLogin: 'Necesita un permiso nuevo de Twitch: si el comando responde error 401, el streamer tiene que cerrar sesión en el panel y volver a entrar.',

@@ -2,6 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import type { Command } from '@runge-bot/contracts/channels';
+import { starterCommands } from '../../apps/web/src/channel/StarterPack';
+import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
 import { chooseLanguage } from '../../apps/web/src/i18n';
 import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
 
@@ -87,6 +90,18 @@ describe('first-run starter pack', () => {
     expect(events.find(({ key }) => key === 'ongift')?.action).toBe('{if=({DATA.is_anonymous} == true / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == void / ¡Gracias, usuario anónimo, por regalar una suscripción! / {if=({DATA.user_name} == "" / ¡Gracias, usuario anónimo, por regalar una suscripción! / ¡Gracias {DATA.user_name} por regalar una suscripción!)})})}');
     expect(screen.queryByRole('button', { name: 'Abrir configuración del preset' })).toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Choose your language' })).toBeTruthy();
+  });
+
+  it('fits its presets to the commands of the channel', () => {
+    const { command, subcommands: [gameId] } = twitchPreset('es', 'category');
+    const other = { id: 1, aliases: ['idjuego'], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false };
+    const names = (stored: Command[]) => starterCommands('es', 'lista', stored).map(({ aliases }) => aliases[0]);
+    expect(names([])).toContain('idjuego');
+    expect(names([other])).toContain('idjuego2');
+    expect(JSON.stringify(starterCommands('es', 'lista', [other]))).toContain('(!idjuego2 {juego})');
+    // Its own name is taken: no subcommand for a command that is not added.
+    expect(names([{ ...other, aliases: ['categoria'] }])).not.toContain(gameId!.aliases[0]);
+    expect(command.aliases).toContain('categoria');
   });
 
   it('records a no decision and does not reopen the automatic prompt', async () => {

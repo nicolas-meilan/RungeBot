@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronRight, PackagePlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { commandSchema, eventSchema, timerSchema, type CreateCommand } from '@runge-bot/contracts/channels';
+import { commandSchema, eventSchema, timerSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useToast } from '../ui/Toast';
@@ -12,7 +12,7 @@ import { useCurrentChannel } from './currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { listListSchema } from '../content/lists/lists';
 import { eventListSchema } from '../content/events/events';
-import { twitchPreset } from '../content/commands/twitchPresets';
+import { fitSubcommands, twitchPreset } from '../content/commands/twitchPresets';
 import { z } from 'zod';
 import { ErrorMessage } from '../ui/messages';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -48,12 +48,19 @@ const listCommands = (language: Language, listName: string): CreateCommand[] => 
   ];
 };
 
-/** The list commands, and the Twitch presets every channel starts with (after the subcommands they call). */
-const starterCommands = (language: Language, listName: string): CreateCommand[] => [
+const isTaken = (stored: Command[], { aliases }: CreateCommand) => (
+  aliases.some((alias) => stored.some((command) => command.aliases.some((existing) => existing.toLowerCase() === alias.toLowerCase())))
+);
+
+/**
+ * The list commands, and the Twitch presets every channel starts with (after the subcommands they call,
+ * fitted to the commands the channel has; a preset whose name is taken is not added, so it brings none).
+ */
+export const starterCommands = (language: Language, listName: string, stored: Command[]): CreateCommand[] => [
   ...listCommands(language, listName),
   ...['followage', 'title', 'category'].flatMap((id) => {
-    const { command, subcommands } = twitchPreset(language, id);
-    return [...subcommands, command];
+    const { command, subcommands } = fitSubcommands(twitchPreset(language, id), stored);
+    return isTaken(stored, command) ? [command] : [...subcommands, command];
   }),
 ];
 
@@ -194,13 +201,12 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
   const saveList = useChannelWrite(channel.id, 'lists');
   const labels = nameForLanguage();
   const localizedEvents = starterEvents(language);
-  const commandsToAdd = starterCommands(language, labels.list);
+  const commandsToAdd = starterCommands(language, labels.list, commands.data ?? []);
 
-  const hasCommand = (alias: string) => commands.data?.some((command) => command.aliases.some((existing) => existing.toLowerCase() === alias.toLowerCase())) ?? false;
   const hasEvent = (eventKey: string) => events.data?.some((event) => event.sourceType === 'eventsub' && event.eventKey === eventKey && event.action.length > 0) ?? false;
   const hasList = lists.data?.some((list) => list.name.toLowerCase() === labels.list.toLowerCase()) ?? false;
   const ready = commands.isSuccess && events.isSuccess && lists.isSuccess;
-  const remainingCommands = commandsToAdd.filter((command) => !hasCommand(command.aliases[0]!));
+  const remainingCommands = commandsToAdd.filter((command) => !isTaken(commands.data ?? [], command));
   const remainingEvents = localizedEvents.filter(({ key }) => !hasEvent(key));
   const remaining = remainingCommands.length + remainingEvents.length + Number(!hasList);
 

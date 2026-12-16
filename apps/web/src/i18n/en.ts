@@ -501,6 +501,8 @@ export const en = {
     none: 'No preset matches the search.',
     includes: 'Includes {{names}}',
     filled: 'The preset filled in the form: review it and create the command.',
+    alreadyCreated: 'You already have this command: {{name}} does the same. You do not need to create it again.',
+    nameTaken: 'Another command already uses {{name}}: change the name before creating this one.',
     createsToo: 'It uses {{names}}: what your channel does not have is created with the command.',
     needsBotMod: 'The bot must be a moderator of your channel (/mod).',
     needsNewLogin: 'It needs a new Twitch permission: if the command answers error 401, the broadcaster has to log out of the panel and log in again.',

@@ -55,7 +55,7 @@ export interface CommandForm {
   body: string;
   requestError: string;
   /** What came with the Twitch preset that filled the form. */
-  preset?: { subcommands: CreateCommand[]; needsBotMod: boolean; needsNewLogin: boolean };
+  preset?: { definition: CreateCommand['definition']; subcommands: CreateCommand[]; needsBotMod: boolean; needsNewLogin: boolean };
 }
 
 export const EMPTY_COMMAND_FORM: CommandForm = {
@@ -75,7 +75,7 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
   requestError: '',
 };
 
-const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boolean);
+export const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boolean);
 
 export const aliasLabel = (alias: string): string => `!${alias}`;
 

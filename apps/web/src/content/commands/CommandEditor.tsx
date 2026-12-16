@@ -28,9 +28,9 @@ import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
+  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, words, type CommandForm, type Header,
 } from './commandForm';
-import { callsSubcommand, fitTwitchPreset, type TwitchPreset } from './twitchPresets';
+import { callsSubcommand, fitSubcommands, isSameDefinition, type TwitchPreset } from './twitchPresets';
 import { TwitchPresetPicker } from './TwitchPresetPicker';
 
 const commandListSchema = z.array(commandSchema);
@@ -43,7 +43,8 @@ interface CommandSave {
 
 /**
  * Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. First it
- * creates the preset's subcommands that the command still calls and the channel does not have.
+ * creates the preset's subcommands that the command still calls and the channel does not have, fitted
+ * again to its commands as they are now: they may have changed since the preset filled the form.
  */
 const useSaveCommand = (channelId: string, alias?: string) => {
   const queryClient = useQueryClient();
@@ -51,16 +52,20 @@ const useSaveCommand = (channelId: string, alias?: string) => {
     mutationFn: async ({ body, subcommands }: CommandSave) => {
       const commandsPath = channelPath(channelId, 'commands');
       const called = subcommands.filter(({ aliases }) => callsSubcommand(body, aliases[0]!));
+      let command = body;
       if (called.length > 0) {
-        const stored = new Set((await apiRequest(commandsPath, commandListSchema)).flatMap(({ aliases }) => aliases));
-        for (const subcommand of called.filter(({ aliases }) => !stored.has(aliases[0]!))) {
+        const stored = await apiRequest(commandsPath, commandListSchema);
+        const names = new Set(stored.flatMap(({ aliases }) => aliases));
+        const fitted = fitSubcommands({ command: body, subcommands: called }, stored);
+        command = fitted.command;
+        for (const subcommand of fitted.subcommands.filter(({ aliases }) => !names.has(aliases[0]!))) {
           await apiRequest(commandsPath, commandSchema, { method: 'POST', body: subcommand });
         }
       }
       return apiRequest(
         alias ? channelPath(channelId, 'commands', alias) : commandsPath,
         commandSchema,
-        { method: alias ? 'PUT' : 'POST', body },
+        { method: alias ? 'PUT' : 'POST', body: command },
       );
     },
     // Not awaited: a renamed command leaves its page right away, before its old address reloads.
@@ -172,10 +177,14 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   };
 
   const applyPreset = (preset: TwitchPreset) => {
-    const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitTwitchPreset(preset, storedCommands.data ?? []);
+    const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitSubcommands(preset, storedCommands.data ?? []);
     setLocalError(undefined);
-    setForm({ ...toCommandForm(command), preset: { subcommands, needsBotMod, needsNewLogin } });
+    setForm({ ...toCommandForm(command), preset: { definition: command.definition, subcommands, needsBotMod, needsNewLogin } });
   };
+  // The command that already has one of the names the preset is about to use.
+  const typedAliases = words(form.aliases.toLowerCase()).map((alias) => alias.replace(/^!/, ''));
+  const nameOwner = form.preset && storedCommands.data?.find(({ aliases }) => aliases.some((alias) => typedAliases.includes(alias)));
+  const takenName = nameOwner?.aliases.find((alias) => typedAliases.includes(alias));
 
   const guide = (
     <EditorGuide kind="command" contexts={responseContexts} target={responseTarget} compact={!firstTime} />
@@ -187,6 +196,11 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       {form.preset && (
         <div role="status" className="flex flex-col gap-1 rounded-xl border border-twitch/60 bg-twitch/10 px-4 py-3 text-sm text-fg-soft">
           <p className="m-0">{t('twitchPresets.filled')}</p>
+          {nameOwner && takenName && (
+            <p className="m-0 font-semibold text-fg">
+              {t(isSameDefinition(nameOwner.definition, form.preset.definition) ? 'twitchPresets.alreadyCreated' : 'twitchPresets.nameTaken', { name: aliasLabel(takenName) })}
+            </p>
+          )}
           {form.preset.subcommands.length > 0 && <p className="m-0">{t('twitchPresets.createsToo', { names: form.preset.subcommands.map(({ aliases }) => aliasLabel(aliases[0]!)).join(', ') })}</p>}
           {form.preset.needsBotMod && <p className="m-0">{t('twitchPresets.needsBotMod')}</p>}
           {form.preset.needsNewLogin && <p className="m-0">{t('twitchPresets.needsNewLogin')}</p>}

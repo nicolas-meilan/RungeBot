@@ -24,6 +24,11 @@ const AS_BROADCASTER = `${BROADCASTER}&moderator_id={TWITCH_BROADCASTER_ID}`;
 const AS_BOT = `${BROADCASTER}&moderator_id={TWITCH_BOT_USER_ID}`;
 /** Everything typed after the command: unlike an argument, it may contain the separator (/). */
 const TYPED_TEXT = '{VALUE}';
+/**
+ * The ID a lookup found. "unknown" is not an ID: Twitch refuses it, and the command that asked answers
+ * with its own error.
+ */
+const FIRST_ID = '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}';
 
 const request = (token: TokenOwner, method: string, path: string, error: string, body?: Record<string, unknown>) => ({
   method,
@@ -54,7 +59,7 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
     description: say('Busca internamente el ID de una categoría de Twitch.', 'Looks up a Twitch category ID internally.'),
     isSubcommand: true,
     definition: {
-      response: '{ENDPOINT_RESPONSE.data.0.id}',
+      response: FIRST_ID,
       request: request('BOT', 'GET', `games?name={${game}}`, say('No encontré la categoría {juego}', 'Could not find the category {game}')),
     },
   };
@@ -63,9 +68,9 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
     description: say('Busca internamente el ID de un usuario de Twitch.', 'Looks up a Twitch user ID internally.'),
     isSubcommand: true,
     definition: {
-      // "unknown" is not an ID: Twitch refuses it, and the command that asked answers with its own error.
-      response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
-      request: request('BOT', 'GET', `users?login={username=({${user}})}`, 'unknown'),
+      response: FIRST_ID,
+      // Without a login Twitch answers with the token's own account, so a name that cannot be one asks for "-", which it refuses.
+      request: request('BOT', 'GET', `users?login={if=({username=({${user}})} == "" / - / {username=({${user}})})}`, 'unknown'),
     },
   };
   const makeClip: CreateCommand = {
@@ -86,7 +91,7 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
     description: say('Busca internamente el ID de la última encuesta.', 'Looks up the ID of the last poll internally.'),
     isSubcommand: true,
     definition: {
-      response: '{ENDPOINT_RESPONSE.data.0.id}',
+      response: FIRST_ID,
       request: request('USER', 'GET', `polls?${BROADCASTER}&first=1`, 'unknown'),
     },
   };
@@ -95,7 +100,7 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
     description: say('Busca internamente el ID de la última predicción.', 'Looks up the ID of the last prediction internally.'),
     isSubcommand: true,
     definition: {
-      response: '{ENDPOINT_RESPONSE.data.0.id}',
+      response: FIRST_ID,
       request: request('USER', 'GET', `predictions?${BROADCASTER}&first=1`, 'unknown'),
     },
   };
@@ -838,32 +843,44 @@ const referenceTo = (alias: string) => new RegExp(`\\(!${alias}(?=[\\s)])`, 'gi'
 /** Whether a command calls the subcommand with that alias. */
 export const callsSubcommand = (command: CreateCommand, alias: string): boolean => referenceTo(alias).test(JSON.stringify(command.definition));
 
-/** Whether a stored command does what the preset's subcommand does, so the preset can call it. */
-const isSameSubcommand = (stored: Command, subcommand: CreateCommand): boolean => {
-  const read = (definition: Command['definition']) => {
-    const { method, url } = (definition.request ?? {}) as { method?: string; url?: string };
-    return JSON.stringify([definition.response, method, url]);
-  };
-  return stored.isSubcommand && read(stored.definition) === read(subcommand.definition);
+/** What a definition does, to compare two: everything but the text of its request error. */
+const behavior = ({ response, argumentSeparator = '/', optionalArguments = [], request }: CreateCommand['definition']): string => {
+  const { method, url, headers = {}, body } = (request ?? {}) as { method?: string; url?: string; headers?: Record<string, string>; body?: unknown };
+  return JSON.stringify([response, argumentSeparator, optionalArguments, method, url, Object.entries(headers).sort(([first], [second]) => first.localeCompare(second)), body]);
 };
 
+/** Whether two commands do the same, whatever their names, descriptions, and roles are. */
+export const isSameDefinition = (first: CreateCommand['definition'], second: CreateCommand['definition']): boolean => behavior(first) === behavior(second);
+
+/** Whether the preset can call a stored command as its subcommand: it does the same, for everyone. */
+const isSameSubcommand = (stored: Command, subcommand: CreateCommand): boolean => (
+  stored.isSubcommand && stored.allowedRoles.includes('BASIC') && isSameDefinition(stored.definition, subcommand.definition)
+);
+
 /**
- * The preset for a channel that already has these commands: a subcommand whose name is taken by a
- * different command gets a free name, in the preset's command too.
+ * A command and its subcommands for a channel that already has these commands: a subcommand the channel
+ * has, under any name, is called by that name; a new one whose name is taken gets a free name.
  */
-export const fitTwitchPreset = (preset: TwitchPreset, stored: Command[]): TwitchPreset => {
-  let definition = JSON.stringify(preset.command.definition);
-  const taken = new Map(stored.flatMap((command) => command.aliases.map((alias) => [alias.toLowerCase(), command] as const)));
+export const fitSubcommands = <T extends Pick<TwitchPreset, 'command' | 'subcommands'>>(preset: T, stored: Command[]): T => {
+  const taken = new Set([...stored, preset.command].flatMap(({ aliases }) => aliases.map((alias) => alias.toLowerCase().replace(/^!/, ''))));
+  const renamed = new Map<string, string>();
   const subcommands = preset.subcommands.map((subcommand) => {
     const name = subcommand.aliases[0]!;
-    const isUsable = (alias: string) => {
-      const current = taken.get(alias);
-      return !current || isSameSubcommand(current, subcommand);
-    };
-    let alias = name;
-    for (let suffix = 2; !isUsable(alias); suffix += 1) alias = `${name}${suffix}`;
-    definition = definition.replace(referenceTo(name), `(!${alias}`);
+    const same = stored.filter((command) => isSameSubcommand(command, subcommand));
+    let alias = same.some(({ aliases }) => aliases.includes(name)) ? name : same[0]?.aliases[0];
+    if (!alias) {
+      alias = name;
+      for (let suffix = 2; taken.has(alias); suffix += 1) alias = `${name}${suffix}`;
+      taken.add(alias);
+    }
+    renamed.set(name, alias);
     return { ...subcommand, aliases: [alias] };
   });
+  // Every name at once, so the new name of one subcommand is never taken for another's old name.
+  const definition = JSON.stringify(preset.command.definition)
+    .replace(/\(!([a-z0-9_]+)(?=[\s)])/gi, (call, alias: string) => {
+      const name = renamed.get(alias.toLowerCase());
+      return name ? `(!${name}` : call;
+    });
   return { ...preset, subcommands, command: { ...preset.command, definition: JSON.parse(definition) as CreateCommand['definition'] } };
 };

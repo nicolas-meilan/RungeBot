@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type { CreateCommand } from '@runge-bot/contracts/channels';
 import { getScopesForRoles } from '@runge-bot/twitch/auth';
-import { twitchPreset, twitchPresets } from '../../../apps/web/src/content/commands/twitchPresets';
+import { fitSubcommands, isSameDefinition, twitchPreset, twitchPresets } from '../../../apps/web/src/content/commands/twitchPresets';
 import type { DocUser } from '../../../apps/web/src/docs/model';
-import { BOT_ID, bootApp, createTestChannel, getBootedServices, OWNER_ID, OWNER_USER_ID } from '../../helpers/app';
+import { BOT_ID, bootApp, createTestChannel, getBootedRepos, getBootedServices, OWNER_ID, OWNER_USER_ID } from '../../helpers/app';
 import { createFakeChat } from '../../helpers/chat';
 import { docChatUser } from '../../helpers/docs';
 import { useMockNetwork } from '../../helpers/network';
@@ -360,10 +360,14 @@ const addCommands = async (commands: CreateCommand[]) => {
 const runPreset = async (language: Language, id: string, { user = 'viewer', input = '', online = false }: Partial<Case>) => {
   const { command, subcommands } = twitchPreset(language, id);
   await addCommands([...subcommands, command]);
+  return runInChat(command.aliases[0]!, { user, input, online });
+};
+
+const runInChat = async (alias: string, { user = 'viewer', input = '', online = false }: Partial<Case>) => {
   const { executeCommand } = await import('@runge-bot/core/commandDispatcher');
   const chat = createFakeChat();
   await executeCommand({
-    chat: chat.client, channel: createTestChannel({ stream: { isOnline: online } }), user: docChatUser(user), command: `!${command.aliases[0]}`, value: input,
+    chat: chat.client, channel: createTestChannel({ stream: { isOnline: online } }), user: docChatUser(user), command: `!${alias}`, value: input,
   });
   return chat.messages();
 };
@@ -446,9 +450,158 @@ describe('Twitch presets without data', () => {
     expect(sent.at(-1)!.body).toEqual({ user_id: OWNER_ID });
   });
 
+  it('a name that cannot be a login is never looked up blank', async () => {
+    const sent = mockTwitchApi({ 'GET users': 400, 'POST channels/vips': 400 });
+    await expect(runPreset('en', 'vip', { user: 'broadcaster', input: '@日本' })).resolves.toEqual(['Could not give VIP to @日本 (error 400)']);
+    expect(sent.map(({ query }) => query.login ?? query.user_id)).toEqual(['-', 'unknown']);
+  });
+
+  it('a category that does not exist changes nothing', async () => {
+    const sent = mockTwitchApi({ 'GET games': { data: [] }, 'PATCH channels': 400 });
+    const [message] = await runPreset('en', 'category', { user: 'mod', input: 'Nope' });
+    expect(message).toBe('Could not change the category (error 400)');
+    expect(sent.at(-1)!.body).toEqual({ game_id: 'unknown' });
+  });
+
+  it.each([
+    ['end-poll', 'polls', 'Could not end the poll (error 400)'],
+    ['lock-prediction', 'predictions', 'Could not lock the prediction (error 400)'],
+    ['cancel-prediction', 'predictions', 'Could not cancel the prediction (error 400)'],
+  ])('%s says so when the channel never had one', async (id, path, reply) => {
+    const sent = mockTwitchApi({ [`GET ${path}`]: { data: [] }, [`PATCH ${path}`]: 400 });
+    await expect(runPreset('en', id, { user: 'mod' })).resolves.toEqual([reply]);
+    expect(sent.at(-1)!.body).toMatchObject({ id: 'unknown' });
+  });
+
+  it.each(['0', '3', 'x'])('the outcome %s of a prediction does not pay anyone', async (input) => {
+    const sent = mockTwitchApi({ ...PREDICTION, 'PATCH predictions': 400 });
+    const messages = await runPreset('en', 'resolve-prediction', { user: 'mod', input });
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).not.toContain('resolved');
+    for (const { endpoint, body } of sent) if (endpoint === 'PATCH predictions') expect(body).toMatchObject({ winning_outcome_id: 'unknown' });
+  });
+
   it('an unknown user reaches Twitch as no ID, and the command answers with its error', async () => {
     const sent = mockTwitchApi({ 'GET users': { data: [] }, 'POST channels/vips': 400 });
     await expect(runPreset('en', 'vip', { user: 'broadcaster', input: 'nobody' })).resolves.toEqual(['Could not give VIP to nobody (error 400)']);
     expect(sent.at(-1)!.query.user_id).toBe('unknown');
+  });
+});
+
+const storedCommands = () => getBootedRepos().chatCommands.getChatCommands(OWNER_USER_ID, { includeSubcommands: true });
+
+/** Creates a preset in a channel that has commands, as the panel does; gives the names it created. */
+const installPreset = async (language: Language, id: string): Promise<string[]> => {
+  const stored = storedCommands();
+  const names = new Set(stored.flatMap(({ aliases }) => aliases));
+  const { command, subcommands } = fitSubcommands(twitchPreset(language, id), stored);
+  const created = [...subcommands.filter(({ aliases }) => !names.has(aliases[0]!)), command];
+  await addCommands(created);
+  return created.map(({ aliases }) => aliases[0]!);
+};
+
+/** Runs an installed preset and checks that it asks Twitch, and answers, as in a channel of its own. */
+const expectWorks = async (language: Language, id: string) => {
+  const preset = CASES[id]!;
+  const sent = mockTwitchApi(preset.answers);
+  const messages = await runInChat(twitchPreset(language, id).command.aliases[0]!, preset);
+  const last = sent.at(-1);
+  expect(last?.endpoint, id).toBe(preset.last.endpoint);
+  expect(last!.query, id).toMatchObject(preset.last.query ?? {});
+  expect(last!.body, id).toEqual(preset.last.body);
+  const reply = typeof preset.reply === 'string' ? preset.reply : preset.reply[language];
+  expect(messages, id).toEqual(reply ? [reply] : []);
+};
+
+const IDS = Object.keys(CASES);
+
+describe.each(LANGUAGES)('Twitch presets in a channel with commands (%s)', (language) => {
+  const withSubcommands = twitchPresets(language).filter(({ subcommands }) => subcommands.length > 0).map(({ id }) => id);
+  const subcommandsOf = (id: string) => twitchPreset(language, id).subcommands;
+
+  it.each(withSubcommands)('%s works when other commands have the names of its subcommands', async (id) => {
+    const names = subcommandsOf(id).map(({ aliases }) => aliases[0]!);
+    const others = names.flatMap((name) => [name, `${name}2`]).map((name) => ({ aliases: [name], definition: { response: 'mine' } }));
+    await addCommands(others);
+    await expect(installPreset(language, id)).resolves.toEqual([...names.map((name) => `${name}3`), twitchPreset(language, id).command.aliases[0]]);
+    await expectWorks(language, id);
+    for (const name of names) await expect(runInChat(name, {})).resolves.toEqual(['mine']);
+  });
+
+  it.each(withSubcommands)('%s reuses its subcommands under any name', async (id) => {
+    await addCommands(subcommandsOf(id).map((subcommand, index) => ({ ...subcommand, aliases: [`renamed${index}`] })));
+    await expect(installPreset(language, id)).resolves.toEqual([twitchPreset(language, id).command.aliases[0]]);
+    await expectWorks(language, id);
+  });
+
+  it.each(withSubcommands)('%s does not use subcommands that only some roles can run', async (id) => {
+    await addCommands(subcommandsOf(id).map((subcommand) => ({ ...subcommand, allowedRoles: ['VIP'] })));
+    await expect(installPreset(language, id)).resolves.toHaveLength(subcommandsOf(id).length + 1);
+    await expectWorks(language, id);
+  });
+
+  it.each(IDS)('%s is refused, without changes, when a command has one of its names', async (id) => {
+    const { command } = twitchPreset(language, id);
+    for (const alias of command.aliases) {
+      await addCommands([{ aliases: [alias], definition: { response: 'mine' } }]);
+      await expect(addCommands([command])).rejects.toThrow(`${alias} already belongs to a command.`);
+      expect(storedCommands().map(({ aliases, definition }) => [aliases, definition])).toEqual([[[alias], { response: 'mine' }]]);
+      await getBootedServices().commands.removeCommand(OWNER_USER_ID, alias);
+    }
+  });
+
+  it('all work together, with one copy of each subcommand, and are recognized afterwards', async () => {
+    const created: string[] = [];
+    for (const id of IDS) created.push(...await installPreset(language, id));
+    const presets = twitchPresets(language);
+    const subcommands = new Set(presets.flatMap((preset) => preset.subcommands.map(({ aliases }) => aliases[0])));
+    expect(created).toHaveLength(presets.length + subcommands.size);
+    for (const id of IDS) await expectWorks(language, id);
+
+    const stored = storedCommands();
+    for (const preset of presets) {
+      const { command } = fitSubcommands(preset, stored);
+      const same = stored.filter(({ definition, isSubcommand }) => !isSubcommand && isSameDefinition(definition, command.definition));
+      expect(same.map(({ aliases }) => aliases), preset.id).toEqual([command.aliases]);
+    }
+  });
+
+  it.each(IDS)('%s refuses whoever may not use it, without asking Twitch', async (id) => {
+    const { command } = twitchPreset(language, id);
+    const roles = command.allowedRoles ?? [];
+    const sent = mockTwitchApi(CASES[id]!.answers);
+    if (roles.includes('BASIC')) return;
+    await installPreset(language, id);
+    for (const user of roles.includes('MOD') ? ['viewer'] as const : ['viewer', 'mod'] as const) {
+      await expect(runInChat(command.aliases[0]!, { ...CASES[id], user })).resolves.toHaveLength(1);
+    }
+    expect(sent).toEqual([]);
+  });
+
+  it.each(IDS.filter((id) => CASES[id]!.input))('%s says what is wrong without its arguments', async (id) => {
+    const sent = mockTwitchApi({ ...CASES[id]!.answers, [CASES[id]!.last.endpoint]: 400 });
+    await installPreset(language, id);
+    const [message, ...others] = await runInChat(twitchPreset(language, id).command.aliases[0]!, { ...CASES[id], input: '' });
+    expect(others).toEqual([]);
+    // The presets that take the whole text let Twitch refuse an empty one; the rest never ask.
+    expect(message).toMatch(sent.length > 0 ? /\(error 400\)$/ : /^Missing command argument/);
+  });
+
+  it.each(IDS.filter((id) => CASES[id]!.input))('%s takes any text as text', async (id) => {
+    const count = CASES[id]!.input!.split(' / ').length;
+    await installPreset(language, id);
+    const alias = twitchPreset(language, id).command.aliases[0]!;
+    for (const text of ['{TWITCH_USER_ACCESS_TOKEN}', '{command=(!vip ana)}', '"quoted" \\ \'it\'', '(', '})', 'a&b=c#d?e', 'ñandú 🎮 日本']) {
+      const sent = mockTwitchApi(CASES[id]!.answers);
+      const messages = await runInChat(alias, { ...CASES[id], input: Array(count).fill(text).join(' / ') });
+      expect(messages.length, text).toBeLessThanOrEqual(1);
+      const said = JSON.stringify([messages, sent.map(({ query, body }) => [query, body])]);
+      expect(said, text).not.toContain('user-token');
+      expect(said, text).not.toContain('bot-token');
+      // What is typed never adds to the query of the request.
+      for (const { query } of sent) expect(Object.keys(query).filter((key) => key === 'b' || key.startsWith('a&')), text).toEqual([]);
+      // A blank login would be the account of the token: the bot.
+      for (const { endpoint, query } of sent) if (endpoint === 'GET users') expect(query.login, text).toMatch(/^([a-z0-9_]+|-)$/i);
+    }
   });
 });
