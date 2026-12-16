@@ -23,7 +23,9 @@ const theme = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'ui-monospace, "Cascadia Code", Consolas, monospace', lineHeight: '1.65' },
   '.cm-content': { caretColor: 'var(--color-accent)', padding: '10px 0' },
-  '.cm-cursor': { borderLeftColor: 'var(--color-accent)' },
+  // The browser's own caret: the one CodeMirror draws blinks with an endless animation, which keeps the CPU and the GPU busy.
+  '.cm-cursorLayer': { display: 'none' },
+  '&.cm-editor .cm-content, &.cm-editor .cm-line': { caretColor: 'var(--color-accent) !important' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection': { backgroundColor: 'rgb(139 92 246 / 0.35) !important' },
   '.cm-line': { padding: '0 14px' },
   '.cm-placeholder': { color: 'var(--color-fg-muted)', opacity: '0.7' },

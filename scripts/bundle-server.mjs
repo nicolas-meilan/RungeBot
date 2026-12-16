@@ -53,6 +53,8 @@ const result = await build({
   format: 'cjs',
   target: NODE_TARGET,
   sourcemap: true,
+  // Node keeps the source in memory while the bot runs: minified, the server takes about 10 MB less.
+  minify: true,
   external: EXTERNAL,
   // Nest and its dependencies read class names (dependency injection, logs): keep them.
   keepNames: true,

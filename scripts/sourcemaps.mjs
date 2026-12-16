@@ -14,7 +14,7 @@ const RELEASE_NAME = 'rungebot';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const buildDir = path.join('apps', 'desktop', 'build');
-/** The bundles with a source map: the preload script's map is inline and the panel's build ships none. */
+/** The bundles with a source map: the preload script and the panel's build ship none. */
 const BUNDLES = ['server.js', 'main.js'].map((file) => path.join(buildDir, file));
 
 const hog = (args) => {

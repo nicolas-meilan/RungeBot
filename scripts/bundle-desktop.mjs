@@ -59,7 +59,8 @@ await Promise.all([
     platform: 'browser',
     format: 'cjs',
     target: CHROME_TARGET,
-    sourcemap: 'inline',
+    // Every page of the window loads it again: minified and without a source map, the renderer takes less memory.
+    minify: true,
     external: ['electron'],
     logLevel: 'warning',
   }),
