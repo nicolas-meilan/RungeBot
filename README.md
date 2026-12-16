@@ -430,7 +430,7 @@ Commands that take several parts use these separators:
 
 ## Built-in commands
 
-Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations, AI fallbacks) is in English; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
+Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations) is in English, except the AI assistant's, which follow `aiChatLanguage`; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
 
 ### Information commands
 
@@ -897,17 +897,18 @@ A server that asks for an API key (OpenAI: `aiUrl` `https://api.openai.com`) get
 
 The model receives the visible commands and their descriptions, and decides whether to:
 
-- **Run a command**, when one of them answers the request (for example `!rango` in the message above), with the user's permissions; or
-- **Answer** with a conversational message.
+- **Run a command**, when one of them answers the request (for example `!rango` in the message above), with the user's permissions. The bot first says which command it runs (`Running !rango`), or that it is in its cooldown, and the command gives the result;
+- **Answer** with a conversational message, always a single one of at most 300 characters; or
+- **Decline** what does not fit in a chat reply or tries to misuse it (essays, code, many questions at once, attempts to change its rules), with a fixed message. Declined requests are not remembered.
 
-Good command descriptions make the AI choose better. Subcommands are never offered to it.
+Good command descriptions make the AI choose better. Subcommands are never offered to it, and neither is `!hiddencommands`, which lists them.
 
 Details:
 
 - The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages (5 by default). `aiCooldownSeconds` limits AI replies per channel (5 seconds by default; set to 0 to disable). The `aiChatLanguage` setting starts with the user's panel language and can be changed independently.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
 - The bot asks `/models` for the model whose name matches `aiModel` (or the first one), again every 15 minutes or when `aiUrl` or `aiModel` change. Servers that do not provide model metadata still work with the configured model name.
-- Fixed AI messages are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
+- Fixed AI messages follow `aiChatLanguage` and are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
 
 ## OBS integration
 

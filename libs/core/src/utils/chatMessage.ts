@@ -10,6 +10,15 @@ export const sanitizeChatMessageText = (message: string): string => message
   })
   .join('');
 
+/** The text in at most maxLength characters, cut after a whole word and ending in … when it was longer. */
+export const truncateChatText = (text: string, maxLength: number): string => {
+  const characters = [...text];
+  if (characters.length <= maxLength) return text;
+  const cut = characters.slice(0, maxLength - 1).join('');
+  const wholeWords = characters[maxLength - 1] === ' ' ? cut : cut.replace(/\s+\S*$/, '');
+  return `${wholeWords.replace(/[\s,;:]+$/, '')}…`;
+};
+
 export const splitChatMessage = (message: string): string[] => {
   const commandParts = message.split(COMMANDS_SEPARATOR);
   if (commandParts.length === 1) return [message];

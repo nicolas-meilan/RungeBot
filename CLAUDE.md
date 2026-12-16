@@ -4,7 +4,7 @@ RungeBot: a chat bot (Twitch today, other platforms later) that runs every ready
 
 ## Working rules
 
-- Answer in Rioplatense Spanish. Code, comments, README, [docs/ROADMAP.md](docs/ROADMAP.md), and the bot's chat messages are in English.
+- Answer in Rioplatense Spanish. Code, comments, README, [docs/ROADMAP.md](docs/ROADMAP.md), and the bot's chat messages are in English, except the AI assistant's fixed messages, which follow the channel's `aiChatLanguage`.
 - The repository is public: [docs/ROADMAP.md](docs/ROADMAP.md) says nothing about people, accounts (IDs, billing, keys), the developer's machine or database, or how the work is split into conversations. Those notes, the handoff between conversations, and pending manual tests go in `docs/ROADMAP.local.md`, which git ignores. The texts of stored commands, events, timers, and lists are in Spanish.
 - Before any change (editing files, scripts that write, the database, dependencies), present a short plan (goal, files or data, approach, verification, risks) and wait for explicit approval ("dale", "ok", "aprobado"). Reading code to build it is fine; questions and explanations need no plan. If the scope changes, plan again.
 - Standing approval from the user: when a change is done and `yarn verify` passes, commit it and push it to the working branch without asking (never to `main`, never force-push).

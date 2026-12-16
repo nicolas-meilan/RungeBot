@@ -4,7 +4,6 @@ import { isHttpRequestError } from '../../domain/http';
 import logger from '../../utils/logger';
 
 import {
-  AI_CONTEXT_LIMIT_MESSAGE,
   AiOptions,
   STRICT_RESPONSE_FORMAT,
   getAiSettings,
@@ -46,7 +45,7 @@ export class AiContextLimitError extends Error {
     public readonly estimatedTokens: number,
     public readonly maxTokens: number,
   ) {
-    super(AI_CONTEXT_LIMIT_MESSAGE);
+    super(`The AI request needs about ${estimatedTokens} tokens and the model accepts ${maxTokens}`);
     this.name = 'AiContextLimitError';
   }
 }

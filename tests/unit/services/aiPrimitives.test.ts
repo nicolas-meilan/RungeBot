@@ -16,6 +16,12 @@ describe('parseAiRawResult', () => {
     });
   });
 
+  it('follows the decision when the other fields contradict it', () => {
+    expect(parseAiRawResult('{"decision":"DECLINE","answer":"x","command":{"name":"!a","value":""}}')).toEqual({ declined: true });
+    expect(parseAiRawResult('{"decision":"CONVERSATION","answer":"x","command":{"name":"!a","value":""}}')).toEqual({ answer: 'x', command: undefined });
+    expect(parseAiRawResult('{"decision":"COMMAND","answer":"Which one?","command":null}')).toEqual({ answer: 'Which one?', command: undefined });
+  });
+
   it.each([
     'not json',
     '[]',

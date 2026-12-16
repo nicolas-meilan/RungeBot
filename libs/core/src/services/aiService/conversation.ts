@@ -48,7 +48,7 @@ export const saveConversationResult = (
   result: AiResult,
 ): void => {
   const history = memory.messages;
-  const assistantContent = result.answer || JSON.stringify(result.command);
+  const assistantContent = result.command ? JSON.stringify(result.command) : result.answer || '';
 
   const updatedHistory: MemoryMessage[] = [
     ...history,

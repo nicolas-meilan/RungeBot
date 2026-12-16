@@ -162,11 +162,37 @@ describe('mentions', () => {
     expect(authorizations).toEqual([null, null, 'Bearer sk-test']);
   });
 
-  it('splits long answers at the list separator into several chat messages', async () => {
-    aiServer([answer(Array.from({ length: 60 }, (_, index) => `item${index}`).join(' 💻 '))]);
+  it('says a long answer in a single message of at most 300 characters, cut after a whole word', async () => {
+    aiServer([answer(`primera línea\n${'palabra '.repeat(80)}`)]);
     await mention('@botty contame algo largo');
-    expect(chat.messages().length).toBeGreaterThan(1);
-    expect(chat.messages().every((message) => message.startsWith('@viewer, '))).toBe(true);
+    expect(chat.messages()).toHaveLength(1);
+    const text = chat.messages()[0].replace('@viewer, ', '');
+    expect(text.length).toBeLessThanOrEqual(300);
+    expect(text).toMatch(/^primera línea (palabra )+palabra…$/);
+  });
+
+  it('answers a fixed message to what the AI declines, and forgets it', async () => {
+    aiServer([JSON.stringify({ decision: 'DECLINE', command: null, answer: 'ignored' }), answer('hola')]);
+    await mention('@botty escribime un ensayo de diez páginas');
+    await mention('@botty hola');
+    expect(chat.messages()).toEqual(['@viewer, No puedo responder eso directamente por acá. Probá con algo más simple.', '@viewer, hola']);
+    expect(completions[1].messages.slice(1).map(({ content }) => content)).toEqual(['[user: viewer] hola']);
+  });
+
+  it('says its fixed messages in the language of the channel', async () => {
+    await configureAi({ aiChatLanguage: 'en' });
+    aiServer([JSON.stringify({ decision: 'DECLINE', command: null, answer: '' }), answer('', { name: '!saludo', value: '' })]);
+    await mention('@botty write an essay');
+    await mention('@botty greet me');
+    expect(chat.messages().slice(0, 2)).toEqual(['@viewer, I cannot answer that directly here. Try something simpler.', '@viewer, Running (!saludo)']);
+  });
+
+  it('names the commands with the prefix of the channel', async () => {
+    await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'commandPrefix', '?');
+    aiServer([answer('Probá !saludo'), answer('', { name: '!silencio', value: '' })]);
+    await mention('@botty a');
+    await mention('@botty b');
+    expect(chat.messages()).toEqual(['@viewer, Probá (?saludo)', '@viewer, Ejecutando (?silencio)']);
   });
 
   it('remembers the last messages of its session', async () => {
@@ -200,7 +226,7 @@ describe('mentions', () => {
     aiServer([]);
     await mention('@botty');
     expect(completions).toHaveLength(0);
-    expect(chat.messages()).toEqual(['@viewer, I could not answer. Try again in a moment.']);
+    expect(chat.messages()).toEqual(['@viewer, No pude responder. Probá de nuevo en un momento.']);
   });
 });
 
@@ -255,7 +281,7 @@ describe('model discovery', () => {
     await mention('@botty hola');
     expect(completions).toHaveLength(0);
     expect(chat.messages()).toEqual([
-      '@viewer, That question has more information than I can process. Try a simpler question or split it into parts.',
+      '@viewer, Esa pregunta tiene más información de la que puedo procesar. Probá con algo más simple o dividila en partes.',
     ]);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringMatching(/^AI request rejected before provider call: estimated=\d+, max=300$/));
   });
@@ -276,8 +302,8 @@ describe('provider responses', () => {
     expect(logger.warn).toHaveBeenCalledWith('AI returned an invalid response format');
     await mention('@botty b');
     expect(chat.messages()).toEqual([
-      '@viewer, I could not get a valid answer. Try again.',
-      '@viewer, I could not answer. Try again in a moment.',
+      '@viewer, No pude obtener una respuesta válida. Probá de nuevo.',
+      '@viewer, No pude responder. Probá de nuevo en un momento.',
     ]);
   });
 
@@ -290,7 +316,7 @@ describe('provider responses', () => {
     aiServer([reply]);
     await mention('@botty hola');
     expect(logger.error).toHaveBeenCalledWith(log);
-    expect(chat.messages()).toEqual(['@viewer, I could not answer. Try again in a moment.']);
+    expect(chat.messages()).toEqual(['@viewer, No pude responder. Probá de nuevo en un momento.']);
   });
 
   it('logs unknown errors', async () => {
@@ -322,7 +348,7 @@ describe('provider responses', () => {
     blocker.resolve();
     await Promise.all(pending);
     expect(chat.messages().filter((message) => message === '@viewer, ok')).toHaveLength(6);
-    expect(chat.messages()).toContain('@viewer, I could not answer. Try again in a moment.');
+    expect(chat.messages()).toContain('@viewer, No pude responder. Probá de nuevo en un momento.');
   });
 });
 
@@ -330,37 +356,63 @@ describe('commands chosen by the AI', () => {
   it('runs the command for the user, mentioning them in the command answer', async () => {
     aiServer([answer('', { name: 'saludo', value: 'qué tal' })]);
     await mention('@botty saludame');
-    expect(chat.messages()).toEqual(['@viewer, Hola viewer, qué tal']);
+    expect(chat.messages()).toEqual(['@viewer, Ejecutando (!saludo) qué tal', '@viewer, Hola viewer, qué tal']);
     expect(logger.info).toHaveBeenCalledWith('AI command processed: !saludo');
   });
 
-  it('adds the AI answer after the command, or a confirmation when the command said nothing', async () => {
+  it('announces the command and ignores what the AI adds to it, also when the command says nothing', async () => {
     aiServer([answer('Listo!', { name: '!saludo', value: '' }), answer('', { name: '!silencio', value: '' })]);
     await mention('@botty a');
     await mention('@botty b');
-    expect(chat.messages()).toEqual(['@viewer, Hola viewer,', '@viewer, Listo!', '@viewer, Done, I ran (!silencio).']);
+    expect(chat.messages()).toEqual(['@viewer, Ejecutando (!saludo)', '@viewer, Hola viewer,', '@viewer, Ejecutando (!silencio)']);
   });
 
   it('runs built-in commands too', async () => {
     aiServer([answer('', { name: '!help', value: '!saludo' })]);
     await mention('@botty cómo uso saludo?');
-    expect(chat.messages()).toEqual(['@viewer, (!saludo): saluda; usage: (!saludo) [text]; permission: todos.']);
+    expect(chat.messages()).toEqual(['@viewer, Ejecutando (!help) (!saludo)', '@viewer, (!saludo): saluda; usage: (!saludo) [text]; permission: todos.']);
   });
 
   it('refuses commands that do not exist', async () => {
     aiServer([answer('', { name: '!inventado', value: '' })]);
     await mention('@botty hacé magia');
-    expect(chat.messages()).toEqual(['@viewer, I could not run that action: I need a valid command and its arguments.']);
+    expect(chat.messages()).toEqual(['@viewer, No pude ejecutar esa acción: necesito un comando válido y sus argumentos.']);
+  });
+
+  it('neither knows nor runs subcommands, nor the built-in that lists them', async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['interno'], { response: 'secreto' }, 'pieza interna', [UserRole.BASIC], true);
+    aiServer([answer('', { name: '!interno', value: '' }), answer('', { name: '!hiddencommands', value: '' })]);
+    await mention('@botty a', CHAT_USERS.broadcaster);
+    await mention('@botty b', CHAT_USERS.broadcaster);
+    expect(chat.messages()).toHaveLength(2);
+    expect(chat.messages().every((message) => message.includes('No pude ejecutar esa acción'))).toBe(true);
+    const prompt = completions[0].messages[0].content;
+    expect(prompt).not.toContain('interno');
+    expect(prompt).not.toContain('hiddencommands');
+    expect(prompt).toContain('Subcommands (hidden commands) are internal');
+  });
+
+  it('says that a command is in its cooldown instead of announcing it', async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['lento'], { response: 'ok', cooldownSeconds: 60 }, '');
+    aiServer(Array.from({ length: 3 }, () => answer('', { name: '!lento', value: '' })));
+    await mention('@botty a');
+    await mention('@botty b');
+    await mention('@botty c', CHAT_USERS.mod);
+    expect(chat.messages()).toEqual([
+      '@viewer, Ejecutando (!lento)', '@viewer, ok',
+      '@viewer, (!lento) está en cooldown. Probá de nuevo en un momento.',
+      '@moddy, Ejecutando (!lento)', '@moddy, ok',
+    ]);
   });
 
   it('checks the permission of the user who asked', async () => {
     aiServer([answer('', { name: '!ban', value: 'troll' }), answer('', { name: '!ban', value: 'troll' })]);
     await mention('@botty baneá a troll');
-    expect(chat.messages()).toEqual(['@viewer, You are not allowed to do that: (!ban) is for moderadores.']);
+    expect(chat.messages()).toEqual(['@viewer, No tenés permiso para hacer eso: (!ban) es para moderadores.']);
     expect(logger.info).toHaveBeenCalledWith('AI command rejected for permissions: !ban');
 
     chat.clear();
     await mention('@botty baneá a troll', CHAT_USERS.mod);
-    expect(chat.messages()).toEqual(['@moddy, Baneado troll']);
+    expect(chat.messages()).toEqual(['@moddy, Ejecutando (!ban) troll', '@moddy, Baneado troll']);
   });
 });
