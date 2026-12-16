@@ -30,7 +30,7 @@ describe('AI helper template check', () => {
     ['{random.pick=(participantes)} ¡Felicidades {USER.displayName}! {list.clear=participantes}', /no function random\.pick/],
     ['{list.clear=participantes}', /no function list\.clear/],
     ['{cleanlist=participantes}', /badly written/],
-    ['{random=(1,6)+1}', /badly written/],
+    ['{random=(1,6)+1}', /closes before/],
     ['{if=({VALUE} == 1 / sí / {winner=(x)})}', /no function winner/],
     ['{if=({USER.username} == streamer / sí / no)}', /streamer is not a variable.*Quote it/],
     ['{if=({VALUE} / sí / no)}', /comparison operator/],
@@ -51,7 +51,7 @@ describe('AI helper template check', () => {
     ['{command=(!nada)}', /no command !nada/],
     ['{command=(!prueba)}', /cannot call itself/],
     ['{delay=(hola)}', /delay requires/],
-    ['Hola {USER.displayName', /unclosed/],
+    ['Hola {USER.displayName', /never closed/],
   ])('rejects %s', async (response, reason) => {
     await expect(check(response)).rejects.toThrow(reason);
   });
@@ -64,22 +64,22 @@ describe('AI helper template check', () => {
     '{command=(!hola {VALUE})} {sortlist=({LIST.participantes.value}, {LIST.participantes.puntos}, " | ", desc, number, numbered)}',
     '{LIST.participantes.find({USER.username}).puntos}',
   ])('accepts %s', async (response) => {
-    await expect(check(response)).resolves.toBeUndefined();
+    await expect(check(response)).resolves.toBeDefined();
   });
 
   it('checks each part of a request with its own variables', async () => {
     await expect(check('{ENDPOINT_RESPONSE.data.0.id}', {
       url: 'https://api.test/x?id={TWITCH_BROADCASTER_ID}&q={texto}', headers: { Authorization: '{MI_CLAVE}' }, error: 'Falló {ENDPOINT_ERROR.status}',
-    })).resolves.toBeUndefined();
+    })).resolves.toBeDefined();
     await expect(check('ok', { url: 'https://api.test/{urlencode=({VALUE})}' })).rejects.toThrow(/request would not work.*no function urlencode/);
     await expect(check('ok', { error: '{ENDPOINT_RESPONSE.x}' })).rejects.toThrow(/request\.error/);
   });
 
   it('knows what each action has, and that none sends a request', async () => {
-    await expect(checkActionTemplate(target(), 'event', 'Gracias {DATA.user_name}: {MESSAGE}')).resolves.toBeUndefined();
+    await expect(checkActionTemplate(target(), 'event', 'Gracias {DATA.user_name}: {MESSAGE}')).resolves.toBeDefined();
     await expect(checkActionTemplate(target(), 'timer', 'Hola {DATA.user_name}')).rejects.toThrow(/DATA} has no value here/);
     await expect(checkActionTemplate(target(), 'timer', 'Hola {nombre}')).rejects.toThrow(/nombre is not a variable/);
-    await expect(checkActionTemplate(target(), 'expiration', '{ITEM.value} salió de {LIST_NAME}')).resolves.toBeUndefined();
+    await expect(checkActionTemplate(target(), 'expiration', '{ITEM.value} salió de {LIST_NAME}')).resolves.toBeDefined();
     await expect(checkActionTemplate(target(), 'event', 'url=(https://api.test GET response="x")')).rejects.toThrow(/cannot send a request/);
     await expect(checkActionTemplate(target(), 'event', '{"response":"x"}')).rejects.toThrow(/cannot send a request/);
   });

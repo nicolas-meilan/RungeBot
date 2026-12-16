@@ -5,6 +5,7 @@ import {
   getChatCommandArgumentNames, rehearseChatTemplate, REHEARSAL_SAMPLE, TEMPLATE_FUNCTION_NAMES,
   type ChatCommandDefinition, type TemplateCommandResolver,
 } from '../chatCommandExecutor';
+import { findBracketMistake } from './templateRepair';
 
 /*
  * Models make up syntax, and the engine writes in the chat what it does not know. So what the helper
@@ -22,6 +23,18 @@ export interface TemplateCheckTarget {
   channelId: number;
   repos: Repositories;
 }
+
+/** What a template does besides writing, found out by the rehearsal. */
+export interface TemplateEffects {
+  /** The lists it changes, and the commands it does it with. */
+  lists: Map<string, Set<string>>;
+  /** The lists it reads. */
+  reads: Set<string>;
+  /** The commands it runs. */
+  commands: Set<string>;
+}
+
+const newEffects = (): TemplateEffects => ({ lists: new Map(), reads: new Set(), commands: new Set() });
 
 type Where = 'command' | 'subcommand' | 'event' | 'timer' | 'expiration';
 
@@ -61,7 +74,7 @@ interface Scope {
   inRequest?: boolean;
 }
 
-const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope: Scope) => {
+const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope: Scope, effects: TemplateEffects) => {
   const lists = new Set((await repos.chatLists.getChatListDetails(channelId)).map(({ name }) => name));
   const allowed = [...VARIABLES[scope.where], ...(scope.extra ?? [])];
   const argumentNames = scope.argumentNames ?? [];
@@ -74,6 +87,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
   const listValue = ([name, field, index, ...rest]: string[]): unknown => {
     if (!name || !field) throw new TemplateCheckError('Read a list as {LIST.name.value}, {LIST.name.value.0}, or {LIST.name.find(key).field}.');
     requireList(name);
+    effects.reads.add(name.toLowerCase());
     if (field === 'ison' && index === undefined) return true;
     if (NOT_LIST_FIELDS.has(field.toLowerCase()) || rest.length || (index !== undefined && !/^\d+$/.test(index))) {
       throw new TemplateCheckError(`{LIST.${[name, field, index, ...rest].filter(Boolean).join('.')}} does not exist. A list gives {LIST.${name}.value} (all), {LIST.${name}.value.0} (first), {LIST.${name}.ison}, and {random=({LIST.${name}.value})} picks one.`);
@@ -105,6 +119,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
     if (name && TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) {
       throw new TemplateCheckError(`{${expression}} is badly written: functions are {${name}=(...)}, with nothing after the parenthesis.`);
     }
+    if (/^\s*LIST\./.test(expression)) throw new TemplateCheckError(`{${expression}} is badly written: a field of one item is {LIST.name.find(key).field}.`);
     throw new TemplateCheckError(name
       ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}.`
       : `{${expression}} is not a variable or a function.`);
@@ -119,6 +134,8 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
         throw new TemplateCheckError(`${command.slice(1)} takes ${min === max ? min : `${min} to ${max}`} values separated by commas. Quote a value that has a comma.`);
       }
       if (command !== ADMIN_COMMANDS.ADD_LIST) requireList(listArguments[0]);
+      const list = listArguments[0].toLowerCase();
+      effects.lists.set(list, (effects.lists.get(list) ?? new Set()).add(command));
       for (const argument of listArguments.slice(1)) {
         if (!argument.startsWith('{') || !argument.endsWith('}')) continue;
         try {
@@ -135,14 +152,22 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
     if (!known) throw new TemplateCheckError(`There is no command ${command}: create it first with save_command.`);
     // A list built-in called as a command separates with /, and its list is the first value.
     if (isListCommand(command) && command !== ADMIN_COMMANDS.ADD_LIST) requireList(rawArguments.split('/')[0]);
+    effects.commands.add(command);
     return REHEARSAL_SAMPLE;
   };
 
   return async (template: string, what: string): Promise<void> => {
     try {
+      // Without braces the engine writes it, and it looks done.
+      const [, name] = scope.inRequest ? [] : /(?<![\w{?&/.-])([a-z][a-z_]{2,})=\(/i.exec(template) ?? [];
+      if (name && !TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) unknown(`${name}=()`);
       await rehearseChatTemplate(template, { variable, unknown }, resolver);
     } catch (error) {
-      throw new TemplateCheckError(`${what} would not work: ${error instanceof Error ? error.message : String(error)} Nothing was saved. Fix it and try again.`);
+      const message = error instanceof Error ? error.message : String(error);
+      // The engine only says that something is open: say where.
+      const mistake = findBracketMistake(template);
+      const hint = /\{\s*if\b/i.test(template) && (mistake || /^if /.test(message)) ? ' if is {if=(A == B / text when true / text when false)}: no then, no else.' : '';
+      throw new TemplateCheckError(`${what} would not work: ${mistake ?? message}${hint} Nothing was saved. Fix it and try again.`);
     }
   };
 };
@@ -152,29 +177,33 @@ const textsOf = (value: unknown): string[] => {
   return value && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : [];
 };
 
-/** Rejects with a TemplateCheckError when some template of the command would fail, or show in the chat as it is written. */
+/** Rejects with a TemplateCheckError when some template of the command would fail, or show in the chat as it is written. Says what they do. */
 export const checkCommandTemplates = async (
   target: TemplateCheckTarget,
   { aliases, definition, isSubcommand }: { aliases: string[]; definition: ChatCommandDefinition; isSubcommand: boolean },
-): Promise<void> => {
+): Promise<TemplateEffects> => {
+  const effects = newEffects();
   const base: Scope = { where: isSubcommand ? 'subcommand' : 'command', aliases, argumentNames: getChatCommandArgumentNames(definition) };
   const { request } = definition;
-  const checkResponse = await createRehearsal(target, request ? { ...base, extra: ['ENDPOINT_RESPONSE', 'ENDPOINT_ARGUMENT'] } : base);
+  const checkResponse = await createRehearsal(target, request ? { ...base, extra: ['ENDPOINT_RESPONSE', 'ENDPOINT_ARGUMENT'] } : base, effects);
   await checkResponse(definition.response, 'response');
-  if (!request) return;
-  const checkRequest = await createRehearsal(target, { ...base, inRequest: true });
+  if (!request) return effects;
+  const checkRequest = await createRehearsal(target, { ...base, inRequest: true }, effects);
   for (const template of textsOf([request.url, request.headers, request.body])) await checkRequest(template, 'request');
-  const checkFailure = await createRehearsal(target, { ...base, extra: ['ENDPOINT_ERROR', 'ENDPOINT_ARGUMENT'] });
+  const checkFailure = await createRehearsal(target, { ...base, extra: ['ENDPOINT_ERROR', 'ENDPOINT_ARGUMENT'] }, effects);
   await checkFailure(request.error, 'request.error');
+  return effects;
 };
 
 /** The same for the action of an event, a timer, or the expiration of a list. */
-export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'event' | 'timer' | 'expiration', action: string): Promise<void> => {
+export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'event' | 'timer' | 'expiration', action: string): Promise<TemplateEffects> => {
   // Stored, it would send the request: only a command can, and the person accepts it.
   if (/^\s*(?:url\s*=|\{\s*")/i.test(action)) {
     throw new TemplateCheckError('An action cannot send a request: save a subcommand with it and call it with {command=(!alias)}.');
   }
-  await (await createRehearsal(target, { where }))(action, 'The action');
+  const effects = newEffects();
+  await (await createRehearsal(target, { where }, effects))(action, 'The action');
+  return effects;
 };
 
 const ALERT_VARIABLES = ['USER', 'EVENT', 'DATA', 'MESSAGE', 'VALUE', 'RESPONSE', 'SILENT_RESPONSE', 'ENDPOINT_RESPONSE', 'EVENT_NAME', 'EVENT_TYPE', 'OVERLAY_HOST'];

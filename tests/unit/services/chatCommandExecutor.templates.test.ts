@@ -193,6 +193,8 @@ describe('if', () => {
   });
 
   it('rejects malformed conditions and mixed types', async () => {
+    // Nested as deep as a counter that is created or increased.
+    expect(await render('{if=(1 == 1 / {if=(1 == 1 / {if=(1 == 1 / {if=(1 == 1 / {math=({math=(1 + 1)} + 1)} / no)} / no)} / no)} / no)}', {})).toBe('3');
     await expect(render('{if=(1 == 1 / only one branch)}', {})).rejects.toThrow('if requires a condition');
     await expect(render('{if=(1 / a / b)}', {})).rejects.toThrow('if conditions require a comparison operator.');
     await expect(render('{if=(1 == "hola" / a / b)}', {})).rejects.toThrow('of the same type');
@@ -327,7 +329,7 @@ describe('evaluation limits', () => {
   });
 
   it('stops templates nested too deeply', async () => {
-    const nested = `${'{'.repeat(15)}VALUE${'}'.repeat(15)}`;
+    const nested = `${'{'.repeat(30)}VALUE${'}'.repeat(30)}`;
     await expect(render(nested, { VALUE: 'x' })).rejects.toThrow('Command template exceeded its evaluation limits.');
   });
 

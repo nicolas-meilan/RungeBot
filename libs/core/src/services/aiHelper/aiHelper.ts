@@ -6,7 +6,7 @@ import {
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
 import { AI_HELPER_TOOLS, getAiHelperPrompt } from './prompt';
-import { isExplainedError, runAiHelperTool, type AiHelperChange, type AiHelperChannel } from './tools';
+import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel } from './tools';
 import {
   AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperResult,
 } from './types';
@@ -17,7 +17,9 @@ export const AI_HELPER_MAX_MESSAGES = 20;
 export const AI_HELPER_IDLE_MS = 2 * 60 * 60 * 1000;
 export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
 /** Requests to the model for one message: each one may run several tools. */
-const MAX_STEPS = 8;
+const MAX_STEPS = 12;
+/** A person waits for the answer, and the model of a home computer takes long: the chat's timeout would be too short. */
+const MIN_TIMEOUT_MS = 120_000;
 /** Things done that the model is reminded of. */
 const MAX_DONE = 30;
 
@@ -153,9 +155,13 @@ export class AiHelper {
     ];
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
+    const created = new Set<string>();
+    const rejected = new Set<string>();
+    let saved = new Set<string>();
+    const ai = { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
     for (let step = 0; step < MAX_STEPS; step += 1) {
-      const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, this.options.ai);
+      const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai);
       if (!toolCalls.length) {
         answer.text = content;
         if (!content && !answer.results.length && !answer.confirmations.length) answer.error = 'incomplete';
@@ -165,11 +171,26 @@ export class AiHelper {
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
       // One at a time and in order: a timer may call the command saved just before it.
       for (const call of toolCalls) {
-        const outcome = await runAiHelperTool({ ...channel, said }, call.function.name, call.function.arguments);
-        messages.push({ role: 'tool', tool_call_id: call.id, content: outcome.answer });
+        // A small model may send the same until the steps run out.
+        const sent = `${call.function.name} ${call.function.arguments}`;
+        if (saved.has(sent)) {
+          messages.push({ role: 'tool', tool_call_id: call.id, content: 'It is already saved exactly like this. If nothing else is missing, answer the person.' });
+          continue;
+        }
+        const outcome = await runAiHelperTool({ ...channel, said, created }, call.function.name, call.function.arguments);
+        const repeated = outcome.answer.startsWith('ERROR') && rejected.has(sent);
+        if (outcome.answer.startsWith('ERROR')) rejected.add(sent);
+        messages.push({
+          role: 'tool', tool_call_id: call.id, content: repeated ? `${outcome.answer} You already sent exactly this: write it in another, simpler way.` : outcome.answer,
+        });
         if (outcome.result || outcome.change || outcome.asks) failed.delete(call.function.name);
         else if (call.function.name.startsWith('save_')) failed.add(call.function.name);
-        if (outcome.result) await this.record(channel.id, conversation, answer, outcome.result);
+        if (outcome.result) {
+          // Another version of something may go back to an earlier one.
+          saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `))).add(sent);
+          if (outcome.result.action === 'created') created.add(itemKey(outcome.result));
+          await this.record(channel.id, conversation, answer, outcome.result);
+        }
         if (outcome.change) this.ask(conversation, answer, outcome.change);
       }
     }
@@ -178,8 +199,11 @@ export class AiHelper {
   }
 
   private async record(channelId: number, conversation: Conversation, message: AiHelperMessage, result: AiHelperResult): Promise<void> {
-    message.results.push(result);
-    this.remember(conversation, `${result.action} ${describeItem(result)}`);
+    // Corrected in the same answer: for the person it is still the one thing that was created.
+    if (!message.results.some((earlier) => itemKey(earlier) === itemKey(result) && earlier.action !== 'removed' && result.action === 'updated')) {
+      message.results.push(result);
+      this.remember(conversation, `${result.action} ${describeItem(result)}`);
+    }
     await this.options.onChanged(channelId, result.kind);
   }
 

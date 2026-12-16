@@ -158,6 +158,41 @@ describe('AI helper', () => {
     expect(answer.error).toBeUndefined();
   });
 
+  it('says what each thing does, and lets the model correct what it just created', async () => {
+    const join = (response: string): Step => [['save_command', { aliases: ['unirme'], response }]];
+    const add = '{addlistitem=(jugadores, {"key":"{USER.username}","value":"{USER.displayName}"})}';
+    model(
+      [['save_list', { name: 'jugadores', expireAfterMinutes: 0 }]],
+      join('¡{USER.displayName} se unió!'),
+      join(`{if=(${add}) / ¡Adentro! / Ya estabas}`),
+      join(`{if=(${add}) / ¡Adentro! / Ya estabas}`),
+      [['save_command', { aliases: ['jugadores'], response: '{LIST.jugadores.value}' }]],
+      'Listo.',
+    );
+    const answer = (await send('Una lista de jugadores con !unirme')).at(-1)!;
+    expect(answer.error).toBeUndefined();
+    expect(answer.confirmations).toEqual([]);
+    expect(answer.results.map(({ name, action }) => `${action} ${name}`)).toEqual(['created jugadores', 'created unirme', 'created jugadores']);
+    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content)).toEqual([
+      'Saved: list jugadores.',
+      'Saved: command unirme. It writes a text and changes nothing.',
+      'Saved: command unirme. It changes the list jugadores: it adds items, and an item already there stays as it was.',
+      expect.stringMatching(/^It is already saved exactly like this/),
+      'Saved: command jugadores. It shows the list jugadores and changes nothing.',
+    ]);
+    expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'unirme')!.definition.response).toBe(`{if=(${add} == true / ¡Adentro! / Ya estabas)}`);
+  });
+
+  it('says where a template is wrong, and that it was already sent', async () => {
+    const broken: Step = [['save_command', { aliases: ['x'], response: '{if=(1 == 1) then hola else chau}' }]];
+    model(broken, broken, [['save_command', { aliases: ['x'], response: '{silent=(save_alert=(hola))}' }]], 'No pude.');
+    expect((await send('Probá')).at(-1)).toMatchObject({ error: 'not-saved', results: [] });
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
+    expect(answers[0]).toMatch(/parenthesis of \{if=\( closes before "then hola.*no then, no else/);
+    expect(answers[1]).toMatch(/already sent exactly this/);
+    expect(answers[2]).toMatch(/There is no function save_alert/);
+  });
+
   it('asks for the links instead of making them up', async () => {
     const save = (link: string): Step => [['save_command', { aliases: ['redes'], response: `Instagram: ${link}` }]];
     model(save('https://instagram.com/tu_usuario'), '¿Cuál es tu Instagram?');
@@ -270,12 +305,12 @@ describe('AI helper', () => {
     await send('Hola');
     // About 4 characters per token.
     expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2500);
-    const topics = ['templates', 'lists', 'events', 'requests', 'alerts'];
+    const topics = ['templates', 'events', 'requests', 'alerts'];
     model(topics.map((topic): ToolCall => ['read_reference', { topic }]), 'Ya sé.');
     await send('Aprendé');
     const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);
     for (const answer of answers) expect(answer.length / 4).toBeLessThan(500);
-    const reference = answers.join('\n');
+    const reference = [asked[0]!.messages[0]!.content, ...answers].join('\n');
     // The list functions save_list and remove already cover.
     for (const { name } of FUNCTIONS.filter((entry) => !['addlist', 'removelist'].includes(entry.name))) expect(reference, name).toContain(`{${name}=(`);
     for (const key of EVENTSUB_EVENT_KEYS) expect(reference, key).toContain(key);
@@ -294,9 +329,9 @@ describe('AI helper', () => {
     // A call the server could not read is tried again.
     model(400, 'Hola');
     expect((await send('Hola')).at(-1)).toMatchObject({ text: 'Hola' });
-    model(...Array.from({ length: 10 }, (): Step => [['read_channel', { kind: 'timer' }]]));
+    model(...Array.from({ length: 14 }, (): Step => [['read_channel', { kind: 'timer' }]]));
     expect((await send('Dale')).at(-1)!.error).toBe('incomplete');
-    expect(asked).toHaveLength(8);
+    expect(asked).toHaveLength(12);
   });
 
   it('remembers the last 20 messages until it is cleared or two hours pass', async () => {

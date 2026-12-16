@@ -113,7 +113,8 @@ const MAX_ENDPOINT_TIMEOUT_MS = 10_000;
 const MAX_ARGUMENT_LENGTH = 500;
 const MAX_CHAT_RESPONSE_LENGTH = 400;
 const MAX_TEMPLATE_LENGTH = 4_000;
-const MAX_TEMPLATE_DEPTH = 12;
+/** Each function inside another takes two or three: enough for an if that updates a list with a sum. */
+const MAX_TEMPLATE_DEPTH = 24;
 const MAX_TEMPLATE_OPERATIONS = 200;
 const MIN_DELAY_SECONDS = 1;
 const MAX_DELAY_SECONDS = 300;
@@ -956,7 +957,7 @@ const findByKey = (source: unknown, key: string): Record<string, unknown> | unde
 
 const FIND_PATH_PATTERN = /^([A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)\.find\(/;
 
-const findComparison = (source: string): { index: number; operator: string } | undefined => {
+export const findComparison = (source: string): { index: number; operator: string } | undefined => {
   let quote = '';
   let escaped = false;
   const closers: string[] = [];
