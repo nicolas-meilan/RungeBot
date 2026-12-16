@@ -5,6 +5,7 @@ import {
   getChatCommandArgumentNames, rehearseChatTemplate, REHEARSAL_SAMPLE, TEMPLATE_FUNCTION_NAMES,
   type ChatCommandDefinition, type TemplateCommandResolver,
 } from '../chatCommandExecutor';
+import { getEventFields } from './eventFields';
 import { findBracketMistake } from './templateRepair';
 
 /*
@@ -64,6 +65,8 @@ const ARGUMENT_COUNTS: Record<string, [min: number, max: number]> = {
 
 interface Scope {
   where: Where;
+  /** The event or reward it runs on, whose {DATA...} is known. */
+  eventKey?: string;
   /** Besides the runtime variables of where it runs. */
   extra?: RuntimeVariable[];
   /** The {lowercase} arguments of the command. */
@@ -74,6 +77,13 @@ interface Scope {
   inRequest?: boolean;
 }
 
+const requireEventField = (eventKey: string, field: string): void => {
+  const fields = getEventFields(eventKey);
+  // {DATA.reward} and {DATA.labels.0} are there too.
+  if (!field || fields.some((known) => known === field || known.startsWith(`${field}.`) || field.startsWith(`${known}.`))) return;
+  throw new TemplateCheckError(`{DATA.${field}} does not exist in ${eventKey}. It has: ${fields.join(', ')}.`);
+};
+
 const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope: Scope, effects: TemplateEffects) => {
   const lists = new Set((await repos.chatLists.getChatListDetails(channelId)).map(({ name }) => name));
   const allowed = [...VARIABLES[scope.where], ...(scope.extra ?? [])];
@@ -81,7 +91,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
 
   const requireList = (rawName: string): void => {
     const name = rawName.trim().toLowerCase();
-    if (!lists.has(name)) throw new TemplateCheckError(`There is no list ${name}: create it first with save_list.`);
+    if (!lists.has(name)) throw new TemplateCheckError(`There is no list ${name}${lists.size ? ` (there are: ${[...lists].join(', ')})` : ''}: create it first with save_list.`);
   };
 
   const listValue = ([name, field, index, ...rest]: string[]): unknown => {
@@ -107,6 +117,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
         if (fields.length !== 1 || !(fields[0] in USER_SAMPLE)) throw new TemplateCheckError(`{${path}} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
         return USER_SAMPLE[fields[0]];
       }
+      if (root === 'DATA' && scope.eventKey) requireEventField(scope.eventKey, fields.join('.'));
       if (root === 'STREAM_IS_ONLINE') return true;
       return REHEARSAL_SAMPLE;
     }
@@ -121,7 +132,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
     }
     if (/^\s*LIST\./.test(expression)) throw new TemplateCheckError(`{${expression}} is badly written: a field of one item is {LIST.name.find(key).field}.`);
     throw new TemplateCheckError(name
-      ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}.`
+      ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}. The ones you do not know are in read_reference, topic templates.`
       : `{${expression}} is not a variable or a function.`);
   };
 
@@ -195,26 +206,27 @@ export const checkCommandTemplates = async (
   return effects;
 };
 
-/** The same for the action of an event, a timer, or the expiration of a list. */
-export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'event' | 'timer' | 'expiration', action: string): Promise<TemplateEffects> => {
+/** The same for the action of an event (`eventKey`), a timer, or the expiration of a list. */
+export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'event' | 'timer' | 'expiration', action: string, eventKey?: string): Promise<TemplateEffects> => {
   // Stored, it would send the request: only a command can, and the person accepts it.
   if (/^\s*(?:url\s*=|\{\s*")/i.test(action)) {
     throw new TemplateCheckError('An action cannot send a request: save a subcommand with it and call it with {command=(!alias)}.');
   }
   const effects = newEffects();
-  await (await createRehearsal(target, { where }, effects))(action, 'The action');
+  await (await createRehearsal(target, { where, eventKey }, effects))(action, 'The action');
   return effects;
 };
 
 const ALERT_VARIABLES = ['USER', 'EVENT', 'DATA', 'MESSAGE', 'VALUE', 'RESPONSE', 'SILENT_RESPONSE', 'ENDPOINT_RESPONSE', 'EVENT_NAME', 'EVENT_TYPE', 'OVERLAY_HOST'];
 
-/** The text of an alert: the overlay fills its variables and has no functions. */
-export const checkAlertText = (text: string): void => {
+/** The text of an alert: the overlay fills its variables and has no functions. `eventKey` is the event or reward that shows it. */
+export const checkAlertText = (text: string, eventKey?: string): void => {
   for (const [expression, inside] of text.matchAll(/\{([^{}]*)\}?/g)) {
-    const [root, field] = inside.split('.');
+    const [root, field, ...rest] = inside.split('.');
     if (!expression.endsWith('}') || !/^[A-Z][A-Z_]*(?:\.[A-Za-z0-9_-]+)*$/.test(inside) || !ALERT_VARIABLES.includes(root)) {
       throw new TemplateCheckError(`${expression} does not work in an alert: it has variables (${ALERT_VARIABLES.join(', ')}) and no functions. Put the function in the command and show {RESPONSE}. Nothing was saved.`);
     }
+    if (root === 'DATA' && eventKey) requireEventField(eventKey, [field, ...rest].filter(Boolean).join('.'));
     if (root === 'USER' && field !== undefined && !(field in USER_SAMPLE)) {
       throw new TemplateCheckError(`${expression} does not exist in an alert: use {USER.displayName} or {USER.username}. Nothing was saved.`);
     }

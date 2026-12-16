@@ -26,6 +26,9 @@ let cookie: string;
 let modCookie: string;
 let asked: ModelRequest[];
 
+/** The model asks how these work, as it must before saving them. */
+const reads = (...topics: string[]): ToolCall[] => topics.map((topic): ToolCall => ['read_reference', { topic }]);
+
 /** The AI server answers these steps, one per request. */
 const model = (...steps: Step[]) => {
   asked = [];
@@ -89,6 +92,7 @@ describe('AI helper', () => {
     model([
       ['save_command', { aliases: ['!dado'], response: '{USER.displayName} sacó {random=(1,6)}', allowedRoles: ['VIP', 'MOD'] }],
       ['save_timer', { name: 'aviso', minutes: 30, action: '{command=(!dado)}' }],
+      ...reads('events', 'alerts'),
     ], [
       ['save_event', { source: 'event', event: 'onraid', action: '¡Gracias {DATA.from_broadcaster_user_name}!' }],
       ['save_event', { source: 'reward', event: 'Hidratate', action: 'A tomar agua' }],
@@ -127,6 +131,7 @@ describe('AI helper', () => {
 
   it('tells the model what is wrong, so it can fix it', async () => {
     model(
+      reads('events'),
       [['save_timer', { name: 'aviso', minutes: 30, action: '{command=(!nada)}' }]],
       [['save_command', { aliases: ['help'], response: 'x' }]],
       [['save_event', { source: 'event', event: 'oninvento', action: 'x' }]],
@@ -135,7 +140,7 @@ describe('AI helper', () => {
       'No pude.',
     );
     expect((await send('Probá')).at(-1)).toMatchObject({ text: 'No pude.', results: [], confirmations: [] });
-    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content)).toEqual([
+    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').slice(1).map(({ content }) => content)).toEqual([
       'ERROR: Command !nada not found.',
       expect.stringMatching(/^ERROR: .*reserved for a built-in command/),
       'ERROR: oninvento is not a Twitch event.',
@@ -193,6 +198,18 @@ describe('AI helper', () => {
     expect(answers[2]).toMatch(/There is no function save_alert/);
   });
 
+  it('saves nothing about a topic the model did not read, nor a field of an event that does not exist', async () => {
+    const raid = (field: string): ToolCall[] => [['save_event', { source: 'event', event: 'raid', action: `Gracias {DATA.${field}}` }]];
+    // The second one was written before reading too: both came in the same step.
+    model([...raid('cantidad'), ...raid('viewers')], raid('cantidad'), raid('viewers'), 'Listo.');
+    expect((await send('Agradecé los raids')).at(-1)).toMatchObject({ results: [{ kind: 'event', name: 'onraid', action: 'created' }] });
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);
+    expect(answers[0]).toMatch(/^NOT SAVED: [\s\S]*onraid: from_broadcaster_user_name, viewers/);
+    expect(answers[1]).toMatch(/^NOT SAVED/);
+    expect(answers[2]).toMatch(/\{DATA\.cantidad} does not exist in onraid\. It has: .*viewers/);
+    expect(answers[3]).toMatch(/^Saved: event onraid/);
+  });
+
   it('asks for the links instead of making them up', async () => {
     const save = (link: string): Step => [['save_command', { aliases: ['redes'], response: `Instagram: ${link}` }]];
     model(save('https://instagram.com/tu_usuario'), '¿Cuál es tu Instagram?');
@@ -241,7 +258,7 @@ describe('AI helper', () => {
     await events.addEvent(OWNER_USER_ID, 'powerup', 'agua', 'x');
     await timers.addTimer(OWNER_USER_ID, 'aviso', 5, 'x');
     await lists.saveList(OWNER_USER_ID, 'cola');
-    model([['save_alert', { source: 'reward', name: 'agua', text: 'Agua' }]], 'Listo');
+    model(reads('alerts', 'events'), [['save_alert', { source: 'reward', name: 'agua', text: 'Agua' }]], 'Listo');
     await send('Alerta');
     model([
       ['remove', { kind: 'event', name: 'Agua' }], ['remove', { kind: 'timer', name: 'aviso' }],
@@ -265,7 +282,7 @@ describe('AI helper', () => {
       method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}',
       headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: '{TWITCH_USER_ACCESS_TOKEN}' }, error: 'Falló',
     };
-    model([['save_command', { aliases: ['seguidores'], response: 'Somos {ENDPOINT_RESPONSE.total}', request: apiRequest }]], 'Aceptá.');
+    model(reads('requests'), [['save_command', { aliases: ['seguidores'], response: 'Somos {ENDPOINT_RESPONSE.total}', request: apiRequest }]], 'Aceptá.');
     const [waiting] = (await send('Contá seguidores')).at(-1)!.confirmations;
     expect(waiting).toMatchObject({ change: 'create', detail: expect.stringContaining('GET https://api.twitch.tv/') });
     expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'seguidores')).toBeUndefined();

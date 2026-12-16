@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks } from '@runge-bot/core/services/aiHelper/templateCheck';
+import { getEventFields } from '@runge-bot/core/services/aiHelper/eventFields';
 import type { ChatCommandRequest } from '@runge-bot/core/services/chatCommandExecutor';
 import { allExamples } from '../../../apps/web/src/docs/pages';
+import { EVENTS, eventVariablesFor } from '../../../apps/web/src/docs/reference';
 import { RECIPES } from '../../../apps/web/src/docs/recipes';
 import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
 import { applySteps } from '../../helpers/docs';
@@ -24,6 +26,14 @@ describe('AI helper template check', () => {
   beforeEach(async () => {
     await getBootedServices().lists.saveList(OWNER_USER_ID, 'participantes');
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola'], { response: 'Hola' });
+  });
+
+  it('knows the fields of each event that the guide documents', () => {
+    const documented = (source: 'eventsub' | 'powerup', key: string) => eventVariablesFor(source, key).map(({ name }) => name.slice('DATA.'.length)).sort();
+    for (const { key } of EVENTS) expect([...getEventFields(key)].sort(), key).toEqual(documented('eventsub', key));
+    expect([...getEventFields('hidratate')].sort()).toEqual(documented('powerup', 'hidratate'));
+    expect(() => checkAlertText('{DATA.cantidad}', 'onraid')).toThrow(/does not exist in onraid/);
+    expect(() => checkAlertText('{DATA.reward.title}', 'hidratate')).not.toThrow();
   });
 
   it.each([
@@ -113,7 +123,7 @@ describe('every documented template', () => {
     const repos = getBootedRepos();
     for (const command of repos.chatCommands.getChatCommands(OWNER_USER_ID, { includeSubcommands: true })) await checkCommandTemplates(target(), command);
     for (const step of steps) {
-      if (step.kind === 'event' || step.kind === 'timer') await checkActionTemplate(target(), step.kind, step.action);
+      if (step.kind === 'event' || step.kind === 'timer') await checkActionTemplate(target(), step.kind, step.action, step.kind === 'event' ? step.key : undefined);
       if (step.kind === 'list' && step.expiration?.action) await checkActionTemplate(target(), 'expiration', step.expiration.action);
     }
   });

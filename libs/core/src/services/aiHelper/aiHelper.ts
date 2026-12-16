@@ -5,7 +5,7 @@ import {
   AiContextLimitError, AiHttpError, AiUnexpectedAnswerError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolMessage,
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
-import { AI_HELPER_TOOLS, getAiHelperPrompt } from './prompt';
+import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
 import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel } from './tools';
 import {
   AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperResult,
@@ -157,6 +157,7 @@ export class AiHelper {
     const failed = new Set<string>();
     const created = new Set<string>();
     const rejected = new Set<string>();
+    let known = new Set<AiHelperTopic>();
     let saved = new Set<string>();
     const ai = { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
@@ -170,6 +171,7 @@ export class AiHelper {
       }
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
       // One at a time and in order: a timer may call the command saved just before it.
+      const read = new Set(known);
       for (const call of toolCalls) {
         // A small model may send the same until the steps run out.
         const sent = `${call.function.name} ${call.function.arguments}`;
@@ -177,7 +179,8 @@ export class AiHelper {
           messages.push({ role: 'tool', tool_call_id: call.id, content: 'It is already saved exactly like this. If nothing else is missing, answer the person.' });
           continue;
         }
-        const outcome = await runAiHelperTool({ ...channel, said, created }, call.function.name, call.function.arguments);
+        const outcome = await runAiHelperTool({ ...channel, said, created, known }, call.function.name, call.function.arguments);
+        outcome.read?.forEach((topic) => read.add(topic));
         const repeated = outcome.answer.startsWith('ERROR') && rejected.has(sent);
         if (outcome.answer.startsWith('ERROR')) rejected.add(sent);
         messages.push({
@@ -193,6 +196,7 @@ export class AiHelper {
         }
         if (outcome.change) this.ask(conversation, answer, outcome.change);
       }
+      known = read;
     }
     logger.warn(`The AI helper stopped after ${MAX_STEPS} requests (aiModel ${getAiSettings(channel).aiModel || 'default'})`);
     answer.error = 'incomplete';

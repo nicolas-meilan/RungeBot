@@ -71,7 +71,7 @@ export const AI_HELPER_TOOLS: readonly object[] = [
     request: { type: 'object', description: 'only to call an external https API: read the topic requests' },
   }, ['aliases']),
   tool('save_event', 'Sets what runs on a Twitch event or reward.', {
-    source: { type: 'string', enum: ['event', 'reward'] }, event: TEXT, action: TEXT, description: TEXT,
+    source: { type: 'string', enum: ['event', 'reward'] }, event: { type: 'string', description: 'as the topic events names it, or the exact title of the reward' }, action: TEXT, description: TEXT,
   }, ['source', 'event', 'action']),
   tool('save_timer', 'Sets an action that repeats while live.', { name: TEXT, minutes: INTEGER, action: TEXT, description: TEXT }, ['name', 'minutes', 'action']),
   tool('save_list', 'Creates a list, or adds items and changes its expiration.', {
@@ -124,7 +124,7 @@ These functions write true or false in the chat: put them in an if that answers 
 - What only the person can know about themselves (links, accounts, prices, schedules, rules), ask for before saving anything: never make it up or leave a gap to fill in.
 - Each tool answers what it really did. Compare it with what was asked: if something is missing or wrong, save it again, corrected, before you answer. WAITING means the person must accept it with a button in the panel: say so, not that it is done.
 - Before changing something that was already there, read it.
-- Use only the syntax written here and in read_reference: anything else is not saved. If RungeBot cannot do it, say so.
+- Look up, then write. What you need and is not written here, ask for before saving: read_reference has events and their data, alerts, API requests, and more functions; read_channel has the lists, commands, events, and timers there already are. Ask as many times as you need: guessing a name, a field, or a function is always worse. If RungeBot cannot do it, say so.
 - Names are a-z, 0-9, _. In templates commands are written with !; viewers type them with ${prefix}
 - allowedRoles: ["BASIC"] everyone (default), [] only the streamer. Each role counts alone: name every one that may use it. What controls or empties something for all is not for everyone.
 - The panel shows links to what you saved: do not write links or paths.

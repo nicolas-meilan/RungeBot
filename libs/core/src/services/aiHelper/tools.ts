@@ -39,6 +39,8 @@ interface AiHelperToolChannel extends AiHelperChannel {
   said: string;
   /** What this answer created (itemKey): nobody used it yet, so the model may correct it without the person. */
   created: ReadonlySet<string>;
+  /** The topics the model read before this step: what it sends now was written knowing them. */
+  known: ReadonlySet<AiHelperTopic>;
 }
 
 export interface AiHelperChange {
@@ -57,6 +59,8 @@ export interface AiHelperToolOutcome {
   asks?: boolean;
   /** Waits for the person. */
   change?: AiHelperChange;
+  /** The topics this answer has. */
+  read?: AiHelperTopic[];
 }
 
 export const itemKey = ({ kind, name, source }: AiHelperItem): string => `${kind}/${source ?? ''}/${name}`;
@@ -65,6 +69,19 @@ type ToolArguments = Record<string, unknown>;
 
 /** The model asked for something that makes no sense: the message goes back to it. */
 class ToolArgumentError extends Error {}
+
+/** The model writes about something it did not read: it gets the text instead, and nothing is saved. */
+class UnreadTopicError extends Error {
+  constructor(readonly topics: AiHelperTopic[]) {
+    super(topics.join(', '));
+  }
+}
+
+/** A model that guesses gets it wrong, and what it makes up may even be saved: it has to read first. */
+const requireTopics = ({ known }: AiHelperToolChannel, ...topics: AiHelperTopic[]): void => {
+  const unread = topics.filter((topic) => !known.has(topic));
+  if (unread.length) throw new UnreadTopicError(unread);
+};
 
 /** Longest answer of a tool, in characters: more would only spend tokens. */
 const MAX_TOOL_ANSWER_LENGTH = 4000;
@@ -216,6 +233,7 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   const response = written === undefined ? existing?.definition.response : repairTemplate(written);
   if (response === undefined) throw new ToolArgumentError('response is required.');
   const request = args.request ?? existing?.definition.request;
+  if (args.request) requireTopics(channel, 'requests');
   if (request !== undefined && !isRecord(request)) throw new ToolArgumentError('request must be an object.');
   const cooldownSeconds = optionalNumber(args, 'cooldownSeconds') ?? existing?.definition.cooldownSeconds;
   const optionalArguments = optionalTexts(args, 'optionalArguments') ?? existing?.definition.optionalArguments;
@@ -253,11 +271,12 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
 };
 
 const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  requireTopics(channel, 'events');
   const { id, repos, services, created } = channel;
   const eventKey = toEventKey(args.source, readText(args, 'event'));
   const sourceType = eventSource(args.source, eventKey);
   const action = normalizeChatAction(repos.chatCommands, id, repairTemplate(readText(args, 'action')));
-  const effects = await checkActionTemplate({ channelId: id, repos }, 'event', action);
+  const effects = await checkActionTemplate({ channelId: id, repos }, 'event', action, eventKey);
   requireKnownLinks(channel, action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
@@ -315,11 +334,12 @@ const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Prom
 };
 
 const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  requireTopics(channel, 'alerts', ...(args.source === 'command' ? [] : ['events' as const]));
   const { id, services, created } = channel;
   const text = readText(args, 'text');
-  checkAlertText(text);
-  requireKnownLinks(channel, text);
   const { ref, item } = findAlertTrigger(channel, args.source, readText(args, 'name'));
+  checkAlertText(text, 'eventKey' in ref ? ref.eventKey : undefined);
+  requireKnownLinks(channel, text);
   const { width, height } = await services.overlay.getSettings(id);
   const hidden = args.hidden === true;
   const element = {
@@ -479,7 +499,7 @@ const run = async (channel: AiHelperToolChannel, name: string, args: ToolArgumen
   case 'read_reference': {
     const topic = AI_HELPER_TOPICS.find((option): option is AiHelperTopic => option === args.topic);
     if (!topic) throw new ToolArgumentError(`topic must be one of ${AI_HELPER_TOPICS.join(', ')}.`);
-    return { answer: AI_HELPER_REFERENCE[topic] };
+    return { answer: AI_HELPER_REFERENCE[topic], read: [topic] };
   }
   case 'read_channel': return { answer: toAnswer(await readChannel(channel, args)) };
   case 'save_command': return saveCommand(channel, args);
@@ -497,6 +517,10 @@ export const runAiHelperTool = async (channel: AiHelperToolChannel, name: string
   try {
     return await run(channel, name, parseArguments(rawArguments));
   } catch (error) {
+    if (error instanceof UnreadTopicError) {
+      const reference = error.topics.map((topic) => AI_HELPER_REFERENCE[topic]).join('\n\n');
+      return { answer: `NOT SAVED: you had not read how this works. Read it and send it again, written with what it says.\n${reference}`, read: error.topics };
+    }
     if (isExplainedError(error)) return { answer: `ERROR: ${error.message}`, asks: error instanceof MissingFactError };
     throw error;
   }
