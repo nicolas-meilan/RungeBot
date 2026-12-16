@@ -1,29 +1,23 @@
 import * as RadixToast from '@radix-ui/react-toast';
-import { Link } from '@tanstack/react-router';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonVariants } from './Button';
 import { cn } from './cn';
+import { TargetLink, type LinkTarget } from './TargetLink';
 
 export const TOAST_DURATION_MS = 3_000;
 
-export type ToastTarget =
-  | { to: '/channels/$channelId/commands/$alias'; params: { channelId: string; alias: string }; hash?: string }
-  | { to: '/channels/$channelId/events/$sourceType/$eventKey'; params: { channelId: string; sourceType: string; eventKey: string }; hash?: string }
-  | { to: '/channels/$channelId/lists/$name'; params: { channelId: string; name: string }; hash?: string }
-  | { to: '/channels/$channelId/timers/$name'; params: { channelId: string; name: string }; hash?: string };
-
 export interface ToastAction {
   label: string;
-  target: ToastTarget;
+  target: LinkTarget;
 }
 
 export interface ToastInput {
   tone: 'success' | 'error';
   title: string;
   description?: string;
-  target?: ToastTarget;
+  target?: LinkTarget;
   action?: ToastAction;
 }
 
@@ -37,24 +31,6 @@ interface ToastContextValue {
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
-
-const ToastLink = ({ target, className, onClick, children }: {
-  target: ToastTarget;
-  className?: string;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
-  children: ReactNode;
-}) => {
-  switch (target.to) {
-  case '/channels/$channelId/commands/$alias':
-    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
-  case '/channels/$channelId/events/$sourceType/$eventKey':
-    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
-  case '/channels/$channelId/lists/$name':
-    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
-  case '/channels/$channelId/timers/$name':
-    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
-  }
-};
 
 /**
  * Provides toast notifications backed by Radix Toast with a 3-second auto-dismiss timer.
@@ -133,13 +109,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
             >
               <div className="flex min-w-0 items-center gap-3">
                 {toast.target ? (
-                  <ToastLink
+                  <TargetLink
                     target={toast.target}
                     onClick={() => dismissToast(toast.id)}
                     className="min-w-0 flex-1 overflow-hidden rounded-lg no-underline transition-opacity hover:opacity-90"
                   >
                     {body}
-                  </ToastLink>
+                  </TargetLink>
                 ) : (
                   <div className="min-w-0 flex-1">{body}</div>
                 )}
@@ -162,7 +138,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
                 {toast.action && (
                   <div className="order-2 shrink-0">
                     <RadixToast.Action asChild altText={toast.action.label}>
-                      <ToastLink
+                      <TargetLink
                         target={toast.action.target}
                         className={cn(
                           buttonVariants({ variant: 'secondary', size: 'sm' }),
@@ -170,7 +146,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
                         )}
                       >
                         {toast.action.label}
-                      </ToastLink>
+                      </TargetLink>
                     </RadixToast.Action>
                   </div>
                 )}
