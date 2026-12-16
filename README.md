@@ -246,6 +246,7 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | --- | --- | --- |
 | `allowModAdminCommands` | `false` | `true` lets moderators use the admin commands. Also changed from the chat with `!allowmodsadmincommands`. |
 | `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), including `/v1`, e.g. `http://localhost:1234/v1`. |
+| `aiHelperEnabled` | `true` | Shows the AI helper in the panel, for the broadcaster, when the channel has an `aiUrl`. Independent of `aiChatEnabled`. |
 | `aiChatEnabled` | `true` | Enables or pauses AI replies to chat mentions. |
 | `aiChatLanguage` | `en` | Language used for AI replies in chat (`en` or `es`). The settings panel initially selects the user's panel language and saves it for this channel. |
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
@@ -1173,6 +1174,7 @@ erDiagram
         int bot_id FK "nullable"
         boolean allow_mod_admin_commands "nullable"
         string ai_url "nullable"
+        int ai_helper_enabled "nullable"
         string ai_model "nullable"
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"

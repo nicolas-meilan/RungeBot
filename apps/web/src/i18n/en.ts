@@ -688,7 +688,7 @@ export const en = {
     commandsTitle: 'Commands',
     moderatorsTitle: 'Moderators',
     aiTitle: 'AI',
-    aiDescription: 'The AI replies in chat when someone mentions it.',
+    aiDescription: 'The AI helps you set up the panel and replies in chat when someone mentions it.',
     aiRecipeLink: 'View recipe',
     formLabel: '{{label}} setting',
     saved: '{{label}} saved.',
@@ -710,6 +710,10 @@ export const en = {
       label: 'Server URL',
       hint: 'Server compatible with OpenAI Chat Completions. For example: http://localhost:1234/v1. Empty: the AI is off.',
       placeholder: 'Off',
+    },
+    aiHelperEnabled: {
+      label: 'Panel helper',
+      hint: 'Shows the AI button in the panel: a chat that helps you and creates commands, events, timers, lists, and alerts.',
     },
     aiChatEnabled: {
       label: 'Reply in chat',

@@ -10,6 +10,7 @@ const setup = () => {
 describe('ChannelSettingsService.setSetting', () => {
   it.each([
     ['aiurl', ' http://localhost:1234/ ', 'aiUrl', 'http://localhost:1234/'],
+    ['aiHelperEnabled', 'off', 'aiHelperEnabled', false],
     ['aiChatEnabled', 'false', 'aiChatEnabled', false],
     ['aiChatLanguage', 'en', 'aiChatLanguage', 'en'],
     ['aiCooldownSeconds', '0', 'aiCooldownSeconds', 0],
@@ -50,7 +51,7 @@ describe('ChannelSettingsService.setSetting', () => {
     ['aiTrigger', 'hey bot', 'aiTrigger cannot contain spaces.'],
     ['aiTrigger', 'x'.repeat(51), 'aiTrigger must have between 1 and 50 characters.'],
     ['allowModAdminCommands', 'yes', 'allowModAdminCommands must be true or false.'],
-    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger, allowModPanel, commandPrefix.'],
+    ['obsPassword', 'x', 'Unknown setting "obsPassword". Settings: allowModAdminCommands, aiUrl, aiHelperEnabled, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger, allowModPanel, commandPrefix.'],
   ])('rejects %s = %j', async (key, value, message) => {
     const { channelSettings, service } = setup();
     await expect(service.setSetting(7, key, value)).rejects.toThrow(message);

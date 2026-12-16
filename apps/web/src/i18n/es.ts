@@ -690,7 +690,7 @@ export const es: Translation = {
     commandsTitle: 'Comandos',
     moderatorsTitle: 'Moderadores',
     aiTitle: 'IA',
-    aiDescription: 'La IA responde en el chat cuando alguien la menciona.',
+    aiDescription: 'La IA te ayuda a configurar el panel y responde en el chat cuando alguien la menciona.',
     aiRecipeLink: 'Ver receta',
     formLabel: 'Opción {{label}}',
     saved: '{{label}}: guardado.',
@@ -712,6 +712,10 @@ export const es: Translation = {
       label: 'URL del servidor',
       hint: 'Servidor compatible con OpenAI Chat Completions. Por ejemplo: http://localhost:1234/v1. Vacía: la IA está apagada.',
       placeholder: 'Apagada',
+    },
+    aiHelperEnabled: {
+      label: 'Asistente del panel',
+      hint: 'Muestra el botón de la IA en el panel: un chat que te ayuda y crea comandos, eventos, timers, listas y alertas.',
     },
     aiChatEnabled: {
       label: 'Responder en el chat',

@@ -237,6 +237,7 @@ export const SettingsPage = () => {
               icon={<Sparkles aria-hidden />}
               description={t('settings.aiDescription')}
             />
+            <SwitchSetting settingKey="aiHelperEnabled" settings={data} />
             <SwitchSetting settingKey="aiChatEnabled" settings={data} />
             <div className="grid gap-3 lg:grid-cols-2">
               <ValueSettingForm
