@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Event, List } from '@runge-bot/contracts/channels';
-import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp, templateEditor, templateValue } from './helpers';
 
 const FOLLOW: Event = { sourceType: 'eventsub', eventKey: 'onfollow', action: 'Gracias ', description: '' };
 
@@ -115,7 +115,7 @@ describe('documentation in the panel', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Insert USER.displayName' }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('{USER.displayName}');
+    expect(await templateValue('Response')).toBe('{USER.displayName}');
   });
 });
 
@@ -126,8 +126,8 @@ describe('template help in the editors', () => {
     network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/events', () => HttpResponse.json([FOLLOW])));
     mockLists();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onfollow');
-    const action = await screen.findByLabelText('Action') as HTMLTextAreaElement;
-    await waitFor(() => expect(action.value).toBe('Gracias '));
+    const action = await templateEditor('Action');
+    expect(action.state.doc.toString()).toBe('Gracias ');
     return action;
   };
 
@@ -151,8 +151,7 @@ describe('template help in the editors', () => {
   it('offers the channel\'s own lists with the fields their items have', async () => {
     const action = await openEventEditor();
     mockLists([{ name: 'torneo', isAvailable: true, expiration: null, items: [{ key: 'ana', value: 'Ana', puntos: 3, timestamp: 1 }] }]);
-    action.focus();
-    action.setSelectionRange(0, 0);
+    act(() => action.dispatch({ selection: { anchor: 0 } }));
     await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
     const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
     expect(await within(panel).findByText('{LIST.torneo.value}')).toBeTruthy();
@@ -164,34 +163,32 @@ describe('template help in the editors', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Insert LIST.torneo.find().value' }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(action.value).toBe('{LIST.torneo.find().value}Gracias ');
-    expect(action.selectionStart).toBe('{LIST.torneo.find('.length);
+    expect(action.state.doc.toString()).toBe('{LIST.torneo.find().value}Gracias ');
+    expect(action.state.selection.main.head).toBe('{LIST.torneo.find('.length);
   });
 
   it('inserts a variable where the cursor was', async () => {
     const action = await openEventEditor();
-    action.focus();
-    action.setSelectionRange(0, 0);
+    act(() => action.dispatch({ selection: { anchor: 0 } }));
     await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
     const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
     await userEvent.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'EVENT_NAME');
     await userEvent.click(within(panel).getByRole('button', { name: 'Insert EVENT_NAME' }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(action.value).toBe('{EVENT_NAME}Gracias ');
+    expect(action.state.doc.toString()).toBe('{EVENT_NAME}Gracias ');
   });
 
   it('inserts a function with the cursor inside its parentheses', async () => {
     const action = await openEventEditor();
-    action.focus();
-    action.setSelectionRange(action.value.length, action.value.length);
+    act(() => action.dispatch({ selection: { anchor: action.state.doc.length } }));
     await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
     const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
     await userEvent.click(within(panel).getByRole('button', { name: 'Functions' }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Insert username' }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(action.value).toBe('Gracias {username=()}');
-    expect(action.selectionStart).toBe('Gracias {username=('.length);
+    expect(action.state.doc.toString()).toBe('Gracias {username=()}');
+    expect(action.state.selection.main.head).toBe('Gracias {username=('.length);
   });
 });

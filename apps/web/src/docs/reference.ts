@@ -562,37 +562,172 @@ export const FUNCTIONS: ReferenceEntry[] = [
   },
 ];
 
-export interface EventReference {
-  key: string;
-  /** The EventSub subscription type, or null for the channel point rewards without a key. */
-  twitchType: string;
+/** A field of {DATA...}. */
+export interface EventField {
+  /** With dots: reward.title. */
+  path: string;
   description: Localized;
-  /** The fields of {DATA...} that are used the most. */
-  fields: string[];
 }
 
+export interface EventReference {
+  key: string;
+  /** The EventSub subscription type. */
+  twitchType: string;
+  description: Localized;
+  /** Every field of {DATA...}: what Twitch documents for the subscription version the bot uses, the most used first. */
+  fields: EventField[];
+}
+
+/** The channel the event happened in, which Twitch sends with almost every event. */
+const CHANNEL_FIELDS: EventField[] = [
+  { path: 'broadcaster_user_name', description: { es: 'El nombre de tu canal, como se ve en el chat.', en: 'The name of your channel, as the chat shows it.' } },
+  { path: 'broadcaster_user_login', description: { es: 'El usuario de Twitch de tu canal, en minúsculas.', en: 'The Twitch login of your channel, lowercase.' } },
+  { path: 'broadcaster_user_id', description: { es: 'El ID de Twitch de tu canal.', en: 'The Twitch ID of your channel.' } },
+];
+
+const REDEMPTION_FIELDS: EventField[] = [
+  { path: 'user_name', description: { es: 'El nombre de quien canjeó, como se ve en el chat.', en: 'The name of whoever redeemed it, as the chat shows it.' } },
+  { path: 'user_login', description: { es: 'El usuario de Twitch de quien canjeó, en minúsculas.', en: 'The Twitch login of whoever redeemed it, lowercase.' } },
+  { path: 'user_id', description: { es: 'El ID de Twitch de quien canjeó.', en: 'The Twitch ID of whoever redeemed it.' } },
+  { path: 'user_input', description: { es: 'Lo que escribió, si la recompensa pide texto.', en: 'What they typed, when the reward asks for text.' } },
+  { path: 'reward.title', description: { es: 'El título de la recompensa.', en: 'The title of the reward.' } },
+  { path: 'reward.cost', description: { es: 'Cuántos puntos cuesta.', en: 'How many points it costs.' } },
+  { path: 'reward.prompt', description: { es: 'La descripción de la recompensa.', en: 'The description of the reward.' } },
+  { path: 'reward.id', description: { es: 'El ID de la recompensa.', en: 'The ID of the reward.' } },
+  { path: 'id', description: { es: 'El ID del canje.', en: 'The ID of the redemption.' } },
+  { path: 'status', description: { es: 'El estado del canje: `unfulfilled` (pendiente), `fulfilled` (completado), `canceled` o `unknown`.', en: 'The state of the redemption: `unfulfilled`, `fulfilled`, `canceled`, or `unknown`.' } },
+  { path: 'redeemed_at', description: { es: 'Cuándo se canjeó (fecha ISO).', en: 'When it was redeemed (ISO date).' } },
+  ...CHANNEL_FIELDS,
+];
+
 export const EVENTS: EventReference[] = [
-  { key: 'onfollow', twitchType: 'channel.follow', description: { es: 'Alguien empezó a seguir el canal.', en: 'Someone followed the channel.' }, fields: ['user_name', 'user_login', 'user_id', 'followed_at'] },
-  { key: 'onsub', twitchType: 'channel.subscribe', description: { es: 'Una suscripción nueva (también las regaladas, con `is_gift`).', en: 'A new subscription (gifted ones too, with `is_gift`).' }, fields: ['user_name', 'user_login', 'tier', 'is_gift'] },
-  { key: 'ongift', twitchType: 'channel.subscription.gift', description: { es: 'Alguien regaló suscripciones.', en: 'Someone gifted subscriptions.' }, fields: ['user_name', 'total', 'tier', 'cumulative_total', 'is_anonymous'] },
-  { key: 'onbits', twitchType: 'channel.cheer', description: { es: 'Alguien tiró bits.', en: 'Someone cheered bits.' }, fields: ['user_name', 'bits', 'message', 'is_anonymous'] },
-  { key: 'onraid', twitchType: 'channel.raid', description: { es: 'Entró un raid.', en: 'An incoming raid.' }, fields: ['from_broadcaster_user_name', 'from_broadcaster_user_login', 'from_broadcaster_user_id', 'viewers'] },
+  {
+    key: 'onfollow',
+    twitchType: 'channel.follow',
+    description: { es: 'Alguien empezó a seguir el canal.', en: 'Someone followed the channel.' },
+    fields: [
+      { path: 'user_name', description: { es: 'El nombre de quien empezó a seguirte, como se ve en el chat.', en: 'The name of the new follower, as the chat shows it.' } },
+      { path: 'user_login', description: { es: 'El usuario de Twitch de quien empezó a seguirte, en minúsculas.', en: 'The Twitch login of the new follower, lowercase.' } },
+      { path: 'user_id', description: { es: 'El ID de Twitch de quien empezó a seguirte.', en: 'The Twitch ID of the new follower.' } },
+      { path: 'followed_at', description: { es: 'Cuándo empezó a seguirte (fecha ISO).', en: 'When they followed (ISO date).' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'onsub',
+    twitchType: 'channel.subscribe',
+    description: { es: 'Una suscripción nueva (también las regaladas, con `is_gift`).', en: 'A new subscription (gifted ones too, with `is_gift`).' },
+    fields: [
+      { path: 'user_name', description: { es: 'El nombre de quien se suscribió, como se ve en el chat.', en: 'The name of the subscriber, as the chat shows it.' } },
+      { path: 'user_login', description: { es: 'El usuario de Twitch de quien se suscribió, en minúsculas.', en: 'The Twitch login of the subscriber, lowercase.' } },
+      { path: 'user_id', description: { es: 'El ID de Twitch de quien se suscribió.', en: 'The Twitch ID of the subscriber.' } },
+      { path: 'tier', description: { es: 'El nivel: `1000`, `2000` o `3000` (1, 2 o 3).', en: 'The tier: `1000`, `2000`, or `3000` (1, 2, or 3).' } },
+      { path: 'is_gift', description: { es: '`true` si se la regalaron.', en: '`true` when it was a gift.' } },
+      { path: 'is_free_trial', description: { es: '`true` si empieza como prueba gratis.', en: '`true` when it starts as a free trial.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'ongift',
+    twitchType: 'channel.subscription.gift',
+    description: { es: 'Alguien regaló suscripciones.', en: 'Someone gifted subscriptions.' },
+    fields: [
+      { path: 'user_name', description: { es: 'El nombre de quien regaló (vacío si es anónimo), como se ve en el chat.', en: 'The name of the gifter (empty when anonymous), as the chat shows it.' } },
+      { path: 'user_login', description: { es: 'El usuario de Twitch de quien regaló (vacío si es anónimo), en minúsculas.', en: 'The Twitch login of the gifter (empty when anonymous), lowercase.' } },
+      { path: 'user_id', description: { es: 'El ID de Twitch de quien regaló (vacío si es anónimo).', en: 'The Twitch ID of the gifter (empty when anonymous).' } },
+      { path: 'total', description: { es: 'Cuántas suscripciones regaló.', en: 'How many subscriptions they gifted.' } },
+      { path: 'tier', description: { es: 'El nivel: `1000`, `2000` o `3000` (1, 2 o 3).', en: 'The tier: `1000`, `2000`, or `3000` (1, 2, or 3).' } },
+      { path: 'cumulative_total', description: { es: 'Cuántas regaló en total en el canal (vacío si es anónimo o no lo comparte).', en: 'How many they have gifted in the channel (empty when anonymous or not shared).' } },
+      { path: 'is_anonymous', description: { es: '`true` si el regalo es anónimo.', en: '`true` for an anonymous gift.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'onbits',
+    twitchType: 'channel.cheer',
+    description: { es: 'Alguien tiró bits.', en: 'Someone cheered bits.' },
+    fields: [
+      { path: 'user_name', description: { es: 'El nombre de quien tiró los bits (vacío si es anónimo), como se ve en el chat.', en: 'The name of whoever cheered (empty when anonymous), as the chat shows it.' } },
+      { path: 'user_login', description: { es: 'El usuario de Twitch de quien tiró los bits (vacío si es anónimo), en minúsculas.', en: 'The Twitch login of whoever cheered (empty when anonymous), lowercase.' } },
+      { path: 'user_id', description: { es: 'El ID de Twitch de quien tiró los bits (vacío si es anónimo).', en: 'The Twitch ID of whoever cheered (empty when anonymous).' } },
+      { path: 'bits', description: { es: 'Cuántos bits.', en: 'How many bits.' } },
+      { path: 'message', description: { es: 'El mensaje, con los emotes de bits (`Cheer100`).', en: 'The message, with its cheermotes (`Cheer100`).' } },
+      { path: 'is_anonymous', description: { es: '`true` si son anónimos.', en: '`true` for an anonymous cheer.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'onraid',
+    twitchType: 'channel.raid',
+    description: { es: 'Entró un raid.', en: 'An incoming raid.' },
+    fields: [
+      { path: 'from_broadcaster_user_name', description: { es: 'El nombre del canal que te raidea, como se ve en el chat.', en: 'The name of the raiding channel, as the chat shows it.' } },
+      { path: 'from_broadcaster_user_login', description: { es: 'El usuario de Twitch del canal que te raidea, en minúsculas.', en: 'The Twitch login of the raiding channel, lowercase.' } },
+      { path: 'from_broadcaster_user_id', description: { es: 'El ID de Twitch del canal que te raidea.', en: 'The Twitch ID of the raiding channel.' } },
+      { path: 'viewers', description: { es: 'Cuánta gente trae el raid.', en: 'How many viewers the raid brings.' } },
+      { path: 'to_broadcaster_user_name', description: { es: 'El nombre de tu canal, que recibe el raid, como se ve en el chat.', en: 'The name of your channel, which gets the raid, as the chat shows it.' } },
+      { path: 'to_broadcaster_user_login', description: { es: 'El usuario de Twitch de tu canal, que recibe el raid, en minúsculas.', en: 'The Twitch login of your channel, which gets the raid, lowercase.' } },
+      { path: 'to_broadcaster_user_id', description: { es: 'El ID de Twitch de tu canal, que recibe el raid.', en: 'The Twitch ID of your channel, which gets the raid.' } },
+    ],
+  },
   {
     key: 'onpowerup',
     twitchType: 'channel.channel_points_custom_reward_redemption.add',
     description: { es: 'Un canje de puntos de canal de una recompensa sin acción propia.', en: 'A channel point redemption of a reward without an action of its own.' },
-    fields: ['user_name', 'user_login', 'user_id', 'user_input', 'reward.title', 'reward.cost'],
+    fields: REDEMPTION_FIELDS,
   },
   {
     key: 'onpowerupclaim',
     twitchType: 'channel.channel_points_custom_reward_redemption.add',
     description: { es: 'Cada canje de puntos de canal, antes de la acción de su recompensa.', en: 'Every channel point redemption, before its reward\'s action.' },
-    fields: ['user_name', 'user_input', 'reward.title', 'reward.cost'],
+    fields: REDEMPTION_FIELDS,
   },
-  { key: 'onchannelupdate', twitchType: 'channel.update', description: { es: 'Cambió el título o la categoría.', en: 'The title or the category changed.' }, fields: ['title', 'category_name', 'category_id', 'language'] },
-  { key: 'onstreamonline', twitchType: 'stream.online', description: { es: 'Empezó el stream.', en: 'The stream started.' }, fields: ['broadcaster_user_name', 'started_at', 'type'] },
-  { key: 'onstreamoffline', twitchType: 'stream.offline', description: { es: 'Terminó el stream.', en: 'The stream ended.' }, fields: ['broadcaster_user_name'] },
+  {
+    key: 'onchannelupdate',
+    twitchType: 'channel.update',
+    description: { es: 'Cambió el título o la categoría.', en: 'The title or the category changed.' },
+    fields: [
+      { path: 'title', description: { es: 'El título del stream.', en: 'The title of the stream.' } },
+      { path: 'category_name', description: { es: 'El nombre de la categoría.', en: 'The name of the category.' } },
+      { path: 'category_id', description: { es: 'El ID de la categoría.', en: 'The ID of the category.' } },
+      { path: 'language', description: { es: 'El código del idioma del stream, como `es`.', en: 'The language code of the stream, such as `en`.' } },
+      { path: 'content_classification_labels', description: { es: 'Las etiquetas de clasificación de contenido, separadas por comas.', en: 'The content classification labels, separated by commas.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'onstreamonline',
+    twitchType: 'stream.online',
+    description: { es: 'Empezó el stream.', en: 'The stream started.' },
+    fields: [
+      { path: 'started_at', description: { es: 'Cuándo empezó (fecha ISO).', en: 'When it started (ISO date).' } },
+      { path: 'type', description: { es: 'El tipo de stream: casi siempre `live`.', en: 'The type of stream: almost always `live`.' } },
+      { path: 'id', description: { es: 'El ID del stream.', en: 'The ID of the stream.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
+    key: 'onstreamoffline',
+    twitchType: 'stream.offline',
+    description: { es: 'Terminó el stream.', en: 'The stream ended.' },
+    fields: [
+      { path: 'id', description: { es: 'El ID del stream.', en: 'The ID of the stream.' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
 ];
+
+/** The fields of an event's {DATA...}; a channel point reward (its key is its title) has those of a redemption. */
+const fieldsOf = (sourceType: 'eventsub' | 'powerup', eventKey: string): EventField[] => (
+  sourceType === 'powerup' ? REDEMPTION_FIELDS : EVENTS.find(({ key }) => key === eventKey)?.fields ?? []
+);
+
+/** Everything one event brings in {DATA...}, written out and ready to insert. */
+export const eventVariablesFor = (sourceType: 'eventsub' | 'powerup', eventKey: string): ReferenceEntry[] => (
+  fieldsOf(sourceType, eventKey).map(({ path, description }) => ({
+    name: `DATA.${path}`, insert: `{DATA.${path}}`, contexts: ['event'], description, page: 'events', anchor: 'list',
+  }))
+);
 
 export interface BuiltinReference {
   command: string;
@@ -710,9 +845,8 @@ export const overlayVariablesFor = (
     return [...own, ...endpoint, ...data];
   }
   const own = OVERLAY_VARIABLES.filter((entry) => entry.sources.includes('event'));
-  const eventKey = 'eventKey' in trigger && trigger.sourceType === 'eventsub' ? trigger.eventKey : 'onpowerup';
-  const fields = EVENTS.find(({ key }) => key === eventKey)?.fields ?? [];
-  return [...own, ...fields.map((field) => dataField(field, { es: `El campo \`${field}\` que manda Twitch.`, en: `The \`${field}\` field Twitch sends.` }))];
+  const fields = 'eventKey' in trigger ? fieldsOf(trigger.sourceType, trigger.eventKey) : [];
+  return [...own, ...fields.map(({ path, description }) => dataField(path, description))];
 };
 
 /** A field a template can read with a dot: letters, numbers, _ and -. */

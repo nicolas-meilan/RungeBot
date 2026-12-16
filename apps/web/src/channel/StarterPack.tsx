@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronRight, PackagePlus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { commandSchema, eventSchema, timerSchema, type CreateCommand } from '@runge-bot/contracts/channels';
+import { commandSchema, eventSchema, timerSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { useToast } from '../ui/Toast';
@@ -12,6 +12,7 @@ import { useCurrentChannel } from './currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { listListSchema } from '../content/lists/lists';
 import { eventListSchema } from '../content/events/events';
+import { fitSubcommands, twitchPreset } from '../content/commands/twitchPresets';
 import { z } from 'zod';
 import { ErrorMessage } from '../ui/messages';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -47,62 +48,21 @@ const listCommands = (language: Language, listName: string): CreateCommand[] => 
   ];
 };
 
-const starterCommands = (language: Language, listName: string): CreateCommand[] => {
-  const spanish = language === 'es';
-  const titleArgument = spanish ? 'titulo' : 'title';
-  const gameArgument = spanish ? 'juego' : 'game';
-  const gameAliases = spanish ? ['juego', 'categoria'] : ['game', 'category'];
-  return [
-    ...listCommands(language, listName),
-    {
-      aliases: ['followage'],
-      description: content(language, 'followage.description'),
-      allowedRoles: ['BASIC'],
-      definition: {
-        response: `{if=({USER.isBroadcaster} == true / ${content(language, 'followage.self')} / {if=({ENDPOINT_RESPONSE.data.0.followed_at} == void / ${content(language, 'followage.notFollowing')} / ${content(language, 'followage.response')})})}`,
-        request: {
-          method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          error: content(language, 'followage.error'),
-        },
-      },
-    },
-    {
-      aliases: [spanish ? 'titulo' : 'title'], description: content(language, 'title.description'), allowedRoles: ['MOD'],
-      definition: {
-        response: content(language, 'title.response'), argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { title: `{${titleArgument}}` }, error: content(language, 'title.error'),
-        },
-      },
-    },
-    {
-      aliases: [spanish ? 'idjuego' : 'gameid'], description: spanish ? 'Busca internamente el ID de una categoría de Twitch.' : 'Looks up a Twitch category ID internally.', isSubcommand: true,
-      definition: {
-        response: '{ENDPOINT_RESPONSE.data.0.id}',
-        request: {
-          method: 'GET', url: `https://api.twitch.tv/helix/games?name={${gameArgument}}`,
-          headers: { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          error: content(language, 'category.lookupError'),
-        },
-      },
-    },
-    {
-      aliases: gameAliases, description: content(language, 'category.description'), allowedRoles: ['MOD'],
-      definition: {
-        response: content(language, 'category.response'), argumentSeparator: '/',
-        request: {
-          method: 'PATCH', url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' },
-          body: { game_id: `{command=(!${spanish ? 'idjuego' : 'gameid'} {${gameArgument}})}` },
-          error: content(language, 'category.error'),
-        },
-      },
-    },
-  ];
-};
+const isTaken = (stored: Command[], { aliases }: CreateCommand) => (
+  aliases.some((alias) => stored.some((command) => command.aliases.some((existing) => existing.toLowerCase() === alias.toLowerCase())))
+);
+
+/**
+ * The list commands, and the Twitch presets every channel starts with (after the subcommands they call,
+ * fitted to the commands the channel has; a preset whose name is taken is not added, so it brings none).
+ */
+export const starterCommands = (language: Language, listName: string, stored: Command[]): CreateCommand[] => [
+  ...listCommands(language, listName),
+  ...['followage', 'title', 'category'].flatMap((id) => {
+    const { command, subcommands } = fitSubcommands(twitchPreset(language, id), stored);
+    return isTaken(stored, command) ? [command] : [...subcommands, command];
+  }),
+];
 
 const nameForLanguage = () => ({ list: 'lista' });
 
@@ -241,13 +201,12 @@ const StarterPackDialog = ({ open, initialLanguage, automatic, onClose, onComple
   const saveList = useChannelWrite(channel.id, 'lists');
   const labels = nameForLanguage();
   const localizedEvents = starterEvents(language);
-  const commandsToAdd = starterCommands(language, labels.list);
+  const commandsToAdd = starterCommands(language, labels.list, commands.data ?? []);
 
-  const hasCommand = (alias: string) => commands.data?.some((command) => command.aliases.some((existing) => existing.toLowerCase() === alias.toLowerCase())) ?? false;
   const hasEvent = (eventKey: string) => events.data?.some((event) => event.sourceType === 'eventsub' && event.eventKey === eventKey && event.action.length > 0) ?? false;
   const hasList = lists.data?.some((list) => list.name.toLowerCase() === labels.list.toLowerCase()) ?? false;
   const ready = commands.isSuccess && events.isSuccess && lists.isSuccess;
-  const remainingCommands = commandsToAdd.filter((command) => !hasCommand(command.aliases[0]!));
+  const remainingCommands = commandsToAdd.filter((command) => !isTaken(commands.data ?? [], command));
   const remainingEvents = localizedEvents.filter(({ key }) => !hasEvent(key));
   const remaining = remainingCommands.length + remainingEvents.length + Number(!hasList);
 

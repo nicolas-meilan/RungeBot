@@ -13,8 +13,9 @@ export const Input = ({ className, ...props }: ComponentProps<'input'>) => (
   <input className={cn(controlClass, 'h-10', className)} {...props} />
 );
 
+/** For JSON, so it is not spell-checked. Texts with variables use <TemplateField>. */
 export const Textarea = ({ className, ...props }: ComponentProps<'textarea'>) => (
-  <textarea className={cn(controlClass, 'min-h-28 resize-y py-2.5 font-mono text-[13px] leading-relaxed', className)} {...props} />
+  <textarea spellCheck={false} className={cn(controlClass, 'min-h-28 resize-y py-2.5 font-mono text-[13px] leading-relaxed', className)} {...props} />
 );
 
 export const Label = ({ className, ...props }: ComponentProps<'label'>) => (

@@ -1,18 +1,20 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { eventSchema, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { Field, FormActions, Input, Textarea } from '../../ui/form';
+import { Field, FormActions, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
+import { eventVariablesFor } from '../../docs/reference';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
@@ -43,7 +45,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const [reward, setReward] = useState('');
   const [action, setAction] = useState(event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
   const [description, setDescription] = useState(event?.description ?? '');
-  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
+  const { field: actionField, target: actionTarget } = useTemplateField();
+  const eventVariables = useMemo(() => eventVariablesFor(sourceType, eventKey ?? ''), [sourceType, eventKey]);
 
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault();
@@ -83,7 +86,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
     );
   };
 
-  const guide = <EditorGuide kind="event" contexts={['event']} target={actionTarget} compact={!isAdding} />;
+  const guide = <EditorGuide kind="event" contexts={['event']} eventVariables={eventVariables} target={actionTarget} compact={!isAdding} />;
 
   return (
     <div className="flex flex-col gap-5">
@@ -98,8 +101,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
               <Input id={`${id}-reward`} data-first-create={firstCreate.active && eventKey === undefined ? 'events-name' : undefined} value={reward} onChange={(change) => setReward(change.target.value)} required />
             </Field>
           )}
-          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
-            <Textarea ref={attachAction} id={`${id}-action`} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(change) => setAction(change.target.value)} required />
+          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} eventVariables={eventVariables} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={setAction} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-ro
 import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
 import { currentLanguage } from '../../i18n';
 import { getDesktopBridge } from '../../desktop/desktopBridge';
@@ -11,7 +12,7 @@ import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Hint, Input, Textarea } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Hint, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -19,24 +20,54 @@ import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
+import type { TemplateContext } from '../../docs/model';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery } from '../resources';
 import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, type CommandForm, type Header,
+  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, words, type CommandForm, type Header,
 } from './commandForm';
+import { callsSubcommand, fitSubcommands, isSameDefinition, type TwitchPreset } from './twitchPresets';
+import { TwitchPresetPicker } from './TwitchPresetPicker';
 
-/** Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. */
+const commandListSchema = z.array(commandSchema);
+
+/** What the form saves: the command, and the subcommands its preset brought. */
+interface CommandSave {
+  body: CreateCommand;
+  subcommands: CreateCommand[];
+}
+
+/**
+ * Saves the command (POST without `alias`, PUT with it) and reloads the channel's commands. First it
+ * creates the preset's subcommands that the command still calls and the channel does not have, fitted
+ * again to its commands as they are now: they may have changed since the preset filled the form.
+ */
 const useSaveCommand = (channelId: string, alias?: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: CreateCommand) => apiRequest(
-      alias ? channelPath(channelId, 'commands', alias) : channelPath(channelId, 'commands'),
-      commandSchema,
-      { method: alias ? 'PUT' : 'POST', body },
-    ),
+    mutationFn: async ({ body, subcommands }: CommandSave) => {
+      const commandsPath = channelPath(channelId, 'commands');
+      const called = subcommands.filter(({ aliases }) => callsSubcommand(body, aliases[0]!));
+      let command = body;
+      if (called.length > 0) {
+        const stored = await apiRequest(commandsPath, commandListSchema);
+        const names = new Set(stored.flatMap(({ aliases }) => aliases));
+        const fitted = fitSubcommands({ command: body, subcommands: called }, stored);
+        command = fitted.command;
+        for (const subcommand of fitted.subcommands.filter(({ aliases }) => !names.has(aliases[0]!))) {
+          await apiRequest(commandsPath, commandSchema, { method: 'POST', body: subcommand });
+        }
+      }
+      return apiRequest(
+        alias ? channelPath(channelId, 'commands', alias) : commandsPath,
+        commandSchema,
+        { method: alias ? 'PUT' : 'POST', body: command },
+      );
+    },
     // Not awaited: a renamed command leaves its page right away, before its old address reloads.
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: channelResourceKey(channelId, 'commands') });
@@ -46,6 +77,7 @@ const useSaveCommand = (channelId: string, alias?: string) => {
 
 const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (headers: Header[]) => void }) => {
   const { t } = useTranslation();
+  const id = useId();
   const update = (index: number, change: Partial<Header>) => onChange(headers.map((header, at) => (at === index ? { ...header, ...change } : header)));
   return (
     <div className="flex flex-col gap-2">
@@ -63,12 +95,15 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
             value={header.name}
             onChange={(event) => update(index, { name: event.target.value })}
           />
-          <Input
-            aria-label={t('commandEditor.headerValue', { index: index + 1 })}
+          <TemplateField
+            id={`${id}-${index}-value`}
+            label={t('commandEditor.headerValue', { index: index + 1 })}
+            contexts={['request']}
+            allowSecrets
+            singleLine
             placeholder={t('commandEditor.headerValuePlaceholder')}
-            className="font-mono text-[13px]"
             value={header.value}
-            onChange={(event) => update(index, { value: event.target.value })}
+            onChange={(value) => update(index, { value })}
           />
           <Button variant="ghost" className="text-fg-muted hover:text-error" onClick={() => onChange(headers.filter((_, at) => at !== index))}>
             <X aria-hidden />
@@ -94,7 +129,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
-  onSave: (body: CreateCommand) => void;
+  onSave: (save: CommandSave) => void;
   onValidationError?: (message: string) => void;
   saving: boolean;
   saveError: unknown;
@@ -102,6 +137,8 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 }) => {
   const { t } = useTranslation();
   const id = useId();
+  const channel = useCurrentChannel();
+  const storedCommands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const draftKey = `command-draft:${pathname}`;
   const [form, setForm] = useState<CommandForm>(() => {
@@ -119,17 +156,18 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
   const everyone = form.allowedRoles.includes('BASIC');
-  const { attach: attachResponse, target: responseTarget } = useTemplateField<HTMLTextAreaElement>(form.response, (value) => set('response', value));
-  const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(form.url, (value) => set('url', value));
-  const { attach: attachBody, target: bodyTarget } = useTemplateField<HTMLTextAreaElement>(form.body, (value) => set('body', value));
-  const { attach: attachError, target: errorTarget } = useTemplateField<HTMLInputElement>(form.requestError, (value) => set('requestError', value));
+  const responseContexts: TemplateContext[] = form.hasRequest ? ['command', 'response'] : ['command'];
+  const { field: responseField, target: responseTarget } = useTemplateField();
+  const { field: urlField, target: urlTarget } = useTemplateField();
+  const { field: bodyField, target: bodyTarget } = useTemplateField();
+  const { field: errorField, target: errorTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     try {
       const body = toCommandBody(form);
       setLocalError(undefined);
-      onSave(body);
+      onSave({ body, subcommands: form.preset?.subcommands ?? [] });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (onValidationError) setLocalError(undefined);
@@ -138,19 +176,43 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
     }
   };
 
+  const applyPreset = (preset: TwitchPreset) => {
+    const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitSubcommands(preset, storedCommands.data ?? []);
+    setLocalError(undefined);
+    setForm({ ...toCommandForm(command), preset: { definition: command.definition, subcommands, needsBotMod, needsNewLogin } });
+  };
+  // The command that already has one of the names the preset is about to use.
+  const typedAliases = words(form.aliases.toLowerCase()).map((alias) => alias.replace(/^!/, ''));
+  const nameOwner = form.preset && storedCommands.data?.find(({ aliases }) => aliases.some((alias) => typedAliases.includes(alias)));
+  const takenName = nameOwner?.aliases.find((alias) => typedAliases.includes(alias));
+
   const guide = (
-    <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
+    <EditorGuide kind="command" contexts={responseContexts} target={responseTarget} compact={!firstTime} />
   );
 
   return (
     <div className="flex flex-col gap-5">
+      {firstTime && <TwitchPresetPicker onPick={applyPreset} />}
+      {form.preset && (
+        <div role="status" className="flex flex-col gap-1 rounded-xl border border-twitch/60 bg-twitch/10 px-4 py-3 text-sm text-fg-soft">
+          <p className="m-0">{t('twitchPresets.filled')}</p>
+          {nameOwner && takenName && (
+            <p className="m-0 font-semibold text-fg">
+              {t(isSameDefinition(nameOwner.definition, form.preset.definition) ? 'twitchPresets.alreadyCreated' : 'twitchPresets.nameTaken', { name: aliasLabel(takenName) })}
+            </p>
+          )}
+          {form.preset.subcommands.length > 0 && <p className="m-0">{t('twitchPresets.createsToo', { names: form.preset.subcommands.map(({ aliases }) => aliasLabel(aliases[0]!)).join(', ') })}</p>}
+          {form.preset.needsBotMod && <p className="m-0">{t('twitchPresets.needsBotMod')}</p>}
+          {form.preset.needsNewLogin && <p className="m-0">{t('twitchPresets.needsNewLogin')}</p>}
+        </div>
+      )}
       {firstTime && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
         {!firstTime && guide}
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
-          <Input id={`${id}-aliases`} data-first-create="commands-name" className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+          <Input id={`${id}-aliases`} data-first-create="commands-name" className="font-mono" spellCheck={false} value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
         </Field>
         <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
           <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
@@ -190,11 +252,11 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         </fieldset>
         <Field
           label={t('commandEditor.response')}
-          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
+          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={responseContexts} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
           hint={t('commandEditor.responseHint')}
         >
-          <Textarea ref={attachResponse} id={`${id}-response`} data-first-create="commands-reply" value={form.response} onChange={(event) => set('response', event.target.value)} required />
+          <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
           <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
@@ -208,7 +270,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         <CardHeader title={t('commandEditor.argumentsSection.title')} icon={<SlidersHorizontal aria-hidden />} description={t('commandEditor.argumentsSection.description')} />
         <FormRow>
           <Field label={t('commandEditor.optional')} htmlFor={`${id}-optional`} hint={t('commandEditor.optionalHint')}>
-            <Input id={`${id}-optional`} className="font-mono" value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
+            <Input id={`${id}-optional`} className="font-mono" spellCheck={false} value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
           </Field>
           <Field label={t('commandEditor.separator')} htmlFor={`${id}-separator`} hint={t('commandEditor.separatorHint')}>
             <Input
@@ -244,15 +306,15 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
                 />
               </Field>
               <Field label={t('commandEditor.url')} labelAction={<TemplateHelp contexts={['request']} target={urlTarget} />} htmlFor={`${id}-url`}>
-                <Input ref={attachUrl} id={`${id}-url`} className="font-mono text-[13px]" placeholder="https://" value={form.url} onChange={(event) => set('url', event.target.value)} required />
+                <TemplateField ref={urlField} id={`${id}-url`} label={t('commandEditor.url')} contexts={['request']} singleLine placeholder="https://" value={form.url} onChange={(value) => set('url', value)} required />
               </Field>
             </div>
             <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
             <Field label={t('commandEditor.body')} labelAction={<TemplateHelp contexts={['request']} target={bodyTarget} />} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
-              <Textarea ref={attachBody} id={`${id}-body`} className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(event) => set('body', event.target.value)} />
+              <TemplateField ref={bodyField} id={`${id}-body`} label={t('commandEditor.body')} contexts={['request']} json className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(value) => set('body', value)} />
             </Field>
             <Field label={t('commandEditor.requestError')} labelAction={<TemplateHelp contexts={['command', 'error']} target={errorTarget} />} htmlFor={`${id}-error`}>
-              <Input ref={attachError} id={`${id}-error`} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
+              <TemplateField ref={errorField} id={`${id}-error`} label={t('commandEditor.requestError')} contexts={['command', 'error']} singleLine value={form.requestError} onChange={(value) => set('requestError', value)} required />
             </Field>
           </fieldset>
         )}

@@ -4,11 +4,9 @@ import { ChannelContext } from '../../domain/channel';
 import logger from '../../utils/logger';
 
 import {
-  AI_CONTEXT_LIMIT_MESSAGE,
-  AI_INVALID_RESPONSE_MESSAGE,
   AI_MAX_QUEUE_SIZE,
   getAiMention,
-  AI_NO_RESPONSE_MESSAGE,
+  getAiMessages,
   AiOptions,
   isAiChatEnabled,
 } from './aiConfig';
@@ -23,7 +21,6 @@ import {
   createMentionedChat,
   executeAiCommand,
   sayAi,
-  sendAiAnswer,
 } from './chatResponder';
 import { ChannelQueue } from './channelQueue';
 import {
@@ -87,15 +84,18 @@ const askAiInternal = async (
 
     const parsed = parseAiRawResult(content);
     if (!parsed) logger.warn('AI returned an invalid response format');
-    const result: AiResult = parsed
-      ? { answer: parsed.answer, command: parsed.command }
-      : { answer: AI_INVALID_RESPONSE_MESSAGE };
+    const result: AiResult = parsed || { answer: getAiMessages(channel).invalidResponse };
+    // A declined request stays out of the memory, so it cannot steer the next answers.
+    if (result.declined) {
+      logger.info('AI declined to answer');
+      return result;
+    }
 
     saveConversationResult(session.memory, channel, username, question, result);
     return result;
   } catch (error) {
     if (error instanceof AiContextLimitError) {
-      const result = { answer: AI_CONTEXT_LIMIT_MESSAGE };
+      const result = { answer: getAiMessages(channel).contextLimit };
       saveConversationResult(session.memory, channel, username, question, result);
       return result;
     }
@@ -146,19 +146,25 @@ export const handleAiMention = async (
   const result = await askAiQueued(session, channel, username, message);
 
   if (!result) {
-    sayAi(chat, channel, username, AI_NO_RESPONSE_MESSAGE);
+    sayAi(chat, channel, username, getAiMessages(channel).noResponse);
+    return;
+  }
+
+  if (result.declined) {
+    sayAi(chat, channel, username, getAiMessages(channel).declined);
     return;
   }
 
   if (result.command) {
-    await executeAiCommand(chat, createMentionedChat(chat, channel, username), channel, user, username, result);
+    await executeAiCommand(chat, createMentionedChat(chat, channel, username), channel, user, username, result.command);
     return;
   }
 
   if (result.answer) {
-    sendAiAnswer(chat, channel, username, result.answer);
+    logger.info(`AI answer: ${result.answer}`);
+    sayAi(chat, channel, username, result.answer);
     return;
   }
 
-  sayAi(chat, channel, username, AI_NO_RESPONSE_MESSAGE);
+  sayAi(chat, channel, username, getAiMessages(channel).noResponse);
 };

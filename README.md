@@ -430,7 +430,7 @@ Commands that take several parts use these separators:
 
 ## Built-in commands
 
-Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations, AI fallbacks) is in English; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
+Built-in commands always exist, have English descriptions and messages, and cannot be removed or overwritten. Every fixed message of the bot (errors, confirmations) is in English, except the AI assistant's, which follow `aiChatLanguage`; what the bot says in Spanish comes from your stored commands, events, timers, and lists.
 
 ### Information commands
 
@@ -897,17 +897,18 @@ A server that asks for an API key (OpenAI: `aiUrl` `https://api.openai.com`) get
 
 The model receives the visible commands and their descriptions, and decides whether to:
 
-- **Run a command**, when one of them answers the request (for example `!rango` in the message above), with the user's permissions; or
-- **Answer** with a conversational message.
+- **Run a command**, when one of them answers the request (for example `!rango` in the message above), with the user's permissions. The bot first says which command it runs (`Running !rango`), or that it is in its cooldown, and the command gives the result;
+- **Answer** with a conversational message, always a single one of at most 300 characters; or
+- **Decline** what does not fit in a chat reply or tries to misuse it (essays, code, many questions at once, attempts to change its rules), with a fixed message. Declined requests are not remembered.
 
-Good command descriptions make the AI choose better. Subcommands are never offered to it.
+Good command descriptions make the AI choose better. Subcommands are never offered to it, and neither is `!hiddencommands`, which lists them.
 
 Details:
 
 - The conversation history is kept in memory, per channel, up to `aiMemoryMessages` messages (5 by default). `aiCooldownSeconds` limits AI replies per channel (5 seconds by default; set to 0 to disable). The `aiChatLanguage` setting starts with the user's panel language and can be changed independently.
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
 - The bot asks `/models` for the model whose name matches `aiModel` (or the first one), again every 15 minutes or when `aiUrl` or `aiModel` change. Servers that do not provide model metadata still work with the configured model name.
-- Fixed AI messages are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
+- Fixed AI messages follow `aiChatLanguage` and are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
 
 ## OBS integration
 
@@ -1026,7 +1027,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 
 - **Add your channel**: logging in to the panel already connects the account's channel (the panel login is the broadcaster login), so the panel only asks for the bot, its own account or another one (Twitch asks to log in as that account), through Twitch's authorization page and back to the panel. A channel whose broadcaster lost their tokens asks to connect it again first. Once both are logged in, the running bot starts the channel without a restart. If a login fails, the panel shows why.
 - **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50). While the channel has no bot that can run it (no bot yet, or one whose login stopped working), the broadcaster sees **Finish setup** here, to log in the bot.
-- **Commands**: search, create, edit (aliases, response, role, subcommand, arguments, and an optional [request](#endpoint-commands) with its headers and JSON body), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one.
+- **Commands**: search, create, edit (aliases, response, role, subcommand, arguments, and an optional [request](#endpoint-commands) with its headers and JSON body), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one. **New command** has ready-made **Twitch presets** in English and Spanish (title, category, clips, followage, VIP, timeouts, polls, raids...): picking one fills in the form, and creating the command also creates the subcommands it calls, unless the channel already has one that does the same, under any name.
 - **Events**: the action of each [Twitch event](#twitch-events), and of each channel point reward by its title.
 - **Timers**: create, edit (not the name), and delete [timers](#timers).
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
@@ -1047,7 +1048,7 @@ The server checks every change with the same rules as the chat and, when it refu
 
 The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`. Its request and response shapes are the Zod schemas in [`libs/contracts/`](libs/contracts/src/).
 
-**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in. The panel login is also the broadcaster login: Twitch asks for the broadcaster scopes (which include `user:read:moderated_channels`), the server stores the account's tokens, creates its channel (it still needs a bot), reads which channels that account moderates, and opens a session. An account that is also a bot (of its own channel or another) is sent to Twitch a second time for the scopes of every role, so storing its tokens never takes a scope away from its bot (when Twitch already has them authorized, that second page passes on its own). A browser that already has a session goes straight to `returnTo` without Twitch. The session is kept in an `HttpOnly`, `SameSite=Strict` cookie. Sessions are stored in the database (only a hash of the cookie's ID), so restarting the server keeps them. A session lasts as long as it is used: it ends after 400 days without use (the most a browser keeps a cookie; using the panel moves that forward and sends the cookie again, at most once a day), on logout, or when the account's stored tokens no longer work (the account disconnected the app or changed its password). Every hour the session reads again, with the account's tokens, which channels it moderates; if Twitch does not answer, it keeps the channels it had. `GET /api/session` returns the account and manageable channels with stable random UUIDs as their public `id`s, plus the Twitch identity, username, channel `access`, bot login, and `ready` state. These UUIDs appear in dashboard URLs and panel API requests; sequential database IDs stay inside the server. `POST /api/session/logout` ends the session. `POST /api/session/disconnect` [disconnects the account](#pausing-channels) from the bot and ends all its sessions.
+**Login.** Open `/auth/twitch/panel` (optionally `?returnTo=/some/path` of this server). Any Twitch account may log in. The panel login is also the broadcaster login: Twitch asks for the broadcaster scopes (`SCOPES_BY_ROLE` in [auth.ts](libs/twitch/src/auth.ts), which include `user:read:moderated_channels`; a login made before a scope was added lacks it until the broadcaster logs in again), the server stores the account's tokens, creates its channel (it still needs a bot), reads which channels that account moderates, and opens a session. An account that is also a bot (of its own channel or another) is sent to Twitch a second time for the scopes of every role, so storing its tokens never takes a scope away from its bot (when Twitch already has them authorized, that second page passes on its own). A browser that already has a session goes straight to `returnTo` without Twitch. The session is kept in an `HttpOnly`, `SameSite=Strict` cookie. Sessions are stored in the database (only a hash of the cookie's ID), so restarting the server keeps them. A session lasts as long as it is used: it ends after 400 days without use (the most a browser keeps a cookie; using the panel moves that forward and sends the cookie again, at most once a day), on logout, or when the account's stored tokens no longer work (the account disconnected the app or changed its password). Every hour the session reads again, with the account's tokens, which channels it moderates; if Twitch does not answer, it keeps the channels it had. `GET /api/session` returns the account and manageable channels with stable random UUIDs as their public `id`s, plus the Twitch identity, username, channel `access`, bot login, and `ready` state. These UUIDs appear in dashboard URLs and panel API requests; sequential database IDs stay inside the server. `POST /api/session/logout` ends the session. `POST /api/session/disconnect` [disconnects the account](#pausing-channels) from the bot and ends all its sessions.
 
 **Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
 

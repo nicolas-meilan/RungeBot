@@ -1,82 +1,28 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { BookOpen, Braces, ExternalLink, Search, X } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
-import { useCallback, useContext, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiRequest } from '../api/apiClient';
-import { channelResourceKey } from '../api/keys';
-import { CurrentChannelContext } from '../channel/currentChannel';
-import { listListSchema } from '../content/lists/lists';
-import { channelPath } from '../content/resources';
+import { useVariablesWithLists } from '../content/template/channelVariables';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Input } from '../ui/form';
 import type { TemplateContext } from './model';
-import { channelListEntries, entriesFor, FUNCTIONS, REQUEST_VARIABLES, VARIABLES, type ReferenceEntry } from './reference';
+import { entriesFor, FUNCTIONS, REQUEST_VARIABLES, type ReferenceEntry } from './reference';
 import { CopyButton, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
 import { DocsLink } from './DocsLink';
+import type { TemplateTarget } from './templateTarget';
 
-/** Where the cursor goes after inserting: inside the first (), before a closing .}, or at the end. */
-const caretOffset = (text: string): number => {
-  const parentheses = text.indexOf('()');
-  if (parentheses >= 0) return parentheses + 1;
-  if (text.endsWith('.}')) return text.length - 1;
-  return text.length;
-};
+const NO_ENTRIES: ReferenceEntry[] = [];
 
-/** A field the help can insert into: the text goes where the cursor was, which stays after it. */
-export interface TemplateTarget {
-  insert: (text: string) => void;
-  /** Puts the focus back on the field, with the cursor after the last insertion. */
-  focus: () => void;
-}
-
-/**
- * Connects an input or textarea to the help: pass `attach` (a callback ref) as the field's `ref` and the target
- * to <TemplateHelp>. Neither reads the field during render.
- */
-export const useTemplateField = <Element extends HTMLInputElement | HTMLTextAreaElement>(value: string, onChange: (value: string) => void) => {
-  const field = useRef<Element | null>(null);
-  // While the help is open the field has no focus: the next insertion goes after the previous one.
-  const caret = useRef<number | undefined>(undefined);
-  const attach = useCallback((element: Element | null) => { field.current = element; }, []);
-  const target: TemplateTarget = {
-    insert: (text) => {
-      const element = field.current;
-      const start = caret.current ?? element?.selectionStart ?? value.length;
-      const end = caret.current ?? element?.selectionEnd ?? value.length;
-      onChange(`${value.slice(0, start)}${text}${value.slice(end)}`);
-      caret.current = start + caretOffset(text);
-    },
-    focus: () => {
-      const element = field.current;
-      const position = caret.current;
-      caret.current = undefined;
-      if (!element) return;
-      element.focus();
-      if (position !== undefined) element.setSelectionRange(position, position);
-    },
-  };
-  return { attach, target };
-};
-
-/**
- * The variables with the channel's own lists after the generic LIST, read while the help is open (the same
- * query as the Lists page, so a change to a list shows here too).
- */
-const useVariablesWithLists = (enabled: boolean): ReferenceEntry[] => {
-  const channel = useContext(CurrentChannelContext);
-  const path = channel ? channelPath(channel.id, 'lists') : '';
-  const lists = useQuery({
-    queryKey: channel ? [...channelResourceKey(channel.id, 'lists'), path] : ['no-channel-lists'],
-    queryFn: () => apiRequest(path, listListSchema),
-    enabled: enabled && channel !== undefined,
-  });
-  return useMemo(() => {
-    const own = channelListEntries(lists.data ?? []);
-    return VARIABLES.flatMap((entry) => (entry.name === 'LIST' ? [entry, ...own] : [entry]));
-  }, [lists.data]);
+/** Connects a <TemplateField> to the help: pass `field` as its `ref` and the target to <TemplateHelp>. */
+export const useTemplateField = () => {
+  const field = useRef<TemplateTarget>(null);
+  const target = useMemo<TemplateTarget>(() => ({
+    insert: (text) => field.current?.insert(text),
+    focus: () => field.current?.focus(),
+  }), []);
+  return { field, target };
 };
 
 const Entry = ({ entry, target, allowSecrets, onInserted }: {
@@ -119,8 +65,10 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
  * use (by its contexts), a search, and Insert (at the field's cursor) or Copy for each one. With
  * `variables` it lists only those (the overlay's), without functions.
  */
-export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = false, label, className, linkStyle = false, firstCreatePanelTarget, onOpenChange }: {
+export const TemplateHelp = ({ contexts = [], eventVariables = NO_ENTRIES, variables, target, allowSecrets = false, label, className, linkStyle = false, firstCreatePanelTarget, onOpenChange }: {
   contexts?: TemplateContext[];
+  /** What the event of this action brings, before the general variables. */
+  eventVariables?: ReferenceEntry[];
   /** Only these variables, instead of what the contexts can use. */
   variables?: ReferenceEntry[];
   target?: TemplateTarget;
@@ -149,11 +97,11 @@ export const TemplateHelp = ({ contexts = [], variables, target, allowSecrets = 
   const docsHref = onlyVariables ? `/docs/${variables[0]?.page ?? ''}` : '/docs';
 
   const entries = useMemo(() => {
-    const all = variables ?? (tab === 'variables' ? entriesFor([...channelVariables, ...REQUEST_VARIABLES], contexts) : entriesFor(FUNCTIONS, contexts));
+    const all = variables ?? (tab === 'variables' ? [...eventVariables, ...entriesFor([...channelVariables, ...REQUEST_VARIABLES], contexts)] : entriesFor(FUNCTIONS, contexts));
     const words = query.trim().toLowerCase();
     if (!words) return all;
     return all.filter((entry) => `${entry.name} ${pick(entry.description, language)}`.toLowerCase().includes(words));
-  }, [tab, contexts, variables, channelVariables, query, language]);
+  }, [tab, contexts, eventVariables, variables, channelVariables, query, language]);
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); onOpenChange?.(next); if (next) inserted.current = false; }}>

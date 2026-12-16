@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { completionStatus, currentCompletions, startCompletion } from '@codemirror/autocomplete';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Event, Timer } from '@runge-bot/contracts/channels';
-import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp, templateEditor, templateValue, writeTemplate } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -82,9 +83,7 @@ describe('events', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Set up Raid' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Raid' })).toBeTruthy();
     expect(screen.getByText('Incoming raid.')).toBeTruthy();
-
-    await userEvent.clear(screen.getByLabelText('Action'));
-    await userEvent.type(screen.getByLabelText('Action'), ' ');
+    await writeTemplate('Action', ' ');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
     expect(within(errorToast).getByText('Could not save event: The action cannot be empty.')).toBeTruthy();
@@ -92,15 +91,15 @@ describe('events', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
-    await userEvent.type(screen.getByLabelText('Action'), '{{command=(!onraid {{DATA})}');
+    await writeTemplate('Action', '{command=(!onraid {DATA})}');
     await userEvent.type(screen.getByLabelText('Description'), 'Raids');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/events'));
     expect(received.at(-1)).toEqual({
-      method: 'PUT', path: '/events/eventsub/onraid', body: { action: ' {command=(!onraid {DATA})}', description: 'Raids' },
+      method: 'PUT', path: '/events/eventsub/onraid', body: { action: '{command=(!onraid {DATA})}', description: 'Raids' },
     });
     expect((await screen.findByLabelText('Search') as HTMLInputElement).value).toBe('Raid');
-    expect(await screen.findByText(' {command=(!onraid {DATA})}', { normalizer: (text) => text })).toBeTruthy();
+    expect(await screen.findByText('{command=(!onraid {DATA})}')).toBeTruthy();
     const toastRegion = screen.getByRole('region', { name: 'Notifications' });
     await userEvent.click(within(toastRegion).getByRole('link', { name: /Event Raid added/ }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onraid'));
@@ -110,7 +109,53 @@ describe('events', () => {
     mockSession();
     mockEvents([FOLLOW]);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onfollow');
-    expect(((await screen.findByLabelText('Action')) as HTMLTextAreaElement).value).toBe('Gracias {DATA.user_name}');
+    expect(await templateValue('Action')).toBe('Gracias {DATA.user_name}');
+  });
+
+  it('colors the action, without the spell checker, and suggests everything the event brings', async () => {
+    mockSession();
+    mockEvents([]);
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/lists', () => HttpResponse.json([])));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onraid');
+    const editor = await templateEditor('Action');
+    expect(editor.contentDOM.getAttribute('spellcheck')).toBe('false');
+    expect(editor.contentDOM.getAttribute('aria-required')).toBe('true');
+
+    await writeTemplate('Action', 'Hola {if=({DATA.viewers} > 5 / a / b)} {VALUE');
+    const colored = (type: string) => [...editor.dom.querySelectorAll(`.tpl-${type}`)].map((node) => node.textContent);
+    expect([colored('function'), colored('variable'), colored('number')]).toEqual([['if'], ['DATA.viewers', 'VALUE'], ['5']]);
+    expect(editor.dom.querySelector('.tpl-error')?.getAttribute('title')).toBe('Never closes.');
+
+    await writeTemplate('Action', '{}');
+    act(() => {
+      editor.dispatch({ selection: { anchor: 1 } });
+      startCompletion(editor);
+    });
+    await waitFor(() => expect(completionStatus(editor.state)).toBe('active'));
+    const offered = currentCompletions(editor.state);
+    expect(offered.slice(0, 7).map(({ label }) => label)).toEqual([
+      '{DATA.from_broadcaster_user_name}', '{DATA.from_broadcaster_user_login}', '{DATA.from_broadcaster_user_id}', '{DATA.viewers}',
+      '{DATA.to_broadcaster_user_name}', '{DATA.to_broadcaster_user_login}', '{DATA.to_broadcaster_user_id}',
+    ]);
+    expect(offered.map(({ label }) => label)).toEqual(expect.arrayContaining(['{USER.displayName}', '{if=(…)}']));
+    expect(offered.map(({ label }) => label)).not.toContain('{TWITCH_USER_ACCESS_TOKEN}');
+    const viewers = offered.find(({ label }) => label === '{DATA.viewers}')!;
+    act(() => (viewers.apply as (view: typeof editor, completion: typeof viewers, from: number, to: number) => void)(editor, viewers, 0, 1));
+    expect(await templateValue('Action')).toBe('{DATA.viewers}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
+    const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
+    expect(within(panel).getByText('{DATA.from_broadcaster_user_login}')).toBeTruthy();
+    expect(within(panel).getByText('How many viewers the raid brings.')).toBeTruthy();
+  });
+
+  it('asks for the action before saving', async () => {
+    mockSession();
+    const received = mockEvents([]);
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onraid');
+    await writeTemplate('Action', '');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(received).toEqual([]);
   });
 
   it('adds the action of a channel point reward by its title', async () => {
@@ -120,8 +165,7 @@ describe('events', () => {
     expect(await screen.findByText(/No reward has its own action/)).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'New reward action' }));
     await userEvent.type(await screen.findByLabelText('Reward title'), 'Hydrate!');
-    await userEvent.clear(screen.getByLabelText('Action'));
-    await userEvent.type(screen.getByLabelText('Action'), 'Agua');
+    await writeTemplate('Action', 'Agua');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/events'));
     expect(received).toEqual([{ method: 'PUT', path: '/events/powerup/Hydrate!', body: { action: 'Agua', description: '' } }]);
@@ -195,8 +239,7 @@ describe('timers', () => {
     const minutes = screen.getByLabelText('Every (minutes)');
     await userEvent.clear(minutes);
     await userEvent.type(minutes, '5000');
-    await userEvent.clear(screen.getByLabelText('Action'));
-    await userEvent.type(screen.getByLabelText('Action'), 'Tomen agua');
+    await writeTemplate('Action', 'Tomen agua');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
     expect(within(errorToast).getByText('Could not save timer: The interval cannot exceed 1440 minutes.')).toBeTruthy();
@@ -234,7 +277,7 @@ describe('timers', () => {
     const api = mockTimers([REDES]);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/timers');
     await userEvent.click(await screen.findByRole('link', { name: 'Edit redes' }));
-    expect(((await screen.findByLabelText('Action')) as HTMLTextAreaElement).value).toBe('Seguime');
+    expect(await templateValue('Action')).toBe('Seguime');
     expect(screen.queryByLabelText('Name')).toBeNull();
     await userEvent.clear(screen.getByLabelText('Every (minutes)'));
     await userEvent.type(screen.getByLabelText('Every (minutes)'), '30');

@@ -8,7 +8,9 @@ import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@rung
 import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
 import { overlayVariablesFor } from '../../docs/reference';
 import { pick, useDocsLanguage } from '../../docs/shared';
-import { TemplateHelp, useTemplateField, type TemplateTarget } from '../../docs/TemplateHelp';
+import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import type { TemplateTarget } from '../../docs/templateTarget';
+import { TemplateField } from '../template/TemplateField';
 import { Button } from '../../ui/Button';
 import { Checkbox, Field, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
@@ -164,7 +166,7 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
   const setConfig = (changes: Record<string, unknown>) => onChange({ config: { ...config, ...changes } });
   // The variables of this trigger, written out ({DATA...} of its event or its command's arguments).
   const variables = useMemo(() => overlayVariablesFor(item.trigger, item.arguments), [item.trigger, item.arguments]);
-  const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(String(config.url ?? ''), (value) => setConfig({ url: value }));
+  const { field: urlField, target: urlTarget } = useTemplateField();
   const language = useDocsLanguage();
   // The code editor's completions: every complete variable, with what it is.
   const codeVariables = useMemo(() => variables.filter(({ name }) => !name.includes('<')).map((entry) => ({ name: entry.name, description: pick(entry.description, language) })), [variables, language]);
@@ -184,7 +186,7 @@ export const ElementEditor = ({ id, element, item, assets, assetUrl, width, heig
       </Field>
 
       {element.type === 'iframe' && <Field label={t('overlay.iframeUrl')} labelAction={<TemplateHelp variables={variables} target={urlTarget} />} htmlFor={`${id}-url`} className="w-full max-w-xl">
-        <Input id={`${id}-url`} ref={attachUrl} type="text" inputMode="url" placeholder="https://example.com/overlay" value={String(config.url ?? '')} onChange={(event) => setConfig({ url: event.target.value })} />
+        <TemplateField key={element.uid} ref={urlField} id={`${id}-url`} label={t('overlay.iframeUrl')} variables={variables} singleLine placeholder="https://example.com/overlay" value={String(config.url ?? '')} onChange={(url) => setConfig({ url })} />
       </Field>}
 
       {element.type === 'text' && <>

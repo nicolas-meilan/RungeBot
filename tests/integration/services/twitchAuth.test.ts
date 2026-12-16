@@ -21,7 +21,29 @@ const onChannelReady = vi.fn();
 const VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate';
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const REDIRECT_URI = 'http://localhost:7788/auth/twitch/callback';
-const BROADCASTER_SCOPES = ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers', 'user:read:moderated_channels'];
+const BROADCASTER_SCOPES = [
+  'bits:read',
+  'channel:edit:commercial',
+  'channel:manage:ads',
+  'channel:manage:broadcast',
+  'channel:manage:moderators',
+  'channel:manage:polls',
+  'channel:manage:predictions',
+  'channel:manage:raids',
+  'channel:manage:vips',
+  'channel:read:ads',
+  'channel:read:redemptions',
+  'channel:read:subscriptions',
+  'moderator:manage:announcements',
+  'moderator:manage:blocked_terms',
+  'moderator:manage:chat_messages',
+  'moderator:manage:chat_settings',
+  'moderator:manage:shield_mode',
+  'moderator:manage:shoutouts',
+  'moderator:manage:warnings',
+  'moderator:read:followers',
+  'user:read:moderated_channels',
+];
 const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:banned_users', 'moderator:read:followers'];
 const ALL_SCOPES = [...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort();
 const STREAMER = { user_id: '1001', login: 'Streamer', scopes: BROADCASTER_SCOPES };

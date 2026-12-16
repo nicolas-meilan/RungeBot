@@ -17,6 +17,8 @@ export type AiCommand = {
 };
 
 export type AiResult = {
+  /** The model chose not to answer: the bot replies with a fixed message. */
+  declined?: boolean;
   answer?: string;
   command?: AiCommand;
 };
@@ -42,7 +44,10 @@ export const parseAiRawResult = (content: string): AiResult | undefined => {
     const parsed: unknown = JSON.parse(content);
     if (!isRecord(parsed)) return;
 
-    const command = parseCommand(parsed.command);
+    // Servers without JSON Schema may leave the decision out: then the other fields tell it.
+    if (parsed.decision === 'DECLINE') return { declined: true };
+
+    const command = parsed.decision === 'CONVERSATION' ? undefined : parseCommand(parsed.command);
     if (command === null) return;
 
     const answer = typeof parsed.answer === 'string'
