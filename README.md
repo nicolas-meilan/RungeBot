@@ -911,6 +911,17 @@ Details:
 - The bot asks `/models` for the model whose name matches `aiModel` (or the first one), again every 15 minutes or when `aiUrl` or `aiModel` change. Servers that do not provide model metadata still work with the configured model name.
 - Fixed AI messages follow `aiChatLanguage` and are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
 
+### Panel helper
+
+With an `aiUrl` and `aiHelperEnabled` on (the default), the broadcaster sees a floating button in the panel that opens a chat with the same AI server. It works whether or not `aiChatEnabled` is on. The model must support tool calling.
+
+- It reads, creates, and changes commands, events, timers, lists, and text alerts of the overlay, through the same checks as the panel, and links to each one. It answers in the language of the person.
+- Deleting or replacing something, and saving a command with a request (it can send the channel's tokens), waits until the person accepts it in the panel.
+- The conversation lives in the server's memory, one per channel: the last 20 messages, cleared after 2 hours without use, on restart, or with **New conversation**. A message can take up to 8 requests to the AI server.
+- The AI server receives the conversation and the channel's configuration it asks for. It never receives tokens, API keys, values of user variables, or the items of lists (viewers can write them).
+
+To use any other AI instead, give it [`https://rungebot.app/docs/ai.md`](https://rungebot.app/docs/ai.md): the template language and the import format in under 4,000 tokens, generated from the documentation's reference by `yarn build:landing`. Ask it for a `.json` and [import it](#export-and-import).
+
 ## OBS integration
 
 Each channel has its own overlay page at `http://localhost:<PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
@@ -1359,7 +1370,7 @@ apps/                           Programs that wire the libraries together
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
+  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)
