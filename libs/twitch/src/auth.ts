@@ -30,6 +30,11 @@ const SCOPES_BY_ROLE: Record<AccountRole, string[]> = {
   broadcaster: [
     'channel:manage:broadcast', 'moderator:read:followers', 'channel:read:subscriptions', 'bits:read', 'channel:read:redemptions',
     'channel:manage:vips', MODERATED_CHANNELS_SCOPE,
+    // The panel's Twitch presets (apps/web/src/content/commands/twitchPresets.ts).
+    'channel:manage:moderators', 'channel:manage:polls', 'channel:manage:predictions', 'channel:manage:raids',
+    'channel:edit:commercial', 'channel:read:ads', 'channel:manage:ads',
+    'moderator:manage:announcements', 'moderator:manage:shoutouts', 'moderator:manage:chat_settings', 'moderator:manage:chat_messages',
+    'moderator:manage:shield_mode', 'moderator:manage:warnings', 'moderator:manage:blocked_terms',
   ],
 };
 

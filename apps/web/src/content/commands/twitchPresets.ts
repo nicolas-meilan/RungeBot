@@ -1,7 +1,7 @@
 import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
 import type { DocsLanguage as Language } from '../../docs/model';
 
-export const TWITCH_PRESET_GROUPS = ['stream', 'info', 'community', 'moderation'] as const;
+export const TWITCH_PRESET_GROUPS = ['stream', 'info', 'community', 'moderation', 'broadcast'] as const;
 export type TwitchPresetGroup = typeof TWITCH_PRESET_GROUPS[number];
 
 /** A ready-made command that uses the Twitch API, with the subcommands it calls. */
@@ -12,12 +12,15 @@ export interface TwitchPreset {
   subcommands: CreateCommand[];
   /** Its requests act as the bot, so the bot must be a moderator of the channel. */
   needsBotMod?: boolean;
+  /** It needs a scope that older logins did not ask for, so the broadcaster may have to log in again. */
+  needsNewLogin?: boolean;
 }
 
 /** Whose token a request uses: the broadcaster's (USER) or the bot's. */
 type TokenOwner = 'USER' | 'BOT';
 
 const BROADCASTER = 'broadcaster_id={TWITCH_BROADCASTER_ID}';
+const AS_BROADCASTER = `${BROADCASTER}&moderator_id={TWITCH_BROADCASTER_ID}`;
 const AS_BOT = `${BROADCASTER}&moderator_id={TWITCH_BOT_USER_ID}`;
 /** Everything typed after the command: unlike an argument, it may contain the separator (/). */
 const TYPED_TEXT = '{VALUE}';
@@ -77,6 +80,357 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
 
   const call = (subcommand: CreateCommand, argument: string) => `{command=(!${subcommand.aliases[0]} {${argument}})}`;
   const theUser = call(userId, user);
+
+  const pollId: CreateCommand = {
+    aliases: [say('idencuesta', 'pollid')],
+    description: say('Busca internamente el ID de la última encuesta.', 'Looks up the ID of the last poll internally.'),
+    isSubcommand: true,
+    definition: {
+      response: '{ENDPOINT_RESPONSE.data.0.id}',
+      request: request('USER', 'GET', `polls?${BROADCASTER}&first=1`, 'unknown'),
+    },
+  };
+  const predictionId: CreateCommand = {
+    aliases: [say('idprediccion', 'predictionid')],
+    description: say('Busca internamente el ID de la última predicción.', 'Looks up the ID of the last prediction internally.'),
+    isSubcommand: true,
+    definition: {
+      response: '{ENDPOINT_RESPONSE.data.0.id}',
+      request: request('USER', 'GET', `predictions?${BROADCASTER}&first=1`, 'unknown'),
+    },
+  };
+  const winner = say('ganadora', 'winner');
+  const outcomeId: CreateCommand = {
+    aliases: [say('idganadora', 'winnerid')],
+    description: say('Busca internamente el ID de la opción 1 o 2 de la última predicción.', 'Looks up the ID of outcome 1 or 2 of the last prediction internally.'),
+    isSubcommand: true,
+    definition: {
+      response: `{if=({${winner}} == 1 / {ENDPOINT_RESPONSE.data.0.outcomes.0.id} / {if=({${winner}} == 2 / {ENDPOINT_RESPONSE.data.0.outcomes.1.id} / unknown)})}`,
+      request: request('USER', 'GET', `predictions?${BROADCASTER}&first=1`, 'unknown'),
+    },
+  };
+
+  /** A preset that needs one of the scopes added with it: older logins do not have them. */
+  const recent = (preset: Omit<TwitchPreset, 'needsNewLogin' | 'subcommands'> & { subcommands?: CreateCommand[] }): TwitchPreset => (
+    { subcommands: [], ...preset, needsNewLogin: true }
+  );
+
+  /** The two commands that turn a chat setting on and off. */
+  const chatMode = (
+    id: string,
+    alias: string,
+    texts: { on: string; off: string; onDescription: string; offDescription: string },
+    on: Record<string, unknown>,
+    off: Record<string, unknown>,
+    [method, path]: [string, string] = ['PATCH', 'chat/settings'],
+  ): TwitchPreset[] => {
+    const error = failed('No pude cambiar el modo del chat', 'Could not change the chat mode');
+    return ([[id, alias, texts.onDescription, texts.on, on], [`${id}-off`, `${alias}off`, texts.offDescription, texts.off, off]] as const)
+      .map(([presetId, name, description_, response, body]) => recent({
+        id: presetId,
+        group: 'moderation',
+        command: {
+          aliases: [name],
+          description: description_,
+          allowedRoles: MODS,
+          definition: { response, request: request('USER', method, `${path}?${AS_BROADCASTER}`, error, body) },
+        },
+      }));
+  };
+
+  const moderationPresets = (): TwitchPreset[] => [
+    recent({
+      id: 'announcement',
+      group: 'community',
+      command: {
+        aliases: [say('anuncio', 'announce')],
+        description: say('Publica un anuncio destacado en el chat.', 'Posts a highlighted announcement in the chat.'),
+        allowedRoles: MODS,
+        definition: {
+          // Twitch shows the announcement itself: the bot has nothing to add.
+          response: `{silent=(${TYPED_TEXT})}`,
+          request: request('USER', 'POST', `chat/announcements?${AS_BROADCASTER}`, failed('No pude publicar el anuncio', 'Could not post the announcement'), { message: TYPED_TEXT }),
+        },
+      },
+    }),
+    recent({
+      id: 'shoutout',
+      group: 'community',
+      subcommands: [userId],
+      command: {
+        aliases: ['shoutout'],
+        description: say('Hace un shoutout oficial de Twitch a otro canal (cada 2 minutos como mucho, en vivo).', 'Gives another channel an official Twitch shoutout (every 2 minutes at most, while live).'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('📣 Shoutout para {usuario}', '📣 Shoutout to {user}'),
+          request: request(
+            'USER', 'POST', `chat/shoutouts?from_${BROADCASTER}&to_broadcaster_id=${theUser}&moderator_id={TWITCH_BROADCASTER_ID}`,
+            failed('No pude hacer el shoutout a {usuario}', 'Could not give {user} a shoutout'),
+          ),
+        },
+      },
+    }),
+    recent({
+      id: 'mod',
+      group: 'community',
+      subcommands: [userId],
+      command: {
+        aliases: ['mod'],
+        description: say('Nombra moderador a una persona.', 'Makes someone a moderator.'),
+        allowedRoles: ONLY_BROADCASTER,
+        definition: {
+          response: say('🛡️ {usuario} ahora modera el canal', '🛡️ {user} is now a moderator'),
+          request: request('USER', 'POST', `moderation/moderators?${BROADCASTER}&user_id=${theUser}`, failed('No pude nombrar moderador a {usuario}', 'Could not make {user} a moderator')),
+        },
+      },
+    }),
+    recent({
+      id: 'unmod',
+      group: 'community',
+      subcommands: [userId],
+      command: {
+        aliases: ['unmod'],
+        description: say('Le saca la moderación a una persona.', 'Removes someone as a moderator.'),
+        allowedRoles: ONLY_BROADCASTER,
+        definition: {
+          response: say('{usuario} ya no modera el canal', '{user} is no longer a moderator'),
+          request: request('USER', 'DELETE', `moderation/moderators?${BROADCASTER}&user_id=${theUser}`, failed('No pude sacarle la moderación a {usuario}', 'Could not remove {user} as a moderator')),
+        },
+      },
+    }),
+    ...chatMode('slow', say('lento', 'slow'), {
+      on: say('🐢 Modo lento: un mensaje cada {segundos} segundos', '🐢 Slow mode: one message every {seconds} seconds'),
+      off: say('Modo lento desactivado', 'Slow mode off'),
+      onDescription: say('Activa el modo lento, con los segundos entre mensajes (de 3 a 120).', 'Turns slow mode on, with the seconds between messages (3 to 120).'),
+      offDescription: say('Desactiva el modo lento.', 'Turns slow mode off.'),
+    }, { slow_mode: true, slow_mode_wait_time: `{math=({${seconds}})}` }, { slow_mode: false }),
+    ...chatMode('followers-only', say('soloseguidores', 'followersonly'), {
+      on: say('💜 Chat solo para seguidores de hace {minutos} minutos o más', '💜 Chat only for followers of {minutes} minutes or more'),
+      off: say('El chat ya no es solo para seguidores', 'The chat is no longer followers-only'),
+      onDescription: say('Deja escribir solo a quienes siguen el canal hace esos minutos (0: cualquier seguidor).', 'Lets only people who have followed for those minutes chat (0: any follower).'),
+      offDescription: say('Desactiva el modo solo seguidores.', 'Turns followers-only mode off.'),
+    }, { follower_mode: true, follower_mode_duration: `{math=({${say('minutos', 'minutes')}})}` }, { follower_mode: false }),
+    ...chatMode('subs-only', say('solosubs', 'subsonly'), {
+      on: say('⭐ Chat solo para suscriptores', '⭐ Subscribers-only chat'),
+      off: say('El chat ya no es solo para suscriptores', 'The chat is no longer subscribers-only'),
+      onDescription: say('Deja escribir solo a los suscriptores.', 'Lets only subscribers chat.'),
+      offDescription: say('Desactiva el modo solo suscriptores.', 'Turns subscribers-only mode off.'),
+    }, { subscriber_mode: true }, { subscriber_mode: false }),
+    ...chatMode('emotes-only', say('soloemotes', 'emotesonly'), {
+      on: say('😀 Chat solo con emotes', '😀 Emote-only chat'),
+      off: say('El chat ya no es solo con emotes', 'The chat is no longer emote-only'),
+      onDescription: say('Deja escribir solo emotes.', 'Allows only emotes in the chat.'),
+      offDescription: say('Desactiva el modo solo emotes.', 'Turns emote-only mode off.'),
+    }, { emote_mode: true }, { emote_mode: false }),
+    ...chatMode('shield', say('escudo', 'shield'), {
+      on: say('🛡️ Modo escudo activado', '🛡️ Shield mode on'),
+      off: say('Modo escudo desactivado', 'Shield mode off'),
+      onDescription: say('Activa el modo escudo de Twitch.', 'Turns Twitch\'s shield mode on.'),
+      offDescription: say('Desactiva el modo escudo.', 'Turns shield mode off.'),
+    }, { is_active: true }, { is_active: false }, ['PUT', 'moderation/shield_mode']),
+    recent({
+      id: 'clear-chat',
+      group: 'moderation',
+      command: {
+        aliases: [say('limpiar', 'clearchat')],
+        description: say('Borra todos los mensajes del chat.', 'Deletes every message in the chat.'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('🧹 Chat limpio', '🧹 Chat cleared'),
+          request: request('USER', 'DELETE', `moderation/chat?${AS_BROADCASTER}`, failed('No pude limpiar el chat', 'Could not clear the chat')),
+        },
+      },
+    }),
+    recent({
+      id: 'warn',
+      group: 'moderation',
+      subcommands: [userId],
+      command: {
+        aliases: [say('advertir', 'warn')],
+        description: say('Le manda una advertencia oficial de Twitch a una persona, con el motivo.', 'Sends someone an official Twitch warning, with the reason.'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('⚠️ {usuario}, tienes una advertencia: {motivo}', '⚠️ {user}, you have a warning: {reason}'),
+          request: request('USER', 'POST', `moderation/warnings?${AS_BROADCASTER}`, failed('No pude advertir a {usuario}', 'Could not warn {user}'), {
+            data: { user_id: theUser, reason: say('{motivo}', '{reason}') },
+          }),
+        },
+      },
+    }),
+    recent({
+      id: 'block-term',
+      group: 'moderation',
+      command: {
+        aliases: [say('bloquearpalabra', 'blockword')],
+        description: say('Agrega una palabra o frase a los términos bloqueados del canal.', 'Adds a word or phrase to the blocked terms of the channel.'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('🚫 Término bloqueado', '🚫 Term blocked'),
+          request: request('USER', 'POST', `moderation/blocked_terms?${AS_BROADCASTER}`, failed('No pude bloquear el término', 'Could not block the term'), { text: TYPED_TEXT }),
+        },
+      },
+    }),
+  ];
+
+  const question = say('pregunta', 'question');
+  /** {option1}, {option2}... as Twitch wants the choices of a poll or a prediction. */
+  const options = (count: number) => Array.from({ length: count }, (_, index) => ({ title: `{${say('opcion', 'option')}${index + 1}}` }));
+  const poll = (id: string, alias: string, count: number) => recent({
+    id,
+    group: 'broadcast',
+    command: {
+      aliases: [alias],
+      description: say(`Abre una encuesta de 2 minutos con ${count} opciones.`, `Opens a 2-minute poll with ${count} choices.`),
+      allowedRoles: MODS,
+      definition: {
+        response: say('📊 Encuesta abierta: {pregunta}', '📊 Poll open: {question}'),
+        request: request('USER', 'POST', 'polls', failed('No pude abrir la encuesta', 'Could not open the poll'), {
+          broadcaster_id: '{TWITCH_BROADCASTER_ID}', title: `{${question}}`, choices: options(count), duration: 120,
+        }),
+      },
+    },
+  });
+  const endPrediction = (
+    id: string, alias: string, texts: { description: string; response: string; error: string },
+    status: string, subcommands: CreateCommand[], extra: Record<string, unknown> = {},
+  ) => recent({
+    id,
+    group: 'broadcast',
+    subcommands,
+    command: {
+      aliases: [alias],
+      description: texts.description,
+      allowedRoles: MODS,
+      definition: {
+        response: texts.response,
+        request: request('USER', 'PATCH', 'predictions', texts.error, {
+          broadcaster_id: '{TWITCH_BROADCASTER_ID}', id: `{command=(!${predictionId.aliases[0]})}`, status, ...extra,
+        }),
+      },
+    },
+  });
+
+  const broadcastPresets = (): TwitchPreset[] => [
+    recent({
+      id: 'raid',
+      group: 'broadcast',
+      subcommands: [userId],
+      command: {
+        aliases: ['raid'],
+        description: say('Prepara una raid a otro canal.', 'Starts a raid to another channel.'),
+        allowedRoles: ONLY_BROADCASTER,
+        definition: {
+          response: say('🚀 ¡Nos vamos de raid con {usuario}!', '🚀 We are raiding {user}!'),
+          request: request(
+            'USER', 'POST', `raids?from_${BROADCASTER}&to_broadcaster_id=${theUser}`,
+            failed('No pude iniciar la raid a {usuario}', 'Could not start the raid to {user}'),
+          ),
+        },
+      },
+    }),
+    recent({
+      id: 'cancel-raid',
+      group: 'broadcast',
+      command: {
+        aliases: [say('cancelarraid', 'cancelraid')],
+        description: say('Cancela la raid pendiente.', 'Cancels the pending raid.'),
+        allowedRoles: ONLY_BROADCASTER,
+        definition: {
+          response: say('Raid cancelada', 'Raid canceled'),
+          request: request('USER', 'DELETE', `raids?${BROADCASTER}`, failed('No pude cancelar la raid', 'Could not cancel the raid')),
+        },
+      },
+    }),
+    recent({
+      id: 'commercial',
+      group: 'broadcast',
+      command: {
+        aliases: [say('comercial', 'commercial')],
+        description: say('Lanza anuncios por los segundos que digas, hasta 180 (afiliados y partners, en vivo).', 'Runs ads for the seconds you say, up to 180 (affiliates and partners, while live).'),
+        allowedRoles: ONLY_BROADCASTER,
+        definition: {
+          response: say('📺 Anuncios en marcha: ya volvemos', '📺 Ads running: we will be right back'),
+          request: request('USER', 'POST', 'channels/commercial', failed('No pude lanzar los anuncios', 'Could not run the ads'), {
+            broadcaster_id: '{TWITCH_BROADCASTER_ID}', length: `{math=({${seconds}})}`,
+          }),
+        },
+      },
+    }),
+    recent({
+      id: 'next-ad',
+      group: 'broadcast',
+      command: {
+        aliases: [say('proximocomercial', 'nextad')],
+        description: say('Muestra cuánto falta para los próximos anuncios.', 'Shows how long until the next ads.'),
+        allowedRoles: MODS,
+        definition: {
+          response: `{if=({ENDPOINT_RESPONSE.data.0.next_ad_at} > 0 / ${say('📺 Próximos anuncios en', '📺 Next ads in')} ${since('ENDPOINT_RESPONSE.data.0.next_ad_at')} / ${say('No hay anuncios programados.', 'There are no scheduled ads.')})}`,
+          request: request('USER', 'GET', `channels/ads?${BROADCASTER}`, failed('No pude consultar los anuncios', 'Could not check the ads')),
+        },
+      },
+    }),
+    recent({
+      id: 'snooze-ad',
+      group: 'broadcast',
+      command: {
+        aliases: [say('posponercomercial', 'snoozead')],
+        description: say('Pospone 5 minutos los próximos anuncios.', 'Pushes the next ads back 5 minutes.'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('⏰ Anuncios pospuestos. Te quedan {ENDPOINT_RESPONSE.data.0.snooze_count} postergaciones', '⏰ Ads snoozed. Snoozes left: {ENDPOINT_RESPONSE.data.0.snooze_count}'),
+          request: request('USER', 'POST', `channels/ads/schedule/snooze?${BROADCASTER}`, failed('No pude posponer los anuncios', 'Could not snooze the ads')),
+        },
+      },
+    }),
+    poll('poll', say('encuesta', 'poll'), 2),
+    poll('poll-3', say('encuesta3', 'poll3'), 3),
+    recent({
+      id: 'end-poll',
+      group: 'broadcast',
+      subcommands: [pollId],
+      command: {
+        aliases: [say('terminarencuesta', 'endpoll')],
+        description: say('Termina la encuesta en curso (Twitch muestra el resultado).', 'Ends the running poll (Twitch shows the result).'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('📊 Encuesta terminada', '📊 Poll ended'),
+          request: request('USER', 'PATCH', 'polls', failed('No pude terminar la encuesta', 'Could not end the poll'), {
+            broadcaster_id: '{TWITCH_BROADCASTER_ID}', id: `{command=(!${pollId.aliases[0]})}`, status: 'TERMINATED',
+          }),
+        },
+      },
+    }),
+    recent({
+      id: 'prediction',
+      group: 'broadcast',
+      command: {
+        aliases: [say('prediccion', 'prediction')],
+        description: say('Abre una predicción de 2 minutos con 2 opciones.', 'Opens a 2-minute prediction with 2 outcomes.'),
+        allowedRoles: MODS,
+        definition: {
+          response: say('🔮 Predicción abierta: {pregunta}', '🔮 Prediction open: {question}'),
+          request: request('USER', 'POST', 'predictions', failed('No pude abrir la predicción', 'Could not open the prediction'), {
+            broadcaster_id: '{TWITCH_BROADCASTER_ID}', title: `{${question}}`, outcomes: options(2), prediction_window: 120,
+          }),
+        },
+      },
+    }),
+    endPrediction('lock-prediction', say('cerrarprediccion', 'lockprediction'), {
+      description: say('Cierra las apuestas de la predicción.', 'Stops new predictions.'),
+      response: say('🔒 Predicción cerrada: ya no se puede apostar', '🔒 Prediction locked: no more points can go in'),
+      error: failed('No pude cerrar la predicción', 'Could not lock the prediction'),
+    }, 'LOCKED', [predictionId]),
+    endPrediction('resolve-prediction', say('resolverprediccion', 'resolveprediction'), {
+      description: say('Paga la predicción a la opción ganadora: 1 o 2.', 'Pays the prediction out to the winning outcome: 1 or 2.'),
+      response: say('🏆 Predicción resuelta: ganó la opción {ganadora}', '🏆 Prediction resolved: outcome {winner} won'),
+      error: failed('No pude resolver la predicción', 'Could not resolve the prediction'),
+    }, 'RESOLVED', [predictionId, outcomeId], { winning_outcome_id: call(outcomeId, winner) }),
+    endPrediction('cancel-prediction', say('cancelarprediccion', 'cancelprediction'), {
+      description: say('Cancela la predicción y devuelve los puntos.', 'Cancels the prediction and refunds the points.'),
+      response: say('Predicción cancelada: los puntos vuelven a cada uno', 'Prediction canceled: everyone gets their points back'),
+      error: failed('No pude cancelar la predicción', 'Could not cancel the prediction'),
+    }, 'CANCELED', [predictionId]),
+  ];
 
   return [
     {
@@ -466,6 +820,8 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
         },
       },
     },
+    ...moderationPresets(),
+    ...broadcastPresets(),
   ];
 };
 

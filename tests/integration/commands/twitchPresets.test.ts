@@ -37,9 +37,30 @@ const SCOPES: Record<string, string | undefined> = {
   'DELETE channels/vips': 'channel:manage:vips',
   'POST moderation/bans': 'moderator:manage:banned_users',
   'DELETE moderation/bans': 'moderator:manage:banned_users',
+  'POST chat/announcements': 'moderator:manage:announcements',
+  'POST chat/shoutouts': 'moderator:manage:shoutouts',
+  'POST moderation/moderators': 'channel:manage:moderators',
+  'DELETE moderation/moderators': 'channel:manage:moderators',
+  'PATCH chat/settings': 'moderator:manage:chat_settings',
+  'PUT moderation/shield_mode': 'moderator:manage:shield_mode',
+  'DELETE moderation/chat': 'moderator:manage:chat_messages',
+  'POST moderation/warnings': 'moderator:manage:warnings',
+  'POST moderation/blocked_terms': 'moderator:manage:blocked_terms',
+  'POST raids': 'channel:manage:raids',
+  'DELETE raids': 'channel:manage:raids',
+  'POST channels/commercial': 'channel:edit:commercial',
+  'GET channels/ads': 'channel:read:ads',
+  'POST channels/ads/schedule/snooze': 'channel:manage:ads',
+  'GET polls': 'channel:manage:polls',
+  'POST polls': 'channel:manage:polls',
+  'PATCH polls': 'channel:manage:polls',
+  'GET predictions': 'channel:manage:predictions',
+  'POST predictions': 'channel:manage:predictions',
+  'PATCH predictions': 'channel:manage:predictions',
 };
 
 const ANA = { 'GET users': { data: [{ id: '111' }] } };
+const PREDICTION = { 'GET predictions': { data: [{ id: 'p1', outcomes: [{ id: 'o1' }, { id: 'o2' }] }] } };
 const YEAR_AGO = '2025-12-16T12:00:00Z';
 
 interface Case {
@@ -182,6 +203,127 @@ const CASES: Record<string, Case> = {
     user: 'mod', input: 'ana', answers: ANA, last: { endpoint: 'DELETE moderation/bans', query: { user_id: '111' } },
     reply: { es: '✅ ana puede volver a escribir', en: '✅ ana can chat again' },
   },
+  announcement: {
+    user: 'mod', input: 'Sorteo 24/7', last: { endpoint: 'POST chat/announcements', query: { moderator_id: OWNER_ID }, body: { message: 'Sorteo 24/7' } }, reply: '',
+  },
+  shoutout: {
+    user: 'mod', input: 'ana', answers: ANA,
+    last: { endpoint: 'POST chat/shoutouts', query: { from_broadcaster_id: OWNER_ID, to_broadcaster_id: '111', moderator_id: OWNER_ID } },
+    reply: { es: '📣 Shoutout para ana', en: '📣 Shoutout to ana' },
+  },
+  mod: {
+    user: 'broadcaster', input: 'ana', answers: ANA, last: { endpoint: 'POST moderation/moderators', query: { user_id: '111' } },
+    reply: { es: '🛡️ ana ahora modera el canal', en: '🛡️ ana is now a moderator' },
+  },
+  unmod: {
+    user: 'broadcaster', input: 'ana', answers: ANA, last: { endpoint: 'DELETE moderation/moderators', query: { user_id: '111' } },
+    reply: { es: 'ana ya no modera el canal', en: 'ana is no longer a moderator' },
+  },
+  slow: {
+    user: 'mod', input: '10', last: { endpoint: 'PATCH chat/settings', query: { moderator_id: OWNER_ID }, body: { slow_mode: true, slow_mode_wait_time: 10 } },
+    reply: { es: '🐢 Modo lento: un mensaje cada 10 segundos', en: '🐢 Slow mode: one message every 10 seconds' },
+  },
+  'slow-off': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { slow_mode: false } }, reply: { es: 'Modo lento desactivado', en: 'Slow mode off' },
+  },
+  'followers-only': {
+    user: 'mod', input: '0', last: { endpoint: 'PATCH chat/settings', body: { follower_mode: true, follower_mode_duration: 0 } },
+    reply: { es: '💜 Chat solo para seguidores de hace 0 minutos o más', en: '💜 Chat only for followers of 0 minutes or more' },
+  },
+  'followers-only-off': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { follower_mode: false } },
+    reply: { es: 'El chat ya no es solo para seguidores', en: 'The chat is no longer followers-only' },
+  },
+  'subs-only': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { subscriber_mode: true } },
+    reply: { es: '⭐ Chat solo para suscriptores', en: '⭐ Subscribers-only chat' },
+  },
+  'subs-only-off': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { subscriber_mode: false } },
+    reply: { es: 'El chat ya no es solo para suscriptores', en: 'The chat is no longer subscribers-only' },
+  },
+  'emotes-only': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { emote_mode: true } },
+    reply: { es: '😀 Chat solo con emotes', en: '😀 Emote-only chat' },
+  },
+  'emotes-only-off': {
+    user: 'mod', last: { endpoint: 'PATCH chat/settings', body: { emote_mode: false } },
+    reply: { es: 'El chat ya no es solo con emotes', en: 'The chat is no longer emote-only' },
+  },
+  shield: {
+    user: 'mod', last: { endpoint: 'PUT moderation/shield_mode', query: { moderator_id: OWNER_ID }, body: { is_active: true } },
+    reply: { es: '🛡️ Modo escudo activado', en: '🛡️ Shield mode on' },
+  },
+  'shield-off': {
+    user: 'mod', last: { endpoint: 'PUT moderation/shield_mode', body: { is_active: false } },
+    reply: { es: 'Modo escudo desactivado', en: 'Shield mode off' },
+  },
+  'clear-chat': {
+    user: 'mod', last: { endpoint: 'DELETE moderation/chat', query: { moderator_id: OWNER_ID } }, reply: { es: '🧹 Chat limpio', en: '🧹 Chat cleared' },
+  },
+  warn: {
+    user: 'mod', input: 'ana / spam', answers: ANA,
+    last: { endpoint: 'POST moderation/warnings', query: { moderator_id: OWNER_ID }, body: { data: { user_id: '111', reason: 'spam' } } },
+    reply: { es: '⚠️ ana, tienes una advertencia: spam', en: '⚠️ ana, you have a warning: spam' },
+  },
+  'block-term': {
+    user: 'mod', input: 'spoiler del final', last: { endpoint: 'POST moderation/blocked_terms', query: { moderator_id: OWNER_ID }, body: { text: 'spoiler del final' } },
+    reply: { es: '🚫 Término bloqueado', en: '🚫 Term blocked' },
+  },
+  raid: {
+    user: 'broadcaster', input: 'ana', answers: ANA,
+    last: { endpoint: 'POST raids', query: { from_broadcaster_id: OWNER_ID, to_broadcaster_id: '111' } },
+    reply: { es: '🚀 ¡Nos vamos de raid con ana!', en: '🚀 We are raiding ana!' },
+  },
+  'cancel-raid': {
+    user: 'broadcaster', last: { endpoint: 'DELETE raids' }, reply: { es: 'Raid cancelada', en: 'Raid canceled' },
+  },
+  commercial: {
+    user: 'broadcaster', input: '60', last: { endpoint: 'POST channels/commercial', body: { broadcaster_id: OWNER_ID, length: 60 } },
+    reply: { es: '📺 Anuncios en marcha: ya volvemos', en: '📺 Ads running: we will be right back' },
+  },
+  'next-ad': {
+    user: 'mod', answers: { 'GET channels/ads': { data: [{ next_ad_at: Date.parse('2026-12-16T12:10:00Z') / 1000 }] } },
+    last: { endpoint: 'GET channels/ads' }, reply: { es: '📺 Próximos anuncios en 10 minutos', en: '📺 Next ads in 10 minutes' },
+  },
+  'snooze-ad': {
+    user: 'mod', answers: { 'POST channels/ads/schedule/snooze': { data: [{ snooze_count: 2 }] } },
+    last: { endpoint: 'POST channels/ads/schedule/snooze' },
+    reply: { es: '⏰ Anuncios pospuestos. Te quedan 2 postergaciones', en: '⏰ Ads snoozed. Snoozes left: 2' },
+  },
+  poll: {
+    user: 'mod', input: '¿Qué jugamos? / Chess / Doom',
+    last: { endpoint: 'POST polls', body: { broadcaster_id: OWNER_ID, title: '¿Qué jugamos?', choices: [{ title: 'Chess' }, { title: 'Doom' }], duration: 120 } },
+    reply: { es: '📊 Encuesta abierta: ¿Qué jugamos?', en: '📊 Poll open: ¿Qué jugamos?' },
+  },
+  'poll-3': {
+    user: 'mod', input: '¿Qué jugamos? / Chess / Doom / Go',
+    last: { endpoint: 'POST polls', body: { broadcaster_id: OWNER_ID, title: '¿Qué jugamos?', choices: [{ title: 'Chess' }, { title: 'Doom' }, { title: 'Go' }], duration: 120 } },
+    reply: { es: '📊 Encuesta abierta: ¿Qué jugamos?', en: '📊 Poll open: ¿Qué jugamos?' },
+  },
+  'end-poll': {
+    user: 'mod', answers: { 'GET polls': { data: [{ id: 'e1' }] } },
+    last: { endpoint: 'PATCH polls', body: { broadcaster_id: OWNER_ID, id: 'e1', status: 'TERMINATED' } },
+    reply: { es: '📊 Encuesta terminada', en: '📊 Poll ended' },
+  },
+  prediction: {
+    user: 'mod', input: '¿Ganamos? / Sí / No',
+    last: { endpoint: 'POST predictions', body: { broadcaster_id: OWNER_ID, title: '¿Ganamos?', outcomes: [{ title: 'Sí' }, { title: 'No' }], prediction_window: 120 } },
+    reply: { es: '🔮 Predicción abierta: ¿Ganamos?', en: '🔮 Prediction open: ¿Ganamos?' },
+  },
+  'lock-prediction': {
+    user: 'mod', answers: PREDICTION, last: { endpoint: 'PATCH predictions', body: { broadcaster_id: OWNER_ID, id: 'p1', status: 'LOCKED' } },
+    reply: { es: '🔒 Predicción cerrada: ya no se puede apostar', en: '🔒 Prediction locked: no more points can go in' },
+  },
+  'resolve-prediction': {
+    user: 'mod', input: '2', answers: PREDICTION,
+    last: { endpoint: 'PATCH predictions', body: { broadcaster_id: OWNER_ID, id: 'p1', status: 'RESOLVED', winning_outcome_id: 'o2' } },
+    reply: { es: '🏆 Predicción resuelta: ganó la opción 2', en: '🏆 Prediction resolved: outcome 2 won' },
+  },
+  'cancel-prediction': {
+    user: 'mod', answers: PREDICTION, last: { endpoint: 'PATCH predictions', body: { broadcaster_id: OWNER_ID, id: 'p1', status: 'CANCELED' } },
+    reply: { es: 'Predicción cancelada: los puntos vuelven a cada uno', en: 'Prediction canceled: everyone gets their points back' },
+  },
 };
 
 interface SentRequest {
@@ -288,11 +430,12 @@ describe('Twitch presets without data', () => {
     ['top-bits', { 'GET bits/leaderboard': { data: [] } }, 'Nobody has cheered bits yet.'],
     ['top-clip', { 'GET clips': { data: [] } }, 'The channel has no clips yet.'],
     ['last-vod', { 'GET videos': { data: [] } }, 'The channel has no stored streams.'],
+    ['next-ad', { 'GET channels/ads': { data: [{ next_ad_at: 0 }] } }, 'There are no scheduled ads.'],
     ['next-stream', { 'GET schedule': 404 }, 'There are no scheduled streams.'],
     ['next-stream', { 'GET schedule': { data: { segments: null } } }, 'There are no scheduled streams.'],
   ])('%s says so', async (id, answers, reply) => {
     mockTwitchApi(answers);
-    const [message] = await runPreset('en', id, {});
+    const [message] = await runPreset('en', id, { user: 'broadcaster' });
     if (typeof reply === 'string') expect(message).toBe(reply);
     else expect(message).toMatch(reply);
   });

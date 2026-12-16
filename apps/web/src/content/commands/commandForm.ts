@@ -55,7 +55,7 @@ export interface CommandForm {
   body: string;
   requestError: string;
   /** What came with the Twitch preset that filled the form. */
-  preset?: { subcommands: CreateCommand[]; needsBotMod: boolean };
+  preset?: { subcommands: CreateCommand[]; needsBotMod: boolean; needsNewLogin: boolean };
 }
 
 export const EMPTY_COMMAND_FORM: CommandForm = {

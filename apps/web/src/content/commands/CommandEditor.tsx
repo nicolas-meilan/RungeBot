@@ -165,9 +165,9 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   };
 
   const applyPreset = (preset: TwitchPreset) => {
-    const { command, subcommands, needsBotMod = false } = fitTwitchPreset(preset, storedCommands.data ?? []);
+    const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitTwitchPreset(preset, storedCommands.data ?? []);
     setLocalError(undefined);
-    setForm({ ...toCommandForm(command), preset: { subcommands, needsBotMod } });
+    setForm({ ...toCommandForm(command), preset: { subcommands, needsBotMod, needsNewLogin } });
   };
 
   const guide = (
@@ -182,6 +182,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
           <p className="m-0">{t('twitchPresets.filled')}</p>
           {form.preset.subcommands.length > 0 && <p className="m-0">{t('twitchPresets.createsToo', { names: form.preset.subcommands.map(({ aliases }) => aliasLabel(aliases[0]!)).join(', ') })}</p>}
           {form.preset.needsBotMod && <p className="m-0">{t('twitchPresets.needsBotMod')}</p>}
+          {form.preset.needsNewLogin && <p className="m-0">{t('twitchPresets.needsNewLogin')}</p>}
         </div>
       )}
       {firstTime && guide}

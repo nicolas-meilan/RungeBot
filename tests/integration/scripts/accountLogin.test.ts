@@ -12,7 +12,29 @@ let port: number;
 let session: Awaited<ReturnType<AccountLogin['openLoginSession']>> | undefined;
 const servers: http.Server[] = [];
 
-const STREAMER = { user_id: '1001', login: 'streamer', scopes: ['bits:read', 'channel:manage:broadcast', 'channel:manage:vips', 'channel:read:redemptions', 'channel:read:subscriptions', 'moderator:read:followers', 'user:read:moderated_channels'] };
+const STREAMER = { user_id: '1001', login: 'streamer', scopes: [
+  'bits:read',
+  'channel:edit:commercial',
+  'channel:manage:ads',
+  'channel:manage:broadcast',
+  'channel:manage:moderators',
+  'channel:manage:polls',
+  'channel:manage:predictions',
+  'channel:manage:raids',
+  'channel:manage:vips',
+  'channel:read:ads',
+  'channel:read:redemptions',
+  'channel:read:subscriptions',
+  'moderator:manage:announcements',
+  'moderator:manage:blocked_terms',
+  'moderator:manage:chat_messages',
+  'moderator:manage:chat_settings',
+  'moderator:manage:shield_mode',
+  'moderator:manage:shoutouts',
+  'moderator:manage:warnings',
+  'moderator:read:followers',
+  'user:read:moderated_channels',
+] };
 
 const twitchAnswers = (identity: typeof STREAMER) => network.use(
   mswHttp.post('https://id.twitch.tv/oauth2/token', () => HttpResponse.json({ access_token: 'fresh', refresh_token: 'fresh-r' })),
