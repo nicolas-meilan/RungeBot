@@ -1,0 +1,233 @@
+import { randomUUID } from 'crypto';
+import { isHttpRequestError, type HttpClient } from '../../domain/http';
+import logger from '../../utils/logger';
+import {
+  AiContextLimitError, AiHttpError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolMessage,
+} from '../aiService/aiClient';
+import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
+import { AI_HELPER_TOOLS, getAiHelperPrompt } from './prompt';
+import { isExplainedError, runAiHelperTool, type AiHelperChange, type AiHelperChannel } from './tools';
+import {
+  AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperResult,
+} from './types';
+
+/** Messages of a conversation that are kept: what the panel shows and what the model remembers. */
+export const AI_HELPER_MAX_MESSAGES = 20;
+/** A conversation nobody used for this long is forgotten. */
+export const AI_HELPER_IDLE_MS = 2 * 60 * 60 * 1000;
+export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
+/** Requests to the model for one message: each one may run several tools. */
+const MAX_STEPS = 8;
+/** Things done that the model is reminded of. */
+const MAX_DONE = 30;
+
+/** The channel the helper works on: the bot does not need to run it. */
+export interface AiHelperTarget extends AiHelperChannel {
+  /** The broadcaster's Twitch login. */
+  broadcaster: string;
+  http: HttpClient;
+}
+
+interface Conversation {
+  messages: AiHelperMessage[];
+  /** The changes that wait for the person, by confirmation ID. */
+  changes: Map<string, AiHelperChange>;
+  /** What was done, for the model: the tools it used are not kept, to spend fewer tokens. */
+  done: string[];
+  models: AiModelCache;
+  lastUsedAt: number;
+  busy: boolean;
+}
+
+export interface AiHelperOptions {
+  ai: AiOptions;
+  /** Called after each change of a channel, to show it and apply it. It must not reject. */
+  onChanged: (channelId: number, kind: AiHelperKind) => Promise<void>;
+}
+
+/** Whether the panel of this channel offers the helper: it is on, and there is an AI server to ask. */
+export const isAiHelperEnabled = (channel: Pick<AiHelperTarget, 'id' | 'repos'>): boolean => {
+  const { aiUrl, aiHelperEnabled } = channel.repos.channelSettings.getChannelSettings(channel.id);
+  return aiHelperEnabled && aiUrl !== '';
+};
+
+const isAiServerError = (error: unknown): boolean => (
+  error instanceof AiContextLimitError || error instanceof AiHttpError || isHttpRequestError(error)
+);
+
+const errorCodeOf = (error: unknown): AiHelperErrorCode => {
+  if (error instanceof AiContextLimitError) return 'context';
+  if (error instanceof AiHttpError) {
+    if (error.status === 429) return 'rate-limit';
+    if (error.status === 413) return 'context';
+    return error.status === 401 || error.status === 403 ? 'key' : 'unavailable';
+  }
+  return isHttpRequestError(error) && error.timedOut ? 'timeout' : 'unavailable';
+};
+
+const newMessage = (role: AiHelperMessage['role'], text: string): AiHelperMessage => ({
+  id: randomUUID(), role, text, results: [], confirmations: [],
+});
+
+const describeItem = ({ kind, name }: AiHelperItem): string => `${kind} ${name}`;
+
+/**
+ * The AI helper of the panel: one conversation per channel, in memory, so it starts over with the
+ * server. It asks the channel's AI server and runs the tools it picks until it has an answer.
+ */
+export class AiHelper {
+  private readonly conversations = new Map<number, Conversation>();
+
+  constructor(private readonly options: AiHelperOptions) {}
+
+  getMessages(channelId: number): AiHelperMessage[] {
+    this.forgetIdle();
+    return this.conversations.get(channelId)?.messages ?? [];
+  }
+
+  /** Starts over. What a message still being answered saves is saved anyway. */
+  clear(channelId: number): void {
+    this.conversations.delete(channelId);
+  }
+
+  /** Answers a message; the failures of the AI server are part of the answer (`error`). */
+  async send(channel: AiHelperTarget, rawText: string): Promise<AiHelperMessage[]> {
+    const text = rawText.trim();
+    if (!text || text.length > AI_HELPER_MAX_TEXT_LENGTH) {
+      throw new AiHelperRequestError(`The message must have between 1 and ${AI_HELPER_MAX_TEXT_LENGTH} characters.`);
+    }
+    if (!isAiHelperEnabled(channel)) throw new AiHelperRequestError('The AI helper is off in this channel.');
+    const conversation = this.open(channel.id);
+    return this.whileBusy(conversation, async () => {
+      // What was left waiting is no longer what the person talks about.
+      this.cancelPending(conversation);
+      conversation.messages.push(newMessage('user', text));
+      const answer = newMessage('assistant', '');
+      try {
+        await this.answer(channel, conversation, answer);
+      } catch (error) {
+        answer.error = errorCodeOf(error);
+        if (isAiServerError(error)) logAiRequestError(error, this.options.ai);
+        else logger.error('The AI helper failed:', error);
+      }
+      conversation.messages.push(answer);
+      conversation.messages.splice(0, conversation.messages.length - AI_HELPER_MAX_MESSAGES);
+      return conversation.messages;
+    });
+  }
+
+  /** Applies or drops a change that waited for the person. */
+  async confirm(channel: AiHelperTarget, confirmationId: string, accept: boolean): Promise<AiHelperMessage[]> {
+    const conversation = this.open(channel.id);
+    return this.whileBusy(conversation, async () => {
+      const change = conversation.changes.get(confirmationId);
+      const message = conversation.messages.find(({ confirmations }) => confirmations.some(({ id }) => id === confirmationId));
+      const confirmation = message?.confirmations.find(({ id }) => id === confirmationId);
+      if (!change || !message || !confirmation) throw new AiHelperRequestError('This change is no longer waiting. Ask for it again.');
+      if (accept) {
+        try {
+          await this.record(channel.id, conversation, message, await change.apply());
+        } catch (error) {
+          // The channel changed since: say what is wrong and keep the change, which may still be possible.
+          if (isExplainedError(error)) throw new AiHelperRequestError(error.message);
+          throw error;
+        }
+      } else {
+        this.remember(conversation, `The person cancelled: ${change.change} ${describeItem(change.item)}`);
+      }
+      conversation.changes.delete(confirmationId);
+      confirmation.status = accept ? 'accepted' : 'cancelled';
+      return conversation.messages;
+    });
+  }
+
+  private async answer(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage): Promise<void> {
+    const system = getAiHelperPrompt({
+      broadcaster: channel.broadcaster,
+      prefix: channel.repos.channelSettings.getChannelSettings(channel.id).commandPrefix,
+      done: conversation.done,
+    });
+    const messages: AiToolMessage[] = [
+      { role: 'system', content: system },
+      ...conversation.messages.filter(({ text }) => text).map(({ role, text }) => ({ role, content: text })),
+    ];
+    for (let step = 0; step < MAX_STEPS; step += 1) {
+      const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, this.options.ai);
+      if (!toolCalls.length) {
+        answer.text = content;
+        if (!content && !answer.results.length && !answer.confirmations.length) answer.error = 'incomplete';
+        return;
+      }
+      messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
+      // One at a time and in order: a timer may call the command saved just before it.
+      for (const call of toolCalls) {
+        const outcome = await runAiHelperTool(channel, call.function.name, call.function.arguments);
+        messages.push({ role: 'tool', tool_call_id: call.id, content: outcome.answer });
+        if (outcome.result) await this.record(channel.id, conversation, answer, outcome.result);
+        if (outcome.change) this.ask(conversation, answer, outcome.change);
+      }
+    }
+    logger.warn(`The AI helper stopped after ${MAX_STEPS} requests (aiModel ${getAiSettings(channel).aiModel || 'default'})`);
+    answer.error = 'incomplete';
+  }
+
+  private async record(channelId: number, conversation: Conversation, message: AiHelperMessage, result: AiHelperResult): Promise<void> {
+    message.results.push(result);
+    this.remember(conversation, `${result.action} ${describeItem(result)}`);
+    await this.options.onChanged(channelId, result.kind);
+  }
+
+  private ask(conversation: Conversation, message: AiHelperMessage, change: AiHelperChange): void {
+    const confirmation: AiHelperConfirmation = {
+      ...change.item, id: randomUUID(), change: change.change, ...(change.detail ? { detail: change.detail } : {}), status: 'pending',
+    };
+    // The model may correct a change it just asked for: only the last one counts.
+    const repeated = message.confirmations.findIndex(({ kind, name, source }) => (
+      kind === confirmation.kind && name === confirmation.name && source === confirmation.source
+    ));
+    if (repeated >= 0) conversation.changes.delete(message.confirmations.splice(repeated, 1)[0].id);
+    message.confirmations.push(confirmation);
+    conversation.changes.set(confirmation.id, change);
+  }
+
+  private cancelPending(conversation: Conversation): void {
+    conversation.changes.clear();
+    for (const { confirmations } of conversation.messages) {
+      for (const confirmation of confirmations) if (confirmation.status === 'pending') confirmation.status = 'cancelled';
+    }
+  }
+
+  private remember(conversation: Conversation, line: string): void {
+    conversation.done.push(`- ${line}`);
+    conversation.done.splice(0, conversation.done.length - MAX_DONE);
+  }
+
+  private open(channelId: number): Conversation {
+    this.forgetIdle();
+    const open = this.conversations.get(channelId);
+    if (open) return open;
+    const conversation: Conversation = {
+      messages: [], changes: new Map(), done: [], models: createAiModelCache(), lastUsedAt: Date.now(), busy: false,
+    };
+    this.conversations.set(channelId, conversation);
+    return conversation;
+  }
+
+  private async whileBusy<T>(conversation: Conversation, work: () => Promise<T>): Promise<T> {
+    if (conversation.busy) throw new AiHelperRequestError('The AI helper is still answering.');
+    conversation.busy = true;
+    try {
+      return await work();
+    } finally {
+      conversation.busy = false;
+      conversation.lastUsedAt = Date.now();
+    }
+  }
+
+  private forgetIdle(): void {
+    const limit = Date.now() - AI_HELPER_IDLE_MS;
+    for (const [channelId, { busy, lastUsedAt }] of this.conversations) {
+      if (!busy && lastUsedAt < limit) this.conversations.delete(channelId);
+    }
+  }
+}

@@ -107,6 +107,8 @@ export type ChatCommandDefaultValueInput = {
 
 /** Stored commands of a channel: the rules shared by the chat, the CLI, and the API. */
 export interface CommandService {
+  /** Fails, with what is wrong, when a command like this could not be saved (its aliases may still be taken). */
+  checkCommand: (command: ChatCommandChanges) => void;
   getCommand: (channelId: number, alias: string) => ChatCommand | undefined;
   addCommand: (channelId: number, rawAliases: string[], definition: ChatCommandDefinition, description?: string, allowedRoles?: readonly string[], isSubcommand?: boolean) => Promise<ChatCommand>;
   /** Replaces the aliases, definition, description, role, and subcommand flag of the command with that alias; its defaults stay. */
@@ -307,6 +309,7 @@ export const createCommandService = ({ chatCommands, permissions }: {
 
   return {
     getCommand: (channelId, alias) => chatCommands.getChatCommand(channelId, alias),
+    checkCommand: (command) => { normalizeCommand(command); },
     addCommand,
     updateCommand,
     updateDescription,

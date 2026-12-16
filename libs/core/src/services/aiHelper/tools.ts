@@ -1,0 +1,437 @@
+import type { ChatEventSourceType } from '../../configuration/chatEvents';
+import { ChatCommandError, type ChatCommand } from '../../domain/commands';
+import { ChatEventError } from '../../domain/events';
+import { ChatTimerError } from '../../domain/timers';
+import { OverlayError, type OverlayTrigger, type OverlayTriggerRef } from '../../domain/overlay';
+import type { Repositories } from '../../domain/ports';
+import type { Services } from '../../useCases';
+import { normalizeChatAction } from '../../useCases/chatActions';
+import { normalizeEventKey } from '../../useCases/events';
+import { normalizeChatListItem, validateChatListName } from '../../useCases/lists';
+import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger } from '../../useCases/overlay';
+import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/timers';
+import type { ChatCommandDefinition } from '../chatCommandExecutor';
+import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
+import type { AiHelperItem, AiHelperResult } from './types';
+
+/*
+ * What the helper can do in a channel. Every change goes through the use cases, like the panel's. New
+ * things are saved at once; what replaces or removes something, and every command that sends requests
+ * (it may send the channel's tokens), comes back as a change for the person to accept.
+ */
+
+/** The channel the helper works on. */
+export interface AiHelperChannel {
+  id: number;
+  repos: Repositories;
+  services: Services;
+}
+
+export interface AiHelperChange {
+  item: AiHelperItem;
+  change: 'create' | 'replace' | 'remove';
+  detail?: string;
+  apply: () => Promise<AiHelperResult>;
+}
+
+/** What a tool answers to the model, and what the panel shows of it. */
+export interface AiHelperToolOutcome {
+  /** For the model. */
+  answer: string;
+  result?: AiHelperResult;
+  /** Waits for the person. */
+  change?: AiHelperChange;
+}
+
+type ToolArguments = Record<string, unknown>;
+
+/** The model asked for something that makes no sense: the message goes back to it. */
+class ToolArgumentError extends Error {}
+
+/** Longest answer of a tool, in characters: more would only spend tokens. */
+const MAX_TOOL_ANSWER_LENGTH = 4000;
+
+const ALERT_SECONDS = 8;
+const ALERT_STYLE = { preset: 'outline', font: 'sans', size: 64, align: 'center', color: '#ffffff', background: '#000000cc', outline: '#000000' };
+const VARIABLE = /\{([A-Z][A-Z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
+const UNKNOWN_KIND = 'kind must be command, event, timer, list, or alert.';
+
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+
+const optionalText = (args: ToolArguments, name: string): string | undefined => {
+  const value = args[name] ?? undefined;
+  if (value !== undefined && typeof value !== 'string') throw new ToolArgumentError(`${name} must be text.`);
+  return value;
+};
+
+const readText = (args: ToolArguments, name: string): string => {
+  const value = optionalText(args, name)?.trim();
+  if (!value) throw new ToolArgumentError(`${name} is required.`);
+  return value;
+};
+
+const optionalTexts = (args: ToolArguments, name: string): string[] | undefined => {
+  const value = args[name] ?? undefined;
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) throw new ToolArgumentError(`${name} must be a list of texts.`);
+  return value as string[];
+};
+
+const optionalNumber = (args: ToolArguments, name: string): number | undefined => {
+  const value = args[name] ?? undefined;
+  if (value !== undefined && typeof value !== 'number') throw new ToolArgumentError(`${name} must be a number.`);
+  return value;
+};
+
+const bareAlias = (alias: string): string => alias.trim().toLowerCase().replace(/^!/, '');
+
+const eventSource = (value: unknown, eventKey: string): ChatEventSourceType => {
+  if (value === 'reward') return 'powerup';
+  if (value !== 'event') throw new ToolArgumentError('source must be event or reward.');
+  // The overlay's check: an event Twitch never sends would be saved and never run.
+  normalizeOverlayTrigger({ sourceType: 'eventsub', eventKey });
+  return 'eventsub';
+};
+
+type TextPiece = { text: string } | { variable: string };
+
+/** A text with {VARIABLES} as the lines an overlay text stores. */
+const toRichText = (text: string): TextPiece[][] => text.split(/\\n|\n/).map((line) => {
+  const pieces: TextPiece[] = [];
+  let last = 0;
+  for (const match of line.matchAll(VARIABLE)) {
+    if (match.index > last) pieces.push({ text: line.slice(last, match.index) });
+    pieces.push({ variable: match[1] });
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) pieces.push({ text: line.slice(last) });
+  return pieces;
+});
+
+const isSameTrigger = (trigger: OverlayTriggerRef, ref: OverlayTriggerRef): boolean => {
+  if (trigger.sourceType === 'command') return ref.sourceType === 'command' && ref.commandId === trigger.commandId;
+  if (trigger.sourceType === 'builtin') return ref.sourceType === 'builtin' && ref.command === trigger.command;
+  return ref.sourceType === trigger.sourceType && ref.eventKey === trigger.eventKey;
+};
+
+/** The trigger of an alert: the command, event, or reward it names. */
+const findAlertTrigger = (channel: AiHelperChannel, source: unknown, rawName: string): { ref: OverlayTriggerRef; item: AiHelperItem } => {
+  if (source === 'command') {
+    const alias = bareAlias(rawName);
+    const command = channel.services.commands.getCommand(channel.id, alias);
+    if (!command) throw new ToolArgumentError(`Command !${alias} does not exist.`);
+    return { ref: { sourceType: 'command', commandId: command.id }, item: { kind: 'alert', name: command.aliases[0], source: 'command' } };
+  }
+  const eventKey = normalizeEventKey(rawName);
+  const sourceType = eventSource(source, eventKey);
+  return { ref: { sourceType, eventKey }, item: { kind: 'alert', name: eventKey, source: sourceType } };
+};
+
+const findAlert = async (channel: AiHelperChannel, ref: OverlayTriggerRef): Promise<OverlayTrigger | undefined> => (
+  (await channel.services.overlay.listTriggers(channel.id)).find((trigger) => isSameTrigger(trigger, ref))
+);
+
+/** Saves something new now, or leaves the change for the person to accept. */
+const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, save }: {
+  item: AiHelperItem;
+  exists: boolean;
+  detail: string;
+  alwaysAsk?: boolean;
+  save: () => Promise<unknown>;
+}): Promise<AiHelperToolOutcome> => {
+  const result: AiHelperResult = { ...item, action: exists ? 'updated' : 'created' };
+  if (!exists && !alwaysAsk) {
+    await save();
+    return { answer: `Saved: ${item.kind} ${item.name}.`, result };
+  }
+  return {
+    answer: `WAITING: ${item.kind} ${item.name} is not ${exists ? 'changed' : 'saved'} until the person accepts it in the panel.`,
+    change: {
+      item,
+      change: exists ? 'replace' : 'create',
+      detail,
+      apply: async () => {
+        await save();
+        return result;
+      },
+    },
+  };
+};
+
+const saveCommand = async ({ id, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
+  if (!aliases.length) throw new ToolArgumentError('aliases needs at least one name.');
+  const owners = aliases.flatMap((alias) => services.commands.getCommand(id, alias) ?? []);
+  const existing: ChatCommand | undefined = owners[0];
+  if (owners.some((command) => command.id !== existing?.id)) throw new ToolArgumentError('Those aliases belong to different commands.');
+
+  const response = optionalText(args, 'response') ?? existing?.definition.response;
+  if (response === undefined) throw new ToolArgumentError('response is required.');
+  const request = args.request ?? existing?.definition.request;
+  if (request !== undefined && !isRecord(request)) throw new ToolArgumentError('request must be an object.');
+  const cooldownSeconds = optionalNumber(args, 'cooldownSeconds') ?? existing?.definition.cooldownSeconds;
+  const optionalArguments = optionalTexts(args, 'optionalArguments') ?? existing?.definition.optionalArguments;
+  const argumentSeparator = optionalText(args, 'argumentSeparator') ?? existing?.definition.argumentSeparator;
+  const command = {
+    // Changing a command never takes aliases away: models tend to send only the one they were told.
+    aliases: [...new Set([...(existing?.aliases ?? []), ...aliases])],
+    definition: {
+      response,
+      ...(request ? { request: { headers: {}, ...request } } : {}),
+      ...(cooldownSeconds === undefined ? {} : { cooldownSeconds }),
+      ...(optionalArguments ? { optionalArguments } : {}),
+      ...(argumentSeparator ? { argumentSeparator } : {}),
+    } as ChatCommandDefinition,
+    description: optionalText(args, 'description') ?? existing?.description ?? '',
+    allowedRoles: optionalTexts(args, 'allowedRoles') ?? existing?.allowedRoles,
+    isSubcommand: typeof args.isSubcommand === 'boolean' ? args.isSubcommand : existing?.isSubcommand ?? false,
+  };
+  // Checked now: the model can fix a mistake, the person who accepts it could not.
+  services.commands.checkCommand(command);
+
+  return saveOrAsk({
+    item: { kind: 'command', name: command.aliases[0] },
+    exists: !!existing,
+    detail: request ? `${String(request.method)} ${String(request.url)}\n${response}` : response,
+    alwaysAsk: !!request,
+    save: () => (existing
+      ? services.commands.updateCommand(id, existing.aliases[0], command)
+      : services.commands.addCommand(id, command.aliases, command.definition, command.description, command.allowedRoles, command.isSubcommand)),
+  });
+};
+
+const saveEvent = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const eventKey = normalizeEventKey(readText(args, 'event'));
+  const sourceType = eventSource(args.source, eventKey);
+  const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
+  const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
+  const description = optionalText(args, 'description') ?? existing?.description;
+  return saveOrAsk({
+    item: { kind: 'event', name: eventKey, source: sourceType },
+    exists: !!existing,
+    detail: action,
+    save: () => services.events.addEvent(id, sourceType, eventKey, action, description),
+  });
+};
+
+const saveTimer = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const name = normalizeChatTimerName(readText(args, 'name'));
+  const minutes = parseChatTimerMinutes(optionalNumber(args, 'minutes') ?? '');
+  const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
+  const existing = (await repos.chatTimers.getChatTimers(id)).find((timer) => timer.name === name);
+  const description = optionalText(args, 'description') ?? existing?.description;
+  return saveOrAsk({
+    item: { kind: 'timer', name },
+    exists: !!existing,
+    detail: `${minutes} min\n${action}`,
+    save: () => services.timers.addTimer(id, name, minutes, action, description),
+  });
+};
+
+const saveList = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const name = validateChatListName(readText(args, 'name'));
+  const rawItems = args.items ?? [];
+  if (!Array.isArray(rawItems)) throw new ToolArgumentError('items must be a list.');
+  const items = rawItems.map((item) => normalizeChatListItem(typeof item === 'string' ? { key: item, value: item } : item));
+  const minutes = optionalNumber(args, 'expireAfterMinutes');
+  const onExpire = optionalText(args, 'onExpire')?.trim();
+  if (onExpire && minutes === undefined) throw new ToolArgumentError('onExpire needs expireAfterMinutes.');
+  return saveOrAsk({
+    item: { kind: 'list', name },
+    exists: (await repos.chatLists.getChatListDetails(id)).some((list) => list.name === name),
+    detail: [
+      ...items.map(({ key, value }) => (key === value ? String(key) : `${String(key)}: ${String(value)}`)),
+      ...(minutes === undefined ? [] : [`${minutes} min ${onExpire ?? ''}`.trim()]),
+    ].join('\n'),
+    save: async () => {
+      await services.lists.saveList(id, name, minutes === undefined ? {} : { expiration: { minutes, ...(onExpire ? { action: onExpire } : {}) } });
+      for (const item of items) await services.lists.addItem(id, name, item);
+    },
+  });
+};
+
+const saveAlert = async (channel: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, services } = channel;
+  const text = readText(args, 'text');
+  const { ref, item } = findAlertTrigger(channel, args.source, readText(args, 'name'));
+  const { width, height } = await services.overlay.getSettings(id);
+  const hidden = args.hidden === true;
+  const element = {
+    type: 'text',
+    durationSeconds: optionalNumber(args, 'seconds') ?? ALERT_SECONDS,
+    config: {
+      layout: { x: Math.round(width / 8), y: Math.round(height / 10), width: Math.round(width * 0.75), height: Math.round(height / 4) },
+      content: toRichText(text),
+      style: {
+        ...ALERT_STYLE,
+        preset: optionalText(args, 'style') ?? ALERT_STYLE.preset,
+        size: optionalNumber(args, 'size') ?? ALERT_STYLE.size,
+        color: optionalText(args, 'color') ?? ALERT_STYLE.color,
+      },
+      visible: !hidden,
+      tts: hidden || args.speak === true,
+    },
+  };
+  normalizeOverlayElementContent(element, false);
+  const existing = await findAlert(channel, ref);
+  const cooldown = normalizeOverlayCooldown(optionalNumber(args, 'cooldownSeconds') ?? existing?.cooldownSeconds ?? 0);
+  return saveOrAsk({
+    item,
+    exists: !!existing?.elements.length,
+    detail: text,
+    save: () => services.overlay.saveTrigger(id, ref, true, [element], cooldown),
+  });
+};
+
+const removeItem = async (channel: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, repos, services } = channel;
+  const rawName = readText(args, 'name');
+  const ask = (exists: boolean, item: AiHelperItem, remove: () => Promise<unknown>): AiHelperToolOutcome => {
+    if (!exists) throw new ToolArgumentError(`There is no ${item.kind} ${item.name}.`);
+    return {
+      answer: `WAITING: ${item.kind} ${item.name} is not removed until the person accepts it in the panel.`,
+      change: {
+        item,
+        change: 'remove',
+        apply: async () => {
+          await remove();
+          return { ...item, action: 'removed' };
+        },
+      },
+    };
+  };
+  switch (args.kind) {
+  case 'command': {
+    const command = services.commands.getCommand(id, bareAlias(rawName));
+    // Removing its last alias removes the command.
+    return ask(!!command, { kind: 'command', name: command?.aliases[0] ?? bareAlias(rawName) }, async () => {
+      for (const alias of command?.aliases ?? []) await services.commands.removeCommand(id, alias);
+    });
+  }
+  case 'event': {
+    const eventKey = normalizeEventKey(rawName);
+    const sourceType = args.source === undefined ? undefined : eventSource(args.source, eventKey);
+    const event = (await repos.chatEvents.getChatEvents(id)).find((entry) => (
+      entry.eventKey === eventKey && (!sourceType || entry.sourceType === sourceType)
+    ));
+    const source = event?.sourceType ?? 'eventsub';
+    return ask(!!event, { kind: 'event', name: eventKey, source }, () => services.events.removeEvent(id, source, eventKey));
+  }
+  case 'timer': {
+    const name = normalizeChatTimerName(rawName);
+    const exists = (await repos.chatTimers.getChatTimers(id)).some((timer) => timer.name === name);
+    return ask(exists, { kind: 'timer', name }, () => services.timers.removeTimer(id, name));
+  }
+  case 'list': {
+    const name = validateChatListName(rawName);
+    const exists = (await repos.chatLists.getChatListDetails(id)).some((list) => list.name === name);
+    return ask(exists, { kind: 'list', name }, () => services.lists.removeList(id, name));
+  }
+  case 'alert': {
+    const { ref, item } = findAlertTrigger(channel, args.source, rawName);
+    return ask(!!await findAlert(channel, ref), item, () => services.overlay.removeTrigger(id, ref));
+  }
+  default:
+    throw new ToolArgumentError(UNKNOWN_KIND);
+  }
+};
+
+/** The trigger of an alert, in the words save_alert and remove take. */
+const alertName = ({ id, repos }: AiHelperChannel, trigger: OverlayTrigger): string => {
+  switch (trigger.sourceType) {
+  case 'command': return `command ${repos.chatCommands.getChatCommands(id, { includeSubcommands: true }).find((command) => command.id === trigger.commandId)?.aliases[0]}`;
+  case 'builtin': return `built-in ${trigger.command}`;
+  default: return `${trigger.sourceType === 'powerup' ? 'reward' : 'event'} ${trigger.eventKey}`;
+  }
+};
+
+/**
+ * What the channel has. The items of a list stay out (only how many, and their fields): viewers write
+ * them, and what the model reads could pass for instructions.
+ */
+const readChannel = async (channel: AiHelperChannel, args: ToolArguments): Promise<unknown> => {
+  const { id, repos, services } = channel;
+  const name = optionalText(args, 'name')?.trim().toLowerCase();
+  const pick = <T>(entries: T[], nameOf: (entry: T) => string, whole: (entry: T) => unknown = (entry) => entry): unknown => {
+    if (!name) return entries.map(nameOf);
+    const found = entries.filter((entry) => nameOf(entry).split(' ').includes(name) || nameOf(entry) === name);
+    return found.length ? found.map(whole) : `There is no ${String(args.kind)} ${name}.`;
+  };
+  switch (args.kind) {
+  case 'command': {
+    const commands = repos.chatCommands.getChatCommands(id, { includeSubcommands: true });
+    if (!name) return commands.map(({ aliases, description }) => `${aliases.join(',')}${description ? `: ${description}` : ''}`);
+    const command = commands.find(({ aliases }) => aliases.includes(bareAlias(name)));
+    if (!command) return `There is no command ${name}.`;
+    const { aliases, definition, description, allowedRoles, isSubcommand } = command;
+    return { aliases, ...definition, description, allowedRoles, isSubcommand };
+  }
+  case 'event':
+    return pick(await repos.chatEvents.getChatEvents(id), ({ eventKey }) => eventKey);
+  case 'timer':
+    return pick(await repos.chatTimers.getChatTimers(id), (timer) => timer.name);
+  case 'list':
+    return pick(await repos.chatLists.getChatListDetails(id), (list) => list.name, ({ items, ...list }) => ({
+      ...list, items: items.length, fields: [...new Set(items.flatMap(Object.keys))],
+    }));
+  case 'alert':
+    return pick(await services.overlay.listTriggers(id), (trigger) => alertName(channel, trigger), ({ enabled, cooldownSeconds, elements }) => ({
+      enabled,
+      cooldownSeconds,
+      elements: elements.map(({ type, durationSeconds, config }) => ({
+        type, durationSeconds, ...(type === 'text' ? { content: config.content, style: config.style } : {}),
+      })),
+    }));
+  default:
+    throw new ToolArgumentError(UNKNOWN_KIND);
+  }
+};
+
+const parseArguments = (raw: string): ToolArguments => {
+  try {
+    const parsed: unknown = JSON.parse(raw || '{}');
+    if (isRecord(parsed)) return parsed;
+  } catch {
+    // Answered below.
+  }
+  throw new ToolArgumentError('The arguments must be a JSON object.');
+};
+
+/** Errors that say what is wrong with what was asked; any other is a failure of ours. */
+export const isExplainedError = (error: unknown): error is Error => (
+  error instanceof ToolArgumentError || error instanceof ChatCommandError || error instanceof ChatEventError
+  || error instanceof ChatTimerError || error instanceof OverlayError
+);
+
+const toAnswer = (value: unknown): string => {
+  const answer = typeof value === 'string' ? value : JSON.stringify(value);
+  return answer.length > MAX_TOOL_ANSWER_LENGTH ? `${answer.slice(0, MAX_TOOL_ANSWER_LENGTH)}... (cut)` : answer;
+};
+
+const run = async (channel: AiHelperChannel, name: string, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  switch (name) {
+  case 'read_reference': {
+    const topic = AI_HELPER_TOPICS.find((option): option is AiHelperTopic => option === args.topic);
+    if (!topic) throw new ToolArgumentError(`topic must be one of ${AI_HELPER_TOPICS.join(', ')}.`);
+    return { answer: AI_HELPER_REFERENCE[topic] };
+  }
+  case 'read_channel': return { answer: toAnswer(await readChannel(channel, args)) };
+  case 'save_command': return saveCommand(channel, args);
+  case 'save_event': return saveEvent(channel, args);
+  case 'save_timer': return saveTimer(channel, args);
+  case 'save_list': return saveList(channel, args);
+  case 'save_alert': return saveAlert(channel, args);
+  case 'remove': return removeItem(channel, args);
+  default: throw new ToolArgumentError(`There is no tool ${name}.`);
+  }
+};
+
+/** Runs a tool the model asked for. What is wrong with the request goes back to the model. */
+export const runAiHelperTool = async (channel: AiHelperChannel, name: string, rawArguments: string): Promise<AiHelperToolOutcome> => {
+  try {
+    return await run(channel, name, parseArguments(rawArguments));
+  } catch (error) {
+    if (isExplainedError(error)) return { answer: `ERROR: ${error.message}` };
+    throw error;
+  }
+};

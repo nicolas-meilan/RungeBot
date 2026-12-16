@@ -13,6 +13,7 @@ import { AccountLoginGuard } from './accountLoginGuard';
 import { AuthController } from './authController';
 import { ChannelChanges } from './channelChanges';
 import { ChannelChangesInterceptor } from './channelChangesInterceptor';
+import { AiHelperController } from './channels/aiHelperController';
 import { BotController } from './channels/botController';
 import { ChannelController } from './channels/channelController';
 import { CommandsController } from './channels/commandsController';
@@ -53,7 +54,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     HealthController, AuthController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
     CommandsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
-    ChannelController, BotController,
+    ChannelController, BotController, AiHelperController,
   ],
   providers: [
     OverlayEventsGateway,

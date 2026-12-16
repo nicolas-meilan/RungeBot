@@ -1,0 +1,48 @@
+/*
+ * The panel's AI helper: a conversation with the broadcaster that sets up their channel. The contracts
+ * (libs/contracts/src/aiHelper.ts) describe the same shapes for the panel.
+ */
+
+export type AiHelperKind = 'command' | 'event' | 'timer' | 'list' | 'alert';
+
+/** Something of the channel the helper saved or removed; the panel links to it. */
+export interface AiHelperItem {
+  kind: AiHelperKind;
+  /** An alias without !, an event key or reward title, or a name. */
+  name: string;
+  /** What the event, or the trigger of the alert, is. */
+  source?: 'command' | 'eventsub' | 'powerup';
+}
+
+export interface AiHelperResult extends AiHelperItem {
+  action: 'created' | 'updated' | 'removed';
+}
+
+/** A change that waits for the person: only they can accept it, in the panel. */
+export interface AiHelperConfirmation extends AiHelperItem {
+  id: string;
+  change: 'create' | 'replace' | 'remove';
+  /** What would be saved: the response, the action, or the request. */
+  detail?: string;
+  status: 'pending' | 'accepted' | 'cancelled';
+}
+
+/** Why an answer is missing or cut; the panel says it in its language. */
+export type AiHelperErrorCode = 'context' | 'rate-limit' | 'key' | 'timeout' | 'unavailable' | 'incomplete';
+
+export interface AiHelperMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  results: AiHelperResult[];
+  confirmations: AiHelperConfirmation[];
+  error?: AiHelperErrorCode;
+}
+
+/** A request the helper cannot take (off, busy, or a confirmation that is gone): its message is for the person. */
+export class AiHelperRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AiHelperRequestError';
+  }
+}

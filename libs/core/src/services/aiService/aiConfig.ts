@@ -14,7 +14,7 @@ export interface AiOptions {
 }
 
 /** The AI settings of a channel: its endpoint, model, memory, and trigger. */
-export const getAiSettings = (channel: ChannelContext) => {
+export const getAiSettings = (channel: Pick<ChannelContext, 'id' | 'repos'>) => {
   const { aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger } = channel.repos.channelSettings.getChannelSettings(channel.id);
   return { aiUrl, aiChatEnabled, aiChatLanguage, aiModel, aiMemoryMessages, aiCooldownSeconds, aiTrigger };
 };
