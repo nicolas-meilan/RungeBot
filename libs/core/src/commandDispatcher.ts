@@ -310,7 +310,7 @@ const createTemplateCommandResolver = (
   if (options?.listArguments) {
     // A list function: authorized by the command that uses it, like a list built-in called from a template.
     if (!isListCommand(normalizedAlias)) throw new Error(`"${normalizedAlias}" is not a list function.`);
-    const response = String(await runListCommandFromFunction(channel, normalizedAlias, options.listArguments));
+    const response = String(await runListCommandFromFunction(chat, channel, normalizedAlias, options.listArguments));
     await refreshListTemplateData(channel, runtimeContext);
     return response;
   }

@@ -7,12 +7,22 @@ export const CHAT_LIST_TIMESTAMP_FIELD = 'timestamp';
 export type ChatListDetails = {
   name: string;
   isAvailable: boolean;
+  denyDuplicateKeys: boolean;
+  onAddAction: string | null;
+  onRemoveAction: string | null;
+  /** Internal row IDs aligned with `items`, used by the panel to address duplicate keys. */
+  itemIds: number[];
   expiration: { minutes: number; action: string | null } | null;
   items: ChatListItem[];
 };
 
 /** `null` turns the expiration off; `action` undefined keeps the current one. */
 export type ChatListExpirationChange = null | { minutes: number; action?: string };
+export type ChatListSettingsChange = {
+  denyDuplicateKeys?: boolean;
+  onAddAction?: string;
+  onRemoveAction?: string;
+};
 
 export type ExpiredChatListItem = {
   itemId: number;

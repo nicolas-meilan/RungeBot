@@ -845,7 +845,7 @@ describe('023_list_names', () => {
       await sql`INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (${id}, 0, '{"key":"a","value":"A"}', 1)`.execute(db.kysely);
     }
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language', '027_list_actions'] });
     expect(await rows(db, 'SELECT id, user_id, name FROM chat_list ORDER BY id')).toEqual([
       { id: 10, user_id: 1, name: 'cola' },
       { id: 12, user_id: 1, name: 'cancion_de_ano' },
@@ -855,6 +855,9 @@ describe('023_list_names', () => {
       { id: 16, user_id: 2, name: 'cola' },
       { id: 17, user_id: 1, name: 'ok_1' },
     ]);
+    expect(await rows(db, 'SELECT deny_duplicate_keys, on_add_action, on_remove_action FROM chat_list ORDER BY id')).toEqual(
+      Array.from({ length: 7 }, () => ({ deny_duplicate_keys: 0, on_add_action: null, on_remove_action: null })),
+    );
     expect(await rows(db, 'SELECT list_id FROM chat_list_item ORDER BY list_id')).toEqual(
       [10, 12, 13, 14, 15, 16, 17].map((list_id) => ({ list_id })),
     );
@@ -876,7 +879,7 @@ describe('025_ai_chat_enabled', () => {
     const upTo024 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '025'));
     await migrateDatabase(db, { backupDir, migrations: upTo024 });
     await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1)`.execute(db.kysely);
-    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language'] });
+    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language', '027_list_actions'] });
     expect(await rows(db, 'SELECT ai_chat_enabled, ai_chat_language FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ ai_chat_enabled: null, ai_chat_language: null }]);
 
     const fresh = await open();

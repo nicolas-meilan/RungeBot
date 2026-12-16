@@ -269,17 +269,21 @@ describe('channel API', () => {
   });
 
   it('manages lists and their items', async () => {
-    await expect(as('streamer', channel('/lists/cola'), { method: 'PUT', body: { expiration: { minutes: 30 } } }))
+    await expect(as('streamer', channel('/lists/cola'), { method: 'PUT', body: {
+      expiration: { minutes: 30 }, denyDuplicateKeys: true, onAddAction: 'Agregado {ITEM.key}', onRemoveAction: 'Quitado {ITEM.key}',
+    } }))
       .resolves.toMatchObject({ status: 200, body: { changed: true } });
     const add = (item: unknown) => as('streamer', channel('/lists/cola/items'), { method: 'POST', body: { item } });
     await expect(add({ key: 'pepe', value: 'Pepe' })).resolves.toMatchObject({ status: 201, body: { position: 1 } });
+    expect(supervisor.runListAction).toHaveBeenCalledWith(OWNER_USER_ID, 'add', 'cola', expect.objectContaining({ key: 'pepe', value: 'Pepe', timestamp: expect.any(Number) }));
     await expect(add({ key: 'pepe', value: 'Otro' })).resolves.toMatchObject({ status: 409 });
     await expect(add({ key: 'sin valor' })).resolves.toMatchObject({ status: 400 });
     await expect(as('streamer', channel('/lists/cola/items/pepe'), { method: 'PATCH', body: { changes: { rango: 'oro' } } }))
       .resolves.toMatchObject({ status: 204 });
     await expect(as('streamer', channel('/lists'))).resolves.toMatchObject({
       body: [{
-        name: 'cola', isAvailable: true, expiration: { minutes: 30, action: null }, items: [expect.objectContaining({ key: 'pepe', rango: 'oro' })],
+        name: 'cola', isAvailable: true, denyDuplicateKeys: true, onAddAction: 'Agregado {ITEM.key}', onRemoveAction: 'Quitado {ITEM.key}',
+        expiration: { minutes: 30, action: null }, items: [expect.objectContaining({ key: 'pepe', rango: 'oro' })],
       }],
     });
     await expect(as('streamer', channel('/lists/cola/availability'), { method: 'PUT', body: { available: false } }))

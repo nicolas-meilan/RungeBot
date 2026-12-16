@@ -1,6 +1,6 @@
 import { ChatCommandError } from '@runge-bot/core/domain/commands';
 import {
-  CHAT_LIST_TIMESTAMP_FIELD, ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem,
+  CHAT_LIST_TIMESTAMP_FIELD, ChatListDetails, ChatListExpirationChange, ChatListItem, ChatListSettingsChange, ExpiredChatListItem,
 } from '@runge-bot/core/domain/lists';
 import type { ChatListRepository } from '@runge-bot/core/domain/ports';
 import { normalizeChatListItem } from '@runge-bot/core/useCases/lists';
@@ -9,7 +9,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from './database';
 import type { Tables } from './tables';
 
-type ListRow = { id: number; name: string; is_available?: number };
+type ListRow = { id: number; name: string; is_available?: number; deny_duplicate_keys?: number; on_add_action?: string | null; on_remove_action?: string | null };
 
 type ItemRow = { data_json: string; created_at: number };
 
@@ -28,7 +28,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
   };
 
   const findList = (query: Kysely<Tables>, userId: number, name: string): Promise<ListRow | undefined> => (
-    query.selectFrom('chat_list').select(['id', 'name', 'is_available']).where('user_id', '=', userId).where('name', '=', name).executeTakeFirst()
+    query.selectFrom('chat_list').select(['id', 'name', 'is_available', 'deny_duplicate_keys', 'on_add_action', 'on_remove_action']).where('user_id', '=', userId).where('name', '=', name).executeTakeFirst()
   );
 
   const getItems = (query: Kysely<Tables>, listId: number) => (
@@ -50,7 +50,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
   const saveChatList = async (
     channelId: number,
     name: string,
-    { initialItem, expiration }: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange } = {},
+    { initialItem, expiration, settings }: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange; settings?: ChatListSettingsChange } = {},
   ): Promise<boolean> => {
     const userId = await getUserId(channelId);
     return db.transaction(async (trx) => {
@@ -64,12 +64,15 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
             created_at: Date.now(),
             expire_after_minutes: expiration?.minutes ?? null,
             on_expire_action: expiration?.action ?? null,
+            deny_duplicate_keys: Number(settings?.denyDuplicateKeys ?? false),
+            on_add_action: settings?.onAddAction ?? null,
+            on_remove_action: settings?.onRemoveAction ?? null,
           })
           .executeTakeFirstOrThrow();
         listId = Number(inserted.insertId);
       } else {
         listId = existing.id;
-        if (expiration === undefined && !initialItem) return false;
+        if (expiration === undefined && !initialItem && !settings) return false;
         if (expiration === null) {
           await trx.updateTable('chat_list').set({ expire_after_minutes: null, on_expire_action: null }).where('id', '=', listId).execute();
         } else if (expiration) {
@@ -81,13 +84,18 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
             .where('id', '=', listId)
             .execute();
         }
+        if (settings) await trx.updateTable('chat_list').set({
+          ...(settings.denyDuplicateKeys === undefined ? {} : { deny_duplicate_keys: Number(settings.denyDuplicateKeys) }),
+          ...(settings.onAddAction === undefined ? {} : { on_add_action: settings.onAddAction || null }),
+          ...(settings.onRemoveAction === undefined ? {} : { on_remove_action: settings.onRemoveAction || null }),
+        }).where('id', '=', listId).execute();
         if (initialItem && !existing.is_available) {
           throw new ChatCommandError(`The list "${name}" is off and does not accept items.`);
         }
       }
       if (!initialItem) return true;
       const rows = await getItems(trx, listId);
-      if (hasItemKey(rows, initialItem.key)) return false;
+      if ((settings?.denyDuplicateKeys ?? Boolean(existing?.deny_duplicate_keys)) && hasItemKey(rows, initialItem.key)) return false;
       await insertItem(trx, listId, nextPosition(rows), initialItem);
       return true;
     });
@@ -100,7 +108,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
       if (!list) throw new ChatCommandError(`The list "${name}" does not exist. Create it first with ${ADMIN_COMMANDS.ADD_LIST}.`);
       if (!list.is_available) throw new ChatCommandError(`The list "${name}" is off and does not accept items.`);
       const rows = await getItems(trx, list.id);
-      if (hasItemKey(rows, item.key)) return false;
+      if (list.deny_duplicate_keys && hasItemKey(rows, item.key)) return false;
       const position = nextPosition(rows);
       await insertItem(trx, list.id, position, item);
       return position + 1;
@@ -196,6 +204,19 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     return true;
   };
 
+  const updateChatListItemById = async (channelId: number, itemId: number, changes: ChatListItem): Promise<boolean> => {
+    const row = await kysely.selectFrom('chat_list_item as item')
+      .innerJoin('chat_list as list', 'list.id', 'item.list_id')
+      .select(['item.id', 'item.data_json'])
+      .where('list.user_id', '=', channelId).where('item.id', '=', itemId).executeTakeFirst();
+    if (!row) return false;
+    const current = JSON.parse(row.data_json) as ChatListItem;
+    const item = normalizeChatListItem({ ...current, ...changes });
+    if (String(item.key) !== String(current.key)) throw new ChatCommandError('The "key" property of an item cannot be changed.');
+    await kysely.updateTable('chat_list_item').set({ data_json: JSON.stringify(item) }).where('id', '=', itemId).execute();
+    return true;
+  };
+
   const getChatLists = async (channelId: number): Promise<Record<string, ChatListItem[]>> => {
     const userId = await getUserId(channelId);
     const lists = await kysely.selectFrom('chat_list').select(['id', 'name']).where('user_id', '=', userId).orderBy('name').execute();
@@ -214,21 +235,25 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
   const getChatListDetails = async (channelId: number): Promise<ChatListDetails[]> => {
     const userId = await getUserId(channelId);
     const lists = await kysely.selectFrom('chat_list')
-      .select(['id', 'name', 'is_available', 'expire_after_minutes', 'on_expire_action'])
+      .select(['id', 'name', 'is_available', 'deny_duplicate_keys', 'on_add_action', 'on_remove_action', 'expire_after_minutes', 'on_expire_action'])
       .where('user_id', '=', userId)
       .orderBy('name')
       .execute();
     return Promise.all(lists.map(async (list) => {
-      const items: ItemRow[] = await kysely.selectFrom('chat_list_item')
-        .select(['data_json', 'created_at'])
+      const items: Array<ItemRow & { id: number }> = await kysely.selectFrom('chat_list_item')
+        .select(['id', 'data_json', 'created_at'])
         .where('list_id', '=', list.id)
         .orderBy('position')
         .execute();
       return {
         name: list.name,
         isAvailable: Boolean(list.is_available),
+        denyDuplicateKeys: Boolean(list.deny_duplicate_keys),
+        onAddAction: list.on_add_action,
+        onRemoveAction: list.on_remove_action,
         expiration: list.expire_after_minutes === null ? null : { minutes: list.expire_after_minutes, action: list.on_expire_action },
         items: items.map(withTimestamp),
+        itemIds: items.map(({ id }) => id),
       };
     }));
   };
@@ -251,8 +276,12 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     }));
   };
 
-  const removeChatListItemById = async (itemId: number): Promise<void> => {
-    await kysely.deleteFrom('chat_list_item').where('id', '=', itemId).execute();
+  const removeChatListItemById = async (channelId: number, itemId: number): Promise<boolean> => {
+    const { numDeletedRows } = await kysely.deleteFrom('chat_list_item')
+      .where('id', '=', itemId)
+      .where('list_id', 'in', kysely.selectFrom('chat_list').select('id').where('user_id', '=', channelId))
+      .executeTakeFirst();
+    return numDeletedRows > 0;
   };
 
   return {
@@ -265,6 +294,7 @@ export const createChatListRepository = (db: Database): ChatListRepository => {
     getChatListAvailability,
     getChatListTemplateData,
     updateChatListItem,
+    updateChatListItemById,
     getChatLists,
     getChatListDetails,
     getExpiredChatListItems,

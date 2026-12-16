@@ -39,6 +39,9 @@ const sampleData = () => ({
     isAvailable: false,
     expireAfterMinutes: 60,
     onExpire: ' Chau {ITEM.value} ',
+    denyDuplicateKeys: true,
+    onAdd: ' Entró {ITEM.key} ',
+    onRemove: 'Salió {ITEM.key}',
     items: [{ key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 }, { key: 'b', value: 'Beto' }],
   }],
 });
@@ -76,6 +79,9 @@ describe('parseExportedData', () => {
       isAvailable: false,
       expireAfterMinutes: 60,
       onExpire: 'Chau {ITEM.value}',
+      denyDuplicateKeys: true,
+      onAdd: 'Entró {ITEM.key}',
+      onRemove: 'Salió {ITEM.key}',
       items: [{ key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 }, { key: 'b', value: 'Beto' }],
     });
   });
@@ -124,7 +130,7 @@ describe('parseExportedData', () => {
     [{ lists: [{ name: 'q', expireAfterMinutes: 0, items: [] }] }, 'expireAfterMinutes of list "q" must be a whole number'],
     [{ lists: [{ name: 'q', onExpire: 'x', items: [] }] }, 'onExpire of list "q" requires expireAfterMinutes.'],
     [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1, timestamp: -1 }] }] }, 'must be milliseconds since 1970'],
-    [{ lists: [{ name: 'q', items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }] }, 'Key "a" is repeated in list "q".'],
+    [{ lists: [{ name: 'q', denyDuplicateKeys: true, items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }] }, 'Key "a" is repeated in list "q".'],
     [{ lists: [{ name: 'q', items: ['not an object'] }] }, 'Each list item must be a JSON object.'],
   ])('rejects %j', (data, message) => {
     expect(() => getBootedServices().channels.parseExportedData(data)).toThrow(message);
@@ -136,6 +142,12 @@ describe('parseExportedData', () => {
     }).lists).toEqual([{
       name: 'jugadores', isAvailable: true, expireAfterMinutes: 1440, items: [],
     }]);
+  });
+
+  it('allows duplicate keys in older or opted-out list exports', () => {
+    expect(getBootedServices().channels.parseExportedData({
+      lists: [{ name: 'q', items: [{ key: 'a', value: 1 }, { key: 'a', value: 2 }] }],
+    }).lists[0].items).toHaveLength(2);
   });
 });
 
@@ -177,6 +189,9 @@ describe('import and export', () => {
         isAvailable: false,
         expireAfterMinutes: 60,
         onExpire: 'Chau {ITEM.value}',
+        denyDuplicateKeys: true,
+        onAdd: 'Entró {ITEM.key}',
+        onRemove: 'Salió {ITEM.key}',
         items: [
           { key: 'a', value: 'Ana', timestamp: 1_700_000_000_000 },
           { key: 'b', value: 'Beto', timestamp: expect.any(Number) },

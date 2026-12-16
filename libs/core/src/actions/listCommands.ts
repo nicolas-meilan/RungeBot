@@ -6,6 +6,9 @@ import { ChatListExpirationChange } from '../domain/lists';
 import { COMMAND_DELIMITER, splitTopLevelCommandSections } from '../services/chatCommandExecutor';
 import { MAX_LIST_EXPIRATION_MINUTES } from '../useCases/lists';
 import logger from '../utils/logger';
+import type { ChatPort } from '../domain/chat';
+import { runChatListAction } from '../services/chatListExpiration';
+import { normalizeChatListName } from '../useCases/lists';
 
 const LIST_EXPIRATION_OFF = 'off';
 const LIST_DURATION_UNIT_MINUTES: Record<string, number> = { m: 1, h: 60, d: 24 * 60 };
@@ -71,18 +74,35 @@ const requireArguments = (command: ListCommand, args: string[], count: number): 
   return trimmed;
 };
 
-const runListCommand = async (channel: ChannelContext, command: ListCommand, args: string[]): Promise<boolean> => {
+const runListCommand = async (chat: ChatPort, channel: ChannelContext, command: ListCommand, args: string[]): Promise<boolean> => {
   const lists = channel.services.lists;
   switch (command) {
   case ADMIN_COMMANDS.ADD_LIST: {
     const { name, initialItem, expiration } = parseAddList(args);
-    return lists.saveList(channel.id, name, { initialItem, expiration });
+    const saved = await lists.saveList(channel.id, name, { initialItem, expiration });
+    if (saved && initialItem && typeof initialItem === 'object' && !Array.isArray(initialItem)) {
+      const normalizedName = normalizeChatListName(name);
+      const list = (await channel.repos.chatLists.getChatListDetails(channel.id)).find((candidate) => candidate.name === normalizedName);
+      const added = initialItem as Record<string, unknown>;
+      const storedItems = (await channel.repos.chatLists.getChatLists(channel.id))[normalizedName] ?? [];
+      const storedItem = [...storedItems].reverse().find((candidate) => String(candidate.key) === String(added.key)) ?? added;
+      await runChatListAction(chat, channel, list?.onAddAction, normalizedName, storedItem);
+    }
+    return saved;
   }
   case ADMIN_COMMANDS.REMOVE_LIST:
     return lists.removeList(channel.id, requireArguments(command, args, 1)[0]);
   case ADMIN_COMMANDS.ADD_LIST_ITEM: {
     const [name, item] = requireArguments(command, args, 2);
-    return (await lists.addItem(channel.id, name, parseListItemArgument(item))) !== false;
+    const added = parseListItemArgument(item) as Record<string, unknown>;
+    const position = await lists.addItem(channel.id, name, added);
+    if (position === false) return false;
+    const normalizedName = normalizeChatListName(name);
+    const list = (await channel.repos.chatLists.getChatListDetails(channel.id)).find((candidate) => candidate.name === normalizedName);
+    const storedItems = (await channel.repos.chatLists.getChatLists(channel.id))[normalizedName] ?? [];
+    const storedItem = [...storedItems].reverse().find((candidate) => String(candidate.key) === String(added.key)) ?? added;
+    await runChatListAction(chat, channel, list?.onAddAction, normalizedName, storedItem);
+    return true;
   }
   case ADMIN_COMMANDS.UPDATE_LIST_ITEM: {
     const [name, key, changes] = requireArguments(command, args, 3);
@@ -90,11 +110,24 @@ const runListCommand = async (channel: ChannelContext, command: ListCommand, arg
   }
   case ADMIN_COMMANDS.REMOVE_LIST_ITEM: {
     const [name, key] = requireArguments(command, args, 2);
-    return lists.removeItem(channel.id, name, key);
+    const normalizedName = normalizeChatListName(name);
+    const items = (await channel.repos.chatLists.getChatLists(channel.id))[normalizedName] ?? [];
+    const removed = items.find((candidate) => String(candidate.key) === key);
+    const success = await lists.removeItem(channel.id, name, key);
+    if (success && removed) {
+      const list = (await channel.repos.chatLists.getChatListDetails(channel.id)).find((candidate) => candidate.name === normalizedName);
+      await runChatListAction(chat, channel, list?.onRemoveAction, normalizedName, removed);
+    }
+    return success;
   }
-  case ADMIN_COMMANDS.CLEAN_LIST:
-    await lists.cleanList(channel.id, requireArguments(command, args, 1)[0]);
+  case ADMIN_COMMANDS.CLEAN_LIST: {
+    const name = normalizeChatListName(requireArguments(command, args, 1)[0]);
+    const items = (await channel.repos.chatLists.getChatLists(channel.id))[name] ?? [];
+    const list = (await channel.repos.chatLists.getChatListDetails(channel.id)).find((candidate) => candidate.name === name);
+    await lists.cleanList(channel.id, name);
+    for (const item of items) await runChatListAction(chat, channel, list?.onRemoveAction, name, item);
     return true;
+  }
   case ADMIN_COMMANDS.LIST_ON:
   case ADMIN_COMMANDS.LIST_OFF:
     return lists.setAvailability(channel.id, requireArguments(command, args, 1)[0], command === ADMIN_COMMANDS.LIST_ON);
@@ -138,11 +171,11 @@ const answer = async (command: ListCommand, run: () => Promise<boolean>): Promis
 };
 
 /** A list command typed in the chat or called with {command=(...)}: its arguments separated by /. */
-export const runListCommandFromChat = (channel: ChannelContext, command: ListCommand, value: string): Promise<boolean> => (
-  answer(command, () => runListCommand(channel, command, splitChatInput(command, value)))
+export const runListCommandFromChat = (chat: ChatPort, channel: ChannelContext, command: ListCommand, value: string): Promise<boolean> => (
+  answer(command, () => runListCommand(chat, channel, command, splitChatInput(command, value)))
 );
 
 /** A list function, such as {addlistitem=(queue, ana)}: its arguments already separated and rendered. */
-export const runListCommandFromFunction = (channel: ChannelContext, command: ListCommand, args: string[]): Promise<boolean> => (
-  answer(command, () => runListCommand(channel, command, args))
+export const runListCommandFromFunction = (chat: ChatPort, channel: ChannelContext, command: ListCommand, args: string[]): Promise<boolean> => (
+  answer(command, () => runListCommand(chat, channel, command, args))
 );

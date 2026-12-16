@@ -214,6 +214,10 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   if (entry.isAvailable !== undefined && typeof entry.isAvailable !== 'boolean') {
     throw new Error(`isAvailable of list "${name}" must be a boolean.`);
   }
+  if (entry.denyDuplicateKeys !== undefined && typeof entry.denyDuplicateKeys !== 'boolean') throw new Error(`denyDuplicateKeys of list "${name}" must be a boolean.`);
+  for (const field of ['onAdd', 'onRemove'] as const) {
+    if (entry[field] !== undefined && (typeof entry[field] !== 'string' || entry[field].length > 4_000)) throw new Error(`${field} of list "${name}" must be text of up to 4000 characters.`);
+  }
   const { expireAfterMinutes, onExpire } = entry;
   if (expireAfterMinutes !== undefined && (
     typeof expireAfterMinutes !== 'number'
@@ -240,7 +244,7 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
     }
     const normalized = normalizeChatListItem(isRecord(item) ? fields : item);
     const key = String(normalized.key);
-    if (keys.has(key)) throw new Error(`Key "${key}" is repeated in list "${name}".`);
+    if (entry.denyDuplicateKeys === true && keys.has(key)) throw new Error(`Key "${key}" is repeated in list "${name}".`);
     keys.add(key);
     return timestamp === undefined ? normalized : { ...normalized, [CHAT_LIST_TIMESTAMP_FIELD]: timestamp };
   });
@@ -249,6 +253,9 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
     isAvailable: entry.isAvailable !== false,
     ...(expireAfterMinutes === undefined ? {} : { expireAfterMinutes }),
     ...(normalizedOnExpire ? { onExpire: normalizedOnExpire } : {}),
+    ...(entry.denyDuplicateKeys === true ? { denyDuplicateKeys: true } : {}),
+    ...(typeof entry.onAdd === 'string' && entry.onAdd.trim() ? { onAdd: entry.onAdd.trim() } : {}),
+    ...(typeof entry.onRemove === 'string' && entry.onRemove.trim() ? { onRemove: entry.onRemove.trim() } : {}),
     items,
   };
 };

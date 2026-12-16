@@ -74,6 +74,7 @@ export interface TimerStep {
 export interface ListStep {
   kind: 'list';
   name: string;
+  denyDuplicateKeys?: boolean;
   /** Items expire this many minutes after they were added, running the action for each one. */
   expiration?: { minutes: number; action?: string };
   items?: Array<Record<string, unknown>>;

@@ -87,7 +87,7 @@ export const applySteps = async (steps: SetupStep[]) => {
       await services.timers.addTimer(OWNER_USER_ID, step.name, step.minutes, step.action);
       break;
     case 'list':
-      await services.lists.saveList(OWNER_USER_ID, step.name, step.expiration ? { expiration: step.expiration } : {});
+      await services.lists.saveList(OWNER_USER_ID, step.name, { ...(step.expiration ? { expiration: step.expiration } : {}), denyDuplicateKeys: step.denyDuplicateKeys ?? false });
       for (const item of step.items ?? []) await services.lists.addItem(OWNER_USER_ID, step.name, item);
       break;
     case 'variable':

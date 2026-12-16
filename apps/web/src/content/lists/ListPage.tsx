@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { Hourglass, Inbox, Pencil, Rows3 } from 'lucide-react';
+import { Hourglass, Inbox, Pencil, Rows3, Zap } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { List } from '@runge-bot/contracts/channels';
@@ -7,7 +7,7 @@ import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, EmptyState, PageHeader, Stack } from '../../ui/layout';
 import i18n from '../../i18n';
 import { Alert, ErrorMessage, Success } from '../../ui/messages';
@@ -75,9 +75,44 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   );
 };
 
+const ListActions = ({ channelId, list }: { channelId: string; list: List }) => {
+  const { t } = useTranslation();
+  const id = useId();
+  const save = useChannelWrite(channelId, 'lists');
+  const [onAddAction, setOnAddAction] = useState(list.onAddAction ?? '');
+  const [onRemoveAction, setOnRemoveAction] = useState(list.onRemoveAction ?? '');
+  const [denyDuplicateKeys, setDenyDuplicateKeys] = useState(list.denyDuplicateKeys);
+  const { attach: attachAdd, target: addTarget } = useTemplateField<HTMLTextAreaElement>(onAddAction, setOnAddAction);
+  const { attach: attachRemove, target: removeTarget } = useTemplateField<HTMLTextAreaElement>(onRemoveAction, setOnRemoveAction);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { denyDuplicateKeys, onAddAction, onRemoveAction } });
+  };
+  return (
+    <form onSubmit={submit} aria-labelledby={`${id}-title`}>
+      <Card>
+        <CardHeader id={`${id}-title`} title={t('list.actions.title')} icon={<Zap aria-hidden />} />
+        <EditorGuide kind="expiration" contexts={['expiration']} target={addTarget} compact />
+        <Field label={t('list.actions.onAdd')} labelAction={<TemplateHelp contexts={['expiration']} target={addTarget} />} htmlFor={`${id}-add`}>
+          <Textarea ref={attachAdd} id={`${id}-add`} value={onAddAction} onChange={(event) => setOnAddAction(event.target.value)} />
+        </Field>
+        <Field label={t('list.actions.onRemove')} labelAction={<TemplateHelp contexts={['expiration']} target={removeTarget} />} htmlFor={`${id}-remove`}>
+          <Textarea ref={attachRemove} id={`${id}-remove`} value={onRemoveAction} onChange={(event) => setOnRemoveAction(event.target.value)} />
+        </Field>
+        <Checkbox checked={denyDuplicateKeys} onChange={(event) => setDenyDuplicateKeys(event.target.checked)}>{t('list.actions.denyDuplicateKeys')}</Checkbox>
+        <ErrorMessage error={save.error} />
+        <FormActions>
+          <Button type="submit" disabled={save.isPending}>{t('list.actions.save')}</Button>
+          {save.isSuccess && <Success>{t('common.saved')}</Success>}
+        </FormActions>
+      </Card>
+    </form>
+  );
+};
+
 /** Adds an item (key and value, plus optional fields), or changes the fields of the one being edited. */
-const ItemForm = ({ channelId, list, editing, onDone }: {
-  channelId: string; list: List; editing?: ListItem; onDone: () => void;
+const ItemForm = ({ channelId, list, editing, editingId, onDone }: {
+  channelId: string; list: List; editing?: ListItem; editingId?: number; onDone: () => void;
 }) => {
   const { t } = useTranslation();
   const id = useId();
@@ -99,7 +134,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
     setLocalError(undefined);
     const done = { onSuccess: () => { setKey(''); setValue(''); setFields(''); onDone(); } };
     if (editing) {
-      write.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', String(editing.key)), method: 'PATCH', body: { changes: extra } }, done);
+      write.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', 'id', String(editingId)), method: 'PATCH', body: { changes: extra } }, done);
     } else {
       write.mutate({ path: channelPath(channelId, 'lists', list.name, 'items'), method: 'POST', body: { item: { ...extra, key, value } } }, done);
     }
@@ -144,8 +179,9 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   const clean = useChannelWrite(channelId, 'lists');
-  const [editingKey, setEditingKey] = useState<string>();
-  const editing = list.items.find((item) => String(item.key) === editingKey);
+  const [editingItemId, setEditingItemId] = useState<number>();
+  const editingIndex = editingItemId === undefined ? undefined : list.itemIds.findIndex((itemId) => itemId === editingItemId);
+  const editing = editingIndex === undefined ? undefined : list.items[editingIndex];
   const fields = extraFields(list.items);
   return (
     <Card aria-labelledby="items-title">
@@ -176,18 +212,19 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
               </tr>
             </thead>
             <tbody>
-              {list.items.map((item) => {
+              {list.items.map((item, index) => {
                 const key = String(item.key);
+                const itemId = list.itemIds[index];
                 const added = item[TIMESTAMP_FIELD];
                 return (
-                  <tr key={key} className={key === editingKey ? '[&>td]:bg-accent-soft/40' : undefined}>
+                  <tr key={Number.isSafeInteger(itemId) ? itemId : `${key}-${index}`} className={index === editingIndex ? '[&>td]:bg-accent-soft/40' : undefined}>
                     <td data-label={t('list.columns.key')} className="font-semibold [overflow-wrap:anywhere] text-accent">{key}</td>
                     <td data-label={t('list.columns.value')} className="[overflow-wrap:anywhere]">{cellText(item.value)}</td>
                     {fields.map((field) => <td key={field} data-label={field} className="[overflow-wrap:anywhere] text-fg-soft">{cellText(item[field])}</td>)}
                     <td data-label={t('list.columns.added')} className="text-xs text-fg-muted tabular-nums">{typeof added === 'number' ? new Date(added).toLocaleString(i18n.language) : ''}</td>
                     <td data-actions="">
                       <div className="flex justify-end gap-1">
-                        <Button size="iconSm" aria-label={t('list.editLabel', { key })} title={t('common.edit')} onClick={() => setEditingKey(key)}>
+                        <Button size="iconSm" aria-label={t('list.editLabel', { key })} title={t('common.edit')} onClick={() => setEditingItemId(itemId)}>
                           <Pencil aria-hidden />
                         </Button>
                         <ConfirmButton
@@ -195,7 +232,7 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
                           label={t('list.removeLabel', { key })}
                           question={t('list.removeQuestion', { key })}
                           pending={remove.isPending}
-                          onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', key), method: 'DELETE' })}
+                          onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', 'id', String(itemId)), method: 'DELETE' })}
                         >
                           {t('list.remove')}
                         </ConfirmButton>
@@ -210,7 +247,7 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
       )}
       <ErrorMessage error={remove.error} />
       {editing
-        ? <ItemForm key={`edit-${editingKey}`} channelId={channelId} list={list} editing={editing} onDone={() => setEditingKey(undefined)} />
+        ? <ItemForm key={`edit-${editingItemId}`} channelId={channelId} list={list} editing={editing} editingId={editingItemId} onDone={() => setEditingItemId(undefined)} />
         : <ItemForm key="add" channelId={channelId} list={list} onDone={() => undefined} />}
     </Card>
   );
@@ -265,6 +302,7 @@ export const ListPage = () => {
       {list && (
         <Stack>
           <Items channelId={channel.id} list={list} />
+          <ListActions channelId={channel.id} list={list} />
           <Expiration channelId={channel.id} list={list} />
         </Stack>
       )}

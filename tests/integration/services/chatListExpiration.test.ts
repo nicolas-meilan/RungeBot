@@ -63,6 +63,21 @@ const remainingKeys = async () => (
 const waitForCheck = () => vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^Expired list items to process: /)));
 
 describe('list expiration', () => {
+  it('runs list actions after successful adds and removals with the affected item', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'cola', {
+      onAddAction: 'Agregado {ITEM.key} a {LIST_NAME}',
+      onRemoveAction: 'Quitado {ITEM.value} de {LIST_NAME}',
+    });
+    const { command: addCommand, value: addValue } = dispatcher.parseCommandMessage('!addlistitem cola / {"key":"a","value":"Ana"}');
+    await dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.broadcaster, command: addCommand, value: addValue });
+    await vi.waitFor(() => expect(chat.messages()).toContain('Agregado a a cola'));
+    chat.clear();
+    const { command: removeCommand, value: removeValue } = dispatcher.parseCommandMessage('!removelistitem cola / a');
+    await dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.broadcaster, command: removeCommand, value: removeValue });
+    await vi.waitFor(() => expect(chat.messages()).toContain('Quitado Ana de cola'));
+    expect(await remainingKeys()).toEqual([]);
+  });
+
   it('removes expired items, says the action response, and waits between items', async () => {
     await createList('Chau {ITEM.value} de {LIST_NAME}', ['a', 'b', 'c']);
     await ageItems(['a', 'b'], DAY);

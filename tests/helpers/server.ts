@@ -28,6 +28,7 @@ export const createSupervisorMock = () => ({
   startChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),
   reloadTimers: vi.fn<(channelId: number) => Promise<boolean>>(async () => true),
   say: vi.fn<(channelId: number, message: string) => Promise<boolean>>(async () => true),
+  runListAction: vi.fn<(channelId: number, kind: 'add' | 'remove', listName: string, item: Record<string, unknown>) => Promise<boolean>>(async () => true),
   getChannelStatus: vi.fn<(channelId: number) => ChannelStatus>(() => ({ running: true, online: false, paused: null })),
   pauseChannel: vi.fn<(channelId: number, reason?: ChannelPauseReason) => Promise<void>>(async () => undefined),
   resumeChannel: vi.fn<(channelId: number) => Promise<void>>(async () => undefined),

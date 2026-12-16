@@ -255,6 +255,7 @@ describe('commands calling commands', () => {
     });
     await addCommand(['players'], '{join=({LIST.players.value}, ", ")}');
     await getBootedServices().lists.saveList(OWNER_USER_ID, 'players');
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'players', { denyDuplicateKeys: true });
 
     await expect(send('!join')).resolves.toEqual(['You joined!']);
     await expect(send('!join')).resolves.toEqual(['You are already in or the list is closed.']);
@@ -274,6 +275,7 @@ describe('commands calling commands', () => {
   it('changes lists with list functions, answering true or false like the commands', async () => {
     await addCommand(['armar'], '{addlist=(cola)} {addlist=(cola)}');
     await expect(send('!armar')).resolves.toEqual(['true false']);
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'cola', { denyDuplicateKeys: true });
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['sumarme'], {
       response: '{if=({addlistitem=(cola, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / Adentro {USER.displayName} / Ya estabas)}',
     });
@@ -488,7 +490,7 @@ describe('executeChatEventAction', () => {
   });
 
   it('runs list functions in event actions', async () => {
-    await getBootedServices().lists.saveList(OWNER_USER_ID, 'seguidores');
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'seguidores', { denyDuplicateKeys: true });
     await expect(runAction('{addlistitem=(seguidores, {USER.username})}', { USER: { username: 'ana' } }, false))
       .resolves.toEqual({ response: 'true' });
     await expect(runAction('{if=({addlistitem=(seguidores, {USER.username})} == true / nuevo / repetido)}', { USER: { username: 'ana' } }, false))

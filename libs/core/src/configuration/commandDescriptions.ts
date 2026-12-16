@@ -80,7 +80,7 @@ export const COMMAND_DESCRIPTIONS: Record<BuiltinCommand, CommandDescription> = 
   ),
   [ADMIN_COMMANDS.REMOVE_LIST]: withArguments('remove a channel list and all of its items', `${ADMIN_COMMANDS.REMOVE_LIST} list_name`),
   [ADMIN_COMMANDS.ADD_LIST_ITEM]: withArguments(
-    'add an item to an existing list: a text is both its key and its value, or a JSON object (from { to }) with a key, a value, and any other fields; the key must be unique in the list',
+    'add an item to an existing list: a text is both its key and its value, or a JSON object (from { to }) with a key, a value, and any other fields; duplicate keys are rejected only when the list denies them',
     `${ADMIN_COMMANDS.ADD_LIST_ITEM} list_name / text | list_name / {"key":"id","value":"text","optional field":"data"}`,
   ),
   [ADMIN_COMMANDS.REMOVE_LIST_ITEM]: withArguments('remove the list item whose key matches', `${ADMIN_COMMANDS.REMOVE_LIST_ITEM} list_name / key`),

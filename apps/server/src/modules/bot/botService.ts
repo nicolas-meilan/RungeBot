@@ -1,5 +1,6 @@
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import type { ChatListItem } from '@runge-bot/core/domain/lists';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { Telemetry } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
@@ -72,6 +73,10 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
 
   async say(channelId: number, message: string): Promise<boolean> {
     return (await this.supervisor?.say(channelId, message)) ?? false;
+  }
+
+  async runListAction(channelId: number, kind: 'add' | 'remove', listName: string, item: ChatListItem): Promise<boolean> {
+    return (await this.supervisor?.runListAction(channelId, kind, listName, item)) ?? false;
   }
 
   getChannelStatus(channelId: number): ChannelStatus {

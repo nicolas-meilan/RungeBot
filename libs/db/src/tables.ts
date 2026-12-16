@@ -184,6 +184,9 @@ export interface ChatListTable {
   created_at: number;
   expire_after_minutes: number | null;
   on_expire_action: string | null;
+    deny_duplicate_keys: Generated<number>;
+    on_add_action: string | null;
+    on_remove_action: string | null;
 }
 
 export interface ChatListItemTable {

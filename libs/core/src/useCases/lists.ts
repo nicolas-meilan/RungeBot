@@ -1,6 +1,6 @@
 import { ChatCommandError } from '../domain/commands';
 import { isChatName } from '../domain/names';
-import { CHAT_LIST_TIMESTAMP_FIELD, ChatListExpirationChange, ChatListItem } from '../domain/lists';
+import { CHAT_LIST_TIMESTAMP_FIELD, ChatListExpirationChange, ChatListItem, ChatListSettingsChange } from '../domain/lists';
 import type { ChatCommandRepository, ChatListRepository } from '../domain/ports';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { normalizeChatAction } from './chatActions';
@@ -58,12 +58,14 @@ export interface ListService {
    * Creates the list, or changes its expiration and adds the initial item when it exists.
    * Returns false when nothing changed (an existing list without changes, or a repeated key).
    */
-  saveList: (channelId: number, rawName: string, options?: { initialItem?: unknown; expiration?: ChatListExpirationChange }) => Promise<boolean>;
+  saveList: (channelId: number, rawName: string, options?: { initialItem?: unknown; expiration?: ChatListExpirationChange } & ChatListSettingsChange) => Promise<boolean>;
   /** Returns the 1-based position of the new item, or false when its key is already in the list. */
   addItem: (channelId: number, rawName: string, rawItem: unknown) => Promise<number | false>;
   /** Merges the changes into the item with that key; the key itself cannot change. */
   updateItem: (channelId: number, rawName: string, rawKey: string, rawChanges: unknown) => Promise<boolean>;
+  updateItemById: (channelId: number, itemId: number, rawChanges: unknown) => Promise<boolean>;
   removeItem: (channelId: number, rawName: string, rawKey: string) => Promise<boolean>;
+  removeItemById: (channelId: number, itemId: number) => Promise<boolean>;
   cleanList: (channelId: number, rawName: string) => Promise<number>;
   removeList: (channelId: number, rawName: string) => Promise<boolean>;
   setAvailability: (channelId: number, rawName: string, isAvailable: boolean) => Promise<boolean>;
@@ -88,11 +90,16 @@ export const createListService = ({ chatLists, chatCommands }: {
   };
 
   return {
-    saveList: async (channelId, rawName, { initialItem, expiration } = {}) => {
+    saveList: async (channelId, rawName, { initialItem, expiration, ...settings } = {}) => {
       const name = validateChatListName(rawName);
       return chatLists.saveChatList(channelId, name, {
         initialItem: initialItem === undefined ? undefined : normalizeChatListItem(initialItem),
         expiration: normalizeExpiration(channelId, expiration),
+        ...(Object.keys(settings).length ? { settings: {
+          ...(settings.denyDuplicateKeys === undefined ? {} : { denyDuplicateKeys: settings.denyDuplicateKeys }),
+          ...(settings.onAddAction === undefined ? {} : { onAddAction: normalizeChatAction(chatCommands, channelId, sanitizeChatMessageText(settings.onAddAction).trim()) }),
+          ...(settings.onRemoveAction === undefined ? {} : { onRemoveAction: normalizeChatAction(chatCommands, channelId, sanitizeChatMessageText(settings.onRemoveAction).trim()) }),
+        } } : {}),
       });
     },
     addItem: async (channelId, rawName, rawItem) => {
@@ -105,12 +112,21 @@ export const createListService = ({ chatLists, chatCommands }: {
       }
       return chatLists.updateChatListItem(channelId, normalizeChatListName(rawName), rawKey, rawChanges as ChatListItem);
     },
+    updateItemById: async (channelId, itemId, rawChanges) => {
+      if (!Number.isSafeInteger(itemId) || itemId < 1) throw new ChatCommandError('The item ID is invalid.');
+      if (!rawChanges || typeof rawChanges !== 'object' || Array.isArray(rawChanges)) throw new ChatCommandError('The item changes must be a JSON object.');
+      return chatLists.updateChatListItemById(channelId, itemId, rawChanges as ChatListItem);
+    },
     removeItem: async (channelId, rawName, rawKey) => chatLists.removeChatListItem(channelId, normalizeChatListName(rawName), rawKey),
+    removeItemById: async (channelId, itemId) => {
+      if (!Number.isSafeInteger(itemId) || itemId < 1) throw new ChatCommandError('The item ID is invalid.');
+      return chatLists.removeChatListItemById(channelId, itemId);
+    },
     cleanList: async (channelId, rawName) => chatLists.cleanChatList(channelId, normalizeChatListName(rawName)),
     removeList: async (channelId, rawName) => chatLists.removeChatList(channelId, normalizeChatListName(rawName)),
     setAvailability: async (channelId, rawName, isAvailable) => (
       chatLists.setChatListAvailability(channelId, normalizeChatListName(rawName), isAvailable)
     ),
-    removeExpiredItem: async (_channelId, itemId) => chatLists.removeChatListItemById(itemId),
+    removeExpiredItem: async (channelId, itemId) => { await chatLists.removeChatListItemById(channelId, itemId); },
   };
 };

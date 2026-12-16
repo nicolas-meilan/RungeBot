@@ -300,6 +300,7 @@ describe('lists', () => {
   it('answers true or false so lists can be used inside if', async () => {
     await expect(admin('!addlist cola de juego')).resolves.toEqual(['true']);
     await expect(admin('!addlist cola de juego')).resolves.toEqual(['false']);
+    await channel.services.lists.saveList(channel.id, 'cola_de_juego', { denyDuplicateKeys: true });
     await expect(admin('!addlistitem cola_de_juego / {"key":"ana","value":"Ana"}')).resolves.toEqual(['true']);
     await expect(admin('!addlistitem cola_de_juego / {"key":"ana","value":"Otra"}')).resolves.toEqual(['false']);
     await expect(admin('!updatelistitem cola_de_juego / ana / {"value":"Ana María"}')).resolves.toEqual(['true']);
@@ -318,6 +319,7 @@ describe('lists', () => {
     const items = async () => (await query<{ data_json: string }>('SELECT data_json FROM chat_list_item ORDER BY id'))
       .map((row) => JSON.parse(row.data_json) as Record<string, unknown>);
     await admin('!addlist q');
+    await channel.services.lists.saveList(channel.id, 'q', { denyDuplicateKeys: true });
     await expect(admin('!addlistitem q / ana')).resolves.toEqual(['true']);
     await expect(admin('!addlistitem q / ana')).resolves.toEqual(['false']);
     await expect(admin('!addlistitem q / AC/DC')).resolves.toEqual(['true']);

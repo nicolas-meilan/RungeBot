@@ -1214,6 +1214,9 @@ erDiagram
         int created_at
         int expire_after_minutes "nullable"
         string on_expire_action "nullable"
+        boolean deny_duplicate_keys "default false"
+        string on_add_action "nullable"
+        string on_remove_action "nullable"
     }
     chat_list_item {
         int id PK

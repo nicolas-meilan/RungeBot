@@ -4,7 +4,7 @@ import { executeCommand, parseCommandMessage } from '@runge-bot/core/commandDisp
 import { getCommandPrefix, toInternalCommandMessage } from '@runge-bot/core/configuration/commandPrefix';
 import { AiSession, createAiSession, handleAiMention, isAiMention } from '@runge-bot/core/services/aiService/aiService';
 import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
-import { ChatListExpiration } from '@runge-bot/core/services/chatListExpiration';
+import { ChatListExpiration, runChatListAction } from '@runge-bot/core/services/chatListExpiration';
 import { EventSubConnection } from '@runge-bot/twitch/events';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 
@@ -55,6 +55,12 @@ export class ChannelRuntime {
   /** The bot says a message in this channel's chat. */
   public say(message: string): Promise<void> {
     return this.chat.say(this.channel.name, message);
+  }
+
+  public async runListAction(kind: 'add' | 'remove', listName: string, item: Record<string, unknown>): Promise<boolean> {
+    const list = (await this.channel.repos.chatLists.getChatListDetails(this.channel.id)).find((candidate) => candidate.name === listName);
+    await runChatListAction(this.chat, this.channel, kind === 'add' ? list?.onAddAction : list?.onRemoveAction, listName, item);
+    return Boolean(list);
   }
 
   /** Reschedules the stored timers after they changed. */

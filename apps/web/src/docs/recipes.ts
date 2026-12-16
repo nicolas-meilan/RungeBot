@@ -248,7 +248,7 @@ export const RECIPES: Recipe[] = [
         title: 'Cola de espectadores',
         summary: 'Para jugar con el chat: se anotan, ven la cola, y los moderadores llaman al siguiente o la cierran.',
         steps: [
-          { kind: 'list', name: 'cola' },
+          { kind: 'list', name: 'cola', denyDuplicateKeys: true },
           {
             kind: 'command',
             aliases: ['sumarme'],
@@ -294,7 +294,7 @@ export const RECIPES: Recipe[] = [
         title: 'Viewer queue',
         summary: 'To play with chat: viewers join, see the queue, and moderators call the next one or close it.',
         steps: [
-          { kind: 'list', name: 'queue' },
+          { kind: 'list', name: 'queue', denyDuplicateKeys: true },
           {
             kind: 'command',
             aliases: ['join'],
@@ -515,7 +515,7 @@ export const RECIPES: Recipe[] = [
         title: 'Frases del canal',
         summary: 'Los moderadores guardan las frases memorables del stream y cualquiera las puede ver.',
         steps: [
-          { kind: 'list', name: 'frases' },
+          { kind: 'list', name: 'frases', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['agregarfrase'], roles: ['MOD'], response: '{if=({addlistitem=(frases, {VALUE})} == true / 💬 Guardada: {VALUE} / Esa frase ya estaba)}', description: 'Guarda una frase' },
           { kind: 'command', aliases: ['frases'], response: '{if=({LIST.frases.key.0} == "" / 💬 Todavía no hay frases / 💬 {separator=({LIST.frases.value}, " · ")})}', description: 'Muestra las frases' },
           { kind: 'command', aliases: ['borrarfrase'], roles: ['MOD'], response: '{if=({removelistitem=(frases, {VALUE})} == true / 🗑️ Frase borrada / No encontré esa frase)}', description: 'Borra una frase' },
@@ -538,7 +538,7 @@ export const RECIPES: Recipe[] = [
         title: 'Channel quotes',
         summary: 'Moderators save the stream\'s memorable lines and anyone can see them.',
         steps: [
-          { kind: 'list', name: 'quotes' },
+          { kind: 'list', name: 'quotes', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['addquote'], roles: ['MOD'], response: '{if=({addlistitem=(quotes, {VALUE})} == true / 💬 Saved: {VALUE} / That quote was already there)}', description: 'Saves a quote' },
           { kind: 'command', aliases: ['quotes'], response: '{if=({LIST.quotes.key.0} == "" / 💬 No quotes yet / 💬 {separator=({LIST.quotes.value}, " · ")})}', description: 'Shows the quotes' },
           { kind: 'command', aliases: ['removequote'], roles: ['MOD'], response: '{if=({removelistitem=(quotes, {VALUE})} == true / 🗑️ Quote removed / I could not find that quote)}', description: 'Removes a quote' },
@@ -568,8 +568,8 @@ export const RECIPES: Recipe[] = [
         title: 'Check-in en cada stream',
         summary: 'Una vez por stream, cada uno hace !checkin; el bot cuenta cuántos streams vino cada persona y arma el ranking.',
         steps: [
-          { kind: 'list', name: 'checkins' },
-          { kind: 'list', name: 'hoy' },
+          { kind: 'list', name: 'checkins', denyDuplicateKeys: true },
+          { kind: 'list', name: 'hoy', denyDuplicateKeys: true },
           { kind: 'event', key: 'onstreamonline', action: '{silent=({cleanlist=(hoy)})}☀️ ¡Arrancó el stream! Hagan !checkin para sumar' },
           {
             kind: 'command',
@@ -594,7 +594,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Dos listas: `hoy` anota quién ya hizo check-in en este stream (con un solo texto, su usuario) y `checkins` guarda cuántas veces vino cada uno, en el campo `veces`.',
           'Cuando empieza el stream, el evento `onstreamonline` vacía `hoy` con `cleanlist`.',
-          '`addlistitem` responde `false` si la clave ya está: así `!checkin` sabe si ya lo hiciste en este stream.',
+          '`addlistitem` responde `false` si se repite la clave cuando está activa **Rechazar claves duplicadas**: así `!checkin` sabe si ya lo hiciste en este stream.',
           '`!sumarcheckin` agrega a quien viene por primera vez con `veces` en 1, o le suma uno con `updatelistitem`; la cuenta la hace `!checkinmas1` con `math`. Están aparte para que cada comando quede dentro de sus límites.',
         ],
       },
@@ -602,8 +602,8 @@ export const RECIPES: Recipe[] = [
         title: 'Check-in every stream',
         summary: 'Once per stream, everyone types !checkin; the bot counts how many streams each person came to and ranks them.',
         steps: [
-          { kind: 'list', name: 'checkins' },
-          { kind: 'list', name: 'today' },
+          { kind: 'list', name: 'checkins', denyDuplicateKeys: true },
+          { kind: 'list', name: 'today', denyDuplicateKeys: true },
           { kind: 'event', key: 'onstreamonline', action: '{silent=({cleanlist=(today)})}☀️ The stream is live! Type !checkin to count it' },
           {
             kind: 'command',
@@ -628,7 +628,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Two lists: `today` notes who already checked in this stream (with a single text, their username) and `checkins` keeps how many times each person came, in the `times` field.',
           'When the stream starts, the `onstreamonline` event empties `today` with `cleanlist`.',
-          '`addlistitem` answers `false` when the key is already there: that is how `!checkin` knows you already did it this stream.',
+          '`addlistitem` answers `false` for a repeated key when **Reject duplicate keys** is enabled: that is how `!checkin` knows you already did it this stream.',
           '`!addcheckin` adds whoever comes for the first time with `times` at 1, or adds one with `updatelistitem`; `!checkinplus1` does the math. They are separate so each command stays within its limits.',
         ],
       },

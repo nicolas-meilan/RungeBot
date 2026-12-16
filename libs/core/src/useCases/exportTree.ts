@@ -123,6 +123,8 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
     if (includedLists.has(list)) continue;
     includedLists.add(list);
     follow(list.onExpire);
+    follow(list.onAdd);
+    follow(list.onRemove);
   }
 
   const exported: ExportedData = {

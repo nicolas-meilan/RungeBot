@@ -652,6 +652,13 @@ export const es: Translation = {
       actionHint: 'Opcional. {ITEM...} y {LIST_NAME} tienen el elemento vencido y su lista.',
       save: 'Guardar vencimiento',
     },
+    actions: {
+      title: 'Acciones de la lista',
+      onAdd: 'Acción cuando se agrega un elemento',
+      onRemove: 'Acción cuando se quita un elemento',
+      denyDuplicateKeys: 'Rechazar elementos con una clave que ya esté en la lista',
+      save: 'Guardar acciones de la lista',
+    },
   },
   variables: {
     title: 'Variables',
@@ -1113,6 +1120,7 @@ export const es: Translation = {
         items: 'Elementos',
         expiration: 'Vencen a los (minutos)',
         expirationAction: 'Acción por cada elemento vencido',
+        denyDuplicateKeys: 'Rechazar claves duplicadas',
         value: 'Valor',
         field: 'Campo',
         key: 'Cuando el argumento es',

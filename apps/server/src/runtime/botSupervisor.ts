@@ -177,6 +177,11 @@ export class BotSupervisor {
     return true;
   }
 
+  public async runListAction(channelId: number, kind: 'add' | 'remove', listName: string, item: Record<string, unknown>): Promise<boolean> {
+    const runtime = this.runtimes.get(channelId);
+    return runtime ? runtime.runListAction(kind, listName, item) : false;
+  }
+
   /** Pauses the running channels that are not live and had no activity for CHANNEL_INACTIVITY_DAYS. */
   public async checkInactivity(now = Date.now()): Promise<void> {
     const { inactivityDays } = getAppConfig().channels;

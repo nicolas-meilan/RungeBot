@@ -108,12 +108,12 @@ describe('chat lists', () => {
     expect((await lists.getChatLists(OWNER_USER_ID)).cola_1.map(({ key }) => key)).toEqual(['ana']);
   });
 
-  it('adds an initial item when creating and to an existing list, ignoring repeated keys', async () => {
+  it('adds initial items when creating and to an existing list unless duplicate keys are denied', async () => {
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'ana', value: 'Ana' } })).resolves.toBe(true);
     await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'beto', value: 'Beto' } })).resolves.toBe(true);
-    await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'ana', value: 'Otra' } })).resolves.toBe(false);
+    await expect(getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { initialItem: { key: 'ana', value: 'Otra' } })).resolves.toBe(true);
     const items = (await lists.getChatLists(OWNER_USER_ID)).q;
-    expect(items.map(({ key, value }) => [key, value])).toEqual([['ana', 'Ana'], ['beto', 'Beto']]);
+    expect(items.map(({ key, value }) => [key, value])).toEqual([['ana', 'Ana'], ['beto', 'Beto'], ['ana', 'Otra']]);
   });
 
   it('sets, changes, and removes the expiration of a list', async () => {
@@ -139,14 +139,36 @@ describe('chat lists', () => {
     await expect(getBootedServices().lists.saveList(999, 'q')).rejects.toThrow('The channel profile is not set up.');
   });
 
-  it('adds unique items and returns their 1-based position', async () => {
-    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q');
+  it('rejects repeated keys only when the list setting is enabled', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { denyDuplicateKeys: true });
     await expect(getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: 1, value: 'uno', extra: { a: 1 } })).resolves.toBe(1);
     await expect(getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: '1', value: 'repetido' })).resolves.toBe(false);
     await expect(getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { 'the key': 'x', key: 2, value: true })).resolves.toBe(2);
     const [first, second] = (await lists.getChatLists(OWNER_USER_ID)).q;
     expect(first).toEqual({ key: 1, value: 'uno', extra: { a: 1 }, timestamp: expect.any(Number) });
     expect(second).toMatchObject({ the_key: 'x', key: 2, value: true });
+  });
+
+  it('allows repeated keys by default and stores list actions and settings', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q', { onAddAction: 'Hola {ITEM.key}', onRemoveAction: 'Chau {ITEM.value}' });
+    await expect(getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: 'ana', value: 'Ana' })).resolves.toBe(1);
+    await expect(getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: 'ana', value: 'Otra' })).resolves.toBe(2);
+    expect(await lists.getChatListDetails(OWNER_USER_ID)).toMatchObject([{
+      name: 'q', denyDuplicateKeys: false, onAddAction: 'Hola {ITEM.key}', onRemoveAction: 'Chau {ITEM.value}',
+    }]);
+  });
+
+  it('lets the panel identify each repeated key separately for editing and removal', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'q');
+    await getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: 'same', value: 'First' });
+    await getBootedServices().lists.addItem(OWNER_USER_ID, 'q', { key: 'same', value: 'Second' });
+    const details = (await lists.getChatListDetails(OWNER_USER_ID))[0];
+    const [firstId, secondId] = details.itemIds;
+    await expect(getBootedServices().lists.updateItemById(OWNER_USER_ID, secondId, { value: 'Updated' })).resolves.toBe(true);
+    await expect(getBootedServices().lists.removeItemById(OWNER_USER_ID, firstId)).resolves.toBe(true);
+    expect((await lists.getChatListDetails(OWNER_USER_ID))[0].items).toEqual([
+      expect.objectContaining({ key: 'same', value: 'Updated' }),
+    ]);
   });
 
   it('rejects items for missing or closed lists, and closed lists keep accepting updates', async () => {
@@ -233,7 +255,7 @@ describe('chat lists', () => {
     expect(expired).toEqual([{ itemId: expect.any(Number), listName: 'q', action: 'bye', item: { key: 'old', value: 'Old', timestamp: start } }]);
     expect(await lists.getExpiredChatListItems(OWNER_USER_ID, start + 120 * 60_000)).toHaveLength(2);
 
-    await lists.removeChatListItemById(expired[0].itemId);
+    await lists.removeChatListItemById(OWNER_USER_ID, expired[0].itemId);
     expect((await lists.getChatLists(OWNER_USER_ID)).q.map(({ key }) => key)).toEqual(['new']);
   });
 
@@ -258,9 +280,9 @@ describe('chat lists', () => {
       getBootedServices().timers.addTimer(OWNER_USER_ID, 'redes', 5, 'Seguime'),
     ]);
     expect(results.slice(0, keys.length).sort()).toEqual([1, 2, 3, 4, 5]);
-    expect(results.slice(keys.length, keys.length + 2)).toEqual([true, false]);
+    expect(results.slice(keys.length, keys.length + 2)).toEqual([true, 6]);
     const all = await lists.getChatLists(OWNER_USER_ID);
-    expect(all.q.map(({ key }) => key).sort()).toEqual(keys);
+    expect(all.q.map(({ key }) => key).sort()).toEqual(['a', 'a', 'b', 'c', 'd', 'e']);
     expect(all.other.map(({ key }) => key)).toEqual(['x']);
   });
 });

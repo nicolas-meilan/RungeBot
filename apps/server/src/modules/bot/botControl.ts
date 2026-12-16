@@ -1,4 +1,5 @@
 import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import type { ChatListItem } from '@runge-bot/core/domain/lists';
 
 /**
  * What the rest of the server can ask the bot to do. In memory while both run in one process
@@ -11,6 +12,7 @@ export interface BotControl {
   reloadTimers: (channelId: number) => Promise<boolean>;
   /** The bot says a message in the channel's chat. False when the channel does not run. */
   say: (channelId: number, message: string) => Promise<boolean>;
+  runListAction: (channelId: number, kind: 'add' | 'remove', listName: string, item: ChatListItem) => Promise<boolean>;
   getChannelStatus: (channelId: number) => ChannelStatus;
   /** Pauses the channel from the panel and stops it; it stays paused until resumed. */
   pauseChannel: (channelId: number) => Promise<void>;

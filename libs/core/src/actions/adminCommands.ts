@@ -549,7 +549,7 @@ const removeTimer: BuiltinCommandHandler = async ({ chat, channel, value }) => {
 
 /** The list commands answer true or false, so a template can tell whether they worked. */
 const listCommand = (command: ListCommand): BuiltinCommandHandler => async ({ chat, channel, value }) => {
-  chat.say(channel.name, String(await runListCommandFromChat(channel, command, value || '')));
+  chat.say(channel.name, String(await runListCommandFromChat(chat, channel, command, value || '')));
 };
 
 const allowModsAdminCommands: BuiltinCommandHandler = async ({ chat, channel, value }) => {

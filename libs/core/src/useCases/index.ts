@@ -66,7 +66,7 @@ export const createServices = (repos: Repositories, { onChange }: ServicesOption
   events: notifying(createEventService(repos), 'events', ['addEvent', 'removeEvent'], onChange),
   timers: notifying(createTimerService(repos), 'timers', ['addTimer', 'removeTimer'], onChange),
   lists: notifying(createListService(repos), 'lists', [
-    'saveList', 'addItem', 'updateItem', 'removeItem', 'cleanList', 'removeList', 'setAvailability', 'removeExpiredItem',
+    'saveList', 'addItem', 'updateItem', 'updateItemById', 'removeItem', 'removeItemById', 'cleanList', 'removeList', 'setAvailability', 'removeExpiredItem',
   ], onChange),
   variables: createVariableService(repos),
   channelSettings: notifying(createChannelSettingsService(repos), 'settings', [

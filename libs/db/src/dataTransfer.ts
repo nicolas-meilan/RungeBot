@@ -170,7 +170,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .orderBy(sql`rowid`)
       .execute();
     const listRows = await kysely.selectFrom('chat_list')
-      .select(['id', 'name', 'is_available', 'expire_after_minutes', 'on_expire_action'])
+      .select(['id', 'name', 'is_available', 'deny_duplicate_keys', 'on_add_action', 'on_remove_action', 'expire_after_minutes', 'on_expire_action'])
       .where('user_id', '=', userId)
       .orderBy('id')
       .execute();
@@ -186,6 +186,9 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         isAvailable: list.is_available === 1,
         ...(list.expire_after_minutes === null ? {} : { expireAfterMinutes: list.expire_after_minutes }),
         ...(list.on_expire_action === null ? {} : { onExpire: list.on_expire_action }),
+        ...(list.deny_duplicate_keys === 1 ? { denyDuplicateKeys: true } : {}),
+        ...(list.on_add_action === null ? {} : { onAdd: list.on_add_action }),
+        ...(list.on_remove_action === null ? {} : { onRemove: list.on_remove_action }),
         items: items.map(({ data_json, created_at }) => ({
           ...(JSON.parse(data_json) as Record<string, unknown>),
           [CHAT_LIST_TIMESTAMP_FIELD]: created_at,
@@ -386,7 +389,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
 
   const importLists = async (trx: Kysely<Tables>, userId: number, lists: ExportedList[], summary: ImportSummary) => {
     for (const list of lists) {
-      const existing = await trx.selectFrom('chat_list').select('id').where('user_id', '=', userId).where('name', '=', list.name).executeTakeFirst();
+      const existing = await trx.selectFrom('chat_list').select(['id', 'deny_duplicate_keys']).where('user_id', '=', userId).where('name', '=', list.name).executeTakeFirst();
+      const denyDuplicateKeys = existing ? existing.deny_duplicate_keys === 1 : list.denyDuplicateKeys === true;
       let listId: number;
       let existingKeys = new Set<string>();
       let position = 0;
@@ -394,7 +398,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         // The list already exists: only the items with a new key are appended.
         listId = existing.id;
         const items = await trx.selectFrom('chat_list_item').select(['data_json', 'position']).where('list_id', '=', listId).execute();
-        existingKeys = new Set(items.map(({ data_json }) => String((JSON.parse(data_json) as { key: unknown }).key)));
+        if (denyDuplicateKeys) existingKeys = new Set(items.map(({ data_json }) => String((JSON.parse(data_json) as { key: unknown }).key)));
         position = items.reduce((max, item) => Math.max(max, item.position + 1), 0);
         summary.lists.skipped += 1;
       } else {
@@ -406,6 +410,9 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
             is_available: Number(list.isAvailable),
             expire_after_minutes: list.expireAfterMinutes ?? null,
             on_expire_action: list.onExpire ?? null,
+            deny_duplicate_keys: Number(list.denyDuplicateKeys === true),
+            on_add_action: list.onAdd ?? null,
+            on_remove_action: list.onRemove ?? null,
           })
           .executeTakeFirstOrThrow();
         listId = Number(inserted.insertId);

@@ -491,7 +491,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     title: 'Listas',
     summary: 'Datos que se guardan en el canal: colas, contadores, rankings, mensajes; con vencimiento si quieres.',
     blocks: [
-      { type: 'paragraph', text: 'Una lista guarda **elementos**. Cada elemento es un objeto con una clave única (`key`), un valor (`value`) y los campos que quieras. Los comandos la leen con `{LIST...}` y la cambian con las funciones de listas, como `{addlistitem=(...)}`.' },
+      { type: 'paragraph', text: 'Una lista guarda **elementos**. Cada elemento es un objeto con una clave (`key`), un valor (`value`) y los campos que quieras. En la página de la lista, activa **Rechazar claves duplicadas** si cada clave debe ser única. Los comandos la leen con `{LIST...}` y la cambian con funciones como `{addlistitem=(...)}`.' },
       { type: 'heading', id: 'create', text: 'Armar una lista en el panel' },
       { type: 'list', ordered: true, items: ['En **Listas → Nueva lista**, elige un nombre: letras (a-z), números y `_`, guardado en minúsculas (los espacios pasan a `_`).', 'En la página de la lista, agrega elementos: **Clave**, **Valor** y, si quieres, **Campos** extra en JSON (`{"puntos": 3}`).', 'Opcional: un **vencimiento** para que los elementos se borren solos (ver abajo).'] },
       { type: 'paragraph', text: 'Cada elemento tiene además `timestamp`: cuándo se agregó, en milisegundos. Lo pone el bot.' },
@@ -539,7 +539,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       {
         type: 'example',
         steps: [
-          { kind: 'list', name: 'sorteo' },
+          { kind: 'list', name: 'sorteo', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['participo'], response: '{if=({addlistitem=(sorteo, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / 🎟️ {USER.displayName} está en el sorteo / {USER.displayName}, ya estabas anotado)}' },
         ],
         conversation: [
@@ -551,7 +551,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       {
         type: 'example',
         steps: [
-          { kind: 'list', name: 'emotes' },
+          { kind: 'list', name: 'emotes', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['votar'], response: '{if=({addlistitem=(emotes, {emote})} == true / 🗳️ Sumado {emote} / {emote} ya estaba)}. Votados: {separator=({LIST.emotes.value}, " ")}' },
         ],
         conversation: [
@@ -560,9 +560,11 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
           { kind: 'chat', user: 'subscriber', message: '!votar Kappa', replies: ['Kappa ya estaba. Votados: PogChamp Kappa'] },
         ],
       },
+      { type: 'heading', id: 'actions', text: 'Acciones cuando cambian los elementos' },
+      { type: 'paragraph', text: 'En **Acciones de la lista**, configura una acción opcional para cuando se agrega o se quita un elemento. Puede usar `{ITEM...}` para ese elemento y `{LIST_NAME}` para la lista.' },
       { type: 'heading', id: 'expiration', text: 'Elementos que vencen' },
       { type: 'paragraph', text: 'En la página de la lista, **Vencimiento** borra cada elemento a los minutos que digas (hasta 366 días) y, si pones una **acción**, la corre por cada uno. En la acción, `{ITEM...}` es el elemento (`{ITEM.key}`, `{ITEM.value}`, sus otros campos) y `{LIST_NAME}` la lista.' },
-      { type: 'list', items: ['El bot revisa al arrancar y después una vez por día: un elemento puede quedar hasta un día más.', 'El elemento se borra solo si la acción salió bien, y entonces su respuesta va al chat.', 'Si la acción falla, responde `false` o falla su request, el elemento queda y se reintenta en la próxima revisión.', 'Si responde `true`, el elemento se borra sin mensaje (útil para errores que significan que ya estaba hecho).', 'Borrar un elemento a mano no corre la acción.'] },
+      { type: 'list', items: ['El bot revisa al arrancar y después una vez por día: un elemento puede quedar hasta un día más.', 'La acción de vencimiento es independiente de la acción al quitar un elemento manualmente.', 'El elemento se borra solo si la acción de vencimiento salió bien, y entonces su respuesta va al chat.', 'Si la acción de vencimiento falla, responde `false` o falla su request, el elemento queda y se reintenta en la próxima revisión.', 'Si responde `true`, el elemento se borra sin mensaje (útil para errores que significan que ya estaba hecho).'] },
       { type: 'heading', id: 'chat', text: 'Desde el chat' },
       {
         type: 'example',

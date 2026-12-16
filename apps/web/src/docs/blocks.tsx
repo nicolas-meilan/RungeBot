@@ -127,6 +127,7 @@ const StepCard = ({ step }: { step: SetupStep }) => {
               </div>
             </StepField>
           ) : null}
+          {step.denyDuplicateKeys ? <StepField label={f('denyDuplicateKeys')}><Plain>{t('docs.steps.fields.yes')}</Plain></StepField> : null}
           {step.expiration && (
             <>
               <StepField label={f('expiration')}><Plain>{step.expiration.minutes}</Plain></StepField>
@@ -214,6 +215,7 @@ const stepFieldKeys = () => ({
   items: 'docs.steps.fields.items',
   expiration: 'docs.steps.fields.expiration',
   expirationAction: 'docs.steps.fields.expirationAction',
+  denyDuplicateKeys: 'docs.steps.fields.denyDuplicateKeys',
   value: 'docs.steps.fields.value',
   field: 'docs.steps.fields.field',
   key: 'docs.steps.fields.key',

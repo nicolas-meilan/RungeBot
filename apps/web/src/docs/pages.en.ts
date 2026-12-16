@@ -490,7 +490,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
     title: 'Lists',
     summary: 'Data kept in the channel: queues, counters, rankings, messages; with expiration if you want.',
     blocks: [
-      { type: 'paragraph', text: 'A list keeps **items**. Each item is an object with a unique key (`key`), a value (`value`), and any fields you want. Commands read it with `{LIST...}` and change it with the list functions, such as `{addlistitem=(...)}`.' },
+      { type: 'paragraph', text: 'A list keeps **items**. Each item is an object with a key (`key`), a value (`value`), and any fields you want. On the list page, turn on **Reject duplicate keys** when each key should be unique. Commands read it with `{LIST...}` and change it with list functions such as `{addlistitem=(...)}`.' },
       { type: 'heading', id: 'create', text: 'Set up a list in the panel' },
       { type: 'list', ordered: true, items: ['In **Lists → New list**, pick a name: letters (a-z), numbers, and `_`, stored in lowercase (spaces become `_`).', 'On the list\'s page, add items: **Key**, **Value** and, if you want, extra **Fields** in JSON (`{"points": 3}`).', 'Optional: an **expiration** so items are removed by themselves (see below).'] },
       { type: 'paragraph', text: 'Every item also has `timestamp`: when it was added, in milliseconds. The bot sets it.' },
@@ -538,7 +538,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       {
         type: 'example',
         steps: [
-          { kind: 'list', name: 'giveaway' },
+          { kind: 'list', name: 'giveaway', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['enter'], response: '{if=({addlistitem=(giveaway, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / 🎟️ {USER.displayName} is in the giveaway / {USER.displayName}, you were already in)}' },
         ],
         conversation: [
@@ -550,7 +550,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       {
         type: 'example',
         steps: [
-          { kind: 'list', name: 'emotes' },
+          { kind: 'list', name: 'emotes', denyDuplicateKeys: true },
           { kind: 'command', aliases: ['vote'], response: '{if=({addlistitem=(emotes, {emote})} == true / 🗳️ Added {emote} / {emote} was already there)}. Voted: {separator=({LIST.emotes.value}, " ")}' },
         ],
         conversation: [
@@ -559,9 +559,11 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
           { kind: 'chat', user: 'subscriber', message: '!vote Kappa', replies: ['Kappa was already there. Voted: PogChamp Kappa'] },
         ],
       },
+      { type: 'heading', id: 'actions', text: 'Actions when items change' },
+      { type: 'paragraph', text: 'In **List actions**, set an optional action to run after an item is added or removed. It can use `{ITEM...}` for that item and `{LIST_NAME}` for the list.' },
       { type: 'heading', id: 'expiration', text: 'Items that expire' },
       { type: 'paragraph', text: 'On the list\'s page, **Expiration** removes each item after the minutes you say (up to 366 days) and, if you set an **action**, runs it for each one. In the action, `{ITEM...}` is the item (`{ITEM.key}`, `{ITEM.value}`, its other fields) and `{LIST_NAME}` the list.' },
-      { type: 'list', items: ['The bot checks when it starts and then once a day: an item may stay up to a day longer.', 'The item is removed only when the action worked, and then its answer goes to the chat.', 'If the action fails, answers `false`, or its request fails, the item stays and is tried again on the next check.', 'If it answers `true`, the item is removed without a message (useful for errors that mean it was already done).', 'Removing an item by hand does not run the action.'] },
+      { type: 'list', items: ['The bot checks when it starts and then once a day: an item may stay up to a day longer.', 'The expiration action is separate from the action for a manual removal.', 'The item is removed only when the expiration action worked, and then its answer goes to the chat.', 'If the expiration action fails, answers `false`, or its request fails, the item stays and is tried again on the next check.', 'If it answers `true`, the item is removed without a message (useful for errors that mean it was already done).'] },
       { type: 'heading', id: 'chat', text: 'From the chat' },
       {
         type: 'example',

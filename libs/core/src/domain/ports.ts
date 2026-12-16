@@ -6,7 +6,7 @@ import type {
 } from './commands';
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
-import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
+import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ChatListSettingsChange, ExpiredChatListItem } from './lists';
 import type { NewPanelSession, PanelModeration, StoredPanelSession } from './panelSessions';
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
@@ -139,7 +139,7 @@ export interface ChatTimerRepository {
  * "key" as text. Adding items to a missing or closed list fails.
  */
 export interface ChatListRepository {
-  saveChatList: (channelId: number, name: string, options?: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange }) => Promise<boolean>;
+  saveChatList: (channelId: number, name: string, options?: { initialItem?: ChatListItem; expiration?: ChatListExpirationChange; settings?: ChatListSettingsChange }) => Promise<boolean>;
   addUniqueChatListItem: (channelId: number, name: string, item: ChatListItem) => Promise<number | false>;
   removeChatListItem: (channelId: number, name: string, key: string) => Promise<boolean>;
   removeChatList: (channelId: number, name: string) => Promise<boolean>;
@@ -153,7 +153,8 @@ export interface ChatListRepository {
   /** Every list of the channel by name, with its availability, expiration, and items. */
   getChatListDetails: (channelId: number) => Promise<ChatListDetails[]>;
   getExpiredChatListItems: (channelId: number, now?: number) => Promise<ExpiredChatListItem[]>;
-  removeChatListItemById: (itemId: number) => Promise<void>;
+  removeChatListItemById: (channelId: number, itemId: number) => Promise<boolean>;
+  updateChatListItemById: (channelId: number, itemId: number, changes: ChatListItem) => Promise<boolean>;
 }
 
 /** Encrypted per-channel variables for command requests. */

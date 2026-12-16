@@ -43,6 +43,9 @@ export type ExportedList = {
   isAvailable: boolean;
   expireAfterMinutes?: number;
   onExpire?: string;
+  denyDuplicateKeys?: boolean;
+  onAdd?: string;
+  onRemove?: string;
   items: Record<string, unknown>[];
 };
 

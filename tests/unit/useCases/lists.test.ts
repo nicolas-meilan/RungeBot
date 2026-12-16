@@ -30,6 +30,16 @@ describe('ListService.saveList', () => {
     expect(vi.mocked(chatLists.saveChatList).mock.calls.map(([, , options]) => options?.expiration)).toEqual([null, { minutes: 5 }]);
   });
 
+  it('normalizes list actions and forwards the duplicate-key setting', async () => {
+    const { chatLists, service } = setup();
+    await service.saveList(1, 'cola', { denyDuplicateKeys: true, onAddAction: ' {command=(!PREMIO {ITEM.key})} ', onRemoveAction: 'Chau {ITEM.value}' });
+    expect(chatLists.saveChatList).toHaveBeenCalledWith(1, 'cola', {
+      initialItem: undefined,
+      expiration: undefined,
+      settings: { denyDuplicateKeys: true, onAddAction: '{command=(!premio {ITEM.key})}', onRemoveAction: 'Chau {ITEM.value}' },
+    });
+  });
+
   it.each([0, 1.5, MAX_LIST_EXPIRATION_MINUTES + 1])('rejects an expiration of %s minutes without saving', async (minutes) => {
     const { chatLists, service } = setup();
     await expect(service.saveList(1, 'cola', { expiration: { minutes } })).rejects.toThrow('whole number of minutes');

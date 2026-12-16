@@ -112,6 +112,11 @@ export const listSchema = z.object({
   name: z.string(),
   /** Off: commands cannot add items. */
   isAvailable: z.boolean(),
+  denyDuplicateKeys: z.boolean(),
+  onAddAction: z.string().nullable(),
+  onRemoveAction: z.string().nullable(),
+  /** Internal row IDs aligned with `items`, used to address duplicate keys. */
+  itemIds: z.array(z.number().int()),
   /** Items expire this long after they were added, running `action` (null: no expiration). */
   expiration: z.object({ minutes: z.number().int(), action: z.string().nullable() }).nullable(),
   items: z.array(listItem),
@@ -121,6 +126,9 @@ export type List = z.infer<typeof listSchema>;
 /** PUT /lists/:name: creates the list, or changes its expiration (null: off) and adds `initialItem`. */
 export const saveListSchema = z.object({
   initialItem: listItem.optional(),
+  denyDuplicateKeys: z.boolean().optional(),
+  onAddAction: z.string().max(10_000).optional(),
+  onRemoveAction: z.string().max(10_000).optional(),
   expiration: z.object({ minutes: z.number().int(), action: z.string().max(10_000).optional() }).nullable().optional(),
 });
 export type SaveList = z.infer<typeof saveListSchema>;

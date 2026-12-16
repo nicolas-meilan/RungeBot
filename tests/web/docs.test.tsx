@@ -150,7 +150,7 @@ describe('template help in the editors', () => {
 
   it('offers the channel\'s own lists with the fields their items have', async () => {
     const action = await openEventEditor();
-    mockLists([{ name: 'torneo', isAvailable: true, expiration: null, items: [{ key: 'ana', value: 'Ana', puntos: 3, timestamp: 1 }] }]);
+    mockLists([{ name: 'torneo', isAvailable: true, denyDuplicateKeys: false, onAddAction: null, onRemoveAction: null, expiration: null, itemIds: [1], items: [{ key: 'ana', value: 'Ana', puntos: 3, timestamp: 1 }] }]);
     action.focus();
     action.setSelectionRange(0, 0);
     await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));

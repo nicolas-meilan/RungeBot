@@ -11,6 +11,31 @@ const ACTION_INTERVAL_MS = 1000;
 const KEEP_ITEM_RESPONSE = 'false';
 const REMOVE_ITEM_RESPONSE = 'true';
 
+/** Runs an add/remove list action after its item has been stored or removed. */
+export const runChatListAction = async (
+  chat: ChatPort,
+  channel: ChannelContext,
+  action: string | null | undefined,
+  listName: string,
+  item: Record<string, unknown>,
+): Promise<void> => {
+  if (!action) return;
+  try {
+    const { response } = await executeChatEventAction({
+      chat, channel, action, sendResponse: false,
+      runtimeContext: {
+        ITEM: item, LIST_NAME: listName, STREAM_IS_ONLINE: channel.stream.isOnline,
+        BROADCASTER: channel.broadcaster.twitchUsername, TIMESTAMP: Date.now(),
+        LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
+        USER: { username: channel.broadcaster.twitchUsername, displayName: channel.broadcaster.twitchUsername }, VALUE: '',
+      } satisfies TemplateRuntimeContext,
+    });
+    if (response) sendEventActionResponse(chat, channel, response);
+  } catch (error) {
+    logger.error(`Failed to run list action for "${String(item.key)}" of "${listName}":`, error instanceof Error ? error.message : error);
+  }
+};
+
 const expireItem = async (
   chat: ChatPort,
   channel: ChannelContext,

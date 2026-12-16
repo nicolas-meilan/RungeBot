@@ -650,6 +650,13 @@ export const en = {
       actionHint: 'Optional. {ITEM...} and {LIST_NAME} hold the expired item and its list.',
       save: 'Save expiration',
     },
+    actions: {
+      title: 'List actions',
+      onAdd: 'Action when an item is added',
+      onRemove: 'Action when an item is removed',
+      denyDuplicateKeys: 'Reject items with a key already in this list',
+      save: 'Save list actions',
+    },
   },
   variables: {
     title: 'Variables',
@@ -1111,6 +1118,7 @@ export const en = {
         items: 'Items',
         expiration: 'Expires after (minutes)',
         expirationAction: 'Action for each expired item',
+        denyDuplicateKeys: 'Reject duplicate keys',
         value: 'Value',
         field: 'Field',
         key: 'When the argument is',
