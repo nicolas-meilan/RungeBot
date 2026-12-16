@@ -12,7 +12,7 @@ import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOver
 import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/timers';
 import { getChatCommandArgumentNames, type ChatCommandDefinition } from '../chatCommandExecutor';
 import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
-import { checkActionTemplate, checkAlertText, checkCommandTemplates, TemplateCheckError } from './templateCheck';
+import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks, MissingFactError, TemplateCheckError } from './templateCheck';
 import type { AiHelperItem, AiHelperResult } from './types';
 
 /*
@@ -26,6 +26,14 @@ export interface AiHelperChannel {
   id: number;
   repos: Repositories;
   services: Services;
+  /** The broadcaster's Twitch login. */
+  broadcaster: string;
+}
+
+/** The channel while a message is answered. */
+interface AiHelperToolChannel extends AiHelperChannel {
+  /** What the person wrote in the conversation. */
+  said: string;
 }
 
 export interface AiHelperChange {
@@ -40,6 +48,8 @@ export interface AiHelperToolOutcome {
   /** For the model. */
   answer: string;
   result?: AiHelperResult;
+  /** Not saved until the person answers a question. */
+  asks?: boolean;
   /** Waits for the person. */
   change?: AiHelperChange;
 }
@@ -132,6 +142,12 @@ const findAlert = async (channel: AiHelperChannel, ref: OverlayTriggerRef): Prom
   (await channel.services.overlay.listTriggers(channel.id)).find((trigger) => isSameTrigger(trigger, ref))
 );
 
+/** Rejects links and accounts the model made up. */
+const requireKnownLinks = ({ id, repos, broadcaster, said }: AiHelperToolChannel, text: string): void => {
+  const commands = repos.chatCommands.getChatCommands(id, { includeSubcommands: true }).map(({ definition }) => definition.response);
+  checkKnownLinks(text, [said, ...commands].join('\n'), broadcaster);
+};
+
 /** Saves something new now, or leaves the change for the person to accept. */
 const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, note = '', save }: {
   item: AiHelperItem;
@@ -161,7 +177,8 @@ const saveOrAsk = async ({ item, exists, detail, alwaysAsk = false, note = '', s
   };
 };
 
-const saveCommand = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, repos, services } = channel;
   const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
   if (!aliases.length) throw new ToolArgumentError('aliases needs at least one name.');
   const owners = aliases.flatMap((alias) => services.commands.getCommand(id, alias) ?? []);
@@ -192,6 +209,7 @@ const saveCommand = async ({ id, repos, services }: AiHelperChannel, args: ToolA
   // Checked now: the model can fix a mistake, the person who accepts it could not.
   services.commands.checkCommand(command);
   await checkCommandTemplates({ channelId: id, repos }, command);
+  requireKnownLinks(channel, response);
   const argumentNames = getChatCommandArgumentNames(command.definition);
 
   return saveOrAsk({
@@ -206,11 +224,13 @@ const saveCommand = async ({ id, repos, services }: AiHelperChannel, args: ToolA
   });
 };
 
-const saveEvent = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, repos, services } = channel;
   const eventKey = normalizeEventKey(readText(args, 'event'));
   const sourceType = eventSource(args.source, eventKey);
   const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
   await checkActionTemplate({ channelId: id, repos }, 'event', action);
+  requireKnownLinks(channel, action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
   return saveOrAsk({
@@ -221,11 +241,13 @@ const saveEvent = async ({ id, repos, services }: AiHelperChannel, args: ToolArg
   });
 };
 
-const saveTimer = async ({ id, repos, services }: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const saveTimer = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, repos, services } = channel;
   const name = normalizeChatTimerName(readText(args, 'name'));
   const minutes = parseChatTimerMinutes(optionalNumber(args, 'minutes') ?? '');
   const action = normalizeChatAction(repos.chatCommands, id, readText(args, 'action'));
   await checkActionTemplate({ channelId: id, repos }, 'timer', action);
+  requireKnownLinks(channel, action);
   const existing = (await repos.chatTimers.getChatTimers(id)).find((timer) => timer.name === name);
   const description = optionalText(args, 'description') ?? existing?.description;
   return saveOrAsk({
@@ -259,10 +281,11 @@ const saveList = async ({ id, repos, services }: AiHelperChannel, args: ToolArgu
   });
 };
 
-const saveAlert = async (channel: AiHelperChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const { id, services } = channel;
   const text = readText(args, 'text');
   checkAlertText(text);
+  requireKnownLinks(channel, text);
   const { ref, item } = findAlertTrigger(channel, args.source, readText(args, 'name'));
   const { width, height } = await services.overlay.getSettings(id);
   const hidden = args.hidden === true;
@@ -418,7 +441,7 @@ const toAnswer = (value: unknown): string => {
   return answer.length > MAX_TOOL_ANSWER_LENGTH ? `${answer.slice(0, MAX_TOOL_ANSWER_LENGTH)}... (cut)` : answer;
 };
 
-const run = async (channel: AiHelperChannel, name: string, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+const run = async (channel: AiHelperToolChannel, name: string, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   switch (name) {
   case 'read_reference': {
     const topic = AI_HELPER_TOPICS.find((option): option is AiHelperTopic => option === args.topic);
@@ -437,11 +460,11 @@ const run = async (channel: AiHelperChannel, name: string, args: ToolArguments):
 };
 
 /** Runs a tool the model asked for. What is wrong with the request goes back to the model. */
-export const runAiHelperTool = async (channel: AiHelperChannel, name: string, rawArguments: string): Promise<AiHelperToolOutcome> => {
+export const runAiHelperTool = async (channel: AiHelperToolChannel, name: string, rawArguments: string): Promise<AiHelperToolOutcome> => {
   try {
     return await run(channel, name, parseArguments(rawArguments));
   } catch (error) {
-    if (isExplainedError(error)) return { answer: `ERROR: ${error.message}` };
+    if (isExplainedError(error)) return { answer: `ERROR: ${error.message}`, asks: error instanceof MissingFactError };
     throw error;
   }
 };

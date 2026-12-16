@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkActionTemplate, checkAlertText, checkCommandTemplates } from '@runge-bot/core/services/aiHelper/templateCheck';
+import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks } from '@runge-bot/core/services/aiHelper/templateCheck';
 import type { ChatCommandRequest } from '@runge-bot/core/services/chatCommandExecutor';
 import { allExamples } from '../../../apps/web/src/docs/pages';
 import { RECIPES } from '../../../apps/web/src/docs/recipes';
@@ -82,6 +82,18 @@ describe('AI helper template check', () => {
     await expect(checkActionTemplate(target(), 'expiration', '{ITEM.value} salió de {LIST_NAME}')).resolves.toBeUndefined();
     await expect(checkActionTemplate(target(), 'event', 'url=(https://api.test GET response="x")')).rejects.toThrow(/cannot send a request/);
     await expect(checkActionTemplate(target(), 'event', '{"response":"x"}')).rejects.toThrow(/cannot send a request/);
+  });
+
+  it('rejects links and accounts the person did not give', () => {
+    const known = 'Mi instagram es nico.stream, el discord https://discord.gg/AbC12 y en X soy @nico_x';
+    for (const text of [
+      'IG: https://www.instagram.com/nico.stream/ | https://discord.gg/AbC12! | https://x.com/nico_x | @nico_x',
+      'Mirá https://twitch.tv/streamer y https://twitch.tv/{DATA.from_broadcaster_user_login} @{USER.username} @streamer',
+      'Sin links. 50/50, a las 20:00.',
+    ]) expect(() => checkKnownLinks(text, known, 'streamer'), text).not.toThrow();
+    for (const text of ['https://instagram.com/tu_usuario', 'instagram.com/streamer', 'Seguime: @miusuario', 'www.mipagina.com']) {
+      expect(() => checkKnownLinks(text, known, 'streamer'), text).toThrow(/did not give you/);
+    }
   });
 
   it('rejects functions and unknown variables in an alert', () => {

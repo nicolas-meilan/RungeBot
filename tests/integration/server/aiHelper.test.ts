@@ -158,6 +158,17 @@ describe('AI helper', () => {
     expect(answer.error).toBeUndefined();
   });
 
+  it('asks for the links instead of making them up', async () => {
+    const save = (link: string): Step => [['save_command', { aliases: ['redes'], response: `Instagram: ${link}` }]];
+    model(save('https://instagram.com/tu_usuario'), '¿Cuál es tu Instagram?');
+    const question = (await send('Crea un comando con mis redes')).at(-1)!;
+    expect(question).toMatchObject({ text: '¿Cuál es tu Instagram?', results: [] });
+    expect(question.error).toBeUndefined();
+    expect(lastToolAnswer()).toMatch(/Ask them for the real one/);
+    model(save('https://instagram.com/nico'), 'Listo.');
+    expect((await send('Es nico')).at(-1)).toMatchObject({ results: [{ kind: 'command', name: 'redes', action: 'created' }] });
+  });
+
   it('waits for the person to replace or remove something', async () => {
     const { commands } = getBootedServices();
     await commands.addCommand(OWNER_USER_ID, ['redes', 'social'], { response: 'viejo', cooldownSeconds: 9 }, 'mis redes');

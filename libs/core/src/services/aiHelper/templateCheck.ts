@@ -15,6 +15,9 @@ import {
 /** What is wrong with a template, for the model to fix. */
 export class TemplateCheckError extends Error {}
 
+/** It has a link or an account nobody gave: the person has to be asked. */
+export class MissingFactError extends TemplateCheckError {}
+
 export interface TemplateCheckTarget {
   channelId: number;
   repos: Repositories;
@@ -186,5 +189,32 @@ export const checkAlertText = (text: string): void => {
     if (root === 'USER' && field !== undefined && !(field in USER_SAMPLE)) {
       throw new TemplateCheckError(`${expression} does not exist in an alert: use {USER.displayName} or {USER.username}. Nothing was saved.`);
     }
+  }
+};
+
+const LINK = /(?:https?:\/\/|www\.)[^\s"'<>|,)]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s"'<>|,)]+/gi;
+const MENTION = /(?<![\w@/.])@([a-z0-9_][a-z0-9_.]*)/gi;
+
+/** What tells a link from others: the end of its path (an account, an invitation), or its site. */
+const linkIdentity = (link: string): string => {
+  const [host, ...path] = link.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/[/.!:;]+$/, '').split('/');
+  return (path[path.length - 1] ?? host).replace(/^@/, '');
+};
+
+/**
+ * Models fill in links and accounts with made-up ones instead of asking. Each one written out must be in
+ * `known`: what the person said, or what the channel already has. Those with variables are not looked at.
+ */
+export const checkKnownLinks = (text: string, known: string, broadcaster: string): void => {
+  const source = known.toLowerCase();
+  const login = broadcaster.toLowerCase();
+  for (const [link] of text.matchAll(LINK)) {
+    if (link.includes('{') || source.includes(linkIdentity(link)) || /twitch\.tv\//i.test(link) && linkIdentity(link) === login) continue;
+    throw new MissingFactError(`The person did not give you ${link}. Nothing was saved. Ask them for the real one and wait for their answer.`);
+  }
+  for (const [mention, rawName] of text.replace(LINK, ' ').matchAll(MENTION)) {
+    const name = rawName.toLowerCase().replace(/\.+$/, '');
+    if (name === login || source.includes(name)) continue;
+    throw new MissingFactError(`The person did not give you ${mention}. Nothing was saved. Ask them for the real one and wait for their answer.`);
   }
 };

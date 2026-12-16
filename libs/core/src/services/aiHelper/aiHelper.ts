@@ -23,8 +23,6 @@ const MAX_DONE = 30;
 
 /** The channel the helper works on: the bot does not need to run it. */
 export interface AiHelperTarget extends AiHelperChannel {
-  /** The broadcaster's Twitch login. */
-  broadcaster: string;
   http: HttpClient;
 }
 
@@ -155,6 +153,7 @@ export class AiHelper {
     ];
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
+    const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
     for (let step = 0; step < MAX_STEPS; step += 1) {
       const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, this.options.ai);
       if (!toolCalls.length) {
@@ -166,9 +165,9 @@ export class AiHelper {
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
       // One at a time and in order: a timer may call the command saved just before it.
       for (const call of toolCalls) {
-        const outcome = await runAiHelperTool(channel, call.function.name, call.function.arguments);
+        const outcome = await runAiHelperTool({ ...channel, said }, call.function.name, call.function.arguments);
         messages.push({ role: 'tool', tool_call_id: call.id, content: outcome.answer });
-        if (outcome.result || outcome.change) failed.delete(call.function.name);
+        if (outcome.result || outcome.change || outcome.asks) failed.delete(call.function.name);
         else if (call.function.name.startsWith('save_')) failed.add(call.function.name);
         if (outcome.result) await this.record(channel.id, conversation, answer, outcome.result);
         if (outcome.change) this.ask(conversation, answer, outcome.change);
