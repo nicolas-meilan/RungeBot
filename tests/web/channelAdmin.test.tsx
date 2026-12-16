@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelSettings, Settings } from '@runge-bot/contracts/channels';
 import type { Editor } from '@tiptap/core';
 import { EditorView } from '@codemirror/view';
-import { chooseOption, mockExportDownload, mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { chooseOption, mockExportDownload, mockPanelEvents, mockSession, network, renderApp, writeTemplate } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown; credentials?: RequestCredentials }>;
 
@@ -520,7 +520,7 @@ describe('overlay', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
     await addElement('Website (iframe)');
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    await writeTemplate('Page URL', 'https://alerts.example/valorant');
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(false);
     // The list tells elements apart by what they show.
     expect(screen.getByRole('button', { name: 'Edit element 1' }).textContent).toContain('alerts.example');
@@ -631,7 +631,7 @@ describe('overlay', () => {
     const followTrigger = await screen.findByRole('button', { name: 'Follow' });
     await userEvent.click(followTrigger);
     await addElement('Website (iframe)');
-    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    await writeTemplate('Page URL', 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('Delay'), { target: { value: '2' } });
     fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
@@ -665,7 +665,7 @@ describe('overlay', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
     await addElement('Website (iframe)');
-    await userEvent.type(screen.getByLabelText('Page URL'), 'https://alerts.example/valorant');
+    await writeTemplate('Page URL', 'https://alerts.example/valorant');
 
     // Each key is applied, but the field keeps 9 and 90 instead of jumping to a minimum.
     const boxWidth = screen.getByLabelText('External page Width') as HTMLInputElement;

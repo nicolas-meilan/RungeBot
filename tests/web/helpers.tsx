@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
+import { EditorView } from '@codemirror/view';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
@@ -55,6 +56,20 @@ export const mockSession = (session: Session | null = SESSION, telemetry: PanelT
   // The panel's statistics: off unless a test turns them on.
   http.get('/api/session/telemetry', () => HttpResponse.json(telemetry)),
 );
+
+/** The editor of a field with variables and functions (it loads lazily), by its label. */
+export const templateEditor = async (label: string): Promise<EditorView> => {
+  const content = await screen.findByRole('textbox', { name: label });
+  return EditorView.findFromDOM(content)!;
+};
+
+export const templateValue = async (label: string): Promise<string> => (await templateEditor(label)).state.doc.toString();
+
+/** Replaces the whole text of the field. */
+export const writeTemplate = async (label: string, text: string): Promise<void> => {
+  const view = await templateEditor(label);
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }));
+};
 
 /** Opens the select named `label` (the panel's own, not a native one) and picks `option`. */
 export const chooseOption = async (label: string | RegExp, option: string | RegExp) => {

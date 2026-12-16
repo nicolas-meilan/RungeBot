@@ -2,7 +2,9 @@ import { BookOpen, ChefHat, ExternalLink, Lightbulb } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../ui/cn';
 import type { DocsPageId, TemplateContext } from './model';
-import { TemplateHelp, type TemplateTarget } from './TemplateHelp';
+import type { ReferenceEntry } from './reference';
+import { TemplateHelp } from './TemplateHelp';
+import type { TemplateTarget } from './templateTarget';
 import { DocsLink } from './DocsLink';
 
 export type EditorGuideKind = 'command' | 'event' | 'timer' | 'expiration';
@@ -36,9 +38,10 @@ export const GuideLinks = ({ page, section }: { page: DocsPageId; section?: stri
  * opens the variables/functions picker, and links to the docs.
  * `compact` shows only the links.
  */
-export const EditorGuide = ({ kind, contexts, target, compact = false, className }: {
+export const EditorGuide = ({ kind, contexts, eventVariables, target, compact = false, className }: {
   kind: EditorGuideKind;
   contexts?: TemplateContext[];
+  eventVariables?: ReferenceEntry[];
   target?: TemplateTarget;
   compact?: boolean;
   className?: string;
@@ -49,7 +52,7 @@ export const EditorGuide = ({ kind, contexts, target, compact = false, className
     return (
       <aside aria-label={t('editorGuide.label')} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-dashed border-line-strong bg-nav/50 px-4 py-2.5', className)}>
         <span className="inline-flex items-center gap-2 text-xs font-medium text-fg-muted"><Lightbulb className="size-3.5 text-accent" aria-hidden />{t('editorGuide.needHelp')}</span>
-        <TemplateHelp contexts={contexts} target={target} label={helpLabel} linkStyle />
+        <TemplateHelp contexts={contexts} eventVariables={eventVariables} target={target} label={helpLabel} linkStyle />
         <GuideLinks {...GUIDE_PAGE[kind]} />
       </aside>
     );
@@ -72,6 +75,7 @@ export const EditorGuide = ({ kind, contexts, target, compact = false, className
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line pt-3">
         <TemplateHelp
           contexts={contexts}
+          eventVariables={eventVariables}
           target={target}
           label={helpLabel}
           linkStyle

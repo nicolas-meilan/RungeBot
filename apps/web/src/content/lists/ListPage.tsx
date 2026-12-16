@@ -16,6 +16,7 @@ import { parseJsonObject } from '../commands/commandForm';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { AvailabilityButton } from './ListsPage';
 import { cellText, expirationLabel, extraFields, listListSchema, TIMESTAMP_FIELD, type ListItem } from './lists';
@@ -31,7 +32,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const save = useChannelWrite(channelId, 'lists');
   const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
   const [action, setAction] = useState(list.expiration?.action ?? '');
-  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
+  const { field: actionField, target: actionTarget } = useTemplateField();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const expiration = minutes.trim() ? { minutes: Number(minutes), action } : null;
@@ -63,7 +64,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
           htmlFor={`${id}-action`}
           hint={t('list.expiration.actionHint')}
         >
-          <Textarea ref={attachAction} id={`${id}-action`} value={action} onChange={(event) => setAction(event.target.value)} />
+          <TemplateField ref={actionField} id={`${id}-action`} label={t('list.expiration.action')} contexts={['expiration']} value={action} onChange={setAction} />
         </Field>
         <ErrorMessage error={save.error} />
         <FormActions>

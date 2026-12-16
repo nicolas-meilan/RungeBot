@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
 import { DESKTOP_BRIDGE_KEY } from '@runge-bot/contracts/desktop';
 import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
-import { chooseOption, mockPanelEvents, mockSession, network, renderApp } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, network, renderApp, templateValue, writeTemplate } from './helpers';
 
 const HOLA: Command = {
   id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false,
@@ -257,8 +257,7 @@ describe('commands', () => {
 
     await userEvent.clear(screen.getByLabelText('Aliases'));
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima !tiempo');
-    await userEvent.clear(screen.getByLabelText('Response'));
-    await userEvent.type(screen.getByLabelText('Response'), 'Hace {{result.temp}');
+    await writeTemplate('Response', 'Hace {result.temp}');
     const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
     const broadcaster = roles.getByRole('checkbox', { name: 'Broadcaster' }) as HTMLInputElement;
     const everyone = roles.getByRole('checkbox', { name: 'Everyone' }) as HTMLInputElement;
@@ -285,12 +284,12 @@ describe('commands', () => {
     await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');
     await userEvent.click(screen.getByLabelText('Call an API before answering'));
     await chooseOption('Method', 'POST');
-    await userEvent.type(screen.getByLabelText('URL'), 'https://api.test/clima');
+    await writeTemplate('URL', 'https://api.test/clima');
     await userEvent.click(screen.getByRole('button', { name: 'Add header' }));
     await userEvent.type(screen.getByLabelText('Header 1 name'), 'Client-Id');
-    await userEvent.type(screen.getByLabelText('Header 1 value'), '{{TWITCH_APP_CLIENT_ID}');
-    await userEvent.type(screen.getByLabelText('Body (JSON)'), 'nope');
-    await userEvent.type(screen.getByLabelText('Message when the request fails'), 'Sin clima');
+    await writeTemplate('Header 1 value', '{TWITCH_APP_CLIENT_ID}');
+    await writeTemplate('Body (JSON)', 'nope');
+    await writeTemplate('Message when the request fails', 'Sin clima');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     const notifications = screen.getByRole('region', { name: 'Notifications' });
     expect(within(notifications).getByText('Could not create command: The request body must be a valid JSON object.')).toBeTruthy();
@@ -299,9 +298,7 @@ describe('commands', () => {
     await userEvent.click(within(notifications).getByRole('button', { name: 'Close notification' }));
     expect(within(notifications).queryByRole('listitem')).toBeNull();
     expect(api.received).toEqual([]);
-
-    await userEvent.clear(screen.getByLabelText('Body (JSON)'));
-    await userEvent.type(screen.getByLabelText('Body (JSON)'), '{{"city": "{{args}"}');
+    await writeTemplate('Body (JSON)', '{"city": "{args}"}');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands'));
     expect(api.received).toEqual([{
@@ -339,7 +336,7 @@ describe('commands', () => {
     await screen.findByRole('heading', { level: 1, name: 'New command' });
 
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima');
-    await userEvent.type(screen.getByLabelText('Response'), 'Soleado');
+    await writeTemplate('Response', 'Soleado');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands'));
 
@@ -371,9 +368,9 @@ describe('commands', () => {
 
       expect(screen.queryByRole('dialog', { name: 'Twitch presets' })).toBeNull();
       expect(value('Aliases')).toBe('!game !category');
-      expect(value('URL')).toBe('https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}');
-      expect([value('Header 1 name'), value('Header 1 value')]).toEqual(['Authorization', 'Bearer {TWITCH_USER_ACCESS_TOKEN}']);
-      expect([value('Header 2 name'), value('Header 2 value')]).toEqual(['Client-Id', '{TWITCH_APP_CLIENT_ID}']);
+      expect(await templateValue('URL')).toBe('https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}');
+      expect([value('Header 1 name'), await templateValue('Header 1 value')]).toEqual(['Authorization', 'Bearer {TWITCH_USER_ACCESS_TOKEN}']);
+      expect([value('Header 2 name'), await templateValue('Header 2 value')]).toEqual(['Client-Id', '{TWITCH_APP_CLIENT_ID}']);
       expect((screen.getByRole('checkbox', { name: 'Moderators' }) as HTMLInputElement).checked).toBe(true);
       expect(screen.getByText(/It uses !gameid/)).toBeTruthy();
 
@@ -421,7 +418,7 @@ describe('commands', () => {
       api.set([{ ...HOLA, aliases: ['userid'] }]);
       dialog = await openPresets();
       await userEvent.click(within(dialog).getByRole('button', { name: /^!vip /i }));
-      expect(value('URL')).toContain('user_id={command=(!userid2 {user})}');
+      expect(await templateValue('URL')).toContain('user_id={command=(!userid2 {user})}');
       await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
       await waitFor(() => expect(api.received).toHaveLength(2));
       expect(api.received[0]!.body).toMatchObject({ aliases: ['userid2'], isSubcommand: true });
@@ -433,21 +430,18 @@ describe('commands', () => {
     const api = mockCommands();
     const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     expect(await screen.findByRole('heading', { level: 1, name: '!rango' })).toBeTruthy();
-    expect((await screen.findByLabelText('URL') as HTMLInputElement).value).toBe('https://api.test/rank');
-    expect((screen.getByLabelText('Header 1 value') as HTMLInputElement).value).toBe('Bearer {API_KEY}');
+    expect(await templateValue('URL')).toBe('https://api.test/rank');
+    expect(await templateValue('Header 1 value')).toBe('Bearer {API_KEY}');
     const roles = within(screen.getByRole('group', { name: 'Who can use it' }));
     expect(['Broadcaster', 'Everyone', 'Subscribers', 'VIPs', 'Moderators', 'The bot']
       .map((name) => (roles.getByRole('checkbox', { name }) as HTMLInputElement).checked)).toEqual([true, false, false, true, true, false]);
     expect((screen.getByLabelText(/Subcommand/) as HTMLInputElement).checked).toBe(true);
 
-    const response = screen.getByLabelText('Response');
-    await userEvent.clear(response);
-    await userEvent.type(response, '{{broken');
+    await writeTemplate('Response', '{broken');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Unclosed {.');
 
-    await userEvent.clear(response);
-    await userEvent.type(response, 'Nivel: {{result.tier}');
+    await writeTemplate('Response', 'Nivel: {result.tier}');
     await userEvent.clear(screen.getByLabelText('Aliases'));
     await userEvent.type(screen.getByLabelText('Aliases'), '!nivel !rango');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -465,16 +459,14 @@ describe('commands', () => {
     };
     const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     window.history.replaceState({ __TSR_index: 0 }, '');
-    const response = await screen.findByLabelText('Response') as HTMLTextAreaElement;
-    await userEvent.clear(response);
-    await userEvent.type(response, 'Draft still unsaved');
+    await writeTemplate('Response', 'Draft still unsaved');
 
     await userEvent.click(screen.getByRole('link', { name: 'Guide' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
     await act(async () => { await history.back(); });
 
     expect(await screen.findByLabelText('Response')).toBeTruthy();
-    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Draft still unsaved');
+    expect(await templateValue('Response')).toBe('Draft still unsaved');
 
     await userEvent.click(screen.getAllByRole('link', { name: 'Documentation' })[0]!);
     expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
@@ -493,7 +485,7 @@ describe('commands', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/rango'));
     expect(go).toHaveBeenCalledWith(-3);
     expect(await screen.findByLabelText('Response')).toBeTruthy();
-    expect((screen.getByLabelText('Response') as HTMLTextAreaElement).value).toBe('Draft still unsaved');
+    expect(await templateValue('Response')).toBe('Draft still unsaved');
   });
 
   it('deletes every alias of a command after confirming', async () => {

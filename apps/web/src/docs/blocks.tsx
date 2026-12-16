@@ -416,7 +416,11 @@ const ReferenceView = ({ of }: { of: Extract<Block, { type: 'reference' }>['of']
           rows={EVENTS.map(({ key, twitchType, description, fields }) => [
             <span key="k" className="flex flex-col items-start gap-1"><code className={inlineCodeClass}>{key}</code><span className="text-xs text-fg-muted">{twitchType}</span></span>,
             <InlineText key="d" text={description[language]} />,
-            <span key="f" className="flex flex-wrap gap-1">{fields.map((field) => <code key={field} className={inlineCodeClass}>{`{DATA.${field}}`}</code>)}</span>,
+            <ul key="f" className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {fields.map(({ path, description: about }) => (
+                <li key={path}><code className={inlineCodeClass}>{`{DATA.${path}}`}</code>{' '}<span className="text-xs text-fg-muted"><InlineText text={about[language]} /></span></li>
+              ))}
+            </ul>,
           ])}
         />
     );

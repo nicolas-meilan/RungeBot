@@ -152,7 +152,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         items: [
           '**Alias**: uno o más nombres, separados por espacios (`!hola !buenas`). Solo letras (a-z), números y `_`; sin acentos ni `ñ`.',
           '**Permiso**: quién lo puede usar (ver [Permisos](/docs/start#roles)).',
-          '**Respuesta**: la plantilla de lo que dice el bot. El botón **Variables y funciones** muestra lo que puedes usar.',
+          '**Respuesta**: la plantilla de lo que dice el bot. Al escribir `{` aparecen las variables y funciones que puedes usar, también en el botón **Variables y funciones**. Los colores distinguen cada parte, y en rojo se ve lo que no se cierra.',
           '**Descripción**: lo que muestra `!help`; también ayuda a la IA a elegir el comando.',
           '**Cooldown**: segundos en los que, después de que alguien lo usa en el chat, nadie más lo puede usar (los mods y el broadcaster sí). Mientras dura, el bot no hace nada. No frena eventos, timers ni otros comandos que lo llamen.',
           '**Subcomando**: si se marca, nadie lo puede escribir: solo lo llaman otros comandos, eventos y timers ([Subcomandos](/docs/subcommands)).',
@@ -598,7 +598,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       },
       { type: 'heading', id: 'list', text: 'Los eventos y sus datos' },
       { type: 'reference', of: 'events' },
-      { type: 'paragraph', text: 'Los nombres de los campos son los de Twitch: la [referencia de EventSub](https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/) tiene todos.' },
+      { type: 'paragraph', text: 'Los nombres de los campos son los de Twitch: la [referencia de EventSub](https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/) explica cada uno. El panel los sugiere al escribir `{` en la acción del evento.' },
       { type: 'heading', id: 'rewards', text: 'Recompensas de puntos de canal' },
       { type: 'list', items: ['Para una recompensa concreta, **Eventos → Nueva recompensa** con su título exacto (no importan mayúsculas).', '`onpowerup` corre para los canjes de recompensas sin acción propia.', '`onpowerupclaim` corre en todos los canjes, antes de la acción de la recompensa.', '`{MESSAGE}` es lo que escribió quien canjeó, si la recompensa pide texto.'] },
       { type: 'heading', id: 'variables', text: 'Variables de los eventos' },

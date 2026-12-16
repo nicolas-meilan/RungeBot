@@ -89,7 +89,7 @@ describe('documentation reference', () => {
 
   it('writes out the {DATA...} fields of each overlay trigger', () => {
     const names = (entries: { name: string }[]) => entries.map(({ name }) => name).filter((name) => name.startsWith('DATA.') && !name.includes('<'));
-    expect(names(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onraid' }))).toEqual(EVENTS.find(({ key }) => key === 'onraid')!.fields.map((field) => `DATA.${field}`));
+    expect(names(overlayVariablesFor({ sourceType: 'eventsub', eventKey: 'onraid' }))).toEqual(EVENTS.find(({ key }) => key === 'onraid')!.fields.map(({ path }) => `DATA.${path}`));
     expect(names(overlayVariablesFor({ sourceType: 'powerup', eventKey: 'my reward' }))).toContain('DATA.reward.title');
     expect(names(overlayVariablesFor({ sourceType: 'command' }, ['texto', 'voz']))).toEqual(['DATA.texto', 'DATA.voz']);
     expect(names(overlayVariablesFor({ sourceType: 'builtin' }))).toEqual(['DATA.input']);

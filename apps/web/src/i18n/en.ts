@@ -1194,6 +1194,12 @@ export const en = {
       example: '⏰ {ITEM.value} left the list',
     },
   },
+  templateEditor: {
+    unclosed: 'Never closes.',
+    unclosedQuote: 'This quote never closes. Inside braces, quotes group a text; use ’ for an apostrophe.',
+    unknownFunction: 'There is no function with this name.',
+    afterFunction: 'Nothing can follow the parenthesis of the function before }.',
+  },
   templateHelp: {
     open: 'Variables and functions',
     title: 'Variables and functions',

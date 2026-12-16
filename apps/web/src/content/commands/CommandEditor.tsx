@@ -12,7 +12,7 @@ import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Hint, Input, Textarea } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Hint, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -20,7 +20,9 @@ import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
+import type { TemplateContext } from '../../docs/model';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery } from '../resources';
 import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
@@ -70,6 +72,7 @@ const useSaveCommand = (channelId: string, alias?: string) => {
 
 const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (headers: Header[]) => void }) => {
   const { t } = useTranslation();
+  const id = useId();
   const update = (index: number, change: Partial<Header>) => onChange(headers.map((header, at) => (at === index ? { ...header, ...change } : header)));
   return (
     <div className="flex flex-col gap-2">
@@ -87,12 +90,15 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
             value={header.name}
             onChange={(event) => update(index, { name: event.target.value })}
           />
-          <Input
-            aria-label={t('commandEditor.headerValue', { index: index + 1 })}
+          <TemplateField
+            id={`${id}-${index}-value`}
+            label={t('commandEditor.headerValue', { index: index + 1 })}
+            contexts={['request']}
+            allowSecrets
+            singleLine
             placeholder={t('commandEditor.headerValuePlaceholder')}
-            className="font-mono text-[13px]"
             value={header.value}
-            onChange={(event) => update(index, { value: event.target.value })}
+            onChange={(value) => update(index, { value })}
           />
           <Button variant="ghost" className="text-fg-muted hover:text-error" onClick={() => onChange(headers.filter((_, at) => at !== index))}>
             <X aria-hidden />
@@ -145,10 +151,11 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
   const everyone = form.allowedRoles.includes('BASIC');
-  const { attach: attachResponse, target: responseTarget } = useTemplateField<HTMLTextAreaElement>(form.response, (value) => set('response', value));
-  const { attach: attachUrl, target: urlTarget } = useTemplateField<HTMLInputElement>(form.url, (value) => set('url', value));
-  const { attach: attachBody, target: bodyTarget } = useTemplateField<HTMLTextAreaElement>(form.body, (value) => set('body', value));
-  const { attach: attachError, target: errorTarget } = useTemplateField<HTMLInputElement>(form.requestError, (value) => set('requestError', value));
+  const responseContexts: TemplateContext[] = form.hasRequest ? ['command', 'response'] : ['command'];
+  const { field: responseField, target: responseTarget } = useTemplateField();
+  const { field: urlField, target: urlTarget } = useTemplateField();
+  const { field: bodyField, target: bodyTarget } = useTemplateField();
+  const { field: errorField, target: errorTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -171,7 +178,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   };
 
   const guide = (
-    <EditorGuide kind="command" contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} compact={!firstTime} />
+    <EditorGuide kind="command" contexts={responseContexts} target={responseTarget} compact={!firstTime} />
   );
 
   return (
@@ -191,7 +198,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
-          <Input id={`${id}-aliases`} data-first-create="commands-name" className="font-mono" value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
+          <Input id={`${id}-aliases`} data-first-create="commands-name" className="font-mono" spellCheck={false} value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
         </Field>
         <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
           <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
@@ -231,11 +238,11 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         </fieldset>
         <Field
           label={t('commandEditor.response')}
-          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={form.hasRequest ? ['command', 'response'] : ['command']} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
+          labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={responseContexts} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
           hint={t('commandEditor.responseHint')}
         >
-          <Textarea ref={attachResponse} id={`${id}-response`} data-first-create="commands-reply" value={form.response} onChange={(event) => set('response', event.target.value)} required />
+          <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required />
         </Field>
         <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
           <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
@@ -249,7 +256,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
         <CardHeader title={t('commandEditor.argumentsSection.title')} icon={<SlidersHorizontal aria-hidden />} description={t('commandEditor.argumentsSection.description')} />
         <FormRow>
           <Field label={t('commandEditor.optional')} htmlFor={`${id}-optional`} hint={t('commandEditor.optionalHint')}>
-            <Input id={`${id}-optional`} className="font-mono" value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
+            <Input id={`${id}-optional`} className="font-mono" spellCheck={false} value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
           </Field>
           <Field label={t('commandEditor.separator')} htmlFor={`${id}-separator`} hint={t('commandEditor.separatorHint')}>
             <Input
@@ -285,15 +292,15 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
                 />
               </Field>
               <Field label={t('commandEditor.url')} labelAction={<TemplateHelp contexts={['request']} target={urlTarget} />} htmlFor={`${id}-url`}>
-                <Input ref={attachUrl} id={`${id}-url`} className="font-mono text-[13px]" placeholder="https://" value={form.url} onChange={(event) => set('url', event.target.value)} required />
+                <TemplateField ref={urlField} id={`${id}-url`} label={t('commandEditor.url')} contexts={['request']} singleLine placeholder="https://" value={form.url} onChange={(value) => set('url', value)} required />
               </Field>
             </div>
             <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
             <Field label={t('commandEditor.body')} labelAction={<TemplateHelp contexts={['request']} target={bodyTarget} />} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
-              <Textarea ref={attachBody} id={`${id}-body`} className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(event) => set('body', event.target.value)} />
+              <TemplateField ref={bodyField} id={`${id}-body`} label={t('commandEditor.body')} contexts={['request']} json className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(value) => set('body', value)} />
             </Field>
             <Field label={t('commandEditor.requestError')} labelAction={<TemplateHelp contexts={['command', 'error']} target={errorTarget} />} htmlFor={`${id}-error`}>
-              <Input ref={attachError} id={`${id}-error`} value={form.requestError} onChange={(event) => set('requestError', event.target.value)} required />
+              <TemplateField ref={errorField} id={`${id}-error`} label={t('commandEditor.requestError')} contexts={['command', 'error']} singleLine value={form.requestError} onChange={(value) => set('requestError', value)} required />
             </Field>
           </fieldset>
         )}

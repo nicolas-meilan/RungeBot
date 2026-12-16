@@ -1196,6 +1196,12 @@ export const es: Translation = {
       example: '⏰ {ITEM.value} salió de la lista',
     },
   },
+  templateEditor: {
+    unclosed: 'No se cierra nunca.',
+    unclosedQuote: 'Esta comilla no se cierra nunca. Dentro de las llaves, las comillas agrupan un texto; para un apóstrofo, usa ’.',
+    unknownFunction: 'No hay ninguna función con este nombre.',
+    afterFunction: 'No puede haber nada entre el paréntesis de la función y }.',
+  },
   templateHelp: {
     open: 'Variables y funciones',
     title: 'Variables y funciones',

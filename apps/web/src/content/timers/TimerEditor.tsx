@@ -5,7 +5,7 @@ import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
-import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
+import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -13,6 +13,7 @@ import { useToast } from '../../ui/Toast';
 import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
@@ -42,7 +43,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
   const [description, setDescription] = useState(timer?.description ?? '');
-  const { attach: attachAction, target: actionTarget } = useTemplateField<HTMLTextAreaElement>(action, setAction);
+  const { field: actionField, target: actionTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -109,7 +110,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
             </Field>
           </FormRow>
           <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'timers-variables' : undefined}><TemplateHelp contexts={['timer']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'timers-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
-            <Textarea ref={attachAction} id={`${id}-action`} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={(event) => setAction(event.target.value)} required />
+            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['timer']} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={setAction} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />

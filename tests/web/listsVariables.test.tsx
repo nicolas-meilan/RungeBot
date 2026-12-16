@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { List } from '@runge-bot/contracts/channels';
-import { mockExportDownload, mockSession, network, renderApp } from './helpers';
+import { mockExportDownload, mockSession, network, renderApp, writeTemplate } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -209,7 +209,7 @@ describe('lists', () => {
     expect((minutes as HTMLInputElement).value).toBe('120');
     await userEvent.clear(minutes);
     await userEvent.type(minutes, '30');
-    await userEvent.type(screen.getByLabelText('Action when an item expires'), 'Chau {{ITEM.key}');
+    await writeTemplate('Action when an item expires', 'Chau {ITEM.key}');
     await userEvent.click(screen.getByRole('button', { name: 'Save expiration' }));
     expect(await screen.findByRole('heading', { name: 'Expiration: After 30 minutes' })).toBeTruthy();
     await userEvent.clear(minutes);

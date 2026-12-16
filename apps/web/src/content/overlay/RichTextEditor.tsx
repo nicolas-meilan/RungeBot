@@ -13,7 +13,8 @@ import {
   type CssDeclarations, type RichTextLine, type RichTextMarks, type TextAlign, type TextFont, type TextPreset, type TextStyle,
 } from '@runge-bot/contracts/overlayText';
 import type { ReferenceEntry } from '../../docs/reference';
-import { TemplateHelp, type TemplateTarget } from '../../docs/TemplateHelp';
+import { TemplateHelp } from '../../docs/TemplateHelp';
+import type { TemplateTarget } from '../../docs/templateTarget';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Field, Input } from '../../ui/form';

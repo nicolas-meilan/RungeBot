@@ -151,7 +151,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         items: [
           '**Aliases**: one or more names, separated by spaces (`!hello !hi`). Only letters (a-z), numbers, and `_`; no accents or `ñ`.',
           '**Permission**: who can use it (see [Permissions](/docs/start#roles)).',
-          '**Response**: the template of what the bot says. The **Variables and functions** button shows what you can use.',
+          '**Response**: the template of what the bot says. Typing `{` offers the variables and functions you can use, also in the **Variables and functions** button. Colors tell each part apart, and red marks what never closes.',
           '**Description**: what `!help` shows; it also helps the AI pick the command.',
           '**Cooldown**: seconds during which, after someone runs it in the chat, nobody else can (mods and the broadcaster can). Meanwhile the bot does nothing. It does not hold back events, timers, or other commands that call it.',
           '**Subcommand**: when checked, nobody can type it: only other commands, events, and timers call it ([Subcommands](/docs/subcommands)).',
@@ -597,7 +597,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       },
       { type: 'heading', id: 'list', text: 'The events and their data' },
       { type: 'reference', of: 'events' },
-      { type: 'paragraph', text: 'The field names are Twitch\'s: the [EventSub reference](https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/) has all of them.' },
+      { type: 'paragraph', text: 'The field names are Twitch\'s: the [EventSub reference](https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/) explains each one. The panel suggests them when you type `{` in the event\'s action.' },
       { type: 'heading', id: 'rewards', text: 'Channel point rewards' },
       { type: 'list', items: ['For one reward, **Events → New reward** with its exact title (letter case does not matter).', '`onpowerup` runs for redemptions of rewards without an action of their own.', '`onpowerupclaim` runs on every redemption, before the reward\'s action.', '`{MESSAGE}` is what the viewer typed, when the reward asks for text.'] },
       { type: 'heading', id: 'variables', text: 'Event variables' },
