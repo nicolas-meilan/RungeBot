@@ -349,8 +349,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     insert: '{random=(1,6)}',
     contexts: EVERYWHERE,
     description: {
-      es: 'Un número entero al azar entre dos números, un texto al azar con probabilidades (`texto:porcentaje`, el último se lleva el resto), o un elemento al azar de una lista del canal: `{random=({LIST.sorteo.value})}`.',
-      en: 'A random whole number between two numbers, a random text with chances (`text:percent`, the last one takes the rest), or a random item of a channel list: `{random=({LIST.raffle.value})}`.',
+      es: 'Un número entero al azar entre dos números, un texto al azar (`{random=(Sí,No)}`, todos con la misma probabilidad, o con `texto:porcentaje`, donde el último se lleva el resto), o un elemento al azar de una lista del canal: `{random=({LIST.sorteo.value})}`.',
+      en: 'A random whole number between two numbers, a random text (`{random=(Yes,No)}`, all with the same chance, or with `text:percent`, where the last one takes the rest), or a random item of a channel list: `{random=({LIST.raffle.value})}`.',
     },
     example: { es: '{random=(¡Crítico!:10,Normal)}', en: '{random=(Critical hit!:10,Normal hit)}' },
     page: 'functions',

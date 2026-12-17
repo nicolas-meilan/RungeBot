@@ -333,7 +333,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.3.2'   # the package's version
+   $version = '0.3.3'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -638,6 +638,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
+| `random=(a,b,c)` | One of the texts (2 to 20), all with the same chance. Two numbers are a range; a number and a text are an error. Quote a text that has a `:`. | `{random=(✅ Yes,❌ No)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `random=(array)` | One value of a list, all with the same chance and without a limit of items. Empty when there are none. | `{random=({LIST.raffle.value})}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |

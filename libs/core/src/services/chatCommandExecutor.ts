@@ -1342,6 +1342,14 @@ const evaluateCommandExpression = async (
   return renderTemplateInternal(expression, context, state, depth + 1, resolveTemplateCommand);
 };
 
+/** Variables and arguments arrive as text, so numeric strings such as "15" count as numbers. */
+const toNumericValue = (value: unknown): number | undefined => {
+  const numericValue = typeof value === 'string' && /^\s*-?(?:\d+\.?\d*|\.\d+)\s*$/.test(value)
+    ? Number(value)
+    : value;
+  return typeof numericValue === 'number' && Number.isFinite(numericValue) ? numericValue : undefined;
+};
+
 const parseNumberExpressionValue = async (
   source: string,
   context: Record<string, unknown>,
@@ -1350,11 +1358,8 @@ const parseNumberExpressionValue = async (
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<number> => {
   const value = await evaluateCommandExpression(source, context, state, depth + 1, resolveTemplateCommand);
-  // Variables and arguments arrive as text, so numeric strings such as "15" count as numbers.
-  const numericValue = typeof value === 'string' && /^\s*-?(?:\d+\.?\d*|\.\d+)\s*$/.test(value)
-    ? Number(value)
-    : value;
-  if (typeof numericValue !== 'number' || !Number.isFinite(numericValue)) {
+  const numericValue = toNumericValue(value);
+  if (numericValue === undefined) {
     throw new Error('Math and random expressions require finite numeric values.');
   }
   return numericValue;
@@ -1582,10 +1587,28 @@ const evaluateRandomExpression = async (
     if (Array.isArray(values)) return values.length ? values[randomInt(0, values.length)] : '';
     if (values === '' || values === undefined || (state.rehearsal && values === REHEARSAL_SAMPLE)) return '';
   }
-  if (choices.length === 2 && choices.every((choice) => findTopLevelAssignment(choice) < 0)) {
-    const min = await parseNumberExpressionValue(choices[0], context, state, depth + 1, resolveTemplateCommand);
-    const max = await parseNumberExpressionValue(choices[1], context, state, depth + 1, resolveTemplateCommand);
-    if (state.rehearsal && source.includes('{')) return min;
+  if (choices.length < 2 || choices.length > 20) {
+    throw new Error('random requires between two and twenty choices.');
+  }
+  if (choices.every((choice) => findTopLevelCharacter(choice, ':') < 0)) {
+    const values: unknown[] = [];
+    for (const choice of choices) {
+      values.push(await evaluateTextValue(choice, context, state, depth + 1, resolveTemplateCommand));
+    }
+    // Without percentages every choice has the same chance, but two numbers are a range.
+    if (choices.length > 2) return values[randomInt(0, values.length)];
+    // A bound may be the name of a variable without its braces: {random=(1,sides)}.
+    const [min, max] = values.map((value, index) => toNumericValue(value) ?? (
+      !state.rehearsal && VARIABLE_PATH_PATTERN.test(choices[index])
+        ? toNumericValue(resolveTemplateVariable(choices[index], context))
+        : undefined
+    ));
+    // The samples of a rehearsal are numbers, whatever the real values are.
+    if (state.rehearsal && source.includes('{')) return values[0];
+    if (min === undefined && max === undefined) return values[randomInt(0, values.length)];
+    if (min === undefined || max === undefined) {
+      throw new Error('random requires two numbers or two texts, not one of each.');
+    }
     if (
       !Number.isSafeInteger(min)
       || !Number.isSafeInteger(max)
@@ -1595,9 +1618,6 @@ const evaluateRandomExpression = async (
       throw new Error('random ranges require safe integers and may span at most 1,000,000 values.');
     }
     return randomInt(min, max + 1);
-  }
-  if (choices.length < 2 || choices.length > 20) {
-    throw new Error('Weighted random requires between two and twenty choices.');
   }
 
   const weightedChoices: Array<{ value: unknown; weight: number }> = [];

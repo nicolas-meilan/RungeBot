@@ -291,7 +291,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         conversation: [{ kind: 'chat', user: 'viewer', message: '!doble 21', replies: ['21 por 2 es 42'] }],
       },
       { type: 'heading', level: 3, id: 'random', text: 'random: azar' },
-      { type: 'paragraph', text: 'Con dos números da un entero entre ellos (incluidos). Con textos elige uno: cada opción menos la última lleva su porcentaje (`texto:porcentaje`), y la última se lleva lo que falta hasta 100. De 2 a 20 opciones. Con los valores de una lista del canal, `{random=({LIST.sorteo.value})}`, elige uno: todos tienen la misma probabilidad y no importa cuántos sean. Si la lista está vacía, no escribe nada.' },
+      { type: 'paragraph', text: 'Con dos números da un entero entre ellos (incluidos). Con textos elige uno, todos con la misma probabilidad: `{random=(✅ Sí,❌ No)}`. Para que unos salgan más que otros, cada opción menos la última lleva su porcentaje (`texto:porcentaje`), y la última se lleva lo que falta hasta 100. De 2 a 20 opciones; un texto con `:` va entre comillas. Con los valores de una lista del canal, `{random=({LIST.sorteo.value})}`, elige uno: todos tienen la misma probabilidad y no importa cuántos sean. Si la lista está vacía, no escribe nada.' },
       {
         type: 'example',
         steps: [{ kind: 'command', aliases: ['pesca'], response: '🎣 {USER.displayName} pescó {random=(una bota vieja:50,un pez:40,¡un tiburón!)}' }],

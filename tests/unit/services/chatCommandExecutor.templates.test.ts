@@ -132,6 +132,28 @@ describe('random', () => {
     await expect(render('{random=(0,1000001)}', {})).rejects.toThrow(/random ranges/);
   });
 
+  it('picks one of the texts without percentages, all with the same chance', async () => {
+    const template = '{random=(✅ Sí, no, "10:30", {USER.displayName})}';
+    for (const [index, expected] of ['✅ Sí', 'no', '10:30', 'Ana'].entries()) {
+      randomInt.mockReturnValue(index);
+      await expect(render(template, { USER: { displayName: 'Ana' } })).resolves.toBe(expected);
+      expect(randomInt).toHaveBeenLastCalledWith(0, 4);
+    }
+    randomInt.mockReturnValue(2);
+    await expect(render('{random=(1,2,30)}', {})).resolves.toBe('30');
+  });
+
+  it('picks one of two texts, and keeps two numbers as a range', async () => {
+    randomInt.mockReturnValue(1);
+    await expect(render('{random=(✅ Sí,❌ No)}', {})).resolves.toBe('❌ No');
+    await expect(render('{random=(si,no)}', {})).resolves.toBe('no');
+    await expect(render('{random=({one},{other})}', { one: 'ana', other: 'beto' })).resolves.toBe('beto');
+    expect(randomInt).toHaveBeenLastCalledWith(0, 2);
+    await expect(render('{random=(1,sides)}', { ENDPOINT_ARGUMENT: { sides: '20' } })).resolves.toBe('1');
+    expect(randomInt).toHaveBeenLastCalledWith(1, 21);
+    await expect(render('{random=(1,{sides})}', { sides: 'hola' })).rejects.toThrow('two numbers or two texts');
+  });
+
   it('picks weighted choices by percentage, with the last choice taking the rest', async () => {
     randomInt.mockReturnValue(99_999);
     await expect(render('{random=(raro:10,comun)}', {})).resolves.toBe('raro');
@@ -146,7 +168,7 @@ describe('random', () => {
   it('validates weighted choices', async () => {
     await expect(render('{random=(a:60,b:40,c)}', {})).rejects.toThrow('must total less than 100');
     await expect(render('{random=(a:0,b)}', {})).rejects.toThrow('greater than 0 and at most 100');
-    await expect(render('{random=(a,b,c)}', {})).rejects.toThrow('requires value:probability');
+    await expect(render('{random=(a:10,b,c)}', {})).rejects.toThrow('requires value:probability');
     await expect(render('{random=(a:10,b:10)}', {})).rejects.toThrow('receives the remaining probability');
     await expect(render(`{random=(${Array.from({ length: 21 }, (_, index) => `c${index}`).join(',')})}`, {}))
       .rejects.toThrow('between two and twenty choices');
