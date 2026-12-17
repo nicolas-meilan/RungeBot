@@ -103,11 +103,30 @@ describe('the AI helper button', () => {
     expect(placeOf(button)).toEqual([26, 26]);
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(placeOf(await openChat())).toEqual([26, 26]);
+    expect(placeOf(await openChat())).toEqual([26, 96]);
 
     first.unmount();
     renderApp(`/channels/${OWN}/commands`);
     expect(placeOf(await screen.findByRole('button', { name: OPEN }))).toEqual([26, 26]);
+  });
+
+  it('stays next to the open chat, which follows it, and closes it', async () => {
+    mockChannel();
+    mockHelper((_write, conversation) => conversation);
+    renderApp(`/channels/${OWN}/commands`);
+    const button = await screen.findByRole('button', { name: OPEN });
+    const chat = await openChat();
+    await userEvent.type(within(chat).getByRole('textbox', { name: PLACEHOLDER }), 'A dice');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.classList.contains('hidden')).toBe(false);
+    const before = placeOf(chat);
+
+    drag(button, -5000, 0);
+    expect(placeOf(chat)[0]).toBeLessThan(before[0]!);
+    expect((within(chat).getByRole('textbox', { name: PLACEHOLDER }) as HTMLTextAreaElement).value).toBe('A dice');
+    await userEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('goes back to its corner with a double click, without opening the chat', async () => {

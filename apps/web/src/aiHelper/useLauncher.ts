@@ -37,9 +37,9 @@ const readViewport = (): Viewport => ({ width: window.innerWidth, height: window
 
 /**
  * The helper's button: where it is (kept in this browser), and the handlers that move it by dragging or
- * with the arrows, take it back to its corner with a double click, and open the chat with a click.
+ * with the arrows, take it back to its corner with a double click, and open or close the chat with a click.
  */
-export const useLauncher = (onOpen: () => void) => {
+export const useLauncher = (open: boolean, onToggle: () => void) => {
   const [viewport, setViewport] = useState(readViewport);
   const [position, setPosition] = useState(readPosition);
   const [dragging, setDragging] = useState(false);
@@ -105,15 +105,15 @@ export const useLauncher = (onOpen: () => void) => {
       savePosition(undefined);
       return;
     }
-    // In its corner there is nothing to take back, so there is no second click to wait for.
-    if (!position || fromKeyboard) {
+    // A second click only matters to open the chat from another place than its corner.
+    if (open || !position || fromKeyboard) {
       stopWaiting();
-      onOpen();
+      onToggle();
       return;
     }
     waiting.current = setTimeout(() => {
       waiting.current = undefined;
-      onOpen();
+      onToggle();
     }, DOUBLE_CLICK_MS);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
