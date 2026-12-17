@@ -11,6 +11,7 @@ export type AiHelperTopic = typeof AI_HELPER_TOPICS[number];
 
 export const AI_HELPER_REFERENCE: Record<AiHelperTopic, string> = {
   templates: `More functions:
+{addlistitem=(list, {"key":"...","value":"...","field":0})} true, or false when the key was there; {updatelistitem=(list, key, {"field":1})} {removelistitem=(list, key)} true, or false when it was not; {cleanlist=(list)}. They write true or false: use them in an if or in silent. Better, changes
 {truncate=({VALUE} / 50)} cuts a text; {username=({user})} removes the @; {split=({tags}, ",")} splits a text
 {compareDate=(date1, date2, en)} difference between dates, in that language
 {delay=(30 / text)} sends later, 1-300 s, up to 3
@@ -37,6 +38,7 @@ Twitch API: headers {"Client-Id":"{TWITCH_APP_CLIENT_ID}","Authorization":"{TWIT
 text has variables but no functions: {USER.displayName}, {MESSAGE}, {VALUE} (text after the command), {RESPONSE} (what the bot said), {SILENT_RESPONSE} (the text of {silent=(...)}), {DATA.field} (the event's fields or the command's arguments). A line break starts a line.
 speak: true reads it aloud; hidden: true only reads it. style: classic, tiktok, outline, box.
 The alert of a command also runs when an event calls it with {withevent=(!alias)}.
+html and css instead of text: your own design, with the same variables, no scripts and no outside files; it goes in a transparent box, so style the content. Use them when asked for HTML, CSS, or an elaborate look.
 You cannot add images, video, or sounds: the person does it in the panel, Overlay. To see alerts in OBS, they add a Browser source with the URL of Overlay > Browser source.`,
 };
 
@@ -53,6 +55,26 @@ const tool = (name: string, description: string, properties: Record<string, obje
   function: { name, description, parameters: { type: 'object', properties, required } },
 });
 
+/** What a command does to the lists: listChanges.ts writes it as a template. Offered everywhere, small models remember what nobody asked. */
+const CHANGES = {
+  changes: {
+    type: 'array',
+    description: 'only when it has to remember or forget something; showing a list needs none. A list that does not exist is created',
+    items: {
+      type: 'object',
+      properties: {
+        do: { type: 'string', enum: ['add', 'remove', 'set', 'increase', 'empty'] },
+        list: TEXT,
+        key: { type: 'string', description: 'which item; by default {USER.username}, who uses it. A fixed word when it is one thing for all' },
+        value: { type: 'string', description: 'for add and set; by default {USER.displayName}' },
+        by: { type: 'number', description: 'for increase; by default 1' },
+      },
+      required: ['do', 'list'],
+    },
+  },
+  otherwise: { type: 'string', description: 'with add or remove: the text when it was already there, or was not' },
+};
+
 /** The tools, as the Chat Completions API takes them. tools.ts runs them. */
 export const AI_HELPER_TOOLS: readonly object[] = [
   tool('read_reference', 'Syntax of what is not in your instructions: events and their data, alerts, API requests, more functions. Read it before using them.', {
@@ -61,7 +83,8 @@ export const AI_HELPER_TOOLS: readonly object[] = [
   tool('read_channel', 'What the channel has. Without name, the names; with name, the whole item.', { kind: KIND, name: TEXT }, ['kind']),
   tool('save_command', 'Creates or changes a command. When changing, fields left out stay as they are.', {
     aliases: TEXTS,
-    response: { type: 'string', description: 'template: the text to write, with the functions that do the work' },
+    response: { type: 'string', description: 'template of what the bot writes' },
+    ...CHANGES,
     description: TEXT,
     allowedRoles: { type: 'array', items: { type: 'string', enum: ['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT'] } },
     cooldownSeconds: INTEGER,
@@ -80,18 +103,20 @@ export const AI_HELPER_TOOLS: readonly object[] = [
     expireAfterMinutes: { type: 'integer', description: 'only if asked: each item is removed this long after it was added' },
     onExpire: { type: 'string', description: 'only with expireAfterMinutes: template that runs then' },
   }, ['name']),
-  tool('save_alert', 'Sets the text an OBS alert shows.', {
+  tool('save_alert', 'What is seen on the screen of the stream (the OBS overlay): a text, or an own design in html and css.', {
     source: { type: 'string', enum: SOURCES },
     name: { type: 'string', description: 'alias, event, or reward title' },
     text: TEXT,
     seconds: INTEGER,
     cooldownSeconds: INTEGER,
+    html: { type: 'string', description: 'instead of text: an own design' },
+    css: TEXT,
     style: { type: 'string', enum: ['classic', 'tiktok', 'outline', 'box'] },
     size: INTEGER,
     color: { type: 'string', description: '#rrggbb' },
     speak: BOOLEAN,
     hidden: BOOLEAN,
-  }, ['source', 'name', 'text']),
+  }, ['source', 'name']),
   tool('remove', 'Removes something of the channel.', {
     kind: KIND, name: TEXT, source: { type: 'string', enum: SOURCES, description: 'only for events and alerts' },
   }, ['kind', 'name']),
@@ -102,8 +127,8 @@ export const getAiHelperPrompt = ({ broadcaster, prefix, done }: { broadcaster: 
   `You are the assistant of the RungeBot panel. RungeBot is a Twitch chat bot; you help ${broadcaster}, the streamer, set it up, using your tools.`,
   `HOW IT WORKS
 - A command is what viewers type and the response the bot gives. An event (Twitch: follow, raid, reward...) and a timer (every some minutes while live) have an action. A list stores items between messages.
-- Responses and actions are templates: the bot writes their text, with each {...} replaced by its value. Text does nothing: only a function changes or runs something. A text that says something happened is false unless a function in that same template does it.
-- So, for each request, work out what must be remembered, what changes it, and what shows it. Save first what the others use: lists, then commands, then the rest.`,
+- Responses and actions are templates: the bot writes their text, with each {...} replaced by its value. Text does nothing: a text that says something happened is false unless its changes do it.
+- So, for each request, work out what must be remembered, what changes it, and what shows it. Save first what the others use.`,
   `TEMPLATES
 Variables: {USER.displayName} {USER.username} {USER.isMod} {USER.isVip} {USER.isSub} (who uses it), {VALUE} (all the text typed after the command), {BROADCASTER}. A lowercase {name} is an argument the viewer must type; several are separated by /
 A function is {name=(parts)}: braces outside, all its parts inside the parentheses. Functions and variables keep their braces inside other functions. What opens must close: keep templates short, with as little nesting as possible.
@@ -111,17 +136,12 @@ A function is {name=(parts)}: braces outside, all its parts inside the parenthes
 {math=(A + B)} {random=(1,6)} a number; {random=(text:10,other)} a text, with % chance; {random=({LIST.name.value})} any item
 {command=(!alias value)} runs another command and gives its answer
 {silent=(...)} runs what is inside and writes nothing
-Lists: each item has a key, which does not repeat, a value, and any other fields.
-{addlistitem=(list, {"key":"...","value":"...","field":0})} adds one: true, or false when the key is already there, and then it changes nothing
-{updatelistitem=(list, key, {"field":1})} changes one that is there: true, or false when it is not. To add to a number: {math=({LIST.list.find(key).field} + 1)} as the new value
-{removelistitem=(list, key)} true when the key was there
-{cleanlist=(list)} empties it
-{LIST.name.find(key).field} a field of one item; {LIST.name.value.0} the first; {separator=({LIST.name.value}, ", ")} all, joined. They cannot be counted.
-These functions write true or false in the chat: put them in an if that answers each case, or in silent. What grows has to exist first: add it at its start, then change it.`,
+Lists: each item has a key, which does not repeat, and a value. {LIST.name.value} all the values; {LIST.name.value.0} the first; {LIST.name.find(key).value} the value of one item; {separator=({LIST.name.value}, ", ")} all, joined. They cannot be counted.
+A template only shows lists. To change them, use the changes of save_command, next to its response (an event or a timer runs that command): add and remove an item, set its value, increase its number (points, counters; it starts at 0 by itself), or empty the list. They run before the text is written, so it can show the new value. otherwise is the text for who was already there, or was not.`,
   `RULES
 - Answer briefly, in plain words, without showing templates or the names of tools.
-- When asked to create, change, or remove something, do it now with the tools. Decide names, wording, and times yourself.
-- What only the person can know about themselves (links, accounts, prices, schedules, rules), ask for before saving anything: never make it up or leave a gap to fill in.
+- When asked to create, change, or remove something, do it now with the tools, all of it. Decide names, wording, times, and prizes yourself: do not ask, the person can change them later.
+- What only the person can know about themselves (links, accounts, prices, schedules, rules), ask for before saving anything: never make it up or leave a gap to fill in. What they already told you goes written as it is.
 - Each tool answers what it really did. Compare it with what was asked: if something is missing or wrong, save it again, corrected, before you answer. WAITING means the person must accept it with a button in the panel: say so, not that it is done.
 - Before changing something that was already there, read it.
 - Look up, then write. What you need and is not written here, ask for before saving: read_reference has events and their data, alerts, API requests, and more functions; read_channel has the lists, commands, events, and timers there already are. Ask as many times as you need: guessing a name, a field, or a function is always worse. If RungeBot cannot do it, say so.

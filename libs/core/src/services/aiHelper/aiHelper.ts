@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { isHttpRequestError, type HttpClient } from '../../domain/http';
 import logger from '../../utils/logger';
 import {
-  AiContextLimitError, AiHttpError, AiUnexpectedAnswerError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolMessage,
+  AiContextLimitError, AiHttpError, AiUnexpectedAnswerError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolCall, type AiToolMessage,
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
 import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
@@ -20,6 +20,15 @@ export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
 const MAX_STEPS = 12;
 /** A person waits for the answer, and the model of a home computer takes long: the chat's timeout would be too short. */
 const MIN_TIMEOUT_MS = 120_000;
+/** Free plans allow so few tokens per minute that one answer may spend them: it goes on when there are more. */
+/** The same mistake this many times: it is not going to fix it, and each try costs. */
+const MAX_SAME_MISTAKE = 3;
+/** Goes with what the person just wrote, where small models still notice it. */
+const REMINDER = '(If this asks to make, change, or remove something, call the tools now: announcing it or saying it is done does nothing. Write everything in the language of this message.)';
+const MAX_RATE_LIMIT_WAITS = 4;
+const MAX_WAIT_MS = 60_000;
+/** For servers that do not say how long. */
+const DEFAULT_WAIT_MS = 15_000;
 /** Things done that the model is reminded of. */
 const MAX_DONE = 30;
 
@@ -65,6 +74,29 @@ const errorCodeOf = (error: unknown): AiHelperErrorCode => {
     return error.status === 401 || error.status === 403 ? 'key' : 'unavailable';
   }
   return isHttpRequestError(error) && error.timedOut ? 'timeout' : 'unavailable';
+};
+
+/** How long the server asks to wait, as Groq and OpenAI write it: "try again in 547.5ms", "4.6s", "1m2.5s", "2h3m". */
+const rateLimitWaitMs = (data: unknown): number => {
+  const written = /try again in ((?:[\d.]+(?:ms|h|m|s)\s*)+)/i.exec(JSON.stringify(data) ?? '')?.[1];
+  if (!written) return DEFAULT_WAIT_MS;
+  const units: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 };
+  return [...written.matchAll(/([\d.]+)(ms|h|m|s)/gi)].reduce((total, [, amount, unit]) => total + Number(amount) * units[unit.toLowerCase()], 0);
+};
+
+/** Asks, and waits when the server says there were too many requests. A wait of hours is a daily limit: that one is for the person to know. */
+const askPatiently = async <T>(ask: () => Promise<T>): Promise<T> => {
+  for (let waits = 0; ; waits += 1) {
+    try {
+      return await ask();
+    } catch (error) {
+      const waitMs = error instanceof AiHttpError && error.status === 429 ? rateLimitWaitMs(error.data) : Infinity;
+      if (waits >= MAX_RATE_LIMIT_WAITS || waitMs > MAX_WAIT_MS) throw error;
+      logger.info(`The AI helper waits ${Math.ceil(waitMs / 1000)} s: the AI server has a limit of requests`);
+      // A little more, so it does not arrive just before.
+      await new Promise((resolve) => { setTimeout(resolve, waitMs * 1.1); });
+    }
+  }
 };
 
 const newMessage = (role: AiHelperMessage['role'], text: string): AiHelperMessage => ({
@@ -153,22 +185,46 @@ export class AiHelper {
       { role: 'system', content: system },
       ...conversation.messages.filter(({ text }) => text).map(({ role, text }) => ({ role, content: text })),
     ];
+    const asked = messages[messages.length - 1];
+    asked.content = `${REMINDER}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
     const created = new Set<string>();
-    const rejected = new Set<string>();
+    const mistakes = new Map<string, number>();
+    const wrong: Array<{ call: AiToolCall; answer: AiToolMessage }> = [];
+    let stuck = false;
+    let insisted = false;
     let known = new Set<AiHelperTopic>();
     let saved = new Set<string>();
     const ai = { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
-    for (let step = 0; step < MAX_STEPS; step += 1) {
-      const { content, toolCalls } = await requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai);
+    for (let step = 0; step < MAX_STEPS && !stuck; step += 1) {
+      const { content, toolCalls } = await askPatiently(() => requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai));
+      if (!toolCalls.length && failed.size && !insisted) {
+        // It says it is done, or gives up, and something was not saved.
+        insisted = true;
+        messages.push({ role: 'assistant', content: content || '...' }, {
+          role: 'user', content: `Not saved yet: ${[...failed].map((name) => name.replace('save_', '')).join(', ')}. Call the tool again, corrected. If it cannot be done, tell me what is missing, in my language.`,
+        });
+        continue;
+      }
+      if (!toolCalls.length && !step && !content.includes('?')) {
+        // It may only say that it did it. An answer to a question stays as it is.
+        answer.text = content;
+        messages.push({ role: 'assistant', content: content || '...' }, {
+          role: 'user', content: 'Nothing was done: you called no tool. Call the tools now for what I asked. Only if I asked for no change, answer OK.',
+        });
+        continue;
+      }
       if (!toolCalls.length) {
+        // What it said first answered the question.
+        if (step === 1 && answer.text) return;
         answer.text = content;
         if (!content && !answer.results.length && !answer.confirmations.length) answer.error = 'incomplete';
         else if (failed.size) answer.error = 'not-saved';
         return;
       }
+      answer.text = '';
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
       // One at a time and in order: a timer may call the command saved just before it.
       const read = new Set(known);
@@ -181,13 +237,29 @@ export class AiHelper {
         }
         const outcome = await runAiHelperTool({ ...channel, said, created, known }, call.function.name, call.function.arguments);
         outcome.read?.forEach((topic) => read.add(topic));
-        const repeated = outcome.answer.startsWith('ERROR') && rejected.has(sent);
-        if (outcome.answer.startsWith('ERROR')) rejected.add(sent);
-        messages.push({
-          role: 'tool', tool_call_id: call.id, content: repeated ? `${outcome.answer} You already sent exactly this: write it in another, simpler way.` : outcome.answer,
-        });
+        const answered: AiToolMessage = { role: 'tool', tool_call_id: call.id, content: outcome.answer };
+        messages.push(answered);
+        if (outcome.answer.startsWith('ERROR')) {
+          const times = (mistakes.get(sent) ?? 0) + 1;
+          mistakes.set(sent, times);
+          stuck = times >= MAX_SAME_MISTAKE;
+          // It copies what it wrote before: without those tries it has to write it again.
+          if (times > 1) {
+            for (const earlier of wrong.splice(0)) {
+              earlier.call.function = { ...earlier.call.function, arguments: '{}' };
+              earlier.answer.content = 'ERROR';
+            }
+            call.function = { ...call.function, arguments: '{}' };
+            answered.content = `${outcome.answer} You sent exactly the same again. Forget that version and write a much simpler one.`;
+          }
+          wrong.push({ call, answer: answered });
+        }
         if (outcome.result || outcome.change || outcome.asks) failed.delete(call.function.name);
         else if (call.function.name.startsWith('save_')) failed.add(call.function.name);
+        for (const result of outcome.also ?? []) {
+          created.add(itemKey(result));
+          await this.record(channel.id, conversation, answer, result);
+        }
         if (outcome.result) {
           // Another version of something may go back to an earlier one.
           saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `))).add(sent);
@@ -197,6 +269,10 @@ export class AiHelper {
         if (outcome.change) this.ask(conversation, answer, outcome.change);
       }
       known = read;
+    }
+    if (stuck) {
+      answer.error = 'not-saved';
+      return;
     }
     logger.warn(`The AI helper stopped after ${MAX_STEPS} requests (aiModel ${getAiSettings(channel).aiModel || 'default'})`);
     answer.error = 'incomplete';

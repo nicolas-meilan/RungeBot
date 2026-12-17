@@ -23,6 +23,8 @@ export class MissingFactError extends TemplateCheckError {}
 export interface TemplateCheckTarget {
   channelId: number;
   repos: Repositories;
+  /** Lists that will be created with it. */
+  newLists?: string[];
 }
 
 /** What a template does besides writing, found out by the rehearsal. */
@@ -84,8 +86,8 @@ const requireEventField = (eventKey: string, field: string): void => {
   throw new TemplateCheckError(`{DATA.${field}} does not exist in ${eventKey}. It has: ${fields.join(', ')}.`);
 };
 
-const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope: Scope, effects: TemplateEffects) => {
-  const lists = new Set((await repos.chatLists.getChatListDetails(channelId)).map(({ name }) => name));
+const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateCheckTarget, scope: Scope, effects: TemplateEffects) => {
+  const lists = new Set([...(await repos.chatLists.getChatListDetails(channelId)).map(({ name }) => name), ...newLists]);
   const allowed = [...VARIABLES[scope.where], ...(scope.extra ?? [])];
   const argumentNames = scope.argumentNames ?? [];
 
@@ -105,6 +107,12 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
     return index === undefined ? [REHEARSAL_SAMPLE, '2'] : REHEARSAL_SAMPLE;
   };
 
+  /** {DEATHS.total}, when deaths is a list. */
+  const requireNoListAsRoot = (path: string): void => {
+    const root = /^\s*(\w+)\./.exec(path)?.[1].toLowerCase();
+    if (root && lists.has(root)) throw new TemplateCheckError(`{${path}} is not a variable. The list ${root} is read as {LIST.${root}.find(key).value}, with the key of the item, or {LIST.${root}.value}, all of it.`);
+  };
+
   const variable = (path: string): unknown => {
     const [root, ...fields] = path.split('.');
     // What a missing value is compared with.
@@ -122,6 +130,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
       return REHEARSAL_SAMPLE;
     }
     if (scope.inRequest && !fields.length && (isUserVariableName(root) || BUILTIN_REQUEST_VARIABLES.some(({ name }) => name === root))) return REHEARSAL_SAMPLE;
+    requireNoListAsRoot(path);
     throw new TemplateCheckError(`${path} is not a variable. Variables here: ${allowed.join(', ')}. Quote it if it is a text: "${path}".`);
   };
 
@@ -130,7 +139,8 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
     if (name && TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) {
       throw new TemplateCheckError(`{${expression}} is badly written: functions are {${name}=(...)}, with nothing after the parenthesis.`);
     }
-    if (/^\s*LIST\./.test(expression)) throw new TemplateCheckError(`{${expression}} is badly written: a field of one item is {LIST.name.find(key).field}.`);
+    requireNoListAsRoot(expression);
+    if (/^\s*LIST\./.test(expression)) throw new TemplateCheckError(`{${expression}} is badly written: {LIST...} only reads, and a field of one item is {LIST.name.find(key).field}. To change a list, leave it out of the text and use the changes of save_command: add, remove, set, increase (for points and counters), or empty.`);
     throw new TemplateCheckError(name
       ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}. The ones you do not know are in read_reference, topic templates.`
       : `{${expression}} is not a variable or a function.`);
@@ -169,6 +179,9 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
 
   return async (template: string, what: string): Promise<void> => {
     try {
+      if (!scope.inRequest && /<\/?(?:div|span|style|p|h[1-6]|b|i|br|img|html|body|center|font)\b[^>]*>/i.test(template)) {
+        throw new TemplateCheckError('the chat shows HTML as it is written. What is seen on the screen goes in save_alert, with its html and css; here, only the text.');
+      }
       // Without braces the engine writes it, and it looks done.
       const [, name] = scope.inRequest ? [] : /(?<![\w{?&/.-])([a-z][a-z_]{2,})=\(/i.exec(template) ?? [];
       if (name && !TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) unknown(`${name}=()`);
@@ -177,7 +190,7 @@ const createRehearsal = async ({ channelId, repos }: TemplateCheckTarget, scope:
       const message = error instanceof Error ? error.message : String(error);
       // The engine only says that something is open: say where.
       const mistake = findBracketMistake(template);
-      const hint = /\{\s*if\b/i.test(template) && (mistake || /^if /.test(message)) ? ' if is {if=(A == B / text when true / text when false)}: no then, no else.' : '';
+      const hint = /\{\s*if\b/i.test(template) && (mistake || /^if /.test(message)) ? ' if is {if=(A == B / text when true / text when false)}: no then, no else, no && or ||.' : '';
       throw new TemplateCheckError(`${what} would not work: ${mistake ?? message}${hint} Nothing was saved. Fix it and try again.`);
     }
   };

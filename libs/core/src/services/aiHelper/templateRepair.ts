@@ -142,6 +142,7 @@ const silenceListChanges = (template: string): string => {
 /** The template with the slips that can only mean one thing written right. */
 export const repairTemplate = (template: string): string => silenceListChanges(repairIf(addBraces(closeObjects(
   template
+    .replace(/(==|!=)\s*(?:null|undefined|none|nil|""|'')(?=\s*[/)])/gi, '$1 void')
     // Lists cannot be counted, but this only asks whether there is something.
     .replace(/(LIST\.\w+\.\w+)\.(?:length|count|size)(\}?)\s*(>|!=|==)\s*0(?![\d.])/g, (_match, list: string, brace: string, operator: string) => `${list}.0${brace} ${operator === '==' ? '==' : '!='} void`)
     .replace(SUM_INSIDE, '{$1}$2')
@@ -149,6 +150,7 @@ export const repairTemplate = (template: string): string => silenceListChanges(r
     .replace(/(?<=\p{L})'(?=\p{L})/gu, '’')
     // One item is read by its key: LIST.points.value.{USER.username}
     .replace(/(LIST\.\w+)\.([\w-]+)\.(["']?)(\{[A-Z_]+(?:\.\w+)*\})\3/g, '$1.find($4).$2')
+    .replace(/(LIST\.\w+)\.(["']?)(\{[A-Z_]+(?:\.\w+)*\})\2(?:\.(?:0|value)(?![\w.]))?(?=[\s})])/g, '$1.find($3).value')
     .replace(/\.find\(\s*key\s*={1,2}\s*/g, '.find(')
     .replace(/\.find\(\s*(["'])([^"']*)\1\s*\)/g, '.find($2)'),
 ))));

@@ -14,6 +14,7 @@ import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/ti
 import { getChatCommandArgumentNames, type ChatCommandDefinition } from '../chatCommandExecutor';
 import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
 import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks, MissingFactError, TemplateCheckError, type TemplateEffects } from './templateCheck';
+import { ListChangeError, parseListChanges, writeListChanges } from './listChanges';
 import { repairTemplate } from './templateRepair';
 import type { AiHelperItem, AiHelperResult } from './types';
 
@@ -55,6 +56,8 @@ export interface AiHelperToolOutcome {
   /** For the model. */
   answer: string;
   result?: AiHelperResult;
+  /** What had to be created for it. */
+  also?: AiHelperResult[];
   /** Not saved until the person answers a question. */
   asks?: boolean;
   /** Waits for the person. */
@@ -181,19 +184,29 @@ const requireKnownLinks = ({ id, repos, broadcaster, said }: AiHelperToolChannel
 };
 
 /** Saves something new now, or leaves the change for the person to accept. */
-const saveOrAsk = async (created: ReadonlySet<string>, { item, exists, detail, alwaysAsk = false, note = '', save }: {
+const saveOrAsk = async (channel: AiHelperToolChannel, { item, exists, detail, alwaysAsk = false, note = '', newLists = [], save: saveItem }: {
   item: AiHelperItem;
   exists: boolean;
   detail: string;
   alwaysAsk?: boolean;
   /** Something else the model should know. */
   note?: string;
+  /** Lists it uses that do not exist yet. */
+  newLists?: string[];
   save: () => Promise<unknown>;
 }): Promise<AiHelperToolOutcome> => {
   const result: AiHelperResult = { ...item, action: exists ? 'updated' : 'created' };
-  if ((!exists || created.has(itemKey(item))) && !alwaysAsk) {
+  const save = async () => {
+    for (const list of newLists) await channel.services.lists.saveList(channel.id, list);
+    await saveItem();
+  };
+  if ((!exists || channel.created.has(itemKey(item))) && !alwaysAsk) {
     await save();
-    return { answer: `Saved: ${item.kind} ${item.name}.${note}`, result };
+    return {
+      answer: `Saved: ${item.kind} ${item.name}.${newLists.length ? ` Created too: list ${newLists.join(', ')}.` : ''}${note}`,
+      result,
+      also: newLists.map((name) => ({ kind: 'list', name, action: 'created' })),
+    };
   }
   return {
     answer: `WAITING: ${item.kind} ${item.name} is not ${exists ? 'changed' : 'saved'} until the person accepts it in the panel.${note}`,
@@ -221,16 +234,36 @@ const effectsNote = ({ lists, reads, commands }: TemplateEffects): string => [
   lists.size || commands.size ? '' : reads.size ? ` It shows the list ${[...reads].join(', ')} and changes nothing.` : ' It writes a text and changes nothing.',
 ].join('');
 
+/** What a command, event, or timer writes, with what it does to the lists, as a template. */
+const readTemplate = async ({ id, repos }: AiHelperToolChannel, args: ToolArguments, name: 'response' | 'action'): Promise<{ template?: string; newLists: string[] }> => {
+  const text = optionalText(args, name)?.trim();
+  const changes = parseListChanges(args.changes, validateChatListName);
+  const otherwise = optionalText(args, 'otherwise')?.trim();
+  // Without changes there is no otherwise: the response is all there is to say.
+  if (!changes.length) return { template: text && repairTemplate(text), newLists: [] };
+  const lists = new Set((await repos.chatLists.getChatListDetails(id)).map((list) => list.name));
+  return {
+    template: writeListChanges(changes, repairTemplate(text ?? ''), otherwise && repairTemplate(otherwise)),
+    newLists: [...new Set(changes.map(({ list }) => list))].filter((list) => !lists.has(list)),
+  };
+};
+
+const readAction = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<{ action: string; newLists: string[] }> => {
+  const { template, newLists } = await readTemplate(channel, args, 'action');
+  if (!template) throw new ToolArgumentError('action is required.');
+  return { action: normalizeChatAction(channel.repos.chatCommands, channel.id, template), newLists };
+};
+
 const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
-  const { id, repos, services, created } = channel;
+  const { id, repos, services } = channel;
   const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
   if (!aliases.length) throw new ToolArgumentError('aliases needs at least one name.');
   const owners = aliases.flatMap((alias) => services.commands.getCommand(id, alias) ?? []);
   const existing: ChatCommand | undefined = owners[0];
   if (owners.some((command) => command.id !== existing?.id)) throw new ToolArgumentError('Those aliases belong to different commands.');
 
-  const written = optionalText(args, 'response');
-  const response = written === undefined ? existing?.definition.response : repairTemplate(written);
+  const { template, newLists } = await readTemplate(channel, args, 'response');
+  const response = template ?? existing?.definition.response;
   if (response === undefined) throw new ToolArgumentError('response is required.');
   const request = args.request ?? existing?.definition.request;
   if (args.request) requireTopics(channel, 'requests');
@@ -254,15 +287,16 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   };
   // Checked now: the model can fix a mistake, the person who accepts it could not.
   services.commands.checkCommand(command);
-  const effects = await checkCommandTemplates({ channelId: id, repos }, command);
+  const effects = await checkCommandTemplates({ channelId: id, repos, newLists }, command);
   requireKnownLinks(channel, response);
   const argumentNames = getChatCommandArgumentNames(command.definition);
 
-  return saveOrAsk(created, {
+  return saveOrAsk(channel, {
     item: { kind: 'command', name: command.aliases[0] },
     exists: !!existing,
     detail: request ? `${String(request.method)} ${String(request.url)}\n${response}` : response,
     alwaysAsk: !!request,
+    newLists,
     note: `${request ? '' : effectsNote(effects)}${argumentNames.length ? ` Who uses it must type: ${argumentNames.join(' / ')}.` : ''}`,
     save: () => (existing
       ? services.commands.updateCommand(id, existing.aliases[0], command)
@@ -272,43 +306,45 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
 
 const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   requireTopics(channel, 'events');
-  const { id, repos, services, created } = channel;
+  const { id, repos, services } = channel;
   const eventKey = toEventKey(args.source, readText(args, 'event'));
   const sourceType = eventSource(args.source, eventKey);
-  const action = normalizeChatAction(repos.chatCommands, id, repairTemplate(readText(args, 'action')));
-  const effects = await checkActionTemplate({ channelId: id, repos }, 'event', action, eventKey);
+  const { action, newLists } = await readAction(channel, args);
+  const effects = await checkActionTemplate({ channelId: id, repos, newLists }, 'event', action, eventKey);
   requireKnownLinks(channel, action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
-  return saveOrAsk(created, {
+  return saveOrAsk(channel, {
     item: { kind: 'event', name: eventKey, source: sourceType },
     exists: !!existing,
     detail: action,
     note: effectsNote(effects),
+    newLists,
     save: () => services.events.addEvent(id, sourceType, eventKey, action, description),
   });
 };
 
 const saveTimer = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
-  const { id, repos, services, created } = channel;
+  const { id, repos, services } = channel;
   const name = normalizeChatTimerName(readText(args, 'name'));
   const minutes = parseChatTimerMinutes(optionalNumber(args, 'minutes') ?? '');
-  const action = normalizeChatAction(repos.chatCommands, id, repairTemplate(readText(args, 'action')));
-  const effects = await checkActionTemplate({ channelId: id, repos }, 'timer', action);
+  const { action, newLists } = await readAction(channel, args);
+  const effects = await checkActionTemplate({ channelId: id, repos, newLists }, 'timer', action);
   requireKnownLinks(channel, action);
   const existing = (await repos.chatTimers.getChatTimers(id)).find((timer) => timer.name === name);
   const description = optionalText(args, 'description') ?? existing?.description;
-  return saveOrAsk(created, {
+  return saveOrAsk(channel, {
     item: { kind: 'timer', name },
     exists: !!existing,
     detail: `${minutes} min\n${action}`,
     note: effectsNote(effects),
+    newLists,
     save: () => services.timers.addTimer(id, name, minutes, action, description),
   });
 };
 
 const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
-  const { id, repos, services, created } = channel;
+  const { id, repos, services } = channel;
   const name = validateChatListName(readText(args, 'name'));
   const rawItems = args.items ?? [];
   if (!Array.isArray(rawItems)) throw new ToolArgumentError('items must be a list.');
@@ -319,7 +355,7 @@ const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Prom
   const onExpire = minutes === undefined && args.expireAfterMinutes === 0 ? undefined : repairTemplate(optionalText(args, 'onExpire')?.trim() ?? '');
   if (onExpire && minutes === undefined) throw new ToolArgumentError('onExpire needs expireAfterMinutes.');
   if (onExpire) await checkActionTemplate({ channelId: id, repos }, 'expiration', onExpire);
-  return saveOrAsk(created, {
+  return saveOrAsk(channel, {
     item: { kind: 'list', name },
     exists: (await repos.chatLists.getChatListDetails(id)).some((list) => list.name === name),
     detail: [
@@ -335,18 +371,23 @@ const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Prom
 
 const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   requireTopics(channel, 'alerts', ...(args.source === 'command' ? [] : ['events' as const]));
-  const { id, services, created } = channel;
-  const text = readText(args, 'text');
+  const { id, services } = channel;
+  // Models also write the design in text.
+  const html = optionalText(args, 'html')?.trim() || [optionalText(args, 'text')?.trim()].find((text) => text && /<\/\w+>/.test(text));
+  const css = optionalText(args, 'css')?.trim() ?? '';
+  const text = html || readText(args, 'text');
+  if (/<script\b|\son\w+\s*=|javascript:/i.test(text)) throw new ToolArgumentError('html cannot have scripts: animate it with css.');
   const { ref, item } = findAlertTrigger(channel, args.source, readText(args, 'name'));
   checkAlertText(text, 'eventKey' in ref ? ref.eventKey : undefined);
-  requireKnownLinks(channel, text);
+  requireKnownLinks(channel, `${text}\n${css}`);
   const { width, height } = await services.overlay.getSettings(id);
   const hidden = args.hidden === true;
+  const layout = { x: Math.round(width / 8), y: Math.round(height / 10), width: Math.round(width * 0.75), height: Math.round(height / (html ? 2 : 4)) };
   const element = {
-    type: 'text',
+    type: html ? 'html' : 'text',
     durationSeconds: optionalNumber(args, 'seconds') ?? ALERT_SECONDS,
-    config: {
-      layout: { x: Math.round(width / 8), y: Math.round(height / 10), width: Math.round(width * 0.75), height: Math.round(height / 4) },
+    config: html ? { layout, html, css, js: '' } : {
+      layout,
       content: toRichText(text),
       style: {
         ...ALERT_STYLE,
@@ -361,7 +402,7 @@ const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
   normalizeOverlayElementContent(element, false);
   const existing = await findAlert(channel, ref);
   const cooldown = normalizeOverlayCooldown(optionalNumber(args, 'cooldownSeconds') ?? existing?.cooldownSeconds ?? 0);
-  return saveOrAsk(created, {
+  return saveOrAsk(channel, {
     item,
     exists: !!existing?.elements.length,
     detail: text,
@@ -485,7 +526,7 @@ const parseArguments = (raw: string): ToolArguments => {
 
 /** Errors that say what is wrong with what was asked; any other is a failure of ours. */
 export const isExplainedError = (error: unknown): error is Error => (
-  error instanceof ToolArgumentError || error instanceof TemplateCheckError || error instanceof ChatCommandError || error instanceof ChatEventError
+  error instanceof ToolArgumentError || error instanceof ListChangeError || error instanceof TemplateCheckError || error instanceof ChatCommandError || error instanceof ChatEventError
   || error instanceof ChatTimerError || error instanceof OverlayError
 );
 

@@ -25,6 +25,8 @@ let path: string;
 let cookie: string;
 let modCookie: string;
 let asked: ModelRequest[];
+/** How long the AI server says to wait after a 429. */
+let retryIn: string;
 
 /** The model asks how these work, as it must before saving them. */
 const reads = (...topics: string[]): ToolCall[] => topics.map((topic): ToolCall => ['read_reference', { topic }]);
@@ -37,7 +39,7 @@ const model = (...steps: Step[]) => {
     http.post('https://ai.test/v1/chat/completions', async ({ request: received }) => {
       asked.push(await received.json() as ModelRequest);
       const step = steps.shift() ?? 'Listo';
-      if (typeof step === 'number') return HttpResponse.json({ error: 'no' }, { status: step });
+      if (typeof step === 'number') return HttpResponse.json({ error: { message: `Please try again in ${step === 429 ? retryIn : '1ms'}. Need more tokens?` } }, { status: step });
       if (typeof step === 'string') return HttpResponse.json({ choices: [{ message: { role: 'assistant', content: step } }] });
       return HttpResponse.json({ choices: [{ message: {
         content: null,
@@ -64,6 +66,7 @@ const lastToolAnswer = () => asked.at(-1)!.messages.filter(({ role }) => role ==
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  retryIn = '1ms';
   stubServerEnv();
   await bootApp();
   mockTwitchAccounts(network, {
@@ -137,6 +140,8 @@ describe('AI helper', () => {
       [['save_event', { source: 'event', event: 'oninvento', action: 'x' }]],
       [['save_command', '{"aliases":']],
       [['nada', {}]],
+      // It insists once on what is still not saved.
+      '¡Listo!',
       'No pude.',
     );
     expect((await send('Probá')).at(-1)).toMatchObject({ text: 'No pude.', results: [], confirmations: [] });
@@ -190,12 +195,53 @@ describe('AI helper', () => {
 
   it('says where a template is wrong, and that it was already sent', async () => {
     const broken: Step = [['save_command', { aliases: ['x'], response: '{if=(1 == 1) then hola else chau}' }]];
-    model(broken, broken, [['save_command', { aliases: ['x'], response: '{silent=(save_alert=(hola))}' }]], 'No pude.');
+    model(broken, broken, [['save_command', { aliases: ['x'], response: '{silent=(save_alert=(hola))}' }]], 'No pude.', 'No pude.');
     expect((await send('Probá')).at(-1)).toMatchObject({ error: 'not-saved', results: [] });
     const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
-    expect(answers[0]).toMatch(/parenthesis of \{if=\( closes before "then hola.*no then, no else/);
-    expect(answers[1]).toMatch(/already sent exactly this/);
+    // Its first try is taken away, so it does not copy it again.
+    expect(answers[0]).toBe('ERROR');
+    expect(answers[1]).toMatch(/parenthesis of \{if=\( closes before "then hola.*no then, no else/);
+    expect(answers[1]).toMatch(/sent exactly the same again/);
     expect(answers[2]).toMatch(/There is no function save_alert/);
+
+    model(broken, broken, broken, 'Nunca llega');
+    expect((await send('Otra vez')).at(-1)).toMatchObject({ error: 'not-saved', text: '' });
+    expect(asked).toHaveLength(3);
+  });
+
+  it('makes the template of what a command does to the lists, and the list', async () => {
+    model([
+      ['save_command', { aliases: ['unirme'], response: '¡Adentro!', changes: [{ do: 'add', list: 'jugadores' }], otherwise: 'Ya estabas' }],
+      ['save_command', { aliases: ['jugadores'], response: '{LIST.jugadores.value}', changes: [] , otherwise: 'x' }],
+    ], 'Listo.');
+    expect((await send('Una lista de jugadores')).at(-1)!.results.map(({ kind, name }) => `${kind} ${name}`)).toEqual(['list jugadores', 'command unirme', 'command jugadores']);
+    expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'unirme')!.definition.response)
+      .toBe('{if=({addlistitem=(jugadores, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / ¡Adentro! / Ya estabas)}');
+  });
+
+  it('asks again when the model only says that it did it', async () => {
+    model('Creé la lista.', [['save_list', { name: 'cola' }]], 'Ahora sí.');
+    expect((await send('Creá la cola')).at(-1)).toMatchObject({ text: 'Ahora sí.', results: [{ name: 'cola' }] });
+    // An answer to a question stays.
+    model('Un timer se repite.', 'OK');
+    expect((await send('¿Qué es un timer?')).at(-1)).toMatchObject({ text: 'Un timer se repite.', results: [] });
+  });
+
+  it('shows an own design on the screen, without scripts, and not in the chat', async () => {
+    const html = '<div class="hola">¡Hola {USER.displayName}!</div>';
+    const alert = (design: object): ToolCall => ['save_alert', { source: 'command', name: 'hola', ...design }];
+    model(
+      [['save_command', { aliases: ['hola'], response: html }], ...reads('alerts')],
+      [['save_command', { aliases: ['hola'], response: '¡Hola!' }], alert({ html: '<img src=x onerror=alert(1)>' })],
+      [alert({ html, css: '.hola { color: red; }' })],
+      'Listo.',
+    );
+    expect((await send('!hola con un overlay')).at(-1)!.results.map(({ kind }) => kind)).toEqual(['command', 'alert']);
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
+    expect(answers[0]).toMatch(/shows HTML as it is written/);
+    expect(answers[3]).toMatch(/cannot have scripts/);
+    const [trigger] = await getBootedRepos().overlay.listTriggers(OWNER_USER_ID);
+    expect(trigger!.elements[0]).toMatchObject({ type: 'html', config: { html, css: '.hola { color: red; }', js: '' } });
   });
 
   it('saves nothing about a topic the model did not read, nor a field of an event that does not exist', async () => {
@@ -333,8 +379,21 @@ describe('AI helper', () => {
     for (const key of EVENTSUB_EVENT_KEYS) expect(reference, key).toContain(key);
   });
 
+  it('waits for the limit of the AI server and goes on where it was', async () => {
+    model(429, [['save_list', { name: 'jugadores' }]], 429, 429, 'Listo.');
+    const answer = (await send('Una lista de jugadores')).at(-1)!;
+    expect(answer).toMatchObject({ text: 'Listo.', results: [{ kind: 'list', name: 'jugadores' }] });
+    expect(answer.error).toBeUndefined();
+    expect(asked).toHaveLength(5);
+    // A daily limit: waiting makes no sense.
+    retryIn = '1h12m3.5s';
+    model(429, 'Listo.');
+    expect((await send('Otra')).at(-1)!.error).toBe('rate-limit');
+    expect(asked).toHaveLength(1);
+  });
+
   it('says why the AI server did not answer, and keeps what was done', async () => {
-    model(429);
+    model(429, 429, 429, 429, 429);
     expect((await send('Hola')).at(-1)).toMatchObject({ text: '', error: 'rate-limit' });
     model(401);
     expect((await send('Hola')).at(-1)!.error).toBe('key');
