@@ -1,5 +1,5 @@
 import { AI_API_KEY_VARIABLE } from '../../configuration/chatCommandVariables';
-import { ChannelContext } from '../../domain/channel';
+import type { ChannelContext } from '../../domain/channel';
 import { isHttpRequestError } from '../../domain/http';
 import logger from '../../utils/logger';
 
@@ -10,8 +10,24 @@ import {
 } from './aiConfig';
 import { ChatMessage } from './types';
 
+/** What the AI requests need of a channel: the panel's helper works without a running one. */
+export type AiChannel = Pick<ChannelContext, 'id' | 'repos' | 'http'>;
+
+/** A tool the model asks to run; `arguments` is JSON text, as the model wrote it. */
+export interface AiToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+/** A message of a conversation with tools, as the Chat Completions API defines it. */
+export type AiToolMessage =
+  | ChatMessage
+  | { role: 'assistant'; content: string | null; tool_calls: AiToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
 type ChatCompletionResponse = {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{ message?: { content?: string | null; tool_calls?: AiToolCall[] } }>;
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -61,6 +77,14 @@ export class AiHttpError extends Error {
   }
 }
 
+/** What answers at the URL is not a Chat Completions API: some servers (LM Studio) say 200 to any path. */
+export class AiUnexpectedAnswerError extends Error {
+  constructor() {
+    super('The answer is not a chat completion: check that aiUrl is the right URL');
+    this.name = 'AiUnexpectedAnswerError';
+  }
+}
+
 /**
  * What the AI server said about its models: the model to ask and its context limit. It belongs to
  * one endpoint (URL and configured model); when the channel changes either, it starts over.
@@ -75,18 +99,17 @@ export interface AiModelCache {
 
 export const createAiModelCache = (): AiModelCache => ({ fetchedAt: 0 });
 
+const estimateTokens = (request: object): number => Math.ceil(JSON.stringify(request).length / 3);
+
 export const estimatePromptTokens = (
   messages: ChatMessage[],
   responseFormat: object = STRICT_RESPONSE_FORMAT,
-): number => {
-  const requestCharacters = JSON.stringify({ messages, response_format: responseFormat }).length;
-  return Math.ceil(requestCharacters / 3);
-};
+): number => estimateTokens({ messages, response_format: responseFormat });
 
 const getBaseUrl = (url: string): string => url.replace(/\/$/, '');
 
 /** The channel's API key as a Bearer token, for servers that ask for one (OpenAI); none without a key. */
-const getAiHeaders = async (channel: ChannelContext): Promise<Record<string, string>> => {
+const getAiHeaders = async (channel: AiChannel): Promise<Record<string, string>> => {
   const key = await channel.repos.userVariables.getUserVariableValue(channel.id, AI_API_KEY_VARIABLE);
   return key ? { Authorization: `Bearer ${key}` } : {};
 };
@@ -105,7 +128,7 @@ const normalizeModelName = (value: string): string => value
   .toLowerCase()
   .replace(/\s+/g, '');
 
-const fetchModels = async (channel: ChannelContext, cache: AiModelCache, options: AiOptions): Promise<void> => {
+const fetchModels = async (channel: AiChannel, cache: AiModelCache, options: AiOptions): Promise<void> => {
   const { aiUrl, aiModel } = getAiSettings(channel);
   try {
     const response = await channel.http.request({
@@ -140,7 +163,7 @@ const fetchModels = async (channel: ChannelContext, cache: AiModelCache, options
 };
 
 /** Asks the server for its models at most every 15 minutes per endpoint; one request at a time. */
-const refreshModels = async (channel: ChannelContext, cache: AiModelCache, options: AiOptions): Promise<void> => {
+const refreshModels = async (channel: AiChannel, cache: AiModelCache, options: AiOptions): Promise<void> => {
   const { aiUrl, aiModel } = getAiSettings(channel);
   const endpoint = `${aiUrl}\n${aiModel}`;
   if (cache.endpoint !== endpoint) {
@@ -163,9 +186,9 @@ const refreshModels = async (channel: ChannelContext, cache: AiModelCache, optio
   await cache.pending;
 };
 
-const logTokenUsage = (messages: ChatMessage[], response: ChatCompletionResponse): void => {
+const logTokenUsage = (messages: AiToolMessage[], response: ChatCompletionResponse): void => {
 
-  const promptCharacters = messages.reduce((total, message) => total + message.content.length, 0);
+  const promptCharacters = messages.reduce((total, message) => total + (message.content?.length ?? 0), 0);
   const completionCharacters = response.choices?.[0]?.message?.content?.length || 0;
   const estimatedPromptTokens = Math.ceil(promptCharacters / 4);
   const estimatedCompletionTokens = Math.ceil(completionCharacters / 4);
@@ -185,17 +208,8 @@ const getCompletionContent = (
   return response.choices?.[0]?.message?.content?.trim();
 };
 
-/**
- * Asks the channel's AI server (its aiUrl, through channel.http). Rejects with AiContextLimitError
- * before the request when it would not fit, AiHttpError on an error status, or HttpRequestError.
- */
-export const requestAiCompletion = async (
-  channel: ChannelContext,
-  cache: AiModelCache,
-  messages: ChatMessage[],
-  options: AiOptions,
-): Promise<string | undefined> => {
-  const estimatedPromptTokens = estimatePromptTokens(messages, STRICT_RESPONSE_FORMAT);
+/** Finds out the model and its context, and rejects a request that would not fit. */
+const prepareRequest = async (channel: AiChannel, cache: AiModelCache, estimatedPromptTokens: number, options: AiOptions): Promise<void> => {
   await refreshModels(channel, cache, options);
   const { maxContextTokens } = cache;
   const estimatedRequestTokens = estimatedPromptTokens + AI_RESPONSE_TOKEN_RESERVE;
@@ -206,21 +220,32 @@ export const requestAiCompletion = async (
     );
     throw new AiContextLimitError(estimatedRequestTokens, maxContextTokens);
   }
+};
 
+const postCompletion = async (channel: AiChannel, cache: AiModelCache, body: object, options: AiOptions) => {
   const { aiUrl, aiModel } = getAiSettings(channel);
-  const headers = await getAiHeaders(channel);
-  const post = (responseFormat: object) => channel.http.request({
+  return channel.http.request({
     method: 'POST',
     url: `${getBaseUrl(aiUrl)}/chat/completions`,
-    headers,
-    body: {
-      model: cache.selectedModelKey || aiModel,
-      response_format: responseFormat,
-      messages,
-    },
+    headers: await getAiHeaders(channel),
+    body: { model: cache.selectedModelKey || aiModel, ...body },
     timeoutMs: options.timeoutMs,
     maxBytes: AI_MAX_BYTES,
   });
+};
+
+/**
+ * Asks the channel's AI server (its aiUrl, through channel.http). Rejects with AiContextLimitError
+ * before the request when it would not fit, AiHttpError on an error status, or HttpRequestError.
+ */
+export const requestAiCompletion = async (
+  channel: AiChannel,
+  cache: AiModelCache,
+  messages: ChatMessage[],
+  options: AiOptions,
+): Promise<string | undefined> => {
+  await prepareRequest(channel, cache, estimatePromptTokens(messages), options);
+  const post = (responseFormat: object) => postCompletion(channel, cache, { response_format: responseFormat, messages }, options);
 
   let response = await post(STRICT_RESPONSE_FORMAT);
   if (response.status === 400 || response.status === 422) {
@@ -232,6 +257,31 @@ export const requestAiCompletion = async (
   return getCompletionContent(messages, (response.data || {}) as ChatCompletionResponse, options);
 };
 
+/**
+ * Asks the AI server for the next step of a conversation with tools: a text, the tools to run, or both.
+ * Rejects like requestAiCompletion. A 400 is tried once more: servers answer it when the model wrote a
+ * call they could not read.
+ */
+export const requestAiToolCompletion = async (
+  channel: AiChannel,
+  cache: AiModelCache,
+  messages: AiToolMessage[],
+  tools: readonly object[],
+  options: AiOptions,
+): Promise<{ content: string; toolCalls: AiToolCall[] }> => {
+  await prepareRequest(channel, cache, estimateTokens({ messages, tools }), options);
+  const post = () => postCompletion(channel, cache, { messages, tools }, options);
+  let response = await post();
+  if (response.status === 400) response = await post();
+  if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);
+
+  const data = (response.data || {}) as ChatCompletionResponse;
+  if (!Array.isArray(data.choices)) throw new AiUnexpectedAnswerError();
+  if (options.logTokenUsage) logTokenUsage(messages, data);
+  const message = data.choices?.[0]?.message;
+  return { content: message?.content?.trim() ?? '', toolCalls: message?.tool_calls ?? [] };
+};
+
 const logHttpError = (status: number, data: unknown): void => {
   const responseData = typeof data === 'string' ? data : JSON.stringify(data);
   logger.error(`AI error: HTTP ${status}${responseData ? ` - ${responseData}` : ''}`);
@@ -240,6 +290,11 @@ const logHttpError = (status: number, data: unknown): void => {
 export const logAiRequestError = (error: unknown, options: Pick<AiOptions, 'timeoutMs'>): void => {
   if (error instanceof AiHttpError) {
     logHttpError(error.status, error.data);
+    return;
+  }
+
+  if (error instanceof AiUnexpectedAnswerError) {
+    logger.error(`AI error: ${error.message}`);
     return;
   }
 

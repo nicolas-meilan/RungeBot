@@ -113,7 +113,8 @@ const MAX_ENDPOINT_TIMEOUT_MS = 10_000;
 const MAX_ARGUMENT_LENGTH = 500;
 const MAX_CHAT_RESPONSE_LENGTH = 400;
 const MAX_TEMPLATE_LENGTH = 4_000;
-const MAX_TEMPLATE_DEPTH = 12;
+/** Each function inside another takes two or three: enough for an if that updates a list with a sum. */
+const MAX_TEMPLATE_DEPTH = 24;
 const MAX_TEMPLATE_OPERATIONS = 200;
 const MIN_DELAY_SECONDS = 1;
 const MAX_DELAY_SECONDS = 300;
@@ -833,14 +834,30 @@ const normalizeEndpointArguments = (
   }),
 );
 
+/** The value of what a rehearsal cannot know: a number as text, so it fits anywhere. */
+export const REHEARSAL_SAMPLE = '1';
+
+/**
+ * Running a template to find its mistakes, without data or effects (rehearseChatTemplate): both sides of
+ * each if run, and these answer for what the template names. They throw to reject it.
+ */
+export interface TemplateRehearsal {
+  /** A sample value of a variable or an argument, by its path (`LIST.queue.value.0`). */
+  variable: (path: string) => unknown;
+  /** A {...} that is nothing the engine knows: when it runs for real, it is written as it is. */
+  unknown: (expression: string) => never;
+}
+
 type TemplateEvaluationState = {
   operations: number;
   output?: CommandSideOutput;
+  rehearsal?: TemplateRehearsal;
 };
 
 const consumeTemplateOperation = (state: TemplateEvaluationState, depth: number): void => {
   state.operations += 1;
-  if (state.operations > MAX_TEMPLATE_OPERATIONS || depth > MAX_TEMPLATE_DEPTH) {
+  // A rehearsal runs more than a real run ever does.
+  if ((!state.rehearsal && state.operations > MAX_TEMPLATE_OPERATIONS) || depth > MAX_TEMPLATE_DEPTH) {
     throw new Error('Command template exceeded its evaluation limits.');
   }
 };
@@ -940,7 +957,7 @@ const findByKey = (source: unknown, key: string): Record<string, unknown> | unde
 
 const FIND_PATH_PATTERN = /^([A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*)\.find\(/;
 
-const findComparison = (source: string): { index: number; operator: string } | undefined => {
+export const findComparison = (source: string): { index: number; operator: string } | undefined => {
   let quote = '';
   let escaped = false;
   const closers: string[] = [];
@@ -1028,12 +1045,31 @@ const renderListFunctionArguments = async (
   return values;
 };
 
-const TEMPLATE_FUNCTION_NAMES = [
+export const TEMPLATE_FUNCTION_NAMES: readonly string[] = [
   'math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate',
   'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES,
 ];
 const TEMPLATE_FUNCTION_PATTERN = new RegExp(`^(${TEMPLATE_FUNCTION_NAMES.join('|')})\\s*=\\s*\\(`, 'i');
 const isListFunctionName = (name: string): boolean => LIST_FUNCTION_NAMES.includes(name);
+
+const VARIABLE_PATH_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+
+/** Whether what is between braces means something to the engine, and not just text it would write. */
+const isKnownExpression = (rawExpression: string): boolean => {
+  const expression = rawExpression.trim();
+  const closesAtEnd = (start: number, opening: string, closing: string): boolean => (
+    findClosingDelimiter(expression, start, opening, closing) === expression.length - 1
+  );
+  const functionMatch = TEMPLATE_FUNCTION_PATTERN.exec(expression);
+  if (functionMatch) return closesAtEnd(functionMatch[0].length - 1, '(', ')');
+  return !expression
+    || VARIABLE_PATH_PATTERN.test(expression)
+    || FIND_PATH_PATTERN.test(expression)
+    || /^-?(?:\d+\.?\d*|\.\d+)$/.test(expression)
+    || /^"(?:\\.|[^"\\])*"\s*:/.test(expression)
+    || /^(['"])[\s\S]*\1$/.test(expression)
+    || (expression.startsWith('{') && closesAtEnd(0, '{', '}'));
+};
 
 const evaluateCommandExpression = async (
   rawExpression: string,
@@ -1138,7 +1174,10 @@ const evaluateCommandExpression = async (
         throw new Error('sortlist requires values, sort property, separator, direction, optional text or number type, and optional numbered flag.');
       }
       // A list field that no element has yet (for example, an empty list) resolves to "": treat it as no values.
-      const asValues = (value: unknown): unknown => (value === '' || value === undefined ? [] : value);
+      const asValues = (value: unknown): unknown => {
+        if (state.rehearsal) return Array.isArray(value) ? value : [value];
+        return value === '' || value === undefined ? [] : value;
+      };
       const values = asValues(await evaluateCommandExpression(parameters[0], context, state, depth + 1, resolveTemplateCommand));
       const sortKeys = asValues(await evaluateCommandExpression(parameters[1], context, state, depth + 1, resolveTemplateCommand));
       const separator = await evaluateCommandExpression(parameters[2], context, state, depth + 1, resolveTemplateCommand);
@@ -1248,6 +1287,7 @@ const evaluateCommandExpression = async (
   if (expression.startsWith('{') && expression.endsWith('}')) {
     const closingIndex = findClosingDelimiter(expression, 0, '{', '}');
     if (closingIndex === expression.length - 1) {
+      if (state.rehearsal && !isKnownExpression(expression.slice(1, -1))) state.rehearsal.unknown(expression.slice(1, -1));
       return evaluateCommandExpression(
         expression.slice(1, -1),
         context,
@@ -1273,7 +1313,8 @@ const evaluateCommandExpression = async (
   if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(expression)) return Number(expression);
   if (/^(?:true|false)$/i.test(expression)) return expression.toLowerCase() === 'true';
 
-  if (/^[A-Za-z_][A-Za-z0-9_.-]*$/.test(expression)) {
+  if (VARIABLE_PATH_PATTERN.test(expression)) {
+    if (state.rehearsal) return state.rehearsal.variable(expression);
     return resolveTemplateVariable(expression, context) ?? '';
   }
   // LIST.nombre.find(key).campo: the key is rendered as text, so it can be literal or {VARIABLE}.
@@ -1290,6 +1331,10 @@ const evaluateCommandExpression = async (
         depth + 1,
         resolveTemplateCommand,
       )).trim();
+      if (state.rehearsal) {
+        state.rehearsal.variable(`${findMatch[1]}.${rest.split('.')[1] ?? 'key'}`);
+        return REHEARSAL_SAMPLE;
+      }
       const item = findByKey(resolveTemplateVariable(findMatch[1], context), key);
       return resolvePathSegments(item, rest.split('.').filter(Boolean)) ?? '';
     }
@@ -1359,6 +1404,8 @@ class MathExpressionParser {
       this.index += 1;
       consumeTemplateOperation(this.state, this.depth);
       const right = await this.parseFactor();
+      // In a rehearsal the zero comes from the samples, unless it is written.
+      if (operator === '/' && right === 0 && this.state.rehearsal && this.source.includes('{')) return result;
       if (operator === '/' && right === 0) throw new Error('Math expression cannot divide by zero.');
       result = operator === '*' ? result * right : result / right;
     }
@@ -1441,6 +1488,10 @@ const evaluateTextValue = async (
   return evaluateCommandExpression(source, context, state, depth, resolveTemplateCommand);
 };
 
+const isMissingValue = (value: unknown): boolean => (
+  value === undefined || value === null || value === 'void' || (Array.isArray(value) && !value.length)
+);
+
 const evaluateIfExpression = async (
   source: string,
   context: Record<string, unknown>,
@@ -1466,9 +1517,18 @@ const evaluateIfExpression = async (
     depth + 1,
     resolveTemplateCommand,
   );
+  if ([[left, right], [right, left]].some(([list, other]) => Array.isArray(list) && other !== '' && !isMissingValue(other))) {
+    throw new Error('if cannot compare a whole list: only with void, to know whether it is empty. One item is {LIST.name.find(key).value}.');
+  }
+  if (state.rehearsal) {
+    const whenTrue = await evaluateTextValue(sections[1], context, state, depth + 1, resolveTemplateCommand);
+    await evaluateTextValue(sections[2], context, state, depth + 1, resolveTemplateCommand);
+    return whenTrue;
+  }
   let order: number;
-  const leftMissing = left === undefined || left === null || left === 'void';
-  const rightMissing = right === undefined || right === null || right === 'void';
+  // An empty text is what void and a value that is not there give: next to a text it is compared as one.
+  const leftMissing = isMissingValue(left) || (left === '' && typeof right !== 'string');
+  const rightMissing = isMissingValue(right) || (right === '' && typeof left !== 'string');
   const leftBoolean = parseBooleanComparable(left);
   const rightBoolean = parseBooleanComparable(right);
   const leftNumber = parseNumberComparable(left);
@@ -1516,9 +1576,16 @@ const evaluateRandomExpression = async (
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<unknown> => {
   const choices = splitTopLevelValues(source);
+  if (choices.length === 1) {
+    // {random=({LIST.raffle.value})}: one of them, all with the same chance. Nothing when there are none.
+    const values = await evaluateCommandExpression(choices[0], context, state, depth + 1, resolveTemplateCommand);
+    if (Array.isArray(values)) return values.length ? values[randomInt(0, values.length)] : '';
+    if (values === '' || values === undefined || (state.rehearsal && values === REHEARSAL_SAMPLE)) return '';
+  }
   if (choices.length === 2 && choices.every((choice) => findTopLevelAssignment(choice) < 0)) {
     const min = await parseNumberExpressionValue(choices[0], context, state, depth + 1, resolveTemplateCommand);
     const max = await parseNumberExpressionValue(choices[1], context, state, depth + 1, resolveTemplateCommand);
+    if (state.rehearsal && source.includes('{')) return min;
     if (
       !Number.isSafeInteger(min)
       || !Number.isSafeInteger(max)
@@ -1601,6 +1668,7 @@ const renderTemplateInternal = async (
     }
     const closingIndex = findClosingDelimiter(template, index, '{', '}');
     const expression = template.slice(index + 1, closingIndex);
+    if (state.rehearsal && !isKnownExpression(expression)) state.rehearsal.unknown(expression);
     const value = await evaluateCommandExpression(
       expression,
       context,
@@ -1924,6 +1992,15 @@ export const renderChatCommandTemplate = (
   resolveTemplateCommand?: TemplateCommandResolver,
   output?: CommandSideOutput,
 ): Promise<string> => renderTemplate(template, context, resolveTemplateCommand, output);
+
+/** Runs a template to find what is wrong with it: rejects with the first mistake. Nothing is sent or saved. */
+export const rehearseChatTemplate = async (
+  template: string,
+  rehearsal: TemplateRehearsal,
+  resolveTemplateCommand: TemplateCommandResolver,
+): Promise<void> => {
+  await renderTemplateInternal(template, {}, { operations: 0, output: createCommandSideOutput(), rehearsal }, 0, resolveTemplateCommand);
+};
 
 export type ChatCommandExecutionOptions = {
   resolveCommandReference?: ChatCommandReferenceResolver;

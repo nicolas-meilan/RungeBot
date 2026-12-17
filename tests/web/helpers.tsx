@@ -7,7 +7,7 @@ import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
 import { vi } from 'vitest';
 import type { PanelEvent } from '@runge-bot/contracts/events';
-import type { ChannelStatus } from '@runge-bot/contracts/channels';
+import type { ChannelSettings, ChannelStatus } from '@runge-bot/contracts/channels';
 import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
 import { createQueryClient } from '../../apps/web/src/api/queryClient';
 import { LEGAL_VERSION } from '../../apps/web/src/about/aboutInfo';
@@ -16,8 +16,20 @@ import { App } from '../../apps/web/src/app';
 /** The panel's events WebSocket, at the host the tests run on (happy-dom's location). */
 export const panelEvents = ws.link('ws://localhost:3000/api/events');
 
-/** The panel API, mocked per test with network.use(...). Unhandled requests fail the test. */
-export const network = setupServer(panelEvents.addEventListener('connection', () => undefined));
+/** The settings of a channel that changed none: no AI server. */
+export const DEFAULT_SETTINGS: ChannelSettings = {
+  allowModAdminCommands: false, aiUrl: '', aiHelperEnabled: true, aiChatEnabled: true, aiChatLanguage: 'en', aiModel: '', aiMemoryMessages: 5,
+  aiCooldownSeconds: 5, aiTrigger: '', allowModPanel: false, commandPrefix: '!',
+};
+
+/**
+ * The panel API, mocked per test with network.use(...). Unhandled requests fail the test. Every page of a
+ * broadcaster reads the settings (the AI helper's button), so they have an answer here.
+ */
+export const network = setupServer(
+  panelEvents.addEventListener('connection', () => undefined),
+  http.get('/api/channels/:channelId/settings', () => HttpResponse.json({ settings: DEFAULT_SETTINGS, stored: {}, aiApiKey: false })),
+);
 
 /** Lets a test push events to the panels connected to /api/events (and close them). */
 export const mockPanelEvents = () => {

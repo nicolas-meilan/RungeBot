@@ -90,6 +90,7 @@ const normalizeBoolean = (key: ChannelSettingKey, value: unknown): boolean => {
 const NORMALIZERS: { [Key in ChannelSettingKey]: (value: unknown) => ChannelSettings[Key] } = {
   allowModAdminCommands: (value) => normalizeBoolean('allowModAdminCommands', value),
   aiUrl: normalizeAiUrl,
+  aiHelperEnabled: (value) => normalizeBoolean('aiHelperEnabled', value),
   aiChatEnabled: (value) => normalizeBoolean('aiChatEnabled', value),
   aiChatLanguage: normalizeAiChatLanguage,
   aiModel: (value) => requireText('aiModel', value, MAX_AI_MODEL_LENGTH),

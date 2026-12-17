@@ -12,6 +12,7 @@ type Received = Array<{ method: string; path: string; body?: unknown; credential
 const DEFAULTS: ChannelSettings = {
   allowModAdminCommands: false,
   aiUrl: '',
+  aiHelperEnabled: true,
   aiChatEnabled: true,
   aiChatLanguage: 'en',
   aiModel: '',
@@ -221,6 +222,18 @@ describe('settings', () => {
       { method: 'PUT', path: '/settings/allowModPanel', body: { value: true } },
       { method: 'PUT', path: '/settings/allowModAdminCommands', body: { value: true } },
     ]);
+  });
+
+  it('turns the panel helper off, from a switch above the chat one', async () => {
+    mockSession();
+    const { received } = mockSettings();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/ai');
+    const toggle = await screen.findByRole('switch', { name: 'Panel helper' });
+    expect(screen.getAllByRole('switch').map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    expect(screen.getAllByRole('switch')[0]).toBe(toggle);
+    await userEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(received).toEqual([{ method: 'PUT', path: '/settings/aiHelperEnabled', body: { value: false } }]);
   });
 
   it('pauses and resumes AI replies in chat', async () => {

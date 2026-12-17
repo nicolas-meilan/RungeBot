@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,7 +22,7 @@ import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
 import {
-  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, duplicateElement, initialConfig, isAudibleAsset, isVisualAsset,
+  buildPreviewMessage, centeredLayout, DEFAULT_CANVAS, defaultLayout, draftFromCatalog, draftSnapshot, duplicateElement, findLinkedTrigger, initialConfig, isAudibleAsset, isVisualAsset,
   MAX_ELEMENTS, newUid, toTriggerInput, type ElementDraft, type Layout, type TriggerDraft,
 } from './overlayModel';
 
@@ -60,6 +61,8 @@ export const OverlayPage = () => {
   const saveTrigger = useChannelWrite(channel.id, 'overlay', overlayTriggerSchema);
   const removeTrigger = useChannelWrite(channel.id, 'overlay');
   const [selectedKey, setSelectedKey] = useState('');
+  const { trigger: linked } = useSearch({ strict: false });
+  const navigate = useNavigate();
   const [draft, setDraft] = useState<TriggerDraft>();
   const [editing, setEditing] = useState<number>();
   /** The element pointed at in the list, outlined on the canvas. */
@@ -100,6 +103,18 @@ export const OverlayPage = () => {
     if (dirty) setPendingKey(key);
     else select(key);
   };
+
+  // A link to a trigger selects it once the catalog is up to date, and leaves the address clean for the next one.
+  const catalogReady = !!catalog.data && !catalog.isFetching;
+  useEffect(() => {
+    if (!linked || !catalogReady) return;
+    const key = findLinkedTrigger(catalog.data ?? [], linked);
+    void navigate({ to: '/channels/$channelId/overlay', params: { channelId: channel.id }, search: {}, replace: true }).then(() => {
+      if (key && dirty) setPendingKey(key);
+      else if (key) select(key);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per link, not per change of the draft.
+  }, [linked, catalogReady]);
 
   const patchElement = (index: number, changes: Partial<ElementDraft>) => setDraft((current) => current && ({
     ...current,
@@ -211,7 +226,7 @@ export const OverlayPage = () => {
         </div>
         <div
           data-testid="overlay-workspace"
-          className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain', !item && '@max-3xl:hidden')}
+          className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain pb-(--helper-space)', !item && '@max-3xl:hidden')}
         >
           <RecipeSpotlight group="overlay" topic="overlay" compact />
           {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}

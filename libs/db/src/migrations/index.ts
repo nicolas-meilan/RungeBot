@@ -25,6 +25,7 @@ import { listNamesMigration } from './023_list_names';
 import { aiCooldownMigration } from './024_ai_cooldown';
 import { aiChatEnabledMigration } from './025_ai_chat_enabled';
 import { aiChatLanguageMigration } from './026_ai_chat_language';
+import { aiHelperEnabledMigration } from './027_ai_helper_enabled';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -60,4 +61,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '024_ai_cooldown': aiCooldownMigration,
   '025_ai_chat_enabled': aiChatEnabledMigration,
   '026_ai_chat_language': aiChatLanguageMigration,
+  '027_ai_helper_enabled': aiHelperEnabledMigration,
 };

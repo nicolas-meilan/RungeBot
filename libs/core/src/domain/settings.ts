@@ -3,6 +3,8 @@ export type ChannelSettings = {
   allowModAdminCommands: boolean;
   /** Base URL of the channel's OpenAI-compatible AI server. Empty: the AI is off in the channel. */
   aiUrl: string;
+  /** Whether the panel offers the AI helper, a chat that sets up the channel. Needs aiUrl, not aiChatEnabled. */
+  aiHelperEnabled: boolean;
   /** Whether the AI responds to chat mentions. Other AI features can have separate settings. */
   aiChatEnabled: boolean;
   /** Language used by the AI in chat. */
@@ -26,6 +28,7 @@ export type ChannelSettingKey = keyof ChannelSettings;
 export const DEFAULT_CHANNEL_SETTINGS: Readonly<ChannelSettings> = Object.freeze({
   allowModAdminCommands: false,
   aiUrl: '',
+  aiHelperEnabled: true,
   aiChatEnabled: true,
   aiChatLanguage: 'en',
   aiModel: '',

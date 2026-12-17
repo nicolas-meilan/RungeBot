@@ -246,6 +246,7 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | --- | --- | --- |
 | `allowModAdminCommands` | `false` | `true` lets moderators use the admin commands. Also changed from the chat with `!allowmodsadmincommands`. |
 | `aiUrl` | empty (AI off) | Base URL of the channel's OpenAI-compatible [AI server](#ai-assistant), including `/v1`, e.g. `http://localhost:1234/v1`. |
+| `aiHelperEnabled` | `true` | Shows the AI helper in the panel, for the broadcaster, when the channel has an `aiUrl`. Independent of `aiChatEnabled`. |
 | `aiChatEnabled` | `true` | Enables or pauses AI replies to chat mentions. |
 | `aiChatLanguage` | `en` | Language used for AI replies in chat (`en` or `es`). The settings panel initially selects the user's panel language and saves it for this channel. |
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
@@ -332,7 +333,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.2.7'   # the package's version
+   $version = '0.3.0'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -638,6 +639,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
+| `random=(array)` | One value of a list, all with the same chance and without a limit of items. Empty when there are none. | `{random=({LIST.raffle.value})}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
 | `compareDate=(date1, date2)` | Shows the time between two dates in Spanish, regardless of which comes first. Accepts ISO 8601, Unix seconds or milliseconds, and an optional trailing `!`. Invalid dates render empty. | `{compareDate=({DATA.start_date}, {DATA.end_date})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
@@ -801,7 +803,7 @@ In templates:
 | `{LIST.name.ison}` | `true` if the list is open. |
 | `{LIST.name.find(key).timestamp}` | When the item was added, in milliseconds. |
 
-Missing optional fields render as `void`. Lists are refreshed after each list function or command, so a template can modify a list and show it in the same response:
+Missing optional fields render as `void`. In an `if`, a missing value is lower than anything, and `{LIST.name.value} == void` tells whether a list is empty; a whole list cannot be compared with anything else. Lists are refreshed after each list function or command, so a template can modify a list and show it in the same response:
 
 ```text
 !addcommand !join / {if=({addlistitem=(players, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}
@@ -909,6 +911,21 @@ Details:
 - Requests are queued and time out after `AI_TIMEOUT_MS`.
 - The bot asks `/models` for the model whose name matches `aiModel` (or the first one), again every 15 minutes or when `aiUrl` or `aiModel` change. Servers that do not provide model metadata still work with the configured model name.
 - Fixed AI messages follow `aiChatLanguage` and are defined in [`libs/core/src/services/aiService/aiConfig.ts`](libs/core/src/services/aiService/aiConfig.ts).
+
+### Panel helper
+
+With an `aiUrl` and `aiHelperEnabled` on (the default), the broadcaster sees a floating button in the panel that opens a chat with the same AI server. It works whether or not `aiChatEnabled` is on. The model must support tool calling.
+
+- It reads, creates, and changes commands, events, timers, lists, and alerts of the overlay (a text, or HTML and CSS without scripts), through the same checks as the panel, and links to each one. It answers in the language of the person.
+- Deleting or replacing something, and saving a command with a request the model wrote (it can send the channel's tokens), waits until the person accepts it in the panel. What uses that command (its alert, an event, a timer) waits with it and is saved with the same click.
+- For what Twitch knows (game, title, viewers, time live, followers, subscribers, how long somebody has been following, the age of their account) the model only writes `{TWITCH.game}` or the like, and the server writes the request ([twitchFacts.ts](libs/core/src/services/aiHelper/twitchFacts.ts)). It only reads Twitch, so it does not wait. Other requests to Twitch get their headers from the server, and the fields of the most used ones are checked ([twitchRequests.ts](libs/core/src/services/aiHelper/twitchRequests.ts)). The fields of any other API cannot be checked: try the command.
+- What a command does to the lists (add, remove, set, increase, empty) comes from the model as plain data, and the server writes the template ([listChanges.ts](libs/core/src/services/aiHelper/listChanges.ts)): small models get nested functions wrong.
+- Punctuation slips that can only mean one thing (missing braces, an `if` closed too early) are fixed ([templateRepair.ts](libs/core/src/services/aiHelper/templateRepair.ts)), and the result is rehearsed with the template engine before it is saved ([templateCheck.ts](libs/core/src/services/aiHelper/templateCheck.ts)): both sides of every `if` run with sample values and without effects. Unknown functions, variables, lists, or commands go back to the model as an error that says where it is, and so do fields an event does not have. Events, alerts, and API requests are saved only after the model read how they work; if it does not fix them, the panel says that something was not saved.
+- Links and @accounts written out in what it saves must come from the person's messages or the channel's commands: otherwise nothing is saved and the model has to ask for them.
+- The conversation lives in the server's memory, one per channel: the last 20 messages, cleared after 2 hours without use, on restart, or with **New conversation**. A message can take up to 12 requests to the AI server, each with at least 2 minutes to answer (more if `AI_TIMEOUT_MS` is longer). The same mistake three times ends it. When the model says it finished and a command the person named, or the alert, is missing, it is reminded (twice at most). When the provider's limit per minute runs out, it waits as long as the provider says (up to a minute, 4 times in a row) and goes on. The instructions and tools stay identical in every request, so providers with a prompt cache do not charge them in full; Groq does not count them in the limit either.
+- The AI server receives the conversation and the channel's configuration it asks for. It never receives tokens, API keys, values of user variables, or the items of lists (viewers can write them).
+
+To use any other AI instead, give it [`https://rungebot.app/docs/ai.md`](https://rungebot.app/docs/ai.md): the template language and the import format in under 4,000 tokens, generated from the documentation's reference by `yarn build:landing`. Ask it for a `.json` and [import it](#export-and-import).
 
 ## OBS integration
 
@@ -1173,6 +1190,7 @@ erDiagram
         int bot_id FK "nullable"
         boolean allow_mod_admin_commands "nullable"
         string ai_url "nullable"
+        int ai_helper_enabled "nullable"
         string ai_model "nullable"
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"
@@ -1357,7 +1375,7 @@ apps/                           Programs that wire the libraries together
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  web/                          The panel (React, Vite, TanStack Query and Router): api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
+  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)

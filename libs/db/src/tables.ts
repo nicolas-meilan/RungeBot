@@ -92,6 +92,7 @@ export interface ChatChannelSettingsTable {
   bot_id: number | null;
   allow_mod_admin_commands: number | null;
   ai_url: string | null;
+  ai_helper_enabled: number | null;
   ai_chat_enabled: number | null;
   ai_chat_language: string | null;
   ai_model: string | null;

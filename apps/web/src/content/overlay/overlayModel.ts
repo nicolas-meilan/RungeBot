@@ -255,3 +255,11 @@ export const composeHtmlDocument = ({ html, css, js }: { html: string; css: stri
   `<style>html,body{margin:0;background:transparent!important}\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>\n</head>\n<body>\n${html}`,
   `<script>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>\n</body>\n</html>`,
 ].join('\n');
+
+/** The catalog's key of the trigger a link names (ui/TargetLink): a command by any of its aliases. */
+export const findLinkedTrigger = (items: readonly OverlayCatalogItem[], link: string): string | undefined => {
+  const alias = link.startsWith('command:') ? link.slice('command:'.length).toLowerCase() : undefined;
+  return items.find(({ key, trigger, aliases }) => (
+    alias === undefined ? key === link : trigger.sourceType === 'command' && aliases?.some((candidate) => candidate.toLowerCase() === alias)
+  ))?.key;
+};

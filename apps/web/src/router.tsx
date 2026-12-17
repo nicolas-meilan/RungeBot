@@ -168,6 +168,11 @@ const searchFilter = (raw: Record<string, unknown>): { search?: string } => (
   typeof raw.search === 'string' && raw.search ? { search: raw.search } : {}
 );
 
+/** The trigger a link selects in the overlay editor (ui/TargetLink). */
+const overlayTrigger = (raw: Record<string, unknown>): { trigger?: string } => (
+  typeof raw.trigger === 'string' && raw.trigger ? { trigger: raw.trigger } : {}
+);
+
 const rootRoute = createRootRoute({ component: SessionGate });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home });
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/setup', component: Setup });
@@ -187,7 +192,7 @@ const listRoute = createRoute({ getParentRoute: () => channelRoute, path: '/list
 const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '/variables', component: Variables });
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
 const aiSettingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/ai', component: AiSettings });
-const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', component: Overlay });
+const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', validateSearch: overlayTrigger, component: Overlay });
 const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
 const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot', component: BotSection });
 const docsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/docs', component: DocsLayout });

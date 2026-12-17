@@ -7,6 +7,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel, Session } from '@runge-bot/contracts/session';
+import { AiHelper } from '../aiHelper/AiHelper';
 import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -254,7 +255,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
           </div>
         </nav>
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* With the AI helper's button, the page ends with room for it: scrolled to the end, it covers nothing. */}
+        <div className="relative flex min-w-0 flex-1 flex-col has-[[data-ai-helper]]:[--helper-space:--spacing(16)]">
           <Backdrop />
           <header className="relative z-10 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-nav/90 px-4 backdrop-blur lg:hidden">
             <Button
@@ -288,11 +290,12 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                 wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
               )}
             >
-              <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'py-6 lg:py-9')}>
+              <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'pt-6 pb-[calc(--spacing(6)+var(--helper-space,0px))] lg:pt-9 lg:pb-[calc(--spacing(9)+var(--helper-space,0px))]')}>
                 <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
               </div>
             </div>
           </main>
+          {channel?.access === 'broadcaster' && <AiHelper key={channel.id} channelId={channel.id} />}
         </div>
       </div>
     </DesktopUpdateProvider>

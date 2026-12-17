@@ -134,6 +134,7 @@ export const capturePanelError = (error: unknown, properties: PanelEventProperti
 const ACTION_WORDS = new Set([
   'commands', 'defaults', 'events', 'eventsub', 'powerup', 'timers', 'lists', 'items', 'clean', 'availability', 'variables',
   'settings', 'overlay', 'triggers', 'remove', 'assets', 'token', 'status', 'pause', 'resume', 'messages', 'import', 'export',
+  'ai-helper', 'confirmations',
 ]);
 
 /**

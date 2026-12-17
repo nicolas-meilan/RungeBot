@@ -349,6 +349,7 @@ describe('channel:config script', () => {
       output: [
         'allowModAdminCommands = false (default)',
         'aiUrl = (empty) (default)',
+        'aiHelperEnabled = true (default)',
         'aiChatEnabled = true (default)',
         'aiChatLanguage = en (default)',
         'aiModel = (empty) (default)',

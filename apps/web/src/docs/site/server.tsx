@@ -1,6 +1,7 @@
 import { createMemoryHistory } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
 import i18n from '../../i18n';
+import { aiGuide } from '../aiGuide';
 import type { DocsLanguage } from '../model';
 import { DocsSiteApp } from './DocsSiteApp';
 import { createDocsSiteRouter } from './router';
@@ -11,7 +12,7 @@ import { docsSite, docsSitePages, docsSiteTitle, DOCS_SITE_LANGUAGES, type DocsS
  * the pages to write and the HTML of each one.
  */
 
-export { DOCS_SITE_LANGUAGES, docsSite, docsSitePages };
+export { aiGuide, DOCS_SITE_LANGUAGES, docsSite, docsSitePages };
 
 export interface RenderedDocsPage {
   /** The body of #root. */

@@ -324,7 +324,7 @@ describe('channel API', () => {
 
   it('reads, changes, and resets settings, which the bot sees at once', async () => {
     await expect(as('streamer', channel('/settings'))).resolves.toMatchObject({
-      body: { settings: { allowModAdminCommands: false, aiChatEnabled: true, aiChatLanguage: 'en', aiMemoryMessages: 5, aiCooldownSeconds: 5, allowModPanel: false }, stored: {} },
+      body: { settings: { allowModAdminCommands: false, aiHelperEnabled: true, aiChatEnabled: true, aiChatLanguage: 'en', aiMemoryMessages: 5, aiCooldownSeconds: 5, allowModPanel: false }, stored: {} },
     });
     await expect(as('streamer', channel('/settings/aimemorymessages'), { method: 'PUT', body: { value: 20 } }))
       .resolves.toMatchObject({ status: 200, body: { settings: { aiMemoryMessages: 20 }, stored: { aiMemoryMessages: 20 } } });
