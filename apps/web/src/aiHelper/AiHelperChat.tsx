@@ -14,6 +14,7 @@ import { cn } from '../ui/cn';
 import { Alert, ErrorMessage, Loading } from '../ui/messages';
 import { TargetLink, type LinkTarget } from '../ui/TargetLink';
 import { helperGradientClass } from './look';
+import { Markdown } from './Markdown';
 
 type Item = Pick<AiHelperResult, 'kind' | 'name' | 'source'>;
 
@@ -39,12 +40,12 @@ const itemTarget = (channelId: string, { kind, name, source }: Item): LinkTarget
 };
 
 const Bubble = ({ mine = false, children }: { mine?: boolean; children: ReactNode }) => (
-  <p className={cn(
-    'm-0 max-w-[90%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]',
-    mine ? 'self-end rounded-br-sm bg-[#7650f0] text-white' : 'self-start rounded-bl-sm bg-raised text-fg',
+  <div className={cn(
+    'max-w-[90%] rounded-2xl px-3 py-2 text-sm [overflow-wrap:anywhere]',
+    mine ? 'self-end rounded-br-sm bg-[#7650f0] whitespace-pre-wrap text-white' : 'self-start rounded-bl-sm bg-raised text-fg',
   )}>
     {children}
-  </p>
+  </div>
 );
 
 /** What was saved or removed, with the way to it. */
@@ -203,7 +204,9 @@ export const AiHelperChat = ({ channelId, open, onClose }: { channelId: string; 
 
   const renderMessage = (message: AiHelperMessage) => (
     <div key={message.id} className="flex flex-col gap-2.5">
-      {message.text && <Bubble mine={message.role === 'user'}>{message.text}</Bubble>}
+      {message.text && (
+        message.role === 'user' ? <Bubble mine>{message.text}</Bubble> : <Bubble><Markdown text={message.text} /></Bubble>
+      )}
       {message.results.map((result, index) => <ResultCard key={index} channelId={channelId} result={result} onOpen={onOpenResult} />)}
       {message.confirmations.map((confirmation) => (
         <ConfirmationCard

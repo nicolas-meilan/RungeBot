@@ -156,6 +156,35 @@ describe('the AI helper chat', () => {
     expect(received).toEqual([{ path: 'confirmations/c1', body: { accept: false } }]);
   });
 
+  it('shows the Markdown of the AI, and nothing of what the person writes as such', async () => {
+    mockChannel();
+    mockHelper(() => [], [
+      message('1', 'user', 'A **list**'),
+      message('2', 'assistant', [
+        'Done. I created **jugadores2** and *two* commands:', '',
+        '* **!unirme2** – adds `{USER.displayName}`', '', '* !salirse2', '  - of user_name_x', '',
+        '1. First', '2. Second', '',
+        '| Name | Uses |', '|---|---|', '| dice | 3 * 4 * 5 |', '',
+        '```', '**as it is**', '```',
+        '[guide](https://rungebot.app) [bad](javascript:alert(1)) <img src=x>',
+      ].join('\n')),
+    ]);
+    renderApp(`/channels/${OWN}/commands`);
+    const chat = await openChat();
+    expect((await within(chat).findByText('jugadores2')).tagName).toBe('STRONG');
+    expect(within(chat).getByText('two').tagName).toBe('EM');
+    expect(within(chat).getByText('{USER.displayName}').tagName).toBe('CODE');
+    expect(within(chat).getByText('A **list**')).toBeTruthy();
+    const [bullets, numbers] = within(chat).getAllByRole('list');
+    expect(within(bullets!).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual(['!unirme2 – adds {USER.displayName}', '!salirse2', 'of user_name_x']);
+    expect(within(numbers!).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(chat).getByRole('cell', { name: '3 * 4 * 5' })).toBeTruthy();
+    expect(within(chat).getByText('**as it is**').tagName).toBe('PRE');
+    expect(within(chat).getByRole('link', { name: 'guide' }).getAttribute('href')).toBe('https://rungebot.app');
+    expect(within(chat).queryByRole('link', { name: 'bad' })).toBeNull();
+    expect(within(chat).getByText(/<img src=x>/)).toBeTruthy();
+  });
+
   it('says why the AI did not answer', async () => {
     mockHelper(() => [], [message('1', 'user', 'Hi'), message('2', 'assistant', '', { error: 'rate-limit' })]);
     renderApp(`/channels/${OWN}/commands`);
