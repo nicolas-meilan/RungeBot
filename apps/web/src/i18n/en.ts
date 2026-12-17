@@ -333,6 +333,17 @@ export const en = {
       name: { title: 'Name the list', text: 'Choose a short name. Commands can add and remove viewers from this list.' },
       save: { title: 'Create the list', text: 'Create it, then open it to add items or use it from a chat command.' },
     } },
+    ai: { createKey: 'Create an API key on Groq', steps: {
+      aiUrl: { title: 'Connect an AI provider', text: 'This is the address of the service that runs the AI. We will use Groq as the example: it has a free tier, with limits. Copy this URL, paste it in the field, and press Save.' },
+      aiApiKey: { title: 'Add your API key', text: 'It is the private key the provider gives you. Create one on Groq with this link, paste it here, and press Save. Groq shows it only once; do not share it with anyone.' },
+      aiModel: { title: 'Choose the model', text: 'It is the AI that writes the answers. On Groq you can use this one: paste it and press Save. If you leave it empty, the first model of the list is used, which may not be made for chatting.' },
+      aiHelperEnabled: { title: 'Get help in the panel', text: 'Shows a button at the bottom right, only for you: ask it for commands, events, timers, lists, or alerts, and it creates them. The switch saves by itself.' },
+      aiChatEnabled: { title: 'Let the bot answer in chat', text: 'When it is on, the bot answers whoever mentions it. Turning it off keeps your settings and does not change the panel helper. It also saves by itself.' },
+      aiMemoryMessages: { title: 'Decide how much it remembers', text: 'How many recent messages the AI takes into account in chat, from 1 to 50. More messages give it more context, and use more of your provider\'s quota. You can leave it as it is.' },
+      aiCooldownSeconds: { title: 'Set a pause between answers', text: 'The minimum seconds between two AI answers in chat. It avoids spam and takes care of your quota; 0 removes the pause. You can leave it as it is.' },
+      aiChatLanguage: { title: 'Choose the language of the answers', text: 'The language the AI answers your viewers in. It does not change the panel\'s language, and it saves by itself.' },
+      aiTrigger: { title: 'Choose how to call the AI', text: 'The text that sends a message to the AI, such as !ai. If you leave it empty, people call it by mentioning the bot with @. That is all: try it in your chat!' },
+    } },
   },
   about: {
     community: 'Community',

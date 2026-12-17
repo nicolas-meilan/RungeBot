@@ -335,6 +335,17 @@ export const es: Translation = {
       name: { title: 'Ponle nombre a la lista', text: 'Elige un nombre corto. Los comandos pueden sumar y quitar usuarios de esta lista.' },
       save: { title: 'Crea la lista', text: 'Créala y ábrela para sumar elementos o usarla desde un comando del chat.' },
     } },
+    ai: { createKey: 'Crear una API key en Groq', steps: {
+      aiUrl: { title: 'Conecta un proveedor de IA', text: 'Aquí va la dirección del servicio que hace funcionar la IA. Vamos a usar Groq de ejemplo: tiene un nivel gratuito, con límites. Copia esta URL, pégala en el campo y presiona Guardar.' },
+      aiApiKey: { title: 'Agrega tu API key', text: 'Es la clave privada que te da el proveedor. Crea una en Groq con este enlace, pégala aquí y presiona Guardar. Groq la muestra una sola vez; no la compartas con nadie.' },
+      aiModel: { title: 'Elige el modelo', text: 'Es la IA que escribe las respuestas. En Groq puedes usar este: pégalo y presiona Guardar. Si lo dejas vacío se usa el primero de la lista, que puede no servir para chatear.' },
+      aiHelperEnabled: { title: 'Recibe ayuda en el panel', text: 'Muestra un botón abajo a la derecha, solo para ti: pídele comandos, eventos, timers, listas o alertas y los crea. Este interruptor se guarda solo.' },
+      aiChatEnabled: { title: 'Deja que el bot responda en el chat', text: 'Encendido, el bot le responde a quien lo menciona. Apagarlo no borra tu configuración ni cambia el asistente del panel. También se guarda solo.' },
+      aiMemoryMessages: { title: 'Decide cuánto recuerda', text: 'Cuántos mensajes recientes tiene en cuenta la IA en el chat, de 1 a 50. Con más mensajes tiene más contexto y gasta más cuota de tu proveedor. Puedes dejarlo como está.' },
+      aiCooldownSeconds: { title: 'Pon una pausa entre respuestas', text: 'Los segundos mínimos entre dos respuestas de la IA en el chat. Evita el spam y cuida tu cuota; con 0 no hay pausa. Puedes dejarlo como está.' },
+      aiChatLanguage: { title: 'Elige el idioma de las respuestas', text: 'El idioma en que la IA le responde a tu público. No cambia el idioma del panel y se guarda solo.' },
+      aiTrigger: { title: 'Elige cómo llamar a la IA', text: 'El texto que le manda un mensaje a la IA, como !ia. Si lo dejas vacío, la llaman mencionando al bot con @. Eso es todo: ¡pruébala en tu chat!' },
+    } },
   },
   about: {
     community: 'Comunidad',

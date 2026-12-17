@@ -316,6 +316,75 @@ describe('settings', () => {
     ]);
   });
 
+  describe('AI setup guide', () => {
+    const CHANNEL = '00000000-0000-4000-8000-000000000001';
+    const openAi = () => renderApp(`/channels/${CHANNEL}/ai`);
+
+    it('explains every option the first time, with Groq as the example, and goes on after saving', async () => {
+      mockSession();
+      const { received } = mockSettings();
+      openAi();
+      const guide = within(await screen.findByRole('dialog', { name: 'Connect an AI provider' }));
+      expect(guide.getByText('https://api.groq.com/openai/v1')).toBeTruthy();
+      expect(guide.getByRole('button', { name: 'Copy' })).toBeTruthy();
+
+      const server = within(screen.getByRole('form', { name: 'Server URL setting' }));
+      await userEvent.type(server.getByLabelText('Server URL'), 'https://api.groq.com/openai/v1');
+      await userEvent.click(server.getByRole('button', { name: 'Save' }));
+      await server.findByRole('status');
+      expect(received).toContainEqual({ method: 'PUT', path: '/settings/aiUrl', body: { value: 'https://api.groq.com/openai/v1' } });
+
+      const seen = [guide.getByRole('heading').textContent];
+      for (let step = 2; step <= 9; step += 1) {
+        await userEvent.click(guide.getByRole('button', { name: 'Next' }));
+        expect(guide.getByText(`FIRST TIME · ${step} OF 9`)).toBeTruthy();
+        seen.push(guide.getByRole('heading').textContent);
+        const link = guide.queryByRole('link');
+        expect(link?.getAttribute('href')).toBe(step === 2 ? 'https://console.groq.com/keys' : undefined);
+        if (step === 3) expect(guide.getByText('openai/gpt-oss-20b')).toBeTruthy();
+      }
+      expect(new Set(seen).size).toBe(9);
+      await userEvent.click(guide.getByRole('button', { name: 'Finish guide' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(localStorage.getItem(`runge_bot_manual_ai_created:${CHANNEL}`)).toBe('1');
+    });
+
+    it('brings up the option of each step', async () => {
+      const scrolled: Array<string | undefined> = [];
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+        scrolled.push((this as HTMLElement).dataset.firstCreate);
+      });
+      mockSession();
+      mockSettings();
+      openAi();
+      const options = ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'];
+      for (const [index, option] of options.entries()) {
+        if (index > 0) await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+        await waitFor(() => expect(scrolled.at(-1)).toBe(`ai-${option}`));
+      }
+    });
+
+    it('does not come back once skipped', async () => {
+      mockSession();
+      mockSettings();
+      const first = openAi();
+      await userEvent.click(await screen.findByRole('button', { name: 'Skip guide' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      first.unmount();
+      openAi();
+      await screen.findByLabelText('Server URL');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('does not show when the AI is already set up', async () => {
+      mockSession();
+      mockSettings({ aiUrl: 'http://localhost:1234/v1' });
+      openAi();
+      await screen.findByLabelText('Server URL');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   it('changes the command prefix', async () => {
     mockSession();
     const { received } = mockSettings();

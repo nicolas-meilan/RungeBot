@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { settingsSchema, type ChannelSettingKey, type ChannelSettings, type Settings } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../channel/currentChannel';
+import { FirstCreateCoach, useFirstCreateGuide } from '../content/FirstCreateGuide';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
@@ -22,7 +23,8 @@ import { useLocation } from '@tanstack/react-router';
 type BooleanSetting = { [Key in ChannelSettingKey]: ChannelSettings[Key] extends boolean ? Key : never }[ChannelSettingKey];
 type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
 
-const settingBoxClass = 'flex flex-col gap-3 rounded-xl border border-line bg-bg/40 p-4';
+// The top margin leaves the box below the edge when the AI guide scrolls to it.
+const settingBoxClass = 'scroll-mt-8 flex flex-col gap-3 rounded-xl border border-line bg-bg/40 p-4';
 
 /** A setting that is on or off: it saves as soon as it changes. */
 const SwitchSetting = ({ settingKey, settings }: { settingKey: BooleanSetting; settings: Settings }) => {
@@ -31,7 +33,7 @@ const SwitchSetting = ({ settingKey, settings }: { settingKey: BooleanSetting; s
   const id = useId();
   const save = useChannelWrite(channel.id, 'settings');
   return (
-    <div className={settingBoxClass}>
+    <div className={settingBoxClass} data-first-create={`ai-${settingKey}`}>
       <Switch
         id={`${id}-switch`}
         label={t(`settings.${settingKey}.label`)}
@@ -85,7 +87,7 @@ const ValueSettingForm = ({ settingKey, placeholder, numeric = false, settings }
   };
   const error = save.error ?? reset.error;
   return (
-    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label })}>
+    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label })} data-first-create={`ai-${settingKey}`}>
       <Field label={label} htmlFor={`${id}-value`} hint={hint} hintId={`${id}-hint`}>
         <Input
           id={`${id}-value`}
@@ -134,7 +136,7 @@ const AiApiKeyForm = ({ settings }: { settings: Settings }) => {
   };
   const error = save.error ?? remove.error;
   return (
-    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label: t('settings.aiApiKey.label') })}>
+    <form className={settingBoxClass} onSubmit={submit} aria-label={t('settings.formLabel', { label: t('settings.aiApiKey.label') })} data-first-create="ai-aiApiKey">
       <Field label={t('settings.aiApiKey.label')} htmlFor={`${id}-value`} hint={t('settings.aiApiKey.hint')} hintId={`${id}-hint`}>
         <Input
           id={`${id}-value`}
@@ -177,7 +179,7 @@ const AiChatLanguageSetting = ({ settings }: { settings: Settings }) => {
   }, [channel.id, i18n.resolvedLanguage, save, settings.settings.aiChatLanguage, settings.stored.aiChatLanguage]);
 
   return (
-    <div className={settingBoxClass}>
+    <div className={settingBoxClass} data-first-create="ai-aiChatLanguage">
       <Field label={t('settings.aiChatLanguage.label')} hint={t('settings.aiChatLanguage.hint')}>
         <LanguageSelect
           ariaLabel={t('settings.aiChatLanguage.label')}
@@ -192,6 +194,21 @@ const AiChatLanguageSetting = ({ settings }: { settings: Settings }) => {
       <ErrorMessage error={save.error} />
     </div>
   );
+};
+
+/**
+ * The guide of the AI page. It opens by itself while the channel never had an AI server or key, and goes on
+ * after they are saved, until the person skips or finishes it.
+ */
+const AiSetupGuide = ({ channelId, configured }: { channelId: string; configured: boolean }) => {
+  const guide = useFirstCreateGuide(channelId, 'ai');
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current) return;
+    checked.current = true;
+    if (!configured) guide.begin();
+  }, [configured, guide]);
+  return <FirstCreateCoach resource="ai" active={guide.active} onClose={guide.dismiss} onFinish={guide.complete} />;
 };
 
 /** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
@@ -268,6 +285,7 @@ export const SettingsPage = () => {
           {!isAiPage && <PrivacySettings />}
         </div>
       )}
+      {data && isAiPage && <AiSetupGuide key={channel.id} channelId={channel.id} configured={data.settings.aiUrl !== '' || data.aiApiKey} />}
     </>
   );
 };
