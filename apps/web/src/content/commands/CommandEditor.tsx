@@ -15,7 +15,7 @@ import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/Unsave
 import { Card, CardHeader } from '../../ui/Card';
 import { Checkbox, Field, FormActions, FormRow, Hint, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
-import { Alert, ErrorMessage, explainError, Success } from '../../ui/messages';
+import { ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
@@ -124,16 +124,16 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, saving, saveError, saved, firstTime = false, onVariablesOpenChange }: {
+const CommandFormView = ({ initial, submitLabel, onSave, onError, saving, saved, firstTime = false, onVariablesOpenChange }: {
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
   onSave: (save: CommandSave) => void;
-  onValidationError?: (message: string) => void;
+  /** What the form could not read (JSON), before it is sent. */
+  onError: (message: string) => void;
   saving: boolean;
-  saveError: unknown;
   saved: boolean;
 }) => {
   const { t } = useTranslation();
@@ -155,7 +155,6 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
     if (saved) sessionStorage.removeItem(draftKey);
     else sessionStorage.setItem(draftKey, JSON.stringify(form));
   }, [draftKey, form, saved]);
-  const [localError, setLocalError] = useState<string>();
   const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
   const everyone = form.allowedRoles.includes('BASIC');
   const responseContexts: TemplateContext[] = form.hasRequest ? ['command', 'response'] : ['command'];
@@ -167,20 +166,14 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
   const submit = (event: FormEvent) => {
     event.preventDefault();
     try {
-      const body = toCommandBody(form);
-      setLocalError(undefined);
-      onSave({ body, subcommands: form.preset?.subcommands ?? [] });
+      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (onValidationError) setLocalError(undefined);
-      else setLocalError(message);
-      onValidationError?.(message);
+      onError(error instanceof Error ? error.message : String(error));
     }
   };
 
   const applyPreset = (preset: TwitchPreset) => {
     const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitSubcommands(preset, storedCommands.data ?? []);
-    setLocalError(undefined);
     setForm({ ...toCommandForm(command), preset: { definition: command.definition, subcommands, needsBotMod, needsNewLogin } });
   };
   // The command that already has one of the names the preset is about to use.
@@ -324,11 +317,8 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       </Card>
 
       <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-pop backdrop-blur">
-        {localError && <Alert>{localError}</Alert>}
-        <ErrorMessage error={firstTime ? undefined : saveError} />
         <FormActions className="pt-0">
           <Button type="submit" variant="primary" disabled={saving} data-first-create="commands-save">{submitLabel}</Button>
-          {saved && <Success>{t('common.saved')}</Success>}
         </FormActions>
       </div>
       </form>
@@ -368,9 +358,8 @@ export const NewCommandPage = () => {
         onVariablesOpenChange={setVariablesOpen}
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
-        saveError={save.error}
         saved={save.isSuccess}
-        onValidationError={showCommandError}
+        onError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
             allowNextUnsavedNavigation();
@@ -407,6 +396,8 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
   const hash = useRouterState({ select: (state) => state.location.hash });
   const [alias] = command.aliases;
   const save = useSaveCommand(channelId, alias);
+  const { showToast } = useToast();
+  const showSaveError = (error: unknown) => showToast({ tone: 'error', title: t('toast.commandSaveError.title', { reason: explainError(error) }) });
 
   useEffect(() => {
     const id = decodeURIComponent(hash.replace(/^#/, ''));
@@ -418,16 +409,18 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
         initial={toCommandForm(command)}
         submitLabel={t('common.save')}
         saving={save.isPending}
-        saveError={save.error}
         saved={save.isSuccess}
+        onError={showSaveError}
         onSave={(body) => save.mutate(body, {
           // The address follows the command when its first alias changed.
           onSuccess: (saved) => {
+            showToast({ tone: 'success', title: t('toast.commandSaved.title', { name: aliasLabel(saved.aliases[0]) }) });
             if (saved.aliases[0] !== alias) {
               allowNextUnsavedNavigation();
               void navigate({ to: '/channels/$channelId/commands/$alias', params: { channelId: String(channelId), alias: saved.aliases[0] }, replace: true });
             }
           },
+          onError: showSaveError,
         })}
       />
       <CommandDefaults channelId={channelId} alias={alias} />

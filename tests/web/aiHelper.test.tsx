@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AiHelperConversation, AiHelperMessage } from '@runge-bot/contracts/aiHelper';
 import type { ChannelSettings } from '@runge-bot/contracts/channels';
+import { POSITION_KEY } from '../../apps/web/src/aiHelper/useLauncher';
 import i18n from '../../apps/web/src/i18n';
 import { DEFAULT_SETTINGS, mockSession, mockStatus, network, renderApp } from './helpers';
 
@@ -76,6 +77,86 @@ describe('the AI helper button', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: OPEN }));
     expect((within(await openChat()).getByRole('textbox', { name: PLACEHOLDER }) as HTMLTextAreaElement).value).toBe('A dice');
+  });
+
+  /** Presses the button, moves the pointer by that much, and lets go: the browser sends a click after it. */
+  const drag = (button: HTMLElement, x: number, y: number) => {
+    fireEvent.pointerDown(button, { button: 0, pointerId: 1, clientX: 900, clientY: 700 });
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 900 + x, clientY: 700 + y });
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 900 + x, clientY: 700 + y });
+    fireEvent.click(button, { detail: 1 });
+  };
+  const placeOf = ({ style }: HTMLElement) => [style.left, style.top].map((value) => parseInt(value, 10));
+
+  it('moves by dragging without opening the chat, which then opens to the side with room, and stays there', async () => {
+    mockChannel();
+    mockHelper((_write, conversation) => conversation);
+    const first = renderApp(`/channels/${OWN}/commands`);
+    const button = await screen.findByRole('button', { name: OPEN });
+    const [left, top] = placeOf(button);
+    drag(button, 3, 0);
+    expect(placeOf(button)).toEqual([left, top]);
+    expect(await screen.findByRole('dialog', { name: 'RungeBot assistant' })).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+
+    drag(button, -5000, -5000);
+    expect(placeOf(button)).toEqual([26, 26]);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(placeOf(await openChat())).toEqual([26, 96]);
+
+    first.unmount();
+    renderApp(`/channels/${OWN}/commands`);
+    expect(placeOf(await screen.findByRole('button', { name: OPEN }))).toEqual([26, 26]);
+  });
+
+  it('stays next to the open chat, which follows it, and closes it', async () => {
+    mockChannel();
+    mockHelper((_write, conversation) => conversation);
+    renderApp(`/channels/${OWN}/commands`);
+    const button = await screen.findByRole('button', { name: OPEN });
+    const chat = await openChat();
+    await userEvent.type(within(chat).getByRole('textbox', { name: PLACEHOLDER }), 'A dice');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.classList.contains('hidden')).toBe(false);
+    const before = placeOf(chat);
+
+    drag(button, -5000, 0);
+    expect(placeOf(chat)[0]).toBeLessThan(before[0]!);
+    expect((within(chat).getByRole('textbox', { name: PLACEHOLDER }) as HTMLTextAreaElement).value).toBe('A dice');
+    await userEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('goes back to its corner with a double click, without opening the chat', async () => {
+    localStorage.setItem(POSITION_KEY, JSON.stringify({ x: 0, y: 0 }));
+    mockChannel();
+    renderApp(`/channels/${OWN}/commands`);
+    const button = await screen.findByRole('button', { name: OPEN });
+    expect(placeOf(button)).toEqual([26, 26]);
+    await userEvent.dblClick(button);
+    expect(placeOf(button)).toEqual([window.innerWidth - 26 - 58, window.innerHeight - 26 - 58]);
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(POSITION_KEY)).toBeNull();
+  });
+
+  it('moves with the arrows', async () => {
+    mockChannel();
+    renderApp(`/channels/${OWN}/commands`);
+    const button = await screen.findByRole('button', { name: OPEN });
+    const [left, top] = placeOf(button);
+    button.focus();
+    await userEvent.keyboard('{ArrowLeft}{ArrowUp}{ArrowUp}');
+    expect(placeOf(button)).toEqual([left! - 24, top! - 48]);
+  });
+
+  it('ignores a stored position it cannot read', async () => {
+    localStorage.setItem(POSITION_KEY, '{"x":"left"}');
+    mockChannel();
+    renderApp(`/channels/${OWN}/commands`);
+    expect(placeOf(await screen.findByRole('button', { name: OPEN }))).toEqual([window.innerWidth - 84, window.innerHeight - 84]);
   });
 });
 

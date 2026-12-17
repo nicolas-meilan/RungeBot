@@ -16,6 +16,7 @@ import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { useFirstCreateGuide } from '../FirstCreateGuide';
 
@@ -27,6 +28,7 @@ const TimerRow = ({ channelId, canExport, timer }: { channelId: string; canExpor
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'timers');
   const exporter = useExportArchive();
+  const { report } = useResultToast();
   return (
     <tr>
       <td data-label={t('timers.columns.timer')} className="font-semibold [overflow-wrap:anywhere] text-fg">{timer.name}</td>
@@ -61,11 +63,9 @@ const TimerRow = ({ channelId, canExport, timer }: { channelId: string; canExpor
             label={t('timers.deleteLabel', { name: timer.name })}
             question={t('timers.deleteQuestion', { name: timer.name })}
             pending={remove.isPending}
-            onConfirm={() => remove.mutate({ path: channelPath(channelId, 'timers', timer.name), method: 'DELETE' })}
+            onConfirm={() => void report(remove.mutateAsync({ path: channelPath(channelId, 'timers', timer.name), method: 'DELETE' }), t('toast.timerDeleted', { name: timer.name }))}
           />
         </div>
-        <ErrorMessage error={exporter.error} />
-        <ErrorMessage error={remove.error} />
       </td>
     </tr>
   );

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { List } from '@runge-bot/contracts/channels';
-import { mockExportDownload, mockSession, network, renderApp, writeTemplate } from './helpers';
+import { findToast, mockExportDownload, mockSession, network, renderApp, writeTemplate } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -95,6 +95,7 @@ describe('lists', () => {
     expect(status).toBeTruthy();
     await userEvent.click(status);
     expect(await within(heading).findByText('Closed')).toBeTruthy();
+    expect(await findToast('List cola closed')).toBeTruthy();
     expect(received).toEqual([{ method: 'PUT', path: '/lists/cola/availability', body: { available: false } }]);
   });
 
@@ -171,12 +172,14 @@ describe('lists', () => {
     await userEvent.type(within(add).getByLabelText('Key'), 'pepe');
     await userEvent.type(within(add).getByLabelText('Value'), 'Otro');
     await userEvent.click(within(add).getByRole('button', { name: 'Add item' }));
-    expect((await within(add).findByRole('alert')).textContent).toBe('The item is already in the list.');
+    expect(await findToast('That item is already in the list.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.clear(within(add).getByLabelText('Key'));
     await userEvent.type(within(add).getByLabelText('Key'), 'ana');
     await userEvent.type(within(add).getByLabelText('More fields (JSON, optional)'), '{{"rango": "plata"}');
     await userEvent.click(within(add).getByRole('button', { name: 'Add item' }));
     expect(await screen.findByRole('region', { name: 'Items (3)' })).toBeTruthy();
+    expect(await findToast('Item ana added')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit juan' }));
     const edit = screen.getByRole('form', { name: 'Edit item juan' });
@@ -185,6 +188,7 @@ describe('lists', () => {
     await userEvent.type(within(edit).getByLabelText('Fields (JSON)'), '{{"rango": "bronce"}');
     await userEvent.click(within(edit).getByRole('button', { name: 'Save item' }));
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit item juan' })).toBeNull());
+    expect(await findToast('Item juan saved')).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove pepe' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -195,6 +199,7 @@ describe('lists', () => {
       { method: 'PATCH', path: '/lists/cola/items/juan', body: { changes: { rango: 'bronce' } } },
       { method: 'DELETE', path: '/lists/cola/items/pepe' },
     ]);
+    expect(await findToast('Item pepe removed')).toBeTruthy();
   });
 
   it('empties the list, changes its expiration, and deletes it', async () => {
@@ -204,6 +209,7 @@ describe('lists', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove every item of cola' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('The list is empty.')).toBeTruthy();
+    expect(await findToast('List cola emptied')).toBeTruthy();
 
     const minutes = screen.getByLabelText('Items expire after (minutes)');
     expect((minutes as HTMLInputElement).value).toBe('120');
@@ -212,6 +218,7 @@ describe('lists', () => {
     await writeTemplate('Action when an item expires', 'Chau {ITEM.key}');
     await userEvent.click(screen.getByRole('button', { name: 'Save expiration' }));
     expect(await screen.findByRole('heading', { name: 'Expiration: After 30 minutes' })).toBeTruthy();
+    expect(await findToast('Expiration saved')).toBeTruthy();
     await userEvent.clear(minutes);
     await userEvent.click(screen.getByRole('button', { name: 'Save expiration' }));
     expect(await screen.findByRole('heading', { name: 'Expiration: Never' })).toBeTruthy();
@@ -225,6 +232,7 @@ describe('lists', () => {
       { method: 'PUT', path: '/lists/cola', body: { expiration: null } },
       { method: 'DELETE', path: '/lists/cola' },
     ]);
+    expect(await findToast('List cola deleted')).toBeTruthy();
   });
 
   it('says when a list does not exist', async () => {

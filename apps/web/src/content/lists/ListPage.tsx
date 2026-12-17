@@ -11,7 +11,7 @@ import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
 import { BackIcon, backLinkClass, EmptyState, PageHeader, Stack } from '../../ui/layout';
 import i18n from '../../i18n';
-import { Alert, ErrorMessage, Success } from '../../ui/messages';
+import { Alert, ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { parseJsonObject } from '../commands/commandForm';
 import { EditorGuide } from '../../docs/EditorGuide';
@@ -19,6 +19,7 @@ import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { AvailabilityButton } from './ListsPage';
 import { cellText, expirationLabel, extraFields, listListSchema, TIMESTAMP_FIELD, type ListItem } from './lists';
 
@@ -31,6 +32,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const id = useId();
   const save = useChannelWrite(channelId, 'lists');
+  const { report } = useResultToast();
   const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
   const [action, setAction] = useState(list.expiration?.action ?? '');
   const initial = { minutes: list.expiration ? String(list.expiration.minutes) : '', action: list.expiration?.action ?? '' };
@@ -39,7 +41,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const expiration = minutes.trim() ? { minutes: Number(minutes), action } : null;
-    save.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } });
+    void report(save.mutateAsync({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } }), t('toast.expirationSaved'));
   };
   return (
     <>
@@ -71,10 +73,8 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
         >
           <TemplateField ref={actionField} id={`${id}-action`} label={t('list.expiration.action')} contexts={['expiration']} value={action} onChange={setAction} />
         </Field>
-        <ErrorMessage error={save.error} />
         <FormActions>
           <Button type="submit" disabled={save.isPending}>{t('list.expiration.save')}</Button>
-          {save.isSuccess && <Success>{t('common.saved')}</Success>}
         </FormActions>
       </Card>
     </form>
@@ -94,7 +94,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
   const [fields, setFields] = useState(editing ? JSON.stringify(editableFields(editing), null, 2) : '');
   const initial = { key: '', value: '', fields: editing ? JSON.stringify(editableFields(editing), null, 2) : '' };
   const dirty = !write.isSuccess && JSON.stringify({ key, value, fields }) !== JSON.stringify(initial);
-  const [localError, setLocalError] = useState<string>();
+  const { failed, report } = useResultToast();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -102,15 +102,14 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
     try {
       if (fields.trim()) extra = parseJsonObject(fields, t('list.form.fieldsField'));
     } catch (error) {
-      setLocalError((error as Error).message);
+      failed((error as Error).message);
       return;
     }
-    setLocalError(undefined);
     const done = { onSuccess: () => { setKey(''); setValue(''); setFields(''); onDone(); } };
     if (editing) {
-      write.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', String(editing.key)), method: 'PATCH', body: { changes: extra } }, done);
+      void report(write.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'items', String(editing.key)), method: 'PATCH', body: { changes: extra } }, done), t('toast.itemSaved', { name: String(editing.key) }));
     } else {
-      write.mutate({ path: channelPath(channelId, 'lists', list.name, 'items'), method: 'POST', body: { item: { ...extra, key, value } } }, done);
+      void report(write.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'items'), method: 'POST', body: { item: { ...extra, key, value } } }, done), t('toast.itemAdded', { name: key }));
     }
   };
 
@@ -140,8 +139,6 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
           onChange={(event) => setFields(event.target.value)}
         />
       </Field>
-      {localError && <Alert>{localError}</Alert>}
-      <ErrorMessage error={write.error} />
       <FormActions>
         <Button type="submit" variant="primary" disabled={write.isPending}>{editing ? t('list.form.save') : t('list.form.add')}</Button>
         {editing && <Button variant="ghost" onClick={onDone}>{t('common.cancel')}</Button>}
@@ -154,6 +151,7 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   const clean = useChannelWrite(channelId, 'lists');
+  const { report } = useResultToast();
   const [editingKey, setEditingKey] = useState<string>();
   const editing = list.items.find((item) => String(item.key) === editingKey);
   const fields = extraFields(list.items);
@@ -168,13 +166,12 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
             label={t('list.removeAllLabel', { name: list.name })}
             question={t('list.removeAllQuestion')}
             pending={clean.isPending}
-            onConfirm={() => clean.mutate({ path: channelPath(channelId, 'lists', list.name, 'clean'), method: 'POST' })}
+            onConfirm={() => void report(clean.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'clean'), method: 'POST' }), t('toast.listEmptied', { name: list.name }))}
           >
             {t('list.removeAll')}
           </ConfirmButton>
         )}
       />
-      <ErrorMessage error={clean.error} />
       {list.items.length === 0 ? <EmptyState icon={<Inbox />} title={t('list.empty')} /> : (
         <div className="data-table-wrap">
           <table className="data-table">
@@ -205,7 +202,7 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
                           label={t('list.removeLabel', { key })}
                           question={t('list.removeQuestion', { key })}
                           pending={remove.isPending}
-                          onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name, 'items', key), method: 'DELETE' })}
+                          onConfirm={() => void report(remove.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'items', key), method: 'DELETE' }), t('toast.itemRemoved', { name: key }))}
                         >
                           {t('list.remove')}
                         </ConfirmButton>
@@ -218,7 +215,6 @@ const Items = ({ channelId, list }: { channelId: string; list: List }) => {
           </table>
         </div>
       )}
-      <ErrorMessage error={remove.error} />
       {editing
         ? <ItemForm key={`edit-${editingKey}`} channelId={channelId} list={list} editing={editing} onDone={() => setEditingKey(undefined)} />
         : <ItemForm key="add" channelId={channelId} list={list} onDone={() => undefined} />}
@@ -231,7 +227,7 @@ export const ListPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
   const navigate = useNavigate();
-  const [availabilityError, setAvailabilityError] = useState<unknown>();
+  const { report } = useResultToast();
   const { name } = useParams({ from: '/channels/$channelId/lists/$name' });
   const lists = useChannelQuery(channel.id, 'lists', channelPath(channel.id, 'lists'), listListSchema);
   const remove = useChannelWrite(channel.id, 'lists');
@@ -248,7 +244,7 @@ export const ListPage = () => {
         title={list ? (
           <span className="inline-flex flex-wrap items-center gap-3">
             <span>{name}</span>
-            <AvailabilityButton channelId={channel.id} list={list} onFailure={setAvailabilityError} />
+            <AvailabilityButton channelId={channel.id} list={list} />
           </span>
         ) : name}
         actions={list && (
@@ -259,10 +255,10 @@ export const ListPage = () => {
               label={t('lists.deleteLabel', { name: list.name })}
               question={t('lists.deleteQuestion', { name: list.name })}
               pending={remove.isPending}
-              onConfirm={() => remove.mutate(
+              onConfirm={() => void report(remove.mutateAsync(
                 { path: channelPath(channel.id, 'lists', list.name), method: 'DELETE' },
                 { onSuccess: () => void navigate({ to: '/channels/$channelId/lists', params: { channelId: String(channel.id) } }) },
-              )}
+              ), t('toast.listDeleted', { name: list.name }))}
             >
               {t('list.deleteList')}
             </ConfirmButton>
@@ -270,7 +266,7 @@ export const ListPage = () => {
         )}
       />
       {lists.isPending && <TableSkeleton />}
-      <ErrorMessage error={lists.error ?? remove.error ?? availabilityError} />
+      <ErrorMessage error={lists.error} />
       {lists.data && !list && !remove.isPending && <Alert>{t('list.notFound', { name })}</Alert>}
       {list && (
         <Stack>

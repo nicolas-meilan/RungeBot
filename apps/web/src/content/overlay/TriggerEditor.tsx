@@ -7,7 +7,6 @@ import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input, Label } from '../../ui/form';
-import { ErrorMessage } from '../../ui/messages';
 import { Switch } from '../../ui/Switch';
 import { cn } from '../../ui/cn';
 import { exportFileName, useExportArchive } from '../exportArchive';
@@ -75,7 +74,7 @@ const EmptySelection = () => {
 
 /**
  * The elements of the selected trigger: their list (in the order they show, with where each falls in time) and ways to add
- * one of each type, beside the settings of the chosen one; Save and Remove in a footer that stays in view.
+ * one of each type, beside the settings of the chosen one; the cooldown, Save, and Remove in a footer at the end of the card.
  */
 export const TriggerEditor = ({
   id, item, draft, dirty, assets, assetUrl, width, height, editing, savePending, removePending,
@@ -138,7 +137,6 @@ export const TriggerEditor = ({
           <Switch id={`${id}-enabled`} checked={draft.enabled} onCheckedChange={(enabled) => onChange({ ...draft, enabled })} label={t('overlay.enabled')} />
         </>}
       />
-      {!!exporter.error && <div className="px-5 pt-3 sm:px-6"><ErrorMessage error={exporter.error} /></div>}
       <div className="grid min-w-0 @2xl:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]">
         <div data-testid="overlay-element-list" className="flex min-w-0 flex-col gap-2 border-line p-4 @max-2xl:border-b @2xl:border-r">
           {draft.elements.length === 0
@@ -217,7 +215,7 @@ export const TriggerEditor = ({
             </div>}
         </div>
       </div>
-      <div data-testid="overlay-editor-footer" className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-3 sm:px-6">
+      <div data-testid="overlay-editor-footer" className="flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-3 sm:px-6">
         <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
           <Label htmlFor={`${id}-cooldown`} className="shrink-0 whitespace-nowrap">{t('overlay.cooldown')}</Label>
           <Input id={`${id}-cooldown`} className="h-8 w-20 shrink-0 px-2.5" type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1}

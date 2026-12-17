@@ -18,35 +18,31 @@ import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
-export const AvailabilityButton = ({ channelId, list, onFailure }: { channelId: string; list: List; onFailure?: (error: unknown) => void }) => {
+export const AvailabilityButton = ({ channelId, list }: { channelId: string; list: List }) => {
   const { t } = useTranslation();
   const write = useChannelWrite(channelId, 'lists');
+  const { report } = useResultToast();
   return (
-    <>
-      <button
-        type="button"
-        className="cursor-pointer rounded-full border-0 bg-transparent p-0 transition-opacity hover:opacity-80 disabled:opacity-50 justify-center flex items-center"
-        aria-pressed={list.isAvailable}
-        aria-label={t('lists.openLabel', { name: list.name })}
-        title={list.isAvailable ? t('lists.closeTitle') : t('lists.openTitle')}
-        disabled={write.isPending}
-        onClick={() => {
-          onFailure?.(undefined);
-          write.mutate(
-            { path: channelPath(channelId, 'lists', list.name, 'availability'), method: 'PUT', body: { available: !list.isAvailable } },
-            { onError: (error) => onFailure?.(error) },
-          );
-        }}
-      >
-        <StatusPill on={list.isAvailable}>{list.isAvailable ? t('lists.open') : t('lists.closed')}</StatusPill>
-      </button>
-      {!onFailure && <ErrorMessage error={write.error} />}
-    </>
+    <button
+      type="button"
+      className="cursor-pointer rounded-full border-0 bg-transparent p-0 transition-opacity hover:opacity-80 disabled:opacity-50 justify-center flex items-center"
+      aria-pressed={list.isAvailable}
+      aria-label={t('lists.openLabel', { name: list.name })}
+      title={list.isAvailable ? t('lists.closeTitle') : t('lists.openTitle')}
+      disabled={write.isPending}
+      onClick={() => void report(
+        write.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'availability'), method: 'PUT', body: { available: !list.isAvailable } }),
+        t(list.isAvailable ? 'toast.listClosed' : 'toast.listOpened', { name: list.name }),
+      )}
+    >
+      <StatusPill on={list.isAvailable}>{list.isAvailable ? t('lists.open') : t('lists.closed')}</StatusPill>
+    </button>
   );
 };
 
@@ -54,6 +50,7 @@ const ListRow = ({ channelId, canExport, list }: { channelId: string; canExport:
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'lists');
   const exporter = useExportArchive();
+  const { report } = useResultToast();
   return (
     <tr>
       <td data-label={t('lists.columns.list')} className="font-semibold [overflow-wrap:anywhere]">
@@ -81,11 +78,9 @@ const ListRow = ({ channelId, canExport, list }: { channelId: string; canExport:
             label={t('lists.deleteLabel', { name: list.name })}
             question={t('lists.deleteQuestion', { name: list.name })}
             pending={remove.isPending}
-            onConfirm={() => remove.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'DELETE' })}
+            onConfirm={() => void report(remove.mutateAsync({ path: channelPath(channelId, 'lists', list.name), method: 'DELETE' }), t('toast.listDeleted', { name: list.name }))}
           />
         </div>
-        <ErrorMessage error={exporter.error} />
-        <ErrorMessage error={remove.error} />
       </td>
     </tr>
   );

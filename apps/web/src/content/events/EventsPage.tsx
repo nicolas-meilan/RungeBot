@@ -15,6 +15,7 @@ import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { useFirstCreateGuide } from '../FirstCreateGuide';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
@@ -28,6 +29,7 @@ const EventActions = ({ channelId, canExport, sourceType, eventKey, event, onFir
   const { t } = useTranslation();
   const remove = useChannelWrite(channelId, 'events');
   const exporter = useExportArchive();
+  const { report } = useResultToast();
   const label = eventLabel(sourceType, eventKey);
   return (
     <>
@@ -60,12 +62,10 @@ const EventActions = ({ channelId, canExport, sourceType, eventKey, event, onFir
             label={t('events.deleteLabel', { event: label })}
             question={t('events.deleteQuestion', { event: label })}
             pending={remove.isPending}
-            onConfirm={() => remove.mutate({ path: channelPath(channelId, 'events', sourceType, eventKey), method: 'DELETE' })}
+            onConfirm={() => void report(remove.mutateAsync({ path: channelPath(channelId, 'events', sourceType, eventKey), method: 'DELETE' }), t('toast.eventDeleted', { name: label }))}
           />
         )}
       </div>
-      <ErrorMessage error={exporter.error} />
-      <ErrorMessage error={remove.error} />
     </>
   );
 };
