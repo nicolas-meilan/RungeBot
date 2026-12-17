@@ -144,7 +144,7 @@ export const getAiHelperPrompt = ({ broadcaster, prefix }: { broadcaster: string
 Variables: {USER.displayName} {USER.username} {USER.isMod} {USER.isVip} {USER.isSub} (who uses it), {VALUE} (all the text typed after the command), {BROADCASTER}. From Twitch, only in save_command and without a request: ${TWITCH_FACTS_TEXT}.
 A lowercase {name} is an argument the viewer must type; several are separated by /
 A function is {name=(parts)}: braces outside, all its parts inside the parentheses. Functions and variables keep their braces inside other functions. What opens must close: keep templates short, with as little nesting as possible.
-{if=(A == B / text when true / text when false)} also != > < >= <=. No then, no else. void is an empty or missing value
+{if=(A == B / text when true / text when false)} also != > < >= <=. No then, no else. void is an empty or missing value, or an empty list
 {math=(A + B)} {random=(1,6)} a number; {random=(text:10,other)} a text, with % chance; {random=({LIST.name.value})} any item
 {command=(!alias value)} runs another command and gives its answer
 {silent=(...)} runs what is inside and writes nothing

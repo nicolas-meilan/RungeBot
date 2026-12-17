@@ -803,7 +803,7 @@ In templates:
 | `{LIST.name.ison}` | `true` if the list is open. |
 | `{LIST.name.find(key).timestamp}` | When the item was added, in milliseconds. |
 
-Missing optional fields render as `void`. Lists are refreshed after each list function or command, so a template can modify a list and show it in the same response:
+Missing optional fields render as `void`. In an `if`, a missing value is lower than anything, and `{LIST.name.value} == void` tells whether a list is empty; a whole list cannot be compared with anything else. Lists are refreshed after each list function or command, so a template can modify a list and show it in the same response:
 
 ```text
 !addcommand !join / {if=({addlistitem=(players, {"key":"{USER.username}","value":"{USER.displayName}"})} == true / You joined! / You are already in or the list is closed.)}

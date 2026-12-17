@@ -63,6 +63,16 @@ const write = (change: ListChange): string => {
  * so there it is left out.
  */
 export const writeListChanges = (changes: ListChange[], response: string, otherwise?: string): string => {
+  const added = changes.find(({ do: action, list, key }) => {
+    const item = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return action !== 'remove' && action !== 'empty'
+      && new RegExp(`\\bLIST\\.${list}\\.(?:value(?:\\.0)?|find\\(\\s*${item}\\s*\\)\\.\\w+)\\s*\\}?\\s*[=!]=\\s*(?:void\\b|""|'')`, 'i').test(response);
+  });
+  if (added) {
+    throw new ListChangeError(`response asks whether something is missing in the list ${added.list}, but by then the change was made and it is there. ${
+      added.do === 'add' ? 'Write in response only the text for who was just added, without that if, and in otherwise the text for who was already there.' : 'Write it without that if.'
+    } Nothing was saved.`);
+  }
   const deciding = otherwise ? changes.find((change) => change.do === 'add' || change.do === 'remove') : undefined;
   const rest = changes.filter((change) => change !== deciding);
   const before = rest.filter((change) => change.do !== 'empty').map(write).join('');

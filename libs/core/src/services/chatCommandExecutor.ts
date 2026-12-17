@@ -1488,6 +1488,10 @@ const evaluateTextValue = async (
   return evaluateCommandExpression(source, context, state, depth, resolveTemplateCommand);
 };
 
+const isMissingValue = (value: unknown): boolean => (
+  value === undefined || value === null || value === 'void' || (Array.isArray(value) && !value.length)
+);
+
 const evaluateIfExpression = async (
   source: string,
   context: Record<string, unknown>,
@@ -1513,14 +1517,18 @@ const evaluateIfExpression = async (
     depth + 1,
     resolveTemplateCommand,
   );
+  if ([[left, right], [right, left]].some(([list, other]) => Array.isArray(list) && other !== '' && !isMissingValue(other))) {
+    throw new Error('if cannot compare a whole list: only with void, to know whether it is empty. One item is {LIST.name.find(key).value}.');
+  }
   if (state.rehearsal) {
     const whenTrue = await evaluateTextValue(sections[1], context, state, depth + 1, resolveTemplateCommand);
     await evaluateTextValue(sections[2], context, state, depth + 1, resolveTemplateCommand);
     return whenTrue;
   }
   let order: number;
-  const leftMissing = left === undefined || left === null || left === 'void';
-  const rightMissing = right === undefined || right === null || right === 'void';
+  // An empty text is what void and a value that is not there give: next to a text it is compared as one.
+  const leftMissing = isMissingValue(left) || (left === '' && typeof right !== 'string');
+  const rightMissing = isMissingValue(right) || (right === '' && typeof left !== 'string');
   const leftBoolean = parseBooleanComparable(left);
   const rightBoolean = parseBooleanComparable(right);
   const leftNumber = parseNumberComparable(left);

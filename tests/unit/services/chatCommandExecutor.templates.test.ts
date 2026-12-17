@@ -180,6 +180,17 @@ describe('if', () => {
       .resolves.toBe('off');
   });
 
+  it('tells whether a list is empty, and compares what is not in it', async () => {
+    const lists = { LIST: { raffle: { value: ['ana', 'beto'] }, empty: { value: [] }, points: [{ key: 'ana', value: 12 }] } };
+    const empty = (list: string) => `{if=({LIST.${list}.value} == void / empty / has)}`;
+    await expect(render(`${empty('raffle')} ${empty('empty')} {if=(1 == 1 / "{if=( {LIST.raffle.value} != void / has )}" / no)}`.replace('/ has )', '/ has / empty )'), lists)).resolves.toBe('has empty has');
+    await expect(render('{if=({LIST.raffle.value} == "ana" / a / b)}', lists)).rejects.toThrow(/cannot compare a whole list/);
+    // Who is not there yet has less than any number.
+    await expect(render('{if=({DATA.points} >= 10 / rich / poor)}', { DATA: {} })).resolves.toBe('poor');
+    await expect(render('{if=({STREAM_IS_ONLINE} == void / unknown / known)}', { STREAM_IS_ONLINE: true })).resolves.toBe('known');
+    await expect(render('{if=("" == 0 / same / other)}', {})).resolves.toBe('other');
+  });
+
   it('treats missing values (undefined, null, void) as equal to each other and lower than anything', async () => {
     await expect(render('{if=({DATA.missing} == void / empty / full)}', { DATA: { missing: null } })).resolves.toBe('empty');
     await expect(render('{if=("void" < 1 / lower / higher)}', {})).resolves.toBe('lower');

@@ -36,6 +36,16 @@ describe('AI helper list changes', () => {
     );
   });
 
+  it('does not ask if something is missing right after adding it', async () => {
+    const add = (response: string) => () => writeListChanges(parseListChanges([{ do: 'add', list: 'lista' }], (name) => name), response, 'Ya estabas');
+    for (const what of ['value', 'value.0', 'find({USER.username}).value']) {
+      expect(add(`{if=( {LIST.lista.${what}} == void / Te uniste / Ya estabas )}`), what).toThrow(/without that if/);
+    }
+    // Whether there is a second one, or another list, are real questions.
+    expect(add('{if=({LIST.lista.value.1} == void / Falta uno / Arrancamos)}')).not.toThrow();
+    expect(add('{if=({LIST.otra.value} == void / Vacía / Con gente)}')).not.toThrow();
+  });
+
   it('counts from zero, for each one or for a fixed key, and sets a value', async () => {
     await save('trabajar', [{ do: 'increase', list: 'lista', by: 10 }], 'Tenés {LIST.lista.find({USER.username}).value}');
     await save('perder', [{ do: 'increase', list: 'lista', by: -3 }], 'Tenés {LIST.lista.find({USER.username}).value}');
