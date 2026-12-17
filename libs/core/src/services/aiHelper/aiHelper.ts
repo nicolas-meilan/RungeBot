@@ -6,6 +6,7 @@ import {
   AiContextLimitError, AiHttpError, AiUnexpectedAnswerError, createAiModelCache, logAiRequestError, requestAiToolCompletion, type AiModelCache, type AiToolCall, type AiToolMessage,
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
+import { changeOfPreset, choosePreset, findTwin, presetChanges, writesPreset, type AiHelperPreset } from './presets';
 import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
 import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel, type AiHelperToolOutcome } from './tools';
 import {
@@ -55,6 +56,8 @@ interface Conversation {
   changes: Map<string, PendingChange>;
   /** What was done, for the model: the tools it used are not kept, to spend fewer tokens. */
   done: string[];
+  /** The ready-made commands the person said no to, which are not offered again. */
+  declined: Set<string>;
   models: AiModelCache;
   lastUsedAt: number;
   busy: boolean;
@@ -143,8 +146,11 @@ export class AiHelper {
     this.conversations.delete(channelId);
   }
 
-  /** Answers a message; the failures of the AI server are part of the answer (`error`). */
-  async send(channel: AiHelperTarget, rawText: string): Promise<AiHelperMessage[]> {
+  /**
+   * Answers a message; the failures of the AI server are part of the answer (`error`). `presets` are the
+   * ready-made commands that may be what it asks for: when one is, it is used as it is.
+   */
+  async send(channel: AiHelperTarget, rawText: string, presets: AiHelperPreset[] = []): Promise<AiHelperMessage[]> {
     const text = rawText.trim();
     if (!text || text.length > AI_HELPER_MAX_TEXT_LENGTH) {
       throw new AiHelperRequestError(`The message must have between 1 and ${AI_HELPER_MAX_TEXT_LENGTH} characters.`);
@@ -157,7 +163,15 @@ export class AiHelper {
       conversation.messages.push(newMessage('user', text));
       const answer = newMessage('assistant', '');
       try {
-        await this.answer(channel, conversation, answer);
+        const ready: AiHelperPreset[] = [];
+        const parts = new Set(presets.map(({ part }) => part));
+        for (const part of parts) {
+          const used = await this.usePreset(channel, conversation, answer, part, presets.filter((preset) => preset.part === part));
+          if (used) ready.push(used);
+        }
+        const isDone = ready.length > 0 && ready.length === parts.size && ready.every(({ whole }) => whole);
+        if (!isDone) await this.answer(channel, conversation, answer, presets, ready);
+        if (ready.length) answer.text = [...ready.map(({ note }) => note), answer.text].filter(Boolean).join('\n\n');
       } catch (error) {
         answer.error = errorCodeOf(error);
         if (isAiServerError(error)) logAiRequestError(error, this.options.ai);
@@ -186,6 +200,7 @@ export class AiHelper {
           throw error;
         }
       } else {
+        if (change.preset) conversation.declined.add(change.preset);
         this.remember(conversation, `The person cancelled: ${change.change} ${describeItem(change.item)}`);
       }
       conversation.changes.delete(confirmationId);
@@ -195,7 +210,50 @@ export class AiHelper {
     });
   }
 
-  private async answer(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage): Promise<void> {
+  /** Uses the ready-made command a part of the message asks for, when one is. Undefined when none is, and the model has to do it. */
+  private async usePreset(
+    channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, part: string, presets: AiHelperPreset[],
+  ): Promise<AiHelperPreset | undefined> {
+    const exact = presets.find((preset) => preset.exact);
+    const offered = presets.filter(({ id }) => !conversation.declined.has(id)).map((preset) => ({
+      preset, id: preset.id, aliases: preset.command.aliases, description: preset.command.description ?? '', score: preset.score,
+    }));
+    if (!exact && !offered.length) return undefined;
+    const ask = async (system: string, user: string) => (
+      await askPatiently(() => requestAiToolCompletion(channel, conversation.models, [
+        { role: 'system', content: system }, { role: 'user', content: user },
+      ], [], this.aiOptions()))
+    ).content;
+    const chosen = exact ? { choice: { preset: exact }, sure: true } : await choosePreset(ask, part, offered);
+    if (!chosen) return undefined;
+    const { choice: { preset }, sure } = chosen;
+    if (preset.saved) return sure ? preset : undefined;
+    return await this.takePreset(channel, conversation, answer, preset, sure) ? preset : undefined;
+  }
+
+  /** Saves a ready-made command, or leaves it for the person when it is not sure or replaces another. False when it cannot be used. */
+  private async takePreset(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, preset: AiHelperPreset, sure: boolean): Promise<boolean> {
+    try {
+      const { main, subcommands } = presetChanges(channel.services.commands, channel.id, preset);
+      if (sure && main.change === 'create') {
+        for (const change of [main, ...subcommands]) await this.record(channel.id, conversation, answer, await change.apply());
+      } else {
+        this.ask(conversation, answer, main, subcommands);
+      }
+      return true;
+    } catch (error) {
+      if (!isExplainedError(error)) throw error;
+      logger.warn(`The AI helper could not use the ready-made command ${preset.id}: ${error.message}`);
+      return false;
+    }
+  }
+
+  private aiOptions(): AiOptions {
+    return { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
+  }
+
+  /** `ready` are the ready-made commands, of those offered (`presets`), that already do a part of what was asked. */
+  private async answer(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, presets: AiHelperPreset[], ready: AiHelperPreset[]): Promise<void> {
     const system = getAiHelperPrompt({
       broadcaster: channel.broadcaster,
       prefix: channel.repos.channelSettings.getChannelSettings(channel.id).commandPrefix,
@@ -207,19 +265,25 @@ export class AiHelper {
     const asked = messages[messages.length - 1];
     // Here and not in the system prompt, which stays the same so the provider can keep it.
     const done = conversation.done.length ? `(Done before in this conversation:\n${conversation.done.join('\n')})\n` : '';
-    asked.content = `${done}${REMINDER}\n\n${asked.content}`;
+    const readyNote = ready.length ? `(Already ${answer.confirmations.length ? 'done, or waiting for the person to accept it in the panel' : 'saved'}, complete and right:
+${ready.map(({ command }) => `- command !${command.aliases[0]}: ${command.description ?? ''}`).join('\n')}
+Do not write them again: do only the rest of what is asked, each thing in its own command. An alert of one of them shows {RESPONSE}, what the bot says.)\n` : '';
+    asked.content = `${done}${readyNote}${REMINDER}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
-    const created = new Set<string>();
+    // What a ready-made command writes stays; who uses it, or how often, may be part of what was asked.
+    const created = new Set<string>(answer.results.map(itemKey));
     const mistakes = new Map<string, number>();
     const wrong: Array<{ call: AiToolCall; answer: AiToolMessage }> = [];
     // Alerts that came before their command.
     const early = new Set<string>();
     let stuck = false;
+    // A ready-made command turned out to be all that was asked: the model would go on with a copy of it.
+    let isDone = false;
     let reminders = 0;
     let known = new Set<AiHelperTopic>();
     let saved = new Set<string>();
-    const ai = { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
+    const ai = this.aiOptions();
     const { text } = conversation.messages[conversation.messages.length - 1];
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
     const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, pending: pendingCommands(conversation) }, name, args);
@@ -292,7 +356,25 @@ export class AiHelper {
           messages.push({ role: 'tool', tool_call_id: call.id, content: 'It is already saved exactly like this. If nothing else is missing, answer the person.' });
           continue;
         }
-        const outcome = await run(call.function.name, call.function.arguments);
+        let { arguments: args } = call.function;
+        if (call.function.name === 'save_command') {
+          const twin = findTwin(presets.filter(({ id }) => !conversation.declined.has(id)), ready, args, text);
+          if (twin && await this.takePreset(channel, conversation, answer, twin, false)) {
+            ready.push(twin);
+            isDone = twin.part === text;
+          }
+          const own = ready.find((preset) => writesPreset(preset, args));
+          // Not when it waits to replace another: what is saved under that name is still the other.
+          const isThere = own && (own.saved || answer.results.some(({ kind, name }) => kind === 'command' && own.command.aliases.includes(name))
+            || pendingCommands(conversation).has(own.command.aliases[0]));
+          const change = isThere ? changeOfPreset(own, args, text) : undefined;
+          if (own && !change) {
+            messages.push({ role: 'tool', tool_call_id: call.id, content: `NOT SAVED: !${own.command.aliases[0]} is a ready-made command that is already ${answer.confirmations.length ? 'saved or waiting for the person to accept it in the panel' : 'saved'}, and what it writes stays. Another command needs aliases of its own. If nothing else is missing, answer the person.` });
+            continue;
+          }
+          args = change ?? args;
+        }
+        const outcome = await run(call.function.name, args);
         outcome.read?.forEach((topic) => read.add(topic));
         const answered: AiToolMessage = { role: 'tool', tool_call_id: call.id, content: outcome.answer };
         messages.push(answered);
@@ -324,6 +406,7 @@ export class AiHelper {
           await keep('save_alert', late);
         }
       }
+      if (isDone) return;
       known = read;
     }
     if (stuck) {
@@ -359,12 +442,13 @@ export class AiHelper {
   }
 
   /** Leaves a change for the person: with the command it uses, when that one waits too, or on its own. */
-  private ask(conversation: Conversation, message: AiHelperMessage, change: AiHelperChange): void {
+  private ask(conversation: Conversation, message: AiHelperMessage, change: AiHelperChange, uses: AiHelperChange[] = []): void {
     const { needs = [] } = change;
     const hosts = message.confirmations.flatMap((confirmation) => {
       const waiting = conversation.changes.get(confirmation.id);
       const commands = waiting ? [waiting, ...waiting.attached].flatMap(({ command }) => command?.aliases ?? []) : [];
-      return waiting && commands.some((alias) => needs.includes(alias)) ? [{ confirmation, waiting }] : [];
+      // A new version of the one that waits takes its place, below.
+      return waiting && itemKey(waiting.item) !== itemKey(change.item) && commands.some((alias) => needs.includes(alias)) ? [{ confirmation, waiting }] : [];
     });
     if (hosts.length === 1 && change.change === 'create') {
       const [{ confirmation, waiting }] = hosts;
@@ -373,22 +457,30 @@ export class AiHelper {
       return;
     }
     const confirmation: AiHelperConfirmation = {
-      ...change.item, id: randomUUID(), change: change.change, ...(change.detail ? { detail: change.detail } : {}), status: 'pending',
+      ...change.item, id: randomUUID(), change: change.change, ...(change.detail ? { detail: change.detail } : {}), ...(change.preset ? { readyMade: true } : {}), status: 'pending',
     };
     // The model may correct a change it just asked for: only the last one counts.
     const repeated = message.confirmations.findIndex(({ kind, name, source }) => (
       kind === confirmation.kind && name === confirmation.name && source === confirmation.source
     ));
-    let attached: AiHelperChange[] = [];
+    let attached = uses;
+    let { preset } = change;
     if (repeated >= 0) {
       const [earlier] = message.confirmations.splice(repeated, 1);
       // What uses the command still uses the corrected one.
-      if (change.command) attached = conversation.changes.get(earlier.id)?.attached ?? [];
+      const waited = conversation.changes.get(earlier.id);
+      if (change.command) attached = waited?.attached ?? [];
+      // Only who uses it or its cooldown changed: it is still the ready-made one.
+      if (waited?.preset) {
+        preset = waited.preset;
+        confirmation.readyMade = true;
+        delete confirmation.detail;
+      }
       conversation.changes.delete(earlier.id);
     }
     if (attached.length) confirmation.also = attached.map(({ item }) => item);
     message.confirmations.push(confirmation);
-    conversation.changes.set(confirmation.id, { ...change, attached });
+    conversation.changes.set(confirmation.id, { ...change, ...(preset ? { preset } : {}), attached });
   }
 
   private cancelPending(conversation: Conversation): void {
@@ -408,7 +500,7 @@ export class AiHelper {
     const open = this.conversations.get(channelId);
     if (open) return open;
     const conversation: Conversation = {
-      messages: [], changes: new Map(), done: [], models: createAiModelCache(), lastUsedAt: Date.now(), busy: false,
+      messages: [], changes: new Map(), done: [], declined: new Set(), models: createAiModelCache(), lastUsedAt: Date.now(), busy: false,
     };
     this.conversations.set(channelId, conversation);
     return conversation;

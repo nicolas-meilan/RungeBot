@@ -106,6 +106,6 @@ export const requireShownFacts = (text: string, command?: ChatCommandDefinition)
     const path = `{ENDPOINT_RESPONSE.${pathOf(name)}}`;
     const left = command?.response.split('{silent=')[1] ?? '';
     if (DURATIONS.has(name) ? left.includes(path) : command?.request) continue;
-    throw new TemplateCheckError(`{TWITCH.${name}} is empty in this alert: only the alert of a command that shows it has it. Put it in the response of the command first. Nothing was saved.`);
+    throw new TemplateCheckError(`{TWITCH.${name}} is empty in this alert: only the alert of a command that shows it has it. Show {RESPONSE}, what the command says, or put it in the response of the command first. Nothing was saved.`);
   }
 };

@@ -56,6 +56,8 @@ export interface AiHelperChange {
   detail?: string;
   /** The command it saves, when it is a new one. */
   command?: NewChatCommand;
+  /** The ready-made command it is (presets.ts). */
+  preset?: string;
   /** The commands it uses that also wait for the person, by alias. */
   needs?: string[];
   apply: () => Promise<AiHelperResult>;
@@ -368,7 +370,8 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
     exists: !!saved,
     detail: request ? `${request.method} ${request.url}\n${response}` : response,
     // The requests written here only read Twitch; the others go where the model says.
-    alwaysAsk: !!request && !twitch,
+    // One the command already had was accepted with it, or is ready-made.
+    alwaysAsk: !!request && !twitch && !(saved && request === earlierRequest),
     newLists,
     note: `${request ? '' : effectsNote(effects)}${increases}${
       twitch?.mayBeVoid ? ' It has nothing to show when that is void: if it matters, send it again with otherwise.' : ''

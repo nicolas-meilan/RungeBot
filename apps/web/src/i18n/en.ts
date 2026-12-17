@@ -418,7 +418,7 @@ export const en = {
     privacy: 'Privacy policy',
   },
   donations: {
-    open: 'Support RungeBot',
+    open: 'Donate',
     title: 'Support RungeBot',
     text: 'RungeBot is free and open source. We put time and care into keeping it working, fixing what breaks, and adding what you ask for, and keeping it alive has real costs: infrastructure, tools, and many hours of work behind every release.',
     thanks: 'If RungeBot is useful to you, any donation helps us keep it going. Thank you!',
@@ -1291,6 +1291,10 @@ export const en = {
     placeholder: 'Ask for something for your channel…',
     send: 'Send',
     thinking: 'Thinking…',
+    preset: {
+      ready: '**{{name}}** is a ready-made Twitch command. {{description}}',
+      saved: 'Your channel already has **{{name}}**. {{description}}',
+    },
     disclaimer: 'The AI can make mistakes. Check what it creates.',
     result: {
       command: { created: 'Command created', updated: 'Command updated', removed: 'Command deleted' },
@@ -1312,6 +1316,7 @@ export const en = {
       accepted: 'Accepted',
       cancelled: 'Cancelled',
       also: 'It also creates {{items}}.',
+      readyMadeHint: 'It is a ready-made, tested Twitch command. Use it only if it is what you want.',
       requestHint: 'It sends a request to this address each time it runs. Check that you trust it.',
       removeCommandHint: 'Its default values and its overlay alert are deleted too.',
     },

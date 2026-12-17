@@ -16,9 +16,10 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
 
 <section class="wrap hero" aria-labelledby="hero-title">
   <div>
+    <p class="kicker">{t.hero.kicker}</p>
     <h1 id="hero-title">{t.hero.title} <span class="shine">{t.hero.titleShine}</span></h1>
     <p class="lead mt-5">{t.hero.lead}</p>
-    <div class="mt-8 grid max-w-[440px] gap-3">
+    <div class="mt-8 grid max-w-[490px] gap-3">
       <DownloadButton t={t} />
       <a class="btn btn-big hype lift" href="#upcoming">
         <Icon name="globe" color="var(--sky)" />

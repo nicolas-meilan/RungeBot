@@ -52,7 +52,7 @@
 
   /* Header: the donate heart, and the language and menu dropdowns (<details>). */
   .heart-button {
-    @apply grid size-9 place-items-center rounded-[10px] border border-red-500/40 bg-red-500/10 text-red-500 transition-colors hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500;
+    @apply flex h-9 min-w-9 items-center justify-center gap-2 rounded-[10px] px-2.5 text-sm font-semibold border border-red-500/40 bg-red-500/10 text-red-500 transition-colors hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500;
   }
 
   .beat {

@@ -19,6 +19,8 @@ export interface RenderedDocsPage {
   html: string;
   title: string;
   description: string;
+  /** The documentation's name in the page's language, for its breadcrumbs. */
+  docsTitle: string;
 }
 
 /** Renders one page of the documentation (a path of docsSitePages) in a language. */
@@ -29,5 +31,6 @@ export const renderDocsPage = async (language: DocsLanguage, siteBase: string, p
   const router = createDocsSiteRouter(site, { history: createMemoryHistory({ initialEntries: [`${basepath}${page.path}`] }), isServer: true });
   await router.load();
   const html = renderToString(<DocsSiteApp site={site} router={router} />);
-  return { html, title: docsSiteTitle(page, i18n.t('docs.title')), description: page.description };
+  const docsTitle = i18n.t('docs.title');
+  return { html, title: docsSiteTitle(page, docsTitle), description: page.description, docsTitle };
 };

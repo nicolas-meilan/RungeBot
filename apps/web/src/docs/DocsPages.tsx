@@ -216,11 +216,12 @@ const SiteActions = ({ site }: { site: DocsSite }) => {
       </Button>
       <Button
         asChild
+        size="sm"
         variant="secondary"
-        className="size-8 border-red-500/40 bg-red-500/10 px-0 text-red-500 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500"
+        className="border-red-500/40 bg-red-500/10 text-red-500 max-md:size-8 max-md:px-0 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500"
       >
-        <a href={`${site.homes[site.language]}#donate`} aria-label={t('donations.open')} title={t('donations.open')}>
-          <Heart className="fill-current" aria-hidden />
+        <a href={`${site.homes[site.language]}#donate`}>
+          <Heart className="fill-current" aria-hidden /><span className="max-md:sr-only">{t('donations.open')}</span>
         </a>
       </Button>
     </>

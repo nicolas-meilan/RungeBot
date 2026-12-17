@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createCommandSchema } from './channels';
 
 /*
  * The AI helper of the panel, /api/channels/:channelId/ai-helper (broadcaster only): a conversation that
@@ -26,6 +27,8 @@ export const aiHelperConfirmationSchema = z.object({
   detail: z.string().optional(),
   /** What is saved with it, because it uses it. */
   also: z.array(z.object(item)).optional(),
+  /** A ready-made command the panel offered, not one the model wrote. */
+  readyMade: z.boolean().optional(),
   status: z.enum(['pending', 'accepted', 'cancelled']),
 });
 export type AiHelperConfirmation = z.infer<typeof aiHelperConfirmationSchema>;
@@ -46,9 +49,35 @@ export const aiHelperConversationSchema = z.object({ messages: z.array(aiHelperM
 export type AiHelperConversation = z.infer<typeof aiHelperConversationSchema>;
 
 export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
+export const AI_HELPER_MAX_PRESETS = 12;
+
+/** A ready-made command of the panel that may be what the message asks for, fitted to the channel's commands. */
+export const aiHelperPresetSchema = z.object({
+  id: z.string().min(1).max(50),
+  /** The part of the message it may be what is asked in. */
+  part: z.string().min(1).max(AI_HELPER_MAX_TEXT_LENGTH),
+  command: createCommandSchema,
+  /** The ones it calls. Those the channel has (by name) are not created again. */
+  subcommands: z.array(createCommandSchema).max(5),
+  /** What the person reads when it is used: what it does and what it needs, in the language of the message. */
+  note: z.string().max(1000),
+  /** How much the words of that part point to it. */
+  score: z.number().min(0),
+  /** That part gives its name and says nothing else: the model is not asked. */
+  exact: z.boolean(),
+  /** With one for each part, the message asks for nothing else: the answer is done. */
+  whole: z.boolean(),
+  /** The channel already has it, with this name. */
+  saved: z.boolean(),
+});
+export type AiHelperPreset = z.infer<typeof aiHelperPresetSchema>;
 
 /** POST /messages */
-export const aiHelperSendSchema = z.object({ text: z.string().min(1).max(AI_HELPER_MAX_TEXT_LENGTH) });
+export const aiHelperSendSchema = z.object({
+  text: z.string().min(1).max(AI_HELPER_MAX_TEXT_LENGTH),
+  /** Up to three for each part, the likeliest first. The presets live in the panel: the server only knows these. */
+  presets: z.array(aiHelperPresetSchema).max(AI_HELPER_MAX_PRESETS).optional(),
+});
 export type AiHelperSend = z.infer<typeof aiHelperSendSchema>;
 
 /** POST /confirmations/:id */

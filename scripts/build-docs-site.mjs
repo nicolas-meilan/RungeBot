@@ -68,7 +68,48 @@ await writeFile(join(dist, 'docs/ai.md'), server.aiGuide());
 const languageRoot = (language) => (language === 'en' ? siteBase : `${siteBase}${language}/`);
 const pageAddress = (language, path) => `${languageRoot(language)}${path.replace(/^\//, '')}`;
 
-const headOf = (language, page, title, description) => {
+const OG_LOCALES = { en: 'en_US', es: 'es_AR' };
+
+// What search engines read of a page (schema.org): where it is in the site, and that it is an article of the guide.
+const structuredDataOf = (language, page, { title, description, docsTitle }, pages) => {
+  const address = absolute(pageAddress(language, page.path));
+  const start = pages[0];
+  const recipes = pages.find(({ path }) => path === '/docs/recipes/');
+  const crumbs = [
+    { name: 'RungeBot', path: '' },
+    { name: docsTitle, path: start.path },
+    ...(page !== recipes && page.path.startsWith(recipes.path) ? [{ name: recipes.title, path: recipes.path }] : []),
+    ...(page !== start ? [{ name: page.title, path: page.path }] : []),
+  ];
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: crumbs.map(({ name, path }, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name,
+          item: absolute(pageAddress(language, path)),
+        })),
+      },
+      {
+        '@type': 'TechArticle',
+        headline: title.replace(/ · RungeBot$/, ''),
+        description,
+        inLanguage: language,
+        url: address,
+        mainEntityOfPage: address,
+        image: absolute(`${siteBase}og.png`),
+        publisher: { '@type': 'Organization', name: 'RungeBot', url: absolute(siteBase), logo: absolute(`${siteBase}logo.png`) },
+      },
+    ],
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+};
+
+const headOf = (language, page, rendered, pages) => {
+  const { title, description } = rendered;
   const alternates = server.DOCS_SITE_LANGUAGES.map((other) => (
     `<link rel="alternate" hreflang="${other}" href="${absolute(pageAddress(other, page.path))}" />`
   ));
@@ -89,7 +130,13 @@ const headOf = (language, page, title, description) => {
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:url" content="${absolute(pageAddress(language, page.path))}" />`,
     `<meta property="og:image" content="${absolute(`${siteBase}og.png`)}" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    `<meta property="og:locale" content="${OG_LOCALES[language]}" />`,
+    ...server.DOCS_SITE_LANGUAGES.filter((other) => other !== language)
+      .map((other) => `<meta property="og:locale:alternate" content="${OG_LOCALES[other]}" />`),
     '<meta name="twitter:card" content="summary_large_image" />',
+    structuredDataOf(language, page, rendered, pages),
     // Cloudflare Web Analytics, as on the rest of the landing (only when the build has its token).
     analyticsScript(),
   ].filter(Boolean).join('\n    ');
@@ -104,7 +151,7 @@ for (const language of server.DOCS_SITE_LANGUAGES) {
     const [, preloads, html] = /^((?:<link [^>]*\/>)*)([\s\S]*)$/.exec(rendered.html);
     const document = template
       .replace('<html lang="en">', `<html lang="${language}">`)
-      .replace('<!--head-->', `${headOf(language, page, rendered.title, rendered.description)}\n    ${preloads}`)
+      .replace('<!--head-->', `${headOf(language, page, rendered, pages)}\n    ${preloads}`)
       .replace('<!--app-->', html);
     const file = join(dist, pageAddress(language, page.path).slice(siteBase.length), 'index.html');
     await mkdir(dirname(file), { recursive: true });
@@ -115,7 +162,7 @@ for (const language of server.DOCS_SITE_LANGUAGES) {
   const start = pageAddress(language, pages[0].path);
   await writeFile(join(dist, pageAddress(language, '/docs/').slice(siteBase.length), 'index.html'), [
     '<!doctype html>',
-    `<html lang="${language}"><head><meta charset="utf-8" /><title>RungeBot</title>`,
+    `<html lang="${language}"><head><meta charset="utf-8" /><title>${escapeHtml(pages[0].seoTitle)} · RungeBot</title>`,
     `<link rel="canonical" href="${absolute(start)}" /><meta http-equiv="refresh" content="0; url=${start}" /></head>`,
     `<body><a href="${start}">${start}</a></body></html>`,
   ].join('\n'));
@@ -139,21 +186,21 @@ const index = await readFile(sitemapIndex, 'utf8');
 const entry = `<sitemap><loc>${absolute(`${siteBase}sitemap-docs.xml`)}</loc></sitemap>`;
 if (!index.includes(entry)) await writeFile(sitemapIndex, index.replace('</sitemapindex>', `${entry}</sitemapindex>`));
 
-// Every link of the documentation that stays on the site must reach a file, and its #section an id there.
+// Every link of the documentation and the home that stays on the site must reach a file, and its #section an id there.
 const htmlCache = new Map();
 const readHtml = async (file) => {
   if (!htmlCache.has(file)) htmlCache.set(file, await readFile(file, 'utf8'));
   return htmlCache.get(file);
 };
 const broken = [];
-for (const file of written) {
+for (const file of [...written, join(dist, 'index.html'), join(dist, 'es/index.html')]) {
   const html = await readHtml(file);
-  const here = `/${relative(dist, dirname(file)).replace(/\\/g, '/')}/`;
+  const folder = relative(dist, dirname(file)).replace(/\\/g, '/');
   for (const [, raw] of html.matchAll(/\shref="([^"]*)"/g)) {
     const href = raw.replace(/&amp;/g, '&');
     if (/^[a-z]+:/i.test(href)) continue;
     const [path, hash] = href.split('#');
-    const target = path === '' ? `${siteBase}${here.slice(1)}` : path;
+    const target = path === '' ? `${siteBase}${folder ? `${folder}/` : ''}` : path;
     if (!target.startsWith(siteBase)) {
       broken.push(`${relative(dist, file)}: ${href} (outside the site)`);
       continue;
@@ -169,7 +216,7 @@ for (const file of written) {
 }
 await rm(work, { recursive: true, force: true });
 if (broken.length > 0) {
-  throw new Error(`Broken links in the documentation:\n${broken.join('\n')}`);
+  throw new Error(`Broken links in the documentation or the home:\n${broken.join('\n')}`);
 }
 const files = await readdir(join(dist, 'docs'));
 console.log(`Documentation: ${written.length} pages in ${relative(repo, dist)} (docs/ holds ${files.length} entries).`);

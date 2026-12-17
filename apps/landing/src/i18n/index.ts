@@ -24,11 +24,16 @@ export function pageUrl(locale: Locale, page: string): string {
 }
 
 /**
- * The user guide in a language: the panel's documentation, prerendered into <base>/docs/ and <base>/es/docs/ by
- * scripts/build-docs-site.mjs after the Astro build (not served by `astro dev`).
+ * A page of the user guide in a language ('ai', 'recipes/dice'): the panel's documentation, prerendered into
+ * <base>/docs/ and <base>/es/docs/ by scripts/build-docs-site.mjs after the Astro build (not served by `astro dev`).
  */
+export function guidePageUrl(locale: Locale, page: string): string {
+  return `${pageUrl(locale, '').replace(/\/?$/, '/')}docs/${page}/`;
+}
+
+/** The first page of the user guide in a language. */
 export function guideUrl(locale: Locale): string {
-  return `${pageUrl(locale, '').replace(/\/?$/, '/')}docs/start/`;
+  return guidePageUrl(locale, 'start');
 }
 
 /** The page of the current URL, without the base and the language prefix: '', 'privacy', 'terms'. */

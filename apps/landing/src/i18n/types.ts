@@ -18,6 +18,8 @@ export interface Feature {
   title: string;
   text: string;
   ticks?: readonly string[];
+  /** The text of its link to the guide. */
+  guide?: string;
 }
 
 /** A point with a bold lead-in ("Encrypted logins.") and the rest of the sentence. */
@@ -29,10 +31,11 @@ export interface Point {
 /** How a tool compares on one row of the comparison: it has it, it does not, or only in part. */
 export type Support = 'yes' | 'no' | 'limited';
 
-/** A row of the comparison: what is compared (with an optional highlighted ending) and how the others do. */
+/** A row of the comparison: what is compared (with an optional highlighted ending and a smaller line) and how the others do. */
 export interface CompareRow {
   label: string;
   highlight?: string;
+  detail?: string;
   bots: Support;
   alerts: Support;
 }
@@ -63,6 +66,7 @@ export interface Messages {
   home: {
     nav: {
       features: string;
+      recipes: string;
       compare: string;
       data: string;
       faq: string;
@@ -83,14 +87,13 @@ export interface Messages {
       mobile: string;
       smartScreen: string;
       smartScreenLink: string;
-      /** Under the button when it opens the Microsoft Store (MICROSOFT_STORE_ID set). */
-      store: string;
       /** The Store's line in the button, instead of the requirements. */
       storeRequirements: string;
       /** The link to GitHub's installer in the version line, when the button opens the Store. */
       installer: string;
     };
     hero: {
+      kicker: string;
       title: string;
       titleShine: string;
       lead: string;
@@ -113,6 +116,8 @@ export interface Messages {
       botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
       overlay: Feature & { newSub: string };
+      /** The panel's assistant: what the streamer asks, and what it answers with the command it made. */
+      aiHelper: Feature & { ask: string; done: string; askAlert: string; doneAlert: string };
       ai: Feature & { connected: string; url: string; model: string };
     };
     compare: {
@@ -124,8 +129,17 @@ export interface Messages {
       support: Record<Support, string>;
       rows: readonly CompareRow[];
       note: string;
+      /** About the bots that run on the streamer's computer, which the table leaves out. */
+      desktopBots: string;
       download: string;
       guide: string;
+    };
+    recipes: {
+      title: string;
+      lead: string;
+      all: string;
+      /** id: the recipe's in the guide (docs/recipes/<id>). */
+      items: readonly { id: string; tag: string; title: string; text: string }[];
     };
     upcoming: {
       kicker: string;
@@ -174,6 +188,10 @@ export interface Messages {
       copy: string;
       copied: string;
     };
+  };
+  notFound: {
+    title: string;
+    text: string;
   };
   privacy: TextPage;
   terms: TextPage;

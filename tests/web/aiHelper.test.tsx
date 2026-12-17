@@ -313,4 +313,22 @@ describe('the AI helper chat', () => {
     await waitFor(() => expect(list.querySelector('[aria-pressed="true"], [aria-current="true"], [aria-selected="true"]')?.textContent).toContain('roll'));
     expect(history.location.href).toBe(`/channels/${OWN}/overlay`);
   });
+
+  it('sends the presets that may be what is asked, and asks before using one in doubt', async () => {
+    const received = mockHelper(({ body }, conversation) => [
+      ...conversation,
+      message('1', 'user', (body as { text: string }).text),
+      message('2', 'assistant', 'A command.', { confirmations: [{ id: 'a', kind: 'command', name: 'title', change: 'create', readyMade: true, status: 'pending' }] }),
+    ]);
+    renderApp(`/channels/${OWN}/commands`);
+    const chat = await openChat();
+    const input = within(chat).getByRole('textbox', { name: PLACEHOLDER });
+    await userEvent.type(input, 'A command to change the stream title{Enter}');
+    expect(await within(chat).findByText(/ready-made, tested Twitch command/)).toBeTruthy();
+    expect((received[0]!.body as { presets: { id: string }[] }).presets[0]).toMatchObject({ id: 'title', whole: true, saved: false, command: { aliases: ['title'] } });
+
+    await userEvent.type(input, 'A command that says hi{Enter}');
+    await waitFor(() => expect(received).toHaveLength(2));
+    expect(received[1]!.body).toEqual({ text: 'A command that says hi' });
+  });
 });

@@ -26,6 +26,8 @@ export interface AiHelperConfirmation extends AiHelperItem {
   detail?: string;
   /** What is saved with it, because it uses it. */
   also?: AiHelperItem[];
+  /** A ready-made command the panel offered, not one the model wrote. */
+  readyMade?: boolean;
   status: 'pending' | 'accepted' | 'cancelled';
 }
 

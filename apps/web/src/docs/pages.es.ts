@@ -1,7 +1,7 @@
 import { ABOUT } from '../about/aboutInfo';
 import type { DocsPage, DocsPageId } from './model';
 
-/* The documentation in Rioplatense Spanish. Every `example` block runs in tests/integration/docs. */
+/* The documentation in Spanish (tú). Every `example` block runs in tests/integration/docs. */
 
 export const PAGES_ES: Record<DocsPageId, DocsPage> = {
   start: {
@@ -41,7 +41,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'prefix', text: 'El prefijo' },
       { type: 'paragraph', text: 'Un mensaje corre un comando cuando empieza con el prefijo del canal: `!` salvo que lo cambies en Configuración. Esta guía escribe todo con `!`. Dentro del bot (plantillas, eventos, timers) los comandos se nombran siempre con `!`, así cambiar el prefijo no rompe nada.' },
       { type: 'heading', id: 'roles', text: 'Permisos' },
-      { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Vos siempre podés usar todo.' },
+      { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Tú siempre puedes usar todo.' },
       {
         type: 'table',
         head: ['Rol', 'Quién'],
@@ -51,7 +51,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
           ['`VIP`', 'VIPs.'],
           ['`MOD`', 'Moderadores.'],
           ['`BOT`', 'La cuenta del bot (además de los roles que tenga en el canal).'],
-          ['`BROADCASTER`', 'Solo vos: sin ningún otro rol marcado.'],
+          ['`BROADCASTER`', 'Solo tú: sin ningún otro rol marcado.'],
         ],
       },
       { type: 'heading', id: 'separators', text: 'Separadores' },
@@ -752,7 +752,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'Con un servicio compatible con la API de Chat Completions de OpenAI, RungeBot responde las menciones del chat y suma un asistente al panel que crea cosas por ti. Esta guía usa Groq como ejemplo porque ofrece un nivel gratuito sujeto a límites y condiciones que pueden cambiar.' },
       { type: 'recipes' },
-      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'Plantilla ilustrativa de la configuración. Reemplaza este SVG por una captura real cuando quieras.' },
+      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'De tu API key de Groq a las respuestas con IA en tu chat de Twitch.' },
       { type: 'heading', id: 'groq-account', text: '1. Crea tu cuenta y una API key en Groq' },
       { type: 'list', ordered: true, items: ['Abre [GroqCloud](https://console.groq.com/) y crea una cuenta o inicia sesión.', 'En el menú de API Keys, crea una clave nueva y cópiala. Groq solo muestra la clave al crearla.', 'Guárdala en un lugar seguro. No la publiques ni la pegues en el chat de Twitch.'] },
       { type: 'note', tone: 'warning', text: 'El acceso gratuito, los modelos disponibles y sus límites dependen de las condiciones vigentes de Groq. Revisa su consola y límites antes de usarlo en directo. No compartas tu clave.' },
@@ -765,7 +765,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'panel-helper', text: '4. Pídele ayuda en el panel' },
       { type: 'paragraph', text: 'Con la URL del servidor puesta, el panel muestra un botón de colores abajo a la derecha, solo para quien es dueño del canal. Abre un chat: escribe lo que quieres, como `Crea un comando !dado que tire un número del 1 al 6`, y el asistente lo crea y deja un enlace para verlo. Responde en el idioma en que le escribes.' },
       { type: 'code', caption: 'Ejemplos para pedirle', code: 'Crea un comando !dado que tire un número del 1 al 6\nCada 30 minutos recuerda en el chat que existe !dado\nCuando me hagan un raid, agradece en el chat y muestra un texto en OBS\nBorra el comando !dado' },
-      { type: 'list', items: ['Crea y cambia comandos, eventos, timers, listas y alertas del overlay, con un texto o con un diseño propio en HTML y CSS. Las imágenes, los videos y los sonidos los agregas tú en **Overlay**.', 'Para borrar o reemplazar algo, o para crear un comando que hace un pedido a una API, te muestra el cambio y espera que lo aceptes. Si ese comando tiene una alerta, un evento o un timer, se crean juntos al aceptarlo.', 'Los datos de Twitch, como el juego, el título, los espectadores, el tiempo en vivo, los seguidores o hace cuánto te sigue alguien, los consulta solo: pídele un `!followage` o un `!uptime` con su tarjeta en pantalla. Con otras APIs puede equivocarse en el dato que lee: prueba el comando después de crearlo.', 'Recuerda los últimos 20 mensajes. Empieza de cero después de 2 horas sin uso, cuando se reinicia el bot o con **Nueva conversación**.', 'Antes de guardar, el bot ensaya lo que escribió la IA: si usa una función, una variable, una lista o un comando que no existe, no lo guarda y le pide que lo corrija.', 'Si le falta un dato que solo tú sabes, como tus redes o un enlace, te lo pregunta. El bot no guarda enlaces ni cuentas que no le diste.', 'No recibe tus claves, los valores de tus variables ni lo que hay dentro de tus listas.', 'Para ocultarlo, apaga **Asistente del panel** en **Inteligencia Artificial**. No cambia las respuestas en el chat.'] },
+      { type: 'list', items: ['Crea y cambia comandos, eventos, timers, listas y alertas del overlay, con un texto o con un diseño propio en HTML y CSS. Las imágenes, los videos y los sonidos los agregas tú en **Overlay**.', 'Para borrar o reemplazar algo, o para crear un comando que hace un pedido a una API, te muestra el cambio y espera que lo aceptes. Si ese comando tiene una alerta, un evento o un timer, se crean juntos al aceptarlo.', 'Si lo que pides ya existe entre los comandos de Twitch listos para usar, como `!followage`, `!titulo` o `!ban`, usa ese en vez de escribir otro. Cuando no está seguro de que sea el que buscas, te pregunta.', 'Los datos de Twitch, como el juego, el título, los espectadores, el tiempo en vivo, los seguidores o hace cuánto te sigue alguien, los consulta solo: pídele un `!followage` o un `!uptime` con su tarjeta en pantalla. Con otras APIs puede equivocarse en el dato que lee: prueba el comando después de crearlo.', 'Recuerda los últimos 20 mensajes. Empieza de cero después de 2 horas sin uso, cuando se reinicia el bot o con **Nueva conversación**.', 'Antes de guardar, el bot ensaya lo que escribió la IA: si usa una función, una variable, una lista o un comando que no existe, no lo guarda y le pide que lo corrija.', 'Si le falta un dato que solo tú sabes, como tus redes o un enlace, te lo pregunta. El bot no guarda enlaces ni cuentas que no le diste.', 'No recibe tus claves, los valores de tus variables ni lo que hay dentro de tus listas.', 'Para ocultarlo, apaga **Asistente del panel** en **Inteligencia Artificial**. No cambia las respuestas en el chat.'] },
       { type: 'note', tone: 'warning', text: 'La IA puede equivocarse: revisa lo que crea. Cada mensaje usa la cuota de tu proveedor, y un pedido con varios pasos hace varias solicitudes.' },
       { type: 'heading', id: 'external-guide', text: '5. Usa otra IA con la guía externa' },
       { type: 'paragraph', text: 'También puedes usar ChatGPT, Claude o cualquier otra IA, sin conectar nada en el panel. [La guía para IA](https://rungebot.app/docs/ai.md) es pública y está escrita para que la lea una IA, no una persona: en pocas palabras le enseña las variables, las funciones, los eventos y el formato de importación.' },

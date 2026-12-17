@@ -1,7 +1,10 @@
 ---
-/* Why RungeBot: a table against other bots and other alert apps, by kind and not by name (the note names examples). */
+/*
+ * Why RungeBot: a table against cloud chat bots and alert apps, by kind (the note names them). A cell says "no" only
+ * for what none of the named ones include; check it again when a name is added.
+ */
 import type { Messages, Support } from '../../i18n/types';
-import { guideUrl, toLocale } from '../../i18n';
+import { guidePageUrl, toLocale } from '../../i18n';
 import { RELEASES_URL } from '../../links';
 import Icon from '../Icon.astro';
 
@@ -11,7 +14,7 @@ interface Props {
 
 const { t } = Astro.props;
 const c = t.compare;
-const commandsGuide = `${guideUrl(toLocale(Astro.currentLocale)).replace(/start\/$/, '')}commands/`;
+const commandsGuide = guidePageUrl(toLocale(Astro.currentLocale), 'commands');
 const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x', limited: undefined };
 ---
 
@@ -35,7 +38,7 @@ const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x
       <tbody>
         {c.rows.map((row) => (
           <tr>
-            <th scope="row">{row.label}{row.highlight && <> <span class="shine">{row.highlight}</span></>}</th>
+            <th scope="row">{row.label}{row.highlight && <> <span class="shine">{row.highlight}</span></>}{row.detail && <small>{row.detail}</small>}</th>
             <td class="us"><span class="support support-yes"><Icon name="check" size={16} />{c.support.yes}</span></td>
             {[row.bots, row.alerts].map((value) => (
               <td>
@@ -50,6 +53,7 @@ const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x
     </table>
   </div>
   <p id="compare-note" class="compare-note reveal">{c.note}</p>
+  <p class="compare-desktop reveal">{c.desktopBots}</p>
   <div class="reveal mt-8 flex flex-wrap items-center gap-4">
     <a class="btn btn-primary" href={RELEASES_URL} data-download>
       <Icon name="download" size={20} />

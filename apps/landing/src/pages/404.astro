@@ -1,0 +1,25 @@
+---
+/* GitHub Pages serves this page for every address the site does not have, in either language: it speaks both. */
+import Base from '../layouts/Base.astro';
+import { LOCALES, getMessages, guidePageUrl, pageUrl } from '../i18n';
+---
+
+<Base title={getMessages('en').notFound.title} description={getMessages('en').notFound.text} notFound>
+  <div class="wrap grid gap-12 py-16 md:grid-cols-2 md:py-28">
+    {LOCALES.map((locale, index) => {
+      const t = getMessages(locale);
+      const Title = index === 0 ? 'h1' : 'h2';
+      return (
+        <section lang={locale}>
+          <Title class="m-0 text-4xl font-extrabold tracking-tight">{t.notFound.title}</Title>
+          <p class="mt-4 text-fg-soft">{t.notFound.text}</p>
+          <ul class="mt-6 grid gap-2">
+            <li><a href={pageUrl(locale, '')}>{t.header.home}</a></li>
+            <li><a href={guidePageUrl(locale, 'start')}>{t.home.hero.guide}</a></li>
+            <li><a href={guidePageUrl(locale, 'recipes')}>{t.home.recipes.all}</a></li>
+          </ul>
+        </section>
+      );
+    })}
+  </div>
+</Base>

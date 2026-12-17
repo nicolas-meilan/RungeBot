@@ -75,19 +75,18 @@ export const PanelDialogsProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** The red heart at the end of each page's actions (and of the docs' header): opens the donations dialog. */
+/** The red "Donate" button (on phones, its heart alone), as the landing's, at the end of each page's actions (and of the docs' header): opens the donations dialog. */
 export const DonateButton = ({ size = 'md' }: { size?: 'sm' | 'md' }) => {
   const { t } = useTranslation();
   const openDialog = useOpenPanelDialog();
   return (
     <Button
       variant="secondary"
-      className={cn(size === 'sm' ? 'size-8' : 'size-10', 'border-red-500/40 bg-red-500/10 px-0 text-red-500 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500')}
-      aria-label={t('donations.open')}
-      title={t('donations.open')}
+      size={size}
+      className={cn(size === 'sm' ? 'max-sm:size-8' : 'max-sm:size-10', 'border-red-500/40 bg-red-500/10 text-red-500 max-sm:px-0 hover:border-red-500/70 hover:bg-red-500/20 hover:text-red-500')}
       onClick={() => openDialog('donations')}
     >
-      <Heart className="fill-current" aria-hidden />
+      <Heart className="fill-current" aria-hidden /><span className="max-sm:sr-only">{t('donations.open')}</span>
     </Button>
   );
 };

@@ -123,7 +123,7 @@ describe('donations', () => {
   it('opens from the heart after the way into the panel in the documentation, without a session', async () => {
     mockSession(null);
     renderApp('/docs/start');
-    const heart = await screen.findByRole('button', { name: 'Support RungeBot' });
+    const heart = await screen.findByRole('button', { name: 'Donate' });
     const logIn = screen.getByRole('link', { name: 'Log in' });
     expect(logIn.compareDocumentPosition(heart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(heart);
@@ -134,7 +134,7 @@ describe('donations', () => {
     mockSession();
     mockSettings();
     renderApp(SETTINGS_PATH);
-    await userEvent.click(await screen.findByRole('button', { name: 'Support RungeBot' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Donate' }));
     const dialog = await screen.findByRole('dialog', { name: 'Support RungeBot' });
     const payPal = within(dialog).getByRole('link', { name: /PayPal/ });
     expect(payPal.getAttribute('href')).toBe('https://www.paypal.com/donate/?hosted_button_id=83U8QE9H5UFMS');
@@ -147,7 +147,7 @@ describe('donations', () => {
     mockSession();
     network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands', () => HttpResponse.json({ commands: [] })));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
-    const heart = await screen.findByRole('button', { name: 'Support RungeBot' });
+    const heart = await screen.findByRole('button', { name: 'Donate' });
     expect(heart.parentElement?.lastElementChild).toBe(heart);
     expect(within(heart.parentElement!).getByRole('link', { name: /New command/ })).toBeTruthy();
   });
