@@ -1277,6 +1277,7 @@ export const es: Translation = {
   },
   aiHelper: {
     open: 'Pedir ayuda a la IA',
+    moveHint: 'Arrástralo para moverlo. Doble clic: vuelve a su esquina',
     title: 'Asistente de RungeBot',
     subtitle: 'Te ayuda a configurar el canal',
     clear: 'Nueva conversación',

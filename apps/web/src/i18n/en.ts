@@ -1275,6 +1275,7 @@ export const en = {
   },
   aiHelper: {
     open: 'Ask the AI for help',
+    moveHint: 'Drag it to move it. Double click: back to its corner',
     title: 'RungeBot assistant',
     subtitle: 'Helps you set up the channel',
     clear: 'New conversation',

@@ -156,8 +156,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
           id="panel-menu"
           aria-label={t('shell.menu')}
           className={cn(
-            'z-40 flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
-            'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
+            'flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-nav px-4 pt-5 pb-4',
+            'max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:shadow-pop max-lg:transition-[transform,visibility] max-lg:duration-200',
             menuOpen ? 'max-lg:visible max-lg:translate-x-0' : 'max-lg:invisible max-lg:-translate-x-full',
             collapsed ? 'lg:w-16 lg:gap-4 lg:px-2' : 'lg:w-64',
           )}

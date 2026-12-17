@@ -14,6 +14,7 @@ import { cn } from '../ui/cn';
 import { Alert, ErrorMessage, Loading } from '../ui/messages';
 import { TargetLink, type LinkTarget } from '../ui/TargetLink';
 import { helperGradientClass } from './look';
+import type { Box } from './placement';
 import { Markdown } from './Markdown';
 
 type Item = Pick<AiHelperResult, 'kind' | 'name' | 'source'>;
@@ -124,7 +125,13 @@ const ConfirmationCard = ({ confirmation, disabled, onAnswer }: {
  * The chat of the AI helper. The server keeps the conversation and answers it whole after every
  * write; what it changed reaches the open pages through channel.changed.
  */
-export const AiHelperChat = ({ channelId, open, onClose }: { channelId: string; open: boolean; onClose: () => void }) => {
+export const AiHelperChat = ({ channelId, open, box, onClose }: {
+  channelId: string;
+  open: boolean;
+  /** Where it goes; without it, it fills the screen. */
+  box?: Box;
+  onClose: () => void;
+}) => {
   const { t } = useTranslation();
   const id = useId();
   const queryClient = useQueryClient();
@@ -230,10 +237,11 @@ export const AiHelperChat = ({ channelId, open, onClose }: { channelId: string; 
       role="dialog"
       aria-labelledby={`${id}-title`}
       hidden={!open}
+      style={box}
       onKeyDown={(event) => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) onClose(); }}
       className={cn(
-        'fixed inset-0 z-20 flex flex-col overflow-hidden bg-surface shadow-pop [&[hidden]]:hidden',
-        'sm:inset-auto sm:right-4 sm:bottom-4 sm:h-[min(620px,calc(100dvh-2rem))] sm:w-100 sm:rounded-[18px] sm:border sm:border-line-strong lg:right-6.5 lg:bottom-6.5',
+        'fixed z-20 flex flex-col overflow-hidden bg-surface shadow-pop [&[hidden]]:hidden',
+        box ? 'rounded-[18px] border border-line-strong' : 'inset-0',
       )}
     >
       <header className="flex items-center gap-2.5 border-b border-line bg-[linear-gradient(100deg,#8f6bff2e,#f08adb1c)] px-3.5 py-3">
