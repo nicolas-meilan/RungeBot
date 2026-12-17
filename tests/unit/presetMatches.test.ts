@@ -13,6 +13,7 @@ describe('the presets a message may ask for', () => {
     ['quiero un comando para cambiar el título del stream', 'title'],
     ['haceme un comando para ver hace cuánto estoy en vivo', 'uptime'],
     ['comando para desbanear', 'unban'],
+    ['comando para sacarle el ban a alguien', 'unban'],
     ['comando para sacarle el mod a alguien', 'unmod'],
     ['comando para cerrar la encuesta', 'end-poll'],
     ['un comando para hacerle un shoutout a otro streamer', 'shoutout'],

@@ -35,7 +35,7 @@ const WORDS: Record<string, string> = {
   unvip: 'vip sacar quitar saca sacal remove',
   timeout: 'callar silenciar mutear mute suspender',
   ban: 'banear prohibir echar',
-  unban: 'desbanear desban perdonar',
+  unban: 'ban desbanear desban perdonar sacar saca sacal quitar levantar remove',
   announcement: 'anunciar anuncios destacado highlighted',
   mod: 'moderador moderator',
   unmod: 'mod moderador moderator sacar quitar saca sacal remove',
