@@ -290,7 +290,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         conversation: [{ kind: 'chat', user: 'viewer', message: '!double 21', replies: ['21 times 2 is 42'] }],
       },
       { type: 'heading', level: 3, id: 'random', text: 'random: chance' },
-      { type: 'paragraph', text: 'With two numbers it gives a whole number between them (both included). With texts it picks one: every choice but the last one carries its percent (`text:percent`), and the last one takes what is left up to 100. From 2 to 20 choices. With the values of a channel list, `{random=({LIST.raffle.value})}`, it picks one: all have the same chance, however many there are. If the list is empty, it writes nothing.' },
+      { type: 'paragraph', text: 'With two numbers it gives a whole number between them (both included). With texts it picks one, all with the same chance: `{random=(✅ Yes,❌ No)}`. To make some come up more than others, every choice but the last one carries its percent (`text:percent`), and the last one takes what is left up to 100. From 2 to 20 choices; a text with a `:` goes in quotes. With the values of a channel list, `{random=({LIST.raffle.value})}`, it picks one: all have the same chance, however many there are. If the list is empty, it writes nothing.' },
       {
         type: 'example',
         steps: [{ kind: 'command', aliases: ['fish'], response: '🎣 {USER.displayName} caught {random=(an old boot:50,a fish:40,a shark!)}' }],

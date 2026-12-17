@@ -638,6 +638,7 @@ User variables are never exported, because their values are secrets. Set them ag
 | `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
+| `random=(a,b,c)` | One of the texts (2 to 20), all with the same chance. Two numbers are a range; a number and a text are an error. Quote a text that has a `:`. | `{random=(✅ Yes,❌ No)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `random=(array)` | One value of a list, all with the same chance and without a limit of items. Empty when there are none. | `{random=({LIST.raffle.value})}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |

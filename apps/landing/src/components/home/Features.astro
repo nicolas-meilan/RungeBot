@@ -15,7 +15,7 @@ const aiGuide = guidePageUrl(toLocale(Astro.currentLocale), 'ai');
 const COMMANDS = [
   { alias: '!clima', text: '🌡️ {ENDPOINT_RESPONSE.temp}° en {ciudad}', tag: 'API' },
   { alias: '!muertes', text: '💀 Muertes: {LIST.contadores.find(muertes).value}', tag: '5s' },
-  { alias: '!8ball', text: '🎱 {random=(Sí,No,Ni a palos)}', tag: '3s' },
+  { alias: '!8ball', text: '🎱 {random=(✅ Sí,❌ No)}', tag: '3s' },
 ];
 
 const QUEUE = ['gonza_tv', 'lunaplays', 'MateoGG', 'sofi.exe'];
