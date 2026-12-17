@@ -216,7 +216,7 @@ export class AiHelper {
   ): Promise<AiHelperPreset | undefined> {
     const exact = presets.find((preset) => preset.exact);
     const offered = presets.filter(({ id }) => !conversation.declined.has(id)).map((preset) => ({
-      preset, id: preset.id, aliases: preset.command.aliases, description: preset.command.description ?? '',
+      preset, id: preset.id, aliases: preset.command.aliases, description: preset.command.description ?? '', score: preset.score,
     }));
     if (!exact && !offered.length) return undefined;
     const ask = async (system: string, user: string) => (

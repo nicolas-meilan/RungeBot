@@ -61,6 +61,8 @@ export const aiHelperPresetSchema = z.object({
   subcommands: z.array(createCommandSchema).max(5),
   /** What the person reads when it is used: what it does and what it needs, in the language of the message. */
   note: z.string().max(1000),
+  /** How much the words of that part point to it. */
+  score: z.number().min(0),
   /** That part gives its name and says nothing else: the model is not asked. */
   exact: z.boolean(),
   /** With one for each part, the message asks for nothing else: the answer is done. */

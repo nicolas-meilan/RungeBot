@@ -593,11 +593,16 @@ describe('AI helper, ready-made commands', () => {
     expect(stored('titulo')).toBeUndefined();
   });
 
-  it('is not sure when what the model picks is not the likeliest, unless only that one is right', async () => {
-    model('poll-3', 'yes', 'yes');
-    expect((await sendWithPresets('comando para crear encuestas')).confirmations).toMatchObject([{ name: 'encuesta' }]);
-    model('poll-3', 'yes', 'no');
-    expect((await sendWithPresets('comando para crear encuestas')).results[0]).toMatchObject({ name: 'encuesta3' });
+  it('is not sure when the model picks another than the likeliest, or when two would do', async () => {
+    const ask = 'comando para crear encuestas';
+    model('poll-3', 'yes');
+    expect((await sendWithPresets(ask)).confirmations).toMatchObject([{ name: 'encuesta3' }]);
+    model('poll-3', 'no');
+    expect((await sendWithPresets(ask)).confirmations).toMatchObject([{ name: 'encuesta' }]);
+    model('poll', 'yes', 'yes');
+    expect((await sendWithPresets(ask)).confirmations).toMatchObject([{ name: 'encuesta' }]);
+    model('poll', 'yes', 'no');
+    expect((await sendWithPresets(ask)).results).toMatchObject([{ name: 'encuesta' }]);
   });
 
   it('replaces the command that has its name only when the person accepts', async () => {

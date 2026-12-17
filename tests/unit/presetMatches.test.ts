@@ -15,6 +15,7 @@ describe('the presets a message may ask for', () => {
     ['comando para desbanear', 'unban'],
     ['comando para sacarle el mod a alguien', 'unmod'],
     ['comando para cerrar la encuesta', 'end-poll'],
+    ['un comando para hacerle un shoutout a otro streamer', 'shoutout'],
     ['comando que muestre cuántos viewers hay', 'viewers'],
     ['a command that opens a prediction', 'prediction'],
     ['can you make a command to clear the chat?', 'clear-chat'],
@@ -26,6 +27,8 @@ describe('the presets a message may ask for', () => {
   it.each([
     'haceme un comando !hola que salude', 'un !dado que tire un número del 1 al 6', '¿cómo funciona !followage?', 'borrá !ban',
     'cambiá el comando !titulo para que lo usen los vips', 'sacá el modo lento del comando !hola', 'comando !titulo que diga: El faro', 'gracias!',
+    'cada 20 minutos recordá en el chat que me sigan', 'mostrá en pantalla un texto cuando me hacen un raid', 'when someone raids me, thank them',
+    'comando !color que elija al azar entre rojo, verde y azul',
   ])('finds none for "%s"', (text) => expect(idsFor(text)).toEqual([]));
 
   it('knows when the message asks for something else too', () => {
@@ -42,6 +45,7 @@ describe('the presets a message may ask for', () => {
     expect(parts('haceme !followage, !uptime y !so')).toEqual([
       ['followage', 'haceme !followage', true], ['uptime', '!uptime', true], ['shoutout-text', '!so', true],
     ]);
+    expect(parts('quiero !viewers y que salga una alerta en pantalla')).toEqual([['viewers', 'quiero !viewers', false]]);
     expect(parts('a !title and a !dice')).toEqual([['title', 'a !title', false]]);
     expect(matchPresets('un comando para banear y otro para desbanear').map(({ id }) => id)).toEqual(expect.arrayContaining(['ban', 'unban']));
   });

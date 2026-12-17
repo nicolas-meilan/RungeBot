@@ -7,7 +7,8 @@ import type { AiHelperChange } from './tools';
  * The ready-made commands the panel offers with a message. The model only says whether one of them is
  * what was asked, in a question of its own: with the tools at hand, small models write the command
  * again, and wrong. It is asked twice, because a wrong command is worse than none: what it picks, and
- * whether that is really it. When both do not agree, the person says.
+ * whether that is really it. When it is not what the words say, or another one is about as likely, the
+ * person decides.
  */
 
 /** What the model reads of a ready-made command. */
@@ -15,6 +16,8 @@ export interface PresetChoice {
   id: string;
   aliases: string[];
   description: string;
+  /** How much the words point to it. */
+  score: number;
 }
 
 const PICK = (choices: PresetChoice[]): string => `A streamer asks for something for their chat. These commands are already made:
@@ -49,10 +52,14 @@ export interface AiHelperPreset {
   command: ChatCommandChanges;
   subcommands: ChatCommandChanges[];
   note: string;
+  score: number;
   exact: boolean;
   whole: boolean;
   saved: boolean;
 }
+
+/** Another choice with this part of the score of the first may be the right one too. */
+const RIVAL_SCORE = 0.6;
 
 type Ask = (system: string, user: string) => Promise<string>;
 
@@ -60,21 +67,21 @@ const lastLine = (text: string): string => text.trim().split('\n').slice(-1)[0];
 
 /**
  * The choice that does what the message asks for, and whether it is sure; undefined when none does.
- * `choices` has the likeliest first, by its words: what the model picks is sure only when that does not
- * contradict it.
+ * `choices` has the likeliest first, by its words: what the model picks is sure only when it is that one,
+ * and it is not one of two that would do.
  */
 export const choosePreset = async <T extends PresetChoice>(ask: Ask, text: string, choices: T[]): Promise<{ choice: T; sure: boolean } | undefined> => {
   const isIt = async ({ description }: T): Promise<boolean> => (
     /^\W*yes\b/i.test(lastLine(await ask(VERIFY, `Asked: ${text}. Command: ${description} ->`)))
   );
-  const [likeliest] = choices;
+  const [likeliest, rival] = choices;
   const picked = lastLine(await ask(PICK(choices), text)).split(',')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const choice = choices.find(({ id }) => id === picked) ?? choices.find(({ aliases }) => aliases.includes(picked));
   if (!choice) return await isIt(likeliest) ? { choice: likeliest, sure: false } : undefined;
   const isChoice = await isIt(choice);
-  if (choice === likeliest) return { choice, sure: isChoice };
-  const isLikeliest = await isIt(likeliest);
-  return { choice: isChoice && !isLikeliest ? choice : likeliest, sure: isChoice !== isLikeliest };
+  if (choice !== likeliest) return { choice: isChoice ? choice : likeliest, sure: false };
+  const hasRival = isChoice && !!rival && rival.score >= likeliest.score * RIVAL_SCORE && await isIt(rival);
+  return { choice, sure: isChoice && !hasRival };
 };
 
 /**
