@@ -57,6 +57,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
+            showToast({ tone: 'success', title: t('toast.timerSaved.title', { name: saved.name }) });
             void navigate({ to: '/channels/$channelId/timers', params: { channelId: String(channelId) } });
             return;
           }
@@ -75,13 +76,10 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
             search: { search: saved.name },
           });
         },
-        onError: (error) => {
-          if (!isAdding) return;
-          showToast({
-            tone: 'error',
-            title: t('toast.timerError.title', { reason: explainError(error) }),
-          });
-        },
+        onError: (error) => showToast({
+          tone: 'error',
+          title: t('toast.timerError.title', { reason: explainError(error) }),
+        }),
       },
     );
   };
@@ -120,7 +118,6 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
-          <ErrorMessage error={isAdding ? undefined : save.error} />
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'timers-save' : undefined}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
           </FormActions>

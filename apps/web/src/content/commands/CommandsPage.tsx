@@ -20,6 +20,7 @@ import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { useFirstCreateGuide } from '../FirstCreateGuide';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { SearchField, useSearchFilter } from '../searchFilter';
 import { aliasLabel, allowedRolesLabel, readRequest, ROLE_DISPLAY_ORDER, roleLabel, type CommandRequest } from './commandForm';
 
@@ -184,6 +185,7 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
   const remove = useChannelWrite(channelId, 'commands');
   const [open, setOpen] = useState(false);
   const exporter = useExportArchive();
+  const { report } = useResultToast();
   const [alias] = command.aliases;
   const name = command.aliases.map(aliasLabel).join(', ');
   const request = readRequest(command);
@@ -256,11 +258,9 @@ const CommandRow = ({ channelId, canExport, command }: { channelId: string; canE
               label={t('commands.deleteLabel', { command: aliasLabel(alias) })}
               question={t('commands.deleteQuestion', { names: name })}
               pending={remove.isPending}
-              onConfirm={() => void removeAll().catch(() => undefined)}
+              onConfirm={() => void report(removeAll(), t('toast.commandDeleted', { name }))}
             />
           </div>
-          <ErrorMessage error={exporter.error} />
-          <ErrorMessage error={remove.error} />
         </td>
       </tr>
       {open && (

@@ -6,9 +6,10 @@ import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
-import { Alert, ErrorMessage } from '../../ui/messages';
+import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { parseJsonObject } from './commandForm';
 
 type Entry = Defaults[number];
@@ -26,7 +27,7 @@ const AddDefault = ({ channelId, alias }: { channelId: string; alias: string }) 
   const [targetField, setTargetField] = useState('$result');
   const [lookupValue, setLookupValue] = useState('');
   const [values, setValues] = useState('');
-  const [localError, setLocalError] = useState<string>();
+  const { failed, report } = useResultToast();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -34,14 +35,13 @@ const AddDefault = ({ channelId, alias }: { channelId: string; alias: string }) 
     try {
       parsed = parseJsonObject(values, t('defaults.add.valuesField'));
     } catch (error) {
-      setLocalError((error as Error).message);
+      failed((error as Error).message);
       return;
     }
-    setLocalError(undefined);
-    save.mutate(
+    void report(save.mutateAsync(
       { path: channelPath(channelId, 'commands', alias, 'defaults'), method: 'PUT', body: { targetField, lookupValue, values: parsed } },
       { onSuccess: () => { setLookupValue(''); setValues(''); } },
-    );
+    ), t('toast.defaultSaved'));
   };
 
   return (
@@ -64,8 +64,6 @@ const AddDefault = ({ channelId, alias }: { channelId: string; alias: string }) 
           required
         />
       </Field>
-      {localError && <Alert>{localError}</Alert>}
-      <ErrorMessage error={save.error} />
       <FormActions>
         <Button type="submit" disabled={save.isPending}>{t('defaults.add.save')}</Button>
       </FormActions>
@@ -78,6 +76,7 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: string; alias
   const { t } = useTranslation();
   const defaults = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands', alias, 'defaults'), commandDefaultsSchema);
   const remove = useChannelWrite(channelId, 'commands');
+  const { report } = useResultToast();
   return (
     <Card id="defaultvalues" aria-labelledby="defaults-title">
       <CardHeader
@@ -107,7 +106,7 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: string; alias
                         label={t('defaults.deleteLabel', { field: entry.targetField, lookup: entry.lookupValue })}
                         question={t('defaults.deleteQuestion')}
                         pending={remove.isPending}
-                        onConfirm={() => remove.mutate({ path: removePath(channelId, alias, entry), method: 'DELETE' })}
+                        onConfirm={() => void report(remove.mutateAsync({ path: removePath(channelId, alias, entry), method: 'DELETE' }), t('toast.defaultDeleted'))}
                       />
                     </div>
                   </td>
@@ -117,7 +116,6 @@ export const CommandDefaults = ({ channelId, alias }: { channelId: string; alias
           </table>
         </div>
       )}
-      <ErrorMessage error={remove.error} />
       <AddDefault channelId={channelId} alias={alias} />
     </Card>
   );

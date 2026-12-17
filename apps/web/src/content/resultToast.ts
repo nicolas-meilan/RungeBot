@@ -1,0 +1,24 @@
+import { explainError } from '../ui/messages';
+import { useToast } from '../ui/Toast';
+
+/** How the actions on the channel's content say what happened: always a toast. */
+export const useResultToast = () => {
+  const { showToast } = useToast();
+  const failed = (error: unknown) => showToast({ tone: 'error', title: explainError(error) });
+  return {
+    /** Says why something failed: a failed request, or a text already written for the person. */
+    failed,
+    /**
+     * Waits for a write (mutateAsync) and says how it ended. A promise, not the callbacks of `mutate`,
+     * because those do not run once the component is gone, like the row of what was just deleted.
+     */
+    report: async (write: Promise<unknown>, done: string): Promise<void> => {
+      try {
+        await write;
+        showToast({ tone: 'success', title: done });
+      } catch (error) {
+        failed(error);
+      }
+    },
+  };
+};

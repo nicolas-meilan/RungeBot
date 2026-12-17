@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Event, Timer } from '@runge-bot/contracts/channels';
-import { mockExportDownload, mockPanelEvents, mockSession, network, renderApp, templateEditor, templateValue, writeTemplate } from './helpers';
+import { findToast, mockExportDownload, mockPanelEvents, mockSession, network, renderApp, templateEditor, templateValue, writeTemplate } from './helpers';
 
 type Received = Array<{ method: string; path: string; body?: unknown }>;
 
@@ -110,6 +110,13 @@ describe('events', () => {
     mockEvents([FOLLOW]);
     renderApp('/channels/00000000-0000-4000-8000-000000000001/events/eventsub/onfollow');
     expect(await templateValue('Action')).toBe('Gracias {DATA.user_name}');
+
+    network.use(http.put('/api/channels/00000000-0000-4000-8000-000000000001/events/:sourceType/:eventKey', () => HttpResponse.error(), { once: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await findToast('Could not save event: Could not reach the server. Check that the bot is running.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await findToast('Event Follow saved')).toBeTruthy();
   });
 
   it('colors the action, without the spell checker, and suggests everything the event brings', async () => {
@@ -198,6 +205,7 @@ describe('events', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(within(rowOf('Twitch events', 'Follow')).getByText('Not set')).toBeTruthy());
     expect(received).toEqual([{ method: 'DELETE', path: '/events/eventsub/onfollow' }]);
+    expect(await findToast('Event Follow deleted')).toBeTruthy();
   });
 });
 
@@ -211,7 +219,7 @@ const mockTimers = (initial: Timer[]) => {
     http.put('/api/channels/00000000-0000-4000-8000-000000000001/timers/:name', async ({ params, request }) => {
       const body = await request.json() as Omit<Timer, 'name'>;
       received.push({ method: 'PUT', path: `/timers/${String(params.name)}`, body });
-      if (body.intervalMinutes > 1440) return HttpResponse.json({ message: 'The interval must be at most 1440 minutes.' }, { status: 400 });
+      if (body.intervalMinutes > 1440) return HttpResponse.json({ message: 'The timer minutes must be a whole number between 1 and 1440.' }, { status: 400 });
       const timer = { name: String(params.name), ...body };
       timers = [...timers.filter((each) => each.name !== timer.name), timer];
       return HttpResponse.json(timer);
@@ -242,8 +250,7 @@ describe('timers', () => {
     await writeTemplate('Action', 'Tomen agua');
     await userEvent.click(screen.getByRole('button', { name: 'Create timer' }));
     const errorToast = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(errorToast).getByText('Could not save timer: The interval cannot exceed 1440 minutes.')).toBeTruthy();
-    expect(within(errorToast).queryByText('The interval must be at most 1440 minutes.')).toBeNull();
+    expect(within(errorToast).getByText('Could not save timer: The minutes must be a whole number between 1 and 1440.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(errorToast).getByRole('button', { name: 'Close notification' }));
 
@@ -283,6 +290,7 @@ describe('timers', () => {
     await userEvent.type(screen.getByLabelText('Every (minutes)'), '30');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Every 30 minutes')).toBeTruthy();
+    expect(await findToast('Timer redes saved')).toBeTruthy();
     expect(api.received).toEqual([{ method: 'PUT', path: '/timers/redes', body: { intervalMinutes: 30, action: 'Seguime', description: 'Redes' } }]);
   });
 
@@ -295,6 +303,7 @@ describe('timers', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete redes' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(timerNames()).toEqual(['agua']));
+    expect(await findToast('Timer redes deleted')).toBeTruthy();
 
     await waitFor(() => expect(events.clients).toHaveLength(1));
     api.set([]);

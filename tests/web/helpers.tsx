@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { EditorView } from '@codemirror/view';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, ws } from 'msw';
 import { setupServer } from 'msw/node';
@@ -82,6 +82,9 @@ export const writeTemplate = async (label: string, text: string): Promise<void> 
   const view = await templateEditor(label);
   act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }));
 };
+
+/** Waits for a toast with this text: where every save, delete, and failure of the content shows. */
+export const findToast = async (text: string) => within(screen.getByRole('region', { name: 'Notifications' })).findByText(text);
 
 /** Opens the select named `label` (the panel's own, not a native one) and picks `option`. */
 export const chooseOption = async (label: string | RegExp, option: string | RegExp) => {

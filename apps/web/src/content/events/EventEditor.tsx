@@ -60,6 +60,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
+            showToast({ tone: 'success', title: t('toast.eventSaved.title', { name: eventLabel(saved.sourceType, saved.eventKey) }) });
             void navigate({ to: '/channels/$channelId/events', params: { channelId: String(channelId) } });
             return;
           }
@@ -79,13 +80,10 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
             search: { search: displayName },
           });
         },
-        onError: (error) => {
-          if (!isAdding) return;
-          showToast({
-            tone: 'error',
-            title: t('toast.eventError.title', { reason: explainError(error) }),
-          });
-        },
+        onError: (error) => showToast({
+          tone: 'error',
+          title: t('toast.eventError.title', { reason: explainError(error) }),
+        }),
       },
     );
   };
@@ -112,7 +110,6 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
           </Field>
-          <ErrorMessage error={isAdding ? undefined : save.error} />
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
           </FormActions>

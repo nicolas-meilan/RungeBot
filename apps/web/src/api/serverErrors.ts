@@ -1,0 +1,54 @@
+import i18n from '../i18n';
+import type { en } from '../i18n/en';
+
+type KnownError = keyof typeof en.errors.known;
+
+/**
+ * The server's messages about commands, events, timers, and lists that the panel says in the person's
+ * language: the named groups fill the translation. A test checks that each one is still a message of the server.
+ */
+export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> = [
+  [/^(?<name>\S+) already belongs to a command\.$/, 'aliasTaken'],
+  [/^The alias "(?<name>.*)" is not valid\.$/, 'aliasInvalid'],
+  [/^Give unique command aliases\.$/, 'aliasesRepeated'],
+  [/^(?<name>\S+) is reserved for a built-in command\.$/, 'aliasReserved'],
+  [/^The response cannot be empty\.$/, 'responseEmpty'],
+  [/^Command template is too long\.$/, 'responseTooLong'],
+  [/^Command cooldown must be whole seconds from 1 to (?<max>\d+)\.$/, 'commandCooldown'],
+  [/^Command argument separator must be a single space or symbol\.$/, 'separatorInvalid'],
+  [/^Command argument separators require at least two arguments\.$/, 'separatorNeedsArguments'],
+  [/^Command optional arguments must be unique lowercase argument names\.$/, 'optionalArguments'],
+  [/^Endpoint requires a valid HTTPS URL\.$/, 'requestUrl'],
+  [/^Endpoints only support public HTTPS URLs\.$/, 'requestUrl'],
+  [/^Command request requires an error template of up to (?<max>\d+) characters\.$/, 'requestError'],
+  [/^Default values must be text\.$/, 'defaultText'],
+  [/^Default values must have between 1 and (?<max>\d+) characters\.$/, 'defaultLength'],
+  [/^Add at least one default value\.$/, 'defaultMissing'],
+  [/^The default value field is not valid\.$/, 'defaultField'],
+  [/^The lookup key must have between 1 and (?<max>\d+) characters\.$/, 'defaultLookup'],
+  [/^(?<name>\S+) can only be used from the chat\.$/, 'chatOnly'],
+  [/^Write command references as \{command=\(!alias arguments\)\}\.$/, 'commandCall'],
+  [/^The event name must have between 1 and (?<max>\d+) characters\.$/, 'eventName'],
+  [/^The (?:event|timer) action must have between 1 and (?<max>\d+) characters\.$/, 'actionLength'],
+  [/^The (?:event|timer) description cannot be longer than (?<max>\d+) characters\.$/, 'descriptionLength'],
+  [/^The timer name must have between 1 and (?<max>\d+) letters, numbers, or underscores\.$/, 'timerName'],
+  [/^The timer minutes must be a whole number between 1 and (?<max>\d+)\.$/, 'timerMinutes'],
+  [/^The list name must have between 1 and (?<max>\d+) characters\.$/, 'listNameLength'],
+  [/^The list name "(?<name>.*)" is not valid: use only letters \(a-z\), numbers, and _\.$/, 'listName'],
+  [/^That list name is reserved\.$/, 'listNameReserved'],
+  [/^The expiration must be a whole number of minutes between 1 and (?<max>\d+)\.$/, 'listExpiration'],
+  [/^The list "(?<name>.*)" is off and does not accept items\.$/, 'listClosed'],
+  [/^The item is already in the list\.$/, 'itemTaken'],
+  [/^"(?<name>.*)" is a reserved property: the bot sets it to the time the item was added\.$/, 'itemReserved'],
+  [/^The "key" property of an item cannot be changed\.$/, 'itemKey'],
+  [/^(?:Command|Event|Timer|List|Item|Overlay alert) (?<name>.+?) (?:was )?not found\.$/, 'notFound'],
+];
+
+/** The message in the person's language when it is a known one; otherwise, as the server wrote it. */
+export const translateServerError = (message: string): string => {
+  for (const [pattern, key] of KNOWN_SERVER_ERRORS) {
+    const match = pattern.exec(message);
+    if (match) return i18n.t(`errors.known.${key}`, { name: match.groups?.name ?? '', max: match.groups?.max ?? '' });
+  }
+  return message;
+};

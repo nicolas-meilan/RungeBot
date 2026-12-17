@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@runge-bot/contracts/channels';
 import { DESKTOP_BRIDGE_KEY } from '@runge-bot/contracts/desktop';
 import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets';
-import { chooseOption, mockPanelEvents, mockSession, network, renderApp, templateValue, writeTemplate } from './helpers';
+import { chooseOption, findToast, mockPanelEvents, mockSession, network, renderApp, templateValue, writeTemplate } from './helpers';
 
 const HOLA: Command = {
   id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false,
@@ -118,7 +118,7 @@ describe('commands', () => {
     )));
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
     await userEvent.click(await screen.findByRole('button', { name: 'Export !hola' }));
-    expect(await screen.findByText('Command !hola was not found.')).toBeTruthy();
+    expect(await findToast('!hola was not found. It may have been deleted.')).toBeTruthy();
   });
 
   it('lists the commands, subcommands included, and filters them', async () => {
@@ -309,8 +309,7 @@ describe('commands', () => {
     await writeTemplate('Message when the request fails', 'Sin clima');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     const notifications = screen.getByRole('region', { name: 'Notifications' });
-    expect(within(notifications).getByText('Could not create command: The request body must be a valid JSON object.')).toBeTruthy();
-    expect(within(notifications).queryByText('The request body is not valid JSON.')).toBeNull();
+    expect(within(notifications).getByText('Could not create command: The request body is not valid JSON.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.click(within(notifications).getByRole('button', { name: 'Close notification' }));
     expect(within(notifications).queryByRole('listitem')).toBeNull();
@@ -487,7 +486,8 @@ describe('commands', () => {
 
     await writeTemplate('Response', '{broken');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Unclosed {.');
+    expect(await findToast('Could not save command: Unclosed {.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
 
     await writeTemplate('Response', 'Nivel: {result.tier}');
     await userEvent.clear(screen.getByLabelText('Aliases'));
@@ -496,6 +496,18 @@ describe('commands', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands/nivel'));
     expect(api.received.at(-1)).toMatchObject({ method: 'PUT', path: '/commands/rango', body: { aliases: ['!nivel', '!rango'] } });
     expect(await screen.findByRole('heading', { level: 1, name: '!nivel, !rango' })).toBeTruthy();
+    expect(await findToast('Command !nivel saved')).toBeTruthy();
+    expect(within(screen.getByRole('form', { name: 'Command' })).queryByText('Saved.')).toBeNull();
+  });
+
+  it('says in a toast that the server does not answer', async () => {
+    mockSession();
+    mockCommands();
+    network.use(http.put('/api/channels/00000000-0000-4000-8000-000000000001/commands/rango', () => HttpResponse.error()));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
+    await writeTemplate('Response', 'Otra');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await findToast('Could not save command: Could not reach the server. Check that the bot is running.')).toBeTruthy();
   });
 
   it('restores an unsaved command draft after opening and returning from the docs on desktop', async () => {
@@ -593,11 +605,12 @@ describe('command defaults', () => {
     await userEvent.type(within(form).getByLabelText('When the argument is'), 'juan');
     await userEvent.type(within(form).getByLabelText('Values (JSON)'), '[[1]');
     await userEvent.click(within(form).getByRole('button', { name: 'Save default values' }));
-    expect((await within(form).findByRole('alert')).textContent).toBe('The values must be a JSON object.');
+    expect(await findToast('The values must be a JSON object.')).toBeTruthy();
     await userEvent.clear(within(form).getByLabelText('Values (JSON)'));
     await userEvent.type(within(form).getByLabelText('Values (JSON)'), '{{"$result": "Plata"}');
     await userEvent.click(within(form).getByRole('button', { name: 'Save default values' }));
     expect(await within(section).findByText('{"$result":"Plata"}')).toBeTruthy();
+    expect(await findToast('Default value saved')).toBeTruthy();
 
     await userEvent.click(within(section).getByRole('button', { name: 'Delete the $result values of pepe' }));
     await userEvent.click(within(section).getByRole('button', { name: 'Confirm' }));
@@ -606,5 +619,6 @@ describe('command defaults', () => {
       { targetField: '$result', lookupValue: 'juan', values: { $result: 'Plata' } },
       { targetField: '$result', lookupValue: 'pepe' },
     ]);
+    expect(await findToast('Default value deleted')).toBeTruthy();
   });
 });
