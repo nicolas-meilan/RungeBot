@@ -6,9 +6,12 @@ import {
   AI_HELPER_MAX_TEXT_LENGTH, aiHelperConversationSchema,
   type AiHelperConfirmation, type AiHelperConversation, type AiHelperMessage, type AiHelperResult,
 } from '@runge-bot/contracts/aiHelper';
+import { commandSchema } from '@runge-bot/contracts/channels';
+import { z } from 'zod';
 import { apiRequest } from '../api/apiClient';
 import { channelKey } from '../api/keys';
 import { channelPath } from '../content/resources';
+import i18n, { currentLanguage } from '../i18n';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Alert, ErrorMessage, Loading } from '../ui/messages';
@@ -16,6 +19,7 @@ import { TargetLink, type LinkTarget } from '../ui/TargetLink';
 import { helperGradientClass } from './look';
 import type { Box } from './placement';
 import { Markdown } from './Markdown';
+import { matchPresets, presetsFor } from './presetMatches';
 
 type Item = Pick<AiHelperResult, 'kind' | 'name' | 'source'>;
 
@@ -81,7 +85,7 @@ const ConfirmationCard = ({ confirmation, disabled, onAnswer }: {
 }) => {
   const { t, i18n } = useTranslation();
   const id = useId();
-  const { change, kind, status, detail, also = [] } = confirmation;
+  const { change, kind, status, detail, readyMade, also = [] } = confirmation;
   return (
     <div
       role="group"
@@ -96,7 +100,9 @@ const ConfirmationCard = ({ confirmation, disabled, onAnswer }: {
         {t(`aiHelper.confirm.${change}`, { item: t(`aiHelper.kind.${kind}`), name: itemName(confirmation) })}
       </b>
       {status === 'pending' ? <>
-        {change === 'create' && <p className="mt-1 mb-0 text-xs text-fg-soft">{t('aiHelper.confirm.requestHint')}</p>}
+        {(readyMade || change === 'create') && (
+          <p className="mt-1 mb-0 text-xs text-fg-soft">{t(readyMade ? 'aiHelper.confirm.readyMadeHint' : 'aiHelper.confirm.requestHint')}</p>
+        )}
         {also.length > 0 && (
           <p className="mt-1 mb-0 text-xs [overflow-wrap:anywhere] text-fg-soft">
             {t('aiHelper.confirm.also', {
@@ -149,7 +155,17 @@ export const AiHelperChat = ({ channelId, open, box, onClose }: {
   };
   const send = useMutation({
     ...keepAnswer,
-    mutationFn: (message: string) => apiRequest(path('messages'), aiHelperConversationSchema, { method: 'POST', body: { text: message } }),
+    mutationFn: async (message: string) => {
+      const matches = matchPresets(message);
+      const stored = matches.length ? await apiRequest(channelPath(channelId, 'commands'), z.array(commandSchema)) : [];
+      const presets = presetsFor(message, matches, stored, currentLanguage(), (language) => {
+        const translate = i18n.getFixedT(language);
+        return (key, values) => translate(key, { ...values });
+      });
+      return apiRequest(path('messages'), aiHelperConversationSchema, {
+        method: 'POST', body: { text: message, ...(presets.length ? { presets } : {}) },
+      });
+    },
   });
   const confirm = useMutation({
     ...keepAnswer,

@@ -6,6 +6,7 @@ import {
 import type { ChannelResource } from '@runge-bot/contracts/events';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { AiHelper, type AiHelperTarget } from '@runge-bot/core/services/aiHelper/aiHelper';
+import type { AiHelperPreset } from '@runge-bot/core/services/aiHelper/presets';
 import { AiHelperRequestError, type AiHelperKind, type AiHelperMessage } from '@runge-bot/core/services/aiHelper/types';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { BotEventsServer } from '../../../services/botEvents';
@@ -56,7 +57,7 @@ export class AiHelperController {
   @Post('messages')
   @HttpCode(200)
   send(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(aiHelperSendSchema)) body: AiHelperSend): Promise<AiHelperConversation> {
-    return this.run(() => this.helper.send(this.target(channel), body.text));
+    return this.run(() => this.helper.send(this.target(channel), body.text, body.presets as AiHelperPreset[] | undefined));
   }
 
   @Post('confirmations/:id')

@@ -2,8 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiHelperConversation } from '@runge-bot/contracts/aiHelper';
 import { aiHelperConversationSchema, AI_HELPER_MAX_TEXT_LENGTH } from '@runge-bot/contracts/aiHelper';
-import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
+import { EVENTSUB_EVENT_KEYS, type Command } from '@runge-bot/contracts/channels';
 import type { RunningApplication } from '../../../apps/server/src/index';
+import { matchPresets, presetsFor } from '../../../apps/web/src/aiHelper/presetMatches';
 import { FUNCTIONS } from '../../../apps/web/src/docs/reference';
 import { bootApp, getBootedRepos, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
@@ -57,6 +58,15 @@ const send = async (text: string): Promise<AiHelperConversation['messages']> => 
   const answer = await call('POST', '/messages', { text });
   expect(answer.status, JSON.stringify(answer.body)).toBe(200);
   return aiHelperConversationSchema.parse(answer.body).messages;
+};
+
+/** Sends it as the panel does, with the presets that may be what it asks for. */
+const sendWithPresets = async (text: string) => {
+  const stored = getBootedRepos().chatCommands.getChatCommands(OWNER_USER_ID, { includeSubcommands: true })
+    .map((command) => ({ ...command, description: command.description ?? '' }));
+  const answer = await call('POST', '/messages', { text, presets: presetsFor(text, matchPresets(text), stored as Command[], 'es', () => (key, values) => `${key} ${values?.description ?? ''}`) });
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return aiHelperConversationSchema.parse(answer.body).messages.at(-1)!;
 };
 
 const confirm = (id: string, accept: boolean) => call('POST', `/confirmations/${id}`, { accept });
@@ -531,5 +541,119 @@ describe('AI helper', () => {
     expect((await send('Hola')).at(-1)!.text).toBe('Hola');
     await channelSettings.setSetting(OWNER_USER_ID, 'aiHelperEnabled', 'false');
     expect(await call('POST', '/messages', { text: 'Hola' })).toMatchObject({ status: 400, body: { message: 'The AI helper is off in this channel.' } });
+  });
+});
+
+describe('AI helper, ready-made commands', () => {
+  const stored = (alias: string) => getBootedServices().commands.getCommand(OWNER_USER_ID, alias);
+
+  it('uses one named as it is without asking the model', async () => {
+    model();
+    const answer = await sendWithPresets('Haceme un comando !followage');
+    expect(asked).toHaveLength(0);
+    expect(answer).toMatchObject({ results: [{ kind: 'command', name: 'followage', action: 'created' }], confirmations: [] });
+    expect(answer.text).toContain('Muestra cuánto tiempo');
+    expect(stored('followage')!.definition.request).toMatchObject({ url: expect.stringContaining('channels/followers') });
+
+    expect(await sendWithPresets('Haceme un comando !followage')).toMatchObject({ text: expect.stringContaining('preset.saved'), results: [] });
+    expect(asked).toHaveLength(0);
+  });
+
+  it('asks which one it is in a short question, and creates it with its subcommands, name, and language', async () => {
+    model('category', 'yes');
+    const answer = await sendWithPresets('make a !setgame command to change the category');
+    expect(asked).toHaveLength(2);
+    for (const { tools, messages } of asked) {
+      expect(tools).toBeUndefined();
+      expect(JSON.stringify(messages).length / 4).toBeLessThan(600);
+    }
+    expect(answer.results).toMatchObject([{ name: 'setgame', action: 'created' }, { name: 'gameid', action: 'created' }]);
+    expect(answer.text).toContain('Changes the stream category.');
+    expect(stored('setgame')).toMatchObject({ allowedRoles: ['MOD'], definition: { response: '🎮 New category: {game}' } });
+    expect(stored('gameid')).toMatchObject({ isSubcommand: true });
+  });
+
+  it('leaves it for the person when it is not sure, and does not offer it again after a no', async () => {
+    model('category', 'no', 'Entonces no sé.', 'OK');
+    const ask = 'Un comando para que cambien la categoría';
+    const [waiting] = (await sendWithPresets(ask)).confirmations;
+    expect(waiting).toMatchObject({ name: 'juego', change: 'create', readyMade: true, also: [{ name: 'idjuego' }] });
+    expect(stored('juego')).toBeUndefined();
+    await confirm(waiting!.id, true);
+    expect(stored('juego')).toBeDefined();
+    expect(stored('idjuego')).toBeDefined();
+
+    await call('DELETE');
+    model('title', 'no', 'No sé.', 'OK');
+    const [other] = (await sendWithPresets('Un comando para cambiar el título')).confirmations;
+    await confirm(other!.id, false);
+    await sendWithPresets('Un comando para cambiar el título');
+    // Only the conversation with the tools: the question about that preset is not asked again.
+    expect(asked.slice(2).every(({ tools, messages }) => tools || !messages[0]!.content!.includes('title ('))).toBe(true);
+    expect(stored('titulo')).toBeUndefined();
+  });
+
+  it('is not sure when what the model picks is not the likeliest, unless only that one is right', async () => {
+    model('poll-3', 'yes', 'yes');
+    expect((await sendWithPresets('comando para crear encuestas')).confirmations).toMatchObject([{ name: 'encuesta' }]);
+    model('poll-3', 'yes', 'no');
+    expect((await sendWithPresets('comando para crear encuestas')).results[0]).toMatchObject({ name: 'encuesta3' });
+  });
+
+  it('replaces the command that has its name only when the person accepts', async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['uptime', 'vivo'], { response: 'mucho' });
+    model();
+    const [waiting] = (await sendWithPresets('Creá !uptime')).confirmations;
+    expect(waiting).toMatchObject({ change: 'replace', name: 'uptime', readyMade: true });
+    expect(stored('uptime')!.definition.response).toBe('mucho');
+    await confirm(waiting!.id, true);
+    expect(stored('vivo')!.definition.request).toBeDefined();
+  });
+
+  it('lets the model do the rest, without writing that command again', async () => {
+    model([
+      ['save_command', { aliases: ['!titulo'], response: 'Cambié el título', allowedRoles: ['BASIC'] }],
+      ['save_command', { aliases: ['!titulo', '!hola'], response: 'Hola' }],
+      ['save_command', { aliases: ['!hola'], response: 'Hola {USER.displayName}' }],
+    ], 'Listo el !hola.');
+    const answer = await sendWithPresets('Haceme un !titulo y un !hola que salude');
+    expect(asked[0]!.messages.at(-1)!.content).toContain('Already saved');
+    expect(answer.results).toMatchObject([{ name: 'titulo', action: 'created' }, { name: 'hola', action: 'created' }]);
+    expect(answer.confirmations).toEqual([]);
+    expect(answer.text).toMatch(/preset\.ready[\s\S]*Listo el !hola\./);
+    expect(stored('titulo')).toMatchObject({ aliases: ['titulo'], allowedRoles: ['MOD'], definition: { response: '✏️ Título nuevo: {VALUE}' } });
+  });
+
+  it('changes only who uses it and its cooldown, when the message speaks of that', async () => {
+    model([['save_command', { aliases: ['!uptime'], response: 'Hace mucho', cooldownSeconds: 30, allowedRoles: ['VIP'] }]], 'Listo.');
+    const answer = await sendWithPresets('Haceme un !uptime con 30 segundos de cooldown');
+    expect(answer.results).toMatchObject([{ name: 'uptime', action: 'created' }]);
+    expect(answer.confirmations).toEqual([]);
+    expect(stored('uptime')).toMatchObject({ allowedRoles: ['BASIC'], definition: { cooldownSeconds: 30, response: expect.stringContaining('En vivo desde hace') } });
+  });
+
+  it('offers it when the model denies it and then writes a command with its name', async () => {
+    model('none', 'no', [['save_command', { aliases: ['!ban'], response: 'Baneado {VALUE}', allowedRoles: ['MOD', 'VIP'] }]], [['save_command', { aliases: ['!modban'], response: 'Baneado' }]]);
+    const answer = await sendWithPresets('Quiero que mis mods y vips puedan banear con un comando');
+    expect(answer).toMatchObject({ results: [], confirmations: [{ name: 'ban', change: 'create', readyMade: true }] });
+    expect(asked).toHaveLength(3);
+    expect(answer.confirmations[0]!.also).toEqual([{ kind: 'command', name: 'idusuario' }]);
+    expect(stored('ban')).toBeUndefined();
+    const { messages } = aiHelperConversationSchema.parse((await confirm(answer.confirmations[0]!.id, true)).body);
+    expect(messages.at(-1)!.error).toBeUndefined();
+    expect(stored('idusuario')).toBeDefined();
+    expect(stored('ban')).toMatchObject({ allowedRoles: ['VIP', 'MOD'], definition: { request: { url: expect.stringContaining('moderation/bans') } } });
+  });
+
+  it('uses one for each thing that is asked', async () => {
+    model();
+    expect((await sendWithPresets('Haceme !followage, !uptime y !clip')).results.map(({ name }) => name)).toEqual(['followage', 'uptime', 'clip', 'crearclip']);
+    expect(asked).toHaveLength(0);
+  });
+
+  it('goes on as always when none is what was asked', async () => {
+    model('none', 'no', [['save_command', { aliases: ['!titulo'], response: 'Mi libro es El faro' }]], 'Listo.');
+    expect((await sendWithPresets('Un comando !titulo con el título de mi libro')).results).toMatchObject([{ name: 'titulo' }]);
+    expect(stored('titulo')!.definition.request).toBeUndefined();
   });
 });

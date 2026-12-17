@@ -270,7 +270,8 @@ export const requestAiToolCompletion = async (
   options: AiOptions,
 ): Promise<{ content: string; toolCalls: AiToolCall[] }> => {
   await prepareRequest(channel, cache, estimateTokens({ messages, tools }), options);
-  const post = () => postCompletion(channel, cache, { messages, tools }, options);
+  // Servers reject an empty list.
+  const post = () => postCompletion(channel, cache, { messages, ...(tools.length ? { tools } : {}) }, options);
   let response = await post();
   if (response.status === 400) response = await post();
   if (!isSuccess(response.status)) throw new AiHttpError(response.status, response.data);

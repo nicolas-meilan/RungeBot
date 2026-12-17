@@ -1293,6 +1293,10 @@ export const es: Translation = {
     placeholder: 'Pide algo para tu canal…',
     send: 'Enviar',
     thinking: 'Pensando…',
+    preset: {
+      ready: '**{{name}}** es un comando de Twitch ya armado. {{description}}',
+      saved: 'Ya tienes **{{name}}** en tu canal. {{description}}',
+    },
     disclaimer: 'La IA puede equivocarse. Revisa lo que crea.',
     result: {
       command: { created: 'Comando creado', updated: 'Comando actualizado', removed: 'Comando borrado' },
@@ -1314,6 +1318,7 @@ export const es: Translation = {
       accepted: 'Aceptado',
       cancelled: 'Cancelado',
       also: 'También crea {{items}}.',
+      readyMadeHint: 'Es un comando de Twitch ya armado y probado. Úsalo solo si es lo que buscas.',
       requestHint: 'Envía una petición a esta dirección cada vez que corre. Revisa que sea de confianza.',
       removeCommandHint: 'También se borran sus valores por defecto y su alerta del overlay.',
     },
