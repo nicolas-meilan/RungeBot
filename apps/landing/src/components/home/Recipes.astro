@@ -1,0 +1,33 @@
+---
+/* Ready-made setups: cards that open their recipe in the guide (the build checks that each one exists). */
+import type { Messages } from '../../i18n/types';
+import { guidePageUrl, toLocale } from '../../i18n';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+const { t } = Astro.props;
+const locale = toLocale(Astro.currentLocale);
+---
+
+<section class="wrap band" id="recipes" aria-labelledby="recipes-title">
+  <h2 id="recipes-title" class="reveal">{t.recipes.title}</h2>
+  <p class="lead reveal">{t.recipes.lead}</p>
+  <ul class="recipes">
+    {t.recipes.items.map((recipe) => (
+      <li class="reveal">
+        <a class="recipe lift" href={guidePageUrl(locale, `recipes/${recipe.id}`)}>
+          <span class="recipe-tag">{recipe.tag}</span>
+          <h3>{recipe.title}</h3>
+          <p>{recipe.text}</p>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <a class="btn btn-ghost reveal mt-7" href={guidePageUrl(locale, 'recipes')}>
+    <Icon name="book" size={18} />
+    {t.recipes.all}
+  </a>
+</section>

@@ -1,6 +1,6 @@
 ---
 import { ABOUT } from '@panel/about';
-import { getMessages, guideUrl, pageUrl, type Locale } from '../i18n';
+import { getMessages, guidePageUrl, guideUrl, pageUrl, type Locale } from '../i18n';
 import DiscordIcon from './DiscordIcon.astro';
 import GitHubIcon from './GitHubIcon.astro';
 
@@ -12,6 +12,8 @@ const { locale } = Astro.props;
 const t = getMessages(locale);
 const links = [
   { href: guideUrl(locale), label: t.home.nav.guide },
+  { href: guidePageUrl(locale, 'recipes'), label: t.home.nav.recipes },
+  { href: `${pageUrl(locale, '')}#donate`, label: t.home.nav.donate },
   { href: pageUrl(locale, 'privacy'), label: t.footer.privacy },
   { href: pageUrl(locale, 'terms'), label: t.footer.terms },
   { href: `mailto:${ABOUT.contactEmail}`, label: t.footer.contact },

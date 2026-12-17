@@ -1,5 +1,6 @@
 ---
 import type { Feature, Messages } from '../../i18n/types';
+import { guidePageUrl, toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
 
 const { t } = Astro.props;
 const f = t.features;
+const aiGuide = guidePageUrl(toLocale(Astro.currentLocale), 'ai');
 
 // Stored command texts are in Spanish in every language, as in the bot.
 const COMMANDS = [
@@ -24,10 +26,11 @@ const BOT_NAMES = ['runge', 'nicolas', 'LaCuevaBot'];
 const items: { key: string; feature: Feature }[] = [
   { key: 'commands', feature: f.commands },
   { key: 'events', feature: f.events },
+  { key: 'overlay', feature: f.overlay },
+  { key: 'aiHelper', feature: f.aiHelper },
+  { key: 'ai', feature: f.ai },
   { key: 'botName', feature: f.botName },
   { key: 'lists', feature: f.lists },
-  { key: 'overlay', feature: f.overlay },
-  { key: 'ai', feature: f.ai },
 ];
 ---
 
@@ -41,6 +44,7 @@ const items: { key: string; feature: Feature }[] = [
           <h3>{feature.title}</h3>
           <p>{feature.text}</p>
           {feature.ticks && <ul class="ticks">{feature.ticks.map((tick) => <li>{tick}</li>)}</ul>}
+          {feature.guide && <a class="mt-5 inline-block font-medium" href={aiGuide}>{feature.guide} →</a>}
         </div>
         {key === 'commands' && (
           <div class="mock reveal delay-1" aria-hidden="true">
@@ -85,6 +89,15 @@ const items: { key: string; feature: Feature }[] = [
               </div>
             </div>
             <span class="text-[13px] text-fg-muted">OBS · Browser source · localhost:6789/overlay/…</span>
+          </div>
+        )}
+        {key === 'aiHelper' && (
+          <div class="mock mock-ai hype reveal delay-1" aria-hidden="true">
+            <div class="entry"><span>S</span><span>{f.aiHelper.ask}</span></div>
+            <div class="entry entry-bot"><span>✦</span><span>{f.aiHelper.done}</span></div>
+            <div class="row"><code>{f.aiHelper.done.match(/!\w+/)?.[0]}</code><em>🎲 {'{USER.displayName}: {random=(1,6)}'}</em><Icon name="check" size={16} color="var(--color-ok)" /></div>
+            <div class="entry"><span>S</span><span>{f.aiHelper.askAlert}</span></div>
+            <div class="entry entry-bot"><span>✦</span><span>{f.aiHelper.doneAlert}</span></div>
           </div>
         )}
         {key === 'ai' && (

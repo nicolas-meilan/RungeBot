@@ -10,6 +10,7 @@ import { RECIPES } from '../../apps/web/src/docs/recipes';
 import { DocsSiteApp } from '../../apps/web/src/docs/site/DocsSiteApp';
 import { createDocsSiteRouter, prepareDocsSiteHydration } from '../../apps/web/src/docs/site/router';
 import { renderDocsPage } from '../../apps/web/src/docs/site/server';
+import { RECIPES_SEO } from '../../apps/web/src/docs/site/seo';
 import { docsSite, docsSitePage, docsSitePages, siteBaseFromAssets, siteLanguageOf } from '../../apps/web/src/docs/site/site';
 
 const SITE_BASE = '/RungeBot/';
@@ -38,6 +39,21 @@ describe('documentation on the public site', () => {
     expect(docsSitePage('en', '/docs/recipes/nothing/')).toBeUndefined();
   });
 
+  it('gives search engines a title and a description of its own for every page, short enough to show whole', () => {
+    for (const language of ['en', 'es'] as const) {
+      const pages = docsSitePages(language);
+      for (const { path, seoTitle, description } of pages) {
+        expect(`${seoTitle} · RungeBot`.length, `${language}${path}: ${seoTitle}`).toBeLessThanOrEqual(65);
+        expect(description.length, `${language}${path}: ${description}`).toBeGreaterThanOrEqual(80);
+        expect(description.length, `${language}${path}: ${description}`).toBeLessThanOrEqual(155);
+        expect(`${seoTitle} ${description}`, `${language}${path}`).toContain('Twitch');
+      }
+      expect(new Set(pages.map(({ seoTitle }) => seoTitle)).size).toBe(pages.length);
+      expect(new Set(pages.map(({ description }) => description)).size).toBe(pages.length);
+      expect(Object.keys(RECIPES_SEO[language]).sort()).toEqual(RECIPES.map(({ id }) => id).sort());
+    }
+  });
+
   it('finds its addresses from the base of the landing', () => {
     expect(siteBaseFromAssets('/RungeBot/docs/')).toBe('/RungeBot/');
     expect(siteBaseFromAssets('/docs/')).toBe('/');
@@ -59,7 +75,7 @@ describe('documentation on the public site', () => {
   it('prerenders a page in its language, with the landing instead of the panel', async () => {
     const page = docsSitePage('es', '/docs/functions/')!;
     const { html, title, description } = await renderDocsPage('es', SITE_BASE, page);
-    expect(title).toBe('Funciones · Documentación · RungeBot');
+    expect(title).toBe('Funciones para comandos de Twitch: azar y más · RungeBot');
     expect(description).toBe(page.description);
     const root = loadPrerendered('/RungeBot/es/docs/functions/', html);
     expect(root.querySelector('h1')?.textContent).toBe('Funciones');
@@ -93,12 +109,12 @@ describe('documentation on the public site', () => {
     });
     expect(errors).toEqual([]);
     expect(root.querySelector('h1')?.textContent).toBe(page.title);
-    expect(document.title).toBe('A die with any number of sides · Documentation · RungeBot');
+    expect(document.title).toBe('Twitch dice command with any number of sides · RungeBot');
 
     const menu = within(root).getAllByRole('navigation', { name: 'Documentation' })[0];
     await userEvent.click(within(menu).getByRole('link', { name: 'Lists' }));
     expect(await within(root).findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/docs/lists/');
-    expect(document.title).toBe('Lists · Documentation · RungeBot');
+    expect(document.title).toBe('Queues, counters, and rankings for Twitch chat · RungeBot');
   });
 });

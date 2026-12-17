@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { ABOUT } from '@panel/about';
-import { getMessages, guideUrl, pageUrl } from '../i18n';
+import { getMessages, guidePageUrl, guideUrl, pageUrl } from '../i18n';
 import { RELEASES_URL } from '../links';
 
 /** llms.txt (llmstxt.org): what RungeBot is, for AI assistants, with links to the pages that say more. */
@@ -21,11 +21,12 @@ ${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop 
 - ${features.botName.title}: ${features.botName.text}
 - ${features.lists.title}: ${features.lists.text}
 - ${features.overlay.title}: ${features.overlay.text}
+- ${features.aiHelper.title}: ${features.aiHelper.text}
 - ${features.ai.title}: ${features.ai.text}
 
 ## How it compares
 
-Like other Twitch chat bots, it has commands, timers, and giveaways. Unlike them, it also has OBS alerts for events and for any chat command, your own AI in the chat, and an export of the whole channel to one file. Alert apps with a bot can play alerts for events, but alerts from commands are limited there.
+Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and giveaways. It also has OBS alerts for events and for any chat command, as alert apps do (StreamElements, Streamlabs), and an export of the whole channel to one file. Its AI answers in chat and builds commands and alerts from a request in plain words; it is free with Groq's free plan (with usage limits) or a local model. Like Streamer.bot, Firebot, Mix It Up, and PhantomBot, it runs on the streamer's own computer, which must be on.
 
 ## Links
 
@@ -33,6 +34,8 @@ Like other Twitch chat bots, it has commands, timers, and giveaways. Unlike them
 - [Home in Spanish](${absolute(pageUrl('es', ''))})
 - [Download](${RELEASES_URL}): the latest release for Windows
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
+- [Recipes](${absolute(guidePageUrl('en', 'recipes'))}): Twitch commands and alerts ready to copy
+- [AI setup](${absolute(guidePageUrl('en', 'ai'))}): connect Groq, OpenAI, or a local model
 - [AI configuration guide](${absolute(`${guideUrl('en').replace(/start\/$/, '')}ai.md`)}): instructions for agents helping create RungeBot commands and settings; paste this URL into an agent chat
 - [Source code](${ABOUT.repositoryUrl})
 - [Discord community](${ABOUT.discordUrl})

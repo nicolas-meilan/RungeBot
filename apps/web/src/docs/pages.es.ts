@@ -1,7 +1,7 @@
 import { ABOUT } from '../about/aboutInfo';
 import type { DocsPage, DocsPageId } from './model';
 
-/* The documentation in Rioplatense Spanish. Every `example` block runs in tests/integration/docs. */
+/* The documentation in Spanish (tú). Every `example` block runs in tests/integration/docs. */
 
 export const PAGES_ES: Record<DocsPageId, DocsPage> = {
   start: {
@@ -41,7 +41,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'prefix', text: 'El prefijo' },
       { type: 'paragraph', text: 'Un mensaje corre un comando cuando empieza con el prefijo del canal: `!` salvo que lo cambies en Configuración. Esta guía escribe todo con `!`. Dentro del bot (plantillas, eventos, timers) los comandos se nombran siempre con `!`, así cambiar el prefijo no rompe nada.' },
       { type: 'heading', id: 'roles', text: 'Permisos' },
-      { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Vos siempre podés usar todo.' },
+      { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Tú siempre puedes usar todo.' },
       {
         type: 'table',
         head: ['Rol', 'Quién'],
@@ -51,7 +51,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
           ['`VIP`', 'VIPs.'],
           ['`MOD`', 'Moderadores.'],
           ['`BOT`', 'La cuenta del bot (además de los roles que tenga en el canal).'],
-          ['`BROADCASTER`', 'Solo vos: sin ningún otro rol marcado.'],
+          ['`BROADCASTER`', 'Solo tú: sin ningún otro rol marcado.'],
         ],
       },
       { type: 'heading', id: 'separators', text: 'Separadores' },
@@ -752,7 +752,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'Con un servicio compatible con la API de Chat Completions de OpenAI, RungeBot responde las menciones del chat y suma un asistente al panel que crea cosas por ti. Esta guía usa Groq como ejemplo porque ofrece un nivel gratuito sujeto a límites y condiciones que pueden cambiar.' },
       { type: 'recipes' },
-      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'Plantilla ilustrativa de la configuración. Reemplaza este SVG por una captura real cuando quieras.' },
+      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'De tu API key de Groq a las respuestas con IA en tu chat de Twitch.' },
       { type: 'heading', id: 'groq-account', text: '1. Crea tu cuenta y una API key en Groq' },
       { type: 'list', ordered: true, items: ['Abre [GroqCloud](https://console.groq.com/) y crea una cuenta o inicia sesión.', 'En el menú de API Keys, crea una clave nueva y cópiala. Groq solo muestra la clave al crearla.', 'Guárdala en un lugar seguro. No la publiques ni la pegues en el chat de Twitch.'] },
       { type: 'note', tone: 'warning', text: 'El acceso gratuito, los modelos disponibles y sus límites dependen de las condiciones vigentes de Groq. Revisa su consola y límites antes de usarlo en directo. No compartas tu clave.' },

@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react';
-import { DOCS_PAGE_IDS, isDocsPageId, type DocsLanguage } from '../model';
+import { DOCS_PAGE_IDS, isDocsPageId, type DocsLanguage, type DocsPageId, type Recipe } from '../model';
 import { DOCS_PAGES } from '../pages';
 import { findRecipe, RECIPES } from '../recipes';
+import { PAGES_SEO, RECIPES_SEO, type PageSeo } from './seo';
 
 /*
  * The documentation published on the public site (the landing): the same pages as the panel's /docs,
@@ -44,33 +45,45 @@ export const DocsSiteProvider = DocsSiteContext.Provider;
 /** The public site the documentation runs in, or null inside the panel. */
 export const useDocsSite = () => useContext(DocsSiteContext);
 
-/** A path of the site's router (without the basepath), with the title and summary of its page. */
+/** A path of the site's router (without the basepath), with the title of its page and what search engines show of it. */
 export interface DocsSitePage {
   path: string;
   title: string;
+  /** The <title>, before the site's name. */
+  seoTitle: string;
   description: string;
 }
 
+const sitePage = (path: string, title: string, seo: PageSeo): DocsSitePage => ({ path, title, seoTitle: seo.title, description: seo.description });
+
+const pageOf = (language: DocsLanguage, page: DocsPageId): DocsSitePage => (
+  sitePage(`/docs/${page}/`, DOCS_PAGES[language][page].title, PAGES_SEO[language][page])
+);
+
+const recipeOf = (language: DocsLanguage, { id, content }: Recipe): DocsSitePage => (
+  sitePage(`/docs/recipes/${id}/`, content[language].title, RECIPES_SEO[language][id])
+);
+
 /** Every page of the documentation in a language: its pages, then its recipes. */
 export const docsSitePages = (language: DocsLanguage): DocsSitePage[] => [
-  ...DOCS_PAGE_IDS.map((page) => ({ path: `/docs/${page}/`, title: DOCS_PAGES[language][page].title, description: DOCS_PAGES[language][page].summary })),
-  ...RECIPES.map(({ id, content }) => ({ path: `/docs/recipes/${id}/`, title: content[language].title, description: content[language].summary })),
+  ...DOCS_PAGE_IDS.map((page) => pageOf(language, page)),
+  ...RECIPES.map((recipe) => recipeOf(language, recipe)),
 ];
 
-/** The title and summary of a path of the router, if it is a page of the documentation. */
+/** The page of a path of the router, if it is one of the documentation. */
 export const docsSitePage = (language: DocsLanguage, path: string): DocsSitePage | undefined => {
   const match = /^\/docs\/([a-z]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (!match) return undefined;
   const [, page, recipeId] = match;
   if (page === 'recipes' && recipeId) {
     const recipe = findRecipe(recipeId);
-    return recipe && { path: `/docs/recipes/${recipeId}/`, title: recipe.content[language].title, description: recipe.content[language].summary };
+    return recipe && recipeOf(language, recipe);
   }
   if (recipeId || !isDocsPageId(page)) return undefined;
-  return { path: `/docs/${page}/`, title: DOCS_PAGES[language][page].title, description: DOCS_PAGES[language][page].summary };
+  return pageOf(language, page);
 };
 
 /** The window's title of a page. */
 export const docsSiteTitle = (page: DocsSitePage | undefined, docsTitle: string): string => (
-  page ? `${page.title} · ${docsTitle} · RungeBot` : `${docsTitle} · RungeBot`
+  `${page?.seoTitle ?? docsTitle} · RungeBot`
 );

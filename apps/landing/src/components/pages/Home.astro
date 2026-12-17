@@ -8,6 +8,7 @@ import Hero from '../home/Hero.astro';
 import Features from '../home/Features.astro';
 import Compare from '../home/Compare.astro';
 import Steps from '../home/Steps.astro';
+import Recipes from '../home/Recipes.astro';
 import Upcoming from '../home/Upcoming.astro';
 import YourData from '../home/YourData.astro';
 import Donate from '../home/Donate.astro';
@@ -24,6 +25,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
+    { '@type': 'WebSite', name: ABOUT.name, url, inLanguage: locale },
     {
       '@type': 'SoftwareApplication',
       name: ABOUT.name,
@@ -31,6 +33,7 @@ const structuredData = {
       description: messages.meta.description,
       applicationCategory: 'MultimediaApplication',
       operatingSystem: 'Windows 10, Windows 11',
+      featureList: Object.values(t.features).flatMap((feature) => (typeof feature === 'string' ? [] : [feature.title])),
       inLanguage: ['en', 'es'],
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
@@ -58,12 +61,13 @@ const structuredData = {
   <div class="home">
     <Hero t={t} />
     <Features t={t} />
-    <Compare t={t} />
     <Steps t={t} />
-    <Upcoming t={t} />
+    <Recipes t={t} />
+    <Compare t={t} />
     <YourData t={t} />
     <Donate t={t} />
     <Faq t={t} />
+    <Upcoming t={t} />
     <Closing t={t} />
   </div>
 </Base>

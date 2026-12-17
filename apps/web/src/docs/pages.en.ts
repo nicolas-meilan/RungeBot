@@ -751,7 +751,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
     blocks: [
       { type: 'paragraph', text: 'With a service compatible with the OpenAI Chat Completions API, RungeBot answers chat mentions and adds a helper to the panel that creates things for you. This guide uses Groq as an example because it offers a free tier subject to limits and terms that may change.' },
       { type: 'recipes' },
-      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagram showing the steps to connect Groq to RungeBot', caption: 'Illustrative setup template. Replace this SVG with a real screenshot whenever you like.' },
+      { type: 'image', src: 'assets/ai-groq-setup-en.svg', alt: 'Diagram showing the steps to connect Groq to RungeBot', caption: 'From your Groq API key to AI answers in your Twitch chat.' },
       { type: 'heading', id: 'groq-account', text: '1. Create your Groq account and API key' },
       { type: 'list', ordered: true, items: ['Open [GroqCloud](https://console.groq.com/) and sign up or sign in.', 'Open API Keys and create a key. Groq shows the key only when you create it.', 'Store it safely. Do not publish it or paste it into Twitch chat.'] },
       { type: 'note', tone: 'warning', text: 'Free access, available models, and limits depend on Groq’s current terms. Check its console and limits before using it live. Do not share your key.' },
