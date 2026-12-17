@@ -3,19 +3,18 @@ import { BUILTIN_REQUEST_VARIABLES, isRuntimeVariable, isUserVariableName, RUNTI
 import type { Repositories } from '../../domain/ports';
 import {
   getChatCommandArgumentNames, rehearseChatTemplate, REHEARSAL_SAMPLE, TEMPLATE_FUNCTION_NAMES,
-  type ChatCommandDefinition, type TemplateCommandResolver,
+  type ChatCommandDefinition, type ChatCommandRequest, type TemplateCommandResolver,
 } from '../chatCommandExecutor';
 import { getEventFields } from './eventFields';
+import { TemplateCheckError, UnknownValueError } from './templateError';
 import { findBracketMistake } from './templateRepair';
+import { checkTwitchRequest, requireResponseField } from './twitchRequests';
 
 /*
  * Models make up syntax, and the engine writes in the chat what it does not know. So what the helper
  * writes is rehearsed before it is saved: the engine runs the whole template, both sides of each if too,
  * with sample values and without touching anything, and here every name it uses is checked.
  */
-
-/** What is wrong with a template, for the model to fix. */
-export class TemplateCheckError extends Error {}
 
 /** It has a link or an account nobody gave: the person has to be asked. */
 export class MissingFactError extends TemplateCheckError {}
@@ -71,6 +70,8 @@ interface Scope {
   eventKey?: string;
   /** Besides the runtime variables of where it runs. */
   extra?: RuntimeVariable[];
+  /** The request whose answer it reads. */
+  request?: ChatCommandRequest;
   /** The {lowercase} arguments of the command. */
   argumentNames?: string[];
   /** The command's own names: it cannot call itself. */
@@ -109,8 +110,8 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
 
   /** {DEATHS.total}, when deaths is a list. */
   const requireNoListAsRoot = (path: string): void => {
-    const root = /^\s*(\w+)\./.exec(path)?.[1].toLowerCase();
-    if (root && lists.has(root)) throw new TemplateCheckError(`{${path}} is not a variable. The list ${root} is read as {LIST.${root}.find(key).value}, with the key of the item, or {LIST.${root}.value}, all of it.`);
+    const root = path.includes('.') ? path.toLowerCase().split(/[.(]/).map((part) => part.trim()).find((part) => lists.has(part)) : undefined;
+    if (root) throw new TemplateCheckError(`{${path}} is not a variable. The list ${root} is read as {LIST.${root}.find(key).value}, with the key of the item, or {LIST.${root}.value}, all of it.`);
   };
 
   const variable = (path: string): unknown => {
@@ -119,19 +120,23 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
     if (path === 'void') return '';
     if (!fields.length && argumentNames.includes(root)) return REHEARSAL_SAMPLE;
     if (isRuntimeVariable(root)) {
-      if (!allowed.includes(root)) throw new TemplateCheckError(`{${root}} has no value here. Here there are: ${allowed.join(', ')}.`);
+      if (!allowed.includes(root)) {
+        const ErrorType = root === 'ENDPOINT_RESPONSE' ? UnknownValueError : TemplateCheckError;
+        throw new ErrorType(`{${root}} has no value here. Here there are: ${allowed.join(', ')}.`);
+      }
       if (root === 'LIST') return listValue(fields);
       if (root === 'USER') {
-        if (fields.length !== 1 || !(fields[0] in USER_SAMPLE)) throw new TemplateCheckError(`{${path}} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
+        if (fields.length !== 1 || !(fields[0] in USER_SAMPLE)) throw new UnknownValueError(`{${path}} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
         return USER_SAMPLE[fields[0]];
       }
       if (root === 'DATA' && scope.eventKey) requireEventField(scope.eventKey, fields.join('.'));
+      if (root === 'ENDPOINT_RESPONSE' && scope.request) requireResponseField(scope.request, fields.join('.'));
       if (root === 'STREAM_IS_ONLINE') return true;
       return REHEARSAL_SAMPLE;
     }
     if (scope.inRequest && !fields.length && (isUserVariableName(root) || BUILTIN_REQUEST_VARIABLES.some(({ name }) => name === root))) return REHEARSAL_SAMPLE;
     requireNoListAsRoot(path);
-    throw new TemplateCheckError(`${path} is not a variable. Variables here: ${allowed.join(', ')}. Quote it if it is a text: "${path}".`);
+    throw new UnknownValueError(`${path} is not a variable. Variables here: ${allowed.join(', ')}. Quote it if it is a text: "${path}".${scope.request ? ' What the request answers is {ENDPOINT_RESPONSE...}.' : ''}`);
   };
 
   const unknown = (expression: string): never => {
@@ -141,9 +146,8 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
     }
     requireNoListAsRoot(expression);
     if (/^\s*LIST\./.test(expression)) throw new TemplateCheckError(`{${expression}} is badly written: {LIST...} only reads, and a field of one item is {LIST.name.find(key).field}. To change a list, leave it out of the text and use the changes of save_command: add, remove, set, increase (for points and counters), or empty.`);
-    throw new TemplateCheckError(name
-      ? `There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}. The ones you do not know are in read_reference, topic templates.`
-      : `{${expression}} is not a variable or a function.`);
+    if (!name) throw new UnknownValueError(`{${expression}} is not a variable or a function.`);
+    throw new TemplateCheckError(`There is no function ${name}. The only functions are: ${TEMPLATE_FUNCTION_NAMES.join(', ')}. The ones you do not know are in read_reference, topic templates.`);
   };
 
   const resolver: TemplateCommandResolver = async (alias, rawArguments, renderValue, options) => {
@@ -179,9 +183,12 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
 
   return async (template: string, what: string): Promise<void> => {
     try {
+      requireRealValues(template);
       if (!scope.inRequest && /<\/?(?:div|span|style|p|h[1-6]|b|i|br|img|html|body|center|font)\b[^>]*>/i.test(template)) {
         throw new TemplateCheckError('the chat shows HTML as it is written. What is seen on the screen goes in save_alert, with its html and css; here, only the text.');
       }
+      const tool = /\b(?:save|read)_(?:command|event|timer|list|alert|channel|reference)\b/.exec(template)?.[0];
+      if (tool) throw new TemplateCheckError(`${tool} is one of your tools: call it, do not write it in a template.`);
       // Without braces the engine writes it, and it looks done.
       const [, name] = scope.inRequest ? [] : /(?<![\w{?&/.-])([a-z][a-z_]{2,})=\(/i.exec(template) ?? [];
       if (name && !TEMPLATE_FUNCTION_NAMES.some((known) => known.toLowerCase() === name.toLowerCase())) unknown(`${name}=()`);
@@ -189,11 +196,24 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // The engine only says that something is open: say where.
-      const mistake = findBracketMistake(template);
+      const mistake = error instanceof UnknownValueError ? undefined : findBracketMistake(template);
       const hint = /\{\s*if\b/i.test(template) && (mistake || /^if /.test(message)) ? ' if is {if=(A == B / text when true / text when false)}: no then, no else, no && or ||.' : '';
-      throw new TemplateCheckError(`${what} would not work: ${mistake ?? message}${hint} Nothing was saved. Fix it and try again.`);
+      const ErrorType = error instanceof UnknownValueError ? UnknownValueError : TemplateCheckError;
+      throw new ErrorType(`${what} would not work: ${mistake ?? message}${hint} Nothing was saved. Fix it and try again.`);
     }
   };
+};
+
+/** {silent=(...)}, with what it has inside. */
+const SILENT = /\{silent=\((?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*\)\}/g;
+
+/** Made-up values, even in a template that is also badly written: fixing its brackets would be of no use. */
+const requireRealValues = (template: string): void => {
+  const field = [...template.matchAll(/\bUSER\.(\w+)/g)].map(([, name]) => name).find((name) => !(name in USER_SAMPLE));
+  if (field) throw new UnknownValueError(`USER.${field} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
+  if (/\bnow\s*\(\s*\)/i.test(template)) {
+    throw new UnknownValueError('there is no now(). The time it is now is {TIMESTAMP}, and the time since a date is {compareDate=(date, {TIMESTAMP}, en)}.');
+  }
 };
 
 const textsOf = (value: unknown): string[] => {
@@ -209,9 +229,14 @@ export const checkCommandTemplates = async (
   const effects = newEffects();
   const base: Scope = { where: isSubcommand ? 'subcommand' : 'command', aliases, argumentNames: getChatCommandArgumentNames(definition) };
   const { request } = definition;
-  const checkResponse = await createRehearsal(target, request ? { ...base, extra: ['ENDPOINT_RESPONSE', 'ENDPOINT_ARGUMENT'] } : base, effects);
+  const checkResponse = await createRehearsal(target, request ? { ...base, extra: ['ENDPOINT_RESPONSE', 'ENDPOINT_ARGUMENT'], request } : base, effects);
+  if (request) checkTwitchRequest(request);
   await checkResponse(definition.response, 'response');
   if (!request) return effects;
+  const shown = definition.response.replace(SILENT, '').trim();
+  if (request.method === 'GET' && shown && !shown.includes('{ENDPOINT_RESPONSE')) {
+    throw new TemplateCheckError('response does not show what the request answers: it needs {ENDPOINT_RESPONSE...}. The bot asks and answers in one go, when somebody uses the command. Nothing was saved.');
+  }
   const checkRequest = await createRehearsal(target, { ...base, inRequest: true }, effects);
   for (const template of textsOf([request.url, request.headers, request.body])) await checkRequest(template, 'request');
   const checkFailure = await createRehearsal(target, { ...base, extra: ['ENDPOINT_ERROR', 'ENDPOINT_ARGUMENT'] }, effects);
@@ -232,12 +257,19 @@ export const checkActionTemplate = async (target: TemplateCheckTarget, where: 'e
 
 const ALERT_VARIABLES = ['USER', 'EVENT', 'DATA', 'MESSAGE', 'VALUE', 'RESPONSE', 'SILENT_RESPONSE', 'ENDPOINT_RESPONSE', 'EVENT_NAME', 'EVENT_TYPE', 'OVERLAY_HOST'];
 
-/** The text of an alert: the overlay fills its variables and has no functions. `eventKey` is the event or reward that shows it. */
-export const checkAlertText = (text: string, eventKey?: string): void => {
+/** The text of an alert: the overlay fills its variables and has no functions. What shows it is the event or reward `eventKey`, or the command. */
+export const checkAlertText = (text: string, { eventKey, command }: { eventKey?: string; command?: ChatCommandDefinition } = {}): void => {
   for (const [expression, inside] of text.matchAll(/\{([^{}]*)\}?/g)) {
     const [root, field, ...rest] = inside.split('.');
     if (!expression.endsWith('}') || !/^[A-Z][A-Z_]*(?:\.[A-Za-z0-9_-]+)*$/.test(inside) || !ALERT_VARIABLES.includes(root)) {
-      throw new TemplateCheckError(`${expression} does not work in an alert: it has variables (${ALERT_VARIABLES.join(', ')}) and no functions. Put the function in the command and show {RESPONSE}. Nothing was saved.`);
+      throw new TemplateCheckError(`${expression} does not work in an alert: it has variables (${ALERT_VARIABLES.join(', ')}) and no functions. Write {RESPONSE}, what the command says, where you put that. Nothing was saved.`);
+    }
+    if (root === 'DATA' && command && /^[a-z]/.test(field ?? '') && !command.request && !getChatCommandArgumentNames(command).includes(field)) {
+      throw new TemplateCheckError(`{${field}} is not an argument of the command, so it would be empty. Show {RESPONSE}, what the bot says. Nothing was saved.`);
+    }
+    if (root === 'ENDPOINT_RESPONSE' && command) {
+      if (!command.request) throw new TemplateCheckError(`${expression} is always empty: the command has no request. Nothing was saved.`);
+      requireResponseField(command.request, [field, ...rest].filter(Boolean).join('.'));
     }
     if (root === 'DATA' && eventKey) requireEventField(eventKey, [field, ...rest].filter(Boolean).join('.'));
     if (root === 'USER' && field !== undefined && !(field in USER_SAMPLE)) {

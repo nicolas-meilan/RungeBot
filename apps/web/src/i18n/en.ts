@@ -1237,6 +1237,7 @@ export const en = {
       cancel: 'Cancel',
       accepted: 'Accepted',
       cancelled: 'Cancelled',
+      also: 'It also creates {{items}}.',
       requestHint: 'It sends a request to this address each time it runs. Check that you trust it.',
       removeCommandHint: 'Its default values and its overlay alert are deleted too.',
     },

@@ -144,12 +144,13 @@ describe('the AI helper chat', () => {
 
   it('shows the request a new command would send, and cancels it', async () => {
     const asked = (status: 'pending' | 'cancelled') => message('1', 'assistant', '', {
-      confirmations: [{ id: 'c1', kind: 'command', name: 'joke', change: 'create', detail: 'GET https://jokes.example/one', status }],
+      confirmations: [{ id: 'c1', kind: 'command', name: 'joke', change: 'create', detail: 'GET https://jokes.example/one', status, also: [{ kind: 'alert', name: 'joke', source: 'command' }, { kind: 'timer', name: 'jokes' }] }],
     });
     const received = mockHelper(() => [asked('cancelled')], [asked('pending')]);
     renderApp(`/channels/${OWN}/commands`);
     await openChat();
     expect(await screen.findByText('GET https://jokes.example/one')).toBeTruthy();
+    expect(screen.getByText(/^It also creates .*!joke and .*jokes\.$/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('Cancelled')).toBeTruthy();
     expect(received).toEqual([{ path: 'confirmations/c1', body: { accept: false } }]);

@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import type { NewChatCommand } from '../../domain/commands';
 import { isHttpRequestError, type HttpClient } from '../../domain/http';
 import logger from '../../utils/logger';
 import {
@@ -6,7 +7,7 @@ import {
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
 import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
-import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel } from './tools';
+import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel, type AiHelperToolOutcome } from './tools';
 import {
   AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperResult,
 } from './types';
@@ -20,11 +21,17 @@ export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
 const MAX_STEPS = 12;
 /** A person waits for the answer, and the model of a home computer takes long: the chat's timeout would be too short. */
 const MIN_TIMEOUT_MS = 120_000;
-/** Free plans allow so few tokens per minute that one answer may spend them: it goes on when there are more. */
 /** The same mistake this many times: it is not going to fix it, and each try costs. */
 const MAX_SAME_MISTAKE = 3;
 /** Goes with what the person just wrote, where small models still notice it. */
 const REMINDER = '(If this asks to make, change, or remove something, call the tools now: announcing it or saying it is done does nothing. Write everything in the language of this message.)';
+/** Free plans allow so few tokens per minute that one answer may spend them: it goes on when there are more. */
+/** Times it is told that something is missing, when it says that it finished. */
+const MAX_REMINDERS = 2;
+/** What people call the alerts, in the languages of the panel. */
+const ASKS_FOR_ALERT = /\b(?:overlay|html|css|obs|alerta|alert|pantalla|on (?:the )?screen)\b/i;
+/** Commands named in a message. */
+const NAMED_COMMAND = /(?<![\p{L}\p{N}_!])!([a-z0-9_]+)/giu;
 const MAX_RATE_LIMIT_WAITS = 4;
 const MAX_WAIT_MS = 60_000;
 /** For servers that do not say how long. */
@@ -37,10 +44,15 @@ export interface AiHelperTarget extends AiHelperChannel {
   http: HttpClient;
 }
 
+interface PendingChange extends AiHelperChange {
+  /** What uses the command it saves, in order: it is saved right after. */
+  attached: AiHelperChange[];
+}
+
 interface Conversation {
   messages: AiHelperMessage[];
   /** The changes that wait for the person, by confirmation ID. */
-  changes: Map<string, AiHelperChange>;
+  changes: Map<string, PendingChange>;
   /** What was done, for the model: the tools it used are not kept, to spend fewer tokens. */
   done: string[];
   models: AiModelCache;
@@ -102,6 +114,13 @@ const askPatiently = async <T>(ask: () => Promise<T>): Promise<T> => {
 const newMessage = (role: AiHelperMessage['role'], text: string): AiHelperMessage => ({
   id: randomUUID(), role, text, results: [], confirmations: [],
 });
+
+/** The new commands that wait for the person, by alias. */
+const pendingCommands = ({ changes }: Conversation): Map<string, NewChatCommand> => new Map(
+  [...changes.values()].flatMap((change) => [change, ...change.attached]).flatMap(({ command }) => (
+    command?.aliases.map((alias): [string, NewChatCommand] => [alias, command]) ?? []
+  )),
+);
 
 const describeItem = ({ kind, name }: AiHelperItem): string => `${kind} ${name}`;
 
@@ -171,6 +190,7 @@ export class AiHelper {
       }
       conversation.changes.delete(confirmationId);
       confirmation.status = accept ? 'accepted' : 'cancelled';
+      if (accept) await this.applyAttached(channel.id, conversation, message, change);
       return conversation.messages;
     });
   }
@@ -179,32 +199,69 @@ export class AiHelper {
     const system = getAiHelperPrompt({
       broadcaster: channel.broadcaster,
       prefix: channel.repos.channelSettings.getChannelSettings(channel.id).commandPrefix,
-      done: conversation.done,
     });
     const messages: AiToolMessage[] = [
       { role: 'system', content: system },
       ...conversation.messages.filter(({ text }) => text).map(({ role, text }) => ({ role, content: text })),
     ];
     const asked = messages[messages.length - 1];
-    asked.content = `${REMINDER}\n\n${asked.content}`;
+    // Here and not in the system prompt, which stays the same so the provider can keep it.
+    const done = conversation.done.length ? `(Done before in this conversation:\n${conversation.done.join('\n')})\n` : '';
+    asked.content = `${done}${REMINDER}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
     const created = new Set<string>();
     const mistakes = new Map<string, number>();
     const wrong: Array<{ call: AiToolCall; answer: AiToolMessage }> = [];
+    // Alerts that came before their command.
+    const early = new Set<string>();
     let stuck = false;
-    let insisted = false;
+    let reminders = 0;
     let known = new Set<AiHelperTopic>();
     let saved = new Set<string>();
     const ai = { ...this.options.ai, timeoutMs: Math.max(this.options.ai.timeoutMs, MIN_TIMEOUT_MS) };
+    const { text } = conversation.messages[conversation.messages.length - 1];
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
+    const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, pending: pendingCommands(conversation) }, name, args);
+    const keep = async (name: string, outcome: AiHelperToolOutcome) => {
+      if (outcome.result || outcome.change || outcome.asks) failed.delete(name);
+      else if (name.startsWith('save_')) failed.add(name);
+      for (const result of outcome.also ?? []) {
+        created.add(itemKey(result));
+        await this.record(channel.id, conversation, answer, result);
+      }
+      if (outcome.result) {
+        if (outcome.result.action === 'created') created.add(itemKey(outcome.result));
+        await this.record(channel.id, conversation, answer, outcome.result);
+      }
+      if (outcome.change) this.ask(conversation, answer, outcome.change);
+    };
     for (let step = 0; step < MAX_STEPS && !stuck; step += 1) {
       const { content, toolCalls } = await askPatiently(() => requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai));
-      if (!toolCalls.length && failed.size && !insisted) {
+      const saves = [...answer.results, ...answer.confirmations, ...answer.confirmations.flatMap(({ also = [] }) => also)];
+      if (!toolCalls.length && early.size) {
+        // Some models give the alert another name than its command: with a single new one, there is no doubt.
+        const commands = saves.filter(({ kind, name }) => kind === 'command' && !saves.some((other) => other.kind === 'alert' && other.name === name));
+        for (const alert of commands.length === 1 ? early : []) {
+          await keep('save_alert', await run('save_alert', JSON.stringify({ ...JSON.parse(alert) as object, name: commands[0].name })));
+          early.delete(alert);
+        }
+      }
+      // Small models stop halfway and say that it is all done.
+      const missing = new Set([...failed].map((name) => name.replace('save_', '')));
+      // An answer or a question stays as it is; an announcement does not.
+      if (saves.length || !`${text}${content}`.includes('?')) {
+        const pending = pendingCommands(conversation);
+        for (const [, alias] of text.matchAll(NAMED_COMMAND)) {
+          if (!pending.has(alias.toLowerCase()) && !channel.services.commands.getCommand(channel.id, alias.toLowerCase())) missing.add(`command !${alias}`);
+        }
+        if (ASKS_FOR_ALERT.test(text) && !answer.results.some(({ kind }) => kind === 'alert') && !answer.confirmations.some(({ kind, also = [] }) => kind === 'alert' || also.some((item) => item.kind === 'alert'))) missing.add('alert');
+      }
+      if (!toolCalls.length && missing.size && reminders < MAX_REMINDERS) {
         // It says it is done, or gives up, and something was not saved.
-        insisted = true;
+        reminders += 1;
         messages.push({ role: 'assistant', content: content || '...' }, {
-          role: 'user', content: `Not saved yet: ${[...failed].map((name) => name.replace('save_', '')).join(', ')}. Call the tool again, corrected. If it cannot be done, tell me what is missing, in my language.`,
+          role: 'user', content: `Not saved yet: ${[...missing].join(', ')}. Call the tool again, corrected. If it cannot be done, tell me what is missing, in my language.`,
         });
         continue;
       }
@@ -221,7 +278,7 @@ export class AiHelper {
         if (step === 1 && answer.text) return;
         answer.text = content;
         if (!content && !answer.results.length && !answer.confirmations.length) answer.error = 'incomplete';
-        else if (failed.size) answer.error = 'not-saved';
+        else if (missing.size) answer.error = 'not-saved';
         return;
       }
       answer.text = '';
@@ -235,7 +292,7 @@ export class AiHelper {
           messages.push({ role: 'tool', tool_call_id: call.id, content: 'It is already saved exactly like this. If nothing else is missing, answer the person.' });
           continue;
         }
-        const outcome = await runAiHelperTool({ ...channel, said, created, known }, call.function.name, call.function.arguments);
+        const outcome = await run(call.function.name, call.function.arguments);
         outcome.read?.forEach((topic) => read.add(topic));
         const answered: AiToolMessage = { role: 'tool', tool_call_id: call.id, content: outcome.answer };
         messages.push(answered);
@@ -254,19 +311,18 @@ export class AiHelper {
           }
           wrong.push({ call, answer: answered });
         }
-        if (outcome.result || outcome.change || outcome.asks) failed.delete(call.function.name);
-        else if (call.function.name.startsWith('save_')) failed.add(call.function.name);
-        for (const result of outcome.also ?? []) {
-          created.add(itemKey(result));
-          await this.record(channel.id, conversation, answer, result);
+        await keep(call.function.name, outcome);
+        // Another version of something may go back to an earlier one.
+        if (outcome.result || outcome.change) saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `))).add(sent);
+        if (outcome.early) early.add(call.function.arguments);
+        if (call.function.name !== 'save_command' || (!outcome.result && !outcome.change)) continue;
+        for (const alert of early) {
+          const late = await run('save_alert', alert);
+          if (late.early) continue;
+          early.delete(alert);
+          answered.content += `\n${late.answer}`;
+          await keep('save_alert', late);
         }
-        if (outcome.result) {
-          // Another version of something may go back to an earlier one.
-          saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `))).add(sent);
-          if (outcome.result.action === 'created') created.add(itemKey(outcome.result));
-          await this.record(channel.id, conversation, answer, outcome.result);
-        }
-        if (outcome.change) this.ask(conversation, answer, outcome.change);
       }
       known = read;
     }
@@ -275,7 +331,8 @@ export class AiHelper {
       return;
     }
     logger.warn(`The AI helper stopped after ${MAX_STEPS} requests (aiModel ${getAiSettings(channel).aiModel || 'default'})`);
-    answer.error = 'incomplete';
+    // What was asked may be done, and it went on correcting it.
+    if (failed.size || (!answer.results.length && !answer.confirmations.length)) answer.error = 'incomplete';
   }
 
   private async record(channelId: number, conversation: Conversation, message: AiHelperMessage, result: AiHelperResult): Promise<void> {
@@ -287,7 +344,34 @@ export class AiHelper {
     await this.options.onChanged(channelId, result.kind);
   }
 
+  /** Saves what uses a command that was waiting, now that it is there. */
+  private async applyAttached(channelId: number, conversation: Conversation, message: AiHelperMessage, { attached }: PendingChange): Promise<void> {
+    for (const change of attached) {
+      try {
+        await this.record(channelId, conversation, message, await change.apply());
+      } catch (error) {
+        // It was right when it was asked for: the channel changed since. What was saved stays.
+        if (!isExplainedError(error)) throw error;
+        logger.warn(`The AI helper could not save the ${describeItem(change.item)}: ${error.message}`);
+        message.error = 'not-saved';
+      }
+    }
+  }
+
+  /** Leaves a change for the person: with the command it uses, when that one waits too, or on its own. */
   private ask(conversation: Conversation, message: AiHelperMessage, change: AiHelperChange): void {
+    const { needs = [] } = change;
+    const hosts = message.confirmations.flatMap((confirmation) => {
+      const waiting = conversation.changes.get(confirmation.id);
+      const commands = waiting ? [waiting, ...waiting.attached].flatMap(({ command }) => command?.aliases ?? []) : [];
+      return waiting && commands.some((alias) => needs.includes(alias)) ? [{ confirmation, waiting }] : [];
+    });
+    if (hosts.length === 1 && change.change === 'create') {
+      const [{ confirmation, waiting }] = hosts;
+      waiting.attached = [...waiting.attached.filter(({ item }) => itemKey(item) !== itemKey(change.item)), change];
+      confirmation.also = waiting.attached.map(({ item }) => item);
+      return;
+    }
     const confirmation: AiHelperConfirmation = {
       ...change.item, id: randomUUID(), change: change.change, ...(change.detail ? { detail: change.detail } : {}), status: 'pending',
     };
@@ -295,9 +379,16 @@ export class AiHelper {
     const repeated = message.confirmations.findIndex(({ kind, name, source }) => (
       kind === confirmation.kind && name === confirmation.name && source === confirmation.source
     ));
-    if (repeated >= 0) conversation.changes.delete(message.confirmations.splice(repeated, 1)[0].id);
+    let attached: AiHelperChange[] = [];
+    if (repeated >= 0) {
+      const [earlier] = message.confirmations.splice(repeated, 1);
+      // What uses the command still uses the corrected one.
+      if (change.command) attached = conversation.changes.get(earlier.id)?.attached ?? [];
+      conversation.changes.delete(earlier.id);
+    }
+    if (attached.length) confirmation.also = attached.map(({ item }) => item);
     message.confirmations.push(confirmation);
-    conversation.changes.set(confirmation.id, change);
+    conversation.changes.set(confirmation.id, { ...change, attached });
   }
 
   private cancelPending(conversation: Conversation): void {

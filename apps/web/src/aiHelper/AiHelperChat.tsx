@@ -77,9 +77,9 @@ const ConfirmationCard = ({ confirmation, disabled, onAnswer }: {
   disabled: boolean;
   onAnswer: (accept: boolean) => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const id = useId();
-  const { change, kind, status, detail } = confirmation;
+  const { change, kind, status, detail, also = [] } = confirmation;
   return (
     <div
       role="group"
@@ -95,6 +95,13 @@ const ConfirmationCard = ({ confirmation, disabled, onAnswer }: {
       </b>
       {status === 'pending' ? <>
         {change === 'create' && <p className="mt-1 mb-0 text-xs text-fg-soft">{t('aiHelper.confirm.requestHint')}</p>}
+        {also.length > 0 && (
+          <p className="mt-1 mb-0 text-xs [overflow-wrap:anywhere] text-fg-soft">
+            {t('aiHelper.confirm.also', {
+              items: new Intl.ListFormat(i18n.language).format(also.map((item) => `${t(`aiHelper.kind.${item.kind}`)} ${itemName(item)}`)),
+            })}
+          </p>
+        )}
         {change === 'remove' && kind === 'command' && <p className="mt-1 mb-0 text-xs text-fg-soft">{t('aiHelper.confirm.removeCommandHint')}</p>}
         {detail && (
           <pre className="mt-2 mb-0 max-h-32 overflow-y-auto rounded-lg border border-line bg-bg p-2 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere] text-fg-soft">

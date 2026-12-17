@@ -140,7 +140,8 @@ describe('AI helper', () => {
       [['save_event', { source: 'event', event: 'oninvento', action: 'x' }]],
       [['save_command', '{"aliases":']],
       [['nada', {}]],
-      // It insists once on what is still not saved.
+      // It insists twice on what is still not saved.
+      '¡Listo!',
       '¡Listo!',
       'No pude.',
     );
@@ -186,7 +187,7 @@ describe('AI helper', () => {
     expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content)).toEqual([
       'Saved: list jugadores.',
       'Saved: command unirme. It writes a text and changes nothing.',
-      'Saved: command unirme. It changes the list jugadores: it adds items, and an item already there stays as it was.',
+      'Saved: command unirme. It changes the list jugadores: it adds items, and an item already there stays as it was. To count, the change is increase.',
       expect.stringMatching(/^It is already saved exactly like this/),
       'Saved: command jugadores. It shows the list jugadores and changes nothing.',
     ]);
@@ -195,14 +196,14 @@ describe('AI helper', () => {
 
   it('says where a template is wrong, and that it was already sent', async () => {
     const broken: Step = [['save_command', { aliases: ['x'], response: '{if=(1 == 1) then hola else chau}' }]];
-    model(broken, broken, [['save_command', { aliases: ['x'], response: '{silent=(save_alert=(hola))}' }]], 'No pude.', 'No pude.');
+    model(broken, broken, [['save_command', { aliases: ['x'], response: '{silent=(save_alert=(hola))}' }]], 'No pude.', 'No pude.', 'No pude.');
     expect((await send('Probá')).at(-1)).toMatchObject({ error: 'not-saved', results: [] });
     const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
     // Its first try is taken away, so it does not copy it again.
     expect(answers[0]).toBe('ERROR');
     expect(answers[1]).toMatch(/parenthesis of \{if=\( closes before "then hola.*no then, no else/);
     expect(answers[1]).toMatch(/sent exactly the same again/);
-    expect(answers[2]).toMatch(/There is no function save_alert/);
+    expect(answers[2]).toMatch(/save_alert is one of your tools/);
 
     model(broken, broken, broken, 'Nunca llega');
     expect((await send('Otra vez')).at(-1)).toMatchObject({ error: 'not-saved', text: '' });
@@ -241,7 +242,7 @@ describe('AI helper', () => {
     expect(answers[0]).toMatch(/shows HTML as it is written/);
     expect(answers[3]).toMatch(/cannot have scripts/);
     const [trigger] = await getBootedRepos().overlay.listTriggers(OWNER_USER_ID);
-    expect(trigger!.elements[0]).toMatchObject({ type: 'html', config: { html, css: '.hola { color: red; }', js: '' } });
+    expect(trigger!.elements[0]).toMatchObject({ type: 'html', config: { html, css: expect.stringMatching(/\n\.hola \{ color: red; \}$/), js: expect.not.stringContaining('alert') } });
   });
 
   it('saves nothing about a topic the model did not read, nor a field of an event that does not exist', async () => {
@@ -289,7 +290,7 @@ describe('AI helper', () => {
     model([['remove', { kind: 'command', name: '!social' }]], 'Aceptá para borrarlo.');
     const [removal] = (await send('Borralo')).at(-1)!.confirmations;
     expect(removal).toMatchObject({ change: 'remove', name: 'redes' });
-    expect(asked[0]!.messages[0]!.content).toContain('updated command redes');
+    expect(asked[0]!.messages.at(-1)!.content).toContain('updated command redes');
     await confirm(removal!.id, false);
     expect(commands.getCommand(OWNER_USER_ID, 'redes')).toBeTruthy();
 
@@ -334,6 +335,96 @@ describe('AI helper', () => {
     expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'seguidores')).toBeUndefined();
     await confirm(waiting!.id, true);
     expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'seguidores')!.definition.request).toMatchObject(apiRequest);
+  });
+
+  it('saves what uses a command that waits when the person accepts it, with one answer', async () => {
+    const joke = (response: string): ToolCall => ['save_command', { aliases: ['chiste'], response, request: { url: 'https://jokes.example/one' } }];
+    model(
+      reads('requests', 'alerts', 'events'),
+      [
+        // Before its command: it is kept.
+        ['save_alert', { source: 'command', name: 'chiste', html: "<style>.c { color: red; }</style><div class='c'>{RESPONSE} {tema}</div>" }],
+        joke('{ENDPOINT_RESPONSE.joke}'),
+        ['save_event', { source: 'event', event: 'onraid', action: '{command=(!chiste)}' }],
+        ['save_timer', { name: 'chistes', minutes: 30, action: '{command=(!chiste)}' }],
+      ],
+      [joke('Va uno: {ENDPOINT_RESPONSE.joke}')],
+      'Aceptalo en el panel.',
+    );
+    const answer = (await send('Un !chiste de internet, con overlay, en los raids y cada media hora')).at(-1)!;
+    expect(answer).toMatchObject({ results: [], text: 'Aceptalo en el panel.' });
+    expect(answer.error).toBeUndefined();
+    expect(answer.confirmations).toMatchObject([{
+      kind: 'command', name: 'chiste', detail: expect.stringContaining('Va uno'),
+      also: [{ kind: 'alert', name: 'chiste', source: 'command' }, { kind: 'event', name: 'onraid' }, { kind: 'timer', name: 'chistes' }],
+    }]);
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
+    expect(answers[3]).toMatch(/^KEPT/);
+    expect(answers[4]).toMatch(/^WAITING: command chiste[\s\S]*\nWAITING: alert chiste/);
+    const { commands, events, timers, overlay } = { ...getBootedServices(), events: getBootedRepos().chatEvents, timers: getBootedRepos().chatTimers };
+    expect(commands.getCommand(OWNER_USER_ID, 'chiste')).toBeUndefined();
+    expect(await events.getChatEvents(OWNER_USER_ID)).toEqual([]);
+
+    const accepted = (await confirm(answer.confirmations[0]!.id, true)).body as AiHelperConversation;
+    expect(accepted.messages.at(-1)!.results.map(({ kind, action }) => `${action} ${kind}`)).toEqual(['created command', 'created alert', 'created event', 'created timer']);
+    const saved = commands.getCommand(OWNER_USER_ID, 'chiste')!;
+    expect(saved.definition.response).toBe('Va uno: {ENDPOINT_RESPONSE.joke}');
+    expect(saved.allowedRoles).toEqual(['BASIC']);
+    expect(await overlay.listTriggers(OWNER_USER_ID)).toMatchObject([{
+      sourceType: 'command', commandId: saved.id,
+      elements: [{ type: 'html', config: { html: "<div class='c'>{RESPONSE} {DATA.tema}</div>", css: expect.stringMatching(/body \{[\s\S]*\.c \{ color: red; \}$/) } }],
+    }]);
+    expect(await timers.getChatTimers(OWNER_USER_ID)).toHaveLength(1);
+  });
+
+  it('drops everything that uses a command the person does not accept', async () => {
+    model(reads('requests', 'alerts'), [
+      ['save_command', { aliases: ['chiste'], response: '{ENDPOINT_RESPONSE}', request: { url: 'https://jokes.example/one' } }],
+      ['save_alert', { source: 'command', name: 'chiste', text: '{RESPONSE}' }],
+    ], 'Aceptalo.');
+    const [waiting] = (await send('Un !chiste con overlay')).at(-1)!.confirmations;
+    expect((await confirm(waiting!.id, false)).status).toBe(200);
+    expect(await getBootedServices().overlay.listTriggers(OWNER_USER_ID)).toEqual([]);
+  });
+
+  it('asks Twitch by itself for what the model only names, and shows it in the alert', async () => {
+    const design = (text: string): ToolCall => ['save_alert', { source: 'command', name: 'followage', html: `<b>${text}</b>` }];
+    model(reads('alerts'), [
+      ['save_command', { aliases: ['followage'], response: 'Hace {TWITCH.followed_for} que me sigues', otherwise: 'No me sigues' }],
+      design('{TWITCH.game}'),
+      design('{USER.displayName}: {TWITCH.followed_for}'),
+    ], 'Listo.');
+    const answer = (await send('Un !followage con un overlay html')).at(-1)!;
+    // It only reads Twitch: nothing to accept.
+    expect(answer).toMatchObject({ confirmations: [], results: [{ kind: 'command' }, { kind: 'alert' }] });
+    expect(answer.error).toBeUndefined();
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
+    expect(answers[2]).toMatch(/game_name} does not exist in channels\/followers/);
+    const { definition } = getBootedServices().commands.getCommand(OWNER_USER_ID, 'followage')!;
+    expect(definition.request).toMatchObject({ method: 'GET', headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}' } });
+    expect((await getBootedServices().overlay.listTriggers(OWNER_USER_ID))[0]!.elements[0]!.config.html).toBe('<b>{USER.displayName}: {SILENT_RESPONSE}</b>');
+  });
+
+  it('reminds the model of what the person named and it did not do', async () => {
+    model([['save_command', { aliases: ['unirme'], response: 'Hola' }]], '¡Todo listo!', [['save_command', { aliases: ['salir'], response: 'Chau' }]], 'Ahora sí.');
+    expect((await send('Quiero !unirme y !salir')).at(-1)).toMatchObject({ text: 'Ahora sí.', results: [{ name: 'unirme' }, { name: 'salir' }] });
+    expect(asked[2]!.messages.at(-1)!.content).toContain('Not saved yet: command !salir.');
+    // With another name than the only new command, the alert is of that command.
+    model(reads('alerts'), [['save_alert', { source: 'command', name: 'muertes', text: '{RESPONSE}' }], ['save_command', { aliases: ['muerte'], response: 'Otra más' }]], 'Listo.');
+    expect((await send('!muerte con una alerta')).at(-1)!.results).toMatchObject([{ kind: 'command', name: 'muerte' }, { kind: 'alert', name: 'muerte' }]);
+    // A question about a command asks for nothing.
+    model('No existe.', 'OK');
+    expect((await send('¿Qué hace !nada?')).at(-1)).toMatchObject({ text: 'No existe.', results: [] });
+  });
+
+  it('keeps what does not change first, so the provider can cache it', async () => {
+    model([['save_command', { aliases: ['hola'], response: 'Hola' }]], 'Listo.', 'OK');
+    await send('Creá !hola');
+    const first = asked[0]!;
+    await send('Gracias');
+    expect(asked.at(-1)!.messages[0]).toEqual(first.messages[0]);
+    expect(asked.at(-1)!.tools).toEqual(first.tools);
+    expect(asked.at(-2)!.messages.at(-1)!.content).toContain('created command hola');
   });
 
   it('drops what was waiting when the conversation goes on', async () => {

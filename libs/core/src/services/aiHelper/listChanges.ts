@@ -41,7 +41,7 @@ const silent = (template: string): string => `{silent=(${template})}`;
 /** A comma separates the values of a function, unless they are quoted. */
 const quoteKey = (key: string): string => (/[,"'()]/.test(key) ? JSON.stringify(key) : key);
 /** A / separates the parts of an if, and an odd quote or parenthesis breaks it. */
-const quoteBranch = (text: string): string => (/[/"'()]/.test(text) ? `"${text.replace(/["\\]/g, '\\$&')}"` : text);
+export const quoteBranch = (text: string): string => (/[/"'()]/.test(text) ? `"${text.replace(/["\\]/g, '\\$&')}"` : text);
 
 const write = (change: ListChange): string => {
   const { list, value, by } = change;

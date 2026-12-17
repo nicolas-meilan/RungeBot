@@ -1239,6 +1239,7 @@ export const es: Translation = {
       cancel: 'Cancelar',
       accepted: 'Aceptado',
       cancelled: 'Cancelado',
+      also: 'También crea {{items}}.',
       requestHint: 'Envía una petición a esta dirección cada vez que corre. Revisa que sea de confianza.',
       removeCommandHint: 'También se borran sus valores por defecto y su alerta del overlay.',
     },

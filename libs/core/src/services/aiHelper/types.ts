@@ -24,6 +24,8 @@ export interface AiHelperConfirmation extends AiHelperItem {
   change: 'create' | 'replace' | 'remove';
   /** What would be saved: the response, the action, or the request. */
   detail?: string;
+  /** What is saved with it, because it uses it. */
+  also?: AiHelperItem[];
   status: 'pending' | 'accepted' | 'cancelled';
 }
 

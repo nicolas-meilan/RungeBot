@@ -32,8 +32,8 @@ describe('AI helper template check', () => {
     const documented = (source: 'eventsub' | 'powerup', key: string) => eventVariablesFor(source, key).map(({ name }) => name.slice('DATA.'.length)).sort();
     for (const { key } of EVENTS) expect([...getEventFields(key)].sort(), key).toEqual(documented('eventsub', key));
     expect([...getEventFields('hidratate')].sort()).toEqual(documented('powerup', 'hidratate'));
-    expect(() => checkAlertText('{DATA.cantidad}', 'onraid')).toThrow(/does not exist in onraid/);
-    expect(() => checkAlertText('{DATA.reward.title}', 'hidratate')).not.toThrow();
+    expect(() => checkAlertText('{DATA.cantidad}', { eventKey: 'onraid' })).toThrow(/does not exist in onraid/);
+    expect(() => checkAlertText('{DATA.reward.title}', { eventKey: 'hidratate' })).not.toThrow();
   });
 
   it.each([
@@ -81,8 +81,24 @@ describe('AI helper template check', () => {
     await expect(check('{ENDPOINT_RESPONSE.data.0.id}', {
       url: 'https://api.test/x?id={TWITCH_BROADCASTER_ID}&q={texto}', headers: { Authorization: '{MI_CLAVE}' }, error: 'Falló {ENDPOINT_ERROR.status}',
     })).resolves.toBeDefined();
-    await expect(check('ok', { url: 'https://api.test/{urlencode=({VALUE})}' })).rejects.toThrow(/request would not work.*no function urlencode/);
-    await expect(check('ok', { error: '{ENDPOINT_RESPONSE.x}' })).rejects.toThrow(/request\.error/);
+    await expect(check('{ENDPOINT_RESPONSE}', { url: 'https://api.test/{urlencode=({VALUE})}' })).rejects.toThrow(/request would not work.*no function urlencode/);
+    await expect(check('{ENDPOINT_RESPONSE}', { error: '{ENDPOINT_RESPONSE.x}' })).rejects.toThrow(/request\.error/);
+  });
+
+  it('checks what is known of the Twitch API, and that the answer is shown', async () => {
+    const helix = (path: string) => ({ url: `https://api.twitch.tv/${path}` });
+    const followers = helix('helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}&user_id={USER.id}');
+    await expect(check('{ENDPOINT_RESPONSE.data.0.followed_at} {ENDPOINT_RESPONSE.total}', followers)).resolves.toBeDefined();
+    await expect(check('{ENDPOINT_RESPONSE.data.0.since}', followers)).rejects.toThrow(/does not exist in channels\/followers.*followed_at/);
+    await expect(check('{ENDPOINT_RESPONSE.total}', helix('helix/channels/followers'))).rejects.toThrow(/needs the parameter broadcaster_id/);
+    await expect(check('{ENDPOINT_RESPONSE.total}', helix('helix/channels?broadcaster_id={BROADCASTER}'))).rejects.toThrow(/takes an ID/);
+    await expect(check('{ENDPOINT_RESPONSE.data.0.id}', helix('helix/games?name='))).rejects.toThrow(/name is empty/);
+    await expect(check('{ENDPOINT_RESPONSE.total}', helix('users'))).rejects.toThrow(/is in https:\/\/api\.twitch\.tv\/helix\//);
+    await expect(check('{ENDPOINT_RESPONSE.total}', helix('helix/users/follows?to_id=1'))).rejects.toThrow(/removed users\/follows/);
+    // What is not known is not looked at.
+    await expect(check('{ENDPOINT_RESPONSE.data.0.x}', helix('helix/polls?broadcaster_id={TWITCH_BROADCASTER_ID}'))).resolves.toBeDefined();
+    await expect(check('Buscando...', {})).rejects.toThrow(/does not show what the request answers/);
+    await expect(check('{silent=({ENDPOINT_RESPONSE.x})}', {})).resolves.toBeDefined();
   });
 
   it('knows what each action has, and that none sends a request', async () => {

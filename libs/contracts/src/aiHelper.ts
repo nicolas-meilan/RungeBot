@@ -24,6 +24,8 @@ export const aiHelperConfirmationSchema = z.object({
   id: z.string(),
   change: z.enum(['create', 'replace', 'remove']),
   detail: z.string().optional(),
+  /** What is saved with it, because it uses it. */
+  also: z.array(z.object(item)).optional(),
   status: z.enum(['pending', 'accepted', 'cancelled']),
 });
 export type AiHelperConfirmation = z.infer<typeof aiHelperConfirmationSchema>;
