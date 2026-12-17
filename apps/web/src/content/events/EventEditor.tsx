@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { eventSchema, type Event } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card } from '../../ui/Card';
 import { Field, FormActions, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
@@ -45,6 +46,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const [reward, setReward] = useState('');
   const [action, setAction] = useState(event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
   const [description, setDescription] = useState(event?.description ?? '');
+  const initial = { reward: '', action: event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''), description: event?.description ?? '' };
+  const dirty = !save.isSuccess && JSON.stringify({ reward, action, description }) !== JSON.stringify(initial);
   const { field: actionField, target: actionTarget } = useTemplateField();
   const eventVariables = useMemo(() => eventVariablesFor(sourceType, eventKey ?? ''), [sourceType, eventKey]);
 
@@ -54,6 +57,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
       { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description } },
       {
         onSuccess: (saved) => {
+          allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
             void navigate({ to: '/channels/$channelId/events', params: { channelId: String(channelId) } });
@@ -90,6 +94,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
 
   return (
     <div className="flex flex-col gap-5">
+      <UnsavedChangesGuard dirty={dirty} />
       {isAdding && <FirstCreateCoach resource="events" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && firstCreate.active && eventKey !== undefined && <p data-first-create="events-name" className="m-0 rounded-lg border border-accent/30 bg-accent-soft/10 px-3 py-2 text-sm text-fg-muted">{eventLabel(sourceType, eventKey)}</p>}
       {isAdding && guide}

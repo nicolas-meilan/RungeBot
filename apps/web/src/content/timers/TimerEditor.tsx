@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { timerSchema, type Timer } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card } from '../../ui/Card';
 import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
@@ -43,6 +44,8 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
   const [action, setAction] = useState(timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
   const [description, setDescription] = useState(timer?.description ?? '');
+  const initial = { name: timer?.name ?? '', minutes: String(timer?.intervalMinutes ?? 15), action: timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''), description: timer?.description ?? '' };
+  const dirty = !save.isSuccess && JSON.stringify({ name, minutes, action, description }) !== JSON.stringify(initial);
   const { field: actionField, target: actionTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
@@ -51,6 +54,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
       { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), action, description } },
       {
         onSuccess: (saved) => {
+          allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
             void navigate({ to: '/channels/$channelId/timers', params: { channelId: String(channelId) } });
@@ -86,6 +90,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
 
   return (
     <div className="flex flex-col gap-5">
+      <UnsavedChangesGuard dirty={dirty} />
       {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>

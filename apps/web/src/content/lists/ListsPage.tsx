@@ -6,6 +6,7 @@ import type { List } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { StatusPill } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, Input } from '../../ui/form';
@@ -105,6 +106,7 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
       { path: channelPath(channelId, 'lists', name.trim()), method: 'PUT', body: {} },
       {
         onSuccess: () => {
+          allowNextUnsavedNavigation();
           firstCreate.complete();
           setName('');
           onCreated(listName);
@@ -131,6 +133,7 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
   return (
     <>
     <FirstCreateCoach resource="lists" active={firstCreate.active} onClose={firstCreate.dismiss} />
+    <UnsavedChangesGuard dirty={!create.isSuccess && name.trim().length > 0} />
     <form className="flex flex-col gap-3" onSubmit={submit} aria-label={t('lists.createLabel')}>
       <div className="flex flex-wrap items-end gap-2.5">
         <Field label={t('lists.newLabel')} htmlFor={`${id}-name`} className="w-full sm:w-80">
