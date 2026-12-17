@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { List } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Field, FormActions, FormRow, Input, Textarea } from '../../ui/form';
@@ -32,6 +33,8 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const save = useChannelWrite(channelId, 'lists');
   const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
   const [action, setAction] = useState(list.expiration?.action ?? '');
+  const initial = { minutes: list.expiration ? String(list.expiration.minutes) : '', action: list.expiration?.action ?? '' };
+  const dirty = !save.isSuccess && JSON.stringify({ minutes, action }) !== JSON.stringify(initial);
   const { field: actionField, target: actionTarget } = useTemplateField();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -39,6 +42,8 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
     save.mutate({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } });
   };
   return (
+    <>
+    <UnsavedChangesGuard dirty={dirty} />
     <form onSubmit={submit} aria-labelledby={`${id}-title`}>
       <Card>
         <CardHeader id={`${id}-title`} title={t('list.expiration.title', { label: expirationLabel(list.expiration) })} icon={<Hourglass aria-hidden />} />
@@ -73,6 +78,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
         </FormActions>
       </Card>
     </form>
+    </>
   );
 };
 
@@ -86,6 +92,8 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
   const [key, setKey] = useState('');
   const [value, setValue] = useState('');
   const [fields, setFields] = useState(editing ? JSON.stringify(editableFields(editing), null, 2) : '');
+  const initial = { key: '', value: '', fields: editing ? JSON.stringify(editableFields(editing), null, 2) : '' };
+  const dirty = !write.isSuccess && JSON.stringify({ key, value, fields }) !== JSON.stringify(initial);
   const [localError, setLocalError] = useState<string>();
 
   const submit = (event: FormEvent) => {
@@ -112,6 +120,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
       onSubmit={submit}
       aria-label={editing ? t('list.form.editLabel', { key: String(editing.key) }) : t('list.form.addTitle')}
     >
+      <UnsavedChangesGuard dirty={dirty} />
       <h3 className="m-0 text-sm font-semibold text-fg">{editing ? t('list.form.editTitle', { key: String(editing.key) }) : t('list.form.addTitle')}</h3>
       {!editing && (
         <FormRow>

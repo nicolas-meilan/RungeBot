@@ -487,6 +487,12 @@ export const en = {
     bodyField: 'The request body',
     requestError: 'Message when the request fails',
   },
+  unsaved: {
+    title: 'Leave without saving?',
+    description: 'There are unsaved changes. If you leave, they will be lost.',
+    keepEditing: 'Keep editing',
+    discard: 'Leave without saving',
+  },
   twitchPresets: {
     title: 'Use a Twitch preset',
     description: 'Change category, VIP, clips, followage, and more. Pick one and we fill everything in for you.',

@@ -11,6 +11,7 @@ import { apiRequest } from '../../api/apiClient';
 import { channelResourceKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
 import { Checkbox, Field, FormActions, FormRow, Hint, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
@@ -148,6 +149,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
       return draft ? { ...initial, ...JSON.parse(draft) as Partial<CommandForm> } : initial;
     } catch { return initial; }
   });
+  const dirty = !saved && JSON.stringify(form) !== JSON.stringify(initial);
   useEffect(() => {
     if (!getDesktopBridge()) return;
     if (saved) sessionStorage.removeItem(draftKey);
@@ -192,6 +194,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onValidationError, savi
 
   return (
     <div className="flex flex-col gap-5">
+      <UnsavedChangesGuard dirty={dirty} onDiscard={() => sessionStorage.removeItem(draftKey)} />
       {firstTime && <TwitchPresetPicker onPick={applyPreset} />}
       {form.preset && (
         <div role="status" className="flex flex-col gap-1 rounded-xl border border-twitch/60 bg-twitch/10 px-4 py-3 text-sm text-fg-soft">
@@ -366,10 +369,11 @@ export const NewCommandPage = () => {
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         saveError={save.error}
-        saved={false}
+        saved={save.isSuccess}
         onValidationError={showCommandError}
         onSave={(body) => save.mutate(body, {
           onSuccess: (command) => {
+            allowNextUnsavedNavigation();
             sessionStorage.removeItem(`command-draft:${window.location.pathname}`);
             tour.complete();
             const alias = command.aliases[0];
@@ -420,6 +424,7 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
           // The address follows the command when its first alias changed.
           onSuccess: (saved) => {
             if (saved.aliases[0] !== alias) {
+              allowNextUnsavedNavigation();
               void navigate({ to: '/channels/$channelId/commands/$alias', params: { channelId: String(channelId), alias: saved.aliases[0] }, replace: true });
             }
           },

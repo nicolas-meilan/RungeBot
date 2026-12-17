@@ -71,6 +71,23 @@ afterEach(() => {
 });
 
 describe('commands', () => {
+  it('asks before leaving a changed command and discards its draft on confirmation', async () => {
+    mockSession();
+    mockCommands();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
+    const aliases = await screen.findByRole('textbox', { name: 'Aliases' });
+    await userEvent.type(aliases, 'draft');
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Panel' })).getByRole('link', { name: 'Commands' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByRole('textbox', { name: 'Aliases' })).toBeTruthy();
+
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Panel' })).getByRole('link', { name: 'Commands' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    await screen.findByRole('heading', { level: 1, name: 'Commands' });
+    expect(sessionStorage.getItem('command-draft:/channels/00000000-0000-4000-8000-000000000001/commands/new')).toBeNull();
+  });
+
   it('downloads one command export archive, the file the import reads', async () => {
     mockSession();
     mockCommands();

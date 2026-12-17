@@ -489,6 +489,12 @@ export const es: Translation = {
     bodyField: 'El body del request',
     requestError: 'Mensaje si falla el request',
   },
+  unsaved: {
+    title: '¿Salir sin guardar?',
+    description: 'Hay cambios sin guardar. Si sales, se perderán.',
+    keepEditing: 'Seguir editando',
+    discard: 'Salir sin guardar',
+  },
   twitchPresets: {
     title: 'Usa un preset de Twitch',
     description: 'Cambiar categoría, VIP, clips, followage y más. Elige uno y completamos todo por ti.',
