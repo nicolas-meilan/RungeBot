@@ -4,8 +4,8 @@ import type { Messages } from './types';
 
 export const es: Messages = {
   meta: {
-    title: 'Bot de Twitch gratis con alertas para OBS e IA · RungeBot',
-    description: 'Bot de Twitch gratis con comandos, timers, sorteos y alertas para OBS con texto a voz. Su IA responde en el chat y arma tus comandos. Sin suscripciones.',
+    title: 'Bot de Twitch gratis: comandos, alertas para OBS e IA · RungeBot',
+    description: 'Bot de Twitch gratis con comandos, eventos, timers, listas y alertas para OBS con texto a voz. Su IA responde en el chat y te arma los comandos.',
     imageAlt: 'RungeBot: tu chat de Twitch, en piloto automático',
   },
   header: {
@@ -48,15 +48,14 @@ export const es: Messages = {
       mobile: 'RungeBot corre en una computadora: abre esta página en tu PC para descargarlo.',
       smartScreen: '¿Windows dice que protegió tu PC?',
       smartScreenLink: 'Qué hacer',
-      store: 'Desde la Microsoft Store: se instala sin avisos de Windows y se actualiza sola.',
       storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
       installer: 'Instalador (.exe)',
     },
     hero: {
       kicker: 'Tu chat de Twitch, en piloto automático',
-      title: 'Bot de Twitch gratis con alertas para OBS',
+      title: 'Bot de Twitch gratis: comandos, alertas para OBS',
       titleShine: 'e IA.',
-      lead: 'RungeBot responde comandos, agradece cada follow y raid, maneja tus timers y sorteos, y muestra alertas con voz en tu overlay de OBS. Pídele un comando a su IA y te lo arma. Corre en tu propia computadora: gratis, privado y listo en minutos.',
+      lead: 'Comandos, eventos, timers, listas y alertas con voz para OBS, en una sola app. Pídele un comando a su IA y te lo arma. Corre en tu propia computadora: gratis, privado y listo en minutos.',
       download: 'Descargar para Windows',
       requirements: 'Windows 10 / 11 · 64 bits',
       web: 'Panel web',
@@ -132,13 +131,12 @@ export const es: Messages = {
       support: { yes: 'Sí', no: 'No', limited: 'Limitado' },
       rows: [
         { label: 'Tu propia', highlight: 'inteligencia artificial, gratis', detail: 'Responde en tu chat y arma tus comandos y alertas. Sin costo con el plan gratuito de Groq o un modelo en tu computadora.', bots: 'no', alerts: 'no' },
-        { label: 'Comandos, timers y sorteos', bots: 'yes', alerts: 'yes' },
-        { label: 'El bot con el nombre que quieras,', highlight: 'gratis', bots: 'no', alerts: 'limited' },
-        { label: 'Alertas en OBS por eventos y por', highlight: 'comandos', bots: 'limited', alerts: 'limited' },
-        { label: 'Tu canal entero en un archivo, para llevarlo a donde quieras', bots: 'limited', alerts: 'no' },
-        { label: 'Código fuente en GitHub', bots: 'no', alerts: 'limited' },
+        { label: 'Comandos, timers y listas', bots: 'limited', alerts: 'limited' },
+        { label: 'El bot con el nombre que quieras,', highlight: 'gratis', bots: 'no', alerts: 'no' },
+        { label: 'Alertas en OBS por eventos y por', highlight: 'comandos', bots: 'no', alerts: 'limited' },
+        { label: 'Tu canal entero en un archivo, para llevarlo a donde quieras', bots: 'no', alerts: 'no' },
       ],
-      note: 'Bots de chat en la nube: Nightbot, Moobot y Fossabot. Apps de alertas: StreamElements y Streamlabs (con Cloudbot). Comparación general a diciembre de 2026 de lo que incluye cada uno, sin complementos ni servicios externos: "Limitado" significa que solo algunos lo tienen, en parte o pagando, y "No", que no lo encontramos. Cada nombre es de su dueño.',
+      note: 'Bots de chat en la nube: Nightbot, Moobot y Fossabot. Apps de alertas: StreamElements y Streamlabs (con Cloudbot). Comparación general a diciembre de 2026 de lo que incluye cada uno, sin complementos ni servicios externos: "Limitado" significa que solo algunos lo tienen, o solo en parte, y "No", que no lo encontramos o no es gratis. Cada nombre es de su dueño.',
       desktopBots: '¿Vienes de Streamer.bot, Firebot, Mix It Up o PhantomBot? También corren en tu propia computadora. RungeBot trae la IA ya en su panel, en español e inglés: pegas tu clave, pides un comando y te lo arma.',
       download: 'Descárgalo gratis',
       guide: 'Mira cómo se arma un comando',

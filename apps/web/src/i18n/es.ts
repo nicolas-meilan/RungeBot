@@ -420,7 +420,7 @@ export const es: Translation = {
     privacy: 'Política de privacidad',
   },
   donations: {
-    open: 'Apoya a RungeBot',
+    open: 'Donar',
     title: 'Apoya a RungeBot',
     text: 'RungeBot es gratis y de código abierto. Le ponemos tiempo y ganas para mantenerlo funcionando, arreglar lo que se rompe y sumar lo que nos piden, y sostenerlo tiene costos reales: infraestructura, herramientas y muchas horas de trabajo detrás de cada versión.',
     thanks: 'Si RungeBot te sirve, cualquier aporte nos ayuda a seguir. ¡Gracias!',

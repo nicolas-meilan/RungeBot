@@ -38,7 +38,9 @@ const texts = t.download;
     data-unsupported={texts.unsupported}
     data-mobile={texts.mobile}
   ></p>
-  <p class="download-meta" data-download-hint="windows">
-    {MICROSOFT_STORE_URL ? texts.store : <>{texts.smartScreen} <a href="#faq-smartscreen">{texts.smartScreenLink}</a></>}
-  </p>
+  {!MICROSOFT_STORE_URL && (
+    <p class="download-meta" data-download-hint="windows">
+      {texts.smartScreen} <a href="#faq-smartscreen">{texts.smartScreenLink}</a>
+    </p>
+  )}
 </div>

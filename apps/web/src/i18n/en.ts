@@ -418,7 +418,7 @@ export const en = {
     privacy: 'Privacy policy',
   },
   donations: {
-    open: 'Support RungeBot',
+    open: 'Donate',
     title: 'Support RungeBot',
     text: 'RungeBot is free and open source. We put time and care into keeping it working, fixing what breaks, and adding what you ask for, and keeping it alive has real costs: infrastructure, tools, and many hours of work behind every release.',
     thanks: 'If RungeBot is useful to you, any donation helps us keep it going. Thank you!',

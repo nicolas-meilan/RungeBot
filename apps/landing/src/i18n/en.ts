@@ -4,8 +4,8 @@ import type { Messages } from './types';
 
 export const en: Messages = {
   meta: {
-    title: 'Free Twitch bot with OBS alerts and AI · RungeBot',
-    description: 'A free Twitch bot with commands, timers, giveaways, and OBS alerts with text to speech. Its AI answers in chat and builds your commands. No subscriptions.',
+    title: 'Free Twitch bot: commands, OBS alerts, and AI · RungeBot',
+    description: 'Free Twitch bot with commands, events, timers, lists, and OBS alerts with text to speech. Its AI answers in chat and builds your commands for you.',
     imageAlt: 'RungeBot: your Twitch chat, on autopilot',
   },
   header: {
@@ -48,15 +48,14 @@ export const en: Messages = {
       mobile: 'RungeBot runs on a computer: open this page on your PC to download it.',
       smartScreen: 'Does Windows say it protected your PC?',
       smartScreenLink: 'What to do',
-      store: 'From the Microsoft Store: it installs without Windows warnings and updates by itself.',
       storeRequirements: 'Microsoft Store · Windows 10 / 11 · 64 bits',
       installer: 'Installer (.exe)',
     },
     hero: {
       kicker: 'Your Twitch chat, on autopilot',
-      title: 'Free Twitch bot with OBS alerts',
+      title: 'Free Twitch bot: commands, OBS alerts,',
       titleShine: 'and AI.',
-      lead: 'RungeBot answers commands, thanks every follow and raid, runs your timers and giveaways, and puts alerts with voice on your OBS overlay. Ask its AI for a command, and it builds it. It runs on your own computer: free, private, and set up in minutes.',
+      lead: 'Commands, events, timers, lists, and alerts with voice for OBS, in one app. Ask its AI for a command, and it builds it. It runs on your own computer: free, private, and set up in minutes.',
       download: 'Download for Windows',
       requirements: 'Windows 10 / 11 · 64-bit',
       web: 'Web panel',
@@ -132,13 +131,12 @@ export const en: Messages = {
       support: { yes: 'Yes', no: 'No', limited: 'Limited' },
       rows: [
         { label: 'Your own', highlight: 'artificial intelligence, free', detail: 'It answers in your chat and builds your commands and alerts. No cost with Groq\'s free plan or a model on your computer.', bots: 'no', alerts: 'no' },
-        { label: 'Commands, timers, and giveaways', bots: 'yes', alerts: 'yes' },
-        { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'limited' },
-        { label: 'OBS alerts for events and for', highlight: 'commands', bots: 'limited', alerts: 'limited' },
-        { label: 'Your whole channel in one file, to take anywhere', bots: 'limited', alerts: 'no' },
-        { label: 'Source code on GitHub', bots: 'no', alerts: 'limited' },
+        { label: 'Commands, timers, and lists', bots: 'limited', alerts: 'limited' },
+        { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'no' },
+        { label: 'OBS alerts for events and for', highlight: 'commands', bots: 'no', alerts: 'limited' },
+        { label: 'Your whole channel in one file, to take anywhere', bots: 'no', alerts: 'no' },
       ],
-      note: 'Cloud chat bots: Nightbot, Moobot, and Fossabot. Alert apps: StreamElements and Streamlabs (with Cloudbot). A general comparison as of December 2026 of what each one includes, without add-ons or outside services: "Limited" means only some have it, in part, or paid, and "No" that we did not find it. Every name belongs to its owner.',
+      note: 'Cloud chat bots: Nightbot, Moobot, and Fossabot. Alert apps: StreamElements and Streamlabs (with Cloudbot). A general comparison as of December 2026 of what each one includes, without add-ons or outside services: "Limited" means that only some have it, or only in part, and "No" that we did not find it, or not for free. Every name belongs to its owner.',
       desktopBots: 'Coming from Streamer.bot, Firebot, Mix It Up, or PhantomBot? They also run on your own computer. RungeBot brings the AI already in its panel, in English and Spanish: paste your key, ask for a command, and it builds it.',
       download: 'Download it free',
       guide: 'See how a command is built',
