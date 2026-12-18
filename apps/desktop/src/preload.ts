@@ -50,6 +50,13 @@ if (info.success && window.location.origin === argument('app-origin')) {
     setTelemetry: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setTelemetry, enabled === true)) === true,
     getKeepRunningOnClose: async () => (await ipcRenderer.invoke(DESKTOP_IPC.getKeepRunningOnClose)) === true,
     setKeepRunningOnClose: async (enabled) => (await ipcRenderer.invoke(DESKTOP_IPC.setKeepRunningOnClose, enabled === true)) === true,
+    setUnsavedChanges: async (dirty) => { await ipcRenderer.invoke(DESKTOP_IPC.setUnsavedChanges, dirty === true); },
+    onCloseRequested: (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on(DESKTOP_IPC.closeRequested, handler);
+      return () => { ipcRenderer.removeListener(DESKTOP_IPC.closeRequested, handler); };
+    },
+    confirmClose: async () => { await ipcRenderer.invoke(DESKTOP_IPC.confirmClose); },
   };
   contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
 }

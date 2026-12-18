@@ -16,4 +16,11 @@ describe('decideWindowClose', () => {
     expect(decideWindowClose({ quitting: true, hasTray: true, keepRunning: false })).toBe('close');
     expect(decideWindowClose({ quitting: false, hasTray: false, keepRunning: true })).toBe('close');
   });
+
+  it('lets the panel ask first when it has unsaved changes, but never while quitting', () => {
+    expect(decideWindowClose({ quitting: false, hasTray: true, keepRunning: true, unsavedChanges: true })).toBe('confirm');
+    expect(decideWindowClose({ quitting: false, hasTray: false, keepRunning: false, unsavedChanges: true })).toBe('confirm');
+    expect(decideWindowClose({ quitting: true, hasTray: true, keepRunning: true, unsavedChanges: true })).toBe('close');
+    expect(decideWindowClose({ quitting: false, hasTray: true, keepRunning: true, unsavedChanges: false })).toBe('background');
+  });
 });

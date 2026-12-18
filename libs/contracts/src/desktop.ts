@@ -58,8 +58,12 @@ export const DESKTOP_IPC = {
   setTelemetry: 'runge-desktop:set-telemetry',
   getKeepRunningOnClose: 'runge-desktop:get-keep-running-on-close',
   setKeepRunningOnClose: 'runge-desktop:set-keep-running-on-close',
+  setUnsavedChanges: 'runge-desktop:set-unsaved-changes',
+  confirmClose: 'runge-desktop:confirm-close',
   /** From the main process: the new UpdateState. */
   updateChanged: 'runge-desktop:update-changed',
+  /** From the main process: the window's X was clicked while the panel had unsaved changes. */
+  closeRequested: 'runge-desktop:close-requested',
 } as const;
 
 export interface DesktopBridge extends DesktopInfo {
@@ -87,4 +91,10 @@ export interface DesktopBridge extends DesktopInfo {
   getKeepRunningOnClose: () => Promise<boolean>;
   /** Turns keeping RungeBot running on close on or off; resolves with the new value. */
   setKeepRunningOnClose: (enabled: boolean) => Promise<boolean>;
+  /** Tells the app whether the panel has unsaved changes: then the window's X asks the panel before closing. */
+  setUnsavedChanges: (dirty: boolean) => Promise<void>;
+  /** Calls `listener` when the X was clicked with unsaved changes; returns the function that stops it. */
+  onCloseRequested: (listener: () => void) => () => void;
+  /** The person chose to leave without saving: the window closes as its X does. */
+  confirmClose: () => Promise<void>;
 }

@@ -130,6 +130,8 @@ let preferences: Preferences = loadPreferences(userData);
 let quitting = false;
 /** The server is stopped: the next quit goes through. */
 let readyToQuit = false;
+/** The panel in the main window has unsaved changes: its X asks the panel first. */
+let unsavedChanges = false;
 /** A restart asked from the menu (or a key import) is running. */
 let restarting = false;
 /** Looks for newer releases; only in the packaged app (a development run has nothing to update). */
@@ -639,9 +641,18 @@ const createWindow = (): BrowserWindow => {
   });
   if (state.maximized) window.maximize();
   window.once('ready-to-show', () => window.show());
+  unsavedChanges = false;
   window.on('close', (event) => {
     saveWindow(window);
-    const action = decideWindowClose({ quitting, hasTray: tray !== undefined, keepRunning: preferences.keepRunningOnClose });
+    const action = decideWindowClose({ quitting, hasTray: tray !== undefined, keepRunning: preferences.keepRunningOnClose, unsavedChanges });
+    // Unsaved changes: the panel shows its "Leave without saving?" dialog, and confirmClose closes again.
+    if (action === 'confirm') {
+      event.preventDefault();
+      if (window.isMinimized()) window.restore();
+      window.show();
+      window.webContents.send(DESKTOP_IPC.closeRequested);
+      return;
+    }
     // "Keep running when closed" off (Settings): the X quits RungeBot as Quit does. The window stays (hidden) until
     // the server stopped, and before-quit closes it then.
     if (action === 'quit') {
@@ -663,6 +674,13 @@ const createWindow = (): BrowserWindow => {
   window.on('closed', () => { mainWindow = undefined; });
 
   const contents = window.webContents;
+  // The panel asks through the bridge, never through beforeunload: Electron would cancel the close without a word.
+  contents.on('will-prevent-unload', (event) => event.preventDefault());
+  // A page that is gone, reloaded, or hung cannot answer: the X closes again.
+  const forgetUnsavedChanges = () => { unsavedChanges = false; };
+  contents.on('did-navigate', forgetUnsavedChanges);
+  contents.on('render-process-gone', forgetUnsavedChanges);
+  window.on('unresponsive', forgetUnsavedChanges);
   const guard = (event: { url: string; preventDefault: () => void }) => {
     const decision = decideNavigation(event.url, APP_ORIGIN);
     if (decision === 'allow') return;
@@ -759,6 +777,14 @@ const start = async () => {
   ipcMain.handle(DESKTOP_IPC.setKeepRunningOnClose, (event, enabled: unknown) => {
     if (fromPanel(event) && typeof enabled === 'boolean') updatePreferences({ keepRunningOnClose: enabled });
     return preferences.keepRunningOnClose;
+  });
+  ipcMain.handle(DESKTOP_IPC.setUnsavedChanges, (event, dirty: unknown) => {
+    if (fromPanel(event) && event.sender === mainWindow?.webContents) unsavedChanges = dirty === true;
+  });
+  ipcMain.handle(DESKTOP_IPC.confirmClose, (event) => {
+    if (!fromPanel(event) || !mainWindow || event.sender !== mainWindow.webContents) return;
+    unsavedChanges = false;
+    mainWindow.close();
   });
   ipcMain.handle(DESKTOP_IPC.getTelemetry, (event) => fromPanel(event) && preferences.telemetryEnabled);
   ipcMain.handle(DESKTOP_IPC.setTelemetry, (event, enabled: unknown) => (

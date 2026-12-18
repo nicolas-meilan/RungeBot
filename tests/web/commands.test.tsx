@@ -88,6 +88,53 @@ describe('commands', () => {
     expect(sessionStorage.getItem('command-draft:/channels/00000000-0000-4000-8000-000000000001/commands/new')).toBeNull();
   });
 
+  it('warns on closing the browser tab only while the command has unsaved changes', async () => {
+    mockSession();
+    mockCommands();
+    const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
+    const aliases = await screen.findByRole('textbox', { name: 'Aliases' });
+    // The browser history blocks beforeunload when a blocker says so, by this rule; the tests' memory history has none.
+    const unload = () => history._getBlockers().some(({ enableBeforeUnload }) => (
+      typeof enableBeforeUnload === 'function' ? enableBeforeUnload() : enableBeforeUnload ?? true
+    ));
+    expect(unload()).toBe(false);
+    await userEvent.type(aliases, 'draft');
+    expect(unload()).toBe(true);
+  });
+
+  it('asks before the desktop window closes with unsaved changes, and closes it on confirmation', async () => {
+    mockSession();
+    mockCommands();
+    let requestClose = () => undefined as void;
+    const bridge = {
+      onUpdate: () => () => undefined,
+      getUpdate: async () => ({ status: 'none' }),
+      setUnsavedChanges: vi.fn(async () => undefined),
+      onCloseRequested: (listener: () => void) => { requestClose = listener; return () => undefined; },
+      confirmClose: vi.fn(async () => undefined),
+    };
+    (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
+    const aliases = await screen.findByRole('textbox', { name: 'Aliases' });
+    expect(bridge.setUnsavedChanges).not.toHaveBeenCalled();
+    await userEvent.type(aliases, 'draft');
+    expect(bridge.setUnsavedChanges).toHaveBeenLastCalledWith(true);
+
+    act(() => requestClose());
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(bridge.confirmClose).not.toHaveBeenCalled();
+
+    act(() => requestClose());
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    expect(bridge.confirmClose).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('command-draft:/channels/00000000-0000-4000-8000-000000000001/commands/new')).toBeNull();
+
+    await userEvent.clear(aliases);
+    expect(bridge.setUnsavedChanges).toHaveBeenLastCalledWith(false);
+  });
+
   it('downloads one command export archive, the file the import reads', async () => {
     mockSession();
     mockCommands();
@@ -516,6 +563,8 @@ describe('commands', () => {
     (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = {
       onUpdate: () => () => undefined,
       getUpdate: async () => ({ status: 'none' }),
+      setUnsavedChanges: async () => undefined,
+      onCloseRequested: () => () => undefined,
     };
     const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     window.history.replaceState({ __TSR_index: 0 }, '');

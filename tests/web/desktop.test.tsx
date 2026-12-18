@@ -43,6 +43,9 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     setTelemetry: vi.fn(async (value: boolean) => { telemetry = value; return telemetry; }),
     getKeepRunningOnClose: vi.fn(async () => keepRunning),
     setKeepRunningOnClose: vi.fn(async (value: boolean) => { keepRunning = value; return keepRunning; }),
+    setUnsavedChanges: vi.fn(async () => undefined),
+    onCloseRequested: () => () => undefined,
+    confirmClose: vi.fn(async () => undefined),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
     ...changes,
   };
