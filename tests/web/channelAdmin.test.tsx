@@ -341,7 +341,7 @@ describe('settings', () => {
         seen.push(guide.getByRole('heading').textContent);
         const link = guide.queryByRole('link');
         expect(link?.getAttribute('href')).toBe(step === 2 ? 'https://console.groq.com/keys' : undefined);
-        if (step === 3) expect(guide.getByText('openai/gpt-oss-20b')).toBeTruthy();
+        if (step === 3) expect(guide.getByText('openai/gpt-oss-120b')).toBeTruthy();
       }
       expect(new Set(seen).size).toBe(9);
       await userEvent.click(guide.getByRole('button', { name: 'Finish guide' }));

@@ -105,7 +105,7 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
       text: 'firstCreateGuides.ai.steps.aiApiKey.text',
       link: { href: 'https://console.groq.com/keys', label: 'firstCreateGuides.ai.createKey' },
     },
-    { title: 'firstCreateGuides.ai.steps.aiModel.title', text: 'firstCreateGuides.ai.steps.aiModel.text', example: 'openai/gpt-oss-20b' },
+    { title: 'firstCreateGuides.ai.steps.aiModel.title', text: 'firstCreateGuides.ai.steps.aiModel.text', example: 'openai/gpt-oss-120b' },
     { title: 'firstCreateGuides.ai.steps.aiHelperEnabled.title', text: 'firstCreateGuides.ai.steps.aiHelperEnabled.text' },
     { title: 'firstCreateGuides.ai.steps.aiChatEnabled.title', text: 'firstCreateGuides.ai.steps.aiChatEnabled.text' },
     { title: 'firstCreateGuides.ai.steps.aiMemoryMessages.title', text: 'firstCreateGuides.ai.steps.aiMemoryMessages.text' },

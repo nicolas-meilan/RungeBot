@@ -17,32 +17,32 @@ export const RECIPES: Recipe[] = [
       es: {
         title: 'Respuestas con IA usando Groq',
         summary: 'Conecta Groq y configura al bot para responder cuando lo mencionan en el chat.',
-        steps: [{ kind: 'ai', provider: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', trigger: '@botty', language: 'es' }],
+        steps: [{ kind: 'ai', provider: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', trigger: '@botty', language: 'es' }],
         conversation: [{ kind: 'chat', user: 'viewer', message: '@botty, ¿me saludas?', replies: ['@ana, ¡Hola, Ana!'] }],
         notes: [
           'Crea una API key en [GroqCloud](https://console.groq.com/) y guárdala en **Inteligencia Artificial → API key**. La clave es privada, así que la receta no la contiene.',
-          'Enciende **Responder en el chat**. Cambia `openai/gpt-oss-20b` por un ID disponible en tu cuenta si hace falta.',
+          'Enciende **Responder en el chat**. Cambia `openai/gpt-oss-120b` por un ID disponible en tu cuenta si hace falta.',
           'Reemplaza `@botty` con el usuario de tu bot. Si dejas vacío el disparador del panel, RungeBot usa automáticamente `@` más el usuario conectado del bot.',
           'Menciona al bot en Twitch y hazle una pregunta. Revisa la [guía de IA](/docs/ai#groq-account) si necesitas crear la clave o solucionar un error.',
         ],
         api: [
-          { method: 'GET', url: 'https://api.groq.com/openai/v1/models', status: 200, json: { data: [{ id: 'openai/gpt-oss-20b' }] } },
+          { method: 'GET', url: 'https://api.groq.com/openai/v1/models', status: 200, json: { data: [{ id: 'openai/gpt-oss-120b' }] } },
           { method: 'POST', url: 'https://api.groq.com/openai/v1/chat/completions', status: 200, json: { choices: [{ message: { content: '{"answer":"¡Hola, Ana!","command":null}' } }] } },
         ],
       },
       en: {
         title: 'Chat replies with Groq AI',
         summary: 'Connect Groq and configure the bot to answer when viewers mention it in chat.',
-        steps: [{ kind: 'ai', provider: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', trigger: '@botty', language: 'en' }],
+        steps: [{ kind: 'ai', provider: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', trigger: '@botty', language: 'en' }],
         conversation: [{ kind: 'chat', user: 'viewer', message: '@botty, say hello to me', replies: ['@ana, Hello, Ana!'] }],
         notes: [
           'Create an API key in [GroqCloud](https://console.groq.com/) and save it under **Artificial Intelligence → API key**. The key is private, so the recipe never contains it.',
-          'Turn on **Reply in chat**. Change `openai/gpt-oss-20b` to a model ID available to your account if needed.',
+          'Turn on **Reply in chat**. Change `openai/gpt-oss-120b` to a model ID available to your account if needed.',
           'Replace `@botty` with your bot username. If you leave the trigger blank in the panel, RungeBot automatically uses `@` plus the connected bot username.',
           'Mention the bot on Twitch and ask a question. See the [AI guide](/docs/ai#groq-account) to create a key or troubleshoot an error.',
         ],
         api: [
-          { method: 'GET', url: 'https://api.groq.com/openai/v1/models', status: 200, json: { data: [{ id: 'openai/gpt-oss-20b' }] } },
+          { method: 'GET', url: 'https://api.groq.com/openai/v1/models', status: 200, json: { data: [{ id: 'openai/gpt-oss-120b' }] } },
           { method: 'POST', url: 'https://api.groq.com/openai/v1/chat/completions', status: 200, json: { choices: [{ message: { content: '{"answer":"Hello, Ana!","command":null}' } }] } },
         ],
       },
