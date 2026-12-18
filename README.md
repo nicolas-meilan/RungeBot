@@ -896,7 +896,7 @@ yarn channel:config my_channel aiUrl http://localhost:1234/v1
 yarn channel:config my_channel aiModel qwen3-8b
 ```
 
-A server that asks for an API key (OpenAI: `aiUrl` `https://api.openai.com`) gets it from the panel's **Settings** → **API key**. It is stored encrypted with the channel's variables under the reserved name `AI_API_KEY`, sent only to the AI server as `Authorization: Bearer <key>`, and never shown again: it can be replaced or removed.
+A server that asks for an API key (OpenAI: `aiUrl` `https://api.openai.com/v1`) gets it from the panel's **Settings** → **API key**. It is stored encrypted with the channel's variables under the reserved name `AI_API_KEY`, sent only to the AI server as `Authorization: Bearer <key>`, and never shown again: it can be replaced or removed.
 
 The model receives the visible commands and their descriptions, and decides whether to:
 

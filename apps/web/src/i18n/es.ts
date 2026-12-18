@@ -783,7 +783,8 @@ export const es: Translation = {
     },
     aiUrl: {
       label: 'URL del servidor',
-      hint: 'Servidor compatible con OpenAI Chat Completions. Por ejemplo: http://localhost:1234/v1. Vacía: la IA está apagada.',
+      hint: 'Servidor compatible con OpenAI Chat Completions. Por ejemplo:',
+      local: 'En tu PC (LM Studio)',
       placeholder: 'Apagada',
     },
     aiHelperEnabled: {

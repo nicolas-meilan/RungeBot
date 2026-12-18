@@ -26,6 +26,25 @@ type ValueSetting = Exclude<ChannelSettingKey, BooleanSetting>;
 // The top margin leaves the box below the edge when the AI guide scrolls to it.
 const settingBoxClass = 'scroll-mt-8 flex flex-col gap-3 rounded-xl border border-line bg-bg/40 p-4';
 
+/** The hint of the AI server's URL: the base URLs of well-known providers, and of a server on the same computer. */
+const AiUrlHint = () => {
+  const { t } = useTranslation();
+  const examples = [
+    ['Groq', 'https://api.groq.com/openai/v1'],
+    ['OpenAI', 'https://api.openai.com/v1'],
+    ['OpenRouter', 'https://openrouter.ai/api/v1'],
+    [t('settings.aiUrl.local'), 'http://localhost:1234/v1'],
+  ];
+  return (
+    <>
+      {t('settings.aiUrl.hint')}
+      {examples.map(([name, url]) => (
+        <span key={url} className="block">• {name}: <span className="font-mono break-all">{url}</span></span>
+      ))}
+    </>
+  );
+};
+
 /** A setting that is on or off: it saves as soon as it changes. */
 const SwitchSetting = ({ settingKey, settings }: { settingKey: BooleanSetting; settings: Settings }) => {
   const { t } = useTranslation();
@@ -58,7 +77,7 @@ const ValueSettingForm = ({ settingKey, placeholder, numeric = false, settings }
 }) => {
   const { t } = useTranslation();
   const label = t(`settings.${settingKey}.label`);
-  const hint = t(`settings.${settingKey}.hint`);
+  const hint = settingKey === 'aiUrl' ? <AiUrlHint /> : t(`settings.${settingKey}.hint`);
   const channel = useCurrentChannel();
   const id = useId();
   const save = useChannelWrite(channel.id, 'settings');

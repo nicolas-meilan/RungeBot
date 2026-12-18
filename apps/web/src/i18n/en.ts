@@ -781,7 +781,8 @@ export const en = {
     },
     aiUrl: {
       label: 'Server URL',
-      hint: 'Server compatible with OpenAI Chat Completions. For example: http://localhost:1234/v1. Empty: the AI is off.',
+      hint: 'Server compatible with OpenAI Chat Completions. For example:',
+      local: 'On your PC (LM Studio)',
       placeholder: 'Off',
     },
     aiHelperEnabled: {
