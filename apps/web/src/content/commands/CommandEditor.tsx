@@ -25,6 +25,7 @@ import type { TemplateContext } from '../../docs/model';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery } from '../resources';
+import { useItemForm } from '../useItemForm';
 import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { CommandDefaults } from './CommandDefaults';
@@ -123,39 +124,48 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
   );
 };
 
+/**
+ * The desktop app has one window, so reading the documentation leaves the editor: the changes wait as a draft.
+ * The key is the command's, never the address, which changes before the page does.
+ */
+const draftKeyOf = (channelId: string, commandId?: number): string => `command-draft:/channels/${channelId}/commands/${commandId ?? 'new'}`;
+
+/** The draft of a command, unless the command changed since it was written. */
+const readDraft = (key: string, initial: CommandForm, isNew: boolean): CommandForm | undefined => {
+  if (!getDesktopBridge()) return undefined;
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? 'null') as { baseline: CommandForm; form: CommandForm } | null;
+    return draft && (isNew || JSON.stringify(draft.baseline) === JSON.stringify(initial)) ? draft.form : undefined;
+  } catch { return undefined; }
+};
+
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ initial, submitLabel, onSave, onError, saving, saved, firstTime = false, onVariablesOpenChange }: {
+const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, saving, firstTime = false, onVariablesOpenChange }: {
+  /** The command being edited; none for a new one. */
+  commandId?: number;
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
-  onSave: (save: CommandSave) => void;
+  /** Sends the command, and calls `markSaved` once it is stored. */
+  onSave: (save: CommandSave, markSaved: () => void) => void;
   /** What the form could not read (JSON), before it is sent. */
   onError: (message: string) => void;
   saving: boolean;
-  saved: boolean;
 }) => {
   const { t } = useTranslation();
   const id = useId();
   const channel = useCurrentChannel();
   const storedCommands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const draftKey = `command-draft:${pathname}`;
-  const [form, setForm] = useState<CommandForm>(() => {
-    if (!getDesktopBridge()) return initial;
-    try {
-      const draft = sessionStorage.getItem(draftKey);
-      return draft ? { ...initial, ...JSON.parse(draft) as Partial<CommandForm> } : initial;
-    } catch { return initial; }
-  });
-  const dirty = !saved && JSON.stringify(form) !== JSON.stringify(initial);
+  const draftKey = draftKeyOf(channel.id, commandId);
+  const [draft] = useState(() => readDraft(draftKey, initial, commandId === undefined));
+  const { form, baseline, dirty, setForm, set, markSaved } = useItemForm(initial, draft);
   useEffect(() => {
     if (!getDesktopBridge()) return;
-    if (saved) sessionStorage.removeItem(draftKey);
-    else sessionStorage.setItem(draftKey, JSON.stringify(form));
-  }, [draftKey, form, saved]);
-  const set = <K extends keyof CommandForm>(key: K, value: CommandForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
+    if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({ baseline, form }));
+    else sessionStorage.removeItem(draftKey);
+  }, [draftKey, baseline, form, dirty]);
   const everyone = form.allowedRoles.includes('BASIC');
   const responseContexts: TemplateContext[] = form.hasRequest ? ['command', 'response'] : ['command'];
   const { field: responseField, target: responseTarget } = useTemplateField();
@@ -166,7 +176,7 @@ const CommandFormView = ({ initial, submitLabel, onSave, onError, saving, saved,
   const submit = (event: FormEvent) => {
     event.preventDefault();
     try {
-      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] });
+      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] }, () => markSaved(form));
     } catch (error) {
       onError(error instanceof Error ? error.message : String(error));
     }
@@ -344,6 +354,10 @@ export const NewCommandPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
+  // Closing the guide keeps the text it started with.
+  const [initial] = useState<CommandForm>(() => (
+    tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM
+  ));
   const showCommandError = (error: unknown) => showToast({
     tone: 'error',
     title: t('toast.commandError.title', { reason: explainError(error) }),
@@ -353,17 +367,16 @@ export const NewCommandPage = () => {
       <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
       <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} showVariablesPanel={variablesOpen} />
       <CommandFormView
-        initial={tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM}
+        initial={initial}
         firstTime
         onVariablesOpenChange={setVariablesOpen}
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
-        saved={save.isSuccess}
         onError={showCommandError}
-        onSave={(body) => save.mutate(body, {
+        onSave={(body, markSaved) => save.mutate(body, {
           onSuccess: (command) => {
+            markSaved();
             allowNextUnsavedNavigation();
-            sessionStorage.removeItem(`command-draft:${window.location.pathname}`);
             tour.complete();
             const alias = command.aliases[0];
             const displayName = aliasLabel(alias);
@@ -406,14 +419,15 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
   return (
     <Stack>
       <CommandFormView
+        commandId={command.id}
         initial={toCommandForm(command)}
         submitLabel={t('common.save')}
         saving={save.isPending}
-        saved={save.isSuccess}
         onError={showSaveError}
-        onSave={(body) => save.mutate(body, {
+        onSave={(body, markSaved) => save.mutate(body, {
           // The address follows the command when its first alias changed.
           onSuccess: (saved) => {
+            markSaved();
             showToast({ tone: 'success', title: t('toast.commandSaved.title', { name: aliasLabel(saved.aliases[0]) }) });
             if (saved.aliases[0] !== alias) {
               allowNextUnsavedNavigation();

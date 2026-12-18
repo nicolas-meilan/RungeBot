@@ -19,6 +19,7 @@ import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
 import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
+import { useItemForm } from '../useItemForm';
 import { currentLanguage } from '../../i18n';
 
 const BackToEvents = ({ channelId }: { channelId: string }) => {
@@ -43,11 +44,10 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const firstCreate = useFirstCreateGuide(String(channelId), 'events');
   const [variablesOpen, setVariablesOpen] = useState(false);
   const isAdding = !event;
-  const [reward, setReward] = useState('');
-  const [action, setAction] = useState(event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
-  const [description, setDescription] = useState(event?.description ?? '');
-  const initial = { reward: '', action: event?.action ?? (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''), description: event?.description ?? '' };
-  const dirty = !save.isSuccess && JSON.stringify({ reward, action, description }) !== JSON.stringify(initial);
+  // Closing the guide keeps the text it started with.
+  const [firstAction] = useState(() => (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
+  const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '' });
+  const { reward, action, description } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
   const eventVariables = useMemo(() => eventVariablesFor(sourceType, eventKey ?? ''), [sourceType, eventKey]);
 
@@ -57,6 +57,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
       { path: channelPath(channelId, 'events', sourceType, eventKey ?? reward.trim()), method: 'PUT', body: { action, description } },
       {
         onSuccess: (saved) => {
+          markSaved(form);
           allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
@@ -101,14 +102,14 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
         <Card>
           {eventKey === undefined && (
             <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>
-              <Input id={`${id}-reward`} data-first-create={firstCreate.active && eventKey === undefined ? 'events-name' : undefined} value={reward} onChange={(change) => setReward(change.target.value)} required />
+              <Input id={`${id}-reward`} data-first-create={firstCreate.active && eventKey === undefined ? 'events-name' : undefined} value={reward} onChange={(change) => set('reward', change.target.value)} required />
             </Field>
           )}
           <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} eventVariables={eventVariables} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
-            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={setAction} required />
+            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(value) => set('action', value)} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
-            <Input id={`${id}-description`} value={description} onChange={(change) => setDescription(change.target.value)} />
+            <Input id={`${id}-description`} value={description} onChange={(change) => set('description', change.target.value)} />
           </Field>
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'events-save' : undefined}>{t('common.save')}</Button>
@@ -150,7 +151,7 @@ export const EditEventPage = () => {
       <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} actions={<GuideLink page="events" />} />
       {events.isPending && <FormSkeleton />}
       <ErrorMessage error={events.error} />
-      {events.data && <EventForm channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}
+      {events.data && <EventForm key={`${channel.id}/${sourceType}/${eventKey}`} channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}
     </>
   );
 };

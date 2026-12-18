@@ -20,6 +20,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
+import { useItemForm } from '../useItemForm';
 import { AvailabilityButton } from './ListsPage';
 import { cellText, expirationLabel, extraFields, listListSchema, TIMESTAMP_FIELD, type ListItem } from './lists';
 
@@ -33,15 +34,18 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
   const id = useId();
   const save = useChannelWrite(channelId, 'lists');
   const { report } = useResultToast();
-  const [minutes, setMinutes] = useState(list.expiration ? String(list.expiration.minutes) : '');
-  const [action, setAction] = useState(list.expiration?.action ?? '');
-  const initial = { minutes: list.expiration ? String(list.expiration.minutes) : '', action: list.expiration?.action ?? '' };
-  const dirty = !save.isSuccess && JSON.stringify({ minutes, action }) !== JSON.stringify(initial);
+  const { form, dirty, set, markSaved } = useItemForm({
+    minutes: list.expiration ? String(list.expiration.minutes) : '', action: list.expiration?.action ?? '',
+  });
+  const { minutes, action } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const expiration = minutes.trim() ? { minutes: Number(minutes), action } : null;
-    void report(save.mutateAsync({ path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } }), t('toast.expirationSaved'));
+    void report(save.mutateAsync(
+      { path: channelPath(channelId, 'lists', list.name), method: 'PUT', body: { expiration } },
+      { onSuccess: () => markSaved(form) },
+    ), t('toast.expirationSaved'));
   };
   return (
     <>
@@ -62,7 +66,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
             min={1}
             step={1}
             value={minutes}
-            onChange={(event) => setMinutes(event.target.value)}
+            onChange={(event) => set('minutes', event.target.value)}
           />
         </Field>
         <Field
@@ -71,7 +75,7 @@ const Expiration = ({ channelId, list }: { channelId: string; list: List }) => {
           htmlFor={`${id}-action`}
           hint={t('list.expiration.actionHint')}
         >
-          <TemplateField ref={actionField} id={`${id}-action`} label={t('list.expiration.action')} contexts={['expiration']} value={action} onChange={setAction} />
+          <TemplateField ref={actionField} id={`${id}-action`} label={t('list.expiration.action')} contexts={['expiration']} value={action} onChange={(value) => set('action', value)} />
         </Field>
         <FormActions>
           <Button type="submit" disabled={save.isPending}>{t('list.expiration.save')}</Button>
@@ -89,11 +93,10 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
   const { t } = useTranslation();
   const id = useId();
   const write = useChannelWrite(channelId, 'lists');
-  const [key, setKey] = useState('');
-  const [value, setValue] = useState('');
-  const [fields, setFields] = useState(editing ? JSON.stringify(editableFields(editing), null, 2) : '');
-  const initial = { key: '', value: '', fields: editing ? JSON.stringify(editableFields(editing), null, 2) : '' };
-  const dirty = !write.isSuccess && JSON.stringify({ key, value, fields }) !== JSON.stringify(initial);
+  const { form, baseline, dirty, set, setForm } = useItemForm({
+    key: '', value: '', fields: editing ? JSON.stringify(editableFields(editing), null, 2) : '',
+  });
+  const { key, value, fields } = form;
   const { failed, report } = useResultToast();
 
   const submit = (event: FormEvent) => {
@@ -105,7 +108,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
       failed((error as Error).message);
       return;
     }
-    const done = { onSuccess: () => { setKey(''); setValue(''); setFields(''); onDone(); } };
+    const done = { onSuccess: () => { setForm(baseline); onDone(); } };
     if (editing) {
       void report(write.mutateAsync({ path: channelPath(channelId, 'lists', list.name, 'items', String(editing.key)), method: 'PATCH', body: { changes: extra } }, done), t('toast.itemSaved', { name: String(editing.key) }));
     } else {
@@ -124,10 +127,10 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
       {!editing && (
         <FormRow>
           <Field label={t('list.columns.key')} htmlFor={`${id}-key`}>
-            <Input id={`${id}-key`} value={key} onChange={(event) => setKey(event.target.value)} required />
+            <Input id={`${id}-key`} value={key} onChange={(event) => set('key', event.target.value)} required />
           </Field>
           <Field label={t('list.columns.value')} htmlFor={`${id}-value`}>
-            <Input id={`${id}-value`} value={value} onChange={(event) => setValue(event.target.value)} required />
+            <Input id={`${id}-value`} value={value} onChange={(event) => set('value', event.target.value)} required />
           </Field>
         </FormRow>
       )}
@@ -136,7 +139,7 @@ const ItemForm = ({ channelId, list, editing, onDone }: {
           id={`${id}-fields`}
           value={fields}
           placeholder={'{ "rank": "gold" }'}
-          onChange={(event) => setFields(event.target.value)}
+          onChange={(event) => set('fields', event.target.value)}
         />
       </Field>
       <FormActions>
@@ -269,7 +272,7 @@ export const ListPage = () => {
       <ErrorMessage error={lists.error} />
       {lists.data && !list && !remove.isPending && <Alert>{t('list.notFound', { name })}</Alert>}
       {list && (
-        <Stack>
+        <Stack key={`${channel.id}/${list.name}`}>
           <Items channelId={channel.id} list={list} />
           <Expiration channelId={channel.id} list={list} />
         </Stack>

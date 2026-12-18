@@ -83,9 +83,10 @@ export const UnsavedChangesGuard = ({ dirty, onDiscard }: { dirty: boolean; onDi
   const blocker = useBlocker({
     withResolver: true,
     enableBeforeUnload: () => dirty,
-    shouldBlockFn: ({ next }) => {
+    shouldBlockFn: ({ current, next }) => {
       if (allowNext) { allowNext = false; return false; }
-      return dirty && !next.pathname.startsWith('/docs');
+      // A link to this same page leaves nothing behind.
+      return dirty && next.pathname !== current.pathname && !next.pathname.startsWith('/docs');
     },
   });
   useEffect(() => { setGuardDirty(id, dirty); }, [id, dirty]);

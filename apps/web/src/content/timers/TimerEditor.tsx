@@ -17,6 +17,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
+import { useItemForm } from '../useItemForm';
 import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
 import { currentLanguage } from '../../i18n';
 
@@ -40,12 +41,15 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const isAdding = !timer;
   const firstCreate = useFirstCreateGuide(String(channelId), 'timers');
   const [variablesOpen, setVariablesOpen] = useState(false);
-  const [name, setName] = useState(timer?.name ?? '');
-  const [minutes, setMinutes] = useState(String(timer?.intervalMinutes ?? 15));
-  const [action, setAction] = useState(timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
-  const [description, setDescription] = useState(timer?.description ?? '');
-  const initial = { name: timer?.name ?? '', minutes: String(timer?.intervalMinutes ?? 15), action: timer?.action ?? (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''), description: timer?.description ?? '' };
-  const dirty = !save.isSuccess && JSON.stringify({ name, minutes, action, description }) !== JSON.stringify(initial);
+  // Closing the guide keeps the text it started with.
+  const [firstAction] = useState(() => (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
+  const { form, dirty, set, markSaved } = useItemForm({
+    name: timer?.name ?? '',
+    minutes: String(timer?.intervalMinutes ?? 15),
+    action: timer?.action ?? firstAction,
+    description: timer?.description ?? '',
+  });
+  const { name, minutes, action, description } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
 
   const submit = (event: FormEvent) => {
@@ -54,6 +58,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
       { path: channelPath(channelId, 'timers', name.trim()), method: 'PUT', body: { intervalMinutes: Number(minutes), action, description } },
       {
         onSuccess: (saved) => {
+          markSaved(form);
           allowNextUnsavedNavigation();
           if (isAdding) firstCreate.complete();
           if (!isAdding) {
@@ -97,7 +102,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
           <FormRow>
             {!timer && (
               <Field label={t('common.name')} htmlFor={`${id}-name`} hint={t('timerEditor.nameHint')}>
-                <Input id={`${id}-name`} data-first-create={firstCreate.active ? 'timers-name' : undefined} value={name} onChange={(event) => setName(event.target.value)} required />
+                <Input id={`${id}-name`} data-first-create={firstCreate.active ? 'timers-name' : undefined} value={name} onChange={(event) => set('name', event.target.value)} required />
               </Field>
             )}
             <Field label={t('timerEditor.minutes')} htmlFor={`${id}-minutes`}>
@@ -107,16 +112,16 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
                 min={1}
                 step={1}
                 value={minutes}
-                onChange={(event) => setMinutes(event.target.value)}
+                onChange={(event) => set('minutes', event.target.value)}
                 required
               />
             </Field>
           </FormRow>
           <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'timers-variables' : undefined}><TemplateHelp contexts={['timer']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'timers-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('timerEditor.actionHint')}>
-            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['timer']} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={setAction} required />
+            <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['timer']} data-first-create={firstCreate.active ? 'timers-reply' : undefined} className="min-h-36" value={action} onChange={(value) => set('action', value)} required />
           </Field>
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
-            <Input id={`${id}-description`} value={description} onChange={(event) => setDescription(event.target.value)} />
+            <Input id={`${id}-description`} value={description} onChange={(event) => set('description', event.target.value)} />
           </Field>
           <FormActions>
             <Button type="submit" variant="primary" disabled={save.isPending} data-first-create={firstCreate.active ? 'timers-save' : undefined}>{timer ? t('common.save') : t('timerEditor.create')}</Button>
@@ -150,7 +155,7 @@ export const EditTimerPage = () => {
       {timers.isPending && <FormSkeleton />}
       <ErrorMessage error={timers.error} />
       {timers.data && !timer && <Alert>{t('timerEditor.notFound', { name })}</Alert>}
-      {timer && <TimerForm channelId={channel.id} timer={timer} />}
+      {timer && <TimerForm key={`${channel.id}/${timer.name}`} channelId={channel.id} timer={timer} />}
     </>
   );
 };

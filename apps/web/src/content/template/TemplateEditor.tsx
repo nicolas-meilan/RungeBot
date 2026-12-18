@@ -191,7 +191,8 @@ const TemplateEditor = ({ id, label, value, onChange, completions, json = false,
   // Another value from outside (a preset, a removed header): replace the document.
   useEffect(() => {
     const current = view.current;
-    const next = singleLine ? onOneLine(value) : value;
+    // The editor's line breaks are always \n: another kind is not another text.
+    const next = singleLine ? onOneLine(value) : value.replace(/\r\n?/g, '\n');
     if (current && current.state.doc.toString() !== next) {
       current.dispatch({ changes: { from: 0, to: current.state.doc.length, insert: next } });
     }
