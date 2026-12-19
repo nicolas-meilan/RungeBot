@@ -962,6 +962,25 @@ Every command or event execution that fires at least one enabled trigger sends a
 
 `key` is the command that ran, so overlays can pick what to react to; everything else is in `value`. `data` holds the JSON the command received, or else the arguments of the command with their default values applied, or else the request parameters, or else `{ "input": "..." }` with the raw text. `source` is `chat` for a command typed in the chat, `event` for an event action, and `command` for a command called with `{withevent=(...)}`. `key` is `null` when an event action is not a command call, and `event` is only present when `source` is `event`. `silentResponse` joins the texts of `{silent=(...)}` with ` | `, and `delayedResponses` lists the `{delay=(...)}` messages, already rendered, which the event announces when the command runs; both are only present when the command has them. A command called with `{withevent=(...)}` reports its own in its own message. Every overlay connected to the channel receives it, and overlays of other channels do not. Nothing is sent when a chat command does not run because the user lacks permission. `overlayTriggers` lists the keys of the enabled triggers that this run fired, leaving out those still in their cooldown (`command:<id>`, `builtin:<name>`, `eventsub:<event>`, `powerup:<reward>`). Secrets are removed (tokens, user variables, and any field named like a token, secret, password, key, credential, email, or refresh), endpoint responses larger than 8 KB only include the fields the command uses, and the whole payload is limited to 16 KB (the trigger keys always go whole).
 
+### Clip viewer
+
+`https://rungebot.app/clipviewer/` is an animated page that plays a clip of a Twitch channel in a RungeBot frame, with a message. Add it to an alert as a web page element, for example for raids:
+
+```text
+https://rungebot.app/clipviewer/?vol=0.2&dur=70&canal={DATA.from_broadcaster_user_login}&texto=Thanks for the raid, {EVENT.username}!
+```
+
+| Parameter | What it is | Default |
+|---|---|---|
+| `canal` | The channel's login: plays a random clip among its 100 most viewed | none |
+| `lastclip` | With `canal`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
+| `clip` | Plays this exact clip (its ID or link), without `canal`. It waits up to 40 seconds for a clip that was just made | none |
+| `texto` | The message, up to 140 characters | none |
+| `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
+| `dur` | Seconds the element lasts: the page leaves just before | `40` |
+
+It fits any size and is transparent outside the frame. Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing.
+
 ## Export and import
 
 The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), events, timers, lists, settings, and overlay (canvas, triggers, and elements), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.

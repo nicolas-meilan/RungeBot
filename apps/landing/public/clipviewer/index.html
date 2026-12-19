@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Same color scheme as the overlay that embeds it: otherwise the browser paints an opaque background. -->
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>RungeBot clip</title>
+  <style>
+    @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+    * { box-sizing: border-box; }
+    /* 1rem is a hundredth of the scene, which is 4:3: it fits any size, centered, and the rest stays transparent. */
+    html { font-size: min(1vw, calc(100vh / 75)); }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    body { font-family: Inter, "Segoe UI", "Segoe UI Emoji", system-ui, sans-serif; color: #fff; }
+    .scene { position: absolute; top: calc(50vh - 37.5rem); left: calc(50vw - 50rem); width: 100rem; height: 75rem; }
+
+    /* Without a clip there are only the logo and the message, together in the middle. The clip opens the frame between them. */
+    .head { transform: translateY(24rem); transition: transform 0.8s cubic-bezier(0.3, 1.3, 0.5, 1); }
+    .open .head { transform: none; }
+    .robot { position: absolute; top: 1.9rem; left: 25rem; width: 13rem; animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.1s both; }
+    .robot img { display: block; width: 100%; transform-origin: 50% 90%; animation: dance 2.4s ease-in-out infinite; }
+
+    .tv { position: absolute; top: 18.6rem; left: 11.6rem; right: 11.6rem; visibility: hidden; }
+    .open .tv { visibility: visible; animation: tv-on 0.8s cubic-bezier(0.5, 0, 0.2, 1) 0.15s both; }
+    .frame { position: relative; padding: 1.6rem; border-radius: 2.8rem; background: #0b0b12; animation: glow 2.4s ease-in-out infinite alternate; }
+    /* A light that runs around the border. */
+    .frame::before {
+      content: ""; position: absolute; inset: -0.5rem; z-index: -1; border-radius: 3.3rem;
+      background: conic-gradient(from var(--turn), #8f6bff, #e879f9, #fff, #22d3ee, #8f6bff 45%, #4c1d95 70%, #8f6bff);
+      animation: turn 4s linear infinite;
+    }
+    .frame::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(#a98bff1f 0.12rem, transparent 0.12rem) 0 0 / 3rem 3rem, linear-gradient(90deg, #a98bff1f 0.12rem, transparent 0.12rem) 0 0 / 3rem 3rem;
+      animation: grid 3s linear infinite;
+    }
+    .screen { position: relative; z-index: 1; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1.5rem; background: #000; }
+    video { display: block; width: 100%; height: 100%; object-fit: cover; animation: fade-in 0.5s both; }
+
+    .banner { position: absolute; z-index: 3; left: 50%; bottom: 0.8rem; width: max-content; max-width: 92rem; transform: translate(-50%, -23rem); transition: transform 0.8s cubic-bezier(0.3, 1.3, 0.5, 1); }
+    .open .banner { transform: translate(-50%, 0); }
+    .banner-in { animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.7s both; }
+    .message {
+      position: relative; overflow: hidden; padding: 1.1rem 3.4rem 1.3rem; border: 0.35rem solid #fff; border-radius: 2.4rem; text-align: center; text-wrap: balance;
+      font-size: 4.4rem; font-weight: 900; line-height: 1.2; text-shadow: 0 0.25rem 0 #3b0764aa;
+      background: linear-gradient(100deg, #7c3aed, #db2777, #8f6bff, #7c3aed) 0 0 / 300% 100%; box-shadow: 0 0.8rem 2rem #000a;
+      animation: slide 5s linear infinite, pulse 1.2s ease-in-out infinite alternate;
+    }
+    .message::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, #ffffff80 50%, transparent 58%) 150% 0 / 250% 100% no-repeat; animation: shine 3s ease-in-out 2s infinite; }
+    .word { display: inline-block; animation: word-in 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both, hop 3.2s ease-in-out infinite; }
+    /* The name in big letters, next to the robot: it comes out from behind it. */
+    .brand { position: absolute; top: 4.5rem; left: 39.5rem; font-size: 8rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; filter: drop-shadow(0 0.3rem 0 #2e1065) drop-shadow(0 0 1rem #8f6bff); animation: name-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s both; }
+    .brand span { display: inline-block; padding: 0 0.1em 0.12em; color: transparent; background: linear-gradient(100deg, #fff, #d8b4fe, #a98bff, #f0abfc, #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: slide 4s linear infinite, beat 1.2s ease-in-out infinite alternate; }
+
+    .spark { position: absolute; z-index: 2; bottom: 4rem; color: #a98bff; font-weight: 900; text-shadow: 0 0 1rem currentColor; opacity: 0; }
+    .open .spark { animation: rise linear infinite; }
+
+    .scene.leaving .spark { display: none; }
+    .leaving .banner-in { animation: pop-out 0.4s cubic-bezier(0.6, -0.6, 0.8, 0.4) both; }
+    .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
+    .leaving .robot { animation: duck 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
+    .leaving:not(.open) .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
+    .leaving .tv { animation: tv-off 0.65s cubic-bezier(0.6, 0, 0.4, 1) 0.6s both; }
+
+    @keyframes tv-on { 0% { transform: scale(0, 0.012); filter: brightness(6); } 45% { transform: scale(1, 0.012); filter: brightness(6); } 100% { transform: none; filter: none; } }
+    @keyframes tv-off { 0% { transform: none; filter: none; } 55% { transform: scale(1, 0.012); filter: brightness(6); opacity: 1; } 99% { transform: scale(0, 0.012); filter: brightness(6); opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+    @keyframes duck { from { transform: none; } 99% { visibility: visible; } to { transform: translateY(16rem); visibility: hidden; } }
+    @keyframes dance { 0%, 100% { transform: rotate(-6deg); } 25% { transform: translateY(-0.9rem); } 50% { transform: rotate(6deg); } 75% { transform: translateY(-0.9rem); } }
+    @keyframes name-in { from { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
+    @keyframes name-out { to { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
+    @keyframes beat { from { transform: none; } to { transform: scale(1.05); } }
+    @keyframes glow { from { box-shadow: 0 0 1.2rem #8f6bff66; } to { box-shadow: 0 0 2.8rem #c084fccc; } }
+    @keyframes turn { to { --turn: 360deg; } }
+    @keyframes grid { to { background-position: 3rem 3rem, 3rem 3rem; } }
+    @keyframes fade-in { from { opacity: 0; } }
+    @keyframes pop { from { transform: translateY(4rem) scale(0) rotate(-8deg); } to { transform: none; } }
+    @keyframes pop-out { from { transform: none; } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
+    @keyframes slide { to { background-position: -300% 0; } }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.025); } }
+    @keyframes shine { 0% { background-position: 150% 0; } 45%, 100% { background-position: -80% 0; } }
+    @keyframes word-in { from { opacity: 0; scale: 0; } }
+    @keyframes hop { 0%, 14%, 100% { transform: none; } 7% { transform: translateY(-0.7rem) rotate(-3deg); } }
+    @keyframes rise { 0% { opacity: 0; transform: translateY(0) rotate(0) scale(0.4); } 15% { opacity: 1; } 80% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-56rem) rotate(220deg) scale(1.1); } }
+  </style>
+</head>
+<body>
+  <main class="scene">
+    <div class="head">
+      <div class="robot"><img src="robot.webp" alt=""></div>
+      <div class="brand"><span>RungeBot</span></div>
+    </div>
+    <div class="tv">
+      <div class="frame"><div class="screen"></div></div>
+    </div>
+    <div class="banner"><div class="banner-in"><div class="message"></div></div></div>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const between = (value, min, max, fallback) => (value !== null && value !== '' && Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback);
+    const requested = (params.get('canal') || '').trim().replace(/^@/, '').toLowerCase();
+    const channel = /^[a-z0-9_]{1,25}$/.test(requested) ? requested : undefined;
+    /** One exact clip, by its ID or its link. */
+    const requestedClip = params.get('clip');
+    const exactClip = /^(?:https:\/\/\S+\/)?([\w-]{1,120})(?:\?\S*)?$/.exec((requestedClip ?? '').trim())?.[1];
+    /** The channel's newest clip instead of a random one: ?lastclip, ?lastclip=1... */
+    const wantsLast = params.has('lastclip') && !['0', 'false', 'no'].includes(params.get('lastclip').trim().toLowerCase());
+    const volume = between(params.get('vol'), 0, 1, 0.2);
+    /** Seconds the overlay shows this page: it says goodbye before they end. */
+    const seconds = between(params.get('dur'), 8, 3600, 40);
+    const text = (params.get('texto') || '').trim().slice(0, 140);
+    const EXIT_MS = 1300;
+    /** How long the logo and the message stay when there is no clip. */
+    const WITHOUT_CLIP_MS = 10_000;
+    /** A clip that takes longer than this does not arrive. */
+    const CLIP_TIMEOUT_MS = requestedClip === null ? 20_000 : 40_000;
+    const RETRY_MS = 2000;
+    /** The logo and the message finish entering before the frame opens. */
+    const INTRO_MS = 2200;
+
+    const scene = document.querySelector('.scene');
+    const message = document.querySelector('.message');
+    if (text) {
+      text.split(/\s+/).forEach((word, index) => {
+        const span = document.createElement('span');
+        span.className = 'word';
+        span.textContent = word;
+        span.style.animationDelay = `${1 + index * 0.09}s, ${2.6 + index * 0.12}s`;
+        message.append(span, ' ');
+      });
+      // A long message gets smaller until it fits in two lines.
+      const lines = () => new Set([...message.children].map((word) => word.offsetTop)).size;
+      for (let size = 4.4; size > 2.2 && lines() > (size > 2.8 ? 1 : 2); size -= 0.1) message.style.fontSize = `${size}rem`;
+    } else document.querySelector('.banner').remove();
+
+    const SPARKS = ['♥', '✦', '+', '●', '✦', '♥'];
+    const COLORS = ['#a98bff', '#f472b6', '#22d3ee', '#ffffff'];
+    for (let index = 0; index < 18; index++) {
+      const spark = document.createElement('span');
+      spark.className = 'spark';
+      spark.textContent = SPARKS[index % SPARKS.length];
+      // Only along the sides: they never cross the clip.
+      const side = Math.random() * 4;
+      spark.style.left = `${index % 2 ? 90 + side : 4 + side}rem`;
+      spark.style.color = COLORS[index % COLORS.length];
+      spark.style.fontSize = `${1.4 + Math.random() * 1.8}rem`;
+      spark.style.animationDuration = `${3 + Math.random() * 3}s`;
+      spark.style.animationDelay = `${0.8 + Math.random() * 4}s`;
+      scene.append(spark);
+    }
+
+    let video;
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      scene.classList.add('leaving');
+      const from = video?.volume ?? 0;
+      for (let step = 1; step <= 10; step++) setTimeout(() => { if (video) video.volume = from * (1 - step / 10); }, step * 100);
+      setTimeout(() => scene.remove(), EXIT_MS + 100);
+    };
+    setTimeout(leave, seconds * 1000 - EXIT_MS - 700);
+
+    let settled = false;
+    const withoutClip = (reason) => {
+      if (settled) return;
+      settled = true;
+      console.warn(reason);
+      setTimeout(leave, Math.max(0, WITHOUT_CLIP_MS - EXIT_MS - performance.now()));
+    };
+    const open = () => {
+      if (settled || left) return;
+      settled = true;
+      document.querySelector('.screen').append(video);
+      scene.classList.add('open');
+      // Browsers (not OBS) may refuse sound without a click: show the clip muted then.
+      video.play().catch(() => { video.muted = true; return video.play(); }).catch(console.error);
+    };
+    setTimeout(() => withoutClip('The clip took too long'), CLIP_TIMEOUT_MS);
+
+    /** Twitch's own web API, not a documented one: it may change without notice. No account is used. */
+    const askTwitch = async (query, variables) => {
+      const response = await fetch('https://gql.twitch.tv/gql', {
+        method: 'POST',
+        headers: { 'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables }),
+      });
+      if (!response.ok) throw new Error(`Twitch returned ${response.status}`);
+      const { data, errors } = await response.json();
+      if (errors?.length) throw new Error(`Twitch: ${errors[0].message}`);
+      return data;
+    };
+    const CLIPS = 'query($login:String!,$period:ClipsPeriod!){user(login:$login){clips(first:100,criteria:{period:$period}){edges{node{slug createdAt}}}}}';
+    const clipsOf = async (period) => {
+      const { user } = await askTwitch(CLIPS, { login: channel, period });
+      return (user?.clips?.edges ?? []).map(({ node }) => node);
+    };
+    const randomClip = async () => {
+      const clips = await clipsOf('ALL_TIME');
+      return clips[Math.floor(Math.random() * clips.length)]?.slug;
+    };
+    /** Twitch lists the most viewed of each period, not the newest, and takes minutes to list a new clip. */
+    const lastClip = async () => {
+      for (const period of ['LAST_DAY', 'LAST_WEEK', 'LAST_MONTH', 'ALL_TIME']) {
+        const clips = await clipsOf(period);
+        if (clips.length) return clips.reduce((newest, clip) => (Date.parse(clip.createdAt) > Date.parse(newest.createdAt) ? clip : newest)).slug;
+      }
+      return undefined;
+    };
+    /** The address of a clip's video, or nothing while Twitch is still preparing it. */
+    const addressOf = async (slug) => {
+      const { clip } = await askTwitch('query($slug:ID!){clip(slug:$slug){videoQualities{quality sourceURL} playbackAccessToken(params:{platform:"web",playerType:"site"}){signature value}}}', { slug });
+      const access = clip?.playbackAccessToken;
+      const best = [...(clip?.videoQualities ?? [])].sort((a, b) => Number(b.quality) - Number(a.quality))[0];
+      if (!access || !best) return undefined;
+      // Twitch says here when a visitor without an account may not watch it.
+      if (JSON.parse(access.value).authorization?.forbidden) throw new Error('Twitch does not allow this clip');
+      return `${best.sourceURL}?${new URLSearchParams({ sig: access.signature, token: access.value })}`;
+    };
+    const findClip = async () => {
+      if (requestedClip !== null) {
+        if (!exactClip) throw new Error('Invalid ?clip=');
+        // A clip just made takes a while: ask again until it is ready or the time is over.
+        while (!settled && !left) {
+          const address = await addressOf(exactClip);
+          if (address) return address;
+          await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+        }
+        throw new Error('The clip is not available');
+      }
+      if (!channel) throw new Error('Missing or invalid ?canal=');
+      const slug = await (wantsLast ? lastClip() : randomClip());
+      if (!slug) throw new Error('The channel has no clips');
+      const address = await addressOf(slug);
+      if (!address) throw new Error('The clip is not available');
+      return address;
+    };
+    const play = async () => {
+      const address = await findClip();
+      video = document.createElement('video');
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.volume = volume;
+      video.muted = volume === 0;
+      video.onended = leave;
+      video.onerror = () => (settled ? leave() : withoutClip('The clip could not be loaded'));
+      video.oncanplay = () => {
+        video.oncanplay = null;
+        setTimeout(open, Math.max(0, INTRO_MS - performance.now()));
+      };
+      video.src = address;
+    };
+    play().catch(withoutClip);
+  </script>
+</body>
+</html>
