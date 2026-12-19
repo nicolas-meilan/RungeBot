@@ -728,6 +728,19 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       },
     ],
   },
+  tools: {
+    title: 'Extra tools',
+    summary: 'RungeBot pages that work on their own, such as the clip viewer.',
+    blocks: [
+      { type: 'paragraph', text: 'Pages on rungebot.app that need no account or setup: you only write their URL. They go well with an [overlay](/docs/overlay) alert, or as a browser source in OBS.' },
+      { type: 'heading', id: 'clips', text: 'Clip viewer' },
+      { type: 'paragraph', text: 'Plays a Twitch clip in an animated frame, with your message. In the overlay, add a **Website (iframe)** element with its URL. For example, on `onraid`, a random clip of who raids you:' },
+      { type: 'code', code: 'https://rungebot.app/clipviewer/?vol=0.2&dur=70&canal={DATA.from_broadcaster_user_login}&texto=Thanks for the raid, {EVENT.username}!' },
+      { type: 'table', head: ['Parameter', 'What it does'], rows: [['`canal`', 'The channel\'s Twitch login. Plays a random clip among its 100 most viewed.'], ['`lastclip`', 'With `canal`, plays the newest clip that Twitch lists: `&canal=mychannel&lastclip`.'], ['`clip`', 'Plays that exact clip, by its ID or link. It does not need `canal`, and waits up to 40 seconds for a clip that was just made.'], ['`texto`', 'The message, up to 140 characters.'], ['`vol`', 'The volume, from `0` (muted) to `1`. Without it, `0.2`.'], ['`dur`', 'The duration of the element, in seconds, so the page leaves just before. Without it, `40`.']] },
+      { type: 'list', items: ['It fits any size and is transparent outside the frame. Clips last up to a minute: give the element about 70 seconds, and the trigger a cooldown as long, so two do not overlap.', 'Without a clip, it shows the logo and your message for 10 seconds.', 'Twitch takes minutes to list a new clip, so `lastclip` may show an older one. For a clip that a command just created, use `clip={ENDPOINT_RESPONSE.data.0.id}`.'] },
+      { type: 'note', tone: 'warning', text: 'Clips play without Twitch\'s content warnings, so a sensitive one would show on your stream. They come from an API that Twitch does not document for third parties: it may stop working at any time.' },
+    ],
+  },
   recipes: {
     title: 'Recipes',
     summary: 'Complete setups to copy: each recipe says what to create and shows how the bot answers.',

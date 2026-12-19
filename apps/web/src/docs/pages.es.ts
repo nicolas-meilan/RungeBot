@@ -729,6 +729,19 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       },
     ],
   },
+  tools: {
+    title: 'Herramientas extra',
+    summary: 'Páginas de RungeBot que funcionan solas, como el visor de clips.',
+    blocks: [
+      { type: 'paragraph', text: 'Páginas en rungebot.app que no necesitan cuenta ni configuración: solo escribes su URL. Van bien en una alerta del [overlay](/docs/overlay) o como fuente de navegador en OBS.' },
+      { type: 'heading', id: 'clips', text: 'Visor de clips' },
+      { type: 'paragraph', text: 'Reproduce un clip de Twitch en un marco animado, con tu mensaje. En el overlay, agrega un elemento **Sitio web (iframe)** con su URL. Por ejemplo, en `onraid`, un clip al azar de quien te raidea:' },
+      { type: 'code', code: 'https://rungebot.app/clipviewer/?vol=0.2&dur=70&canal={DATA.from_broadcaster_user_login}&texto=¡Gracias por la raid, {EVENT.username}!' },
+      { type: 'table', head: ['Parámetro', 'Qué hace'], rows: [['`canal`', 'El usuario de Twitch del canal. Reproduce un clip al azar entre sus 100 más vistos.'], ['`lastclip`', 'Con `canal`, reproduce el clip más nuevo que lista Twitch: `&canal=micanal&lastclip`.'], ['`clip`', 'Reproduce ese clip exacto, por su ID o su link. No necesita `canal`, y espera hasta 40 segundos a un clip recién creado.'], ['`texto`', 'El mensaje, de hasta 140 caracteres.'], ['`vol`', 'El volumen, de `0` (muteado) a `1`. Si no está, `0.2`.'], ['`dur`', 'La duración del elemento, en segundos, para que la página se despida justo antes. Si no está, `40`.']] },
+      { type: 'list', items: ['Se adapta a cualquier tamaño y es transparente fuera del marco. Los clips duran hasta un minuto: dale al elemento unos 70 segundos, y al trigger un cooldown igual, para que no se superpongan dos.', 'Si no hay clip, muestra el logo y tu mensaje durante 10 segundos.', 'Twitch tarda minutos en listar un clip nuevo, así que `lastclip` puede mostrar uno anterior. Para un clip que un comando acaba de crear, usa `clip={ENDPOINT_RESPONSE.data.0.id}`.'] },
+      { type: 'note', tone: 'warning', text: 'Los clips se reproducen sin las advertencias de contenido de Twitch, así que uno sensible saldría en tu stream. Vienen de una API que Twitch no documenta para terceros: puede dejar de andar en cualquier momento.' },
+    ],
+  },
   recipes: {
     title: 'Recetas',
     summary: 'Cosas completas para copiar: cada receta dice qué crear y muestra cómo responde el bot.',

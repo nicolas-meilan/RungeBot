@@ -979,7 +979,7 @@ https://rungebot.app/clipviewer/?vol=0.2&dur=70&canal={DATA.from_broadcaster_use
 | `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
 | `dur` | Seconds the element lasts: the page leaves just before | `40` |
 
-It fits any size and is transparent outside the frame. Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing.
+It fits any size and is transparent outside the frame. Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing; the guide explains it in [Extra tools](https://rungebot.app/docs/tools/).
 
 ## Export and import
 

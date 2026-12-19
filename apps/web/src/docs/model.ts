@@ -230,7 +230,7 @@ export type Block =
   | { type: 'recipes'; group?: RecipeGroup };
 
 export const DOCS_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'ai', 'builtins', 'recipes', 'help',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'ai', 'builtins', 'tools', 'recipes', 'help',
 ] as const;
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];
