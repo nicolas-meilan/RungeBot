@@ -16,7 +16,7 @@ const posthog = vi.hoisted(() => ({
   register: vi.fn(),
   capture: vi.fn(),
   captureException: vi.fn(),
-  opt_out_capturing: vi.fn(),
+  has_opted_out_capturing: vi.fn(() => false),
 }));
 
 vi.mock('posthog-js', () => {
@@ -39,7 +39,7 @@ const mockSettings = () => network.use(
 
 beforeEach(() => {
   posthog.loaded = 0;
-  for (const mock of [posthog.init, posthog.register, posthog.capture, posthog.captureException, posthog.opt_out_capturing]) mock.mockClear();
+  for (const mock of [posthog.init, posthog.register, posthog.capture, posthog.captureException, posthog.has_opted_out_capturing]) mock.mockClear();
 });
 
 afterEach(() => {
@@ -157,6 +157,7 @@ describe('posthog-js configuration', () => {
       disable_external_dependency_loading: true,
       disable_surveys: true,
       save_referrer: false,
+      opt_out_useragent_filter: true,
       bootstrap: { distinctID: 'install-1', isIdentifiedID: false },
     });
     expect(config.property_denylist).toEqual(expect.arrayContaining(['$current_url', '$pathname', '$referrer']));

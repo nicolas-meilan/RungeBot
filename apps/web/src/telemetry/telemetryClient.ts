@@ -14,7 +14,7 @@ export type PanelEventProperties = Readonly<Record<string, Value | undefined>>;
 export type EnabledPanelTelemetry = Extract<PanelTelemetry, { enabled: true }>;
 
 /** What the panel needs of posthog-js: a narrow part, so tests can pass a fake. */
-export type PanelTelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'register' | 'opt_out_capturing'>;
+export type PanelTelemetryClient = Pick<PostHog, 'capture' | 'captureException' | 'register'>;
 
 export type LoadPostHog = () => Promise<{ default: PostHog }>;
 
@@ -58,13 +58,17 @@ export const posthogConfig = (settings: EnabledPanelTelemetry, knownValues: () =
   disable_external_dependency_loading: true,
   advanced_disable_flags: true,
   advanced_disable_feature_flags: true,
+  // The desktop app's user agent says RungeBot/<version>, and posthog-js drops every event of a "bot/".
+  opt_out_useragent_filter: true,
   save_referrer: false,
-  property_denylist: ['$current_url', '$pathname', '$host', '$referrer', '$referring_domain', 'title'],
+  property_denylist: ['$current_url', '$pathname', '$host', '$referrer', '$referring_domain', 'title', '$browser_type'],
   before_send: (event) => (event ? sanitizePanelEvent(event, knownValues) : event),
 });
 
 let client: PanelTelemetryClient | undefined;
 let started: string | undefined;
+/** The current account's names: posthog-js keeps its first configuration when another account starts it again. */
+let currentNames: () => readonly string[] = () => [];
 
 /** Whether events go out right now. */
 export const isPanelTelemetryActive = (): boolean => !!client;
@@ -86,7 +90,14 @@ export const startPanelTelemetry = async (
   try {
     const { default: posthog } = await load();
     if (started !== id) return false;
-    posthog.init(settings.key, posthogConfig(settings, knownValues));
+    currentNames = knownValues;
+    posthog.init(settings.key, posthogConfig(settings, () => currentNames()));
+    // Versions up to 0.3.7 stopped with an opt-out, which posthog-js stores for good: the server decides who sends.
+    // Opting in starts the queue that init left paused; then nothing stays stored.
+    if (posthog.has_opted_out_capturing()) {
+      posthog.opt_in_capturing({ captureEventName: false });
+      posthog.clear_opt_in_out_capturing();
+    }
     posthog.register({ ...clean(base), channel_id: settings.accountId, platform: 'twitch', mode: base.mode ?? 'web', $process_person_profile: false });
     client = posthog;
     return true;
@@ -96,15 +107,9 @@ export const startPanelTelemetry = async (
   }
 };
 
-/** Stops sending (statistics turned off, logged out). */
+/** Stops sending (statistics turned off, logged out). Nothing is captured without `client`, so no opt-out is stored. */
 export const stopPanelTelemetry = (): void => {
   started = undefined;
-  if (!client) return;
-  try {
-    client.opt_out_capturing();
-  } catch {
-    // Nothing to stop.
-  }
   client = undefined;
 };
 
