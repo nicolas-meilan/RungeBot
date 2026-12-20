@@ -967,19 +967,21 @@ Every command or event execution that fires at least one enabled trigger sends a
 `https://rungebot.app/clipviewer/` is an animated page that plays a clip of a Twitch channel in a RungeBot frame, with a message. Add it to an alert as a web page element, for example for raids:
 
 ```text
-https://rungebot.app/clipviewer/?vol=0.2&dur=70&canal={DATA.from_broadcaster_user_login}&texto=Thanks for the raid, {EVENT.username}!
+https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_user_login}&texto=Thanks for the raid, {EVENT.username}!
 ```
 
 | Parameter | What it is | Default |
 |---|---|---|
-| `canal` | The channel's login: plays a random clip among its 100 most viewed | none |
-| `lastclip` | With `canal`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
-| `clip` | Plays this exact clip (its ID or link), without `canal`. It waits up to 40 seconds for a clip that was just made | none |
+| `channel` | The channel's login: plays a random clip among its 100 most viewed. The old name `canal` still works | none |
+| `lastclip` | With `channel`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
+| `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made | none |
 | `texto` | The message, up to 140 characters | none |
 | `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
 | `dur` | Seconds the element lasts: the page leaves just before | `40` |
+| `fullwidth` | The frame stretches to the full width of the element, and the clip fills it, cropped | off |
+| `fullheight` | The same in height; with both, the frame fills the element | off |
 
-It fits any size and is transparent outside the frame. Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing; the guide explains it in [Extra tools](https://rungebot.app/docs/tools/).
+It fits any size and is transparent outside the frame (and around it, unless `fullwidth` or `fullheight` stretch it). Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing; the guide explains it in [Extra tools](https://rungebot.app/docs/tools/).
 
 ## Export and import
 
