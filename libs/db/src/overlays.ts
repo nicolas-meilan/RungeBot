@@ -71,7 +71,7 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
   /** The triggers of an overlay with their elements in order (all of them, or one). */
   const readTriggers = async (executor: Kysely<Tables>, overlayId: number, triggerId?: number): Promise<OverlayTrigger[]> => {
     let triggerQuery = executor.selectFrom('overlay_trigger')
-      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds'])
+      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds', 'queued'])
       .where('overlay_id', '=', overlayId);
     if (triggerId !== undefined) triggerQuery = triggerQuery.where('id', '=', triggerId);
     const triggerRows = await triggerQuery.orderBy('id').execute();
@@ -115,6 +115,7 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
       id: row.id,
       enabled: row.enabled === 1,
       cooldownSeconds: row.cooldown_seconds ?? 0,
+      queued: row.queued === 1,
       elements: elementsByTrigger.get(row.id) ?? [],
     }));
   };
@@ -149,8 +150,8 @@ export const createOverlayRepository = (db: Database): OverlayRepository => {
     return rows.map((row) => ({ ...toRef(row), id: row.id, cooldownSeconds: row.cooldown_seconds ?? 0 }));
   };
 
-  const saveTrigger: OverlayRepository['saveTrigger'] = (channelId, ref, enabled, elements, cooldownSeconds = 0) => db.transaction(async (trx) => {
-    const settings = { enabled: enabled ? 1 : 0, cooldown_seconds: cooldownSeconds || null };
+  const saveTrigger: OverlayRepository['saveTrigger'] = (channelId, ref, enabled, elements, cooldownSeconds = 0, queued = false) => db.transaction(async (trx) => {
+    const settings = { enabled: enabled ? 1 : 0, cooldown_seconds: cooldownSeconds || null, queued: queued ? 1 : null };
     const overlayId = await requireOverlayId(trx, channelId);
     const assetIds = [...new Set(elements.flatMap(({ assetId }) => assetId === undefined ? [] : [assetId]))];
     if (assetIds.length > 0) {

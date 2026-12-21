@@ -26,6 +26,8 @@ export interface TriggerDraft {
   enabled: boolean;
   /** Seconds after an alert during which the trigger sends no other (0: none). */
   cooldownSeconds: number;
+  /** Its alerts wait for the other queued ones to end, instead of showing at once. */
+  queued: boolean;
   elements: ElementDraft[];
 }
 
@@ -148,6 +150,7 @@ export const draftFromCatalog = (item: OverlayCatalogItem): TriggerDraft => ({
   trigger: item.trigger,
   enabled: item.configured?.enabled ?? true,
   cooldownSeconds: item.configured?.cooldownSeconds ?? 0,
+  queued: item.configured?.queued ?? false,
   elements: (item.configured?.elements ?? []).map((element) => ({
     uid: newUid(),
     type: element.type,
@@ -162,6 +165,7 @@ export const toTriggerInput = (draft: TriggerDraft): OverlayTriggerInput => ({
   trigger: draft.trigger,
   enabled: draft.enabled,
   cooldownSeconds: draft.cooldownSeconds,
+  queued: draft.queued,
   elements: draft.elements.map((element) => ({
     type: element.type,
     durationSeconds: element.durationSeconds,
@@ -201,8 +205,8 @@ export const overlayTokenOf = (url: string): string => decodeURIComponent(new UR
 
 /** The editor's test, as the overlay runtime reads it (apps/overlay/src/main.ts, `PreviewMessage`). */
 export const buildPreviewMessage = (
-  { overlayUrl, width, height, item, draft, assets }: {
-    overlayUrl: string; width: number; height: number; item: OverlayCatalogItem; draft: TriggerDraft; assets: OverlayAsset[];
+  { overlayUrl, channelLogin, width, height, item, draft, assets }: {
+    overlayUrl: string; channelLogin: string; width: number; height: number; item: OverlayCatalogItem; draft: TriggerDraft; assets: OverlayAsset[];
   },
 ) => {
   const elements = draft.elements.map((element, position) => {
@@ -235,7 +239,11 @@ export const buildPreviewMessage = (
       key: isCommand ? item.label : null,
       value: {
         source: isCommand ? 'command' : 'event',
-        data: { username: sample.username, user_name: sample.displayName, message: sample.message, user_input: sample.message },
+        // The raid comes from the channel itself, so an alert with a clip finds one.
+        data: {
+          username: sample.username, user_name: sample.displayName, message: sample.message, user_input: sample.message,
+          ...(isCommand ? {} : { bits: 500, from_broadcaster_user_name: sample.displayName, from_broadcaster_user_login: channelLogin, viewers: 50 }),
+        },
         response: sample.response,
         silentResponse: sample.response,
         commandValue: sample.value,

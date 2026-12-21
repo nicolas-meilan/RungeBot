@@ -78,6 +78,8 @@ export type OverlayTrigger = OverlayTriggerRef & {
   enabled: boolean;
   /** Seconds after an alert during which the trigger sends no other (0: none). */
   cooldownSeconds: number;
+  /** Its alerts wait for the other queued ones to end, instead of showing at once. */
+  queued: boolean;
   elements: OverlayElement[];
 };
 

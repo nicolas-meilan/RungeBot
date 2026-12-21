@@ -119,7 +119,8 @@
     const volume = between(params.get('vol'), 0, 1, 0.2);
     /** Seconds the overlay shows this page: it says goodbye before they end. */
     const seconds = between(params.get('dur'), 8, 3600, 40);
-    const text = (params.get('texto') || '').trim().slice(0, 140);
+    // ?texto= is the old name, still read.
+    const text = (params.get('text') || params.get('texto') || '').trim().slice(0, 140);
     const EXIT_MS = 1300;
     /** How long the logo and the message stay when there is no clip. */
     const WITHOUT_CLIP_MS = 10_000;
@@ -169,7 +170,11 @@
       scene.classList.add('leaving');
       const from = video?.volume ?? 0;
       for (let step = 1; step <= 10; step++) setTimeout(() => { if (video) video.volume = from * (1 - step / 10); }, step * 100);
-      setTimeout(() => scene.remove(), EXIT_MS + 100);
+      setTimeout(() => {
+        scene.remove();
+        // The overlay goes on with its queue instead of waiting for the whole duration.
+        if (window.parent !== window) window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*');
+      }, EXIT_MS + 100);
     };
     setTimeout(leave, seconds * 1000 - EXIT_MS - 700);
 

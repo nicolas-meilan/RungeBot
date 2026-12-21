@@ -71,6 +71,8 @@ export type ExportedOverlayTrigger = ExportedOverlayTriggerRef & {
   enabled: boolean;
   /** Omitted when the trigger has no cooldown. */
   cooldownSeconds?: number;
+  /** Omitted when its alerts show at once. */
+  queued?: boolean;
   elements: ExportedOverlayElement[];
 };
 

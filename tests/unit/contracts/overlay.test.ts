@@ -13,6 +13,7 @@ describe('overlay trigger and element contracts', () => {
       trigger: { sourceType: 'command', commandId: 12 },
       enabled: true,
       cooldownSeconds: 0,
+      queued: false,
       elements: [{ type: 'media', durationSeconds: 10, delaySeconds: 0, config: { volume: 40 }, assetId: 3 }],
     });
   });

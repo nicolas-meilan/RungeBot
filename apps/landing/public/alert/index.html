@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Same color scheme as the overlay that embeds it: otherwise the browser paints an opaque background. -->
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>RungeBot alert</title>
+  <!-- The look of the clip viewer (../clipviewer), with a message and a tune instead of a clip. -->
+  <style>
+    * { box-sizing: border-box; }
+    /* 1rem is a hundredth of the scene, which is 3:1: it fits any size, centered, and the rest stays transparent. */
+    html { font-size: min(1vw, 3vh); }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    body { font-family: Inter, "Segoe UI", "Segoe UI Emoji", system-ui, sans-serif; color: #fff; }
+    .scene { position: absolute; top: calc(50vh - 16.6667rem); left: calc(50vw - 50rem); width: 100rem; height: 33.3333rem; }
+    .head { position: absolute; top: 1.6rem; left: 0; width: 100%; }
+    .robot { position: absolute; top: 1.9rem; left: 25rem; width: 13rem; animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.1s both; }
+    .robot img { display: block; width: 100%; transform-origin: 50% 90%; animation: dance 2.4s ease-in-out infinite; }
+    .brand { position: absolute; top: 4.5rem; left: 39.5rem; font-size: 8rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; filter: drop-shadow(0 0.3rem 0 #2e1065) drop-shadow(0 0 1rem #8f6bff); animation: name-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s both; }
+    .brand span { display: inline-block; padding: 0 0.1em 0.12em; color: transparent; background: linear-gradient(100deg, #fff, #d8b4fe, #a98bff, #f0abfc, #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: slide 4s linear infinite, beat 1.2s ease-in-out infinite alternate; }
+
+    .banner { position: absolute; z-index: 3; left: 50%; top: 19.4rem; width: max-content; max-width: 92rem; transform: translateX(-50%); }
+    .banner-in { animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.7s both; }
+    .message {
+      position: relative; overflow: hidden; padding: 1.1rem 3.4rem 1.3rem; border: 0.35rem solid #fff; border-radius: 2.4rem; text-align: center; text-wrap: balance;
+      font-size: 4.4rem; font-weight: 900; line-height: 1.2; text-shadow: 0 0.25rem 0 #3b0764aa;
+      background: linear-gradient(100deg, #7c3aed, #db2777, #8f6bff, #7c3aed) 0 0 / 300% 100%; box-shadow: 0 0.8rem 2rem #000a;
+      animation: slide 5s linear infinite, pulse 1.2s ease-in-out infinite alternate;
+    }
+    .message::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, #ffffff80 50%, transparent 58%) 150% 0 / 250% 100% no-repeat; animation: shine 3s ease-in-out 2s infinite; }
+    .word { display: inline-block; animation: word-in 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both, hop 3.2s ease-in-out infinite; }
+
+    .spark { position: absolute; z-index: 2; bottom: 1rem; font-weight: 900; text-shadow: 0 0 1rem currentColor; opacity: 0; animation: rise linear infinite; }
+
+    .scene.leaving .spark { display: none; }
+    .leaving .banner-in { animation: pop-out 0.4s cubic-bezier(0.6, -0.6, 0.8, 0.4) both; }
+    .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
+    .leaving .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
+
+    @keyframes dance { 0%, 100% { transform: rotate(-6deg); } 25% { transform: translateY(-0.9rem); } 50% { transform: rotate(6deg); } 75% { transform: translateY(-0.9rem); } }
+    @keyframes name-in { from { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
+    @keyframes name-out { to { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
+    @keyframes beat { from { transform: none; } to { transform: scale(1.05); } }
+    @keyframes pop { from { transform: translateY(4rem) scale(0) rotate(-8deg); } to { transform: none; } }
+    @keyframes pop-out { from { transform: none; } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
+    @keyframes slide { to { background-position: -300% 0; } }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.025); } }
+    @keyframes shine { 0% { background-position: 150% 0; } 45%, 100% { background-position: -80% 0; } }
+    @keyframes word-in { from { opacity: 0; scale: 0; } }
+    @keyframes hop { 0%, 14%, 100% { transform: none; } 7% { transform: translateY(-0.7rem) rotate(-3deg); } }
+    @keyframes rise { 0% { opacity: 0; transform: scale(0.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-27rem) rotate(200deg) scale(1.1); } }
+  </style>
+</head>
+<body>
+  <main class="scene">
+    <div class="head">
+      <div class="robot"><img src="../clipviewer/robot.webp" alt=""></div>
+      <div class="brand"><span>RungeBot</span></div>
+    </div>
+    <div class="banner"><div class="banner-in"><div class="message"></div></div></div>
+  </main>
+  <script>
+    /** The tunes of ?sound=, played by the browser: no audio files. Notes are [beat, MIDI note, beats]; the drums, beats. */
+    const SONGS = {
+      chime: { bpm: 126, lead: 'bell', notes: [[0, 72, 0.5], [0.5, 76, 0.5], [1, 79, 0.5], [1.5, 84, 1], [2.5, 83, 0.5], [3, 79, 0.5], [3.5, 81, 0.5], [4, 77, 0.5], [4.5, 81, 0.5], [5, 84, 0.5], [5.5, 83, 0.5], [6, 79, 0.5], [6.5, 83, 0.5], [7, 84, 2]],
+        bass: [[0, 48, 1.5], [2, 55, 1.5], [4, 53, 1.5], [6, 55, 1], [7, 48, 2]], kick: [0, 2, 4, 6, 7], clap: [1, 3, 5], hat: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5] },
+      party: { bpm: 138, lead: 'synth', notes: [[0, 74, 0.5], [0.5, 74, 0.5], [1, 78, 0.5], [1.5, 81, 1], [2.5, 78, 0.5], [3, 81, 1], [4, 83, 0.5], [4.5, 81, 0.5], [5, 78, 0.5], [5.5, 81, 1.5], [7, 78, 1], [8, 79, 0.5], [8.5, 83, 0.5], [9, 86, 1], [10, 85, 0.5], [10.5, 81, 0.5], [11, 85, 1], [12, 86, 2.5]],
+        bass: [[0, 50, 1], [1.5, 50, 0.5], [2, 57, 1], [3.5, 57, 0.5], [4, 47, 1], [5.5, 47, 0.5], [6, 54, 1], [8, 55, 1], [9.5, 55, 0.5], [10, 57, 1.5], [12, 50, 2.5]], kick: [0, 2, 4, 6, 8, 10, 12], clap: [1, 3, 5, 7, 9, 11], hat: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10.5, 11.5] },
+      musicbox: { bpm: 112, lead: 'bell', notes: [[0, 77, 0.5], [0.5, 81, 0.5], [1, 84, 0.5], [1.5, 88, 0.5], [2, 86, 1], [3, 84, 1], [4, 82, 0.5], [4.5, 86, 0.5], [5, 89, 0.5], [5.5, 86, 0.5], [6, 84, 0.5], [6.5, 88, 0.5], [7, 91, 0.5], [7.5, 88, 0.5], [8, 89, 2.5]],
+        bass: [[0, 53, 2], [2, 50, 2], [4, 46, 2], [6, 48, 2], [8, 53, 2.5]], kick: [0, 4, 8], clap: [], hat: [1, 2, 3, 5, 6, 7] },
+      arcade: { bpm: 150, lead: 'chip', notes: [[0, 76, 0.25], [0.25, 79, 0.25], [0.5, 84, 0.25], [0.75, 88, 0.25], [1, 84, 0.25], [1.25, 79, 0.25], [1.5, 84, 0.5], [2, 77, 0.25], [2.25, 81, 0.25], [2.5, 84, 0.25], [2.75, 89, 0.25], [3, 84, 0.25], [3.25, 81, 0.25], [3.5, 84, 0.5], [4, 79, 0.25], [4.25, 83, 0.25], [4.5, 86, 0.25], [4.75, 91, 0.25], [5, 86, 0.25], [5.25, 83, 0.25], [5.5, 86, 0.5], [6, 88, 0.5], [6.5, 91, 0.5], [7, 96, 2]],
+        bass: [[0, 48, 0.5], [1, 48, 0.5], [2, 53, 0.5], [3, 53, 0.5], [4, 55, 0.5], [5, 55, 0.5], [6, 48, 0.5], [7, 48, 2]], kick: [0, 1, 2, 3, 4, 5, 6, 7], clap: [], hat: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5] },
+      fanfare: { bpm: 132, lead: 'brass', notes: [[0, 69, 0.75], [0.75, 69, 0.25], [1, 69, 0.5], [1.5, 72, 0.5], [2, 76, 1.5], [3.5, 74, 0.5], [4, 72, 0.75], [4.75, 72, 0.25], [5, 72, 0.5], [5.5, 74, 0.5], [6, 79, 1.5], [7.5, 76, 0.5], [8, 77, 0.75], [8.75, 76, 0.25], [9, 74, 0.5], [9.5, 77, 0.5], [10, 76, 1], [11, 80, 1], [12, 81, 3]],
+        bass: [[0, 45, 1.75], [2, 45, 1.75], [4, 41, 1.75], [6, 48, 1.75], [8, 50, 1.75], [10, 40, 1.75], [12, 45, 3]], kick: [0, 0.75, 1.5, 2, 2.75, 3.5, 4, 4.75, 5.5, 6, 6.75, 7.5, 8, 8.75, 9.5, 10, 10.5, 11, 11.5, 12], clap: [1, 3, 5, 7, 9, 11, 12], hat: [] },
+    };
+    const DEFAULT_SOUND = 'arcade';
+    /** What floats around the message with each tune. */
+    const SPARKS = { chime: '♥♥✦', party: '★✦♥', musicbox: '✦♥●', arcade: '◆✦◆', fanfare: '✦★+' };
+    const VOICES = {
+      bell: { type: 'sine', gain: 0.3, partials: [[1, 1], [2, 0.35], [3.01, 0.16]], cut: 12000, ring: 1.1 },
+      synth: { type: 'sawtooth', gain: 0.16, partials: [[1, 1], [1.006, 0.8]], cut: 2600 },
+      chip: { type: 'square', gain: 0.13, partials: [[1, 1]], cut: 6000 },
+      brass: { type: 'sawtooth', gain: 0.15, partials: [[1, 1], [1.004, 0.9], [0.5, 0.6]], cut: 1700 },
+      bass: { type: 'triangle', gain: 0.34, partials: [[1, 1]], cut: 12000 },
+    };
+
+    /** Plays a tune and returns its output, to fade it out. */
+    const playSong = (context, song, volume) => {
+      const beat = 60 / song.bpm;
+      const start = context.currentTime + 0.08;
+      const output = context.createGain();
+      output.gain.value = volume * 0.95;
+      const mix = context.createDynamicsCompressor();
+      mix.threshold.value = -12;
+      mix.ratio.value = 6;
+      mix.connect(output).connect(context.destination);
+      const echo = context.createDelay(1);
+      const feedback = context.createGain();
+      const wet = context.createGain();
+      echo.delayTime.value = beat * 0.75;
+      feedback.gain.value = 0.25;
+      wet.gain.value = 0.22;
+      echo.connect(feedback).connect(echo);
+      echo.connect(wet).connect(mix);
+
+      const playNote = (name, [at, midi, beats]) => {
+        const voice = VOICES[name];
+        const from = start + at * beat;
+        const held = voice.ring ?? beats * beat * 0.9;
+        const end = from + held + 0.12;
+        const envelope = context.createGain();
+        envelope.gain.setValueAtTime(0, from);
+        envelope.gain.linearRampToValueAtTime(voice.gain, from + 0.012);
+        if (voice.ring) envelope.gain.exponentialRampToValueAtTime(0.0008, end);
+        else {
+          envelope.gain.linearRampToValueAtTime(voice.gain * 0.65, from + held);
+          envelope.gain.linearRampToValueAtTime(0, end);
+        }
+        const filter = context.createBiquadFilter();
+        filter.frequency.value = voice.cut;
+        envelope.connect(filter).connect(mix);
+        if (name !== 'bass') filter.connect(echo);
+        for (const [ratio, level] of voice.partials) {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.type = voice.type;
+          oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12) * ratio;
+          gain.gain.value = level;
+          oscillator.connect(gain).connect(envelope);
+          oscillator.start(from);
+          oscillator.stop(end + 0.02);
+        }
+      };
+      for (const note of song.notes) playNote(song.lead, note);
+      for (const note of song.bass) playNote('bass', note);
+
+      const noise = context.createBuffer(1, context.sampleRate * 0.3, context.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;
+      const playNoise = (at, type, frequency, seconds, level) => {
+        const from = start + at * beat;
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        source.buffer = noise;
+        filter.type = type;
+        filter.frequency.value = frequency;
+        gain.gain.setValueAtTime(level, from);
+        gain.gain.exponentialRampToValueAtTime(0.001, from + seconds);
+        source.connect(filter).connect(gain).connect(mix);
+        source.start(from);
+        source.stop(from + seconds);
+      };
+      for (const at of song.hat) playNoise(at, 'highpass', 8000, 0.05, 0.12);
+      for (const at of song.clap) playNoise(at, 'bandpass', 1700, 0.14, 0.35);
+      for (const at of song.kick) {
+        const from = start + at * beat;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.frequency.setValueAtTime(150, from);
+        oscillator.frequency.exponentialRampToValueAtTime(45, from + 0.12);
+        gain.gain.setValueAtTime(0.5, from);
+        gain.gain.exponentialRampToValueAtTime(0.001, from + 0.2);
+        oscillator.connect(gain).connect(mix);
+        oscillator.start(from);
+        oscillator.stop(from + 0.22);
+      }
+      return output;
+    };
+
+    const params = new URLSearchParams(location.search);
+    const between = (value, min, max, fallback) => (value !== null && value !== '' && Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback);
+    const volume = between(params.get('vol'), 0, 1, 0.2);
+    /** Seconds the overlay shows this page: it says goodbye before they end. */
+    const seconds = between(params.get('dur'), 4, 3600, 8);
+    const sound = Object.hasOwn(SONGS, params.get('sound') ?? '') ? params.get('sound') : DEFAULT_SOUND;
+    /** An anonymous event has no name: "Thanks for the bits, !" loses the comma it left. */
+    const text = [...(params.get('text') || '').replace(/\s*,\s*(?=[!?.])/g, '').trim()].slice(0, 140).join('');
+    /** ?gifted={DATA.is_gift}: a gifted subscription shows nothing. */
+    const gifted = ['true', '1'].includes((params.get('gifted') ?? '').trim().toLowerCase());
+    const EXIT_MS = 1000;
+
+    const scene = document.querySelector('.scene');
+    const message = document.querySelector('.message');
+    /** Nothing else to show: the overlay goes on with its queue. */
+    const finish = () => {
+      scene.remove();
+      if (window.parent !== window) window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*');
+    };
+    const show = () => {
+      if (text) {
+        text.split(/\s+/).forEach((word, index) => {
+          const span = document.createElement('span');
+          span.className = 'word';
+          span.textContent = word;
+          span.style.animationDelay = `${1 + index * 0.09}s, ${2.6 + index * 0.12}s`;
+          message.append(span, ' ');
+        });
+        // A long message gets smaller until it fits in two lines.
+        const lines = () => new Set([...message.children].map((word) => word.offsetTop)).size;
+        for (let size = 4.4; size > 2.2 && lines() > (size > 2.8 ? 1 : 2); size -= 0.1) message.style.fontSize = `${size}rem`;
+      } else document.querySelector('.banner').remove();
+
+      const sparks = [...SPARKS[sound]];
+      const COLORS = ['#a98bff', '#f472b6', '#22d3ee', '#ffffff'];
+      for (let index = 0; index < 14; index++) {
+        const spark = document.createElement('span');
+        spark.className = 'spark';
+        spark.textContent = sparks[index % sparks.length];
+        spark.style.left = `${4 + Math.random() * 91}%`;
+        spark.style.color = COLORS[index % COLORS.length];
+        spark.style.fontSize = `${1.6 + Math.random() * 1.8}rem`;
+        spark.style.animationDuration = `${2.4 + Math.random() * 2}s`;
+        spark.style.animationDelay = `${1 + Math.random() * 2.5}s`;
+        scene.append(spark);
+      }
+
+      let music;
+      if (volume > 0) {
+        try {
+          // Browsers (not OBS) may refuse sound without a click: the message shows anyway.
+          const context = new AudioContext();
+          music = { context, output: playSong(context, SONGS[sound], volume) };
+          context.resume().catch(console.warn);
+        } catch (error) {
+          console.warn(error);
+        }
+      }
+      setTimeout(() => {
+        scene.classList.add('leaving');
+        music?.output.gain.setTargetAtTime(0, music.context.currentTime, 0.25);
+        setTimeout(finish, EXIT_MS);
+      }, seconds * 1000 - EXIT_MS - 500);
+    };
+    if (gifted) finish();
+    else show();
+  </script>
+</body>
+</html>

@@ -160,9 +160,9 @@ A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\
 - reactions: run when a normal message starts with one of \`phrases\` (no \`!\` or \`/\`), then wait \`cooldownSeconds\` (5-86400). For when nobody asks the bot.
 - reactions, events, and timers: \`action\` is a template, up to 4000 characters. To use a request, call a subcommand that has it. Timers run only while live, every 1-1440 minutes.
 - lists: items need unique \`key\` and \`value\`, plus any fields. Optional \`expireAfterMinutes\` (up to 527040) and \`onExpire\` (an action).
-- overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, or command with \`command\` (an alias). Optional \`cooldownSeconds\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:
+- overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, or command with \`command\` (an alias). Optional \`cooldownSeconds\`, \`queued\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:
   - text: \`content\` is a list of lines, each a list of \`{"text"}\` or \`{"variable"}\` with optional bold, italic, underline, strike (true), color, background (#rrggbb). All \`style\` fields are required: preset ${TEXT_PRESETS.join('|')}, font ${Object.keys(TEXT_FONTS).join('|')}, align ${TEXT_ALIGNS.join('|')}, size 8-300. \`tts\` reads it aloud.
-  - html: \`html\`, \`css\`, \`js\` (all required texts; js reads \`window.RUNGE_EVENT\`). iframe: \`url\` https.
+  - html: \`html\`, \`css\`, \`js\` (all required; js reads \`window.RUNGE_EVENT\`). iframe: \`url\` https.
   - media (image, audio, video): needs a \`.zip\` holding \`data.json\` and \`overlay-assets/<sha256>\`, with \`asset: "<sha256>"\` in the element and \`{sha256, originalName, mediaType, sizeBytes}\` in \`overlay.assets\`. If you cannot build it, let the user add the file in the panel.
   - Overlay variables (no functions): ${overlayVariables()}. DATA fields are the event's, or the command's arguments.
 

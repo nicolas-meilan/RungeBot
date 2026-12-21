@@ -971,7 +971,7 @@ Every command or event execution that fires at least one enabled trigger sends a
 `https://rungebot.app/clipviewer/` is an animated page that plays a clip of a Twitch channel in a RungeBot frame, with a message. Add it to an alert as a web page element, for example for raids:
 
 ```text
-https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_user_login}&texto=Thanks for the raid, {EVENT.username}!
+https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_user_login}&text=Thanks for the raid, {EVENT.username}!
 ```
 
 | Parameter | What it is | Default |
@@ -979,13 +979,31 @@ https://rungebot.app/clipviewer/?vol=0.2&dur=70&channel={DATA.from_broadcaster_u
 | `channel` | The channel's login: plays a random clip among its 100 most viewed. The old name `canal` still works | none |
 | `lastclip` | With `channel`, plays the newest clip that Twitch lists instead. A new clip takes minutes to be listed, and a channel with many clips a day may miss some | off |
 | `clip` | Plays this exact clip (its ID or link), without `channel`. It waits up to 40 seconds for a clip that was just made | none |
-| `texto` | The message, up to 140 characters | none |
+| `text` | The message, up to 140 characters. The old name `texto` still works | none |
 | `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
 | `dur` | Seconds the element lasts: the page leaves just before | `40` |
 | `fullwidth` | The frame stretches to the full width of the element, and the clip fills it, cropped | off |
 | `fullheight` | The same in height; with both, the frame fills the element | off |
 
 It fits any size and is transparent outside the frame (and around it, unless `fullwidth` or `fullheight` stretch it). Without a clip, it shows only the logo and the message for 10 seconds. The clips come, without an account, from the API of Twitch's own website, which is not documented for third parties and may stop working at any time. The page does not show Twitch's content warnings. It lives in [apps/landing/public/clipviewer](apps/landing/public/clipviewer/index.html) and is published with the landing; the guide explains it in [Extra tools](https://rungebot.app/docs/tools/).
+
+### Message alert
+
+`https://rungebot.app/alert/` shows a message with the RungeBot robot and a short tune, on a transparent background. The panel's **Base alerts** (follow, subscription, bits, and raid) use it, except for a raid with a clip, which uses the clip viewer:
+
+```text
+https://rungebot.app/alert/?text=💜 Thanks for the follow, {DATA.user_name}!&sound=chime&vol=0.2&dur=8
+```
+
+| Parameter | What it is | Default |
+|---|---|---|
+| `text` | The message, up to 140 characters. A comma left alone by an empty name goes away | only the logo |
+| `sound` | The tune: `chime`, `party`, `musicbox`, `arcade`, or `fanfare`. The page makes them itself (Web Audio), without files | `arcade` |
+| `vol` | The volume, from 0 to 1; `0` mutes it | `0.2` |
+| `dur` | Seconds the element lasts (4 or more): the page leaves just before | `8` |
+| `gifted` | `true` shows nothing. `gifted={DATA.is_gift}` skips the gifted subscriptions on `onsub` | off |
+
+Both pages tell the overlay when they end, with `window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*')`: it removes the element then, and shows the next queued alert. Any web page of an element can do the same. The page lives in [apps/landing/public/alert](apps/landing/public/alert/index.html).
 
 ## Export and import
 
@@ -1124,7 +1142,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
 | `GET /overlay/settings`, `PUT /overlay/settings` | broadcaster | Overlay canvas size; defaults to 1920×1080. |
 | `GET /overlay/catalog` | broadcaster | Lists available triggers (built-in/channel commands, supported Twitch events, and channel rewards) together with their configured elements, if any. |
-| `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. A trigger may have a cooldown (`cooldownSeconds`, up to a day): after an alert, it sends no other for that long, whoever fires it; the command or event still runs. |
+| `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. A trigger may have a cooldown (`cooldownSeconds`, up to a day): after an alert, it sends no other for that long, whoever fires it; the command or event still runs. With `queued`, its alerts wait for the other queued ones (up to 20) instead of showing at once. |
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/<assetId>` | broadcaster | Lists, uploads, and deletes assets. Uploads use a raw body with MIME type and `X-File-Name`; each file is limited to 50 MB, and each channel to 500 files / 250 MB total. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
@@ -1350,6 +1368,7 @@ erDiagram
         string event_key "nullable; eventsub and powerup triggers"
         boolean enabled "default true"
         int cooldown_seconds "nullable; seconds without another alert"
+        boolean queued "nullable; its alerts wait their turn"
     }
     panel_session {
         string id_hash PK "SHA-256 of the cookie"

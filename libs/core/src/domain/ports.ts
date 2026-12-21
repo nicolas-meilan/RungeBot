@@ -217,7 +217,7 @@ export interface OverlayRepository {
   findEnabledTriggers: (channelId: number, refs: OverlayTriggerRef[]) => Promise<OverlayFiredTrigger[]>;
   /** Stores the trigger with exactly these elements, in order. Files must belong to the channel. */
   saveTrigger: (
-    channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: NewOverlayElement[], cooldownSeconds?: number,
+    channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: NewOverlayElement[], cooldownSeconds?: number, queued?: boolean,
   ) => Promise<OverlayTrigger>;
   removeTrigger: (channelId: number, ref: OverlayTriggerRef) => Promise<boolean>;
   /** Adds a file within the channel quota (OverlayStorageLimitError otherwise). */

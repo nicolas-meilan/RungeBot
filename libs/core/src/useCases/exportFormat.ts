@@ -316,7 +316,7 @@ const parseOverlayAsset = (entry: unknown, seen: Set<string>): ExportedOverlayAs
 
 const parseOverlayTrigger = (entry: unknown, assets: Set<string>, seen: Set<string>): ExportedOverlayTrigger => {
   if (!isRecord(entry)) throw new Error('Invalid overlay trigger.');
-  const { sourceType, enabled, cooldownSeconds } = entry;
+  const { sourceType, enabled, cooldownSeconds, queued } = entry;
   let ref: ExportedOverlayTriggerRef;
   if (sourceType === 'command') {
     ref = { sourceType, command: `!${normalizeAlias(entry.command)}` };
@@ -346,8 +346,9 @@ const parseOverlayTrigger = (entry: unknown, assets: Set<string>, seen: Set<stri
       ...(asset === undefined ? {} : { asset: asset as string }),
     };
   });
+  if (queued !== undefined && typeof queued !== 'boolean') throw new Error('The "queued" of an overlay trigger must be true or false.');
   const cooldown = cooldownSeconds === undefined ? 0 : normalizeOverlayCooldown(cooldownSeconds);
-  return { ...ref, enabled: enabled !== false, ...(cooldown ? { cooldownSeconds: cooldown } : {}), elements };
+  return { ...ref, enabled: enabled !== false, ...(cooldown ? { cooldownSeconds: cooldown } : {}), ...(queued === true ? { queued } : {}), elements };
 };
 
 const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {

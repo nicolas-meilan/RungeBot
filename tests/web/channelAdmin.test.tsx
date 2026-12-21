@@ -716,7 +716,7 @@ describe('overlay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save elements' }));
     await waitFor(() => expect(received).toContainEqual({
       method: 'PUT', path: '/overlay/triggers', body: {
-        trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, cooldownSeconds: 30,
+        trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, cooldownSeconds: 30, queued: false,
         elements: [
           { type: 'iframe', durationSeconds: 10, delaySeconds: 2, config: { url: 'https://alerts.example/valorant', layout: { x: 100, y: 270, width: 320, height: 180 } } },
           { type: 'media', durationSeconds: 10, delaySeconds: 0, config: { layout: { x: 480, y: 270, width: 320, height: 180 } }, assetId: 16 },

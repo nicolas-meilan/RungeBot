@@ -46,7 +46,7 @@ const referenceOf = (trigger: OverlayTrigger): OverlayTriggerRef => {
 /** A stored trigger as the panel and the overlay page read it. */
 export const toTriggerAnswer = (trigger: OverlayTrigger): OverlayTriggerAnswer => {
   const reference = referenceOf(trigger);
-  return { key: overlayTriggerKey(reference), trigger: reference, enabled: trigger.enabled, cooldownSeconds: trigger.cooldownSeconds, elements: trigger.elements.map(toElementAnswer) };
+  return { key: overlayTriggerKey(reference), trigger: reference, enabled: trigger.enabled, cooldownSeconds: trigger.cooldownSeconds, queued: trigger.queued, elements: trigger.elements.map(toElementAnswer) };
 };
 
 const runOverlayUseCase = <T>(work: () => Promise<T>): Promise<T> => runUseCase(async () => {
@@ -138,7 +138,7 @@ export class OverlayPanelController {
       return {
         key,
         ...item,
-        ...(configured ? { configured: { enabled: configured.enabled, cooldownSeconds: configured.cooldownSeconds, elements: configured.elements } } : {}),
+        ...(configured ? { configured: { enabled: configured.enabled, cooldownSeconds: configured.cooldownSeconds, queued: configured.queued, elements: configured.elements } } : {}),
       };
     });
   }
@@ -146,9 +146,9 @@ export class OverlayPanelController {
   @Put('triggers')
   async saveTrigger(
     @CurrentChannel() channel: PanelChannel,
-    @Body(new ZodBody(overlayTriggerInputSchema)) body: { trigger: OverlayTriggerRef; enabled: boolean; cooldownSeconds: number; elements: unknown[] },
+    @Body(new ZodBody(overlayTriggerInputSchema)) body: { trigger: OverlayTriggerRef; enabled: boolean; cooldownSeconds: number; queued: boolean; elements: unknown[] },
   ): Promise<OverlayTriggerAnswer> {
-    const saved = await runOverlayUseCase(() => this.services.overlay.saveTrigger(channel.databaseId, body.trigger, body.enabled, body.elements, body.cooldownSeconds));
+    const saved = await runOverlayUseCase(() => this.services.overlay.saveTrigger(channel.databaseId, body.trigger, body.enabled, body.elements, body.cooldownSeconds, body.queued));
     this.overlays.sendOverlayConfigChanged(channel.databaseId);
     return toTriggerAnswer(saved);
   }

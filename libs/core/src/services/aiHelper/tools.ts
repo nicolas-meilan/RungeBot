@@ -509,7 +509,7 @@ const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
     save: () => {
       const trigger = ref ?? findAlertTrigger(channel, 'command', item.name).ref;
       if (!trigger) throw new ToolArgumentError(`There is no command !${item.name}.`);
-      return services.overlay.saveTrigger(id, trigger, true, [element], cooldown);
+      return services.overlay.saveTrigger(id, trigger, true, [element], cooldown, existing?.queued);
     },
   });
 };

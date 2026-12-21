@@ -57,6 +57,8 @@ export const overlayTriggerInputSchema = z.object({
   enabled: z.boolean().default(true),
   /** Seconds after an alert during which the trigger sends no other (0: none). */
   cooldownSeconds: z.number().int().default(0),
+  /** Its alerts wait for the other queued ones to end, instead of showing at once. */
+  queued: z.boolean().default(false),
   elements: z.array(overlayElementInputSchema),
 }).strict();
 export type OverlayTriggerInput = z.input<typeof overlayTriggerInputSchema>;
@@ -90,6 +92,7 @@ export const overlayTriggerSchema = z.object({
   trigger: overlayTriggerRefSchema,
   enabled: z.boolean(),
   cooldownSeconds: z.number().int().default(0),
+  queued: z.boolean().default(false),
   elements: z.array(overlayElementSchema),
 });
 export type OverlayTrigger = z.infer<typeof overlayTriggerSchema>;

@@ -130,6 +130,8 @@ export interface OverlayTriggerTable {
   enabled: Generated<number>;
   /** NULL: no cooldown. */
   cooldown_seconds: number | null;
+  /** 1: its alerts wait for the other queued ones. NULL: they show at once. */
+  queued: number | null;
 }
 
 export interface OverlayElementTable {

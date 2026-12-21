@@ -214,7 +214,7 @@ export interface OverlayService {
   saveSettings: (channelId: number, settings: OverlaySettings) => Promise<OverlaySettings>;
   listTriggers: (channelId: number) => Promise<OverlayTrigger[]>;
   /** Replaces the elements of a trigger (creating it when needed). */
-  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: unknown, cooldownSeconds?: unknown) => Promise<OverlayTrigger>;
+  saveTrigger: (channelId: number, ref: OverlayTriggerRef, enabled: boolean, elements: unknown, cooldownSeconds?: unknown, queued?: boolean) => Promise<OverlayTrigger>;
   removeTrigger: (channelId: number, ref: OverlayTriggerRef) => Promise<boolean>;
 }
 
@@ -233,7 +233,7 @@ export const createOverlayService = ({ overlay, chatCommands }: {
     return { width: settings.width, height: settings.height };
   },
   listTriggers: (channelId) => overlay.listTriggers(channelId),
-  saveTrigger: (channelId, ref, enabled, elements, cooldownSeconds = 0) => {
+  saveTrigger: (channelId, ref, enabled, elements, cooldownSeconds = 0, queued = false) => {
     const trigger = normalizeOverlayTrigger(ref);
     const normalizedElements = normalizeOverlayElements(elements);
     const cooldown = normalizeOverlayCooldown(cooldownSeconds);
@@ -241,7 +241,7 @@ export const createOverlayService = ({ overlay, chatCommands }: {
       && !chatCommands.getChatCommands(channelId, { includeSubcommands: true }).some(({ id }) => id === trigger.commandId)) {
       throw new OverlayError(`Command ${trigger.commandId} was not found.`);
     }
-    return overlay.saveTrigger(channelId, trigger, enabled, normalizedElements, cooldown);
+    return overlay.saveTrigger(channelId, trigger, enabled, normalizedElements, cooldown, queued);
   },
   removeTrigger: (channelId, ref) => overlay.removeTrigger(channelId, normalizeOverlayTrigger(ref)),
 });

@@ -22,7 +22,7 @@ class MockBroadcastChannel {
 }
 
 type Element = { id: number; position: number; type: string; durationSeconds: number; delaySeconds?: number; config: Record<string, unknown>; asset?: Record<string, unknown> };
-type Config = { width: number; height: number; triggers: Array<{ key: string; enabled: boolean; elements: Element[] }> };
+type Config = { width: number; height: number; triggers: Array<{ key: string; enabled: boolean; queued?: boolean; elements: Element[] }> };
 
 /** A text element's config with one plain line. */
 const plainText = (text: string) => ({ content: [[{ text }]], style: { preset: 'classic', font: 'sans', size: 48, align: 'center', color: '#ffffff', background: '#000000cc', outline: '#000000' } });
@@ -272,6 +272,90 @@ describe('overlay browser runtime', () => {
     expect(texts()).toEqual(['second']);
     vi.advanceTimersByTime(3000);
     expect(texts()).toEqual([]);
+  });
+
+  describe('queue', () => {
+    const page = (name: string, durationSeconds = 8): Element => ({ id: 1, position: 0, type: 'iframe', durationSeconds, config: { url: `https://alerts.example/${name}` } });
+    const shown = () => [...document.querySelectorAll<HTMLIFrameElement>('#overlay iframe')].map((frame) => frame.src.split('/').at(-1));
+    const startQueue = async () => {
+      await startOverlay({ width: 1280, height: 720, triggers: [
+        { key: 'eventsub:onfollow', enabled: true, queued: true, elements: [page('follow')] },
+        { key: 'eventsub:onraid', enabled: true, queued: true, elements: [page('raid', 70), { ...page('late', 5), id: 2, position: 1, delaySeconds: 2 }] },
+        { key: 'eventsub:onbits', enabled: true, queued: true, elements: [] },
+        { key: 'command:7', enabled: true, elements: [page('command', 3)] },
+      ] });
+      vi.useFakeTimers();
+    };
+    const fire = (...keys: string[]) => MockWebSocket.instance!.onmessage?.(fired(keys));
+    const pageDone = (source: Window) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'RUNGE_PAGE_DONE' }, source }));
+
+    it('shows queued alerts one at a time, whatever fired them, and the others at once', async () => {
+      await startQueue();
+      fire('eventsub:onfollow');
+      fire('eventsub:onfollow');
+      fire('eventsub:onraid');
+      fire('command:7');
+      expect(shown()).toEqual(['follow', 'command']);
+      vi.advanceTimersByTime(8000);
+      expect(shown()).toEqual(['follow']);
+      vi.advanceTimersByTime(8000);
+      expect(shown()).toEqual(['raid']);
+      vi.advanceTimersByTime(2000);
+      expect(shown()).toEqual(['raid', 'late']);
+      vi.advanceTimersByTime(68_000);
+      expect(shown()).toEqual([]);
+      fire('eventsub:onfollow');
+      expect(shown()).toEqual(['follow']);
+    });
+
+    it('goes on as soon as the page says it ended, once every element of the alert did', async () => {
+      await startQueue();
+      fire('eventsub:onraid');
+      fire('eventsub:onfollow');
+      pageDone(window);
+      expect(shown()).toEqual(['raid']);
+      // The test browser loads no page: a window of its own stands for it.
+      const raid = {} as Window;
+      Object.defineProperty(document.querySelector('#overlay iframe'), 'contentWindow', { value: raid });
+      pageDone(raid);
+      expect(shown()).toEqual([]);
+      vi.advanceTimersByTime(7000);
+      expect(shown()).toEqual(['follow']);
+      // The time of the page that ended early does not take the next alert away.
+      vi.advanceTimersByTime(7900);
+      expect(shown()).toEqual(['follow']);
+    });
+
+    it('keeps up to 20 waiting, and a trigger without elements never holds the rest', async () => {
+      await startQueue();
+      fire('eventsub:onbits');
+      for (let count = 0; count < 30; count += 1) fire('eventsub:onfollow');
+      let alerts = 0;
+      while (shown().length && alerts < 50) {
+        alerts += 1;
+        vi.advanceTimersByTime(8000);
+      }
+      expect(alerts).toBe(21);
+    });
+
+    it('goes on when an element cannot be shown', async () => {
+      await startQueue();
+      const broken = vi.spyOn(document, 'createElement').mockImplementation(() => { throw new Error('broken'); });
+      fire('eventsub:onfollow');
+      broken.mockRestore();
+      fire('eventsub:onfollow');
+      expect(shown()).toEqual(['follow']);
+    });
+
+    it('does not make an editor test wait', async () => {
+      vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
+      await startQueue();
+      fire('eventsub:onfollow');
+      const config = configWith([page('test')]);
+      config.triggers[0]!.queued = true;
+      MockBroadcastChannel.instance!.dispatch({ type: 'RUNGE_OVERLAY_PREVIEW', token: 'token', config, event: { type: 'COMMAND_EXECUTED', value: { overlayTriggers: ['eventsub:onfollow'] } } });
+      expect(shown()).toEqual(['follow', 'test']);
+    });
   });
 
   it('takes same-origin editor tests in preview mode without the WebSocket, reading the text with its voice', async () => {

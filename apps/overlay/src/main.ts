@@ -7,6 +7,8 @@ import { templateContext, type OverlayBotMessage } from './template';
 interface OverlayTrigger {
   key: string;
   enabled: boolean;
+  /** Its alerts wait for the other queued ones; the rest show at once. */
+  queued?: boolean;
   elements: OverlayElement[];
 }
 
@@ -38,7 +40,11 @@ declare global {
 }
 
 export const PREVIEW_CHANNEL = 'runge-overlay-preview';
+/** What a web page element posts to the overlay when it has nothing else to show, so the queue goes on. */
+const PAGE_DONE = 'RUNGE_PAGE_DONE';
 const MAX_ACTIVE_ELEMENTS = 40;
+/** Alerts waiting for their turn; the ones that come after are dropped. */
+const MAX_WAITING_ALERTS = 20;
 const POLICY_VIOLATION = 1008;
 
 const isConfig = (value: unknown): value is OverlayConfig => {
@@ -55,7 +61,9 @@ const isPreview = (value: unknown, token: string): value is PreviewMessage => {
 
 const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   const previewMode = new URLSearchParams(window.location.search).get('preview') === '1';
-  const active = new Map<number, HTMLElement>();
+  const active = new Map<number, { node: HTMLElement; done: () => void }>();
+  const waiting: Array<() => void> = [];
+  let queueBusy = false;
   let nextId = 0;
   let config: OverlayConfig | undefined;
   let socket: WebSocket | undefined;
@@ -78,34 +86,66 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     document.body.dataset.state = 'ready';
   };
 
-  const show = (element: OverlayElement, canvas: Canvas, message: OverlayBotMessage): void => {
-    if (active.size >= MAX_ACTIVE_ELEMENTS) {
-      const [oldest] = active.keys();
-      active.get(oldest)?.remove();
-      active.delete(oldest);
-    }
+  /** Takes an element off the screen, once: its time is up, its page ended, or there are too many. */
+  const finish = (id: number): void => {
+    const shown = active.get(id);
+    if (!shown) return;
+    active.delete(id);
+    shown.node.remove();
+    shown.done();
+  };
+
+  const show = (element: OverlayElement, canvas: Canvas, message: OverlayBotMessage, done: () => void): void => {
+    if (active.size >= MAX_ACTIVE_ELEMENTS) finish([...active.keys()][0]!);
     const id = nextId++;
     const node = createElementNode(element, canvas, templateContext(message, window.location.hostname));
     node.dataset.elementId = String(id);
-    active.set(id, node);
+    active.set(id, { node, done });
     root.append(node);
     node.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => { void media.play().catch(() => undefined); });
-    window.setTimeout(() => {
-      node.remove();
-      active.delete(id);
-    }, Math.min(3600, Math.max(1, element.durationSeconds)) * 1000);
+    window.setTimeout(() => finish(id), Math.min(3600, Math.max(1, element.durationSeconds)) * 1000);
   };
 
-  /** Shows the elements of every enabled trigger the event fired, each after its delay. */
-  const run = (triggers: OverlayTrigger[], canvas: Canvas, message: OverlayBotMessage): void => {
+  /** Shows the elements of a trigger, each after its delay, and says when the last one ends. */
+  const play = (trigger: OverlayTrigger, canvas: Canvas, message: OverlayBotMessage, ended: () => void): void => {
+    let left = trigger.elements.length;
+    const done = (): void => {
+      left -= 1;
+      if (left === 0) ended();
+    };
+    const showNow = (element: OverlayElement): void => {
+      try {
+        show(element, canvas, message, done);
+      } catch (error) {
+        // An element that cannot be shown must not stop the queue.
+        report(error, 'error');
+        done();
+      }
+    };
+    for (const element of [...trigger.elements].sort((a, b) => a.position - b.position)) {
+      const delay = Math.min(3600, Math.max(0, element.delaySeconds ?? 0)) * 1000;
+      if (delay) window.setTimeout(() => showNow(element), delay);
+      else showNow(element);
+    }
+  };
+
+  const playNext = (): void => {
+    const next = waiting.shift();
+    queueBusy = !!next;
+    next?.();
+  };
+
+  /** Shows every enabled trigger the event fired: at once, or in its turn when it is queued (never in a test). */
+  const run = (triggers: OverlayTrigger[], canvas: Canvas, message: OverlayBotMessage, test = false): void => {
     if (message.type !== 'COMMAND_EXECUTED' || !Array.isArray(message.value?.overlayTriggers)) return;
     const fired = new Set(message.value.overlayTriggers.filter((key): key is string => typeof key === 'string'));
     for (const trigger of triggers) {
       if (!trigger.enabled || !fired.has(trigger.key)) continue;
-      for (const element of [...trigger.elements].sort((a, b) => a.position - b.position)) {
-        const delay = Math.min(3600, Math.max(0, element.delaySeconds ?? 0)) * 1000;
-        if (delay) window.setTimeout(() => show(element, canvas, message), delay);
-        else show(element, canvas, message);
+      if (!trigger.queued || test) {
+        play(trigger, canvas, message, () => undefined);
+      } else if (trigger.elements.length && waiting.length < MAX_WAITING_ALERTS) {
+        waiting.push(() => play(trigger, canvas, message, playNext));
+        if (!queueBusy) playNext();
       }
     }
   };
@@ -145,12 +185,16 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
       config = previewConfig;
       applyCanvas(previewConfig);
     }
-    run(previewConfig.triggers, config ?? previewConfig, event);
+    run(previewConfig.triggers, config ?? previewConfig, event, true);
   };
 
   void loadConfig().catch((error: unknown) => {
     document.body.dataset.state = 'config-error';
     report(error, 'config');
+  });
+  window.addEventListener('message', (event: MessageEvent) => {
+    if ((event.data as { type?: unknown } | null)?.type !== PAGE_DONE || !event.source) return;
+    for (const [id, { node }] of active) if (node.querySelector('iframe')?.contentWindow === event.source) finish(id);
   });
   if (previewMode) {
     window.addEventListener('message', (event: MessageEvent) => {

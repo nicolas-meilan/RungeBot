@@ -102,7 +102,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .execute();
     const shaByAssetId = new Map(assets.map(({ id, sha256 }) => [id, sha256]));
     const triggerRows = await kysely.selectFrom('overlay_trigger')
-      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds'])
+      .select(['id', 'source_type', 'chat_command_value_id', 'builtin_command', 'event_key', 'enabled', 'cooldown_seconds', 'queued'])
       .where('overlay_id', '=', overlay.id)
       .orderBy('id')
       .execute();
@@ -129,7 +129,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         config: JSON.parse(element.config_json) as Record<string, unknown>,
         ...(element.asset_id === null ? {} : { asset: shaByAssetId.get(element.asset_id)! }),
       }));
-      const settings = { enabled: row.enabled === 1, ...(row.cooldown_seconds ? { cooldownSeconds: row.cooldown_seconds } : {}), elements };
+      const settings = { enabled: row.enabled === 1, ...(row.cooldown_seconds ? { cooldownSeconds: row.cooldown_seconds } : {}), ...(row.queued ? { queued: true } : {}), elements };
       if (row.source_type === 'command') return { sourceType: 'command', command: `!${firstAliases.get(row.chat_command_value_id!)}`, ...settings };
       if (row.source_type === 'builtin') return { sourceType: 'builtin', command: `!${row.builtin_command}`, ...settings };
       return { sourceType: row.source_type, eventKey: row.event_key!, ...settings };
@@ -371,7 +371,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       // Its elements go with it (ON DELETE CASCADE).
       if (existing) await trx.deleteFrom('overlay_trigger').where('id', '=', existing.id).execute();
       const { insertId } = await trx.insertInto('overlay_trigger')
-        .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled), cooldown_seconds: trigger.cooldownSeconds || null })
+        .values({ overlay_id: stored.id, ...columns, enabled: Number(trigger.enabled), cooldown_seconds: trigger.cooldownSeconds || null, queued: trigger.queued ? 1 : null })
         .executeTakeFirstOrThrow();
       for (const [position, element] of trigger.elements.entries()) {
         const assetId = element.asset === undefined ? null : assetIdBySha.get(element.asset);

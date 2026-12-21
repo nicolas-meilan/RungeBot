@@ -6,7 +6,7 @@ import { GuideLinks } from '../../docs/EditorGuide';
 import { Button } from '../../ui/Button';
 import { Card, CardHeader } from '../../ui/Card';
 import { ConfirmButton } from '../../ui/ConfirmButton';
-import { Input, Label } from '../../ui/form';
+import { Checkbox, Input, Label } from '../../ui/form';
 import { Switch } from '../../ui/Switch';
 import { cn } from '../../ui/cn';
 import { exportFileName, useExportArchive } from '../exportArchive';
@@ -216,12 +216,15 @@ export const TriggerEditor = ({
         </div>
       </div>
       <div data-testid="overlay-editor-footer" className="flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-line bg-surface px-5 py-3 sm:px-6">
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-2 gap-y-1">
           <Label htmlFor={`${id}-cooldown`} className="shrink-0 whitespace-nowrap">{t('overlay.cooldown')}</Label>
           <Input id={`${id}-cooldown`} className="h-8 w-20 shrink-0 px-2.5" type="number" min={0} max={MAX_COOLDOWN_SECONDS} step={1}
             aria-describedby={`${id}-cooldown-hint`} value={draft.cooldownSeconds}
             onChange={(event) => onChange({ ...draft, cooldownSeconds: Number(event.target.value) })} />
           <span id={`${id}-cooldown-hint`} title={t('overlay.cooldownHint')} className="min-w-0 truncate text-xs text-fg-muted">{t('overlay.cooldownHint')}</span>
+          <span title={t('overlay.queuedHint')} className="@2xl:ml-3">
+            <Checkbox checked={draft.queued} onChange={(event) => onChange({ ...draft, queued: event.target.checked })}>{t('overlay.queued')}</Checkbox>
+          </span>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {dirty && <span role="status" className="text-xs font-medium text-warn">{t('overlay.unsaved')}</span>}

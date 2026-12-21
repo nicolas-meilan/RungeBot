@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   overlayAssetSchema, overlayCatalogSchema, overlayPreviewSchema, overlaySettingsSchema, overlayTriggerSchema,
-  type OverlayAsset, type OverlayElementType, type OverlaySettings,
+  type OverlayAsset, type OverlayElementType, type OverlaySettings, type OverlayTriggerInput,
 } from '@runge-bot/contracts/overlay';
 import { overlaySchema } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -17,6 +17,8 @@ import { useToast } from '../../ui/Toast';
 import { apiRequest } from '../../api/apiClient';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
+import { BaseAlertsDialog, BaseAlertsNotice } from './BaseAlertsDialog';
+import { BASE_ALERT_EVENTS } from './baseAlerts';
 import { BrowserSource } from './BrowserSource';
 import { OverlayCanvas } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
@@ -70,6 +72,7 @@ export const OverlayPage = () => {
   const [typedSize, setTypedSize] = useState<OverlaySettings>();
   /** The trigger asked for while the draft had unsaved changes ('' goes back to the list). */
   const [pendingKey, setPendingKey] = useState<string>();
+  const [baseAlertsOpen, setBaseAlertsOpen] = useState(false);
   /** The draft as last loaded or saved: what it differs from has not been saved. */
   const [savedSnapshot, setSavedSnapshot] = useState('');
   const previewFrame = useRef<HTMLIFrameElement>(null);
@@ -180,6 +183,29 @@ export const OverlayPage = () => {
     },
     onError: failed,
   });
+  /** The events with an alert, saved or being edited: the base alerts replace them only when asked to. */
+  const takenEvents = new Set((catalog.data ?? []).flatMap(({ key, trigger, configured }) => (
+    trigger.sourceType === 'eventsub' && (configured || (key === selectedKey && dirty)) ? [trigger.eventKey] : []
+  )));
+  const offersBaseAlerts = !!catalog.data && !BASE_ALERT_EVENTS.some((event) => takenEvents.has(event));
+  /** One after another; when one fails, the ones before it stay and the dialog stays open to try again. */
+  const saveBaseAlerts = async (triggers: OverlayTriggerInput[]) => {
+    try {
+      for (const trigger of triggers) {
+        const { key, ...configured } = await saveTrigger.mutateAsync({ path: `${basePath}/triggers`, method: 'PUT', body: trigger });
+        if (key !== selectedKey || !item) continue;
+        // The editor shows the alert that replaced its own.
+        const replaced = draftFromCatalog({ ...item, configured });
+        setDraft(replaced);
+        setSavedSnapshot(draftSnapshot(replaced));
+        setEditing(undefined);
+      }
+      setBaseAlertsOpen(false);
+      showToast({ tone: 'success', title: t('overlay.toast.baseAlertsSaved', { count: triggers.length }) });
+    } catch (error) {
+      failed(error);
+    }
+  };
   const remove = () => draft && item && removeTrigger.mutate({ path: `${basePath}/triggers/remove`, method: 'POST', body: { trigger: draft.trigger } }, {
     onSuccess: () => {
       const empty = draftFromCatalog({ ...item, configured: undefined });
@@ -198,7 +224,7 @@ export const OverlayPage = () => {
   /** Shows the draft locally and sends it through the authenticated panel session to connected overlays. */
   const preview = async () => {
     if (!draft || !item || !url) return;
-    const message = buildPreviewMessage({ overlayUrl: url, width, height, item, draft, assets: assetList });
+    const message = buildPreviewMessage({ overlayUrl: url, channelLogin: channel.name, width, height, item, draft, assets: assetList });
     previewFrame.current?.contentWindow?.postMessage(message, new URL(url, window.location.href).origin);
     if (typeof BroadcastChannel !== 'undefined') {
       const overlays = new BroadcastChannel(PREVIEW_CHANNEL);
@@ -216,6 +242,10 @@ export const OverlayPage = () => {
   return (
     <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3">
       <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
+        <BaseAlertsDialog
+          open={baseAlertsOpen} onOpenChange={setBaseAlertsOpen} ready={!!catalog.data && !!settings.data}
+          canvas={saved} taken={takenEvents} pending={saveTrigger.isPending} onSave={(triggers) => void saveBaseAlerts(triggers)}
+        />
         <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
         <GuideLink page="channel" section="overlay" />
         <RecipeLink group="overlay" />
@@ -228,6 +258,7 @@ export const OverlayPage = () => {
           data-testid="overlay-workspace"
           className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain pb-(--helper-space)', !item && '@max-3xl:hidden')}
         >
+          {offersBaseAlerts && !!settings.data && <BaseAlertsNotice channelId={channel.id} onOpen={() => setBaseAlertsOpen(true)} />}
           <RecipeSpotlight group="overlay" topic="overlay" compact />
           {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
           <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">

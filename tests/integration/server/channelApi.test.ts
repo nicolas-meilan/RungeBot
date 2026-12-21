@@ -414,14 +414,16 @@ describe('channel API', () => {
 
     const element = { type: 'iframe', durationSeconds: 15, delaySeconds: 3, config: { url: 'https://example.test/valorant', layout: { x: 150, y: 75, width: 640, height: 360 } } };
     await expect(as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: {
-      trigger: { sourceType: 'eventsub', eventKey: 'ONFOLLOW' }, enabled: true, elements: [element],
+      trigger: { sourceType: 'eventsub', eventKey: 'ONFOLLOW' }, enabled: true, queued: true, elements: [element],
     } })).resolves.toMatchObject({ status: 200, body: {
-      key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, elements: [expect.objectContaining({ position: 0, ...element })],
+      key: 'eventsub:onfollow', trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, queued: true, elements: [expect.objectContaining({ position: 0, ...element })],
     } });
     await expect(as('streamer', channel('/overlay/triggers'), { method: 'PUT', body: {
       trigger: { sourceType: 'command', commandId: aliasesCommand.body.id }, enabled: true,
       elements: [{ type: 'iframe', durationSeconds: 60, config: { url: '{ENDPOINT_RESPONSE.data.0.embed_url}&parent={OVERLAY_HOST}' } }],
-    } })).resolves.toMatchObject({ status: 200, body: { key: commandKey } });
+    } })).resolves.toMatchObject({ status: 200, body: { key: commandKey, queued: false } });
+    const savedCatalog = await as('streamer', channel('/overlay/catalog'));
+    expect(savedCatalog.body.find(({ key }: { key: string }) => key === 'eventsub:onfollow')).toMatchObject({ configured: { queued: true } });
     for (const invalid of [
       { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [{ ...element, config: { ...element.config, layout: { x: -1, y: 0, width: 640, height: 360 } } }] },
       { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' }, enabled: true, elements: [{ ...element, config: { url: 'http://example.test' } }] },
