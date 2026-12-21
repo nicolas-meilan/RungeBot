@@ -21,6 +21,10 @@ const channelData = (): ExportedData => ({
     { aliases: ['!thanks'], description: '', isSubcommand: true, definition: { response: 'Thanks!' } },
     { aliases: ['!unused'], description: '', definition: { response: 'Unrelated' } },
   ],
+  reactions: [
+    { phrases: ['hola', 'qué tal'], action: '{withevent=(!thanks)} {LIST.roster.name}', description: '', cooldownSeconds: 30 },
+    { phrases: ['chau'], action: 'Chau', description: '', cooldownSeconds: 30 },
+  ],
   events: [
     { sourceType: 'eventsub', eventKey: 'onfollow', action: '{command=(!thanks)}', description: '' },
     { sourceType: 'powerup', eventKey: 'Hydrate', action: 'Drink', description: '' },
@@ -126,6 +130,14 @@ describe('exportDataTree', () => {
     });
   });
 
+  it('exports a reaction, by any of its phrases, with the commands and lists its action uses and their alerts', () => {
+    const result = exportDataTree(channelData(), { reaction: 'QUE TAL' });
+    expect(result?.reactions.map(({ phrases }) => phrases)).toEqual([['hola', 'qué tal']]);
+    expect(names(result)).toEqual({ commands: ['!thanks'], events: [], lists: ['roster'], alerts: ['!thanks'], files: ['shared-file'] });
+    expect(exportDataTree(channelData(), { command: '!root' })?.reactions).toEqual([]);
+    expect(exportDataTree(channelData(), { reaction: 'que' })).toBeUndefined();
+  });
+
   it('exports a list with its items and what its expiration runs', () => {
     const data = channelData();
     data.lists[0]!.items = [{ name: 'ana' }];
@@ -144,7 +156,7 @@ describe('exportDataTree', () => {
     expect(exportDataTree(data, { overlayTrigger: { sourceType: 'eventsub', eventKey: 'onraid' } })).toBeUndefined();
     expect(exportDataTree(data, { overlayTrigger: { sourceType: 'command', command: '!root' } })).toBeUndefined();
     expect(exportDataTree(data, { overlayTrigger: { sourceType: 'builtin', command: '!uptime' } })).toBeUndefined();
-    expect(exportDataTree({ commands: [], events: [], timers: [], lists: [] }, { command: 'root' })).toBeUndefined();
+    expect(exportDataTree({ commands: [], reactions: [], events: [], timers: [], lists: [] }, { command: 'root' })).toBeUndefined();
   });
 });
 

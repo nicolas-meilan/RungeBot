@@ -15,10 +15,11 @@ export type Localized<T = string> = Record<DocsLanguage, T>;
  * - request: the URL, headers, and body of a command's request.
  * - response: a command's response after its request worked ({ENDPOINT_RESPONSE...}).
  * - error: the error message of a command's request ({ENDPOINT_ERROR...}).
+ * - reaction: the action of a reaction, run by whoever wrote the phrase.
  * - event, timer: the action of an event or a timer.
  * - expiration: the action a list runs for each item that expires.
  */
-export type TemplateContext = 'command' | 'request' | 'response' | 'error' | 'event' | 'timer' | 'expiration';
+export type TemplateContext = 'command' | 'request' | 'response' | 'error' | 'reaction' | 'event' | 'timer' | 'expiration';
 
 /** The people of the examples. The channel is "streamer"; its bot is "botty". */
 export const DOC_USERS = {
@@ -62,6 +63,15 @@ export interface EventStep {
   key: string;
   reward?: boolean;
   action: string;
+}
+
+/** What the bot does when a message starts with one of the phrases. */
+export interface ReactionStep {
+  kind: 'reaction';
+  phrases: string[];
+  action: string;
+  /** Seconds until it can run again; default 30. */
+  cooldown?: number;
 }
 
 export interface TimerStep {
@@ -139,7 +149,7 @@ export interface AiStep {
   language: 'en' | 'es';
 }
 
-export type SetupStep = CommandStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep | OverlayStep | AiStep;
+export type SetupStep = CommandStep | ReactionStep | EventStep | TimerStep | ListStep | VariableStep | DefaultsStep | OverlayStep | AiStep;
 
 /** An answer of the bot. `pattern` (a regular expression) checks answers that change, such as random ones. */
 export type Reply = string | { shown: string; pattern: string };
@@ -230,7 +240,7 @@ export type Block =
   | { type: 'recipes'; group?: RecipeGroup };
 
 export const DOCS_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'events', 'timers', 'overlay', 'ai', 'builtins', 'tools', 'recipes', 'help',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'ai', 'builtins', 'tools', 'recipes', 'help',
 ] as const;
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];

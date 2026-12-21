@@ -112,6 +112,7 @@ describe('variables script', () => {
 describe('export and import scripts', () => {
   const seed = async () => {
     await getBootedServices().commands.addCommand(OWNER_USER_ID, ['hola', 'hi'], { response: 'Hola!' }, 'saluda');
+    await getBootedServices().reactions.addReaction(OWNER_USER_ID, { phrases: ['buenas'], action: 'Hola!' });
     await getBootedServices().events.addEvent(OWNER_USER_ID, 'eventsub', 'onsub', 'Gracias!');
     await getBootedServices().timers.addTimer(OWNER_USER_ID, 'redes', 15, 'Seguime');
     await getBootedServices().lists.saveList(OWNER_USER_ID, 'cola', { initialItem: { key: 'a', value: 'A' } });
@@ -122,11 +123,12 @@ describe('export and import scripts', () => {
     await seed();
     const result = await runScript('exportData', ['@streamer', 'backup.zip']);
     const file = path.join(temporaryDirectory, 'backup.zip');
-    expect(result.output).toEqual([`Exported 1 commands, 1 events, 1 timers, 1 lists to ${file}.`]);
+    expect(result.output).toEqual([`Exported 1 commands, 1 reactions, 1 events, 1 timers, 1 lists to ${file}.`]);
     const archive = unzipSync(fs.readFileSync(file));
     expect(Object.keys(archive)).toEqual(['data.json']);
     const data = JSON.parse(strFromU8(archive['data.json']!));
     expect(data.commands[0]).toMatchObject({ aliases: ['!hola', '!hi'], description: 'saluda', definition: { response: 'Hola!' } });
+    expect(data.reactions).toEqual([{ phrases: ['buenas'], action: 'Hola!', description: '', cooldownSeconds: 30 }]);
     expect(data.lists[0]).toMatchObject({ name: 'cola', items: [{ key: 'a', value: 'A' }] });
   });
 
@@ -145,7 +147,7 @@ describe('export and import scripts', () => {
     vi.stubEnv('INIT_CWD', os.tmpdir());
     const result = await runScript('exportData', ['streamer']);
     const file = path.join(dataDir, 'backup', 'streamer.zip');
-    expect(result.output).toEqual([`Exported 0 commands, 0 events, 0 timers, 0 lists to ${file}.`]);
+    expect(result.output).toEqual([`Exported 0 commands, 0 reactions, 0 events, 0 timers, 0 lists to ${file}.`]);
     expect(fs.existsSync(file)).toBe(true);
   });
 
@@ -171,6 +173,7 @@ describe('export and import scripts', () => {
       'Import for streamer finished:',
       '  settings: 1 added',
       '  commands: 0 added, 1 already existed',
+      '  reactions: 1 added',
       '  events: 1 added',
       '  timers: 1 added',
       '  lists: 1 added',

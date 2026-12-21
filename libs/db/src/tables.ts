@@ -169,6 +169,22 @@ export interface ChatEventTable {
   description: Generated<string>;
 }
 
+export interface ChatReactionTable {
+  id: Generated<number>;
+  user_id: number;
+  action: string;
+  description: Generated<string>;
+  cooldown_seconds: Generated<number>;
+}
+
+/** The phrases that fire a reaction, lowercase: each one fires one reaction of the channel. */
+export interface ChatReactionPhraseTable {
+  user_id: number;
+  phrase: string;
+  chat_reaction_id: number;
+  position: number;
+}
+
 export interface ChatTimerTable {
   user_id: number;
   name: string;
@@ -230,6 +246,8 @@ export interface Tables {
   overlay_asset: OverlayAssetTable;
   user_variable: UserVariableTable;
   chat_event: ChatEventTable;
+  chat_reaction: ChatReactionTable;
+  chat_reaction_phrase: ChatReactionPhraseTable;
   chat_timer: ChatTimerTable;
   chat_list: ChatListTable;
   chat_list_item: ChatListItemTable;

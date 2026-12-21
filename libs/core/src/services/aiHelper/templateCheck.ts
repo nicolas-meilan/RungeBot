@@ -40,7 +40,7 @@ const newEffects = (): TemplateEffects => ({ lists: new Map(), reads: new Set(),
 
 type Where = 'command' | 'subcommand' | 'event' | 'timer' | 'expiration';
 
-const EVERYWHERE: RuntimeVariable[] = ['BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'LIST'];
+const EVERYWHERE: RuntimeVariable[] = ['BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'LIST', 'CHATTERS'];
 const VARIABLES: Record<Where, RuntimeVariable[]> = {
   command: [...EVERYWHERE, 'USER', 'VALUE', 'DATA'],
   // It has those of whatever calls it.
@@ -103,7 +103,7 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
     effects.reads.add(name.toLowerCase());
     if (field === 'ison' && index === undefined) return true;
     if (NOT_LIST_FIELDS.has(field.toLowerCase()) || rest.length || (index !== undefined && !/^\d+$/.test(index))) {
-      throw new TemplateCheckError(`{LIST.${[name, field, index, ...rest].filter(Boolean).join('.')}} does not exist. A list gives {LIST.${name}.value} (all), {LIST.${name}.value.0} (first), {LIST.${name}.ison}, and {random=({LIST.${name}.value})} picks one.`);
+      throw new TemplateCheckError(`{LIST.${[name, field, index, ...rest].filter(Boolean).join('.')}} does not exist. A list gives {LIST.${name}.value} (all), {LIST.${name}.value.0} (first), {LIST.${name}.ison}, {random=({LIST.${name}.value})} picks one, and {count=({LIST.${name}.value})} counts them.`);
     }
     return index === undefined ? [REHEARSAL_SAMPLE, '2'] : REHEARSAL_SAMPLE;
   };
@@ -128,6 +128,11 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
       if (root === 'USER') {
         if (fields.length !== 1 || !(fields[0] in USER_SAMPLE)) throw new UnknownValueError(`{${path}} does not exist. USER has: ${Object.keys(USER_SAMPLE).join(', ')}.`);
         return USER_SAMPLE[fields[0]];
+      }
+      if (root === 'CHATTERS') {
+        if (path === 'CHATTERS.count') return REHEARSAL_SAMPLE;
+        if (path === 'CHATTERS.displayName' || path === 'CHATTERS.username') return [REHEARSAL_SAMPLE, '2'];
+        throw new UnknownValueError(`{${path}} does not exist. CHATTERS has: count, displayName, username.`);
       }
       if (root === 'DATA' && scope.eventKey) requireEventField(scope.eventKey, fields.join('.'));
       if (root === 'ENDPOINT_RESPONSE' && scope.request) requireResponseField(scope.request, fields.join('.'));

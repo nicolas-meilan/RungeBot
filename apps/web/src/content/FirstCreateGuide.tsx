@@ -8,10 +8,13 @@ import { trackPanelEvent } from '../telemetry/telemetryClient';
 import type { Language } from '../i18n';
 import type { en } from '../i18n/en';
 
-export type GuidedResource = 'commands' | 'events' | 'timers' | 'lists' | 'ai';
+export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'ai';
 
-/** Editable starter copy for the first event/timer action. A timer has no viewer context, so its greeting addresses chat. */
-export const firstCreateAction = (resource: 'events' | 'timers', language: Language) => {
+/** Editable starter copy for the first event, timer, or reaction action. A timer has no viewer context, so its greeting addresses chat. */
+export const firstCreateAction = (resource: 'events' | 'timers' | 'reactions', language: Language) => {
+  if (resource === 'reactions') return language === 'es'
+    ? '¡Hola, {USER.displayName}! Te damos la bienvenida al stream 💜'
+    : 'Hi, {USER.displayName}! Welcome to the stream 💜';
   if (resource === 'events') return language === 'es'
     ? '👋 ¡Hola, {USER.displayName}! Gracias por ser parte del stream 💜'
     : '👋 Hi, {USER.displayName}! Thanks for being part of the stream 💜';
@@ -19,6 +22,9 @@ export const firstCreateAction = (resource: 'events' | 'timers', language: Langu
     ? '👋 ¡Hola, chat! ¿Cómo andan? 💜'
     : '👋 Hi, chat! How’s everyone doing? 💜';
 };
+
+/** The phrases of the first reaction, which greets. */
+export const firstReactionPhrases = (language: Language) => (language === 'es' ? 'hola / buenas / buenas noches' : 'hi / hello / good evening');
 
 const doneKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_created:${channelId}`;
 const dismissedKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide_dismissed:${channelId}`;
@@ -60,6 +66,7 @@ type GuideTextKey = {
 
 const steps: Record<GuidedResource, readonly string[]> = {
   commands: ['name', 'reply', 'variables', 'save'],
+  reactions: ['phrases', 'reply', 'variables', 'save'],
   events: ['name', 'reply', 'variables', 'save'],
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
@@ -80,6 +87,12 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.commands.steps.reply.title', text: 'firstCreateGuides.commands.steps.reply.text' },
     { title: 'firstCreateGuides.commands.steps.variables.title', text: 'firstCreateGuides.commands.steps.variables.text' },
     { title: 'firstCreateGuides.commands.steps.save.title', text: 'firstCreateGuides.commands.steps.save.text' },
+  ],
+  reactions: [
+    { title: 'firstCreateGuides.reactions.steps.phrases.title', text: 'firstCreateGuides.reactions.steps.phrases.text' },
+    { title: 'firstCreateGuides.reactions.steps.reply.title', text: 'firstCreateGuides.reactions.steps.reply.text' },
+    { title: 'firstCreateGuides.reactions.steps.variables.title', text: 'firstCreateGuides.reactions.steps.variables.text' },
+    { title: 'firstCreateGuides.reactions.steps.save.title', text: 'firstCreateGuides.reactions.steps.save.text' },
   ],
   events: [
     { title: 'firstCreateGuides.events.steps.name.title', text: 'firstCreateGuides.events.steps.name.text' },
@@ -156,6 +169,8 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
     const frame = requestAnimationFrame(() => {
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
       if (resource === 'ai') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'start' });
+      // The form of a reaction can too: its phrases show a preview.
+      if (resource === 'reactions') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
       for (const element of [targetOf(resourceSteps[step]), dialog.current]) if (element) resizes.observe(element);
       update();
     });

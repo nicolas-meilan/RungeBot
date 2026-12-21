@@ -5,8 +5,8 @@ import type { Recipe } from './model';
  * replays its conversation: every answer shown here is the one the bot gives.
  */
 
-const TWITCH_HEADERS_USER = { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
-const TWITCH_HEADERS_BOT = { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+const TWITCH_HEADERS_USER = { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+const TWITCH_HEADERS_BOT = { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
 
 export const RECIPES: Recipe[] = [
   {
@@ -86,6 +86,88 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'chat-greeting',
+    group: 'basics',
+    topics: ['reactions'],
+    content: {
+      es: {
+        title: 'Saludar a quien dice hola',
+        summary: 'El bot da la bienvenida cuando alguien saluda en el chat, sin que nadie escriba un comando.',
+        steps: [
+          { kind: 'reaction', phrases: ['hola', 'buenas', 'buenas noches'], action: '¡Hola, {USER.displayName}! Te damos la bienvenida al stream 💜', cooldown: 30 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'Hola a todos!', replies: ['¡Hola, Ana! Te damos la bienvenida al stream 💜'] },
+          { kind: 'chat', user: 'viewer2', message: 'buenas', replies: [] },
+        ],
+        notes: [
+          'Es una [reacción](/docs/reactions), no un comando: responde a mensajes normales que **empiezan** con una de las frases, sin importar mayúsculas ni acentos.',
+          'Beto saluda enseguida y el bot no contesta: la reacción espera 30 segundos antes de repetirse. Súbela si tu chat es muy activo.',
+          'Agrega los saludos de tu comunidad separados por `/`, por ejemplo `hola / buenas / holi`.',
+        ],
+      },
+      en: {
+        title: 'Greet whoever says hi',
+        summary: 'The bot welcomes people on its own when they say hi in the chat, without anyone typing a command.',
+        steps: [
+          { kind: 'reaction', phrases: ['hi', 'hello', 'good evening'], action: 'Hi, {USER.displayName}! Welcome to the stream 💜', cooldown: 30 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'Hi everyone!', replies: ['Hi, Ana! Welcome to the stream 💜'] },
+          { kind: 'chat', user: 'viewer2', message: 'hello', replies: [] },
+        ],
+        notes: [
+          'It is a [reaction](/docs/reactions), not a command: it answers normal messages that **start** with one of the phrases, whatever the capitals or accents.',
+          'Beto says hello right away and the bot does not answer: the reaction waits 30 seconds before it repeats. Raise it if your chat is very active.',
+          'Add the greetings of your community separated by `/`, for example `hi / hello / hey`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'gg-reaction',
+    group: 'basics',
+    topics: ['reactions', 'subcommands'],
+    content: {
+      es: {
+        title: 'Festejar cuando el chat dice GG',
+        summary: 'Alguien escribe gg y el bot festeja en el chat y en la pantalla, como mucho una vez por minuto.',
+        steps: [
+          { kind: 'command', aliases: ['gg'], subcommand: true, response: '🏆 ¡GG! Festeja {USER.displayName}', description: 'La alerta de GG' },
+          { kind: 'overlay', trigger: { command: 'gg' }, elements: [{ type: 'text', text: '¡GG, {USER.displayName}!', style: 'outline', size: 96, duration: 5 }] },
+          { kind: 'reaction', phrases: ['gg', 'buena partida'], action: '{withevent=(!gg)}', cooldown: 60 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'GG', replies: ['🏆 ¡GG! Festeja Ana'], overlay: '«¡GG, Ana!» durante 5 segundos' },
+          { kind: 'chat', user: 'viewer2', message: 'gg chat', replies: [] },
+        ],
+        notes: [
+          'Una reacción sola no muestra nada en el overlay. `{withevent=(!gg)}` ejecuta el comando `gg` y además muestra su alerta.',
+          '`gg` es un [subcomando](/docs/subcommands): nadie lo puede escribir con `!`, solo lo usa la reacción.',
+          'La espera de 60 segundos vale para el mensaje y para la alerta, así nadie puede llenar la pantalla.',
+        ],
+      },
+      en: {
+        title: 'Celebrate when the chat says GG',
+        summary: 'Someone writes gg and the bot celebrates in the chat and on screen, at most once a minute.',
+        steps: [
+          { kind: 'command', aliases: ['gg'], subcommand: true, response: '🏆 GG! {USER.displayName} celebrates', description: 'The GG alert' },
+          { kind: 'overlay', trigger: { command: 'gg' }, elements: [{ type: 'text', text: 'GG, {USER.displayName}!', style: 'outline', size: 96, duration: 5 }] },
+          { kind: 'reaction', phrases: ['gg', 'good game'], action: '{withevent=(!gg)}', cooldown: 60 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'GG', replies: ['🏆 GG! Ana celebrates'], overlay: '“GG, Ana!” for 5 seconds' },
+          { kind: 'chat', user: 'viewer2', message: 'gg chat', replies: [] },
+        ],
+        notes: [
+          'A reaction alone shows nothing on the overlay. `{withevent=(!gg)}` runs the `gg` command and also shows its alert.',
+          '`gg` is a [subcommand](/docs/subcommands): nobody can type it with `!`, only the reaction uses it.',
+          'The 60-second wait covers the message and the alert, so nobody can flood the screen.',
+        ],
+      },
+    },
+  },
+  {
     id: 'dice',
     group: 'basics',
     topics: ['commands', 'functions', 'defaults'],
@@ -122,6 +204,39 @@ export const RECIPES: Recipe[] = [
           '`{sides}` is lowercase and is not a variable of the bot, so it is an **argument**: what is typed after the command.',
           '`{random=(1,{sides})}` gives a whole number between 1 and the sides.',
           'The `VOID_ARGUMENTS` default value says what to use when the command gets no arguments: 6 sides.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'marry-kill',
+    group: 'basics',
+    topics: ['variables', 'functions'],
+    content: {
+      es: {
+        title: 'Me caso, mato y tengo una aventura con…',
+        summary: 'Un juego con tres personas al azar de las que están en el chat, sin repetir.',
+        steps: [
+          { kind: 'command', aliases: ['destino'], response: '{if=({CHATTERS.count} < 3 / Hacen falta al menos 3 personas más en el chat / {USER.displayName} se casa con {randomunique=({CHATTERS.displayName})} 💍, mata a {randomunique=({CHATTERS.displayName})} 🔪 y tiene una aventura con {randomunique=({CHATTERS.displayName})} 🔥)}', description: 'Con quién te casas, a quién matas y con quién tienes una aventura' },
+        ],
+        conversation: [{ kind: 'chat', user: 'viewer', message: '!destino', replies: [{ shown: 'Ana se casa con Carla 💍, mata a Beto 🔪 y tiene una aventura con Dani 🔥', pattern: '^Ana se casa con (Beto|Carla|Dani) 💍, mata a (?!\\1)(Beto|Carla|Dani) 🔪 y tiene una aventura con (?!\\1|\\2)(Beto|Carla|Dani) 🔥$' }] }],
+        notes: [
+          '`{CHATTERS.displayName}` son las personas conectadas al chat, aunque no escriban. No cuenta a quien usó el comando, así que nadie se casa consigo mismo.',
+          '`{randomunique=(...)}` elige una al azar y no la vuelve a dar en el mismo mensaje. Con `random` podría salir la misma tres veces.',
+          'Si dice que falta gente y no es así, el streamer tiene que cerrar sesión en el panel y volver a entrar: es un permiso nuevo de Twitch.',
+        ],
+      },
+      en: {
+        title: 'Marry, kill, and have a fling with…',
+        summary: 'A game with three random people of those in the chat, without repeats.',
+        steps: [
+          { kind: 'command', aliases: ['destiny'], response: '{if=({CHATTERS.count} < 3 / It takes at least 3 more people in the chat / {USER.displayName} marries {randomunique=({CHATTERS.displayName})} 💍, kills {randomunique=({CHATTERS.displayName})} 🔪, and has a fling with {randomunique=({CHATTERS.displayName})} 🔥)}', description: 'Who you marry, who you kill, and who you have a fling with' },
+        ],
+        conversation: [{ kind: 'chat', user: 'viewer', message: '!destiny', replies: [{ shown: 'Ana marries Carla 💍, kills Beto 🔪, and has a fling with Dani 🔥', pattern: '^Ana marries (Beto|Carla|Dani) 💍, kills (?!\\1)(Beto|Carla|Dani) 🔪, and has a fling with (?!\\1|\\2)(Beto|Carla|Dani) 🔥$' }] }],
+        notes: [
+          '`{CHATTERS.displayName}` is everyone connected to the chat, even without writing. It leaves out whoever used the command, so nobody marries themselves.',
+          '`{randomunique=(...)}` picks one at random and does not give it again in the same message. With `random`, the same one could come out three times.',
+          'If it says people are missing and they are not, the broadcaster has to log out of the panel and log in again: it is a new Twitch permission.',
         ],
       },
     },
@@ -888,7 +1003,7 @@ export const RECIPES: Recipe[] = [
     group: 'apis',
     topics: ['requests', 'variables'],
     api: [
-      { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', category: 'inspirational' }] },
+      { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', work: '', categories: ['inspirational'] }] },
     ],
     content: {
       es: {
@@ -901,7 +1016,7 @@ export const RECIPES: Recipe[] = [
             aliases: ['frase'],
             response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
             description: 'Una frase célebre (en inglés)',
-            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'No pude traer una frase (error {ENDPOINT_ERROR.status})' },
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'No pude traer una frase (error {ENDPOINT_ERROR.status})' },
           },
         ],
         conversation: [
@@ -923,7 +1038,7 @@ export const RECIPES: Recipe[] = [
             aliases: ['quote'],
             response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
             description: 'A famous quote',
-            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'Could not get a quote (error {ENDPOINT_ERROR.status})' },
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'Could not get a quote (error {ENDPOINT_ERROR.status})' },
           },
         ],
         conversation: [
@@ -968,7 +1083,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['idjuego'],
             subcommand: true,
-            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
             description: 'El ID de Twitch de una categoría',
             request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: TWITCH_HEADERS_BOT, error: 'No encontré la categoría {juego}' },
           },
@@ -992,8 +1107,8 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'mod', message: '!juego VALORANT', replies: ['🎮 Categoría nueva: VALORANT'] },
         ],
         notes: [
-          'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. Un header `Authorization` con un token de Twitch recibe solo el prefijo `Bearer`.',
-          'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`.',
+          'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. En el header `Authorization`, el token va después de `Bearer` y un espacio: el bot no lo agrega.',
+          'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`. Si la categoría no existe responde `unknown`, que Twitch rechaza: así `!juego` avisa del error y no cambia nada.',
           'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitas, cambia el separador del comando.',
         ],
       },
@@ -1019,7 +1134,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['gameid'],
             subcommand: true,
-            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
             description: 'The Twitch ID of a category',
             request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: TWITCH_HEADERS_BOT, error: 'Could not find the category {game}' },
           },
@@ -1043,8 +1158,8 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'mod', message: '!game VALORANT', replies: ['🎮 New category: VALORANT'] },
         ],
         notes: [
-          'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. An `Authorization` header with a Twitch token gets the `Bearer` prefix by itself.',
-          'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`.',
+          'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. In the `Authorization` header, the token goes after `Bearer` and a space: the bot does not add it.',
+          'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`. When the category does not exist it answers `unknown`, which Twitch refuses: so `!game` shows its error and changes nothing.',
           'The title is a single argument: it cannot contain `/`, because `/` separates arguments. If you need it, change the command\'s separator.',
         ],
       },

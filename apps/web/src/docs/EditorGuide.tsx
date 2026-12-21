@@ -7,10 +7,11 @@ import { TemplateHelp } from './TemplateHelp';
 import type { TemplateTarget } from './templateTarget';
 import { DocsLink } from './DocsLink';
 
-export type EditorGuideKind = 'command' | 'event' | 'timer' | 'expiration';
+export type EditorGuideKind = 'command' | 'reaction' | 'event' | 'timer' | 'expiration';
 
 const GUIDE_PAGE: Record<EditorGuideKind, { page: DocsPageId; section?: string }> = {
   command: { page: 'commands', section: 'create' },
+  reaction: { page: 'reactions', section: 'create' },
   event: { page: 'events' },
   timer: { page: 'timers', section: 'create' },
   expiration: { page: 'lists', section: 'expiration' },

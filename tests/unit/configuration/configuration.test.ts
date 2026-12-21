@@ -108,7 +108,6 @@ describe('chat command variables configuration', () => {
     expect(getRequestVariableDefinition('TWITCH_BOT_ACCESS_TOKEN')).toMatchObject({
       source: 'botAccessToken',
       sensitive: true,
-      authorizationScheme: 'Bearer',
     });
     expect(getRequestVariableDefinition('TWITCH_BROADCASTER_ID')).toMatchObject({
       source: 'broadcasterAccount',

@@ -322,7 +322,7 @@ const parseDirectiveValue = (source: string, field: 'headers' | 'body'): unknown
     && (
       /^\{[a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)*\}$/i.test(value)
       || findChatCommandVariableReferences(value).length === 1
-      || /^\{(?:math|random|if|join|separator|split|truncate|sortlist|username|compareDate)\s*=/i.test(value)
+      || /^\{(?:math|random|randomunique|if|join|separator|split|count|truncate|uppercase|lowercase|sortlist|username|compareDate)\s*=/i.test(value)
     )
   ) return value;
   if (value.startsWith('{')) return parseDirectiveObject(value, field);
@@ -343,17 +343,7 @@ const normalizeEndpointHeaders = (headers: Record<string, unknown>): Record<stri
   const normalizedHeaders: Record<string, string> = {};
   for (const [name, rawValue] of Object.entries(headers)) {
     if (typeof rawValue !== 'string') throw new Error('Endpoint header values must be strings.');
-    const sanitizedValue = sanitizeText(rawValue);
-    const variableReference = findChatCommandVariableReferences(sanitizedValue)[0];
-    const definition = variableReference
-      ? getChatCommandVariableDefinition(variableReference)
-      : undefined;
-    const value = name.toLowerCase() === 'authorization'
-      && definition?.authorizationScheme === 'Bearer'
-      && sanitizedValue === `{${variableReference}}`
-      ? `${definition.authorizationScheme} ${sanitizedValue}`
-      : sanitizedValue;
-    normalizedHeaders[name] = value;
+    normalizedHeaders[name] = sanitizeText(rawValue);
   }
   return normalizedHeaders;
 };
@@ -852,6 +842,8 @@ type TemplateEvaluationState = {
   operations: number;
   output?: CommandSideOutput;
   rehearsal?: TemplateRehearsal;
+  /** What {randomunique=(...)} already gave in this text. */
+  drawn?: Set<string>;
 };
 
 const consumeTemplateOperation = (state: TemplateEvaluationState, depth: number): void => {
@@ -1046,7 +1038,8 @@ const renderListFunctionArguments = async (
 };
 
 export const TEMPLATE_FUNCTION_NAMES: readonly string[] = [
-  'math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate',
+  'math', 'random', 'randomunique', 'if', 'join', 'separator', 'split', 'count', 'truncate', 'uppercase', 'lowercase', 'sortlist',
+  'username', 'compareDate',
   'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES,
 ];
 const TEMPLATE_FUNCTION_PATTERN = new RegExp(`^(${TEMPLATE_FUNCTION_NAMES.join('|')})\\s*=\\s*\\(`, 'i');
@@ -1214,6 +1207,22 @@ const evaluateCommandExpression = async (
     if (normalizedFunctionName === 'username') {
       const value = await renderTemplateInternal(body.trim(), context, state, depth + 1, resolveTemplateCommand);
       return normalizeTwitchUsername(value) || '';
+    }
+    if (normalizedFunctionName === 'uppercase' || normalizedFunctionName === 'lowercase') {
+      const text = await renderTemplateInternal(body.trim(), context, state, depth + 1, resolveTemplateCommand);
+      return normalizedFunctionName === 'uppercase' ? text.toUpperCase() : text.toLowerCase();
+    }
+    if (normalizedFunctionName === 'count') {
+      return (await evaluateListArgument('count', body, context, state, depth + 1, resolveTemplateCommand)).length;
+    }
+    if (normalizedFunctionName === 'randomunique') {
+      const values = await evaluateListArgument('randomunique', body, context, state, depth + 1, resolveTemplateCommand);
+      const drawn = state.drawn ??= new Set();
+      const left = values.filter((value) => !drawn.has(String(value)));
+      if (!left.length) return '';
+      const value = left[randomInt(0, left.length)];
+      drawn.add(String(value));
+      return value;
     }
     if (normalizedFunctionName === 'comparedate') {
       const parameters = splitTopLevelValues(body);
@@ -1571,6 +1580,26 @@ const evaluateIfExpression = async (
     depth + 1,
     resolveTemplateCommand,
   );
+};
+
+/** The values of a function that takes only a list. A list without items, or one that does not exist, has none. */
+const evaluateListArgument = async (
+  name: string,
+  source: string,
+  context: Record<string, unknown>,
+  state: TemplateEvaluationState,
+  depth: number,
+  resolveTemplateCommand?: TemplateCommandResolver,
+): Promise<unknown[]> => {
+  const parameters = splitTopLevelValues(source);
+  const value = parameters.length === 1
+    ? await evaluateCommandExpression(parameters[0], context, state, depth, resolveTemplateCommand)
+    : undefined;
+  if (Array.isArray(value)) return value;
+  if (parameters.length !== 1 || (value !== '' && value !== undefined && !state.rehearsal)) {
+    throw new Error(`${name} requires one list of values, such as {LIST.name.value}.`);
+  }
+  return [];
 };
 
 const evaluateRandomExpression = async (

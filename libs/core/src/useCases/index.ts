@@ -5,6 +5,7 @@ import { createChannelSettingsService, type ChannelSettingsService } from './cha
 import { createCommandService, type CommandService } from './commands';
 import { createEventService, type EventService } from './events';
 import { createListService, type ListService } from './lists';
+import { createReactionService, type ReactionService } from './reactions';
 import { createTimerService, type TimerService } from './timers';
 import { createVariableService, type VariableService } from './variables';
 import { createOverlayService, type OverlayService } from './overlay';
@@ -17,6 +18,7 @@ export interface Services {
   commands: CommandService;
   events: EventService;
   timers: TimerService;
+  reactions: ReactionService;
   lists: ListService;
   variables: VariableService;
   channelSettings: ChannelSettingsService;
@@ -26,7 +28,7 @@ export interface Services {
 }
 
 /** The part of a channel a write changed, for whoever shows it live (the panel). */
-export type ChannelChange = 'commands' | 'events' | 'timers' | 'lists' | 'settings';
+export type ChannelChange = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'settings';
 
 /** Called after every successful write of the channel's content. It must not throw. */
 export type ChannelChangeListener = (channelId: number, change: ChannelChange) => void;
@@ -63,6 +65,7 @@ export const createServices = (repos: Repositories, { onChange }: ServicesOption
   commands: notifying(createCommandService(repos), 'commands', [
     'addCommand', 'updateCommand', 'updateDescription', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
   ], onChange),
+  reactions: notifying(createReactionService(repos), 'reactions', ['addReaction', 'updateReaction', 'removeReaction'], onChange),
   events: notifying(createEventService(repos), 'events', ['addEvent', 'removeEvent'], onChange),
   timers: notifying(createTimerService(repos), 'timers', ['addTimer', 'removeTimer'], onChange),
   lists: notifying(createListService(repos), 'lists', [

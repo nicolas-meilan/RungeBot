@@ -32,6 +32,7 @@ const sampleData = () => ({
       defaults: [{ targetField: '$arguments', lookupValues: ['VOID_ARGUMENTS'], values: { a: 'A', b: 'B' } as Record<string, string> }],
     },
   ],
+  reactions: [{ phrases: [' Hola ', 'BUENAS   noches'], action: ' ¡Hola! ', cooldownSeconds: 60 }],
   events: [{ sourceType: 'eventsub', eventKey: ' OnSub ', action: 'Gracias!', description: 'sub' }],
   timers: [{ name: 'Follow Me', intervalMinutes: 15, action: 'Seguime' }],
   lists: [{
@@ -69,6 +70,7 @@ describe('parseExportedData', () => {
       definition: { response: 'Rango de {player}: {region}' },
       defaults: [{ targetField: '$result', lookupValues: ['runge'], values: { $result: 'Inmortal' } as Record<string, string> }],
     });
+    expect(parsed.reactions).toEqual([{ phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 60 }]);
     expect(parsed.events).toEqual([{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }]);
     expect(parsed.timers).toEqual([{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }]);
     expect(parsed.lists[0]).toEqual({
@@ -81,7 +83,7 @@ describe('parseExportedData', () => {
   });
 
   it('accepts missing sections', () => {
-    expect(getBootedServices().channels.parseExportedData({})).toEqual({ settings: undefined, commands: [], events: [], timers: [], lists: [] });
+    expect(getBootedServices().channels.parseExportedData({})).toEqual({ settings: undefined, commands: [], reactions: [], events: [], timers: [], lists: [] });
   });
 
   it.each([
@@ -111,6 +113,13 @@ describe('parseExportedData', () => {
     [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: 'x', lookupValues: ['k'], values: { x: 'a', X: 'b' } }] }] }, 'Invalid default field "X".'],
     [{ commands: [{ aliases: ['a'], definition: { response: '{x} {y}' }, defaults: [{ targetField: '$arguments', lookupValues: ['VOID_ARGUMENTS'], values: { x: '1' } }] }] }, 'Argument defaults must use VOID_ARGUMENTS'],
     [{ commands: [{ aliases: ['a'], definition: { response: '{x}' }, defaults: [{ targetField: '$result', lookupValues: ['k'], values: { x: '1' } }] }] }, 'Result defaults require one string result value.'],
+    [{ reactions: {} }, '"reactions" must be an array.'],
+    [{ reactions: [{ phrases: 'hola', action: 'a' }] }, 'Reactions require phrases (an array of texts) and action.'],
+    [{ reactions: [{ phrases: ['hola'] }] }, 'Reactions require phrases (an array of texts) and action.'],
+    [{ reactions: [{ phrases: [], action: 'a' }] }, 'A reaction needs between 1 and 20 phrases.'],
+    [{ reactions: [{ phrases: ['hola'], action: ' ' }] }, 'The reaction action must have between 1 and 4000 characters.'],
+    [{ reactions: [{ phrases: ['hola'], action: 'a', cooldownSeconds: 0 }] }, 'The reaction wait must be whole seconds between 5 and 86400.'],
+    [{ reactions: [{ phrases: ['qué'], action: 'a' }, { phrases: ['QUE'], action: 'b' }] }, 'The phrase "que" belongs to two reactions.'],
     [{ events: [{ sourceType: 'chat', eventKey: 'k', action: 'a' }] }, 'Events require sourceType (eventsub or powerup), eventKey, and action.'],
     [{ events: [{ sourceType: 'eventsub', eventKey: 'k', action: ' ' }] }, 'Event "k" exceeds the allowed lengths.'],
     [{ events: [{ sourceType: 'eventsub', eventKey: 'K', action: 'a' }, { sourceType: 'eventsub', eventKey: 'k', action: 'b' }] }, 'Event "k" is repeated.'],
@@ -145,6 +154,7 @@ describe('import and export', () => {
     expect(summary).toEqual({
       settings: { added: 1, skipped: 0 },
       commands: { added: 2, skipped: 0 },
+      reactions: { added: 1, skipped: 0 },
       events: { added: 1, skipped: 0 },
       timers: { added: 1, skipped: 0 },
       lists: { added: 1, skipped: 0 },
@@ -170,6 +180,7 @@ describe('import and export', () => {
           defaults: [{ targetField: '$arguments', lookupValues: ['void_arguments'], values: { a: 'A', b: 'B' } as Record<string, string> }],
         },
       ],
+      reactions: [{ phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 60 }],
       events: [{ sourceType: 'eventsub', eventKey: 'onsub', action: 'Gracias!', description: 'sub' }],
       timers: [{ name: 'follow_me', intervalMinutes: 15, action: 'Seguime', description: '' }],
       lists: [{
@@ -223,6 +234,7 @@ describe('import and export', () => {
     expect(summary).toEqual({
       settings: { added: 0, skipped: 1 },
       commands: { added: 0, skipped: 2 },
+      reactions: { added: 0, skipped: 1 },
       events: { added: 0, skipped: 1 },
       timers: { added: 0, skipped: 1 },
       lists: { added: 0, skipped: 1 },
@@ -253,6 +265,7 @@ describe('import and export', () => {
 
     expect(summary.commands).toEqual({ added: 0, skipped: 0, replaced: 1 });
     const exported = await transfer.exportUserData(userId);
+    expect(exported.reactions).toHaveLength(1);
     expect(exported.commands).toHaveLength(2);
     expect(exported.commands[0]).toEqual({
       aliases: ['!rango', '!rank'],
@@ -278,6 +291,7 @@ describe('import and export', () => {
     const exported = await transfer.exportUserData(userId);
     expect(exported).toEqual({
       commands: [{ aliases: ['!solo'], description: '', definition: { response: 'único' } }],
+      reactions: [],
       events: [],
       timers: [],
       lists: [],
@@ -405,6 +419,7 @@ describe('import and export', () => {
   it('exports an account without data', async () => {
     await expect(transfer.exportUserData(userId)).resolves.toEqual({
       commands: [],
+      reactions: [],
       events: [],
       timers: [],
       lists: [],

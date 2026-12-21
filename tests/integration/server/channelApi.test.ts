@@ -7,6 +7,7 @@ import type { RunningApplication } from '../../../apps/server/src/index';
 import type { BotEventsServer } from '../../../apps/server/src/services/botEvents';
 import { bootApp, execute, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
+import { http as mock, HttpResponse } from 'msw';
 import {
   createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, TestRequest,
 } from '../../helpers/server';
@@ -67,6 +68,8 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['POST', '/commands', newCommand],
   ['PUT', '/commands/saludo', { aliases: ['saludo'], definition: { response: 'Hola' } }],
   ['GET', '/commands/saludo/defaults'],
+  ['GET', '/reactions'],
+  ['POST', '/reactions', () => ({ phrases: [`hola ${++created}`], action: 'Hola' })],
   ['GET', '/events'],
   ['PUT', '/events/eventsub/onfollow', { action: 'Gracias {user}' }],
   ['GET', '/timers'],
@@ -76,6 +79,7 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/status'],
   ['POST', '/status/pause', undefined, true],
   ['POST', '/status/resume', undefined, true],
+  ['GET', '/login-permissions', undefined, true],
   ['POST', '/messages', { text: 'Hola chat' }],
   ['GET', '/variables', undefined, true],
   ['PUT', '/variables/API_KEY', { value: 'secreto' }, true],
@@ -266,6 +270,24 @@ describe('channel API', () => {
     supervisor.reloadTimers.mockClear();
     await expect(as('streamer', channel('/timers/redes'), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
     expect(supervisor.reloadTimers).toHaveBeenCalledWith(OWNER_USER_ID);
+  });
+
+  it('manages the reactions, and says what is wrong with them', async () => {
+    const add = (body: unknown) => as('streamer', channel('/reactions'), { method: 'POST', body });
+    const added = await add({ phrases: ['  HOLA ', 'Buenas   Noches'], action: ' ¡Hola! ' });
+    expect(added).toMatchObject({ status: 201, body: { phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 30 } });
+    await expect(add({ phrases: ['Hóla'], action: 'Otra' })).resolves.toMatchObject({ status: 400, body: { message: 'The phrase "hóla" already belongs to another reaction.' } });
+    await expect(add({ phrases: ['!hola'], action: 'Otra' })).resolves.toMatchObject({ status: 400, body: { message: '"!hola" is written like a command: remove the symbol at the start.' } });
+    await expect(add({ phrases: 'hola', action: 'Otra' })).resolves.toMatchObject({ status: 400 });
+
+    const path = channel(`/reactions/${added.body.id}`);
+    await expect(as('streamer', path, { method: 'PUT', body: { phrases: ['hola'], action: 'Hola de nuevo', description: 'Saludo', cooldownSeconds: 60 } }))
+      .resolves.toMatchObject({ status: 200, body: { id: added.body.id, phrases: ['hola'], action: 'Hola de nuevo', description: 'Saludo', cooldownSeconds: 60 } });
+    await expect(as('streamer', channel('/reactions'))).resolves.toMatchObject({ body: [{ id: added.body.id, phrases: ['hola'], cooldownSeconds: 60 }] });
+    await expect(as('streamer', channel('/reactions/999'), { method: 'PUT', body: { phrases: ['chau'], action: 'Chau' } })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', path, { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+    await expect(as('streamer', path, { method: 'DELETE' })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/reactions'))).resolves.toMatchObject({ body: [] });
   });
 
   it('manages lists and their items', async () => {
@@ -624,12 +646,18 @@ describe('channel API', () => {
       expect(timer.data.lists.map((each: { name: string }) => each.name)).toEqual(['cola']);
       expect(alertNames(timer.data)).toEqual(['!gracias']);
 
+      const reactionId = (await as('streamer', channel('/reactions'), { method: 'POST', body: { phrases: ['gracias'], action: '{withevent=(!gracias)}' } })).body.id;
+      const reaction = await download(`reactions/${reactionId}`);
+      expect(reaction.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
+      expect(reaction.data.reactions).toEqual([{ phrases: ['gracias'], action: '{withevent=(!gracias)}', description: '', cooldownSeconds: 30 }]);
+      expect(alertNames(reaction.data)).toEqual(['!gracias']);
+
       const list = await download('lists/cola');
       expect(list.files).toEqual(['data.json']);
       expect(list.data).toMatchObject({ commands: [], events: [], timers: [], lists: [{ name: 'cola', isAvailable: true, items: [] }] });
       expect(list.data.overlay).toBeUndefined();
 
-      for (const missing of ['timers/nada', 'lists/nada', 'commands/nada', 'events/eventsub/onsub', 'overlay/eventsub%3Aonsub', 'overlay/builtin%3Ahelp', 'overlay/nada', `overlay/command%3A${thanks.body.id + 99}`]) {
+      for (const missing of ['timers/nada', 'reactions/999', 'lists/nada', 'commands/nada', 'events/eventsub/onsub', 'overlay/eventsub%3Aonsub', 'overlay/builtin%3Ahelp', 'overlay/nada', `overlay/command%3A${thanks.body.id + 99}`]) {
         await expect(as('streamer', channel(`/export/${missing}`)), missing).resolves.toMatchObject({ status: 404 });
       }
       await expect(as('streamer', channel('/export/events/otro/onfollow'))).resolves.toMatchObject({ status: 400 });
@@ -683,6 +711,10 @@ describe('channel API', () => {
       await expect(importInto(timer.bytes)).resolves.toMatchObject({ status: 200, body: { timers: { added: 1 }, commands: { skipped: 2 } } });
       expect(supervisor.reloadTimers).toHaveBeenCalledWith(otherId);
       await expect(as('other', `/api/channels/${otherPublicId}/timers`)).resolves.toMatchObject({ body: [expect.objectContaining({ name: 'anuncio' })] });
+      // The bot had already read that the channel had no reactions: the import makes it read them again.
+      await expect(getBootedRepos().chatReactions.getChatReactions(otherId)).resolves.toEqual([]);
+      await expect(importInto(reaction.bytes)).resolves.toMatchObject({ status: 200, body: { reactions: { added: 1 }, commands: { skipped: 1 } } });
+      await expect(getBootedRepos().chatReactions.getChatReactions(otherId)).resolves.toEqual([expect.objectContaining({ phrases: ['gracias'] })]);
       // Nothing of the first channel changed.
       expect((await as('streamer', channel('/overlay/assets'))).body).toHaveLength(3);
     } finally {
@@ -746,6 +778,52 @@ describe('bot pause', () => {
       expect(at).toBeGreaterThan(Date.now() - 60_000);
     });
     expect(supervisor.resumeChannel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('permissions of the logins', () => {
+  const BOT_SCOPES = ['chat:read', 'chat:edit', 'clips:edit', 'moderator:read:followers', 'moderator:manage:banned_users'];
+  const missing = async () => (await as('streamer', channel('/login-permissions'))).body;
+  /** Logs the bot in with these scopes, as an old login would have left it. */
+  const botLogin = async (scopes: string[]) => {
+    mockTwitchAccounts(network, { ...ACCOUNTS, botty: { user_id: '2002', login: 'botty', scopes } });
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'botty-a', refresh_token: 'botty-r' });
+    // The new mock forgot what the streamer's login granted.
+    cookies.streamer = await panelLogin(url, 'streamer');
+  };
+
+  beforeEach(() => start());
+
+  it('has nothing to say when both accounts granted everything', async () => {
+    await botLogin(BOT_SCOPES);
+    await expect(missing()).resolves.toEqual({ missing: [] });
+  });
+
+  it('names the account whose login is older than a permission', async () => {
+    await botLogin(BOT_SCOPES.filter((scope) => scope !== 'clips:edit'));
+    await expect(missing()).resolves.toEqual({ missing: ['bot'] });
+    mockTwitchAccounts(network, {
+      streamer: { ...ACCOUNTS.streamer, scopes: ['channel:manage:broadcast'] }, botty: { user_id: '2002', login: 'botty', scopes: BOT_SCOPES },
+    });
+    await expect(missing()).resolves.toEqual({ missing: ['broadcaster'] });
+  });
+
+  it('counts a bot that is the broadcaster once, with the permissions of both', async () => {
+    const { channels } = getBootedRepos();
+    await channels.assignBotToChannel(OWNER_USER_ID, await channels.ensureBot(OWNER_USER_ID));
+    // The login of the broadcaster alone did not ask for the bot's chat permissions.
+    await expect(missing()).resolves.toEqual({ missing: ['broadcaster'] });
+    cookies.streamer = await panelLogin(url, 'streamer');
+    await expect(missing()).resolves.toEqual({ missing: [] });
+  });
+
+  it('has nothing to say when Twitch does not answer', async () => {
+    network.use(
+      mock.get('https://id.twitch.tv/oauth2/validate', () => HttpResponse.error()),
+      mock.post('https://id.twitch.tv/oauth2/token', () => HttpResponse.error()),
+    );
+    await expect(as('streamer', channel('/login-permissions'))).resolves.toMatchObject({ status: 200, body: { missing: [] } });
+    expect(logger.warn).toHaveBeenCalledWith('The permissions of streamer could not be read:', expect.anything());
   });
 });
 

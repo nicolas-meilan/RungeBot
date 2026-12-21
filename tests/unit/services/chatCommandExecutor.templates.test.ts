@@ -370,3 +370,26 @@ describe('evaluation limits', () => {
     await expect(render('{VALUE}'.repeat(50), { VALUE: 'x' })).resolves.toBe('x'.repeat(50));
   });
 });
+
+describe('letter case, count, and randomunique', () => {
+  const context = { VALUE: 'Hola, Ñandú', LIST: queueList };
+
+  it('changes the letter case of any text, commas and other functions included', async () => {
+    await expect(render('{uppercase=({VALUE})}', context)).resolves.toBe('HOLA, ÑANDÚ');
+    await expect(render('{lowercase=({uppercase=({VALUE})} YA)}', context)).resolves.toBe('hola, ñandú ya');
+  });
+
+  it('counts the values of a list, and none in a missing one', async () => {
+    await expect(render('{count=({LIST.queue.value})} {count=({LIST.nope.value})} {count=({split=({VALUE}, ",")})}', context)).resolves.toBe('3 0 2');
+    await expect(render('{if=({count=({LIST.queue.value})} > 2 / many / few)}', context)).resolves.toBe('many');
+    await expect(render('{count=({VALUE})}', context)).rejects.toThrow('count requires one list');
+  });
+
+  it('never gives the same value twice in one text, then gives nothing, and starts over in the next', async () => {
+    randomInt.mockReturnValue(0);
+    const template = '{randomunique=({LIST.queue.value})}-{randomunique=({LIST.queue.value})}-{randomunique=({LIST.queue.value})}-{randomunique=({LIST.queue.value})}';
+    await expect(render(template, context)).resolves.toBe('Ana-Beto-Caro-');
+    await expect(render(template, context)).resolves.toBe('Ana-Beto-Caro-');
+    await expect(render('{randomunique=(1,6)}', context)).rejects.toThrow('randomunique requires one list');
+  });
+});

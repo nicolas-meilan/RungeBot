@@ -24,6 +24,8 @@ describe('schema', () => {
       'chat_list_item',
       'chat_permission_role',
       'chat_permission_role_alias',
+      'chat_reaction',
+      'chat_reaction_phrase',
       'chat_timer',
       'installation',
       'oauth_tokens',

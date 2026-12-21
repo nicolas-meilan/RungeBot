@@ -35,17 +35,18 @@ export const AI_GUIDE_EXAMPLE = {
         request: {
           method: 'GET',
           url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: '{TWITCH_USER_ACCESS_TOKEN}' },
+          headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}' },
           error: 'Twitch failed ({ENDPOINT_ERROR.status})',
         },
       },
     },
   ],
+  reactions: [{ phrases: ['hello', 'hi'], action: 'Hi, {USER.displayName}!' }],
   events: [
-    { sourceType: 'eventsub', eventKey: 'onraid', action: 'Thanks for the raid, {DATA.from_broadcaster_user_name}!', description: '' },
-    { sourceType: 'powerup', eventKey: 'hydrate', action: '{USER.displayName} says: drink water!', description: '' },
+    { sourceType: 'eventsub', eventKey: 'onraid', action: 'Thanks for the raid, {DATA.from_broadcaster_user_name}!' },
+    { sourceType: 'powerup', eventKey: 'hydrate', action: '{USER.displayName} says: drink water!' },
   ],
-  timers: [{ name: 'dice_tip', intervalMinutes: 30, action: 'Try !dice', description: '' }],
+  timers: [{ name: 'dice_tip', intervalMinutes: 30, action: 'Try !dice' }],
   lists: [{ name: 'queue', isAvailable: true, items: [{ key: 'ana', value: 'Ana' }] }],
   overlay: {
     width: 1920,
@@ -71,7 +72,7 @@ export const AI_GUIDE_EXAMPLE = {
 };
 
 const CONTEXT_NAMES: Record<TemplateContext, string> = {
-  command: 'command', request: 'request', response: 'response', error: 'error', event: 'event', timer: 'timer', expiration: 'list expiration',
+  command: 'command', request: 'request', response: 'response', error: 'error', reaction: 'reaction', event: 'event', timer: 'timer', expiration: 'list expiration',
 };
 const COMMAND_CONTEXTS: TemplateContext[] = ['command', 'request', 'response', 'error'];
 
@@ -85,7 +86,7 @@ const whereOf = (contexts: TemplateContext[]): string => {
 
 const entryLine = ({ insert, example, description }: ReferenceEntry): string => {
   const shown = typeof example === 'string' ? example : example?.en;
-  return `- \`${insert}\` ${description.en}${shown && shown !== insert ? ` Ex: \`${shown}\`` : ''}`;
+  return `- \`${insert}\` ${description.en}${shown && shown !== insert && !description.en.includes(`\`${shown}\``) ? ` Ex: \`${shown}\`` : ''}`;
 };
 
 /** Entries under the places they work in, each place once. */
@@ -112,7 +113,7 @@ const builtins = (): string => [...INFO_BUILTINS, ...ADMIN_BUILTINS].map(({ comm
 /** The whole guide, in Markdown. */
 export const aiGuide = (): string => `# RungeBot guide for AI agents
 
-RungeBot is a Twitch chat bot configured from a panel. Help the user with commands, events, timers, lists, and OBS overlay alerts. This file is complete: do not open other pages.
+RungeBot is a Twitch chat bot configured from a panel. Help the user with commands, reactions, events, timers, lists, and OBS overlay alerts. This file is complete: do not open other pages.
 
 ## Rules
 
@@ -128,12 +129,12 @@ Responses and actions are text with \`{...}\`. Twitch shows up to 500 characters
 
 - Argument: a lowercase \`{name}\` is what the viewer types after the command. Several are typed in order, separated by \`/\` (or \`argumentSeparator\`; only with 2+ arguments). \`optionalArguments\` lists names that can be left out.
 - Functions nest. Parts are separated by \`/\` or \`,\` as shown; quote a text containing a comma. List functions answer true/false: put them in \`if\` or \`silent\`.
-- Call a command: \`{command=(!alias value)}\`; with several arguments, \`{command=(!alias a=1 / b=2)}\`. Plain \`!alias\` text runs nothing. The called command must allow everyone the caller allows; events and timers can call any.
-- Lists: \`{LIST.name.value}\` all values, \`{LIST.name.value.0}\` first, \`{LIST.name.find(key).field}\` one item, \`{LIST.name.ison}\` open. Missing fields show \`void\`.
+- Call a command: \`{command=(!alias value)}\`; with several arguments, \`{command=(!alias a=1 / b=2)}\`. Plain \`!alias\` text runs nothing. The called command must allow everyone the caller allows; events and timers can call any; reactions, those the viewer can use.
+- Lists, \`{LIST.}\`: \`{LIST.name.value}\` all values, \`{LIST.name.value.0}\` first, \`{LIST.name.find(key).field}\` one item, \`{LIST.name.ison}\` open. Missing fields show \`void\`.
 
 ### Variables
 
-${byPlace(VARIABLES)}
+${/* The rule about lists above says more. */ byPlace(VARIABLES.filter(({ name }) => name !== 'LIST'))}
 
 Only in a request's url, headers, and body:
 ${REQUEST_VARIABLES.map(({ insert, description, secret }) => `- \`${insert}\` ${description.en}${secret ? ' Headers only.' : ''}`).join('\n')}
@@ -151,12 +152,13 @@ ${eventLines()}
 
 ## Import file
 
-A JSON object; every section is optional: \`commands\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace commands with the same alias. "Replace everything" deletes the rest of the channel: warn about it.
+A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace commands with the same alias. "Replace everything" deletes the rest of the channel: warn about it.
 
 - Names (aliases, lists, timers): a-z, 0-9, _. Aliases go without \`!\` and cannot be built-in: ${builtins()}.
 - commands: \`allowedRoles\` any of ${COMMAND_ROLES.join(', ')} (BASIC = everyone, the default; [] = only the broadcaster; each role counts alone, so list VIP and MOD for both). \`isSubcommand\`: true if only other actions call it. \`response\` up to 4000 characters, \`cooldownSeconds\` 1-86400. Values for when nothing is typed: \`"defaults":[{"targetField":"$arguments","lookupValues":["VOID_ARGUMENTS"],"values":{"<argument>":"..."}}]\` with every required argument.
-- definition.request: method GET, POST, PUT, PATCH, or DELETE; url https, without variables in the host; \`headers\` and \`error\` required; \`body\` an object. \`Authorization\` must hold a secret variable.
-- events and timers: \`action\` is a template, up to 4000 characters. To use a request, call a subcommand that has it. Timers run only while live, every 1-1440 minutes.
+- definition.request: method GET, POST, PUT, PATCH, or DELETE; url https, without variables in the host; \`headers\` and \`error\` required; \`body\` an object. \`Authorization\` must hold a secret variable (Twitch: after \`Bearer \`).
+- reactions: run when a normal message starts with one of \`phrases\` (no \`!\` or \`/\`), then wait \`cooldownSeconds\` (5-86400). For when nobody asks the bot.
+- reactions, events, and timers: \`action\` is a template, up to 4000 characters. To use a request, call a subcommand that has it. Timers run only while live, every 1-1440 minutes.
 - lists: items need unique \`key\` and \`value\`, plus any fields. Optional \`expireAfterMinutes\` (up to 527040) and \`onExpire\` (an action).
 - overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, or command with \`command\` (an alias). Optional \`cooldownSeconds\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:
   - text: \`content\` is a list of lines, each a list of \`{"text"}\` or \`{"variable"}\` with optional bold, italic, underline, strike (true), color, background (#rrggbb). All \`style\` fields are required: preset ${TEXT_PRESETS.join('|')}, font ${Object.keys(TEXT_FONTS).join('|')}, align ${TEXT_ALIGNS.join('|')}, size 8-300. \`tts\` reads it aloud.

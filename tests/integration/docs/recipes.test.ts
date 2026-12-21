@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECIPES } from '../../../apps/web/src/docs/recipes';
 import type { DocsLanguage } from '../../../apps/web/src/docs/model';
 import { bootApp, createTestChannel } from '../../helpers/app';
@@ -35,3 +36,21 @@ describe.each(RECIPES.flatMap((recipe) => LANGUAGES.map((language) => ({ recipe,
     });
   },
 );
+
+describe.each(LANGUAGES)('the stream-info recipe (%s)', (language) => {
+  it('changes nothing when the category does not exist', async () => {
+    const sent: unknown[] = [];
+    network.use(
+      http.get('https://api.twitch.tv/helix/games', () => HttpResponse.json({ data: [] })),
+      http.patch('https://api.twitch.tv/helix/channels', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ status: 400 }, { status: 400 });
+      }),
+    );
+    const chat = createFakeChat();
+    await applySteps(RECIPES.find(({ id }) => id === 'stream-info')!.content[language].steps);
+    const [message, reply] = language === 'es' ? ['!juego nada', 'No pude cambiar la categoría (error 400)'] : ['!game nothing', 'Could not change the category (error 400)'];
+    await playTurns([{ kind: 'chat', user: 'mod', message, replies: [reply] }], { chat, channel: createTestChannel() });
+    expect(sent).toEqual([{ game_id: 'unknown' }]);
+  });
+});

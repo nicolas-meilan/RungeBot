@@ -35,7 +35,7 @@ const exportData = async () => {
     const overlay = data.overlay
       ? `, and ${data.overlay.triggers.length} overlay triggers with ${data.overlay.assets.length} files`
       : '';
-    console.log(`Exported ${data.commands.length} commands, ${data.events.length} events, ${data.timers.length} timers, ${data.lists.length} lists${overlay} to ${filePath}.`);
+    console.log(`Exported ${data.commands.length} commands, ${data.reactions.length} reactions, ${data.events.length} events, ${data.timers.length} timers, ${data.lists.length} lists${overlay} to ${filePath}.`);
   } finally {
     await db.close();
   }

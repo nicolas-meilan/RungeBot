@@ -3,6 +3,7 @@ import { ChannelContext } from '@runge-bot/core/domain/channel';
 import { executeCommand, parseCommandMessage } from '@runge-bot/core/commandDispatcher';
 import { getCommandPrefix, toInternalCommandMessage } from '@runge-bot/core/configuration/commandPrefix';
 import { AiSession, createAiSession, handleAiMention, isAiMention } from '@runge-bot/core/services/aiService/aiService';
+import { ChatReactions } from '@runge-bot/core/services/chatReactions';
 import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
 import { ChatListExpiration } from '@runge-bot/core/services/chatListExpiration';
 import { EventSubConnection } from '@runge-bot/twitch/events';
@@ -13,6 +14,7 @@ import { getAppConfig } from '@runge-bot/config/appConfig';
  * connection, and AI conversation. Nothing is shared with the runtimes of other channels.
  */
 export class ChannelRuntime {
+  private readonly reactions: ChatReactions;
   private readonly timers: ChatTimerScheduler;
   private readonly listExpiration: ChatListExpiration;
   private readonly events: EventSubConnection;
@@ -22,6 +24,7 @@ export class ChannelRuntime {
     public readonly channel: ChannelContext,
     private readonly chat: ChatPort,
   ) {
+    this.reactions = new ChatReactions(chat, channel);
     this.timers = new ChatTimerScheduler(chat, channel);
     this.listExpiration = new ChatListExpiration(chat, channel);
     this.events = new EventSubConnection(channel, chat);
@@ -29,7 +32,7 @@ export class ChannelRuntime {
     channel.timers = this.timers;
   }
 
-  /** Runs a chat message of this channel: an AI mention or a command. */
+  /** Runs a chat message of this channel: a command, an AI mention, or a phrase with a reaction. */
   public readonly handleMessage = async ({ text, user, self }: ChatMessage): Promise<void> => {
     const { chat, channel } = this;
     const formattedMessage = text.trim();
@@ -45,7 +48,10 @@ export class ChannelRuntime {
       await handleAiMention(this.ai, chat, channel, user, formattedMessage);
       return;
     }
-    if (!commandMessage) return;
+    if (!commandMessage) {
+      if (!isBotMessage) await this.reactions.handle(user, formattedMessage);
+      return;
+    }
 
     const { command, value } = parseCommandMessage(commandMessage);
 

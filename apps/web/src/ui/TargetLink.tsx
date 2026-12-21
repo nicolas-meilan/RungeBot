@@ -7,6 +7,7 @@ export type LinkTarget =
   | { to: '/channels/$channelId/events/$sourceType/$eventKey'; params: { channelId: string; sourceType: string; eventKey: string }; hash?: string }
   | { to: '/channels/$channelId/lists/$name'; params: { channelId: string; name: string }; hash?: string }
   | { to: '/channels/$channelId/timers/$name'; params: { channelId: string; name: string }; hash?: string }
+  | { to: '/channels/$channelId/reactions/$reactionId'; params: { channelId: string; reactionId: string }; hash?: string }
   /** The overlay editor with a trigger selected: `command:<alias>`, `eventsub:<event>`, or `powerup:<reward>`. */
   | { to: '/channels/$channelId/overlay'; params: { channelId: string }; search: { trigger: string }; hash?: string };
 
@@ -24,6 +25,8 @@ export const TargetLink = ({ target, className, onClick, children }: {
   case '/channels/$channelId/lists/$name':
     return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
   case '/channels/$channelId/timers/$name':
+    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
+  case '/channels/$channelId/reactions/$reactionId':
     return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
   case '/channels/$channelId/overlay':
     return <Link to={target.to} params={target.params} search={target.search} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;

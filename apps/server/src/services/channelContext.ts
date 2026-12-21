@@ -3,6 +3,7 @@ import {
 } from '@runge-bot/core/domain/channel';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { AccountTokenStore, createAccountTokenStore } from '@runge-bot/twitch/auth';
+import { createChatters } from '@runge-bot/twitch/chatters';
 import { createAxiosHttpClient } from './httpClient';
 import { createServices, type ChannelChangeListener } from '@runge-bot/core/useCases/index';
 import { getAppConfig } from '@runge-bot/config/appConfig';
@@ -101,6 +102,7 @@ export const loadReadyChannelContexts = async (
     repos,
     services,
     accessTokens,
+    chatters: createChatters({ broadcaster: toAccount(broadcaster), bot: toAccount(bot), accessTokens }),
     http,
     timers: IDLE_CHANNEL_TIMERS,
     overlay: overlays === NO_OVERLAYS

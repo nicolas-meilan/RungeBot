@@ -32,6 +32,8 @@ vi.mock('@runge-bot/core/commandDispatcher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@runge-bot/core/commandDispatcher')>()),
   executeCommand: dispatcher.executeCommand,
 }));
+const reactions = vi.hoisted(() => ({ handle: vi.fn(async () => undefined) }));
+vi.mock('@runge-bot/core/services/chatReactions', () => ({ ChatReactions: class { handle = reactions.handle; } }));
 const ai = vi.hoisted(() => ({ handleAiMention: vi.fn(async () => undefined) }));
 vi.mock('@runge-bot/core/services/aiService/aiService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@runge-bot/core/services/aiService/aiService')>()),
@@ -47,6 +49,7 @@ beforeEach(() => {
   parts.instances.splice(0);
   dispatcher.executeCommand.mockClear();
   ai.handleAiMention.mockClear();
+  reactions.handle.mockClear();
 });
 
 /** Repositories with only the channel settings, with an AI server unless overridden. */
@@ -130,6 +133,19 @@ describe('ChannelRuntime', () => {
 
     await runtime.handleMessage(message('!help @botty'));
     expect(ai.handleAiMention).toHaveBeenCalledOnce();
+    expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
+  });
+
+  it('looks for a reaction only in messages that are neither commands nor mentions of the bot, and never in its own', async () => {
+    const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
+    await runtime.handleMessage(message('!hola'));
+    await runtime.handleMessage(message('hola @botty'));
+    await runtime.handleMessage(message('hola', CHAT_USERS.viewer, true));
+    await runtime.handleMessage(message('hola', CHAT_USERS.bot));
+    expect(reactions.handle).not.toHaveBeenCalled();
+
+    await runtime.handleMessage(message('  hola a todos '));
+    expect(reactions.handle).toHaveBeenCalledExactlyOnceWith(CHAT_USERS.viewer, 'hola a todos');
     expect(dispatcher.executeCommand).toHaveBeenCalledOnce();
   });
 

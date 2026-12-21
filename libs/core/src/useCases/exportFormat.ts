@@ -8,7 +8,7 @@ import {
 } from '../domain/commands';
 import type {
   ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedOverlay, ExportedOverlayAsset,
-  ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
+  ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedReaction, ExportedTimer,
 } from '../domain/dataTransfer';
 import { MAX_OVERLAY_CHANNEL_FILES, MAX_OVERLAY_FILE_BYTES, OVERLAY_MEDIA_TYPES, type OverlayMediaType } from '../domain/overlay';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
@@ -24,6 +24,8 @@ import { normalizeChannelSetting } from './channelSettings';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, validateChatListName } from './lists';
+import { normalizeReactionText } from '../services/reactionMatcher';
+import { DEFAULT_REACTION_COOLDOWN_SECONDS, normalizeReactionPhrases, validateReactionCooldown, validateReactionTexts } from './reactions';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -177,6 +179,29 @@ const parseEvent = (entry: unknown, seen: Set<string>): ExportedEvent => {
   if (seen.has(key)) throw new Error(`Event "${eventKey}" is repeated.`);
   seen.add(key);
   return { sourceType: entry.sourceType, eventKey, action, description };
+};
+
+const parseReaction = (entry: unknown, seen: Set<string>): ExportedReaction => {
+  if (
+    !isRecord(entry)
+    || !Array.isArray(entry.phrases)
+    || entry.phrases.some((phrase) => typeof phrase !== 'string')
+    || typeof entry.action !== 'string'
+    || (entry.description !== undefined && typeof entry.description !== 'string')
+    || (entry.cooldownSeconds !== undefined && typeof entry.cooldownSeconds !== 'number')
+  ) {
+    throw new Error('Reactions require phrases (an array of texts) and action.');
+  }
+  const phrases = normalizeReactionPhrases(entry.phrases as string[]);
+  const action = sanitizeChatMessageText(entry.action).trim();
+  const description = sanitizeChatMessageText(entry.description || '').trim();
+  validateReactionTexts(action, description);
+  for (const phrase of phrases) {
+    const key = normalizeReactionText(phrase);
+    if (seen.has(key)) throw new Error(`The phrase "${phrase}" belongs to two reactions.`);
+    seen.add(key);
+  }
+  return { phrases, action, description, cooldownSeconds: validateReactionCooldown(entry.cooldownSeconds ?? DEFAULT_REACTION_COOLDOWN_SECONDS) };
 };
 
 const parseTimer = (entry: unknown, seen: Set<string>): ExportedTimer => {
@@ -337,16 +362,18 @@ const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {
 
 export const parseExportedData = (raw: unknown, permissions: CommandPermissionRepository): ExportedData => {
   if (!isRecord(raw)) throw new Error('The file must contain a JSON object.');
-  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'events', 'timers', 'lists', 'overlay'].includes(key));
+  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'reactions', 'events', 'timers', 'lists', 'overlay'].includes(key));
   if (unknownSection) throw new Error(`Unknown section "${unknownSection}".`);
 
   const seenAliases = new Set<string>();
+  const seenPhrases = new Set<string>();
   const seenEvents = new Set<string>();
   const seenTimers = new Set<string>();
   const seenLists = new Set<string>();
   return {
     settings: parseSettings(raw.settings),
     commands: asArray(raw.commands, 'commands').map((entry) => parseCommand(entry, seenAliases, permissions)),
+    reactions: asArray(raw.reactions, 'reactions').map((entry) => parseReaction(entry, seenPhrases)),
     events: asArray(raw.events, 'events').map((entry) => parseEvent(entry, seenEvents)),
     timers: asArray(raw.timers, 'timers').map((entry) => parseTimer(entry, seenTimers)),
     lists: asArray(raw.lists, 'lists').map((entry) => parseList(entry, seenLists)),

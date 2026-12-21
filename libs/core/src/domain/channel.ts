@@ -29,6 +29,18 @@ export interface ChannelTimers {
   reload: () => Promise<void>;
 }
 
+/** Someone connected to the channel's chat, whether they write or not. */
+export interface Chatter {
+  /** Login, lowercase. */
+  username: string;
+  displayName: string;
+}
+
+/** Who is connected to the channel's chat, without its bot or the well-known ones. Never rejects: empty when it cannot be read. */
+export interface ChannelChatters {
+  get: () => Promise<Chatter[]>;
+}
+
 export interface DelayedResponse {
   delaySeconds: number;
   text: string;
@@ -96,6 +108,8 @@ export interface ChannelContext {
   services: Services;
   /** Access tokens of `broadcaster` and `bot`, for request variables. */
   accessTokens: AccessTokens;
+  /** Who is in the chat, for {CHATTERS}. */
+  chatters: ChannelChatters;
   /** Sends the requests of commands (url=(...)). */
   http: HttpClient;
   /** Set by the channel runtime when it starts; before that, stored timers wait for it. */

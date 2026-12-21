@@ -7,6 +7,7 @@ import { MAX_COMMAND_COOLDOWN_SECONDS } from '@runge-bot/core/services/commandCo
 import { COMMAND_ROLE_ORDER } from '@runge-bot/core/actions/userRoles';
 import { aiGuide, AI_GUIDE_EXAMPLE } from '../../../apps/web/src/docs/aiGuide';
 import { EVENTS, FUNCTIONS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES } from '../../../apps/web/src/docs/reference';
+import { MAX_REACTION_COOLDOWN_SECONDS, MIN_REACTION_COOLDOWN_SECONDS } from '@runge-bot/core/useCases/reactions';
 import { bootApp, createTestChannel, getBootedRepos, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
 import { chatUser, createFakeChat } from '../../helpers/chat';
 
@@ -34,6 +35,7 @@ describe('AI guide', () => {
     expect(guide).toContain(`every 1-${MAX_CHAT_TIMER_MINUTES} minutes`);
     expect(guide).toContain(`(up to ${MAX_LIST_EXPIRATION_MINUTES})`);
     expect(guide).toContain(`\`cooldownSeconds\` 1-${MAX_COMMAND_COOLDOWN_SECONDS}`);
+    expect(guide).toContain(`\`cooldownSeconds\` (${MIN_REACTION_COOLDOWN_SECONDS}-${MAX_REACTION_COOLDOWN_SECONDS})`);
     expect(guide).toContain(`\`durationSeconds\` 1-${MAX_OVERLAY_SECONDS}`);
     expect(guide).toContain(`up to ${MAX_CHAT_ACTION_LENGTH} characters`);
     expect(guide).toContain(COMMAND_ROLE_ORDER.join(', '));
@@ -55,6 +57,11 @@ describe('AI guide', () => {
     for (const message of ['!join', '!join', '!roll']) await executeCommand({ chat: chat.client, channel, user: leo, ...parseCommandMessage(message) });
     expect(chat.messages().slice(0, 2)).toEqual(['You are in!', 'You are already in, or it is closed']);
     expect(chat.messages()[2]).toMatch(/^Leo rolled [1-6]$/);
+    const { ChatReactions } = await import('@runge-bot/core/services/chatReactions');
+    chat.clear();
+    getBootedRepos().chatReactions.refreshChatReactionCache();
+    await new ChatReactions(chat.client, channel).handle(leo, 'Hello everyone');
+    expect(chat.messages()).toEqual(['Hi, Leo!']);
     expect(await getBootedRepos().overlay.listTriggers(OWNER_USER_ID)).toHaveLength(1);
   });
 });

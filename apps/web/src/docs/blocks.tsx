@@ -1,20 +1,20 @@
 import { Link } from '@tanstack/react-router';
 import {
-  Bot, Brain, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
+  Bot, Brain, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageCircle, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
   type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, MethodBadge } from '../ui/Badge';
 import { cn } from '../ui/cn';
 import { DOC_USERS, type Block, type DocsPageId, type ExampleBlock, type OverlayElementStep, type RecipeGroup, type Reply, type SetupStep, type Turn } from './model';
 import { RECIPES } from './recipes';
-import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
-import { CodeValue, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
+import { ADMIN_BUILTINS, EVENTS, FUNCTIONS, groupEntries, INFO_BUILTINS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES, type BuiltinReference, type ReferenceEntry } from './reference';
+import { CodeValue, EntryExample, InlineText, inlineCodeClass, pick, usageOf, useContextLabels, useDocsLanguage } from './shared';
 import { useDocsSite } from './site/site';
 
 const STEP_ICONS: Record<SetupStep['kind'], LucideIcon> = {
-  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal, overlay: MonitorPlay, ai: Brain,
+  command: SquareTerminal, reaction: MessageCircle, event: Zap, timer: Clock, list: ListChecks, variable: KeyRound, defaults: SlidersHorizontal, overlay: MonitorPlay, ai: Brain,
 };
 
 /** One field of a step: its label and what goes in it. */
@@ -104,6 +104,17 @@ const StepCard = ({ step }: { step: SetupStep }) => {
     title = t(step.reward ? 'docs.steps.reward' : 'docs.steps.event', { name: step.key });
     where = t(step.reward ? 'docs.steps.rewardWhere' : 'docs.steps.eventWhere');
     fields = <StepField label={f('action')}><CodeValue code={step.action} what={f('action')} /></StepField>;
+    break;
+  case 'reaction':
+    title = t('docs.steps.reaction', { name: step.phrases[0]! });
+    where = t('docs.steps.reactionWhere');
+    fields = (
+        <>
+          <StepField label={f('phrases')}><CodeValue code={step.phrases.join(' / ')} what={f('phrases')} /></StepField>
+          <StepField label={f('reactionAction')}><CodeValue code={step.action} what={f('reactionAction')} /></StepField>
+          {step.cooldown !== undefined && <StepField label={f('wait')}><Plain>{step.cooldown}</Plain></StepField>}
+        </>
+    );
     break;
   case 'timer':
     title = t('docs.steps.timer', { name: step.name });
@@ -210,6 +221,9 @@ const stepFieldKeys = () => ({
   body: 'docs.steps.fields.body',
   error: 'docs.steps.fields.error',
   action: 'docs.steps.fields.action',
+  phrases: 'docs.steps.fields.phrases',
+  reactionAction: 'docs.steps.fields.reactionAction',
+  wait: 'docs.steps.fields.wait',
   minutes: 'docs.steps.fields.minutes',
   items: 'docs.steps.fields.items',
   expiration: 'docs.steps.fields.expiration',
@@ -348,22 +362,25 @@ const ReferenceEntries = ({ entries, first }: { entries: ReferenceEntry[]; first
   const { t } = useTranslation();
   const language = useDocsLanguage();
   const contextLabels = useContextLabels();
-  return (
-    <TableView
-      head={[first, t('docs.reference.where'), t('docs.reference.what')]}
-      rows={entries.map((entry) => [
-        <span key="name" className="flex flex-col items-start gap-1">
-          <code className={inlineCodeClass}>{entry.insert.startsWith('{') ? entry.insert : entry.name}</code>
-          {entry.secret && <Badge tone="warn">{t('docs.secret')}</Badge>}
-        </span>,
-        <span key="where" className="flex flex-wrap gap-1">{contextLabels(entry.contexts).map((label) => <Badge key={label}>{label}</Badge>)}</span>,
-        <span key="what" className="flex flex-col gap-1.5">
-          <span><InlineText text={pick(entry.description, language)} /></span>
-          {entry.example && <code className={cn(inlineCodeClass, 'w-fit')}>{pick(entry.example, language)}</code>}
-        </span>,
-      ])}
-    />
-  );
+  return groupEntries(entries).map(({ group, entries: grouped }) => (
+    <Fragment key={group ?? ''}>
+      {group && <p className="mt-6 mb-2 text-sm font-semibold text-fg">{t(`docs.reference.groups.${group}`)}</p>}
+      <TableView
+        head={[first, t('docs.reference.where'), t('docs.reference.what')]}
+        rows={grouped.map((entry) => [
+          <span key="name" className="flex flex-col items-start gap-1">
+            <code className={inlineCodeClass}>{usageOf(entry, language)}</code>
+            {entry.secret && <Badge tone="warn">{t('docs.secret')}</Badge>}
+          </span>,
+          <span key="where" className="flex flex-wrap gap-1">{contextLabels(entry.contexts).map((label) => <Badge key={label}>{label}</Badge>)}</span>,
+          <span key="what" className="flex flex-col gap-1.5">
+            <span><InlineText text={pick(entry.description, language)} /></span>
+            <EntryExample entry={entry} className="w-fit" />
+          </span>,
+        ])}
+      />
+    </Fragment>
+  ));
 };
 
 const OverlayVariableTable = () => {

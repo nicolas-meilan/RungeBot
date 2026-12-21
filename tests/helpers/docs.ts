@@ -5,11 +5,13 @@ import { expect, vi } from 'vitest';
 import type { ChannelContext, CommandExecutedEvent } from '@runge-bot/core/domain/channel';
 import type { OverlayMediaType, OverlayTriggerRef } from '@runge-bot/core/domain/overlay';
 import type { ChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
+import { getScopesForRoles } from '@runge-bot/twitch/auth';
 import { toTwitchEvent } from '@runge-bot/twitch/eventSubMapper';
 import { DOC_USERS, type ApiAnswer, type CommandStep, type DocUser, type OverlayStep, type Reply, type SetupStep, type Turn } from '../../apps/web/src/docs/model';
 import { mediaTypeOf, toOverlayElement } from '../../apps/web/src/docs/overlaySteps';
 import { execute, getBootedRepos, getBootedServices, OWNER_USER_ID } from './app';
 import { chatUser, type FakeChat } from './chat';
+import { TWITCH_SCOPES } from './twitchScopes';
 
 /*
  * Runs the documentation's examples against the real engine: creates what a recipe or example sets
@@ -80,6 +82,9 @@ export const applySteps = async (steps: SetupStep[]) => {
         OWNER_USER_ID, step.aliases, toCommandDefinition(step), step.description ?? '', step.roles, step.subcommand ?? false,
       );
       break;
+    case 'reaction':
+      await services.reactions.addReaction(OWNER_USER_ID, { phrases: step.phrases, action: step.action, cooldownSeconds: step.cooldown });
+      break;
     case 'event':
       await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '');
       break;
@@ -110,13 +115,27 @@ export const applySteps = async (steps: SetupStep[]) => {
   }
 };
 
-/** Answers the APIs of an example and records which ones were called. */
+const TWITCH_API = 'https://api.twitch.tv/helix/';
+
+/** Whether Twitch would take the request: a Bearer token with the scope of the endpoint, and the app's Client-Id. */
+const isAuthorizedByTwitch = (method: string, url: string, headers: Headers): boolean => {
+  const endpoint = `${method} ${url.slice(TWITCH_API.length)}`;
+  if (!(endpoint in TWITCH_SCOPES)) throw new Error(`${endpoint} needs its scope in TWITCH_SCOPES.`);
+  const role = ({ 'Bearer bot-token': 'bot', 'Bearer user-token': 'broadcaster' } as const)[headers.get('Authorization') ?? ''];
+  const scope = TWITCH_SCOPES[endpoint];
+  return role !== undefined && headers.get('Client-Id') === 'test-client-id' && (!scope || getScopesForRoles([role]).includes(scope));
+};
+
+/** Answers the APIs of an example (Twitch with a 401 when the request is not authorized) and records which ones were called. */
 export const mockApis = (network: SetupServer, answers: ApiAnswer[] = []) => {
   const called = new Set<string>();
   network.use(...answers.map((answer) => {
     const method = answer.method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
-    return http[method](answer.url, () => {
+    return http[method](answer.url, ({ request }) => {
       called.add(`${answer.method} ${answer.url}`);
+      if (answer.url.startsWith(TWITCH_API) && !isAuthorizedByTwitch(answer.method, answer.url, request.headers)) {
+        return HttpResponse.json({ status: 401 }, { status: 401 });
+      }
       return answer.json === undefined
         ? new HttpResponse(null, { status: answer.status })
         : HttpResponse.json(answer.json as Record<string, unknown>, { status: answer.status });
@@ -148,20 +167,26 @@ export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat
   const aiService = usesAi ? await import('@runge-bot/core/services/aiService/aiService') : undefined;
   const aiSession = aiService?.createAiSession({ timeoutMs: 1000, logTokenUsage: false });
   const { default: executeTwitchEvent } = await import('@runge-bot/core/actions/eventActions');
+  const { ChatReactions } = await import('@runge-bot/core/services/chatReactions');
   const runs: CommandExecutedEvent[] = [];
   const channel: ChannelContext = {
     ...target,
     overlay: { commandExecuted: async (event) => { runs.push(event); await target.overlay.commandExecuted(event); } },
   };
+  const reactions = new ChatReactions(chat.client, channel);
   for (const turn of turns) {
     chat.clear();
     runs.length = 0;
     switch (turn.kind) {
     case 'chat': {
-      const { command, value } = dispatcher.parseCommandMessage(turn.message);
-      await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
-      if (aiService && aiSession && aiService.isAiMention(turn.message, channel)) {
+      // As ChannelRuntime sends them: a command, a mention of the AI, or a phrase with a reaction.
+      if (turn.message.startsWith('!')) {
+        const { command, value } = dispatcher.parseCommandMessage(turn.message);
+        await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
+      } else if (aiService && aiSession && aiService.isAiMention(turn.message, channel)) {
         await aiService.handleAiMention(aiSession, chat.client, channel, docChatUser(turn.user), turn.message);
+      } else {
+        await reactions.handle(docChatUser(turn.user), turn.message);
       }
       expectReplies(chat.messages(), turn.replies, `${turn.user}: ${turn.message}`);
       await expectOverlay(channel, runs, turn, `${turn.user}: ${turn.message}`);

@@ -6,6 +6,7 @@ import { isLanguage } from '../i18n';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { isDocsPageId, type DocsLanguage, type Localized, type TemplateContext } from './model';
+import type { ReferenceEntry } from './reference';
 
 /** The language of the documentation: the panel's. */
 export const useDocsLanguage = (): DocsLanguage => {
@@ -47,6 +48,23 @@ export const InlineText = ({ text }: { text: string }) => (
     })}
   </>
 );
+
+/** How a variable or function is written, with the name of each of its parts. */
+export const usageOf = ({ usage, insert, name }: ReferenceEntry, language: DocsLanguage): string => (
+  usage ? pick(usage, language) : insert.startsWith('{') ? insert : name
+);
+
+/** The example of a variable or function and what it shows. */
+export const EntryExample = ({ entry, className }: { entry: ReferenceEntry; className?: string }) => {
+  const language = useDocsLanguage();
+  if (!entry.example) return null;
+  return (
+    <code className={cn(inlineCodeClass, className)}>
+      {pick(entry.example, language)}
+      {entry.result && <span className="text-fg-muted"> → <span className="text-ok">{pick(entry.result, language)}</span></span>}
+    </code>
+  );
+};
 
 const copyText = async (text: string): Promise<boolean> => {
   try {
@@ -90,7 +108,7 @@ export const CodeValue = ({ code, what, className }: { code: string; what?: stri
   </div>
 );
 
-const EVERYWHERE: TemplateContext[] = ['command', 'request', 'response', 'error', 'event', 'timer', 'expiration'];
+const EVERYWHERE: TemplateContext[] = ['command', 'request', 'response', 'error', 'reaction', 'event', 'timer', 'expiration'];
 const COMMAND_PARTS: TemplateContext[] = ['request', 'response', 'error'];
 
 /** Where a variable or function can be used, in a few words. */

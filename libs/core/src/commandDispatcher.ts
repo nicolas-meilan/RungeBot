@@ -40,6 +40,7 @@ import {
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
 import {
+  RUNTIME_VARIABLES,
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT,
   TemplateRuntimeContext,
@@ -254,6 +255,31 @@ const executeDefinition = async ({
   }
 };
 
+/**
+ * Adds {CHATTERS} when the template names it: it costs a request to the platform. Whoever used the command
+ * (or did what the event is about) is left out; in timers and expirations USER is only the broadcaster.
+ */
+const withChatters = async (
+  template: string,
+  runtimeContext: Record<string, unknown>,
+  channel: ChannelContext,
+): Promise<Record<string, unknown>> => {
+  if (!template.includes(RUNTIME_VARIABLES.CHATTERS) || RUNTIME_VARIABLES.CHATTERS in runtimeContext) return runtimeContext;
+  const { username, displayName } = (runtimeContext.USER ?? {}) as Partial<ChatUser>;
+  const isAutomatic = RUNTIME_VARIABLES.TIMER_NAME in runtimeContext || RUNTIME_VARIABLES.LIST_NAME in runtimeContext;
+  const chatters = (await channel.chatters.get()).filter((chatter) => (
+    isAutomatic || (chatter.username !== username?.toLowerCase() && chatter.displayName !== displayName)
+  ));
+  return {
+    ...runtimeContext,
+    CHATTERS: {
+      count: chatters.length,
+      username: chatters.map((chatter) => chatter.username),
+      displayName: chatters.map((chatter) => chatter.displayName),
+    },
+  };
+};
+
 const executeStoredChatCommand = async (
   chat: ChatPort,
   chatCommand: ChatCommand,
@@ -274,6 +300,7 @@ const executeStoredChatCommand = async (
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
     runtimeContext = { ...runtimeContext, LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id) };
   }
+  runtimeContext = await withChatters(JSON.stringify(chatCommand.definition), runtimeContext, channel);
   if (commandPath.includes(chatCommand.id)) {
     throw new Error('Stored chat command contains a subcommand cycle.');
   }
@@ -414,6 +441,17 @@ const runTemplateBuiltinCommand = async (
   return captured.join(' ');
 };
 
+/** {USER...}: whoever wrote the message. */
+const getUserTemplateData = (user: ChatUser, channel: ChannelContext) => ({
+  username: user.username,
+  displayName: user.displayName || user.username,
+  id: user.id,
+  isMod: user.isMod,
+  isVip: user.isVip,
+  isSub: user.isSubscriber,
+  isBroadcaster: isBroadcasterUser(user, channel),
+});
+
 /**
  * Runs a chat command. Returns false when the command did not run because it is unknown, is a
  * subcommand, or the user lacks permission; overlays are not notified of those.
@@ -458,15 +496,7 @@ const executeCommandInternal = async (
       [],
       executionMetadata,
       {
-        USER: {
-          username: user.username,
-          displayName: user.displayName || user.username,
-          id: user.id,
-          isMod: user.isMod,
-          isVip: user.isVip,
-          isSub: user.isSubscriber,
-          isBroadcaster: isBroadcasterUser(user, channel),
-        },
+        USER: getUserTemplateData(user, channel),
         VALUE: sanitizeChatMessageText(value),
         STREAM_IS_ONLINE: channel.stream.isOnline,
         ...(data ? { [CHAT_COMMAND_DATA_KEY]: data } : {}),
@@ -640,7 +670,7 @@ const getEventCommandUser = (runtimeContext: Record<string, unknown>): ChatUser 
   };
 };
 
-/** Event and timer actions created with url=(...) are stored as a command definition. */
+/** Event, timer, and reaction actions created with url=(...) are stored as a command definition. */
 const parseActionDefinition = (action: string): ChatCommandDefinition | undefined => {
   if (!action.startsWith('{"')) return undefined;
   return parseChatCommandDefinition(action);
@@ -656,7 +686,8 @@ export const executeChatEventAction = async (params: {
   const action = params.action.trim();
   if (!action) return {};
   const { channel } = params;
-  const user = getEventCommandUser(params.runtimeContext);
+  const runtimeContext = await withChatters(action, params.runtimeContext, channel);
+  const user = getEventCommandUser(runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
   const output = createCommandSideOutput();
   const finish = async (response: string): Promise<ChatEventActionResult> => {
@@ -664,8 +695,8 @@ export const executeChatEventAction = async (params: {
     scheduleDelayedResponses(params.chat, channel, output.delayed);
     return { ...getSideOutputTelemetry(output), ...(await getRequestTelemetry(executionMetadata)), response };
   };
-  const runtimeValue = typeof params.runtimeContext.VALUE === 'string'
-    ? sanitizeChatMessageText(params.runtimeContext.VALUE)
+  const runtimeValue = typeof runtimeContext.VALUE === 'string'
+    ? sanitizeChatMessageText(runtimeContext.VALUE)
     : '';
 
   const commandMatch = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`, 'i').exec(action);
@@ -677,7 +708,7 @@ export const executeChatEventAction = async (params: {
       ? runtimeValue
       : await renderChatCommandTemplate(
         rawArguments,
-        params.runtimeContext,
+        runtimeContext,
         createTemplateCommandResolver(
           params.chat,
           [],
@@ -685,7 +716,7 @@ export const executeChatEventAction = async (params: {
           user,
           channel,
           undefined,
-          params.runtimeContext,
+          runtimeContext,
           output,
         ),
       );
@@ -700,7 +731,7 @@ export const executeChatEventAction = async (params: {
         channel,
         [],
         executionMetadata,
-        params.runtimeContext,
+        runtimeContext,
         output,
       );
       return finish(response);
@@ -732,9 +763,53 @@ export const executeChatEventAction = async (params: {
     user,
     channel,
     executionMetadata,
-    runtimeContext: params.runtimeContext,
+    runtimeContext: runtimeContext,
     chat: params.chat,
     output,
   });
   return finish(response);
+};
+
+/**
+ * Runs the action of a reaction as whoever wrote the message: unlike an event's, it can only run the commands
+ * that person can use. Returns false when they cannot. It tells the overlay nothing: only the commands it
+ * calls with {withevent=(...)} do.
+ */
+export const executeChatReactionAction = async ({ chat, channel, user, action, value }: {
+  chat: ChatPort;
+  channel: ChannelContext;
+  user: ChatUser;
+  action: string;
+  /** What the message says after the phrase. */
+  value: string;
+}): Promise<boolean> => {
+  const runtimeContext = await withChatters(action, {
+    USER: getUserTemplateData(user, channel),
+    VALUE: sanitizeChatMessageText(value),
+    STREAM_IS_ONLINE: channel.stream.isOnline,
+    BROADCASTER: channel.broadcaster.twitchUsername,
+    TIMESTAMP: Date.now(),
+    LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
+  } satisfies TemplateRuntimeContext, channel);
+  const output = createCommandSideOutput();
+  try {
+    const response = await executeDefinition({
+      definition: parseActionDefinition(action) || { response: action },
+      argumentInput: {},
+      // No roles to compare with: what each command it calls allows is checked against the user.
+      allowedRoles: [],
+      commandPath: [],
+      user,
+      channel,
+      runtimeContext,
+      chat,
+      output,
+    });
+    sendEventActionResponse(chat, channel, response);
+  } catch (error) {
+    if (error instanceof ChatCommandPermissionError) return false;
+    throw error;
+  }
+  scheduleDelayedResponses(chat, channel, output.delayed);
+  return true;
 };

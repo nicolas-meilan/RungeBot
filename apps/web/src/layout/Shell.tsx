@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { AccountMenu } from '../session/AccountMenu';
+import { PermissionsNotice } from '../session/PermissionsNotice';
 import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
@@ -26,6 +27,7 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '': House,
   '/bot': Bot,
   '/commands': SquareTerminal,
+  '/reactions': MessageCircle,
   '/events': Zap,
   '/timers': Clock,
   '/lists': ListChecks,
@@ -249,10 +251,13 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
             </DocsLink>
           </div>
-          <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-            <ConnectionStatus connection={connection} collapsed={collapsed} />
-            <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
-            <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
+          <div className="mt-auto flex flex-col gap-3">
+            {channel?.access === 'broadcaster' && <PermissionsNotice key={channel.id} channel={channel} collapsed={collapsed} onAction={closeMenu} />}
+            <div className="flex flex-col gap-3 border-t border-line pt-4">
+              <ConnectionStatus connection={connection} collapsed={collapsed} />
+              <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
+              <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
+            </div>
           </div>
         </nav>
         {/* With the AI helper's button, the page ends with room for it: scrolled to the end, it covers nothing. */}

@@ -36,6 +36,7 @@ const BROADCASTER_SCOPES = [
   'moderator:manage:shield_mode',
   'moderator:manage:shoutouts',
   'moderator:manage:warnings',
+  'moderator:read:chatters',
   'moderator:read:followers',
   'user:read:moderated_channels',
 ];

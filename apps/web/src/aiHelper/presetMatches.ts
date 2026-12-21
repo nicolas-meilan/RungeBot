@@ -29,6 +29,7 @@ const WORDS: Record<string, string> = {
   'top-clip': 'popular',
   'last-vod': 'directo grabado grabacion previous anterior',
   'next-stream': 'agenda horario proxima',
+  'marry-kill': 'casar casarse casamiento matar aventura marry kill fling destiny',
   'shoutout-text': 'recomendar recomienda shoutout promocionar',
   shoutout: 'oficial official',
   vip: 'dar regalar',

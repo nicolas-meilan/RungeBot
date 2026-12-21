@@ -7,7 +7,16 @@ import type { DocsPageId, Localized, TemplateContext } from './model';
  */
 
 const COMMAND: TemplateContext[] = ['command', 'request', 'response', 'error'];
-const EVERYWHERE: TemplateContext[] = [...COMMAND, 'event', 'timer', 'expiration'];
+const EVERYWHERE: TemplateContext[] = [...COMMAND, 'reaction', 'event', 'timer', 'expiration'];
+/** Where a person of the chat wrote what runs it, so the bot knows their roles. */
+const BY_VIEWER: TemplateContext[] = [...COMMAND, 'reaction'];
+
+/** What the variables and functions are about, in the order the tables show them. */
+export const REFERENCE_GROUPS = [
+  'user', 'message', 'channel', 'lists', 'event', 'request',
+  'logic', 'random', 'text', 'dates', 'readLists', 'changeLists', 'commands',
+] as const;
+export type ReferenceGroup = typeof REFERENCE_GROUPS[number];
 
 export interface ReferenceEntry {
   /** What is typed, without braces for variables: USER.username, if. */
@@ -15,9 +24,14 @@ export interface ReferenceEntry {
   /** How it is written, ready to insert. */
   insert: string;
   contexts: TemplateContext[];
+  group?: ReferenceGroup;
+  /** How it is written with the name of each part, when `insert` leaves them blank. */
+  usage?: Localized;
   description: Localized;
   /** Shown and inserted as written; one per language when it has text. */
   example?: string | Localized;
+  /** What the example shows in the chat. */
+  result?: string | Localized;
   /** Only in request headers (tokens and the channel's own variables). */
   secret?: boolean;
   /** Where the documentation explains it. */
@@ -30,11 +44,13 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'USER.username',
     insert: '{USER.username}',
     contexts: EVERYWHERE,
+    group: 'user',
     description: {
       es: 'El usuario de Twitch de quien usó el comando, en minúsculas. En eventos, el nombre que manda Twitch; en timers y vencimientos, el broadcaster.',
       en: 'The Twitch login of whoever used the command, lowercase. In events, the name Twitch sends; in timers and expirations, the broadcaster.',
     },
     example: '@{USER.username}',
+    result: '@ana',
     page: 'variables',
     anchor: 'user',
   },
@@ -42,18 +58,21 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'USER.displayName',
     insert: '{USER.displayName}',
     contexts: EVERYWHERE,
+    group: 'user',
     description: {
       es: 'El nombre como se ve en el chat (con mayúsculas). En eventos, el nombre que manda Twitch; en timers y vencimientos, el broadcaster.',
       en: 'The name as the chat shows it (with capitals). In events, the name Twitch sends; in timers and expirations, the broadcaster.',
     },
     example: { es: '¡Hola, {USER.displayName}!', en: 'Hi, {USER.displayName}!' },
+    result: { es: '¡Hola, Ana!', en: 'Hi, Ana!' },
     page: 'variables',
     anchor: 'user',
   },
   {
     name: 'USER.id',
     insert: '{USER.id}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
+    group: 'user',
     description: { es: 'El ID de Twitch de quien usó el comando.', en: 'The Twitch ID of whoever used the command.' },
     page: 'variables',
     anchor: 'user',
@@ -61,7 +80,8 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isMod',
     insert: '{USER.isMod}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
+    group: 'user',
     description: { es: '`true` si es moderador, si no `false`.', en: '`true` for a moderator, otherwise `false`.' },
     example: { es: '{if=({USER.isMod} == true / Hola, mod / Hola)}', en: '{if=({USER.isMod} == true / Hi, mod / Hi)}' },
     page: 'variables',
@@ -70,7 +90,8 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isVip',
     insert: '{USER.isVip}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
+    group: 'user',
     description: { es: '`true` si es VIP.', en: '`true` for a VIP.' },
     page: 'variables',
     anchor: 'user',
@@ -78,7 +99,8 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isSub',
     insert: '{USER.isSub}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
+    group: 'user',
     description: { es: '`true` si está suscripto.', en: '`true` for a subscriber.' },
     example: { es: '{if=({USER.isSub} == true / ¡Gracias por el sub! / Suscríbete para apoyar el canal)}', en: '{if=({USER.isSub} == true / Thanks for subbing! / Subscribe to support the channel)}' },
     page: 'variables',
@@ -87,7 +109,8 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isBroadcaster',
     insert: '{USER.isBroadcaster}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
+    group: 'user',
     description: { es: '`true` si es el dueño del canal.', en: '`true` for the channel owner.' },
     page: 'variables',
     anchor: 'user',
@@ -95,10 +118,11 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'VALUE',
     insert: '{VALUE}',
-    contexts: [...COMMAND, 'event'],
+    contexts: [...BY_VIEWER, 'event'],
+    group: 'message',
     description: {
-      es: 'Todo el texto que se escribió después del comando. En eventos, el mensaje del evento o, si no hay, el nombre de quien lo hizo.',
-      en: 'All the text typed after the command. In events, the event message or, when there is none, the name of whoever did it.',
+      es: 'Todo el texto que se escribió después del comando, o de la frase en una reacción. En eventos, el mensaje del evento o, si no hay, el nombre de quien lo hizo.',
+      en: 'All the text typed after the command, or after the phrase in a reaction. In events, the event message or, when there is none, the name of whoever did it.',
     },
     example: { es: '{USER.displayName} dice: {VALUE}', en: '{USER.displayName} says: {VALUE}' },
     page: 'variables',
@@ -108,6 +132,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'DATA',
     insert: '{DATA.}',
     contexts: [...COMMAND, 'event'],
+    group: 'message',
     description: {
       es: 'Los datos del evento de Twitch (`{DATA.user_name}`, `{DATA.bits}`...), o el JSON que recibió el comando.',
       en: 'The data of the Twitch event (`{DATA.user_name}`, `{DATA.bits}`...), or the JSON the command received.',
@@ -120,6 +145,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'BROADCASTER',
     insert: '{BROADCASTER}',
     contexts: EVERYWHERE,
+    group: 'channel',
     description: { es: 'El usuario de Twitch del canal.', en: 'The channel\'s Twitch login.' },
     example: 'twitch.tv/{BROADCASTER}',
     page: 'variables',
@@ -129,6 +155,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'STREAM_IS_ONLINE',
     insert: '{STREAM_IS_ONLINE}',
     contexts: EVERYWHERE,
+    group: 'channel',
     description: { es: '`true` mientras el stream está en vivo.', en: '`true` while the stream is live.' },
     example: { es: '{if=({STREAM_IS_ONLINE} == true / ¡Estamos en vivo! / Ahora no hay stream)}', en: '{if=({STREAM_IS_ONLINE} == true / We are live! / No stream right now)}' },
     page: 'variables',
@@ -138,14 +165,57 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'TIMESTAMP',
     insert: '{TIMESTAMP}',
     contexts: EVERYWHERE,
+    group: 'channel',
     description: { es: 'La hora actual, en milisegundos desde 1970.', en: 'The current time, in milliseconds since 1970.' },
+    example: '{compareDate=({DATA.followed_at}, {TIMESTAMP}, en)}',
     page: 'variables',
     anchor: 'channel',
+  },
+  {
+    name: 'CHATTERS.displayName',
+    insert: '{CHATTERS.displayName}',
+    contexts: EVERYWHERE,
+    group: 'channel',
+    description: {
+      es: 'Los nombres de quienes están conectados al chat, aunque no escriban, sin bots conocidos ni quien usó el comando. Se actualiza cada 2 minutos. Si siempre queda vacía, cierra sesión en el panel y vuelve a entrar para dar el permiso.',
+      en: 'The names of who is connected to the chat, even without writing, except known bots and whoever used the command. Updated every 2 minutes. If always empty, log out of the panel and in again.',
+    },
+    example: '{random=({CHATTERS.displayName})}',
+    result: 'Beto',
+    page: 'variables',
+    anchor: 'chatters',
+  },
+  {
+    name: 'CHATTERS.username',
+    insert: '{CHATTERS.username}',
+    contexts: EVERYWHERE,
+    group: 'channel',
+    description: {
+      es: 'Lo mismo, con los usuarios de Twitch en minúsculas.',
+      en: 'The same, as lowercase Twitch logins.',
+    },
+    example: '@{random=({CHATTERS.username})}',
+    result: '@beto',
+    page: 'variables',
+    anchor: 'chatters',
+  },
+  {
+    name: 'CHATTERS.count',
+    insert: '{CHATTERS.count}',
+    contexts: EVERYWHERE,
+    group: 'channel',
+    description: {
+      es: 'Cuántas personas hay en esa lista. No es la cantidad de espectadores.',
+      en: 'How many people that list has. It is not the viewer count.',
+    },
+    page: 'variables',
+    anchor: 'chatters',
   },
   {
     name: 'LIST',
     insert: '{LIST.}',
     contexts: EVERYWHERE,
+    group: 'lists',
     description: {
       es: 'Las listas del canal: `{LIST.nombre.value}` (todos los valores), `{LIST.nombre.find(clave).campo}` (un elemento), `{LIST.nombre.ison}` (si está abierta). En el editor de un canal aparecen también las listas que tiene, con sus campos.',
       en: 'The channel\'s lists: `{LIST.name.value}` (every value), `{LIST.name.find(key).field}` (one item), `{LIST.name.ison}` (whether it is open). In a channel\'s editor, its own lists show up too, with their fields.',
@@ -158,6 +228,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'MESSAGE',
     insert: '{MESSAGE}',
     contexts: ['event'],
+    group: 'event',
     description: {
       es: 'El texto del evento: el mensaje de los bits o lo que escribió quien canjeó una recompensa.',
       en: 'The event\'s text: the message of the bits, or what the viewer typed when redeeming a reward.',
@@ -169,6 +240,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'EVENT_NAME',
     insert: '{EVENT_NAME}',
     contexts: ['event'],
+    group: 'event',
     description: { es: 'La clave del evento que corrió: `onfollow`, o el título de la recompensa en minúsculas.', en: 'The key of the event that ran: `onfollow`, or the reward title in lowercase.' },
     page: 'events',
     anchor: 'variables',
@@ -177,6 +249,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'EVENT_TYPE',
     insert: '{EVENT_TYPE}',
     contexts: ['event'],
+    group: 'event',
     description: { es: 'El tipo de Twitch del evento, como `channel.follow`.', en: 'The Twitch type of the event, such as `channel.follow`.' },
     page: 'events',
     anchor: 'variables',
@@ -185,6 +258,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'TIMER_NAME',
     insert: '{TIMER_NAME}',
     contexts: ['timer'],
+    group: 'event',
     description: { es: 'El nombre del timer que corre.', en: 'The name of the running timer.' },
     page: 'timers',
     anchor: 'create',
@@ -193,6 +267,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'ITEM',
     insert: '{ITEM.}',
     contexts: ['expiration'],
+    group: 'event',
     description: {
       es: 'El elemento que venció: `{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}` y sus otros campos.',
       en: 'The item that expired: `{ITEM.key}`, `{ITEM.value}`, `{ITEM.timestamp}`, and its other fields.',
@@ -205,6 +280,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'LIST_NAME',
     insert: '{LIST_NAME}',
     contexts: ['expiration'],
+    group: 'event',
     description: { es: 'El nombre de la lista del elemento que venció.', en: 'The name of the list of the expired item.' },
     page: 'lists',
     anchor: 'expiration',
@@ -213,6 +289,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'ENDPOINT_RESPONSE',
     insert: '{ENDPOINT_RESPONSE.}',
     contexts: ['response'],
+    group: 'request',
     description: {
       es: 'Lo que respondió la API. Se entra con puntos: `{ENDPOINT_RESPONSE.data.0.id}` es el `id` del primer elemento de `data`.',
       en: 'What the API answered. Go in with dots: `{ENDPOINT_RESPONSE.data.0.id}` is the `id` of the first item of `data`.',
@@ -225,6 +302,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'ENDPOINT_ERROR',
     insert: '{ENDPOINT_ERROR.status}',
     contexts: ['error'],
+    group: 'request',
     description: {
       es: 'El error del request: `{ENDPOINT_ERROR.status}` (el código HTTP) y `{ENDPOINT_ERROR.data...}` (lo que respondió la API).',
       en: 'The request error: `{ENDPOINT_ERROR.status}` (the HTTP status) and `{ENDPOINT_ERROR.data...}` (what the API answered).',
@@ -236,6 +314,7 @@ export const VARIABLES: ReferenceEntry[] = [
     name: 'ENDPOINT_ARGUMENT',
     insert: '{ENDPOINT_ARGUMENT.}',
     contexts: COMMAND,
+    group: 'request',
     description: {
       es: 'Los argumentos que recibió el comando, por nombre: `{ENDPOINT_ARGUMENT.usuario}` es lo mismo que `{usuario}`.',
       en: 'The arguments the command received, by name: `{ENDPOINT_ARGUMENT.user}` is the same as `{user}`.',
@@ -251,10 +330,11 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_USER_ACCESS_TOKEN',
     insert: '{TWITCH_USER_ACCESS_TOKEN}',
     contexts: ['request'],
+    group: 'request',
     secret: true,
     description: {
-      es: 'El token de Twitch del broadcaster. En un header `Authorization` recibe solo el prefijo `Bearer`.',
-      en: 'The broadcaster\'s Twitch token. In an `Authorization` header it gets the `Bearer` prefix by itself.',
+      es: 'El token de Twitch del broadcaster. En el header `Authorization` se escribe `Bearer {TWITCH_USER_ACCESS_TOKEN}`.',
+      en: 'The broadcaster\'s Twitch token. In `Authorization`, write `Bearer {TWITCH_USER_ACCESS_TOKEN}`.',
     },
     page: 'requests',
     anchor: 'twitch',
@@ -263,6 +343,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_BOT_ACCESS_TOKEN',
     insert: '{TWITCH_BOT_ACCESS_TOKEN}',
     contexts: ['request'],
+    group: 'request',
     secret: true,
     description: { es: 'El token de Twitch del bot.', en: 'The bot\'s Twitch token.' },
     page: 'requests',
@@ -272,6 +353,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_APP_CLIENT_ID',
     insert: '{TWITCH_APP_CLIENT_ID}',
     contexts: ['request'],
+    group: 'request',
     description: { es: 'El Client ID de la aplicación de Twitch del bot (el header `Client-Id` de la API de Twitch).', en: 'The Client ID of the bot\'s Twitch application (the `Client-Id` header of the Twitch API).' },
     page: 'requests',
     anchor: 'twitch',
@@ -280,6 +362,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_BROADCASTER_ID',
     insert: '{TWITCH_BROADCASTER_ID}',
     contexts: ['request'],
+    group: 'request',
     description: { es: 'El ID de Twitch del canal.', en: 'The channel\'s Twitch ID.' },
     page: 'requests',
     anchor: 'twitch',
@@ -288,6 +371,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_BROADCASTER_USERNAME',
     insert: '{TWITCH_BROADCASTER_USERNAME}',
     contexts: ['request'],
+    group: 'request',
     description: { es: 'El usuario de Twitch del canal.', en: 'The channel\'s Twitch login.' },
     page: 'requests',
     anchor: 'twitch',
@@ -296,6 +380,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_BOT_USER_ID',
     insert: '{TWITCH_BOT_USER_ID}',
     contexts: ['request'],
+    group: 'request',
     description: { es: 'El ID de Twitch del bot (para `moderator_id`, por ejemplo).', en: 'The bot\'s Twitch ID (for `moderator_id`, for example).' },
     page: 'requests',
     anchor: 'twitch',
@@ -304,6 +389,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'TWITCH_BOT_USERNAME',
     insert: '{TWITCH_BOT_USERNAME}',
     contexts: ['request'],
+    group: 'request',
     description: { es: 'El usuario de Twitch del bot.', en: 'The bot\'s Twitch login.' },
     page: 'requests',
     anchor: 'twitch',
@@ -312,6 +398,7 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     name: 'API_KEY',
     insert: '{API_KEY}',
     contexts: ['request'],
+    group: 'request',
     secret: true,
     description: {
       es: 'Cualquier otro nombre en mayúsculas es una variable del canal (sección Variables), como la clave de una API.',
@@ -327,6 +414,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'if',
     insert: '{if=( == / / )}',
     contexts: EVERYWHERE,
+    group: 'logic',
+    usage: { es: '{if=(condición / si se cumple / si no)}', en: '{if=(condition / when true / when false)}' },
     description: {
       es: 'Elige un texto según una comparación (`==`, `!=`, `>`, `<`, `>=`, `<=`). Los textos se comparan sin importar mayúsculas; los números, como números.',
       en: 'Picks a text by a comparison (`==`, `!=`, `>`, `<`, `>=`, `<=`). Texts compare ignoring letter case; numbers, as numbers.',
@@ -339,8 +428,11 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'math',
     insert: '{math=()}',
     contexts: EVERYWHERE,
+    group: 'logic',
+    usage: { es: '{math=(cuenta)}', en: '{math=(operation)}' },
     description: { es: 'Hace una cuenta: `+`, `-`, `*`, `/` y paréntesis. Los textos con números, como `{VALUE}`, cuentan como números.', en: 'Does arithmetic: `+`, `-`, `*`, `/`, and parentheses. Texts holding numbers, such as `{VALUE}`, count as numbers.' },
-    example: '{math=(({DATA.viewers} * 2) + 1)}',
+    example: '{math=((5 * 2) + 1)}',
+    result: '11',
     page: 'functions',
     anchor: 'math',
   },
@@ -348,41 +440,116 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'random',
     insert: '{random=(1,6)}',
     contexts: EVERYWHERE,
+    group: 'random',
+    usage: { es: '{random=(desde,hasta)}', en: '{random=(from,to)}' },
     description: {
-      es: 'Un número entero al azar entre dos números, un texto al azar (`{random=(Sí,No)}`, todos con la misma probabilidad, o con `texto:porcentaje`, donde el último se lleva el resto), o un elemento al azar de una lista del canal: `{random=({LIST.sorteo.value})}`.',
-      en: 'A random whole number between two numbers, a random text (`{random=(Yes,No)}`, all with the same chance, or with `text:percent`, where the last one takes the rest), or a random item of a channel list: `{random=({LIST.raffle.value})}`.',
+      es: 'Algo al azar: un número entre dos, uno de varios textos (`{random=(Sí,No)}`) o un elemento de una lista (`{random=({LIST.sorteo.value})}`). Con `texto:10` ese texto sale el 10 % de las veces, y el último se lleva el resto.',
+      en: 'Something at random: a number between two, one of several texts (`{random=(Yes,No)}`), or an item of a list (`{random=({LIST.raffle.value})}`). With `text:10` that text comes out 10% of the time, and the last one takes the rest.',
     },
     example: { es: '{random=(¡Crítico!:10,Normal)}', en: '{random=(Critical hit!:10,Normal hit)}' },
+    result: { es: 'Normal', en: 'Normal hit' },
     page: 'functions',
     anchor: 'random',
+  },
+  {
+    name: 'randomunique',
+    insert: '{randomunique=()}',
+    contexts: EVERYWHERE,
+    group: 'random',
+    usage: { es: '{randomunique=(lista)}', en: '{randomunique=(list)}' },
+    description: {
+      es: 'Como `random` con una lista, pero no repite: cada vez que aparece en el mismo texto da otro elemento. Si no quedan, da vacío.',
+      en: 'Like `random` with a list, without repeats: each use in the same text gives another item. Empty when none are left.',
+    },
+    example: { es: '{randomunique=({LIST.cola.value})} contra {randomunique=({LIST.cola.value})}', en: '{randomunique=({LIST.queue.value})} vs {randomunique=({LIST.queue.value})}' },
+    result: { es: 'Beto contra Ana', en: 'Beto vs Ana' },
+    page: 'functions',
+    anchor: 'randomunique',
+  },
+  {
+    name: 'uppercase',
+    insert: '{uppercase=()}',
+    contexts: EVERYWHERE,
+    group: 'text',
+    usage: { es: '{uppercase=(texto)}', en: '{uppercase=(text)}' },
+    description: {
+      es: 'Pasa un texto a mayúsculas.',
+      en: 'Writes a text in capitals.',
+    },
+    example: { es: '{uppercase=(hola)}', en: '{uppercase=(hello)}' },
+    result: { es: 'HOLA', en: 'HELLO' },
+    page: 'functions',
+    anchor: 'case',
+  },
+  {
+    name: 'lowercase',
+    insert: '{lowercase=()}',
+    contexts: EVERYWHERE,
+    group: 'text',
+    usage: { es: '{lowercase=(texto)}', en: '{lowercase=(text)}' },
+    description: {
+      es: 'Pasa un texto a minúsculas.',
+      en: 'Writes a text in lowercase.',
+    },
+    example: { es: '{lowercase=(HOLA)}', en: '{lowercase=(HELLO)}' },
+    result: { es: 'hola', en: 'hello' },
+    page: 'functions',
+    anchor: 'case',
   },
   {
     name: 'username',
     insert: '{username=()}',
     contexts: EVERYWHERE,
-    description: { es: 'Limpia un nombre de usuario: saca la `@` y lo pasa a minúsculas.', en: 'Cleans a username: removes the `@` and lowercases it.' },
-    example: { es: '{username=({usuario})}', en: '{username=({user})}' },
+    group: 'text',
+    usage: { es: '{username=(texto)}', en: '{username=(text)}' },
+    description: {
+      es: 'Limpia un nombre de usuario: saca la `@` y lo pasa a minúsculas. Si no puede ser un usuario, queda vacío.',
+      en: 'Cleans a username: removes the `@` and lowercases it. Empty when it cannot be a username.',
+    },
+    example: '{username=(@Ana)}',
+    result: 'ana',
     page: 'functions',
     anchor: 'username',
   },
   {
     name: 'compareDate',
-    insert: '{compareDate=(date1, date2, en)}',
+    insert: '{compareDate=(, )}',
     contexts: EVERYWHERE,
+    group: 'dates',
+    usage: { es: '{compareDate=(fecha 1, fecha 2)}', en: '{compareDate=(date 1, date 2)}' },
     description: {
-      es: 'Calcula la diferencia entre dos fechas. Acepta fechas ISO 8601 o timestamps Unix en segundos o milisegundos. El tercer argumento `en` cambia las unidades al inglés; si se omite, usa español.',
-      en: 'Calculates the difference between two dates. Accepts ISO 8601 dates or Unix timestamps in seconds or milliseconds. Add `en` as a third argument for English units; it defaults to Spanish.',
+      es: 'El tiempo entre dos fechas (ISO 8601 o timestamps Unix), sin importar el orden. Con `en` como tercera parte lo escribe en inglés; si no, en español.',
+      en: 'The time between two dates (ISO 8601 or Unix timestamps), in any order. With `en` as a third part it is written in English; otherwise, in Spanish.',
     },
-    example: '{compareDate=({DATA.start_date}, {DATA.end_date})}',
+    example: { es: '{compareDate=(2026-01-01, 2026-03-05)}', en: '{compareDate=(2026-01-01, 2026-03-05, en)}' },
+    result: { es: '2 meses y 4 días', en: '2 months and 4 days' },
     page: 'functions',
     anchor: 'compareDate',
+  },
+  {
+    name: 'count',
+    insert: '{count=()}',
+    contexts: EVERYWHERE,
+    group: 'readLists',
+    usage: { es: '{count=(lista)}', en: '{count=(list)}' },
+    description: {
+      es: 'Cuenta cuántos elementos tiene una lista de valores.',
+      en: 'Counts the items of a list of values.',
+    },
+    example: { es: '{count=({LIST.cola.value})}', en: '{count=({LIST.queue.value})}' },
+    result: '3',
+    page: 'functions',
+    anchor: 'count',
   },
   {
     name: 'separator',
     insert: '{separator=(, ", ")}',
     contexts: EVERYWHERE,
+    group: 'readLists',
+    usage: { es: '{separator=(lista, "separador")}', en: '{separator=(list, "separator")}' },
     description: { es: 'Une una lista de valores con un separador (también se escribe `join`).', en: 'Joins a list of values with a separator (also written `join`).' },
     example: { es: '{separator=({LIST.cola.value}, ", ")}', en: '{separator=({LIST.queue.value}, ", ")}' },
+    result: 'Ana, Beto, Carla',
     page: 'functions',
     anchor: 'separator',
   },
@@ -390,6 +557,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'split',
     insert: '{split=(, ",")}',
     contexts: EVERYWHERE,
+    group: 'text',
+    usage: { es: '{split=(texto, "separador")}', en: '{split=(text, "separator")}' },
     description: { es: 'Corta un texto en una lista de valores, sin espacios de más ni valores vacíos.', en: 'Splits a text into a list of values, without extra spaces or empty values.' },
     example: '{split=({tags}, ",")}',
     page: 'functions',
@@ -399,8 +568,11 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'truncate',
     insert: '{truncate=( / 50)}',
     contexts: EVERYWHERE,
+    group: 'text',
+    usage: { es: '{truncate=(texto / cantidad)}', en: '{truncate=(text / length)}' },
     description: { es: 'Corta un texto a una cantidad de caracteres.', en: 'Cuts a text to a number of characters.' },
-    example: '{truncate=({VALUE} / 50)}',
+    example: { es: '{truncate=(Hola mundo / 4)}', en: '{truncate=(Hello world / 5)}' },
+    result: { es: 'Hola', en: 'Hello' },
     page: 'functions',
     anchor: 'truncate',
   },
@@ -408,11 +580,14 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'sortlist',
     insert: '{sortlist=(, , " | ", desc, number, numbered)}',
     contexts: EVERYWHERE,
+    group: 'readLists',
+    usage: { es: '{sortlist=(valores, orden, "separador", asc|desc, text|number, numbered)}', en: '{sortlist=(values, order, "separator", asc|desc, text|number, numbered)}' },
     description: {
       es: 'Ordena unos valores según otros (por ejemplo nombres por puntos) y los une: valores, orden, separador, `asc`/`desc`, y opcionalmente `text`/`number` y `numbered`.',
       en: 'Sorts some values by others (names by points, for example) and joins them: values, order, separator, `asc`/`desc`, and optionally `text`/`number` and `numbered`.',
     },
     example: { es: '{sortlist=({LIST.torneo.value}, {LIST.torneo.puntos}, " | ", desc, number, numbered)}', en: '{sortlist=({LIST.tournament.value}, {LIST.tournament.points}, " | ", desc, number, numbered)}' },
+    result: '1. Beto | 2. Ana',
     page: 'functions',
     anchor: 'sortlist',
   },
@@ -420,6 +595,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'command',
     insert: '{command=(!)}',
     contexts: EVERYWHERE,
+    group: 'commands',
+    usage: { es: '{command=(!alias argumentos)}', en: '{command=(!alias arguments)}' },
     description: {
       es: 'Corre otro comando (guardado o integrado) y pone su respuesta en ese lugar. Sus argumentos van después del alias.',
       en: 'Runs another command (stored or built-in) and puts its answer in that place. Its arguments go after the alias.',
@@ -432,6 +609,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'withevent',
     insert: '{withevent=(!)}',
     contexts: EVERYWHERE,
+    group: 'commands',
+    usage: { es: '{withevent=(!alias argumentos)}', en: '{withevent=(!alias arguments)}' },
     description: {
       es: 'Como `command`, pero además avisa al overlay que ese comando corrió, como si lo hubieran escrito en el chat.',
       en: 'Like `command`, but it also tells the overlay that the command ran, as if it had been typed in the chat.',
@@ -444,6 +623,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'silent',
     insert: '{silent=()}',
     contexts: EVERYWHERE,
+    group: 'commands',
+    usage: { es: '{silent=(texto)}', en: '{silent=(text)}' },
     description: {
       es: 'Corre lo de adentro sin mostrar nada en el chat. Sirve para esconder el `true`/`false` de las funciones de listas.',
       en: 'Runs what is inside without showing anything in the chat. Useful to hide the `true`/`false` of the list functions.',
@@ -455,7 +636,9 @@ export const FUNCTIONS: ReferenceEntry[] = [
   {
     name: 'delay',
     insert: '{delay=(10 / )}',
-    contexts: ['command', 'response', 'error', 'event', 'timer'],
+    contexts: ['command', 'response', 'error', 'reaction', 'event', 'timer'],
+    group: 'commands',
+    usage: { es: '{delay=(segundos / texto)}', en: '{delay=(seconds / text)}' },
     description: {
       es: 'Manda un texto como mensaje aparte, de 1 a 300 segundos después (hasta 3 por comando). No va en URLs, headers ni bodies.',
       en: 'Sends a text as a separate message, 1 to 300 seconds later (up to 3 per command). Not in URLs, headers, or bodies.',
@@ -468,6 +651,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'addlistitem',
     insert: '{addlistitem=(,)}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{addlistitem=(lista, elemento)}', en: '{addlistitem=(list, item)}' },
     description: {
       es: 'Agrega un elemento a una lista: un texto (que es la clave y el valor) o un JSON `{"key":"...","value":"..."}`. Responde `true`, o `false` si la clave ya está o la lista está cerrada.',
       en: 'Adds an item to a list: a text (both its key and its value) or a JSON `{"key":"...","value":"..."}`. Answers `true`, or `false` when the key is taken or the list is closed.',
@@ -480,6 +665,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'updatelistitem',
     insert: '{updatelistitem=(, , )}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{updatelistitem=(lista, clave, cambios)}', en: '{updatelistitem=(list, key, changes)}' },
     description: {
       es: 'Cambia el elemento con esa clave: un texto pasa a ser su valor, un JSON cambia esos campos. Funciona con la lista cerrada. Responde `true` o `false`.',
       en: 'Changes the item with that key: a text becomes its value, a JSON changes those fields. Works on closed lists. Answers `true` or `false`.',
@@ -492,6 +679,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'removelistitem',
     insert: '{removelistitem=(,)}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{removelistitem=(lista, clave)}', en: '{removelistitem=(list, key)}' },
     description: {
       es: 'Borra el elemento con esa clave. Responde `true`, o `false` si no estaba.',
       en: 'Removes the item with that key. Answers `true`, or `false` when it was not there.',
@@ -504,6 +693,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'cleanlist',
     insert: '{cleanlist=()}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{cleanlist=(lista)}', en: '{cleanlist=(list)}' },
     description: {
       es: 'Borra todos los elementos de una lista sin borrar la lista.',
       en: 'Removes every item of a list without removing the list.',
@@ -516,6 +707,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'liston',
     insert: '{liston=()}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{liston=(lista)}', en: '{liston=(list)}' },
     description: {
       es: 'Abre una lista para que acepte elementos nuevos.',
       en: 'Opens a list so it takes new items.',
@@ -528,6 +721,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'listoff',
     insert: '{listoff=()}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{listoff=(lista)}', en: '{listoff=(list)}' },
     description: {
       es: 'Cierra una lista: no acepta elementos nuevos, pero se pueden cambiar y borrar los que tiene.',
       en: 'Closes a list: it takes no new items, but the ones it has can still change or go.',
@@ -540,6 +735,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'addlist',
     insert: '{addlist=()}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{addlist=(nombre, elemento, duración, acción)}', en: '{addlist=(name, item, duration, action)}' },
     description: {
       es: 'Crea una lista, o cambia su vencimiento: nombre, y opcionales un elemento JSON, la duración (`30m`, `12h`, `14d`, `off`) y la acción por cada elemento vencido, que se guarda tal cual.',
       en: 'Creates a list, or changes its expiration: name, and optionally a JSON item, the duration (`30m`, `12h`, `14d`, `off`), and the action for each expired item, stored as written.',
@@ -552,6 +749,8 @@ export const FUNCTIONS: ReferenceEntry[] = [
     name: 'removelist',
     insert: '{removelist=()}',
     contexts: EVERYWHERE,
+    group: 'changeLists',
+    usage: { es: '{removelist=(lista)}', en: '{removelist=(list)}' },
     description: {
       es: 'Borra una lista y todos sus elementos.',
       en: 'Removes a list and all of its items.',
@@ -770,6 +969,13 @@ export const entriesFor = (entries: ReferenceEntry[], contexts: TemplateContext[
   entries.filter((entry) => entry.contexts.some((context) => contexts.includes(context)))
 );
 
+/** The entries under what they are about, in the order of REFERENCE_GROUPS; those without a group go first. */
+export const groupEntries = (entries: ReferenceEntry[]): Array<{ group?: ReferenceGroup; entries: ReferenceEntry[] }> => (
+  [undefined, ...REFERENCE_GROUPS]
+    .map((group) => ({ group, entries: entries.filter((entry) => entry.group === group) }))
+    .filter((each) => each.entries.length > 0)
+);
+
 /** What fired an overlay element: a command (stored or built-in), or a Twitch event or reward. */
 export type OverlaySource = 'command' | 'event';
 
@@ -860,7 +1066,7 @@ const ITEM_FIELDS_SKIPPED = new Set(['key', 'value', 'timestamp']);
 export const channelListEntries = (lists: Array<{ name: string; items: Array<Record<string, unknown>> }>): ReferenceEntry[] => (
   lists.flatMap(({ name, items }) => {
     const entry = (path: string, description: Localized): ReferenceEntry => ({
-      name: `LIST.${name}.${path}`, insert: `{LIST.${name}.${path}}`, contexts: EVERYWHERE, description, page: 'lists', anchor: 'read',
+      name: `LIST.${name}.${path}`, insert: `{LIST.${name}.${path}}`, contexts: EVERYWHERE, group: 'lists', description, page: 'lists', anchor: 'read',
     });
     const fields = [...new Set(items.flatMap(Object.keys))].filter((field) => !ITEM_FIELDS_SKIPPED.has(field) && READABLE_FIELD.test(field));
     return [

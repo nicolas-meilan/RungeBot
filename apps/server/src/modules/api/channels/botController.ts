@@ -1,23 +1,30 @@
 import {
   BadRequestException, Body, Controller, Get, HttpCode, Inject, Optional, Post, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
-import { ChannelStatus, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
+import { ChannelStatus, LoginPermissions, SendMessage, sendMessageSchema } from '@runge-bot/contracts/channels';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { sanitizeChatMessageText } from '@runge-bot/core/utils/chatMessage';
 import logger from '@runge-bot/core/utils/logger';
+import type { Repositories } from '@runge-bot/core/domain/ports';
+import type { TwitchUser } from '@runge-bot/core/domain/accounts';
 import type { Services } from '@runge-bot/core/useCases/index';
+import { AccountTokenStore, getScopesForRoles, missingScopes } from '@runge-bot/twitch/auth';
+import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import type { BotControl } from '../../bot/botControl';
-import { BOT_CONTROL, SERVICES } from '../../tokens';
+import { ACCOUNT_TOKENS, BOT_CONTROL, REPOSITORIES, SERVICES } from '../../tokens';
 import { BroadcasterOnly, CurrentChannel, CurrentSession, PanelGuard } from '../panelGuard';
 import type { PanelSession } from '../panelSessions';
 import { ZodBody } from './validation';
 
-/** The bot in one channel: whether it runs (and pausing it), and messages sent as the bot. */
+/** The bot in one channel: whether it runs (and pausing it), what its logins lack, and messages sent as the bot. */
 @Controller('api/channels/:channelId')
 @UseGuards(PanelGuard)
 export class BotController {
   constructor(
     @Inject(SERVICES) private readonly services: Services,
+    @Inject(REPOSITORIES) private readonly repos: Repositories,
+    @Inject(ACCOUNT_TOKENS) private readonly tokens: AccountTokenStore,
+    @Inject(LoginFlow) private readonly logins: LoginFlow,
     @Optional() @Inject(BOT_CONTROL) private readonly bot: BotControl | undefined,
   ) {}
 
@@ -48,6 +55,19 @@ export class BotController {
     return this.readStatus(channel);
   }
 
+  /** Which accounts of the channel have to log in again to grant the permissions RungeBot asks for today. */
+  @Get('login-permissions')
+  @BroadcasterOnly()
+  async loginPermissions(@CurrentChannel() channel: PanelChannel): Promise<LoginPermissions> {
+    const broadcaster = await this.repos.users.getUserByTwitchUsername(channel.name);
+    const bot = await this.repos.channels.getChannelBot(channel.name);
+    const [broadcasterLacks, botLacks] = await Promise.all([
+      broadcaster ? this.lacksScopes(broadcaster, await this.logins.getPanelLoginScopes(broadcaster.twitchId)) : false,
+      bot && bot.id !== broadcaster?.id ? this.lacksScopes(bot, getScopesForRoles(['bot'])) : false,
+    ]);
+    return { missing: [...(broadcasterLacks ? ['broadcaster' as const] : []), ...(botLacks ? ['bot' as const] : [])] };
+  }
+
   /** The bot says the text in the channel's chat; 503 when the bot does not run the channel. */
   @Post('messages')
   @HttpCode(204)
@@ -60,6 +80,17 @@ export class BotController {
     if (!text) throw new BadRequestException('The message is empty.');
     if (!await this.bot?.say(channel.databaseId, text)) throw new ServiceUnavailableException('The bot does not run this channel.');
     logger.info(`${session.login} sent a message to ${channel.name} from the panel.`);
+  }
+
+  /** False when it cannot be known: without a login (the panel already asks for it) or without an answer from Twitch. */
+  private async lacksScopes(account: TwitchUser, scopes: string[]): Promise<boolean> {
+    try {
+      const login = await this.tokens.load(account);
+      return !!login && missingScopes(login.identity, scopes).length > 0;
+    } catch (error) {
+      logger.warn(`The permissions of ${account.twitchUsername} could not be read:`, error);
+      return false;
+    }
   }
 
   /** What the bot does in the channel; the pause comes from the database, so it shows in every mode. */

@@ -9,6 +9,7 @@ import { BOT_ID, bootApp, createTestChannel, getBootedRepos, getBootedServices, 
 import { createFakeChat } from '../../helpers/chat';
 import { docChatUser } from '../../helpers/docs';
 import { useMockNetwork } from '../../helpers/network';
+import { TWITCH_SCOPES } from '../../helpers/twitchScopes';
 
 // Every Twitch preset of the panel, created as the panel does and run in the chat: what it asks Twitch
 // (with whose token, which scope, and which body) and what it answers.
@@ -17,51 +18,12 @@ const network = useMockNetwork();
 const LANGUAGES = ['es', 'en'] as const;
 type Language = typeof LANGUAGES[number];
 
-/** The scope Twitch's reference asks for in each endpoint the presets use; undefined when any token works. */
-const SCOPES: Record<string, string | undefined> = {
-  'PATCH channels': 'channel:manage:broadcast',
-  'GET channels': undefined,
-  'GET games': undefined,
-  'GET users': undefined,
-  'GET streams': undefined,
-  'GET clips': undefined,
-  'GET videos': undefined,
-  'GET schedule': undefined,
-  'POST streams/markers': 'channel:manage:broadcast',
-  'POST clips': 'clips:edit',
-  'GET channels/followers': 'moderator:read:followers',
-  'GET subscriptions': 'channel:read:subscriptions',
-  'GET bits/leaderboard': 'bits:read',
-  'GET channels/vips': 'channel:manage:vips',
-  'POST channels/vips': 'channel:manage:vips',
-  'DELETE channels/vips': 'channel:manage:vips',
-  'POST moderation/bans': 'moderator:manage:banned_users',
-  'DELETE moderation/bans': 'moderator:manage:banned_users',
-  'POST chat/announcements': 'moderator:manage:announcements',
-  'POST chat/shoutouts': 'moderator:manage:shoutouts',
-  'POST moderation/moderators': 'channel:manage:moderators',
-  'DELETE moderation/moderators': 'channel:manage:moderators',
-  'PATCH chat/settings': 'moderator:manage:chat_settings',
-  'PUT moderation/shield_mode': 'moderator:manage:shield_mode',
-  'DELETE moderation/chat': 'moderator:manage:chat_messages',
-  'POST moderation/warnings': 'moderator:manage:warnings',
-  'POST moderation/blocked_terms': 'moderator:manage:blocked_terms',
-  'POST raids': 'channel:manage:raids',
-  'DELETE raids': 'channel:manage:raids',
-  'POST channels/commercial': 'channel:edit:commercial',
-  'GET channels/ads': 'channel:read:ads',
-  'POST channels/ads/schedule/snooze': 'channel:manage:ads',
-  'GET polls': 'channel:manage:polls',
-  'POST polls': 'channel:manage:polls',
-  'PATCH polls': 'channel:manage:polls',
-  'GET predictions': 'channel:manage:predictions',
-  'POST predictions': 'channel:manage:predictions',
-  'PATCH predictions': 'channel:manage:predictions',
-};
-
 const ANA = { 'GET users': { data: [{ id: '111' }] } };
 const PREDICTION = { 'GET predictions': { data: [{ id: 'p1', outcomes: [{ id: 'o1' }, { id: 'o2' }] }] } };
 const YEAR_AGO = '2025-12-16T12:00:00Z';
+
+/** The preset that asks Twitch nothing by itself: it has its own test. */
+const WITHOUT_REQUEST = 'marry-kill';
 
 interface Case {
   user?: DocUser;
@@ -374,11 +336,11 @@ const runInChat = async (alias: string, { user = 'viewer', input = '', online = 
 
 /** The account whose token a request carries, checking that the token may do what it asks. */
 const expectAuthorized = ({ endpoint, query, headers }: SentRequest) => {
-  expect(SCOPES, 'every endpoint has its scope here').toHaveProperty([endpoint]);
+  expect(TWITCH_SCOPES, 'every endpoint has its scope here').toHaveProperty([endpoint]);
   expect(headers.get('Client-Id')).toBe('test-client-id');
   const role = headers.get('Authorization') === 'Bearer bot-token' ? 'bot' : 'broadcaster';
   if (role === 'broadcaster') expect(headers.get('Authorization')).toBe('Bearer user-token');
-  const scope = SCOPES[endpoint];
+  const scope = TWITCH_SCOPES[endpoint];
   if (scope) expect(getScopesForRoles([role]), `${endpoint} with the ${role}'s token`).toContain(scope);
   // Twitch wants the token of the account in moderator_id.
   if (query.moderator_id) expect(query.moderator_id).toBe(role === 'bot' ? BOT_ID : OWNER_ID);
@@ -396,7 +358,7 @@ afterEach(() => {
 describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
   it('has a case for each one, with unique IDs and names', () => {
     const presets = twitchPresets(language);
-    expect(presets.map(({ id }) => id).sort()).toEqual(Object.keys(CASES).sort());
+    expect(presets.map(({ id }) => id).filter((id) => id !== WITHOUT_REQUEST).sort()).toEqual(Object.keys(CASES).sort());
     const names = [
       ...presets.flatMap(({ command }) => command.aliases),
       ...new Set(presets.flatMap(({ subcommands }) => subcommands.flatMap(({ aliases }) => aliases))),
@@ -427,6 +389,11 @@ describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
 });
 
 describe('Twitch presets without data', () => {
+  it('marry-kill gives three different people', async () => {
+    const [message] = await runPreset('en', WITHOUT_REQUEST, { user: 'viewer' });
+    expect([...message!.matchAll(/Beto|Carla|Dani/g)].map(([name]) => name).sort()).toEqual(['Beto', 'Carla', 'Dani']);
+  });
+
   it.each([
     ['uptime', { 'GET streams': { data: [] } }, 'The stream is offline'],
     ['viewers', { 'GET streams': { data: [] } }, 'The stream is offline'],
@@ -553,7 +520,7 @@ describe.each(LANGUAGES)('Twitch presets in a channel with commands (%s)', (lang
   it('all work together, with one copy of each subcommand, and are recognized afterwards', async () => {
     const created: string[] = [];
     for (const id of IDS) created.push(...await installPreset(language, id));
-    const presets = twitchPresets(language);
+    const presets = twitchPresets(language).filter(({ id }) => id !== WITHOUT_REQUEST);
     const subcommands = new Set(presets.flatMap((preset) => preset.subcommands.map(({ aliases }) => aliases[0])));
     expect(created).toHaveLength(presets.length + subcommands.size);
     for (const id of IDS) await expectWorks(language, id);

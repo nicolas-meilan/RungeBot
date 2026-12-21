@@ -124,7 +124,7 @@ describe('bot page', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Disconnect account…' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Disconnect your account?' });
     expect(within(dialog).getByText('RungeBot\'s access to Twitch is revoked')).toBeTruthy();
-    expect(within(dialog).getByText('Commands, events, and timers')).toBeTruthy();
+    expect(within(dialog).getByText('Commands, reactions, events, and timers')).toBeTruthy();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
     await waitFor(() => expect(disconnected).toBe(true));
     expect(await screen.findByRole('link', { name: /Log in with Twitch/ })).toBeTruthy();

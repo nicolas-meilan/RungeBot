@@ -10,6 +10,7 @@ import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredCh
 import type { NewPanelSession, PanelModeration, StoredPanelSession } from './panelSessions';
 import type { BuiltinCommandPermission } from './permissions';
 import type { ChannelSettings, ChannelSettingsChanges, StoredChannelSettings } from './settings';
+import type { ChatReaction, NewChatReaction } from './reactions';
 import type { ChatTimer } from './timers';
 import type {
   NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlayFiredTrigger, OverlaySettings, OverlayTrigger, OverlayTriggerRef,
@@ -122,6 +123,18 @@ export interface ChatEventRepository {
   getChatEvents: (channelId: number) => Promise<ChatEvent[]>;
   /** Whether the event existed. */
   removeChatEvent: (channelId: number, sourceType: ChatEventSourceType, eventKey: string) => Promise<boolean>;
+}
+
+/** What the bot does when someone writes a phrase in the chat, cached in memory: every message reads it. */
+export interface ChatReactionRepository {
+  getChatReactions: (channelId: number) => Promise<ChatReaction[]>;
+  /** Forgets the cache, after a write that goes past this repository (an import). */
+  refreshChatReactionCache: () => void;
+  addChatReaction: (channelId: number, reaction: NewChatReaction) => Promise<ChatReaction>;
+  /** Whether the reaction existed. */
+  updateChatReaction: (channelId: number, reaction: ChatReaction) => Promise<boolean>;
+  /** Whether the reaction existed. */
+  removeChatReaction: (channelId: number, reactionId: number) => Promise<boolean>;
 }
 
 /** Actions that run every N minutes while the stream is live. */
@@ -260,6 +273,7 @@ export interface Repositories {
   chatCommands: ChatCommandRepository;
   chatEvents: ChatEventRepository;
   chatTimers: ChatTimerRepository;
+  chatReactions: ChatReactionRepository;
   chatLists: ChatListRepository;
   userVariables: UserVariableRepository;
   tokens: TokenRepository;

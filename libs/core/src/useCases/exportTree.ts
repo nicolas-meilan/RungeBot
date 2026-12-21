@@ -1,8 +1,9 @@
 import type {
-  ExportedCommand, ExportedData, ExportedEvent, ExportedList, ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedTimer,
+  ExportedCommand, ExportedData, ExportedEvent, ExportedList, ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedReaction, ExportedTimer,
 } from '../domain/dataTransfer';
 import { CHAT_NAME_SOURCE } from '../domain/names';
 import { LIST_FUNCTION_NAMES } from '../configuration/builtinCommands';
+import { normalizeReactionText } from '../services/reactionMatcher';
 import { normalizeChatListName } from './lists';
 
 /**
@@ -11,6 +12,7 @@ import { normalizeChatListName } from './lists';
  */
 export type ExportRoot =
   | { command: string }
+  | { reaction: string }
   | { event: Pick<ExportedEvent, 'sourceType' | 'eventKey'> }
   | { timer: string }
   | { list: string }
@@ -57,6 +59,7 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
 
   const includedCommands = new Set<ExportedCommand>();
   const includedLists = new Set<ExportedList>();
+  const includedReactions = new Set<ExportedReaction>();
   const includedEvents = new Set<ExportedEvent>();
   const includedTimers = new Set<ExportedTimer>();
   const includedTriggers = new Set<ExportedOverlayTrigger>();
@@ -78,6 +81,12 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
     const command = commandsByAlias.get(aliasKey(root.command));
     if (!command) return undefined;
     pendingCommands.push(command);
+  } else if ('reaction' in root) {
+    const key = normalizeReactionText(root.reaction);
+    const reaction = data.reactions.find(({ phrases }) => phrases.some((phrase) => normalizeReactionText(phrase) === key));
+    if (!reaction) return undefined;
+    includedReactions.add(reaction);
+    follow(reaction.action);
   } else if ('event' in root) {
     const event = data.events.find(({ sourceType, eventKey }) => sourceType === root.event.sourceType && eventKey === root.event.eventKey);
     if (!event) return undefined;
@@ -127,6 +136,7 @@ export const exportDataTree = (data: ExportedData, root: ExportRoot): ExportedDa
 
   const exported: ExportedData = {
     commands: data.commands.filter((command) => includedCommands.has(command)),
+    reactions: data.reactions.filter((reaction) => includedReactions.has(reaction)),
     events: data.events.filter((event) => includedEvents.has(event)),
     timers: data.timers.filter((timer) => includedTimers.has(timer)),
     lists: data.lists.filter((list) => includedLists.has(list)),
