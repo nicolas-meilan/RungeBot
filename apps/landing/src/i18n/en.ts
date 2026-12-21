@@ -23,6 +23,7 @@ export const en: Messages = {
     terms: 'Terms',
     notAffiliated: 'RungeBot is not affiliated with or endorsed by Twitch.',
     madeIn: 'Made in Argentina for streamers everywhere.',
+    comparisons: 'Comparisons',
   },
   home: {
     nav: {
@@ -130,14 +131,21 @@ export const en: Messages = {
       columns: { feature: 'Feature', us: 'RungeBot', bots: 'Cloud chat bots', alerts: 'Alert apps' },
       support: { yes: 'Yes', no: 'No', limited: 'Limited' },
       rows: [
-        { label: 'Your own', highlight: 'artificial intelligence, free', detail: 'It answers in your chat and builds your commands and alerts. No cost with Groq\'s free plan or a model on your computer.', bots: 'no', alerts: 'no' },
+        { label: 'Your own', highlight: 'artificial intelligence, free', detail: 'It answers in your chat and builds your commands and alerts. No cost with Groq\'s free plan or a model on your computer.', bots: 'no', alerts: 'limited' },
         { label: 'Commands, timers, and lists', bots: 'limited', alerts: 'limited' },
         { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'no' },
         { label: 'OBS alerts for events and for', highlight: 'commands', bots: 'no', alerts: 'limited' },
-        { label: 'Your whole channel in one file, to take anywhere', bots: 'no', alerts: 'no' },
+        { label: 'Your whole channel in one file, to take anywhere', bots: 'limited', alerts: 'no' },
       ],
       note: 'Cloud chat bots: Nightbot, Moobot, and Fossabot. Alert apps: StreamElements and Streamlabs (with Cloudbot). A general comparison as of December 2026 of what each one includes, without add-ons or outside services: "Limited" means that only some have it, or only in part, and "No" that we did not find it, or not for free. Every name belongs to its owner.',
       desktopBots: 'Coming from Streamer.bot, Firebot, Mix It Up, or PhantomBot? They also run on your own computer. RungeBot brings the AI already in its panel, in English and Spanish: paste your key, ask for a command, and it builds it.',
+      more: 'In detail:',
+      pages: {
+        'nightbot-alternative': 'Nightbot alternative',
+        'streamelements-streamlabs-alternative': 'StreamElements and Streamlabs alternative',
+        'streamerbot-alternative': 'Streamer.bot, Firebot, and Mix It Up alternative',
+        'best-twitch-bots': 'Best Twitch bots compared',
+      },
       download: 'Download it free',
       guide: 'See how a command is built',
     },

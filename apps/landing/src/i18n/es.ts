@@ -23,6 +23,7 @@ export const es: Messages = {
     terms: 'Términos',
     notAffiliated: 'RungeBot no está afiliado a Twitch ni respaldado por Twitch.',
     madeIn: 'Hecho en Argentina para streamers de todos lados.',
+    comparisons: 'Comparativas',
   },
   home: {
     nav: {
@@ -130,14 +131,21 @@ export const es: Messages = {
       columns: { feature: 'Función', us: 'RungeBot', bots: 'Bots de chat en la nube', alerts: 'Apps de alertas' },
       support: { yes: 'Sí', no: 'No', limited: 'Limitado' },
       rows: [
-        { label: 'Tu propia', highlight: 'inteligencia artificial, gratis', detail: 'Responde en tu chat y arma tus comandos y alertas. Sin costo con el plan gratuito de Groq o un modelo en tu computadora.', bots: 'no', alerts: 'no' },
+        { label: 'Tu propia', highlight: 'inteligencia artificial, gratis', detail: 'Responde en tu chat y arma tus comandos y alertas. Sin costo con el plan gratuito de Groq o un modelo en tu computadora.', bots: 'no', alerts: 'limited' },
         { label: 'Comandos, timers y listas', bots: 'limited', alerts: 'limited' },
         { label: 'El bot con el nombre que quieras,', highlight: 'gratis', bots: 'no', alerts: 'no' },
         { label: 'Alertas en OBS por eventos y por', highlight: 'comandos', bots: 'no', alerts: 'limited' },
-        { label: 'Tu canal entero en un archivo, para llevarlo a donde quieras', bots: 'no', alerts: 'no' },
+        { label: 'Tu canal entero en un archivo, para llevarlo a donde quieras', bots: 'limited', alerts: 'no' },
       ],
       note: 'Bots de chat en la nube: Nightbot, Moobot y Fossabot. Apps de alertas: StreamElements y Streamlabs (con Cloudbot). Comparación general a diciembre de 2026 de lo que incluye cada uno, sin complementos ni servicios externos: "Limitado" significa que solo algunos lo tienen, o solo en parte, y "No", que no lo encontramos o no es gratis. Cada nombre es de su dueño.',
       desktopBots: '¿Vienes de Streamer.bot, Firebot, Mix It Up o PhantomBot? También corren en tu propia computadora. RungeBot trae la IA ya en su panel, en español e inglés: pegas tu clave, pides un comando y te lo arma.',
+      more: 'En detalle:',
+      pages: {
+        'nightbot-alternative': 'Alternativa a Nightbot en español',
+        'streamelements-streamlabs-alternative': 'Alternativa a StreamElements y Streamlabs',
+        'streamerbot-alternative': 'Alternativa a Streamer.bot, Firebot y Mix It Up',
+        'best-twitch-bots': 'Mejores bots para Twitch',
+      },
       download: 'Descárgalo gratis',
       guide: 'Mira cómo se arma un comando',
     },

@@ -218,6 +218,7 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
 | `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. With `CLOUDFLARE_ANALYTICS_TOKEN` (the workflow takes it from the repository variable of that name), every page counts visits with Cloudflare Web Analytics; without it, none does. |
+| `yarn indexnow <text>... \| --all` | Tell Bing and the other search engines of IndexNow which published pages are new or changed (Google does not take part). Run it after the site is published. |
 | `yarn downloads [--repo owner/name] [--json]` | List how many times each file of each GitHub release was downloaded, with totals by kind (Windows installer, portable, other systems, and `latest.yml`, which every installed app reads at start). GitHub keeps only running totals: compare two runs to see a period. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
 | `yarn export <username> [file.zip]` | Export the channel configuration and its overlay files (default file: `backup/<username>.zip`). See [Export and import](#export-and-import). |

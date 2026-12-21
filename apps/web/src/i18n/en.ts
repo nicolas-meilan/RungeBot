@@ -1208,6 +1208,8 @@ export const en = {
     aiGuide: 'Use with an AI agent',
     open: 'Documentation',
     guide: 'Guide',
+    comparisons: 'Comparisons',
+    checkedOn: 'Information collected on {{date}}. It may have changed since.',
     pageNotFound: 'That page of the documentation does not exist.',
     recipes: 'Recipes',
     allRecipes: 'All recipes',

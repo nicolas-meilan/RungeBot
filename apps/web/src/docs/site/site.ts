@@ -52,12 +52,14 @@ export interface DocsSitePage {
   /** The <title>, before the site's name. */
   seoTitle: string;
   description: string;
+  /** The day its facts were checked (YYYY-MM-DD), for search engines. */
+  checked?: string;
 }
 
 const sitePage = (path: string, title: string, seo: PageSeo): DocsSitePage => ({ path, title, seoTitle: seo.title, description: seo.description });
 
 const pageOf = (language: DocsLanguage, page: DocsPageId): DocsSitePage => (
-  sitePage(`/docs/${page}/`, DOCS_PAGES[language][page].title, PAGES_SEO[language][page])
+  { ...sitePage(`/docs/${page}/`, DOCS_PAGES[language][page].title, PAGES_SEO[language][page]), checked: DOCS_PAGES[language][page].checked }
 );
 
 const recipeOf = (language: DocsLanguage, { id, content }: Recipe): DocsSitePage => (
@@ -72,7 +74,7 @@ export const docsSitePages = (language: DocsLanguage): DocsSitePage[] => [
 
 /** The page of a path of the router, if it is one of the documentation. */
 export const docsSitePage = (language: DocsLanguage, path: string): DocsSitePage | undefined => {
-  const match = /^\/docs\/([a-z]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
+  const match = /^\/docs\/([a-z-]+)(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (!match) return undefined;
   const [, page, recipeId] = match;
   if (page === 'recipes' && recipeId) {

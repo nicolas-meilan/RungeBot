@@ -31,6 +31,9 @@ export interface Point {
 /** How a tool compares on one row of the comparison: it has it, it does not, or only in part. */
 export type Support = 'yes' | 'no' | 'limited';
 
+/** The guide's pages that compare RungeBot with other bots. */
+export type ComparisonPage = 'nightbot-alternative' | 'streamelements-streamlabs-alternative' | 'streamerbot-alternative' | 'best-twitch-bots';
+
 /** A row of the comparison: what is compared (with an optional highlighted ending and a smaller line) and how the others do. */
 export interface CompareRow {
   label: string;
@@ -62,6 +65,7 @@ export interface Messages {
     terms: string;
     notAffiliated: string;
     madeIn: string;
+    comparisons: string;
   };
   home: {
     nav: {
@@ -131,6 +135,9 @@ export interface Messages {
       note: string;
       /** About the bots that run on the streamer's computer, which the table leaves out. */
       desktopBots: string;
+      /** The guide's comparisons, by page; more introduces them. */
+      more: string;
+      pages: Record<ComparisonPage, string>;
       download: string;
       guide: string;
     };

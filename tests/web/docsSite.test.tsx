@@ -5,7 +5,7 @@ import { act } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import i18n from '../../apps/web/src/i18n';
-import { DOCS_PAGE_IDS } from '../../apps/web/src/docs/model';
+import { COMPARISON_PAGE_IDS, COMPARISONS_CHECKED, DOCS_PAGE_IDS } from '../../apps/web/src/docs/model';
 import { RECIPES } from '../../apps/web/src/docs/recipes';
 import { DocsSiteApp } from '../../apps/web/src/docs/site/DocsSiteApp';
 import { createDocsSiteRouter, prepareDocsSiteHydration } from '../../apps/web/src/docs/site/router';
@@ -93,6 +93,23 @@ describe('documentation on the public site', () => {
     expect(links.some((href) => href?.startsWith('/docs'))).toBe(false);
     expect(root.textContent).toContain('Descargar');
     expect(root.textContent).not.toContain('Iniciar sesión');
+  });
+
+  it('lists the comparisons with other bots in the index, each with the day its facts were checked', async () => {
+    for (const [language, shown] of [['en', 'December 21, 2026'], ['es', '21 de diciembre de 2026']] as const) {
+      const base = language === 'en' ? SITE_BASE : `${SITE_BASE}es/`;
+      for (const id of COMPARISON_PAGE_IDS) {
+        const page = docsSitePage(language, `/docs/${id}/`)!;
+        expect(page.checked).toBe(COMPARISONS_CHECKED);
+        const root = loadPrerendered(`${base}docs/${id}/`, (await renderDocsPage(language, SITE_BASE, page)).html);
+        const time = root.querySelector('article time')!;
+        expect(time.getAttribute('datetime')).toBe(COMPARISONS_CHECKED);
+        expect(time.textContent).toContain(shown);
+        const menu = root.querySelector('nav')!;
+        for (const other of COMPARISON_PAGE_IDS) expect(menu.querySelector(`a[href="${base}docs/${other}/"]`), other).toBeTruthy();
+      }
+    }
+    expect(docsSitePage('en', '/docs/lists/')?.checked).toBeUndefined();
   });
 
   it('hydrates a prerendered page without differences, then moves between pages in the browser', async () => {

@@ -3,7 +3,7 @@
  * Why RungeBot: a table against cloud chat bots and alert apps, by kind (the note names them). A cell says "no" only
  * for what none of the named ones include; check it again when a name is added.
  */
-import type { Messages, Support } from '../../i18n/types';
+import type { ComparisonPage, Messages, Support } from '../../i18n/types';
 import { guidePageUrl, toLocale } from '../../i18n';
 import { RELEASES_URL } from '../../links';
 import Icon from '../Icon.astro';
@@ -14,7 +14,9 @@ interface Props {
 
 const { t } = Astro.props;
 const c = t.compare;
-const commandsGuide = guidePageUrl(toLocale(Astro.currentLocale), 'commands');
+const locale = toLocale(Astro.currentLocale);
+const commandsGuide = guidePageUrl(locale, 'commands');
+const comparisons = (Object.entries(c.pages) as [ComparisonPage, string][]).map(([page, label]) => ({ href: guidePageUrl(locale, page), label }));
 const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x', limited: undefined };
 ---
 
@@ -54,6 +56,10 @@ const ICONS: Record<Support, 'check' | 'x' | undefined> = { yes: 'check', no: 'x
   </div>
   <p id="compare-note" class="compare-note reveal">{c.note}</p>
   <p class="compare-desktop reveal">{c.desktopBots}</p>
+  <nav class="reveal mt-6 flex flex-wrap items-center gap-x-5 gap-y-2" aria-label={c.more}>
+    <span class="text-fg-muted" aria-hidden="true">{c.more}</span>
+    {comparisons.map(({ href, label }) => <a href={href}>{label}</a>)}
+  </nav>
   <div class="reveal mt-8 flex flex-wrap items-center gap-4">
     <a class="btn btn-primary" href={RELEASES_URL} data-download>
       <Icon name="download" size={20} />

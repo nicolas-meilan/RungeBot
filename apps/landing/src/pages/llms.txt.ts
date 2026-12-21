@@ -26,7 +26,7 @@ ${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop 
 
 ## How it compares
 
-Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and giveaways. It also has OBS alerts for events and for any chat command, as alert apps do (StreamElements, Streamlabs), and an export of the whole channel to one file. Its AI answers in chat and builds commands and alerts from a request in plain words; it is free with Groq's free plan (with usage limits) or a local model. Like Streamer.bot, Firebot, Mix It Up, and PhantomBot, it runs on the streamer's own computer, which must be on.
+Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and giveaways. It also has OBS alerts for events and for any chat command, as alert apps do (StreamElements, Streamlabs), and an export of the whole channel to one file. Some of them have an AI of their own: StreamElements has an AI variable for commands (in beta), and Streamlabs has Sidekick. RungeBot's AI answers in chat and builds commands and alerts from a request in plain words; it is free with Groq's free plan (with usage limits) or a local model. Like Streamer.bot, Firebot, Mix It Up, and PhantomBot, it runs on the streamer's own computer, which must be on.
 
 ## Links
 
@@ -35,6 +35,7 @@ Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and 
 - [Download](${RELEASES_URL}): the latest release for Windows
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
 - [Recipes](${absolute(guidePageUrl('en', 'recipes'))}): Twitch commands and alerts ready to copy
+${Object.entries(en.home.compare.pages).map(([page, label]) => `- [${label}](${absolute(guidePageUrl('en', page))}): with the date of its facts and their sources`).join('\n')}
 - [AI setup](${absolute(guidePageUrl('en', 'ai'))}): connect Groq, OpenAI, or a local model
 - [AI configuration guide](${absolute(`${guideUrl('en').replace(/start\/$/, '')}ai.md`)}): instructions for agents helping create RungeBot commands and settings; paste this URL into an agent chat
 - [Source code](${ABOUT.repositoryUrl})

@@ -1,9 +1,9 @@
 import { ABOUT } from '../about/aboutInfo';
-import type { DocsPage, DocsPageId } from './model';
+import type { DocsPage, GuidePageId } from './model';
 
 /* The documentation in English. Every `example` block runs in tests/integration/docs. */
 
-export const PAGES_EN: Record<DocsPageId, DocsPage> = {
+export const PAGES_EN: Record<GuidePageId, DocsPage> = {
   start: {
     title: 'Getting started',
     summary: 'What the bot can do, how each piece is built, and how to read this guide.',

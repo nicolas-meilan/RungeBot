@@ -20,7 +20,7 @@ export const pick = <T,>(value: T | Localized<T>, language: DocsLanguage): T => 
 
 /** A link inside the documentation (/docs/<page>[/<recipe>][#anchor], or #anchor of this page) or out of it (https://...). */
 export const DocsLink = ({ href, className, children }: { href: string; className?: string; children: ReactNode }) => {
-  const match = /^\/docs\/([a-z]+)(?:\/([a-z0-9-]+))?(?:#([a-z0-9-]+))?$/.exec(href);
+  const match = /^\/docs\/([a-z-]+)(?:\/([a-z0-9-]+))?(?:#([a-z0-9-]+))?$/.exec(href);
   if (match && isDocsPageId(match[1])) {
     const [, page, recipe, hash] = match;
     if (page === 'recipes' && recipe) {

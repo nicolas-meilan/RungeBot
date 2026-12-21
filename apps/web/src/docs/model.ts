@@ -239,16 +239,34 @@ export type Block =
   /** Links to the recipes of this page (on the recipes page, those of one group). */
   | { type: 'recipes'; group?: RecipeGroup };
 
-export const DOCS_PAGE_IDS = [
+/** The pages of the guide, in the order of its index. */
+export const GUIDE_PAGE_IDS = [
   'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'ai', 'builtins', 'tools', 'recipes', 'help',
 ] as const;
+
+/** The comparisons with other bots: only the public site's index lists them, for whoever is still choosing one. */
+export const COMPARISON_PAGE_IDS = [
+  'best-twitch-bots', 'nightbot-alternative', 'streamelements-streamlabs-alternative', 'streamerbot-alternative',
+] as const;
+
+/** The day every fact of the comparisons was read at its source (YYYY-MM-DD). The pages show it. */
+export const COMPARISONS_CHECKED = '2026-12-21';
+
+export const DOCS_PAGE_IDS = [...GUIDE_PAGE_IDS, ...COMPARISON_PAGE_IDS] as const;
+
+export type GuidePageId = typeof GUIDE_PAGE_IDS[number];
+export type ComparisonPageId = typeof COMPARISON_PAGE_IDS[number];
 
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];
 
 export interface DocsPage {
   title: string;
+  /** Its name in the index, when the title is too long for it. */
+  menu?: string;
   /** One line under the title, also in the index. */
   summary: string;
+  /** The day its facts about others were checked (YYYY-MM-DD), shown under the title. */
+  checked?: string;
   blocks: Block[];
 }
 

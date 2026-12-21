@@ -14,7 +14,7 @@ import { cn } from '../ui/cn';
 import { BackIcon, backLinkClass } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { BlockView, ChatTranscript, StepsView } from './blocks';
-import { DOCS_PAGE_IDS, isDocsPageId, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from './model';
+import { COMPARISON_PAGE_IDS, GUIDE_PAGE_IDS, isDocsPageId, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from './model';
 import { DOCS_PAGES } from './pages';
 import { findRecipe, RECIPES } from './recipes';
 import { InlineText, useDocsLanguage } from './shared';
@@ -74,14 +74,14 @@ const RecipeLinks = ({ language, onNavigate }: { language: DocsLanguage; onNavig
   );
 };
 
-/** Every page of the documentation; the open one shows its sections, and the recipes page its recipes. */
-const DocsNav = ({ onNavigate }: { onNavigate?: () => void }) => {
+/** Links to pages of the documentation; the open one shows its sections, and the recipes page its recipes. */
+const PageLinks = ({ pages, onNavigate }: { pages: readonly DocsPageId[]; onNavigate?: () => void }) => {
   const language = useDocsLanguage();
   const { page: current, recipeId } = useParams({ strict: false });
   const open = recipeId ? 'recipes' : current;
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-      {DOCS_PAGE_IDS.map((page) => (
+      {pages.map((page) => (
         <li key={page}>
           <Link
             to="/docs/$page"
@@ -91,13 +91,30 @@ const DocsNav = ({ onNavigate }: { onNavigate?: () => void }) => {
             activeOptions={{ includeHash: false }}
             onClick={onNavigate}
           >
-            {DOCS_PAGES[language][page].title}
+            {DOCS_PAGES[language][page].menu ?? DOCS_PAGES[language][page].title}
           </Link>
           {page === open && page !== 'recipes' && <SectionLinks page={page} headings={headingsOf(DOCS_PAGES[language][page].blocks)} onNavigate={onNavigate} />}
           {page === 'recipes' && open === 'recipes' && <RecipeLinks language={language} onNavigate={onNavigate} />}
         </li>
       ))}
     </ul>
+  );
+};
+
+/** The index: the guide and, on the public site, the comparisons with other bots. */
+const DocsNav = ({ onNavigate }: { onNavigate?: () => void }) => {
+  const { t } = useTranslation();
+  const site = useDocsSite();
+  return (
+    <>
+      <PageLinks pages={GUIDE_PAGE_IDS} onNavigate={onNavigate} />
+      {site && (
+        <>
+          <p className="m-0 mt-4 mb-1 px-3 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">{t('docs.comparisons')}</p>
+          <PageLinks pages={COMPARISON_PAGE_IDS} onNavigate={onNavigate} />
+        </>
+      )}
+    </>
   );
 };
 
@@ -326,11 +343,20 @@ const useScrollToHash = (key: string) => {
   }, [key, hash]);
 };
 
-const PageTitle = ({ title, summary, back }: { title: string; summary: string; back?: ReactNode }) => (
+/** The day a page's facts about others were checked: they may have changed since. */
+const CheckedOn = ({ date }: { date: string }) => {
+  const { t } = useTranslation();
+  const language = useDocsLanguage();
+  const shown = new Intl.DateTimeFormat(language === 'es' ? 'es-AR' : 'en-US', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date));
+  return <p className="m-0 text-sm text-fg-muted"><time dateTime={date}>{t('docs.checkedOn', { date: shown })}</time></p>;
+};
+
+const PageTitle = ({ title, summary, checked, back }: { title: string; summary: string; checked?: string; back?: ReactNode }) => (
   <header className="flex flex-col gap-2">
     {back}
     <h1 className="m-0 text-3xl font-bold tracking-tight text-fg sm:text-4xl">{title}</h1>
     <p className="m-0 max-w-3xl text-base text-fg-muted">{summary}</p>
+    {checked && <CheckedOn date={checked} />}
   </header>
 );
 
@@ -349,11 +375,11 @@ export const DocsPageRoute = () => {
   const language = useDocsLanguage();
   useScrollToHash(`${page}`);
   if (!page || !isDocsPageId(page)) return <NotFoundPage />;
-  const { title, summary, blocks } = DOCS_PAGES[language][page];
+  const { title, summary, checked, blocks } = DOCS_PAGES[language][page];
   return (
     <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_200px]">
       <article className="flex min-w-0 max-w-4xl flex-col gap-4">
-        <PageTitle title={title} summary={summary} />
+        <PageTitle title={title} summary={summary} checked={checked} />
         {blocks.map((block, index) => <BlockView key={`${page}-${index}`} block={block} page={page as DocsPageId} />)}
       </article>
       <OnThisPage blocks={blocks} />

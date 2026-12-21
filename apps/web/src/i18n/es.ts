@@ -1210,6 +1210,8 @@ export const es: Translation = {
     aiGuide: 'Usar con un agente de IA',
     open: 'Documentación',
     guide: 'Guía',
+    comparisons: 'Comparativas',
+    checkedOn: 'Información recopilada el {{date}}. Puede haber cambiado desde entonces.',
     pageNotFound: 'Esa página de la documentación no existe.',
     recipes: 'Recetas',
     allRecipes: 'Todas las recetas',

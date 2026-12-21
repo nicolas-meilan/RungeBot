@@ -100,6 +100,7 @@ const structuredDataOf = (language, page, { title, description, docsTitle }, pag
         inLanguage: language,
         url: address,
         mainEntityOfPage: address,
+        ...(page.checked && { dateModified: page.checked }),
         image: absolute(`${siteBase}og.png`),
         publisher: { '@type': 'Organization', name: 'RungeBot', url: absolute(siteBase), logo: absolute(`${siteBase}logo.png`) },
       },
@@ -174,7 +175,8 @@ const urls = server.docsSitePages('en').map((page) => [
     const links = server.DOCS_SITE_LANGUAGES.map((other) => (
       `<xhtml:link rel="alternate" hreflang="${other}" href="${absolute(pageAddress(other, page.path))}"/>`
     )).join('');
-    return `<url><loc>${absolute(pageAddress(language, page.path))}</loc>${links}</url>`;
+    const lastmod = page.checked ? `<lastmod>${page.checked}</lastmod>` : '';
+    return `<url><loc>${absolute(pageAddress(language, page.path))}</loc>${lastmod}${links}</url>`;
   }),
 ].join('')).join('');
 await writeFile(join(dist, 'sitemap-docs.xml'), (
