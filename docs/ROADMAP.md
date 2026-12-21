@@ -6,7 +6,7 @@ RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a
 
 Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migrations, one-port Nest server, web login, API), the web panel (C), the OBS overlay (D), the Windows desktop app (E: the server embedded in Electron, tray, NSIS installer and portable build, GitHub releases, updates at startup), the website at [rungebot.app](https://rungebot.app/) (G, with the panel's guide), channel lifecycle (manual pause, automatic pause after `CHANNEL_INACTIVITY_DAYS` without activity and resume when the channel goes live, disconnecting an account), and anonymous usage and error statistics with consent (H).
 
-In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store and winget.
+In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store.
 
 Next: Linux and macOS builds, then the server (F).
 
@@ -43,7 +43,7 @@ Next: Linux and macOS builds, then the server (F).
 | Twitch app | `DISTRIBUTION=desktop` uses the **public** app (`PUBLIC_CLIENT_ID`, no secret); `server` the **confidential** one. Authorization code + PKCE in both. | An executable cannot keep a secret. The public app's refresh tokens are single-use: one refresher per process. |
 | Panel sign-in | Twitch login; the session in an `HttpOnly` + `SameSite=Strict` cookie, no CORS. The broadcaster signs in and, with `allowModPanel`, their moderators. | One mechanism for the executable and the server. |
 | SQLite driver | `better-sqlite3` (prebuilt N-API binaries); Electron loads the same prebuild without rebuilding it (in `app.asar.unpacked`). | Kysely has no dialect for `sqlite3`. |
-| Windows distribution | The Microsoft Store (an MSIX package the Store signs) and winget, next to the unsigned installer on GitHub. A paid code-signing certificate is optional. | The Store is the most reliable way to avoid SmartScreen's warning, and both are free. |
+| Windows distribution | The Microsoft Store (an MSIX package the Store signs), next to the unsigned installer on GitHub. A paid code-signing certificate is optional. | The Store is the most reliable way to avoid SmartScreen's warning, and it is free. |
 
 Open decision: **when to run the tests against Postgres in CI** (F2); earlier if non-portable SQL shows up.
 
@@ -67,7 +67,7 @@ PostHog Cloud (EU) behind a `Telemetry` port of the core, the same in the deskto
 
 ## Plan I: Windows without SmartScreen warnings (in progress)
 
-Goal: Windows users install RungeBot without SmartScreen's warning, or at least know what to do about it, without paying for a certificate. Channels: the **Microsoft Store** (an MSIX package the Store signs), **winget** (GitHub's installer), and the website pointing to both. The README documents each one ("Microsoft Store package", "winget", "Publishing a release").
+Goal: Windows users install RungeBot without SmartScreen's warning, or at least know what to do about it, without paying for a certificate. Channels: the **Microsoft Store** (an MSIX package the Store signs) and the website pointing to it. The README documents it ("Microsoft Store package", "Publishing a release").
 
 Decisions:
 - An AppX/MSIX package built by electron-builder (target `appx`), unsigned: the Store signs it. The app detects it with `process.windowsStore`; that build never looks for GitHub releases (the Store updates it, and does not accept apps that update themselves), skips `setAppUserModelId`, and reports `distribution = store`.
@@ -78,10 +78,10 @@ Decisions:
 
 Steps:
 1. ✅ **I1. Store build**: the `appx` block in `apps/desktop/package.json` (identity `Rungekutta.RungeBot`, logos and unplated taskbar icons from `prepare-desktop-icons.mjs`, startup task), `yarn dist:desktop:store`, the runtime differences in the main process with tests, the panel's and the tray's startup settings, and the package as an artifact in `release.yml`. Tried as an installed package.
-2. **I2. First Store submission**: the listing, the age rating, and certification in Partner Center. Once published, winget also offers it through its `msstore` source.
-3. ✅ **I3. winget**: the package `Rungekutta.RungeBot`. Its first version was submitted by hand; after each stable release, the `winget` job of `release.yml` runs a pinned Komac (its binary checked) to open the pull request in microsoft/winget-pkgs.
-4. ✅ **I4. Website**: Windows visitors' download buttons open the Store (Store ID `9N3RD4F4XN9R`), with GitHub's installer and portable build below; the SmartScreen answer names the Store and winget. It goes live with the merge to `main`, once the Store listing is published.
-5. ✅ **I5. Release checklist**: after each stable release, submit the Store package, follow winget's pull request, and send the installers to Microsoft's file submission page (Defender), in the README's "Publishing a release".
+2. **I2. First Store submission**: the listing, the age rating, and certification in Partner Center.
+3. **I3. winget** (dropped): the pull request to microsoft/winget-pkgs never moved forward, so the release no longer proposes the installer there.
+4. ✅ **I4. Website**: Windows visitors' download buttons open the Store (Store ID `9N3RD4F4XN9R`), with GitHub's installer and portable build below; the SmartScreen answer names the Store. It goes live with the merge to `main`, once the Store listing is published.
+5. ✅ **I5. Release checklist**: after each stable release, submit the Store package and send the installers to Microsoft's file submission page (Defender), in the README's "Publishing a release".
 6. **I6. Store submissions from `release.yml`**: after the Store package is built, the Windows job submits it to Partner Center with the `msstore` CLI (pinned), authenticated as a Microsoft Entra application; without its credentials the step only warns. The CLI publishes only `.msix` files and only updates an app that already has a published submission, so it starts after I2, and the release copies the `.appx` (the same format) as `.msix`. Order: once the first submission is published, the branch merges to `main` and the next stable release (0.1.6) is the first to reach the Store by itself, so the installer and the Store share a version from then on. If the automatic submission fails, the run artifact is still uploaded by hand. Written (the `store` job; set-up steps in the README, "Store submissions from the release"); pending its first run with 0.1.6.
 
 ## Plan F: server

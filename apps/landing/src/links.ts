@@ -11,8 +11,5 @@ export const RELEASES_URL = `${ABOUT.repositoryUrl}/releases/latest`;
 export const MICROSOFT_STORE_ID = '9N3RD4F4XN9R';
 export const MICROSOFT_STORE_URL = MICROSOFT_STORE_ID ? `https://apps.microsoft.com/detail/${MICROSOFT_STORE_ID}` : '';
 
-/** The installer in winget (release.yml proposes each stable release): it installs without the browser's warning. */
-export const WINGET_INSTALL_COMMAND = 'winget install Rungekutta.RungeBot';
-
 /** GitHub's API for the latest stable release (public, no auth: 60 requests an hour per IP). */
 export const LATEST_RELEASE_API_URL = ABOUT.repositoryUrl.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest';

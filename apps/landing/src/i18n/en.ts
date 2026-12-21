@@ -1,5 +1,5 @@
 import { ABOUT } from '@panel/about';
-import { MICROSOFT_STORE_URL, WINGET_INSTALL_COMMAND } from '../links';
+import { MICROSOFT_STORE_URL } from '../links';
 import type { Messages } from './types';
 
 export const en: Messages = {
@@ -209,8 +209,8 @@ export const en: Messages = {
       },
       items: [
         { id: 'faq-smartscreen', question: 'Windows says it protected my PC. Is it safe?', answer: MICROSOFT_STORE_URL
-          ? `Yes. Install it from the Microsoft Store and Windows does not warn: the Store checks the app and signs it. The installer on GitHub is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway", or install it with winget (${WINGET_INSTALL_COMMAND}). The code is open on GitHub, and every release lists the checksum of each file.`
-          : `Yes. RungeBot's installer is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway". To skip the warning, install it with winget (${WINGET_INSTALL_COMMAND}). The code is open on GitHub, and every release lists the checksum of each file.` },
+          ? `Yes. Install it from the Microsoft Store and Windows does not warn: the Store checks the app and signs it. The installer on GitHub is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.`
+          : `Yes. RungeBot's installer is not signed yet, so SmartScreen warns about it as it does with any new app: click "More info" and "Run anyway". The code is open on GitHub, and every release lists the checksum of each file.` },
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Is it an alternative to Nightbot, StreamElements, or Streamlabs?', answer: 'Yes. It covers what most streamers use them for: commands, timers, giveaways, follow, sub, and raid alerts in OBS, and text to speech, in one app. It also runs next to Nightbot, Moobot, Fossabot, Wizebot, or any other bot while you move your commands over. Unlike them, it runs on your computer, so it needs it on.' },
         { question: 'Can the AI create my commands?', answer: 'Yes. Connect an AI provider in the panel and write what you want, such as "create a !dice command that rolls a number from 1 to 6". It creates commands, events, timers, lists, and overlay alerts, and asks you before replacing or deleting something. It can make mistakes, so check what it made.' },

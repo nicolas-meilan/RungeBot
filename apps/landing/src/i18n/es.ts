@@ -1,5 +1,5 @@
 import { ABOUT } from '@panel/about';
-import { MICROSOFT_STORE_URL, WINGET_INSTALL_COMMAND } from '../links';
+import { MICROSOFT_STORE_URL } from '../links';
 import type { Messages } from './types';
 
 export const es: Messages = {
@@ -209,8 +209,8 @@ export const es: Messages = {
       },
       items: [
         { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: MICROSOFT_STORE_URL
-          ? `Sí. Si lo instalas desde la Microsoft Store, Windows no avisa: la Store revisa la app y la firma. El instalador de GitHub todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas", o instálalo con winget (${WINGET_INSTALL_COMMAND}). El código está abierto en GitHub, y cada release lista el checksum de cada archivo.`
-          : `Sí. El instalador de RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". Para evitar el aviso, instálalo con winget (${WINGET_INSTALL_COMMAND}). El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
+          ? `Sí. Si lo instalas desde la Microsoft Store, Windows no avisa: la Store revisa la app y la firma. El instalador de GitHub todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.`
+          : `Sí. El instalador de RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: comandos, timers, sorteos, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas del overlay, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },

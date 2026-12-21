@@ -280,15 +280,14 @@ Both are x64 and are written to `apps/desktop/release/`. Portable means the app 
 
 ### Publishing a release
 
-Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. For a stable release it also builds the [Microsoft Store package](#microsoft-store-package) as an artifact of the run, submits it to the Store, and proposes the installer to [winget](#winget). There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
+Publishing a release on GitHub runs [release.yml](.github/workflows/release.yml), which builds the Windows setup and portable EXEs, starts the packaged app once to check that its server answers, and attaches both to that release (GitHub shows the SHA-256 of each file), then `latest.yml` (the update file) last. For a stable release it also builds the [Microsoft Store package](#microsoft-store-package) as an artifact of the run and submits it to the Store. There is no blockmap, so an update downloads the whole installer. The tag gives the version (`v1.4.0` → `1.4.0`); a tag with a pre-release part (`v0.1.0-beta.1`) must be published as a pre-release. The repository variable `PUBLIC_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables) holds the public Twitch app's client ID; the build fails without it.
 
 The desktop app stores its database, backups, exports, overlay uploads, and logs in its per-user data folder: `%APPDATA%\RungeBot` on Windows, `~/Library/Application Support/RungeBot` on macOS, and `~/.config/RungeBot` on Linux. Updating by installing a newer version keeps this data. The Windows uninstaller asks whether to remove it; choosing No keeps it for a later reinstall.
 
 After the workflow of a stable release ends:
 
 1. **Microsoft Store:** the `store` job submits the package (see [Store submissions from the release](#store-submissions-from-the-release)); follow the submission in Partner Center, and add what changed to the listing if needed. If the job was skipped or failed, download the run's `RungeBot-Store-<version>` artifact and submit the `.appx` there by hand. Certification takes from hours to a few days; the Store then updates the installed apps.
-2. **winget:** the `winget` job's pull request in microsoft/winget-pkgs (its link is in the job's log) is merged by winget's checks and moderators; answer there if they ask for something.
-3. **Microsoft Defender:** submit `RungeBot-Setup-<version>.exe` and `RungeBot-Portable-<version>.exe` at [Microsoft's file submission page](https://www.microsoft.com/en-us/wdsi/filesubmission) as a **Software developer**, saying it is a false positive or a new release to check. It helps SmartScreen and Defender know the files sooner.
+2. **Microsoft Defender:** submit `RungeBot-Setup-<version>.exe` and `RungeBot-Portable-<version>.exe` at [Microsoft's file submission page](https://www.microsoft.com/en-us/wdsi/filesubmission) as a **Software developer**, saying it is a false positive or a new release to check. It helps SmartScreen and Defender know the files sooner.
 
 ### Updates
 
@@ -305,7 +304,7 @@ The app installed from the Store differs from the installer's in a few ways:
 - **Starting with Windows** is the package's startup task, **on by default** once the app has been opened (the installer's copy starts with it off): the tray item and the panel's button open Windows' startup apps settings, where it is turned on or off (the app cannot read or change it). Started this way, the app opens its window instead of staying in the tray: the task passes no arguments.
 - Notifications use the package's app ID, and the statistics report `distribution = store`.
 
-The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files; its SmartScreen answer mentions winget either way.
+The package's identity (`identityName`, `publisher`, `publisherDisplayName` in the `appx` block of [apps/desktop/package.json](apps/desktop/package.json)) and the Store ID (`9N3RD4F4XN9R`, in `MICROSOFT_STORE_ID` of [apps/landing/src/links.ts](apps/landing/src/links.ts)) come from Partner Center → Product identity. With the Store ID, the website's download buttons open the Store for Windows visitors, with GitHub's installer and portable as links below, and its SmartScreen answer starts with the Store. Empty, the website offers only GitHub's files.
 
 #### Store submissions from the release
 
@@ -351,20 +350,6 @@ To try it before submitting it:
    - No "new version" notice appears, even with a newer release on GitHub.
    - Notifications (Copy overlay URL from the tray) show as RungeBot, and the taskbar and Start icons are transparent, not on an accent-colored plate (Windows caches icons: unpin it, or restart Explorer, if it still shows the old one).
 6. Remove it, with its data: `Get-AppxPackage *RungeBot* | Remove-AppxPackage`, then delete `%USERPROFILE%\RungeBotStoreTest`.
-
-### winget
-
-The Windows installer is also in winget, the Windows Package Manager, as `Rungekutta.RungeBot`: `winget install RungeBot` downloads and installs it silently (per user), without the browser's download warning. After each stable release, the `winget` job of [release.yml](.github/workflows/release.yml) runs [Komac](https://github.com/russellbanks/Komac) (pinned, its binary checked) to open a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the new installer, reusing the previous version's manifest; winget's moderators and checks merge it. It needs a fork of microsoft/winget-pkgs in the repository owner's account and the repository secret `WINGET_TOKEN`, a **classic** token with the `public_repo` scope (fine-grained tokens do not work); without the secret, the job only warns.
-
-The first version goes in by hand, once:
-
-```powershell
-winget install RussellBanks.Komac
-$env:GITHUB_TOKEN = '<the classic token>'
-komac new Rungekutta.RungeBot --version <version> --urls https://github.com/nicolas-meilan/RungeBot/releases/download/v<version>/RungeBot-Setup-<version>.exe --submit
-```
-
-Komac detects the NSIS installer and asks for the rest: publisher `Rungekutta` (as in the Microsoft Store), package name `RungeBot`, publisher and package URL `https://rungebot.app/`, publisher support URL `https://rungebot.app/#faq` (the questions, then the guide, Discord, and GitHub issues), privacy URL `https://rungebot.app/privacy/`, license `PolyForm Noncommercial 1.0.0` with URL `https://polyformproject.org/licenses/noncommercial/1.0.0`, short description `Free Twitch chat bot: commands, timers, giveaways, OBS alerts with text to speech, and your own AI.`, moniker `rungebot`, tags `twitch`, `chatbot`, `obs`, `overlay`, `streaming`. Upgrade behavior `install` (the new installer goes over the old one, as the app's own update does; the data folder is kept), scope `user`; installer switches, commands, file extensions, and protocols stay empty. The installer's silent mode (`/S`) skips its pages, the terms page included: the panel asks for the terms anyway.
 
 ### Moving from `yarn start`
 
