@@ -56,7 +56,7 @@ export const withTwitchHeaders = (request: ChatCommandRequest): ChatCommandReque
     headers: {
       ...Object.fromEntries(others),
       'Client-Id': '{TWITCH_APP_CLIENT_ID}',
-      Authorization: byBot ? '{TWITCH_BOT_ACCESS_TOKEN}' : '{TWITCH_USER_ACCESS_TOKEN}',
+      Authorization: `Bearer ${byBot ? '{TWITCH_BOT_ACCESS_TOKEN}' : '{TWITCH_USER_ACCESS_TOKEN}'}`,
     },
   };
 };

@@ -176,7 +176,7 @@ export const VARIABLES: ReferenceEntry[] = [
     group: 'channel',
     description: {
       es: 'Los nombres de quienes están conectados al chat, aunque no escriban, sin bots conocidos ni quien usó el comando. Se actualiza cada 2 minutos. Si siempre queda vacía, cierra sesión en el panel y vuelve a entrar para dar el permiso.',
-      en: 'The names of who is connected to the chat, even without writing, except known bots and whoever used the command. Updated every 2 minutes. If always empty, log out of the panel and in again to grant the permission.',
+      en: 'The names of who is connected to the chat, even without writing, except known bots and whoever used the command. Updated every 2 minutes. If always empty, log out of the panel and in again.',
     },
     example: '{random=({CHATTERS.displayName})}',
     result: 'Beto',
@@ -331,8 +331,8 @@ export const REQUEST_VARIABLES: ReferenceEntry[] = [
     group: 'request',
     secret: true,
     description: {
-      es: 'El token de Twitch del broadcaster. En un header `Authorization` recibe solo el prefijo `Bearer`.',
-      en: 'The broadcaster\'s Twitch token. In an `Authorization` header it gets the `Bearer` prefix by itself.',
+      es: 'El token de Twitch del broadcaster. En el header `Authorization` se escribe `Bearer {TWITCH_USER_ACCESS_TOKEN}`.',
+      en: 'The broadcaster\'s Twitch token. In `Authorization`, write `Bearer {TWITCH_USER_ACCESS_TOKEN}`.',
     },
     page: 'requests',
     anchor: 'twitch',

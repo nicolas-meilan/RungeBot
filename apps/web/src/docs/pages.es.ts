@@ -466,7 +466,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'arguments', text: 'Argumentos' },
       { type: 'list', items: ['Los argumentos que se usan en la URL o el body son obligatorios, salvo que estén en **Argumentos opcionales**. Un opcional no puede ir en la URL.', 'Un campo del body cuyo opcional no se mandó queda afuera.', '`{split=({tags}, ",")}` convierte un texto en la lista que piden muchas APIs.'] },
       { type: 'heading', id: 'twitch', text: 'La API de Twitch' },
-      { type: 'paragraph', text: 'Para la [API de Twitch](https://dev.twitch.tv/docs/api/reference/) usa el header `Client-Id` con `{TWITCH_APP_CLIENT_ID}` y `Authorization` con un token: el bot le agrega el prefijo `Bearer`. Cada token tiene solo estos permisos:' },
+      { type: 'paragraph', text: 'Para la [API de Twitch](https://dev.twitch.tv/docs/api/reference/) usa el header `Client-Id` con `{TWITCH_APP_CLIENT_ID}` y `Authorization` con `Bearer`, un espacio y un token: `Bearer {TWITCH_USER_ACCESS_TOKEN}`. El bot manda los headers tal como los escribes: sin `Bearer`, Twitch responde error 401. Cada token tiene solo estos permisos:' },
       {
         type: 'table',
         head: ['Token', 'Permisos (scopes)', 'Sirve para'],
@@ -509,7 +509,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
             kind: 'command',
             aliases: ['idjuego'],
             response: '{ENDPOINT_RESPONSE.data.0.id}',
-            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'No encontré la categoría {juego}' },
+            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'No encontré la categoría {juego}' },
           },
           { kind: 'defaults', command: 'idjuego', field: '$result', key: 'valo', values: { $result: '516575' } },
         ],

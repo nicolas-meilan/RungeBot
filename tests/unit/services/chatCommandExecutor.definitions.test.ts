@@ -203,14 +203,17 @@ describe('parseChatCommandRequestDirective', () => {
       });
   });
 
-  it('adds the Bearer scheme to an Authorization header that is exactly a token variable', () => {
+  it('keeps the headers as they are written: the Bearer scheme is up to who writes them', () => {
     const definition = parseChatCommandRequestDirective(
-      'url=(https://api.example.com/x GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id="{TWITCH_APP_CLIENT_ID}"} response="ok")',
+      'url=(https://api.example.com/x GET headers={Authorization="Bearer {TWITCH_USER_ACCESS_TOKEN}", Client-Id="{TWITCH_APP_CLIENT_ID}"} response="ok")',
     );
     expect(definition.request?.headers).toEqual({
       Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}',
       'Client-Id': '{TWITCH_APP_CLIENT_ID}',
     });
+    expect(parseChatCommandRequestDirective(
+      'url=(https://api.example.com/x GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}} response="ok")',
+    ).request?.headers).toEqual({ Authorization: '{TWITCH_USER_ACCESS_TOKEN}' });
   });
 
   it('parses body values: text, numbers, booleans, null, arrays, objects, and shorthand fields', () => {

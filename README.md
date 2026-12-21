@@ -681,7 +681,7 @@ An endpoint command calls an HTTPS API before answering. It is created with `url
 | --- | --- |
 | `URL` | HTTPS URL. Can contain arguments and variables, e.g. `https://api.example.com/users/{user}`. |
 | `METHOD` | `GET`, `POST`, `PATCH`, etc. |
-| `headers={Key=value,...}` | Request headers. An `Authorization` with a Twitch token gets the `Bearer` prefix automatically. |
+| `headers={Key=value,...}` | Request headers. They are sent as written: for the Twitch API, `Authorization="Bearer {TWITCH_USER_ACCESS_TOKEN}"`. |
 | `body={field=value,...}` | JSON body. A bare `field` is shorthand for `field={field}` (an argument of the same name). `Content-Type: application/json` is added automatically. Use `[a,b]` for literal arrays. |
 | `optional=a,b` | Body fields omitted when not provided. |
 | `separator=X` | Splits the input by `X` instead of `/`. |
@@ -699,7 +699,7 @@ Example: a command that shows a random fact from a public API.
 Example with headers, body, and a subcommand (a `!categoria` command):
 
 ```text
-!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization={TWITCH_USER_ACCESS_TOKEN},Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags={split=({tags}, ",")}} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
+!addcommand !categoria,!game / url=(https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID} PATCH headers={Authorization="Bearer {TWITCH_USER_ACCESS_TOKEN}",Client-Id={TWITCH_APP_CLIENT_ID}} body={broadcaster_language=es,game_id={command=(!gameid game={game})},title,tags={split=({tags}, ",")}} optional=title,tags response="Category and title updated" error="Could not update the category: {ENDPOINT_ERROR.status}") / MOD / Updates the stream category
 ```
 
 Invoking an endpoint command works like any other command: the arguments go in order, separated by `/`. Here `game` is required and `title` and `tags` optional; `split` turns the tags into the array Twitch expects:

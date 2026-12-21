@@ -343,17 +343,7 @@ const normalizeEndpointHeaders = (headers: Record<string, unknown>): Record<stri
   const normalizedHeaders: Record<string, string> = {};
   for (const [name, rawValue] of Object.entries(headers)) {
     if (typeof rawValue !== 'string') throw new Error('Endpoint header values must be strings.');
-    const sanitizedValue = sanitizeText(rawValue);
-    const variableReference = findChatCommandVariableReferences(sanitizedValue)[0];
-    const definition = variableReference
-      ? getChatCommandVariableDefinition(variableReference)
-      : undefined;
-    const value = name.toLowerCase() === 'authorization'
-      && definition?.authorizationScheme === 'Bearer'
-      && sanitizedValue === `{${variableReference}}`
-      ? `${definition.authorizationScheme} ${sanitizedValue}`
-      : sanitizedValue;
-    normalizedHeaders[name] = value;
+    normalizedHeaders[name] = sanitizeText(rawValue);
   }
   return normalizedHeaders;
 };

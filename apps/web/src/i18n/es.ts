@@ -550,7 +550,7 @@ export const es: Translation = {
     removeHeader: 'Quitar',
     removeHeaderHidden: ' el header {{index}}',
     addHeader: 'Agregar header',
-    headersHint: 'Los tokens y variables como {TWITCH_BOT_ACCESS_TOKEN} solo van en los headers.',
+    headersHint: 'Los tokens y variables como {TWITCH_BOT_ACCESS_TOKEN} solo van en los headers. Se mandan tal como los escribes: si la API pide Bearer, escribe Bearer {TWITCH_BOT_ACCESS_TOKEN}.',
     body: 'Body (JSON)',
     bodyHint: 'Opcional. Un objeto JSON; las plantillas como {nombre} funcionan dentro de sus textos.',
     bodyField: 'El body del request',

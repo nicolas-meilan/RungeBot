@@ -337,7 +337,7 @@ describe('AI helper', () => {
   it('never saves a command with a request without the person, who sees where it goes', async () => {
     const apiRequest = {
       method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}',
-      headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: '{TWITCH_USER_ACCESS_TOKEN}' }, error: 'Falló',
+      headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}' }, error: 'Falló',
     };
     model(reads('requests'), [['save_command', { aliases: ['seguidores'], response: 'Somos {ENDPOINT_RESPONSE.total}', request: apiRequest }]], 'Aceptá.');
     const [waiting] = (await send('Contá seguidores')).at(-1)!.confirmations;
@@ -411,7 +411,7 @@ describe('AI helper', () => {
     const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
     expect(answers[2]).toMatch(/game_name} does not exist in channels\/followers/);
     const { definition } = getBootedServices().commands.getCommand(OWNER_USER_ID, 'followage')!;
-    expect(definition.request).toMatchObject({ method: 'GET', headers: { Authorization: '{TWITCH_USER_ACCESS_TOKEN}' } });
+    expect(definition.request).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}' } });
     expect((await getBootedServices().overlay.listTriggers(OWNER_USER_ID))[0]!.elements[0]!.config.html).toBe('<b>{USER.displayName}: {SILENT_RESPONSE}</b>');
   });
 

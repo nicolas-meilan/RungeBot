@@ -70,13 +70,12 @@ export type RequestVariableDefinition = {
   accountField?: 'twitchId' | 'twitchUsername';
   /** Sensitive values can only go in request headers, never in URLs, bodies, or chat responses. */
   sensitive: boolean;
-  authorizationScheme?: 'Bearer';
 };
 
 /** Request variables provided by the bot. Account IDs and usernames come from the database. */
 export const BUILTIN_REQUEST_VARIABLES: readonly RequestVariableDefinition[] = [
-  { name: 'TWITCH_BOT_ACCESS_TOKEN', source: 'botAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
-  { name: 'TWITCH_USER_ACCESS_TOKEN', source: 'userAccessToken', sensitive: true, authorizationScheme: 'Bearer' },
+  { name: 'TWITCH_BOT_ACCESS_TOKEN', source: 'botAccessToken', sensitive: true },
+  { name: 'TWITCH_USER_ACCESS_TOKEN', source: 'userAccessToken', sensitive: true },
   { name: 'TWITCH_APP_CLIENT_ID', source: 'appClientId', sensitive: false },
   { name: 'TWITCH_BROADCASTER_ID', source: 'broadcasterAccount', accountField: 'twitchId', sensitive: false },
   { name: 'TWITCH_BROADCASTER_USERNAME', source: 'broadcasterAccount', accountField: 'twitchUsername', sensitive: false },

@@ -51,7 +51,7 @@ describe('GET requests', () => {
       return HttpResponse.json({ ok: true });
     }));
     const definition = executor.parseChatCommandRequestDirective(
-      'url=(https://api.example.com/me GET headers={Authorization={TWITCH_USER_ACCESS_TOKEN}, Client-Id={TWITCH_APP_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
+      'url=(https://api.example.com/me GET headers={Authorization="Bearer {TWITCH_USER_ACCESS_TOKEN}", Client-Id={TWITCH_APP_CLIENT_ID}, X-Api-Key={API_KEY}} response="ok")',
     );
 
     await expect(execute(definition, '', { channel })).resolves.toBe('ok');

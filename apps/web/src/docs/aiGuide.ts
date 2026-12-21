@@ -35,7 +35,7 @@ export const AI_GUIDE_EXAMPLE = {
         request: {
           method: 'GET',
           url: 'https://api.twitch.tv/helix/channels/followers?broadcaster_id={TWITCH_BROADCASTER_ID}',
-          headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: '{TWITCH_USER_ACCESS_TOKEN}' },
+          headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}', Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}' },
           error: 'Twitch failed ({ENDPOINT_ERROR.status})',
         },
       },
@@ -155,7 +155,7 @@ A JSON object; every section is optional: \`commands\`, \`events\`, \`timers\`, 
 
 - Names (aliases, lists, timers): a-z, 0-9, _. Aliases go without \`!\` and cannot be built-in: ${builtins()}.
 - commands: \`allowedRoles\` any of ${COMMAND_ROLES.join(', ')} (BASIC = everyone, the default; [] = only the broadcaster; each role counts alone, so list VIP and MOD for both). \`isSubcommand\`: true if only other actions call it. \`response\` up to 4000 characters, \`cooldownSeconds\` 1-86400. Values for when nothing is typed: \`"defaults":[{"targetField":"$arguments","lookupValues":["VOID_ARGUMENTS"],"values":{"<argument>":"..."}}]\` with every required argument.
-- definition.request: method GET, POST, PUT, PATCH, or DELETE; url https, without variables in the host; \`headers\` and \`error\` required; \`body\` an object. \`Authorization\` must hold a secret variable.
+- definition.request: method GET, POST, PUT, PATCH, or DELETE; url https, without variables in the host; \`headers\` and \`error\` required; \`body\` an object. \`Authorization\` must hold a secret variable (Twitch: after \`Bearer \`).
 - events and timers: \`action\` is a template, up to 4000 characters. To use a request, call a subcommand that has it. Timers run only while live, every 1-1440 minutes.
 - lists: items need unique \`key\` and \`value\`, plus any fields. Optional \`expireAfterMinutes\` (up to 527040) and \`onExpire\` (an action).
 - overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, or command with \`command\` (an alias). Optional \`cooldownSeconds\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:

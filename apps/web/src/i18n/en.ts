@@ -548,7 +548,7 @@ export const en = {
     removeHeader: 'Remove',
     removeHeaderHidden: ' header {{index}}',
     addHeader: 'Add header',
-    headersHint: 'Tokens and variables such as {TWITCH_BOT_ACCESS_TOKEN} only go in headers.',
+    headersHint: 'Tokens and variables such as {TWITCH_BOT_ACCESS_TOKEN} only go in headers. They are sent as you write them: if the API asks for Bearer, write Bearer {TWITCH_BOT_ACCESS_TOKEN}.',
     body: 'Body (JSON)',
     bodyHint: 'Optional. A JSON object; templates such as {name} work inside its strings.',
     bodyField: 'The request body',

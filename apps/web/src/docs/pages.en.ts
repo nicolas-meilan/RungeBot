@@ -465,7 +465,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
       { type: 'heading', id: 'arguments', text: 'Arguments' },
       { type: 'list', items: ['Arguments used in the URL or the body are required, unless they are in **Optional arguments**. An optional one cannot go in the URL.', 'A body field whose optional argument was not sent is left out.', '`{split=({tags}, ",")}` turns a text into the list many APIs ask for.'] },
       { type: 'heading', id: 'twitch', text: 'The Twitch API' },
-      { type: 'paragraph', text: 'For the [Twitch API](https://dev.twitch.tv/docs/api/reference/), use the `Client-Id` header with `{TWITCH_APP_CLIENT_ID}` and `Authorization` with a token: the bot adds the `Bearer` prefix. Each token has only these permissions:' },
+      { type: 'paragraph', text: 'For the [Twitch API](https://dev.twitch.tv/docs/api/reference/), use the `Client-Id` header with `{TWITCH_APP_CLIENT_ID}` and `Authorization` with `Bearer`, a space, and a token: `Bearer {TWITCH_USER_ACCESS_TOKEN}`. The bot sends headers as you write them: without `Bearer`, Twitch answers error 401. Each token has only these permissions:' },
       {
         type: 'table',
         head: ['Token', 'Permissions (scopes)', 'Good for'],
@@ -508,7 +508,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
             kind: 'command',
             aliases: ['gameid'],
             response: '{ENDPOINT_RESPONSE.data.0.id}',
-            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'Could not find the category {game}' },
+            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, error: 'Could not find the category {game}' },
           },
           { kind: 'defaults', command: 'gameid', field: '$result', key: 'valo', values: { $result: '516575' } },
         ],

@@ -5,8 +5,8 @@ import type { Recipe } from './model';
  * replays its conversation: every answer shown here is the one the bot gives.
  */
 
-const TWITCH_HEADERS_USER = { Authorization: '{TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
-const TWITCH_HEADERS_BOT = { Authorization: '{TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+const TWITCH_HEADERS_USER = { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+const TWITCH_HEADERS_BOT = { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
 
 export const RECIPES: Recipe[] = [
   {
@@ -921,7 +921,7 @@ export const RECIPES: Recipe[] = [
     group: 'apis',
     topics: ['requests', 'variables'],
     api: [
-      { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', category: 'inspirational' }] },
+      { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', status: 200, json: [{ quote: 'The best way out is always through.', author: 'Robert Frost', work: '', categories: ['inspirational'] }] },
     ],
     content: {
       es: {
@@ -934,7 +934,7 @@ export const RECIPES: Recipe[] = [
             aliases: ['frase'],
             response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
             description: 'Una frase célebre (en inglés)',
-            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'No pude traer una frase (error {ENDPOINT_ERROR.status})' },
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'No pude traer una frase (error {ENDPOINT_ERROR.status})' },
           },
         ],
         conversation: [
@@ -956,7 +956,7 @@ export const RECIPES: Recipe[] = [
             aliases: ['quote'],
             response: '💬 "{ENDPOINT_RESPONSE.0.quote}" — {ENDPOINT_RESPONSE.0.author}',
             description: 'A famous quote',
-            request: { method: 'GET', url: 'https://api.api-ninjas.com/v1/quotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'Could not get a quote (error {ENDPOINT_ERROR.status})' },
+            request: { method: 'GET', url: 'https://api.api-ninjas.com/v2/randomquotes', headers: { 'X-Api-Key': '{API_NINJAS_KEY}' }, error: 'Could not get a quote (error {ENDPOINT_ERROR.status})' },
           },
         ],
         conversation: [
@@ -1001,7 +1001,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['idjuego'],
             subcommand: true,
-            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
             description: 'El ID de Twitch de una categoría',
             request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: TWITCH_HEADERS_BOT, error: 'No encontré la categoría {juego}' },
           },
@@ -1025,8 +1025,8 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'mod', message: '!juego VALORANT', replies: ['🎮 Categoría nueva: VALORANT'] },
         ],
         notes: [
-          'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. Un header `Authorization` con un token de Twitch recibe solo el prefijo `Bearer`.',
-          'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`.',
+          'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. En el header `Authorization`, el token va después de `Bearer` y un espacio: el bot no lo agrega.',
+          'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`. Si la categoría no existe responde `unknown`, que Twitch rechaza: así `!juego` avisa del error y no cambia nada.',
           'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitas, cambia el separador del comando.',
         ],
       },
@@ -1052,7 +1052,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['gameid'],
             subcommand: true,
-            response: '{ENDPOINT_RESPONSE.data.0.id}',
+            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
             description: 'The Twitch ID of a category',
             request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: TWITCH_HEADERS_BOT, error: 'Could not find the category {game}' },
           },
@@ -1076,8 +1076,8 @@ export const RECIPES: Recipe[] = [
           { kind: 'chat', user: 'mod', message: '!game VALORANT', replies: ['🎮 New category: VALORANT'] },
         ],
         notes: [
-          'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. An `Authorization` header with a Twitch token gets the `Bearer` prefix by itself.',
-          'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`.',
+          'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. In the `Authorization` header, the token goes after `Bearer` and a space: the bot does not add it.',
+          'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`. When the category does not exist it answers `unknown`, which Twitch refuses: so `!game` shows its error and changes nothing.',
           'The title is a single argument: it cannot contain `/`, because `/` separates arguments. If you need it, change the command\'s separator.',
         ],
       },
