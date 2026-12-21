@@ -12,6 +12,7 @@ import { DesktopUpdateProvider, UpdateBadge } from '../desktop/UpdateNotice';
 import { usePanelEvents, type Connection } from '../events/panelEvents';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { AccountMenu } from '../session/AccountMenu';
+import { PermissionsNotice } from '../session/PermissionsNotice';
 import { ownChannel } from '../setup/setup';
 import { Backdrop } from '../ui/AuthLayout';
 import { Button } from '../ui/Button';
@@ -250,6 +251,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             </DocsLink>
           </div>
           <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+            {channel?.access === 'broadcaster' && <PermissionsNotice key={channel.id} channel={channel} collapsed={collapsed} onAction={closeMenu} />}
             <ConnectionStatus connection={connection} collapsed={collapsed} />
             <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
             <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />

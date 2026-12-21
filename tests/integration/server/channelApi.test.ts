@@ -7,6 +7,7 @@ import type { RunningApplication } from '../../../apps/server/src/index';
 import type { BotEventsServer } from '../../../apps/server/src/services/botEvents';
 import { bootApp, execute, getBootedRepos, getBootedServices, OWNER_USER_ID, query } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
+import { http as mock, HttpResponse } from 'msw';
 import {
   createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, TestRequest,
 } from '../../helpers/server';
@@ -76,6 +77,7 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/status'],
   ['POST', '/status/pause', undefined, true],
   ['POST', '/status/resume', undefined, true],
+  ['GET', '/login-permissions', undefined, true],
   ['POST', '/messages', { text: 'Hola chat' }],
   ['GET', '/variables', undefined, true],
   ['PUT', '/variables/API_KEY', { value: 'secreto' }, true],
@@ -746,6 +748,52 @@ describe('bot pause', () => {
       expect(at).toBeGreaterThan(Date.now() - 60_000);
     });
     expect(supervisor.resumeChannel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('permissions of the logins', () => {
+  const BOT_SCOPES = ['chat:read', 'chat:edit', 'clips:edit', 'moderator:read:followers', 'moderator:manage:banned_users'];
+  const missing = async () => (await as('streamer', channel('/login-permissions'))).body;
+  /** Logs the bot in with these scopes, as an old login would have left it. */
+  const botLogin = async (scopes: string[]) => {
+    mockTwitchAccounts(network, { ...ACCOUNTS, botty: { user_id: '2002', login: 'botty', scopes } });
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: '2002', login: 'botty' }, { access_token: 'botty-a', refresh_token: 'botty-r' });
+    // The new mock forgot what the streamer's login granted.
+    cookies.streamer = await panelLogin(url, 'streamer');
+  };
+
+  beforeEach(() => start());
+
+  it('has nothing to say when both accounts granted everything', async () => {
+    await botLogin(BOT_SCOPES);
+    await expect(missing()).resolves.toEqual({ missing: [] });
+  });
+
+  it('names the account whose login is older than a permission', async () => {
+    await botLogin(BOT_SCOPES.filter((scope) => scope !== 'clips:edit'));
+    await expect(missing()).resolves.toEqual({ missing: ['bot'] });
+    mockTwitchAccounts(network, {
+      streamer: { ...ACCOUNTS.streamer, scopes: ['channel:manage:broadcast'] }, botty: { user_id: '2002', login: 'botty', scopes: BOT_SCOPES },
+    });
+    await expect(missing()).resolves.toEqual({ missing: ['broadcaster'] });
+  });
+
+  it('counts a bot that is the broadcaster once, with the permissions of both', async () => {
+    const { channels } = getBootedRepos();
+    await channels.assignBotToChannel(OWNER_USER_ID, await channels.ensureBot(OWNER_USER_ID));
+    // The login of the broadcaster alone did not ask for the bot's chat permissions.
+    await expect(missing()).resolves.toEqual({ missing: ['broadcaster'] });
+    cookies.streamer = await panelLogin(url, 'streamer');
+    await expect(missing()).resolves.toEqual({ missing: [] });
+  });
+
+  it('has nothing to say when Twitch does not answer', async () => {
+    network.use(
+      mock.get('https://id.twitch.tv/oauth2/validate', () => HttpResponse.error()),
+      mock.post('https://id.twitch.tv/oauth2/token', () => HttpResponse.error()),
+    );
+    await expect(as('streamer', channel('/login-permissions'))).resolves.toMatchObject({ status: 200, body: { missing: [] } });
+    expect(logger.warn).toHaveBeenCalledWith('The permissions of streamer could not be read:', expect.anything());
   });
 });
 

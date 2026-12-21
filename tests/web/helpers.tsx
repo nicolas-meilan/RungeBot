@@ -24,11 +24,13 @@ export const DEFAULT_SETTINGS: ChannelSettings = {
 
 /**
  * The panel API, mocked per test with network.use(...). Unhandled requests fail the test. Every page of a
- * broadcaster reads the settings (the AI helper's button), so they have an answer here.
+ * broadcaster reads the settings (the AI helper's button) and the permissions of the logins (the menu's notice), so they
+ * have an answer here.
  */
 export const network = setupServer(
   panelEvents.addEventListener('connection', () => undefined),
   http.get('/api/channels/:channelId/settings', () => HttpResponse.json({ settings: DEFAULT_SETTINGS, stored: {}, aiApiKey: false })),
+  http.get('/api/channels/:channelId/login-permissions', () => HttpResponse.json({ missing: [] })),
 );
 
 /** Lets a test push events to the panels connected to /api/events (and close them). */

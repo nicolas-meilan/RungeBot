@@ -205,6 +205,13 @@ export const channelStatusSchema = z.object({
 export type ChannelStatus = z.infer<typeof channelStatusSchema>;
 
 /**
+ * GET /login-permissions: which of the channel's accounts logged in before RungeBot asked Twitch for some
+ * permission, so they have to log in again to grant it. A bot that is the broadcaster counts as the broadcaster.
+ */
+export const loginPermissionsSchema = z.object({ missing: z.array(z.enum(['broadcaster', 'bot'])) });
+export type LoginPermissions = z.infer<typeof loginPermissionsSchema>;
+
+/**
  * POST /import takes the export file as it is (the .zip archive, or the .json of older exports) with
  * `?force=true` (replace everything) or `?replaceCommands=true` (replace the matching commands).
  * GET /export answers the archive.
