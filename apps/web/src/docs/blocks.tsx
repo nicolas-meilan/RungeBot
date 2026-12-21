@@ -1,8 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import {
-  Bot, Brain, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageCircle, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bot, Brain, Check, Clock, Hourglass, KeyRound, Lightbulb, Link2, ListChecks, MessageCircle, MessageSquare, MonitorPlay, SlidersHorizontal, SquareTerminal, TriangleAlert, X, Zap, type LucideIcon } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, MethodBadge } from '../ui/Badge';
@@ -358,6 +355,20 @@ const TableView = ({ head, rows }: { head: ReactNode[]; rows: ReactNode[][] }) =
   </div>
 );
 
+/** A cell of a table; in the comparisons, "✓ " and "✗ " start what is better and what falls short. */
+const TableCell = ({ text }: { text: string }) => {
+  const verdict = /^([✓✗]) (.*)$/s.exec(text);
+  if (!verdict) return <InlineText text={text} />;
+  const better = verdict[1] === '✓';
+  const Icon = better ? Check : X;
+  return (
+    <span className={cn('flex items-start gap-1.5', better ? 'font-semibold text-ok [&_a]:text-ok [&_a]:underline' : 'text-error')}>
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span><InlineText text={verdict[2]} /></span>
+    </span>
+  );
+};
+
 const ReferenceEntries = ({ entries, first }: { entries: ReferenceEntry[]; first: string }) => {
   const { t } = useTranslation();
   const language = useDocsLanguage();
@@ -514,7 +525,7 @@ export const BlockView = ({ block, page }: { block: Block; page: DocsPageId }) =
           <CodeValue code={block.code} />
         </figure>
     );
-  case 'table': return <TableView head={block.head} rows={block.rows.map((row) => row.map((cell, index) => <InlineText key={index} text={cell} />))} />;
+  case 'table': return <TableView head={block.head} rows={block.rows.map((row) => row.map((cell, index) => <TableCell key={index} text={cell} />))} />;
   case 'note': {
     const Icon = block.tone === 'tip' ? Lightbulb : TriangleAlert;
     return (
