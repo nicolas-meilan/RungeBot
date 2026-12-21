@@ -44,10 +44,11 @@
     .screen { position: relative; z-index: 1; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 1.5rem; background: #000; }
     video { display: block; width: 100%; height: 100%; object-fit: cover; animation: fade-in 0.5s both; }
 
-    .banner { position: absolute; z-index: 3; left: 50%; bottom: 0.8rem; width: max-content; max-width: 92rem; transform: translate(-50%, calc(-23rem - var(--extra) / 2)); transition: transform 0.8s cubic-bezier(0.3, 1, 0.5, 1); }
+    .banner { position: absolute; z-index: 3; left: 50%; bottom: 0.8rem; width: max-content; max-width: 80rem; transform: translate(-50%, calc(-23rem - var(--extra) / 2)); transition: transform 0.8s cubic-bezier(0.3, 1, 0.5, 1); }
     .open .banner { transform: translate(-50%, 0); }
-    /* It is almost as wide as the scene: its bounce must be small, or its sides would leave the frame. */
-    .banner-in { animation: banner-in 0.7s ease-out 0.7s both; }
+    /* Its bounce makes it about a fifth wider for a moment: 80rem keeps its sides inside the frame. Under the clip, it grows upward. */
+    .banner-in { animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.7s both; }
+    .open .banner-in { transform-origin: 50% 100%; }
     .message {
       position: relative; overflow: hidden; padding: 1.1rem 3.4rem 1.3rem; border: 0.35rem solid #fff; border-radius: 2.4rem; text-align: center; text-wrap: balance;
       font-size: 4.4rem; font-weight: 900; line-height: 1.2; text-shadow: 0 0.25rem 0 #3b0764aa;
@@ -64,7 +65,9 @@
     .open .spark { animation: rise linear infinite; }
 
     .scene.leaving .spark { display: none; }
-    .leaving .banner-in { animation: banner-out 0.4s ease-in both; }
+    .leaving .banner-in { animation: pop-out 0.4s cubic-bezier(0.6, -0.6, 0.8, 0.4) both; }
+    /* At the bottom edge, it shrinks into its place instead of dropping out of the frame. */
+    .open.leaving .banner-in { animation-name: pop-out-in-place; }
     .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
     .leaving .robot { animation: duck 0.45s cubic-bezier(0.6, -0.15, 0.8, 0.4) 0.25s both; }
     .leaving:not(.open) .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
@@ -82,9 +85,8 @@
     @keyframes grid { to { background-position: 3rem 3rem, 3rem 3rem; } }
     @keyframes fade-in { from { opacity: 0; } }
     @keyframes pop { from { transform: translateY(4rem) scale(0) rotate(-8deg); } to { transform: none; } }
-    @keyframes banner-in { from { transform: translateY(4rem) scale(0) rotate(-8deg); } 55% { transform: scale(1.04) rotate(1deg); } 78% { transform: scale(0.98); } to { transform: none; } }
-    @keyframes banner-out { from { transform: none; } 35% { transform: scale(1.02); } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
     @keyframes pop-out { from { transform: none; } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
+    @keyframes pop-out-in-place { from { transform: none; } to { transform: scale(0); } }
     @keyframes slide { to { background-position: -300% 0; } }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.025); } }
     @keyframes shine { 0% { background-position: 150% 0; } 45%, 100% { background-position: -80% 0; } }

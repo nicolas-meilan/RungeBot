@@ -23,8 +23,8 @@
     .brand span { display: inline-block; padding: 0 0.1em 0.12em; color: transparent; background: linear-gradient(100deg, #fff, #d8b4fe, #a98bff, #f0abfc, #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: slide 4s linear infinite, beat 1.2s ease-in-out infinite alternate; }
 
     .banner { position: absolute; z-index: 3; left: 50%; top: 19.4rem; width: max-content; max-width: 88rem; transform: translateX(-50%); }
-    /* It is almost as wide as the scene: its bounce must be small, or its sides would leave the frame. */
-    .banner-in { animation: banner-in 0.7s ease-out 0.7s both; }
+    /* It opens from the middle like a screen: it never gets wider than it is, so it never leaves the frame. */
+    .banner-in { animation: banner-in 0.8s ease-out 0.7s both; }
     .message {
       position: relative; overflow: hidden; padding: 1.1rem 3.4rem 1.3rem; border: 0.35rem solid #fff; border-radius: 2.4rem; text-align: center; text-wrap: balance;
       font-size: 4.4rem; font-weight: 900; line-height: 1.2; text-shadow: 0 0.25rem 0 #3b0764aa;
@@ -37,7 +37,7 @@
     .spark { position: absolute; z-index: 2; bottom: 1rem; font-weight: 900; text-shadow: 0 0 1rem currentColor; opacity: 0; animation: rise linear infinite; }
 
     .scene.leaving .spark { display: none; }
-    .leaving .banner-in { animation: banner-out 0.4s ease-in both; }
+    .leaving .banner-in { animation: banner-out 0.5s ease-in both; }
     .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
     .leaving .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
 
@@ -46,8 +46,8 @@
     @keyframes name-out { to { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
     @keyframes beat { from { transform: none; } to { transform: scale(1.05); } }
     @keyframes pop { from { transform: translateY(4rem) scale(0) rotate(-8deg); } to { transform: none; } }
-    @keyframes banner-in { from { transform: translateY(4rem) scale(0) rotate(-8deg); } 55% { transform: scale(1.06) rotate(1deg); } 78% { transform: scale(0.98); } to { transform: none; } }
-    @keyframes banner-out { from { transform: none; } 35% { transform: scale(1.04); } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
+    @keyframes banner-in { 0% { transform: scale(0, 0.06); filter: brightness(4); } 45% { transform: scale(1, 0.06); filter: brightness(4); } 75% { transform: scale(1, 1.15); filter: none; } 100% { transform: none; } }
+    @keyframes banner-out { 0% { transform: none; } 45% { transform: scale(1, 0.06); filter: brightness(4); } 100% { transform: scale(0, 0.06); filter: brightness(4); } }
     @keyframes pop-out { from { transform: none; } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
     @keyframes slide { to { background-position: -300% 0; } }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.025); } }

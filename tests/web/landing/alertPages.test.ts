@@ -70,18 +70,29 @@ afterEach(() => {
 });
 
 describe.each(['alert', 'clipviewer'])('%s message', (page) => {
-  it('never leaves the frame when it bounces', () => {
+  it('never leaves the frame when it comes in or goes', () => {
     const css = htmlOf(page);
     const width = Number(/\.banner \{[^}]*max-width: ([\d.]+)rem/.exec(css)![1]);
-    const scales = (name: string) => {
+    /** The widest it gets: its keyframes' biggest width, or past its ends when its easing overshoots them. */
+    const widest = (rule: RegExp) => {
+      const [, name, easing] = rule.exec(css)!;
       const frames = new RegExp(`@keyframes ${name} \\{(.*)\\}`).exec(css)![1]!;
-      return Math.max(...[...frames.matchAll(/scale\(([\d.]+)\)/g)].map(([, scale]) => Number(scale)));
+      // "none" is the full size; scale(x, y) is x wide.
+      const scales = [...frames.matchAll(/transform: (none|[^;]*?scale\(([\d.]+))/g)].map(([, none, scale]) => (none === 'none' ? 1 : Number(scale)));
+      const bezier = /cubic-bezier\(([^)]*)\)/.exec(easing!);
+      if (!bezier) return Math.max(...scales);
+      const [, y1, , y2] = bezier[1]!.split(',').map(Number);
+      const progress = Array.from({ length: 101 }, (_, step) => {
+        const t = step / 100;
+        return 3 * (1 - t) ** 2 * t * y1! + 3 * (1 - t) * t ** 2 * y2! + t ** 3;
+      });
+      const [from, to] = [scales[0]!, scales.at(-1)!];
+      return Math.max(...progress.map((value) => from + (to - from) * value));
     };
-    for (const name of ['banner-in', 'banner-out']) {
+    const pulse = Number(/@keyframes pulse \{.*scale\(([\d.]+)\)/.exec(css)![1]);
+    for (const rule of [/\n {4}\.banner-in \{ animation: ([\w-]+) [\d.]+s ([^;]+);/, /\.leaving \.banner-in \{ animation: ([\w-]+) [\d.]+s ([^;]+);/]) {
       // The scene is 100rem wide, and the message also pulses inside its banner.
-      expect(width * scales(name) * scales('pulse')).toBeLessThan(99);
-      // An easing that goes past its end would make it bigger than its keyframes say.
-      expect(css).toMatch(new RegExp(`animation: ${name} [\\d.]+s ease-(in|out)\\b`));
+      expect(width * widest(rule) * pulse).toBeLessThan(99);
     }
   });
 });
