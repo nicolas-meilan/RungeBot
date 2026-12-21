@@ -22,21 +22,22 @@
     .brand { position: absolute; top: 4.5rem; left: 39.5rem; font-size: 8rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; filter: drop-shadow(0 0.3rem 0 #2e1065) drop-shadow(0 0 1rem #8f6bff); animation: name-in 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) 0.4s both; }
     .brand span { display: inline-block; padding: 0 0.1em 0.12em; color: transparent; background: linear-gradient(100deg, #fff, #d8b4fe, #a98bff, #f0abfc, #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: slide 4s linear infinite, beat 1.2s ease-in-out infinite alternate; }
 
-    .banner { position: absolute; z-index: 3; left: 50%; top: 19.4rem; width: max-content; max-width: 92rem; transform: translateX(-50%); }
-    .banner-in { animation: pop 0.7s cubic-bezier(0.2, 1.8, 0.4, 1) 0.7s both; }
+    .banner { position: absolute; z-index: 3; left: 50%; top: 19.4rem; width: max-content; max-width: 88rem; transform: translateX(-50%); }
+    /* It is almost as wide as the scene: its bounce must be small, or its sides would leave the frame. */
+    .banner-in { animation: banner-in 0.7s ease-out 0.7s both; }
     .message {
       position: relative; overflow: hidden; padding: 1.1rem 3.4rem 1.3rem; border: 0.35rem solid #fff; border-radius: 2.4rem; text-align: center; text-wrap: balance;
       font-size: 4.4rem; font-weight: 900; line-height: 1.2; text-shadow: 0 0.25rem 0 #3b0764aa;
-      background: linear-gradient(100deg, #7c3aed, #db2777, #8f6bff, #7c3aed) 0 0 / 300% 100%; box-shadow: 0 0.8rem 2rem #000a;
+      background: linear-gradient(100deg, #7c3aed, #db2777, #8f6bff, #7c3aed) 0 0 / 300% 100%; box-shadow: 0 0.5rem 1.2rem #000a;
       animation: slide 5s linear infinite, pulse 1.2s ease-in-out infinite alternate;
     }
     .message::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, #ffffff80 50%, transparent 58%) 150% 0 / 250% 100% no-repeat; animation: shine 3s ease-in-out 2s infinite; }
-    .word { display: inline-block; animation: word-in 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both, hop 3.2s ease-in-out infinite; }
+    .word { display: inline-block; max-width: 100%; overflow-wrap: anywhere; animation: word-in 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both, hop 3.2s ease-in-out infinite; }
 
     .spark { position: absolute; z-index: 2; bottom: 1rem; font-weight: 900; text-shadow: 0 0 1rem currentColor; opacity: 0; animation: rise linear infinite; }
 
     .scene.leaving .spark { display: none; }
-    .leaving .banner-in { animation: pop-out 0.4s cubic-bezier(0.6, -0.6, 0.8, 0.4) both; }
+    .leaving .banner-in { animation: banner-out 0.4s ease-in both; }
     .leaving .brand { animation: name-out 0.4s cubic-bezier(0.6, -0.4, 0.8, 0.4) 0.15s both; }
     .leaving .robot { animation: pop-out 0.45s cubic-bezier(0.6, -0.5, 0.8, 0.4) 0.25s both; }
 
@@ -45,6 +46,8 @@
     @keyframes name-out { to { opacity: 0; transform: translateX(-24rem) scale(0.3); } }
     @keyframes beat { from { transform: none; } to { transform: scale(1.05); } }
     @keyframes pop { from { transform: translateY(4rem) scale(0) rotate(-8deg); } to { transform: none; } }
+    @keyframes banner-in { from { transform: translateY(4rem) scale(0) rotate(-8deg); } 55% { transform: scale(1.06) rotate(1deg); } 78% { transform: scale(0.98); } to { transform: none; } }
+    @keyframes banner-out { from { transform: none; } 35% { transform: scale(1.04); } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
     @keyframes pop-out { from { transform: none; } to { transform: translateY(3rem) scale(0) rotate(8deg); } }
     @keyframes slide { to { background-position: -300% 0; } }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.025); } }
@@ -199,9 +202,10 @@
           span.style.animationDelay = `${1 + index * 0.09}s, ${2.6 + index * 0.12}s`;
           message.append(span, ' ');
         });
-        // A long message gets smaller until it fits in two lines.
+        // A long message gets smaller until it fits in two lines, and in the room under the logo.
         const lines = () => new Set([...message.children].map((word) => word.offsetTop)).size;
-        for (let size = 4.4; size > 2.2 && lines() > (size > 2.8 ? 1 : 2); size -= 0.1) message.style.fontSize = `${size}rem`;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        for (let size = 4.4; size > 1.4 && (lines() > (size > 2.8 ? 1 : 2) || message.offsetHeight > 11 * rem); size -= 0.1) message.style.fontSize = `${size}rem`;
       } else document.querySelector('.banner').remove();
 
       const sparks = [...SPARKS[sound]];

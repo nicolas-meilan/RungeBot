@@ -69,6 +69,23 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+describe.each(['alert', 'clipviewer'])('%s message', (page) => {
+  it('never leaves the frame when it bounces', () => {
+    const css = htmlOf(page);
+    const width = Number(/\.banner \{[^}]*max-width: ([\d.]+)rem/.exec(css)![1]);
+    const scales = (name: string) => {
+      const frames = new RegExp(`@keyframes ${name} \\{(.*)\\}`).exec(css)![1]!;
+      return Math.max(...[...frames.matchAll(/scale\(([\d.]+)\)/g)].map(([, scale]) => Number(scale)));
+    };
+    for (const name of ['banner-in', 'banner-out']) {
+      // The scene is 100rem wide, and the message also pulses inside its banner.
+      expect(width * scales(name) * scales('pulse')).toBeLessThan(99);
+      // An easing that goes past its end would make it bigger than its keyframes say.
+      expect(css).toMatch(new RegExp(`animation: ${name} [\\d.]+s ease-(in|out)\\b`));
+    }
+  });
+});
+
 describe('message alert page', () => {
   it('shows the message, plays the tune, and tells the overlay when it ends, before its duration', () => {
     open('alert', '?text=Thanks%20Luna%20%26%20friends!&sound=party&vol=0.5&dur=8');
