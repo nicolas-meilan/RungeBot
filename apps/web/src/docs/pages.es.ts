@@ -16,7 +16,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         rows: [
           ['[Comando](/docs/commands)', 'Algo que la gente escribe en el chat y el bot responde.', '`!hola` → "¡Hola, Ana!"'],
           ['[Subcomando](/docs/subcommands)', 'Un comando que no se puede escribir: lo usan otros comandos, reacciones, eventos y timers.', 'Un mensaje al azar que usa un timer.'],
-          ['[Reacción](/docs/reactions)', 'Lo que hace el bot solo cuando alguien escribe una palabra o frase, sin `!`.', '"hola a todos" → "¡Hola, Ana!"'],
+          ['[Reacción](/docs/reactions)', 'Lo que hace el bot cuando alguien escribe una palabra o frase, sin `!`.', '"hola a todos" → "¡Hola, Ana!"'],
           ['[Evento](/docs/events)', 'Lo que hace el bot cuando pasa algo en Twitch.', 'Agradecer un follow o un raid.'],
           ['[Timer](/docs/timers)', 'Un mensaje que se repite cada tantos minutos mientras estás en vivo.', 'Recordar las redes cada 20 minutos.'],
           ['[Lista](/docs/lists)', 'Datos guardados que los comandos leen y cambian.', 'Una cola de espectadores, un contador.'],
@@ -628,7 +628,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
   },
   reactions: {
     title: 'Reacciones',
-    summary: 'El bot hace algo solo cuando alguien escribe una palabra o frase, sin escribir un comando.',
+    summary: 'Lo que hace el bot cuando alguien escribe una palabra o frase, sin usar un comando.',
     blocks: [
       { type: 'paragraph', text: 'Una reacción mira los mensajes normales del chat. Cuando uno **empieza** con una de sus frases, el bot hace su acción: saluda, contesta una pregunta que siempre se repite o ejecuta uno de tus comandos.' },
       { type: 'heading', id: 'or-command', text: '¿Reacción o comando?' },
@@ -637,7 +637,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         head: ['', 'Reacción', 'Comando'],
         rows: [
           ['Qué escribe la gente', 'Un mensaje normal: "hola a todos"', 'El comando con el prefijo: `!redes`'],
-          ['Quién decide', 'El bot se mete solo: nadie se lo pidió', 'Alguien se lo pide a propósito'],
+          ['Quién decide', 'El bot, sin que nadie se lo pida', 'Alguien se lo pide a propósito'],
           ['Si no puede', 'Se queda callado', 'Avisa que falta un permiso'],
           ['Se ve en `!commands` y `!help`', 'No', 'Sí'],
           ['En el overlay', 'Nada, salvo con [`withevent`](#overlay)', 'Su propia alerta'],

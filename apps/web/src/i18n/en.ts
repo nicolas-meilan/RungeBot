@@ -634,7 +634,7 @@ export const en = {
   },
   reactions: {
     title: 'Reactions',
-    description: 'What the bot does, on its own, when someone writes a word or phrase in chat.',
+    description: 'What the bot does when someone writes a word or phrase in chat, without using a command.',
     new: 'New reaction',
     search: 'Search',
     searchPlaceholder: 'Phrase, action, or description',

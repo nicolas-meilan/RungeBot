@@ -405,7 +405,7 @@ export const es: Translation = {
       save: { title: 'Guarda y pruébalo en el chat', text: 'Revisa los dos campos y guarda. Después escribe !hola en tu canal para ver qué responde el bot.' },
     } },
     reactions: { steps: {
-      phrases: { title: 'Elige a qué reacciona', text: 'Cuando un mensaje empieza con una de estas frases, el bot reacciona solo, sin !. Ya pusimos unos saludos; separa cada frase con /.' },
+      phrases: { title: 'Elige a qué reacciona', text: 'Cuando un mensaje empieza con una de estas frases, el bot reacciona, sin necesidad de un !. Ya pusimos unos saludos; separa cada frase con /.' },
       reply: { title: 'Elige qué hace el bot', text: 'Ya escribimos una bienvenida con el nombre de quien saluda. Cámbiala como quieras, o usa {command=(!alias)} para ejecutar uno de tus comandos.' },
       variables: { title: 'Personaliza con variables y funciones', text: 'Con el botón «Variables y funciones» agregas, donde está el cursor, el nombre de quien escribió, una respuesta al azar y mucho más.' },
       save: { title: 'Guarda y pruébalo en el chat', text: 'Guarda y escribe hola en tu canal, sin !. Después de responder, el bot espera los segundos de Espera antes de volver a reaccionar.' },
@@ -636,7 +636,7 @@ export const es: Translation = {
   },
   reactions: {
     title: 'Reacciones',
-    description: 'Lo que hace el bot, solo, cuando alguien escribe una palabra o frase en el chat.',
+    description: 'Lo que hace el bot cuando alguien escribe una palabra o frase en el chat, sin usar un comando.',
     new: 'Nueva reacción',
     search: 'Buscar',
     searchPlaceholder: 'Frase, acción o descripción',
@@ -655,7 +655,7 @@ export const es: Translation = {
       title: 'Reacción o comando',
       reaction: 'Reacción',
       reactionExample: 'hola a todos',
-      reactionText: 'El bot se mete solo cuando un mensaje normal empieza con la frase. Nadie se lo pidió: sirve para saludar o contestar algo que siempre preguntan.',
+      reactionText: 'El bot reacciona cuando un mensaje normal empieza con la frase, sin que nadie se lo pida. Sirve para saludar o contestar algo que siempre preguntan.',
       command: 'Comando',
       commandExample: '!redes',
       commandText: 'La gente se lo pide a propósito, con ! adelante, y puede elegir opciones. Aparece en !commands y en !help.',
@@ -666,7 +666,7 @@ export const es: Translation = {
   reactionEditor: {
     back: 'Reacciones',
     newTitle: 'Nueva reacción',
-    newDescription: 'El bot la hace solo cuando un mensaje empieza con una de sus frases.',
+    newDescription: 'El bot reacciona cuando un mensaje empieza con una de sus frases.',
     formLabel: 'Reacción',
     phrases: 'Cuando alguien escribe',
     phrasesHint: 'Una palabra o frase, sin !. Para que reaccione a varias, sepáralas con /.',

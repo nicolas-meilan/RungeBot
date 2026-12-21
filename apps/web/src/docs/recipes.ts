@@ -92,7 +92,7 @@ export const RECIPES: Recipe[] = [
     content: {
       es: {
         title: 'Saludar a quien dice hola',
-        summary: 'El bot da la bienvenida solo cuando alguien saluda en el chat, sin que nadie escriba un comando.',
+        summary: 'El bot da la bienvenida cuando alguien saluda en el chat, sin que nadie escriba un comando.',
         steps: [
           { kind: 'reaction', phrases: ['hola', 'buenas', 'buenas noches'], action: '¡Hola, {USER.displayName}! Te damos la bienvenida al stream 💜', cooldown: 30 },
         ],
