@@ -61,7 +61,7 @@ export const PermissionsNotice = ({ channel, collapsed, onAction }: {
             collapsed && 'lg:justify-center',
           )}
         >
-          {/* As wide as the dot of the connection below it, so both texts start at the same place. */}
+          {/* It takes the width of the connection's dot, below it, so both texts start at the same place. */}
           <TriangleAlert className="-mx-[3px] size-3.5 shrink-0 text-warn" aria-hidden />
           <span className={cn(collapsed && 'lg:sr-only')}>{t('shell.permissions.notice')}</span>
         </button>

@@ -250,11 +250,13 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
               <ExternalLink className={cn('ml-auto size-3.5!', whenCollapsed('lg:hidden'))} aria-hidden />
             </DocsLink>
           </div>
-          <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+          <div className="mt-auto flex flex-col gap-3">
             {channel?.access === 'broadcaster' && <PermissionsNotice key={channel.id} channel={channel} collapsed={collapsed} onAction={closeMenu} />}
-            <ConnectionStatus connection={connection} collapsed={collapsed} />
-            <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
-            <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
+            <div className="flex flex-col gap-3 border-t border-line pt-4">
+              <ConnectionStatus connection={connection} collapsed={collapsed} />
+              <div className={cn('contents', whenCollapsed('lg:hidden'))}><LanguageSelect /></div>
+              <AccountMenu user={session.user} collapsed={collapsed} onAction={closeMenu} />
+            </div>
           </div>
         </nav>
         {/* With the AI helper's button, the page ends with room for it: scrolled to the end, it covers nothing. */}
