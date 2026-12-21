@@ -840,8 +840,7 @@ export const en = {
   },
   settings: {
     title: 'Settings',
-    description: 'The command prefix, what your moderators can do, and the AI.',
-    commandsTitle: 'Commands',
+    description: 'What your moderators can do.',
     moderatorsTitle: 'Moderators',
     aiTitle: 'AI',
     aiDescription: 'The AI helps you set up the panel and replies in chat when someone mentions it.',
@@ -850,10 +849,6 @@ export const en = {
     saved: '{{label}} saved.',
     reset: '{{label}} is back to its default.',
     resetButton: 'Reset to default',
-    commandPrefix: {
-      label: 'Command prefix',
-      hint: 'The symbol that starts the chat commands, such as ! in !commands. One of: ! # $ % & * + - : ; = ? ^ ~ |',
-    },
     allowModPanel: {
       label: 'Moderators can use this panel',
       hint: 'Your Twitch moderators manage commands, reactions, events, timers, and lists, and send chat messages. Settings, variables, the overlay, and export and import stay yours.',

@@ -845,7 +845,7 @@ describe('023_list_names', () => {
       await sql`INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (${id}, 0, '{"key":"a","value":"A"}', 1)`.execute(db.kysely);
     }
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix'] });
     expect(await rows(db, 'SELECT id, user_id, name FROM chat_list ORDER BY id')).toEqual([
       { id: 10, user_id: 1, name: 'cola' },
       { id: 12, user_id: 1, name: 'cancion_de_ano' },
@@ -876,8 +876,24 @@ describe('025_ai_chat_enabled', () => {
     const upTo024 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '025'));
     await migrateDatabase(db, { backupDir, migrations: upTo024 });
     await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1)`.execute(db.kysely);
-    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions'] });
+    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix'] });
     expect(await rows(db, 'SELECT ai_helper_enabled, ai_chat_enabled, ai_chat_language FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ ai_helper_enabled: null, ai_chat_enabled: null, ai_chat_language: null }]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('029_drop_command_prefix', () => {
+  it('removes the prefix of the channels, keeping the rest of their settings', async () => {
+    const db = await openLegacyDatabase();
+    const upTo028 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '029'));
+    await migrateDatabase(db, { backupDir, migrations: upTo028 });
+    await sql`INSERT INTO chat_channel_settings (user_id, ai_trigger, allow_mod_panel, command_prefix) VALUES (1, '@ia', 1, '+')`.execute(db.kysely);
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['029_drop_command_prefix'] });
+    expect(await rows(db, 'SELECT user_id, ai_trigger, allow_mod_panel FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ user_id: 1, ai_trigger: '@ia', allow_mod_panel: 1 }]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
 
     const fresh = await open();
     await migrateDatabase(fresh, { backupDir });

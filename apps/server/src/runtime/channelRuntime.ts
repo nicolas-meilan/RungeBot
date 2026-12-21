@@ -1,7 +1,7 @@
 import { ChatMessage, ChatPort } from '@runge-bot/core/domain/chat';
 import { ChannelContext } from '@runge-bot/core/domain/channel';
 import { executeCommand, parseCommandMessage } from '@runge-bot/core/commandDispatcher';
-import { getCommandPrefix, toInternalCommandMessage } from '@runge-bot/core/configuration/commandPrefix';
+import { COMMAND_PREFIX } from '@runge-bot/core/configuration/commandPrefix';
 import { AiSession, createAiSession, handleAiMention, isAiMention } from '@runge-bot/core/services/aiService/aiService';
 import { ChatReactions } from '@runge-bot/core/services/chatReactions';
 import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
@@ -41,19 +41,18 @@ export class ChannelRuntime {
     const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
     const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
 
-    // Only messages that start with the channel's prefix are commands; inside the bot they use !.
-    const commandMessage = toInternalCommandMessage(formattedMessage, getCommandPrefix(channel));
+    const isCommand = formattedMessage.startsWith(COMMAND_PREFIX);
 
-    if (!isBotMessage && !commandMessage && isAiMention(formattedMessage, channel)) {
+    if (!isBotMessage && !isCommand && isAiMention(formattedMessage, channel)) {
       await handleAiMention(this.ai, chat, channel, user, formattedMessage);
       return;
     }
-    if (!commandMessage) {
+    if (!isCommand) {
       if (!isBotMessage) await this.reactions.handle(user, formattedMessage);
       return;
     }
 
-    const { command, value } = parseCommandMessage(commandMessage);
+    const { command, value } = parseCommandMessage(formattedMessage);
 
     await executeCommand({ chat, channel, user, command, value });
   };

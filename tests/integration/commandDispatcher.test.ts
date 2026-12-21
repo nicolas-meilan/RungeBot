@@ -610,8 +610,6 @@ describe('chat arguments', () => {
 });
 
 describe('command prefix', () => {
-  const usePrefix = (prefix: string) => getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'commandPrefix', prefix);
-
   it('runs only commands named with !, which is how the runtime passes them', async () => {
     await addCommand(['hola'], 'Hola!');
     await expect(dispatcher.executeCommand({ chat: chat.client, channel, user: CHAT_USERS.viewer, command: 'hola', value: '' }))
@@ -619,27 +617,11 @@ describe('command prefix', () => {
     await expect(send('!hola')).resolves.toEqual(['Hola!']);
   });
 
-  it('names the commands with the channel prefix in what the built-ins say', async () => {
-    await usePrefix('?');
-    await addCommand(['hola'], 'Hola!');
-    await expect(send('!commands')).resolves.toEqual([expect.stringContaining('?hola')]);
-    expect(chat.messages().join(' ')).not.toMatch(/!(hola|help|commands)/);
-    await expect(send('!help ?hola')).resolves.toEqual(['?hola: no description set; usage: no arguments; permission: todos.']);
-    await expect(send('!help nope')).resolves.toEqual(['Unknown command ?nope. Use ?help ?command to check a command.']);
-  });
-
-  it('takes aliases typed with the channel prefix in the admin commands', async () => {
-    await usePrefix('?');
-    await send('!addcommand ?saludo,?hi / Hola {USER.displayName}', CHAT_USERS.broadcaster);
-    expect(chat.messages()).toEqual(['Command added: ?saludo ?hi']);
+  it('takes a command with its ! or without it, and no other symbol', async () => {
+    await send('!addcommand !saludo,hi / Hola {USER.displayName}', CHAT_USERS.broadcaster);
+    expect(chat.messages()).toEqual(['Command added: !saludo !hi']);
     await expect(send('!hi')).resolves.toEqual(['Hola Viewer']);
-  });
-
-  it('keeps ! in template references', async () => {
-    await usePrefix('?');
-    await send('!addtimer', CHAT_USERS.broadcaster);
-    await send('!help addtimer');
-    expect(chat.messages()[0]).toMatch(/^Usage: \?addtimer name/);
-    expect(chat.messages()[1]).toMatch(/^\?addtimer: .*\{command=\(!alias\)\}.*usage: \?addtimer name/);
+    await expect(send('!help hi')).resolves.toEqual(['!hi: no description set; usage: no arguments; permission: todos.']);
+    await expect(addCommand(['?hola'], 'Hola!')).rejects.toThrow('The alias "?hola" is not valid.');
   });
 });

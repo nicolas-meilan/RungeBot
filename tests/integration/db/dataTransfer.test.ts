@@ -83,6 +83,8 @@ describe('parseExportedData', () => {
   });
 
   it('accepts missing sections', () => {
+    // The prefix that older versions exported no longer exists.
+    expect(getBootedServices().channels.parseExportedData({ settings: { commandPrefix: '?', allowModPanel: true } }).settings).toEqual({ allowModPanel: true });
     expect(getBootedServices().channels.parseExportedData({})).toEqual({ settings: undefined, commands: [], reactions: [], events: [], timers: [], lists: [] });
   });
 
@@ -97,7 +99,7 @@ describe('parseExportedData', () => {
     [{ settings: { aiUrl: '' } }, 'aiUrl must have between 1 and 500 characters.'],
     [{ settings: { aiMemoryMessages: 0 } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
     [{ settings: { aiMemoryMessages: '4' } }, 'aiMemoryMessages must be a whole number between 1 and 50.'],
-    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which can start commands.'],
+    [{ settings: { aiTrigger: '!ia' } }, 'aiTrigger cannot start with !, which starts the commands.'],
     [{ settings: { aiTrigger: 'hey bot' } }, 'aiTrigger cannot contain spaces.'],
     [{ commands: [{ aliases: [] }] }, 'Commands require an aliases array.'],
     [{ commands: [{ aliases: ['bad alias'], definition: { response: 'x' } }] }, 'Invalid command alias "bad alias".'],
@@ -116,6 +118,7 @@ describe('parseExportedData', () => {
     [{ reactions: {} }, '"reactions" must be an array.'],
     [{ reactions: [{ phrases: 'hola', action: 'a' }] }, 'Reactions require phrases (an array of texts) and action.'],
     [{ reactions: [{ phrases: ['hola'] }] }, 'Reactions require phrases (an array of texts) and action.'],
+    [{ reactions: [{ phrases: ['hola', '!Hola'], action: 'a' }] }, '"!hola" is written like a command: remove the symbol at the start.'],
     [{ reactions: [{ phrases: [], action: 'a' }] }, 'A reaction needs between 1 and 20 phrases.'],
     [{ reactions: [{ phrases: ['hola'], action: ' ' }] }, 'The reaction action must have between 1 and 4000 characters.'],
     [{ reactions: [{ phrases: ['hola'], action: 'a', cooldownSeconds: 0 }] }, 'The reaction wait must be whole seconds between 5 and 86400.'],

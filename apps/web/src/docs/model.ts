@@ -38,7 +38,7 @@ export type CommandRole = 'BASIC' | 'SUBSCRIPTOR' | 'VIP' | 'MOD' | 'BOT' | 'BRO
 /** A command as its editor in the panel saves it. */
 export interface CommandStep {
   kind: 'command';
-  /** Without the prefix: ['hola', 'buenas']. */
+  /** Without the !: ['hola', 'buenas']. */
   aliases: string[];
   response: string;
   /** Who can run it, each role on its own; default everyone. The broadcaster always can. */
@@ -131,7 +131,7 @@ export interface OverlayElementStep {
   url?: string;
 }
 
-/** The elements of an overlay trigger (Overlay page): a Twitch event, a reward (by its title), or a command (an alias, without the prefix). */
+/** The elements of an overlay trigger (Overlay page): a Twitch event, a reward (by its title), or a command (an alias, without the !). */
 export interface OverlayStep {
   kind: 'overlay';
   trigger: { event: string } | { reward: string } | { command: string };

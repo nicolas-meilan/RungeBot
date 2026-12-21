@@ -1,5 +1,5 @@
-import { getChannelPrefixOf, INTERNAL_COMMAND_PREFIX } from '../configuration/commandPrefix';
-import type { ChannelSettingsRepository, ChatCommandRepository, ChatReactionRepository } from '../domain/ports';
+import { COMMAND_PREFIX } from '../configuration/commandPrefix';
+import type { ChatCommandRepository, ChatReactionRepository } from '../domain/ports';
 import { ChatReaction, ChatReactionError, NewChatReaction } from '../domain/reactions';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
@@ -25,6 +25,8 @@ export const normalizeReactionPhrases = (rawPhrases: string[]): string[] => {
     if (!phrase || phrase.length > MAX_REACTION_PHRASE_LENGTH) {
       throw new ChatReactionError(`Each phrase must have between 1 and ${MAX_REACTION_PHRASE_LENGTH} characters.`);
     }
+    // The bot reads it as a command, so the reaction would never fire.
+    if (phrase.startsWith(COMMAND_PREFIX)) throw new ChatReactionError(`"${phrase}" is written like a command: remove the symbol at the start.`);
     if (phrase.includes(REACTION_PHRASE_SEPARATOR)) throw new ChatReactionError(`The phrase "${phrase}" cannot have ${REACTION_PHRASE_SEPARATOR}.`);
     const key = normalizeReactionText(phrase);
     if (seen.has(key)) throw new ChatReactionError(`The phrase "${phrase}" is repeated.`);
@@ -53,7 +55,7 @@ export interface RawChatReaction {
   cooldownSeconds?: number;
 }
 
-/** What the bot does when someone writes a phrase, without a command prefix. */
+/** What the bot does when someone writes a phrase, without the ! of the commands. */
 export interface ReactionService {
   addReaction: (channelId: number, reaction: RawChatReaction) => Promise<ChatReaction>;
   /** Replaces the reaction; fails when it does not exist. */
@@ -62,16 +64,12 @@ export interface ReactionService {
   removeReaction: (channelId: number, reactionId: number) => Promise<void>;
 }
 
-export const createReactionService = ({ chatReactions, chatCommands, channelSettings }: {
+export const createReactionService = ({ chatReactions, chatCommands }: {
   chatReactions: ChatReactionRepository;
   chatCommands: ChatCommandRepository;
-  channelSettings: ChannelSettingsRepository;
 }): ReactionService => {
   const normalize = async (channelId: number, raw: RawChatReaction, ownId?: number): Promise<NewChatReaction> => {
     const phrases = normalizeReactionPhrases(raw.phrases);
-    const prefixes = [INTERNAL_COMMAND_PREFIX, getChannelPrefixOf(channelSettings, channelId).toLowerCase()];
-    const command = phrases.find((phrase) => prefixes.some((prefix) => phrase.startsWith(prefix)));
-    if (command) throw new ChatReactionError(`"${command}" is written like a command: remove the symbol at the start.`);
     const others = (await chatReactions.getChatReactions(channelId)).filter(({ id }) => id !== ownId);
     const taken = new Set(others.flatMap((other) => other.phrases.map(normalizeReactionText)));
     const repeated = phrases.find((phrase) => taken.has(normalizeReactionText(phrase)));

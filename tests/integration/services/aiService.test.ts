@@ -187,14 +187,6 @@ describe('mentions', () => {
     expect(chat.messages().slice(0, 2)).toEqual(['@viewer, I cannot answer that directly here. Try something simpler.', '@viewer, Running (!saludo)']);
   });
 
-  it('names the commands with the prefix of the channel', async () => {
-    await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'commandPrefix', '?');
-    aiServer([answer('Probá !saludo'), answer('', { name: '!silencio', value: '' })]);
-    await mention('@botty a');
-    await mention('@botty b');
-    expect(chat.messages()).toEqual(['@viewer, Probá (?saludo)', '@viewer, Ejecutando (?silencio)']);
-  });
-
   it('remembers the last messages of its session', async () => {
     aiServer([answer('uno'), answer('dos'), answer('tres'), answer('cuatro')]);
     await mention('@botty primera');

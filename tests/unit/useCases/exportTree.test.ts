@@ -12,7 +12,7 @@ const alert = (trigger: ExportedOverlayTriggerRef, file?: string): ExportedOverl
 
 /** A channel whose pieces call each other: commands, lists, events, and alerts with files. */
 const channelData = (): ExportedData => ({
-  settings: { commandPrefix: '?' },
+  settings: { allowModPanel: true },
   commands: [
     { aliases: ['!root', '!r'], description: '', definition: { response: '{if=({command=(!inner)} / {LIST.queue.value})}' } },
     { aliases: ['!inner'], description: '', isSubcommand: true, definition: { response: '{withevent=(!leaf)} {LIST.roster.name}' } },

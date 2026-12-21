@@ -254,10 +254,7 @@ export class AiHelper {
 
   /** `ready` are the ready-made commands, of those offered (`presets`), that already do a part of what was asked. */
   private async answer(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, presets: AiHelperPreset[], ready: AiHelperPreset[]): Promise<void> {
-    const system = getAiHelperPrompt({
-      broadcaster: channel.broadcaster,
-      prefix: channel.repos.channelSettings.getChannelSettings(channel.id).commandPrefix,
-    });
+    const system = getAiHelperPrompt(channel.broadcaster);
     const messages: AiToolMessage[] = [
       { role: 'system', content: system },
       ...conversation.messages.filter(({ text }) => text).map(({ role, text }) => ({ role, content: text })),

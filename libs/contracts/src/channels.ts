@@ -68,7 +68,7 @@ export type CommandDefaults = z.infer<typeof commandDefaultsSchema>;
 
 export const reactionSchema = z.object({
   id: z.number().int(),
-  /** Lowercase; a message that starts with one of them, without a prefix, fires the reaction. */
+  /** Lowercase; a message that starts with one of them fires the reaction. */
   phrases: z.array(z.string()),
   action: z.string(),
   description: z.string(),
@@ -180,7 +180,6 @@ export const channelSettingsSchema = z.object({
   aiCooldownSeconds: z.number().int(),
   aiTrigger: z.string(),
   allowModPanel: z.boolean(),
-  commandPrefix: z.string(),
 });
 export type ChannelSettings = z.infer<typeof channelSettingsSchema>;
 export type ChannelSettingKey = keyof ChannelSettings;

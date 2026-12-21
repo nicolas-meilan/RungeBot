@@ -4,7 +4,6 @@ import { ChannelContext } from '../../domain/channel';
 import { describeAllowedRoles, isBroadcasterUser, userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandAllowedRoles } from '../../commandDispatcher';
 import { getBuiltinCommands } from '../../configuration/builtinCommands';
-import { getCommandPrefix } from '../../configuration/commandPrefix';
 import { isCommandCoolingDown } from '../commandCooldowns';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, sanitizeChatMessageText, truncateChatText } from '../../utils/chatMessage';
@@ -23,11 +22,10 @@ export const createMentionedChat = (chat: ChatPort, channel: ChannelContext, use
   say: (target, message) => chat.say(target, `@${username}, ${formatAiResponseForChat(message, channel)}`),
 });
 
-/** Says a text of the AI in one message of limited length, naming the commands with the channel's prefix. */
+/** Says a text of the AI in one message of limited length. */
 export const sayAi = (chat: ChatPort, channel: ChannelContext, username: string, response: string): void => {
   const singleLine = sanitizeChatMessageText(response.replace(/\s+/g, ' ')).trim();
-  const formattedResponse = formatAiResponseForChat(singleLine, channel)
-    .replace(/\(!(?=[\p{L}\p{N}_])/gu, () => `(${getCommandPrefix(channel)}`);
+  const formattedResponse = formatAiResponseForChat(singleLine, channel);
   chat.say(channel.name, `@${username}, ${truncateChatText(formattedResponse, AI_MAX_ANSWER_LENGTH)}`);
 };
 

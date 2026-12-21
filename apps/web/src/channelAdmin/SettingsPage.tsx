@@ -1,4 +1,4 @@
-import { Shield, Sparkles, SquareTerminal } from 'lucide-react';
+import { Shield, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { settingsSchema, type ChannelSettingKey, type ChannelSettings, type Settings } from '@runge-bot/contracts/channels';
@@ -230,7 +230,7 @@ const AiSetupGuide = ({ channelId, configured }: { channelId: string; configured
   return <FirstCreateCoach resource="ai" active={guide.active} onClose={guide.dismiss} onFinish={guide.complete} />;
 };
 
-/** The channel's options: the command prefix, who can use what, and the AI. Only the broadcaster opens it. */
+/** The channel's options: who can use what, and the AI. Only the broadcaster opens it. */
 export const SettingsPage = () => {
   const { t } = useTranslation();
   const isAiPage = useLocation({ select: (location) => location.pathname.endsWith('/ai') });
@@ -245,16 +245,7 @@ export const SettingsPage = () => {
       {data && (
         <div className="grid items-stretch gap-5 xl:grid-cols-2">
           {!isAiPage && <DesktopSettings />}
-          {!isAiPage && <>
-          <Card aria-labelledby="commands-title">
-            <CardHeader id="commands-title" title={t('settings.commandsTitle')} icon={<SquareTerminal aria-hidden />} />
-            <ValueSettingForm
-              settingKey="commandPrefix"
-              placeholder="!"
-              settings={data}
-            />
-          </Card>
-          <Card aria-labelledby="moderators-title">
+          {!isAiPage && <Card aria-labelledby="moderators-title">
             <CardHeader id="moderators-title" title={t('settings.moderatorsTitle')} icon={<Shield aria-hidden />} />
             <SwitchSetting
               settingKey="allowModPanel"
@@ -264,8 +255,7 @@ export const SettingsPage = () => {
               settingKey="allowModAdminCommands"
               settings={data}
             />
-          </Card>
-          </>}
+          </Card>}
           {isAiPage && <Card aria-labelledby="ai-title" className="xl:col-span-2">
             <CardHeader
               id="ai-title"

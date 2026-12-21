@@ -28,7 +28,6 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 5. [Core concepts](#core-concepts)
    - [Permissions and roles](#permissions-and-roles)
    - [Kinds of commands](#kinds-of-commands)
-   - [Command prefix](#command-prefix)
    - [Chat syntax conventions](#chat-syntax-conventions)
 6. [Built-in commands](#built-in-commands)
    - [Information commands](#information-commands)
@@ -254,9 +253,8 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `aiModel` | empty (first model) | Name of the model to use, e.g. `qwen3-8b`. Matched against the names the server lists, ignoring case and spaces. |
 | `aiMemoryMessages` | `5` | Messages of the conversation the AI remembers (1 to 50). |
 | `aiCooldownSeconds` | `5` | Seconds between AI replies in the channel (0 disables it; maximum 3600). |
-| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with a symbol that `commandPrefix` accepts. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
+| `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with `!`. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
 | `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, reactions, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
-| `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
 
@@ -334,7 +332,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.4.0'   # the package's version
+   $version = '0.4.1'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -396,13 +394,9 @@ The roles and their names are defined in [`data/command-permissions.json`](data/
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
 | **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, reactions, events, and timers call them. | Yes |
 
-Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and use only letters (a-z), numbers, and `_` (no accents, `ñ`, or other symbols), stored in lowercase. A stored command can have several aliases that share the same response, description, and permission.
+Command names (aliases) are case-insensitive, accept an optional `!` at the start, and use only letters (a-z), numbers, and `_` (no accents, `ñ`, or other symbols), stored in lowercase. A stored command can have several aliases that share the same response, description, and permission.
 
-### Command prefix
-
-A chat message runs a command only when it starts with the channel's `commandPrefix` (`!` by default): `!commands` runs, `commands` does not. With `commandPrefix` set to `?`, the commands are typed `?commands`, `?addcommand ?hello / Hello`, and so on, and the built-in commands write them that way in their messages (`!commands`, `!help`, usage messages).
-
-This README writes every command with `!`. Inside the bot commands are always named with `!`, whatever the prefix: template references (`{command=(!alias)}`), reaction, event, and timer actions, exports, the AI, and the overlay events keep `!`, so changing the prefix never breaks what is stored.
+A chat message runs a command only when it starts with `!`: `!commands` runs, `commands` does not.
 
 ### Chat syntax conventions
 
@@ -831,7 +825,7 @@ A reaction runs an action when a normal chat message **starts with** one of its 
 | `what time` | `{command=(!schedule)}` | 30 s |
 | `gg / good game` | `{withevent=(!gg)}` | 60 s |
 
-- A reaction has 1 to 20 phrases of up to 100 characters, stored in lowercase. A phrase belongs to one reaction of the channel, cannot contain `/` (it separates them in the panel), and cannot start with `!` or the channel's prefix.
+- A reaction has 1 to 20 phrases of up to 100 characters, stored in lowercase. A phrase belongs to one reaction of the channel, cannot contain `/` (it separates them in the panel), and cannot start with `!`, also in an imported file.
 - The phrase must be at the start of the message, as whole words: `hello` matches `HELLO chat` and `¡Hello!`, not `hellooo` or `chat, hello`. Capitals, accents, repeated spaces, and the punctuation around it do not matter (`ñ` is its own letter).
 - A message fires at most one reaction, the one with the longest phrase. Commands go first, then mentions of the [AI assistant](#ai-assistant); the bot never reacts to its own messages.
 - After it runs, a reaction does nothing during its **wait** (5 to 86400 seconds, 30 by default), whoever writes, moderators included. The waits start over when the bot restarts or the channel's reactions change.
@@ -1233,7 +1227,6 @@ erDiagram
         int ai_memory_messages "nullable"
         string ai_trigger "nullable"
         boolean allow_mod_panel "nullable"
-        string command_prefix "nullable"
     }
     chat_command_alias {
         int user_id PK, FK

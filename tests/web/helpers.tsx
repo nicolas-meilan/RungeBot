@@ -19,7 +19,7 @@ export const panelEvents = ws.link('ws://localhost:3000/api/events');
 /** The settings of a channel that changed none: no AI server. */
 export const DEFAULT_SETTINGS: ChannelSettings = {
   allowModAdminCommands: false, aiUrl: '', aiHelperEnabled: true, aiChatEnabled: true, aiChatLanguage: 'en', aiModel: '', aiMemoryMessages: 5,
-  aiCooldownSeconds: 5, aiTrigger: '', allowModPanel: false, commandPrefix: '!',
+  aiCooldownSeconds: 5, aiTrigger: '', allowModPanel: false,
 };
 
 /**

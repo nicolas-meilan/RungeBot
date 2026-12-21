@@ -100,7 +100,6 @@ export interface ChatChannelSettingsTable {
   ai_cooldown_seconds: number | null;
   ai_trigger: string | null;
   allow_mod_panel: number | null;
-  command_prefix: string | null;
 }
 
 /** Whether the bot runs a channel (one row per channel, created with it). */

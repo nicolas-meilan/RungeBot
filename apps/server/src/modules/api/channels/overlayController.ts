@@ -103,10 +103,9 @@ export class OverlayPanelController {
       const answer = toTriggerAnswer(trigger);
       return [answer.key, answer];
     }));
-    const prefix = this.repos.channelSettings.getChannelSettings(channel.databaseId).commandPrefix;
     const items: Array<Omit<OverlayCatalogItem, 'key' | 'configured'>> = [];
     for (const command of this.repos.chatCommands.getChatCommands(channel.databaseId, { includeSubcommands: true })) {
-      const aliases = command.aliases.map((alias) => `${prefix}${alias}`);
+      const aliases = command.aliases.map((alias) => `!${alias}`);
       items.push({
         trigger: { sourceType: 'command', commandId: command.id },
         label: aliases.join(', '),
@@ -118,8 +117,7 @@ export class OverlayPanelController {
       });
     }
     for (const builtin of getBuiltinCommands()) {
-      const command = builtin.slice(1);
-      items.push({ trigger: { sourceType: 'builtin', command }, label: `${prefix}${command}`, aliases: [`${prefix}${command}`] });
+      items.push({ trigger: { sourceType: 'builtin', command: builtin.slice(1) }, label: builtin, aliases: [builtin] });
     }
     for (const [subscription, eventKey] of Object.entries(TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE)) {
       items.push({ trigger: { sourceType: 'eventsub', eventKey }, label: eventKey, description: subscription });

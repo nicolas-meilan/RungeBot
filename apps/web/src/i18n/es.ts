@@ -842,8 +842,7 @@ export const es: Translation = {
   },
   settings: {
     title: 'Configuración',
-    description: 'El prefijo de los comandos, qué pueden hacer tus moderadores y la IA.',
-    commandsTitle: 'Comandos',
+    description: 'Qué pueden hacer tus moderadores.',
     moderatorsTitle: 'Moderadores',
     aiTitle: 'IA',
     aiDescription: 'La IA te ayuda a configurar el panel y responde en el chat cuando alguien la menciona.',
@@ -852,10 +851,6 @@ export const es: Translation = {
     saved: '{{label}}: guardado.',
     reset: '{{label}} volvió a su valor por defecto.',
     resetButton: 'Volver al valor por defecto',
-    commandPrefix: {
-      label: 'Prefijo de comandos',
-      hint: 'El símbolo con el que empiezan los comandos del chat, como ! en !commands. Uno de: ! # $ % & * + - : ; = ? ^ ~ |',
-    },
     allowModPanel: {
       label: 'Los moderadores pueden usar este panel',
       hint: 'Tus moderadores de Twitch manejan comandos, reacciones, eventos, timers y listas, y mandan mensajes al chat. La configuración, las variables, el overlay y exportar e importar quedan para ti.',

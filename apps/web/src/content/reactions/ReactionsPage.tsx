@@ -75,7 +75,7 @@ const ReactionRow = ({ channelId, canExport, reaction }: { channelId: string; ca
   );
 };
 
-/** The channel's reactions: what the bot does when a message starts with a phrase, without the command prefix. */
+/** The channel's reactions: what the bot does when a message starts with a phrase, without the ! of the commands. */
 export const ReactionsPage = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();

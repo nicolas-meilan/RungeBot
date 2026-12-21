@@ -278,12 +278,16 @@ const parseList = (entry: unknown, seen: Set<string>): ExportedList => {
   };
 };
 
+/** Settings that no longer exist: the exports of older versions can have them, and they are left out. */
+const RETIRED_SETTINGS: readonly string[] = ['commandPrefix'];
+
 /** Only the settings in the file: the ones it leaves out keep their default. */
 const parseSettings = (value: unknown): StoredChannelSettings | undefined => {
   if (value === undefined) return undefined;
   if (!isRecord(value)) throw new Error('"settings" must be an object.');
   const settings: Record<string, unknown> = {};
   for (const [key, setting] of Object.entries(value)) {
+    if (RETIRED_SETTINGS.includes(key)) continue;
     if (!isChannelSettingKey(key)) throw new Error(`Unknown setting "${key}".`);
     settings[key] = normalizeChannelSetting(key, setting);
   }

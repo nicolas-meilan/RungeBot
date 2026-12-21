@@ -55,7 +55,7 @@ import {
 } from './configuration/builtinCommands';
 import { commandOverlayTriggers } from './services/overlayTriggers';
 import { isCommandCoolingDown, startCommandCooldown } from './services/commandCooldowns';
-import { displayCommandsInText, INTERNAL_COMMAND_PREFIX } from './configuration/commandPrefix';
+import { COMMAND_PREFIX } from './configuration/commandPrefix';
 
 export type ExecuteCommandParams = {
   chat: ChatPort;
@@ -468,9 +468,7 @@ const executeCommandInternal = async (
       logger.info(`BOT: ${ACTION_NOT_ALLOWED}`);
       return false;
     }
-    // What a built-in says in the chat names the commands with the channel's prefix.
-    const prefixedChat: ChatPort = { say: (target, message) => chat.say(target, displayCommandsInText(channel, message)) };
-    await runBuiltinCommand(command, { chat: prefixedChat, channel, value, user });
+    await runBuiltinCommand(command, { chat, channel, value, user });
     return true;
   }
 
@@ -532,7 +530,7 @@ const executeCommandInternal = async (
 
 export const executeCommand = async (params: ExecuteCommandParams): Promise<string[]> => {
   const { chat, channel, command } = params;
-  if (!command.startsWith(INTERNAL_COMMAND_PREFIX)) return [];
+  if (!command.startsWith(COMMAND_PREFIX)) return [];
   const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   if (!isBuiltinCommand(command) && !storedCommand) return [];
   // During its cooldown a command does nothing, not even answer; mods and the broadcaster skip it.

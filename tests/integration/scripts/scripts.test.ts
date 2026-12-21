@@ -360,7 +360,6 @@ describe('channel:config script', () => {
         'aiCooldownSeconds = 5 (default)',
         'aiTrigger = (empty) (default)',
         'allowModPanel = false (default)',
-        'commandPrefix = ! (default)',
       ],
     });
 

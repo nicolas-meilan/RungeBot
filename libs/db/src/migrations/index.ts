@@ -27,6 +27,7 @@ import { aiChatEnabledMigration } from './025_ai_chat_enabled';
 import { aiChatLanguageMigration } from './026_ai_chat_language';
 import { aiHelperEnabledMigration } from './027_ai_helper_enabled';
 import { chatReactionsMigration } from './028_chat_reactions';
+import { dropCommandPrefixMigration } from './029_drop_command_prefix';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -64,4 +65,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '026_ai_chat_language': aiChatLanguageMigration,
   '027_ai_helper_enabled': aiHelperEnabledMigration,
   '028_chat_reactions': chatReactionsMigration,
+  '029_drop_command_prefix': dropCommandPrefixMigration,
 };

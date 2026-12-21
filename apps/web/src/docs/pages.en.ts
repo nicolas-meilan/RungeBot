@@ -39,8 +39,8 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         steps: [{ kind: 'command', aliases: ['hug'], response: '🤗 {USER.displayName} hugs {person}: a {random=(1,10)}/10 hug' }],
         conversation: [{ kind: 'chat', user: 'viewer', message: '!hug Beto', replies: [{ shown: '🤗 Ana hugs Beto: a 9/10 hug', pattern: '^🤗 Ana hugs Beto: a ([1-9]|10)/10 hug$' }] }],
       },
-      { type: 'heading', id: 'prefix', text: 'The prefix' },
-      { type: 'paragraph', text: 'A message runs a command when it starts with the channel\'s prefix: `!` unless you change it in Settings. This guide writes everything with `!`. Inside the bot (templates, reactions, events, timers) commands are always named with `!`, so changing the prefix breaks nothing.' },
+      { type: 'heading', id: 'exclamation-mark', text: 'Commands start with !' },
+      { type: 'paragraph', text: 'A message runs a command only when it starts with `!`: `!socials` runs it, `socials` does not. Templates, reactions, events, and timers name commands the same way.' },
       { type: 'heading', id: 'roles', text: 'Permissions' },
       { type: 'paragraph', text: 'Every command checks who can use it, each role on its own: whoever has one of the checked roles can. A moderator who is not a subscriber cannot use a command checked only for subscribers; one who is also a subscriber can. You can always use everything.' },
       {
@@ -121,7 +121,6 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         type: 'table',
         head: ['Option', 'What it does'],
         rows: [
-          ['Command prefix', 'The symbol commands start with (`!` by default). See [The prefix](/docs/start#prefix).'],
           ['Moderators', 'The two options of [Moderators](#moderators).'],
           ['AI: server URL', 'An OpenAI-compatible server. Empty, the AI is off.'],
           ['AI: API key', 'Only if the server asks for one, like OpenAI (URL `https://api.openai.com`). It is stored encrypted, sent as a Bearer token, and never shown again: you can replace it or remove it.'],
@@ -142,7 +141,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
     title: 'Commands',
     summary: 'Create commands, use arguments, and choose who can use them.',
     blocks: [
-      { type: 'paragraph', text: 'A command is a name (with one or more aliases) and a response. People type it in the chat with the prefix and the bot answers.' },
+      { type: 'paragraph', text: 'A command is a name (with one or more aliases) and a response. People type it in the chat with `!` in front and the bot answers.' },
       { type: 'heading', id: 'create', text: 'Create a command in the panel' },
       { type: 'note', tone: 'tip', text: 'Do you want a Twitch command, such as changing the category, giving VIP, `!uptime`, or `!timeout`? In **Commands → New command**, **See presets** has many ready to use, in English and Spanish: pick one, the form is filled in (with its request and its subcommands), and you only have to create it.' },
       { type: 'paragraph', text: 'In **Commands → New command**:' },
@@ -635,7 +634,7 @@ export const PAGES_EN: Record<DocsPageId, DocsPage> = {
         type: 'table',
         head: ['', 'Reaction', 'Command'],
         rows: [
-          ['What people type', 'A normal message: "hi everyone"', 'The command with the prefix: `!socials`'],
+          ['What people type', 'A normal message: "hi everyone"', 'The command with its `!`: `!socials`'],
           ['Who decides', 'The bot joins in on its own: nobody asked', 'Someone asks for it on purpose'],
           ['When it cannot run', 'It stays silent', 'It says a permission is missing'],
           ['Shown in `!commands` and `!help`', 'No', 'Yes'],

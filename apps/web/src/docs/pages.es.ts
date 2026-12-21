@@ -39,8 +39,8 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         steps: [{ kind: 'command', aliases: ['abrazo'], response: '🤗 {USER.displayName} le da un abrazo a {persona} y le sale un {random=(1,10)}/10' }],
         conversation: [{ kind: 'chat', user: 'viewer', message: '!abrazo Beto', replies: [{ shown: '🤗 Ana le da un abrazo a Beto y le sale un 9/10', pattern: '^🤗 Ana le da un abrazo a Beto y le sale un ([1-9]|10)/10$' }] }],
       },
-      { type: 'heading', id: 'prefix', text: 'El prefijo' },
-      { type: 'paragraph', text: 'Un mensaje corre un comando cuando empieza con el prefijo del canal: `!` salvo que lo cambies en Configuración. Esta guía escribe todo con `!`. Dentro del bot (plantillas, reacciones, eventos, timers) los comandos se nombran siempre con `!`, así cambiar el prefijo no rompe nada.' },
+      { type: 'heading', id: 'exclamation-mark', text: 'Los comandos empiezan con !' },
+      { type: 'paragraph', text: 'Un mensaje corre un comando solo cuando empieza con `!`: `!redes` lo corre, `redes` no. Las plantillas, las reacciones, los eventos y los timers nombran los comandos igual.' },
       { type: 'heading', id: 'roles', text: 'Permisos' },
       { type: 'paragraph', text: 'Cada comando marca quién lo puede usar, cada rol por separado: lo usa quien tenga alguno de los roles marcados. Un moderador que no es suscriptor no usa un comando marcado solo para suscriptores; uno que también es suscriptor, sí. Tú siempre puedes usar todo.' },
       {
@@ -121,7 +121,6 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         type: 'table',
         head: ['Opción', 'Qué hace'],
         rows: [
-          ['Prefijo de comandos', 'El símbolo con el que empiezan los comandos (por defecto `!`). Ver [El prefijo](/docs/start#prefix).'],
           ['Moderadores', 'Las dos opciones de [Moderadores](#moderators).'],
           ['IA: responder en el chat', 'Puedes pausar o habilitar las respuestas a menciones sin borrar el resto de la configuración.'],
           ['IA: URL del servidor', 'Un servidor compatible con OpenAI Chat Completions, por ejemplo http://localhost:1234/v1. Vacía, la IA está apagada.'],
@@ -143,7 +142,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
     title: 'Comandos',
     summary: 'Crear comandos, usar argumentos y elegir quién puede usarlos.',
     blocks: [
-      { type: 'paragraph', text: 'Un comando es un nombre (con uno o más alias) y una respuesta. La gente lo escribe en el chat con el prefijo y el bot contesta.' },
+      { type: 'paragraph', text: 'Un comando es un nombre (con uno o más alias) y una respuesta. La gente lo escribe en el chat con `!` adelante y el bot contesta.' },
       { type: 'heading', id: 'create', text: 'Crear un comando en el panel' },
       { type: 'note', tone: 'tip', text: '¿Quieres un comando de Twitch, como cambiar la categoría, dar VIP, `!uptime` o `!timeout`? En **Comandos → Nuevo comando**, **Ver presets** tiene muchos listos, en español e inglés: eliges uno, se completa el formulario (con su request y sus subcomandos) y solo queda crearlo.' },
       { type: 'paragraph', text: 'En **Comandos → Nuevo comando**:' },
@@ -636,7 +635,7 @@ export const PAGES_ES: Record<DocsPageId, DocsPage> = {
         type: 'table',
         head: ['', 'Reacción', 'Comando'],
         rows: [
-          ['Qué escribe la gente', 'Un mensaje normal: "hola a todos"', 'El comando con el prefijo: `!redes`'],
+          ['Qué escribe la gente', 'Un mensaje normal: "hola a todos"', 'El comando con su `!`: `!redes`'],
           ['Quién decide', 'El bot, sin que nadie se lo pida', 'Alguien se lo pide a propósito'],
           ['Si no puede', 'Se queda callado', 'Avisa que falta un permiso'],
           ['Se ve en `!commands` y `!help`', 'No', 'Sí'],

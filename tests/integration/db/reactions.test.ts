@@ -64,10 +64,9 @@ describe('reactions', () => {
     await expect(getBootedServices().reactions.addReaction(OTHER_USER_ID, { phrases: ['¿qué tal?'], action: 'x' })).resolves.toMatchObject({ id: expect.any(Number) });
   });
 
-  it('refuses phrases that start with the prefix of the channel, which would never be read as phrases', async () => {
-    await getBootedServices().channelSettings.setSetting(OWNER_USER_ID, 'commandPrefix', '?');
-    await expect(add(['?hola'])).rejects.toThrow('"?hola" is written like a command');
-    await expect(add(['!hola'])).rejects.toThrow('"!hola" is written like a command');
+  it('refuses phrases that start with !, which are read as commands, and takes other symbols', async () => {
+    await expect(add(['hola', ' !hola'])).rejects.toThrow('"!hola" is written like a command');
+    await expect(add(['+1', '?'])).resolves.toMatchObject({ phrases: ['+1', '?'] });
   });
 
   it('never touches the reactions of another channel', async () => {

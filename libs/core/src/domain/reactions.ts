@@ -1,4 +1,4 @@
-/** What the bot does when someone writes one of these phrases in the chat, without the command prefix. */
+/** What the bot does when someone writes one of these phrases in the chat, without the ! of the commands. */
 export type NewChatReaction = {
   /** Lowercase, one space between words. A message matches when it starts with one of them. */
   phrases: string[];

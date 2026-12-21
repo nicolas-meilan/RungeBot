@@ -16,7 +16,7 @@ import {
   getChatCommandPositionalArgumentNames,
 } from '../services/chatCommandExecutor';
 import { CHAT_COMMAND_DATA_KEY } from './chatCommandVariables';
-import { INTERNAL_COMMAND_PREFIX, stripCommandPrefix } from './commandPrefix';
+import { COMMAND_PREFIX, stripCommandPrefix } from './commandPrefix';
 
 export type CommandDescription = {
   description: string;
@@ -167,8 +167,8 @@ export const getUsageMessage = (command: BuiltinCommand): string => `Usage: ${CO
 
 export const getCommandHelp = (command: string, channel: ChannelContext) => {
   const requestedCommand = command.trim() || INFO_COMMANDS.HELP;
-  // The command can come with any prefix symbol or none: ?game, !game, and game are the same.
-  const normalizedCommand = `${INTERNAL_COMMAND_PREFIX}${stripCommandPrefix(requestedCommand.toLowerCase())}`;
+  // The command can come with its ! or without it.
+  const normalizedCommand = `${COMMAND_PREFIX}${stripCommandPrefix(requestedCommand.toLowerCase())}`;
   const permission = getCommandDefinitions(channel).get(normalizedCommand);
   if (!permission) return `Unknown command ${normalizedCommand}. Use ${INFO_COMMANDS.HELP} !command to check a command.`;
 

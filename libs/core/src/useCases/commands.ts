@@ -30,7 +30,7 @@ const reservedAliases = new Set(getBuiltinCommands().map((alias) => alias.trim()
 /** Whether an alias (lowercase, without !) belongs to a built-in command. */
 export const isBuiltinChatCommandAlias = (alias: string): boolean => reservedAliases.has(alias);
 
-/** Lowercase, without the leading ! (or another prefix symbol): only letters and numbers. */
+/** Lowercase, without the leading !: only letters and numbers. */
 export const normalizeChatCommandAlias = (alias: string): string => {
   const normalized = stripCommandPrefix(alias.trim().toLowerCase());
   if (!isChatName(normalized)) {

@@ -101,27 +101,12 @@ describe('ChannelRuntime', () => {
     expect(ai.handleAiMention).not.toHaveBeenCalled();
   });
 
-  it('runs only the messages that start with the command prefix', async () => {
+  it('runs only the messages that start with !', async () => {
     const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
     await runtime.handleMessage(message('saludo hola'));
     await runtime.handleMessage(message('hola !saludo'));
+    await runtime.handleMessage(message('?saludo hola'));
     expect(dispatcher.executeCommand).not.toHaveBeenCalled();
-  });
-
-  it('uses the prefix of the channel, and passes the command with ! to the dispatcher', async () => {
-    const channel = createTestChannel({ repos: settingsRepos({ commandPrefix: '?' }) });
-    const runtime = new ChannelRuntime(channel, chat);
-    await runtime.handleMessage(message('!saludo hola'));
-    expect(dispatcher.executeCommand).not.toHaveBeenCalled();
-
-    await runtime.handleMessage(message('?Saludo hola @botty'));
-    expect(dispatcher.executeCommand).toHaveBeenCalledWith({
-      chat, channel, user: CHAT_USERS.viewer, command: '!saludo', value: 'hola @botty',
-    });
-    expect(ai.handleAiMention).not.toHaveBeenCalled();
-
-    await runtime.handleMessage(message('!hola @botty'));
-    expect(ai.handleAiMention).toHaveBeenCalledOnce();
   });
 
   it('sends mentions of the bot to the AI, unless they are commands', async () => {
