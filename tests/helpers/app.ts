@@ -67,6 +67,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
     repos: repos ?? missingRepos,
     services: repos ? createBootedServices(repos) : missingServices,
     accessTokens: TEST_ACCESS_TOKENS,
+    chatters: { get: async () => ['Ana', 'Beto', 'Carla', 'Dani'].map((displayName) => ({ username: displayName.toLowerCase(), displayName })) },
     http: createAxiosHttpClient(),
     timers: IDLE_CHANNEL_TIMERS,
     overlay: IDLE_CHANNEL_OVERLAY,

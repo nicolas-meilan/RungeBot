@@ -572,6 +572,7 @@ Runtime values:
 | `{BROADCASTER}` | Everywhere | The broadcaster's username. |
 | `{TIMESTAMP}` | Everywhere | Current time in milliseconds. |
 | `{STREAM_IS_ONLINE}` | Everywhere | `true` while the stream is live. |
+| `{CHATTERS.displayName}`, `{CHATTERS.username}`, `{CHATTERS.count}` | Everywhere | Who is connected to the chat (not the viewers: Twitch does not list them), without the bot, well-known bots, or whoever used the command. Read from Twitch only when a template names it, and kept for 2 minutes. Needs the `moderator:read:chatters` scope: empty until a broadcaster who logged in before it existed logs in again. |
 | `{LIST...}` | Everywhere | Channel lists. See [Lists](#lists). |
 | `{MESSAGE}`, `{EVENT_NAME}`, `{EVENT_TYPE}` | Events | Event message and identification. |
 | `{TIMER_NAME}` | Timers | Name of the running timer. |
@@ -626,8 +627,11 @@ User variables are never exported, because their values are secrets. Set them ag
 | `random=(a,b,c)` | One of the texts (2 to 20), all with the same chance. Two numbers are a range; a number and a text are an error. Quote a text that has a `:`. | `{random=(✅ Yes,❌ No)}` |
 | `random=(a:percent,b:percent,c)` | Weighted random value (2 to 20 choices). Percentages must add up to less than 100; the last value takes the rest. | `{random=(rare:10,common)}` |
 | `random=(array)` | One value of a list, all with the same chance and without a limit of items. Empty when there are none. | `{random=({LIST.raffle.value})}` |
+| `randomunique=(array)` | Like `random=(array)`, but never gives the same value twice in the same text. Empty when none are left. | `{randomunique=({CHATTERS.displayName})} vs {randomunique=({CHATTERS.displayName})}` |
+| `count=(array)` | How many values a list has. | `{count=({LIST.queue.value})}` |
+| `uppercase=(text)`, `lowercase=(text)` | Changes the letter case. | `{uppercase=({VALUE})}` |
 | `username=(text)` | Normalizes a username (removes `@`, lowercases). Invalid names render empty. | `{username=({user})}` |
-| `compareDate=(date1, date2)` | Shows the time between two dates in Spanish, regardless of which comes first. Accepts ISO 8601, Unix seconds or milliseconds, and an optional trailing `!`. Invalid dates render empty. | `{compareDate=({DATA.start_date}, {DATA.end_date})}` |
+| `compareDate=(date1, date2[, en])` | Shows the time between two dates in Spanish, or in English with `en`, regardless of which comes first. Accepts ISO 8601, Unix seconds or milliseconds, and an optional trailing `!`. Invalid dates render empty. | `{compareDate=({DATA.start_date}, {DATA.end_date})}` |
 | `separator=(array, "sep")` or `join=(...)` | Joins an array without sorting it. | `{separator=({LIST.queue.value}, " - ")}` |
 | `split=(text, "sep")` | Splits text into an array, trimming each item and dropping the empty ones. Empty text gives no value, so a request body leaves the field out. | `{split=({VALUE}, ",")}` |
 | `truncate=(text / limit)` | Cuts text to a number of characters. | `{truncate=({VALUE} / 50)}` |

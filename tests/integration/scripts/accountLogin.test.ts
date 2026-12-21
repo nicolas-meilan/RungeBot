@@ -32,6 +32,7 @@ const STREAMER = { user_id: '1001', login: 'streamer', scopes: [
   'moderator:manage:shield_mode',
   'moderator:manage:shoutouts',
   'moderator:manage:warnings',
+  'moderator:read:chatters',
   'moderator:read:followers',
   'user:read:moderated_channels',
 ] };

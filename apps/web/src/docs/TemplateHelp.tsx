@@ -8,8 +8,8 @@ import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { Input } from '../ui/form';
 import type { TemplateContext } from './model';
-import { entriesFor, FUNCTIONS, REQUEST_VARIABLES, type ReferenceEntry } from './reference';
-import { CopyButton, InlineText, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
+import { entriesFor, FUNCTIONS, groupEntries, REQUEST_VARIABLES, type ReferenceEntry } from './reference';
+import { CopyButton, EntryExample, InlineText, usageOf, inlineCodeClass, pick, useContextLabels, useDocsLanguage } from './shared';
 import { DocsLink } from './DocsLink';
 import type { TemplateTarget } from './templateTarget';
 
@@ -31,17 +31,16 @@ const Entry = ({ entry, target, allowSecrets, onInserted }: {
   const { t } = useTranslation();
   const language = useDocsLanguage();
   const contextLabels = useContextLabels();
-  const example = entry.example ? pick(entry.example, language) : undefined;
   const canInsert = target && (!entry.secret || allowSecrets);
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <code className={cn(inlineCodeClass, 'text-[13px] font-semibold')}>{entry.name.includes('<') ? `{${entry.name}}` : entry.insert.startsWith('{') ? entry.insert : entry.name}</code>
+        <code className={cn(inlineCodeClass, 'text-[13px] font-semibold')}>{entry.name.includes('<') ? `{${entry.name}}` : usageOf(entry, language)}</code>
         {entry.secret && <Badge tone="warn" title={t('templateHelp.secretHint')}>{t('docs.secret')}</Badge>}
         <span className="ml-auto flex flex-wrap gap-1">{contextLabels(entry.contexts).map((label) => <Badge key={label}>{label}</Badge>)}</span>
       </div>
       <p className="m-0 text-[13px] leading-relaxed text-fg-soft"><InlineText text={pick(entry.description, language)} /></p>
-      {example && <code className={cn(inlineCodeClass, 'block w-full px-2 py-1.5 text-[12px] whitespace-pre-wrap')}>{example}</code>}
+      <EntryExample entry={entry} className="block w-full px-2 py-1.5 text-[12px] whitespace-pre-wrap" />
       <div className="flex flex-wrap items-center gap-1.5">
         {canInsert && (
           <Button size="sm" onClick={() => { target.insert(entry.insert); onInserted(); }} aria-label={t('templateHelp.insertLabel', { name: entry.name })}>
@@ -100,8 +99,8 @@ export const TemplateHelp = ({ contexts = [], eventVariables = NO_ENTRIES, varia
     const all = variables ?? (tab === 'variables' ? [...eventVariables, ...entriesFor([...channelVariables, ...REQUEST_VARIABLES], contexts)] : entriesFor(FUNCTIONS, contexts));
     const words = query.trim().toLowerCase();
     if (!words) return all;
-    return all.filter((entry) => `${entry.name} ${pick(entry.description, language)}`.toLowerCase().includes(words));
-  }, [tab, contexts, eventVariables, variables, channelVariables, query, language]);
+    return all.filter((entry) => `${entry.name} ${pick(entry.description, language)} ${entry.group ? t(`docs.reference.groups.${entry.group}`) : ''}`.toLowerCase().includes(words));
+  }, [tab, contexts, eventVariables, variables, channelVariables, query, language, t]);
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { setOpen(next); onOpenChange?.(next); if (next) inserted.current = false; }}>
@@ -157,12 +156,19 @@ export const TemplateHelp = ({ contexts = [], eventVariables = NO_ENTRIES, varia
               <Input id={searchId} type="search" className="pl-9" placeholder={t('templateHelp.search')} aria-label={t('templateHelp.search')} value={query} onChange={(event) => setQuery(event.target.value)} />
             </div>
           </div>
-          <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-4">
-            {entries.map((entry) => (
-              <Entry key={entry.name} entry={entry} target={target} allowSecrets={allowSecrets} onInserted={() => { inserted.current = true; }} />
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+            {groupEntries(entries).map(({ group, entries: grouped }) => (
+              <section key={group ?? ''} className="flex flex-col gap-2">
+                {group && <h3 className="m-0 text-xs font-semibold text-fg-muted">{t(`docs.reference.groups.${group}`)}</h3>}
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {grouped.map((entry) => (
+                    <Entry key={entry.name} entry={entry} target={target} allowSecrets={allowSecrets} onInserted={() => { inserted.current = true; }} />
+                  ))}
+                </ul>
+              </section>
             ))}
-            {entries.length === 0 && <li className="text-sm text-fg-muted">{t('templateHelp.empty')}</li>}
-          </ul>
+            {entries.length === 0 && <p className="m-0 text-sm text-fg-muted">{t('templateHelp.empty')}</p>}
+          </div>
           <div className="border-t border-line p-4">
             <a className="inline-flex items-center gap-2 text-sm text-accent no-underline hover:underline" href={docsHref} target="_blank" rel="noreferrer">
               <BookOpen className="size-4" aria-hidden />{t(onlyVariables ? 'templateHelp.openPageDocs' : 'templateHelp.openDocs')}<ExternalLink className="size-3" aria-hidden />

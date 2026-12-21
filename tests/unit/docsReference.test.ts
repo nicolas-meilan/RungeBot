@@ -3,12 +3,13 @@ import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
 import { getAdminCommands, getInfoCommands, LIST_FUNCTION_NAMES } from '@runge-bot/core/configuration/builtinCommands';
 import { BUILTIN_REQUEST_VARIABLES, RUNTIME_VARIABLES } from '@runge-bot/core/configuration/chatCommandVariables';
 import { POWER_UP_CLAIM_EVENT_KEY, TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
+import { renderChatCommandTemplate } from '@runge-bot/core/services/chatCommandExecutor';
 import { DOCS_PAGE_IDS, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from '../../apps/web/src/docs/model';
 import { DOCS_PAGES } from '../../apps/web/src/docs/pages';
 import { RECIPES } from '../../apps/web/src/docs/recipes';
 import { templateContext } from '../../apps/overlay/src/template';
 import {
-  ADMIN_BUILTINS, EVENTS, FUNCTIONS, INFO_BUILTINS, OVERLAY_VARIABLES, overlayVariablesFor, REQUEST_VARIABLES, VARIABLES,
+  ADMIN_BUILTINS, EVENTS, FUNCTIONS, groupEntries, INFO_BUILTINS, OVERLAY_VARIABLES, overlayVariablesFor, REQUEST_VARIABLES, VARIABLES,
 } from '../../apps/web/src/docs/reference';
 
 // The documentation keeps up with the bot: whatever the core adds must be documented.
@@ -16,7 +17,7 @@ import {
 const LANGUAGES: DocsLanguage[] = ['es', 'en'];
 
 /** The template functions the engine knows (chatCommandExecutor's function pattern). */
-const ENGINE_FUNCTIONS = ['math', 'random', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate', 'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES];
+const ENGINE_FUNCTIONS = ['math', 'random', 'randomunique', 'uppercase', 'lowercase', 'count', 'if', 'join', 'separator', 'split', 'truncate', 'sortlist', 'username', 'compareDate', 'command', 'withevent', 'silent', 'delay', ...LIST_FUNCTION_NAMES];
 
 const headings = (language: DocsLanguage, page: DocsPageId) => DOCS_PAGES[language][page].blocks
   .filter((block): block is Extract<Block, { type: 'heading' }> => block.type === 'heading');
@@ -52,6 +53,22 @@ describe('documentation reference', () => {
     const documented = FUNCTIONS.map(({ name }) => name);
     // join is documented together with separator.
     expect([...documented, 'join'].sort()).toEqual([...ENGINE_FUNCTIONS].sort());
+  });
+
+  it('puts every entry in a group, and names the parts of every function', () => {
+    for (const { name, group } of [...VARIABLES, ...REQUEST_VARIABLES, ...FUNCTIONS]) expect(group, name).toBeTruthy();
+    for (const { name, usage } of FUNCTIONS) for (const language of LANGUAGES) expect(usage?.[language], name).toMatch(new RegExp(`^\\{${name}=\\(.+\\)\\}$`));
+    expect(groupEntries(FUNCTIONS).flatMap(({ entries }) => entries)).toHaveLength(FUNCTIONS.length);
+  });
+
+  it('shows what the engine really gives in the examples of functions', async () => {
+    const queue = { value: ['Ana', 'Beto', 'Carla'] };
+    const LIST = { cola: queue, queue, torneo: { value: ['Ana', 'Beto'], puntos: [3, 7] }, tournament: { value: ['Ana', 'Beto'], points: [3, 7] } };
+    const pick = (value: string | Record<DocsLanguage, string>, language: DocsLanguage) => (typeof value === 'string' ? value : value[language]);
+    for (const { name, group, example, result } of FUNCTIONS) {
+      if (!example || !result || group === 'random') continue;
+      for (const language of LANGUAGES) expect(await renderChatCommandTemplate(pick(example, language), { LIST }), `${name} (${language})`).toBe(pick(result, language));
+    }
   });
 
   it('documents every Twitch event with its EventSub type', () => {

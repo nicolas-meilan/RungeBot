@@ -16,6 +16,8 @@ export const RUNTIME_VARIABLES = {
   DATA: 'DATA',
   /** The channel lists. */
   LIST: 'LIST',
+  /** Who is connected to the chat: count, username, displayName. Read only by the templates that name it. */
+  CHATTERS: 'CHATTERS',
   /** Milliseconds since the epoch when the command started. */
   TIMESTAMP: 'TIMESTAMP',
   /** The broadcaster's username. */

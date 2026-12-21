@@ -127,6 +127,39 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'marry-kill',
+    group: 'basics',
+    topics: ['variables', 'functions'],
+    content: {
+      es: {
+        title: 'Me caso, mato y tengo una aventura con…',
+        summary: 'Un juego con tres personas al azar de las que están en el chat, sin repetir.',
+        steps: [
+          { kind: 'command', aliases: ['destino'], response: '{if=({CHATTERS.count} < 3 / Hacen falta al menos 3 personas más en el chat / {USER.displayName} se casa con {randomunique=({CHATTERS.displayName})} 💍, mata a {randomunique=({CHATTERS.displayName})} 🔪 y tiene una aventura con {randomunique=({CHATTERS.displayName})} 🔥)}', description: 'Con quién te casas, a quién matas y con quién tienes una aventura' },
+        ],
+        conversation: [{ kind: 'chat', user: 'viewer', message: '!destino', replies: [{ shown: 'Ana se casa con Carla 💍, mata a Beto 🔪 y tiene una aventura con Dani 🔥', pattern: '^Ana se casa con (Beto|Carla|Dani) 💍, mata a (?!\\1)(Beto|Carla|Dani) 🔪 y tiene una aventura con (?!\\1|\\2)(Beto|Carla|Dani) 🔥$' }] }],
+        notes: [
+          '`{CHATTERS.displayName}` son las personas conectadas al chat, aunque no escriban. No cuenta a quien usó el comando, así que nadie se casa consigo mismo.',
+          '`{randomunique=(...)}` elige una al azar y no la vuelve a dar en el mismo mensaje. Con `random` podría salir la misma tres veces.',
+          'Si dice que falta gente y no es así, el streamer tiene que cerrar sesión en el panel y volver a entrar: es un permiso nuevo de Twitch.',
+        ],
+      },
+      en: {
+        title: 'Marry, kill, and have a fling with…',
+        summary: 'A game with three random people of those in the chat, without repeats.',
+        steps: [
+          { kind: 'command', aliases: ['destiny'], response: '{if=({CHATTERS.count} < 3 / It takes at least 3 more people in the chat / {USER.displayName} marries {randomunique=({CHATTERS.displayName})} 💍, kills {randomunique=({CHATTERS.displayName})} 🔪, and has a fling with {randomunique=({CHATTERS.displayName})} 🔥)}', description: 'Who you marry, who you kill, and who you have a fling with' },
+        ],
+        conversation: [{ kind: 'chat', user: 'viewer', message: '!destiny', replies: [{ shown: 'Ana marries Carla 💍, kills Beto 🔪, and has a fling with Dani 🔥', pattern: '^Ana marries (Beto|Carla|Dani) 💍, kills (?!\\1)(Beto|Carla|Dani) 🔪, and has a fling with (?!\\1|\\2)(Beto|Carla|Dani) 🔥$' }] }],
+        notes: [
+          '`{CHATTERS.displayName}` is everyone connected to the chat, even without writing. It leaves out whoever used the command, so nobody marries themselves.',
+          '`{randomunique=(...)}` picks one at random and does not give it again in the same message. With `random`, the same one could come out three times.',
+          'If it says people are missing and they are not, the broadcaster has to log out of the panel and log in again: it is a new Twitch permission.',
+        ],
+      },
+    },
+  },
+  {
     id: 'shoutout',
     group: 'basics',
     topics: ['commands', 'functions'],

@@ -40,6 +40,7 @@ import {
   TemplateCommandResolver,
 } from './services/chatCommandExecutor';
 import {
+  RUNTIME_VARIABLES,
   CHAT_COMMAND_DATA_KEY,
   CHAT_EVENT_DATA_ARGUMENT,
   TemplateRuntimeContext,
@@ -254,6 +255,31 @@ const executeDefinition = async ({
   }
 };
 
+/**
+ * Adds {CHATTERS} when the template names it: it costs a request to the platform. Whoever used the command
+ * (or did what the event is about) is left out; in timers and expirations USER is only the broadcaster.
+ */
+const withChatters = async (
+  template: string,
+  runtimeContext: Record<string, unknown>,
+  channel: ChannelContext,
+): Promise<Record<string, unknown>> => {
+  if (!template.includes(RUNTIME_VARIABLES.CHATTERS) || RUNTIME_VARIABLES.CHATTERS in runtimeContext) return runtimeContext;
+  const { username, displayName } = (runtimeContext.USER ?? {}) as Partial<ChatUser>;
+  const isAutomatic = RUNTIME_VARIABLES.TIMER_NAME in runtimeContext || RUNTIME_VARIABLES.LIST_NAME in runtimeContext;
+  const chatters = (await channel.chatters.get()).filter((chatter) => (
+    isAutomatic || (chatter.username !== username?.toLowerCase() && chatter.displayName !== displayName)
+  ));
+  return {
+    ...runtimeContext,
+    CHATTERS: {
+      count: chatters.length,
+      username: chatters.map((chatter) => chatter.username),
+      displayName: chatters.map((chatter) => chatter.displayName),
+    },
+  };
+};
+
 const executeStoredChatCommand = async (
   chat: ChatPort,
   chatCommand: ChatCommand,
@@ -274,6 +300,7 @@ const executeStoredChatCommand = async (
   if (!Object.prototype.hasOwnProperty.call(runtimeContext, 'LIST')) {
     runtimeContext = { ...runtimeContext, LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id) };
   }
+  runtimeContext = await withChatters(JSON.stringify(chatCommand.definition), runtimeContext, channel);
   if (commandPath.includes(chatCommand.id)) {
     throw new Error('Stored chat command contains a subcommand cycle.');
   }
@@ -656,7 +683,8 @@ export const executeChatEventAction = async (params: {
   const action = params.action.trim();
   if (!action) return {};
   const { channel } = params;
-  const user = getEventCommandUser(params.runtimeContext);
+  const runtimeContext = await withChatters(action, params.runtimeContext, channel);
+  const user = getEventCommandUser(runtimeContext);
   const executionMetadata: CommandExecutionMetadata = {};
   const output = createCommandSideOutput();
   const finish = async (response: string): Promise<ChatEventActionResult> => {
@@ -664,8 +692,8 @@ export const executeChatEventAction = async (params: {
     scheduleDelayedResponses(params.chat, channel, output.delayed);
     return { ...getSideOutputTelemetry(output), ...(await getRequestTelemetry(executionMetadata)), response };
   };
-  const runtimeValue = typeof params.runtimeContext.VALUE === 'string'
-    ? sanitizeChatMessageText(params.runtimeContext.VALUE)
+  const runtimeValue = typeof runtimeContext.VALUE === 'string'
+    ? sanitizeChatMessageText(runtimeContext.VALUE)
     : '';
 
   const commandMatch = new RegExp(`^\\{\\s*command\\s*=\\s*\\(\\s*!(${CHAT_NAME_SOURCE})(?:\\s+([\\s\\S]*?))?\\s*\\)\\s*\\}$`, 'i').exec(action);
@@ -677,7 +705,7 @@ export const executeChatEventAction = async (params: {
       ? runtimeValue
       : await renderChatCommandTemplate(
         rawArguments,
-        params.runtimeContext,
+        runtimeContext,
         createTemplateCommandResolver(
           params.chat,
           [],
@@ -685,7 +713,7 @@ export const executeChatEventAction = async (params: {
           user,
           channel,
           undefined,
-          params.runtimeContext,
+          runtimeContext,
           output,
         ),
       );
@@ -700,7 +728,7 @@ export const executeChatEventAction = async (params: {
         channel,
         [],
         executionMetadata,
-        params.runtimeContext,
+        runtimeContext,
         output,
       );
       return finish(response);
@@ -732,7 +760,7 @@ export const executeChatEventAction = async (params: {
     user,
     channel,
     executionMetadata,
-    runtimeContext: params.runtimeContext,
+    runtimeContext: runtimeContext,
     chat: params.chat,
     output,
   });

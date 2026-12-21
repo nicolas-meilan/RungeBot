@@ -13,7 +13,9 @@ export type AiHelperTopic = typeof AI_HELPER_TOPICS[number];
 export const AI_HELPER_REFERENCE: Record<AiHelperTopic, string> = {
   templates: `More functions:
 {addlistitem=(list, {"key":"...","value":"...","field":0})} true, or false when the key was there; {updatelistitem=(list, key, {"field":1})} {removelistitem=(list, key)} true, or false when it was not; {cleanlist=(list)}. They write true or false: use them in an if or in silent. Better, changes
-{truncate=({VALUE} / 50)} cuts a text; {username=({user})} removes the @; {split=({tags}, ",")} splits a text
+{truncate=({VALUE} / 50)} cuts a text; {username=({user})} removes the @; {split=({tags}, ",")} splits a text; {uppercase=(text)} {lowercase=(text)}
+{count=({LIST.name.value})} how many; {randomunique=({LIST.name.value})} like random, without repeating in the same text
+{CHATTERS.displayName} who is in the chat (a list, for random, randomunique, or separator), {CHATTERS.count} how many
 {compareDate=(date1, date2, en)} difference between dates, in that language
 {delay=(30 / text)} sends later, 1-300 s, up to 3
 {withevent=(!alias value)} runs a command like {command=(...)}, and its alert too
@@ -148,7 +150,7 @@ A function is {name=(parts)}: braces outside, all its parts inside the parenthes
 {math=(A + B)} {random=(1,6)} a number; {random=(text,other)} a text, {random=(text:10,other)} with % chance; {random=({LIST.name.value})} any item
 {command=(!alias value)} runs another command and gives its answer
 {silent=(...)} runs what is inside and writes nothing
-Lists: each item has a key, which does not repeat, and a value. {LIST.name.value} all the values; {LIST.name.value.0} the first; {LIST.name.find(key).value} the value of one item; {separator=({LIST.name.value}, ", ")} all, joined. They cannot be counted.
+Lists: each item has a key, which does not repeat, and a value. {LIST.name.value} all the values; {LIST.name.value.0} the first; {LIST.name.find(key).value} the value of one item; {separator=({LIST.name.value}, ", ")} all, joined. {count=({LIST.name.value})} how many.
 A template only shows lists. To change them, use the changes of save_command, next to its response (an event or a timer runs that command): add and remove an item, set its value, increase its number (points, counters; it starts at 0 by itself), or empty the list. They run before the text is written, so it can show the new value. otherwise is the text for who was already there, or was not.`,
   `RULES
 - Answer briefly, in plain words, without showing templates or the names of tools.

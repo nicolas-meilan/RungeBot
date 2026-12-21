@@ -63,6 +63,9 @@ const ANA = { 'GET users': { data: [{ id: '111' }] } };
 const PREDICTION = { 'GET predictions': { data: [{ id: 'p1', outcomes: [{ id: 'o1' }, { id: 'o2' }] }] } };
 const YEAR_AGO = '2025-12-16T12:00:00Z';
 
+/** The preset that asks Twitch nothing by itself: it has its own test. */
+const WITHOUT_REQUEST = 'marry-kill';
+
 interface Case {
   user?: DocUser;
   /** What is typed after the command. */
@@ -396,7 +399,7 @@ afterEach(() => {
 describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
   it('has a case for each one, with unique IDs and names', () => {
     const presets = twitchPresets(language);
-    expect(presets.map(({ id }) => id).sort()).toEqual(Object.keys(CASES).sort());
+    expect(presets.map(({ id }) => id).filter((id) => id !== WITHOUT_REQUEST).sort()).toEqual(Object.keys(CASES).sort());
     const names = [
       ...presets.flatMap(({ command }) => command.aliases),
       ...new Set(presets.flatMap(({ subcommands }) => subcommands.flatMap(({ aliases }) => aliases))),
@@ -427,6 +430,11 @@ describe.each(LANGUAGES)('Twitch presets (%s)', (language) => {
 });
 
 describe('Twitch presets without data', () => {
+  it('marry-kill gives three different people', async () => {
+    const [message] = await runPreset('en', WITHOUT_REQUEST, { user: 'viewer' });
+    expect([...message!.matchAll(/Beto|Carla|Dani/g)].map(([name]) => name).sort()).toEqual(['Beto', 'Carla', 'Dani']);
+  });
+
   it.each([
     ['uptime', { 'GET streams': { data: [] } }, 'The stream is offline'],
     ['viewers', { 'GET streams': { data: [] } }, 'The stream is offline'],
@@ -553,7 +561,7 @@ describe.each(LANGUAGES)('Twitch presets in a channel with commands (%s)', (lang
   it('all work together, with one copy of each subcommand, and are recognized afterwards', async () => {
     const created: string[] = [];
     for (const id of IDS) created.push(...await installPreset(language, id));
-    const presets = twitchPresets(language);
+    const presets = twitchPresets(language).filter(({ id }) => id !== WITHOUT_REQUEST);
     const subcommands = new Set(presets.flatMap((preset) => preset.subcommands.map(({ aliases }) => aliases[0])));
     expect(created).toHaveLength(presets.length + subcommands.size);
     for (const id of IDS) await expectWorks(language, id);

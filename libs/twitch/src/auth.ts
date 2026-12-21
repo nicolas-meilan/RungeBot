@@ -25,6 +25,9 @@ const TOKEN_REVOCATION_ENDPOINT = '/oauth2/revoke';
 /** Lets the panel read which channels the account moderates (its panel login is the broadcaster login). */
 export const MODERATED_CHANNELS_SCOPE = 'user:read:moderated_channels';
 
+/** Reading who is in the chat (GET /helix/chat/chatters). Logins older than this scope lack it until they log in again. */
+export const CHATTERS_SCOPE = 'moderator:read:chatters';
+
 const SCOPES_BY_ROLE: Record<AccountRole, string[]> = {
   bot: ['chat:read', 'chat:edit', 'clips:edit', 'moderator:read:followers', 'moderator:manage:banned_users'],
   broadcaster: [
@@ -35,6 +38,8 @@ const SCOPES_BY_ROLE: Record<AccountRole, string[]> = {
     'channel:edit:commercial', 'channel:read:ads', 'channel:manage:ads',
     'moderator:manage:announcements', 'moderator:manage:shoutouts', 'moderator:manage:chat_settings', 'moderator:manage:chat_messages',
     'moderator:manage:shield_mode', 'moderator:manage:warnings', 'moderator:manage:blocked_terms',
+    // {CHATTERS} (chatters.ts).
+    CHATTERS_SCOPE,
   ],
 };
 

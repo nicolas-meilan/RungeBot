@@ -30,7 +30,7 @@ export const TEMPLATE_FUNCTIONS: string[] = [...FUNCTIONS.map(({ name }) => name
 const SLASH_FUNCTIONS = new Set(['if', 'truncate', 'delay']);
 const COMMAND_FUNCTIONS = new Set(['command', 'withevent']);
 /** The functions whose plain text goes to the chat: a comma there is only text. */
-const TEXT_FUNCTIONS = new Set([...COMMAND_FUNCTIONS, 'silent', 'username', 'math']);
+const TEXT_FUNCTIONS = new Set([...COMMAND_FUNCTIONS, 'silent', 'username', 'uppercase', 'lowercase', 'math']);
 const NUMBER_FUNCTIONS = new Set(['math', 'random', 'truncate']);
 const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 

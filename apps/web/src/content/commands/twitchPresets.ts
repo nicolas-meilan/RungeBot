@@ -720,6 +720,23 @@ export const twitchPresets = (language: Language): TwitchPreset[] => {
       },
     },
     {
+      id: 'marry-kill',
+      group: 'community',
+      subcommands: [],
+      needsNewLogin: true,
+      command: {
+        aliases: [say('destino', 'destiny')],
+        description: say('Elige al azar, entre quienes están en el chat, con quién te casas, a quién matas y con quién tienes una aventura.', 'Picks at random, among those in the chat, who you marry, who you kill, and who you have a fling with.'),
+        allowedRoles: EVERYONE,
+        definition: {
+          response: say(
+            '{if=({CHATTERS.count} < 3 / Hacen falta al menos 3 personas más en el chat / {USER.displayName} se casa con {randomunique=({CHATTERS.displayName})} 💍, mata a {randomunique=({CHATTERS.displayName})} 🔪 y tiene una aventura con {randomunique=({CHATTERS.displayName})} 🔥)}',
+            '{if=({CHATTERS.count} < 3 / It takes at least 3 more people in the chat / {USER.displayName} marries {randomunique=({CHATTERS.displayName})} 💍, kills {randomunique=({CHATTERS.displayName})} 🔪, and has a fling with {randomunique=({CHATTERS.displayName})} 🔥)}',
+          ),
+        },
+      },
+    },
+    {
       id: 'shoutout-text',
       group: 'community',
       subcommands: [userId],
