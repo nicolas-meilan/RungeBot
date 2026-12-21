@@ -11,7 +11,9 @@ import { useToast } from '../../ui/Toast';
 import { channelPath, useChannelWrite } from '../resources';
 
 /** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
-export const BrowserSource = ({ id, channelId, url, pending }: { id: string; channelId: string; url: string | undefined; pending: boolean }) => {
+export const BrowserSource = ({ id, channelId, url, pending, onOpenChange }: {
+  id: string; channelId: string; url: string | undefined; pending: boolean; onOpenChange: (open: boolean) => void;
+}) => {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [visible, setVisible] = useState(false);
@@ -26,9 +28,9 @@ export const BrowserSource = ({ id, channelId, url, pending }: { id: string; cha
     }
   };
   return (
-    <Dialog.Root onOpenChange={(open) => { if (!open) setVisible(false); }}>
+    <Dialog.Root onOpenChange={(open) => { if (!open) setVisible(false); onOpenChange(open); }}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary"><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
+        <Button variant="secondary" data-first-create="overlay-source"><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />

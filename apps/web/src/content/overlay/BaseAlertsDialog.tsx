@@ -89,11 +89,13 @@ const BaseAlertsForm = ({ canvas, taken, pending, onSave }: {
 };
 
 /** The ready-made alerts of the most common events, in a dialog opened from the page header or its notice. */
-export const BaseAlertsDialog = ({ open, onOpenChange, ready, ...form }: {
+export const BaseAlertsDialog = ({ open, onOpenChange, ready, highlighted, ...form }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The canvas and the catalog are loaded: what is taken and the sizes are known. */
   ready: boolean;
+  /** The channel has none of them yet: the button stands out. */
+  highlighted: boolean;
   canvas: OverlaySettings;
   /** The events that already have an alert (or one being edited): replacing it takes a click. */
   taken: ReadonlySet<string>;
@@ -104,7 +106,7 @@ export const BaseAlertsDialog = ({ open, onOpenChange, ready, ...form }: {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary" disabled={!ready} className="border-accent/50 bg-accent-soft"><BellRing aria-hidden />{t('overlay.baseAlerts.title')}</Button>
+        <Button variant={highlighted ? 'primary' : 'secondary'} disabled={!ready} data-first-create="overlay-alerts"><BellRing aria-hidden />{t('overlay.baseAlerts.title')}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />

@@ -8,7 +8,7 @@ import { trackPanelEvent } from '../telemetry/telemetryClient';
 import type { Language } from '../i18n';
 import type { en } from '../i18n/en';
 
-export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'ai';
+export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'overlay' | 'ai';
 
 /** Editable starter copy for the first event, timer, or reaction action. A timer has no viewer context, so its greeting addresses chat. */
 export const firstCreateAction = (resource: 'events' | 'timers' | 'reactions', language: Language) => {
@@ -70,6 +70,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   events: ['name', 'reply', 'variables', 'save'],
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
+  overlay: ['alerts', 'source', 'test'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
 
@@ -80,6 +81,8 @@ interface StepCopy {
   example?: string;
   /** Where to get the value. */
   link?: { href: string; label: 'firstCreateGuides.ai.createKey' };
+  /** The button that goes on, when it is not "Next". */
+  next?: 'overlay.baseAlerts.choose';
 }
 const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
   commands: [
@@ -110,6 +113,11 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.lists.steps.name.title', text: 'firstCreateGuides.lists.steps.name.text' },
     { title: 'firstCreateGuides.lists.steps.save.title', text: 'firstCreateGuides.lists.steps.save.text' },
   ],
+  overlay: [
+    { title: 'firstCreateGuides.overlay.steps.alerts.title', text: 'firstCreateGuides.overlay.steps.alerts.text', next: 'overlay.baseAlerts.choose' },
+    { title: 'firstCreateGuides.overlay.steps.source.title', text: 'firstCreateGuides.overlay.steps.source.text' },
+    { title: 'firstCreateGuides.overlay.steps.test.title', text: 'firstCreateGuides.overlay.steps.test.text' },
+  ],
   // Groq is the example provider, like in the documentation's AI page.
   ai: [
     { title: 'firstCreateGuides.ai.steps.aiUrl.title', text: 'firstCreateGuides.ai.steps.aiUrl.text', example: 'https://api.groq.com/openai/v1' },
@@ -128,14 +136,16 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
   ],
 };
 
-/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. */
-export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose, showVariablesPanel = false }: {
+/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. With `controlled`, the page decides the step from what was done, so there is no way back. */
+export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose, showVariablesPanel = false, controlled }: {
   resource: GuidedResource; active: boolean; onClose: () => void; onFinish?: () => void; showVariablesPanel?: boolean;
+  controlled?: { step: number; onNext: () => void };
 }) => {
   const { t } = useTranslation();
   const maskId = `create-tour-${useId().replaceAll(':', '')}`;
   const dialog = useRef<HTMLElement>(null);
-  const [step, setStep] = useState(0);
+  const [ownStep, setStep] = useState(0);
+  const step = controlled?.step ?? ownStep;
   const [rect, setRect] = useState<{ x: number; y: number; width: number; height: number; left: number; top: number }>();
   const resourceSteps = steps[resource];
   useEffect(() => {
@@ -169,8 +179,8 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
     const frame = requestAnimationFrame(() => {
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
       if (resource === 'ai') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'start' });
-      // The form of a reaction can too: its phrases show a preview.
-      if (resource === 'reactions') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
+      // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone.
+      if (resource === 'reactions' || resource === 'overlay') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
       for (const element of [targetOf(resourceSteps[step]), dialog.current]) if (element) resizes.observe(element);
       update();
     });
@@ -181,7 +191,7 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
   if (!active || typeof document === 'undefined') return null;
   const close = () => { setStep(0); onClose(); };
   const finish = () => { setStep(0); onFinish(); };
-  const next = () => step === resourceSteps.length - 1 ? finish() : setStep((value) => value + 1);
+  const next = () => step === resourceSteps.length - 1 ? finish() : controlled ? controlled.onNext() : setStep((value) => value + 1);
   const copy = guideCopy[resource][step]!;
   return createPortal(<>
     {rect && <svg aria-hidden className="pointer-events-none fixed inset-0 z-[60] size-full"><defs><mask id={maskId}><rect width="100%" height="100%" fill="white" /><rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="12" fill="black" /></mask></defs><rect width="100%" height="100%" fill="#090a12" fillOpacity=".76" mask={`url(#${maskId})`} /><rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="12" fill="none" stroke="#b8a4ff" strokeWidth="2" /></svg>}
@@ -191,7 +201,7 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
       <p id="first-create-text" className="m-0 text-sm leading-relaxed text-fg-muted">{t(copy.text)}</p>
       {copy.example && <CodeValue key={copy.example} code={copy.example} />}
       {copy.link && <a href={copy.link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent no-underline hover:underline">{t(copy.link.label)}<ExternalLink className="size-3.5" aria-hidden /></a>}
-      <div className="flex items-center justify-between gap-2"><Button variant="ghost" size="sm" onClick={close}>{t('firstCreateGuides.skip')}</Button><div className="flex gap-2">{step > 0 && <Button variant="secondary" size="sm" onClick={() => setStep((value) => value - 1)}>{t('firstCreateGuides.back')}</Button>}<Button variant="primary" size="sm" onClick={next}>{t(step === resourceSteps.length - 1 ? 'firstCreateGuides.finish' : 'firstCreateGuides.next')}</Button></div></div>
+      <div className="flex items-center justify-between gap-2"><Button variant="ghost" size="sm" onClick={close}>{t('firstCreateGuides.skip')}</Button><div className="flex gap-2">{step > 0 && !controlled && <Button variant="secondary" size="sm" onClick={() => setStep((value) => value - 1)}>{t('firstCreateGuides.back')}</Button>}<Button variant="primary" size="sm" onClick={next}>{t(copy.next ?? (step === resourceSteps.length - 1 ? 'firstCreateGuides.finish' : 'firstCreateGuides.next'))}</Button></div></div>
     </section>
   </>, document.body);
 };

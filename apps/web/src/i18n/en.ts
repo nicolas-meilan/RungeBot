@@ -424,6 +424,11 @@ export const en = {
       name: { title: 'Name the list', text: 'Choose a short name. Commands can add and remove viewers from this list.' },
       save: { title: 'Create the list', text: 'Create it, then open it to add items or use it from a chat command.' },
     } },
+    overlay: { steps: {
+      alerts: { title: 'Choose your first alerts', text: 'Follow, subscription, bits, and raid are ready, with a message and music. Uncheck the ones you do not want and add them; you can change anything later.' },
+      source: { title: 'Take them to OBS', text: 'Open “Browser source” and copy the URL. In OBS, add a “Browser” source with that URL and the size of your canvas. It works for all your alerts, also the ones you add later.' },
+      test: { title: 'Try them', text: 'Press this button and watch your alert here and in OBS. You can choose another event in the list to try it or edit it.' },
+    } },
     ai: { createKey: 'Create an API key on Groq', steps: {
       aiUrl: { title: 'Connect an AI provider', text: 'This is the address of the service that runs the AI. We will use Groq as the example: it has a free tier, with limits. Copy this URL, paste it in the field, and press Save.' },
       aiApiKey: { title: 'Add your API key', text: 'It is the private key the provider gives you. Create one on Groq with this link, paste it here, and press Save. Groq shows it only once; do not share it with anyone.' },

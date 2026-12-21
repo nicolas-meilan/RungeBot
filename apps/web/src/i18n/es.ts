@@ -426,6 +426,11 @@ export const es: Translation = {
       name: { title: 'Ponle nombre a la lista', text: 'Elige un nombre corto. Los comandos pueden sumar y quitar usuarios de esta lista.' },
       save: { title: 'Crea la lista', text: 'Créala y ábrela para sumar elementos o usarla desde un comando del chat.' },
     } },
+    overlay: { steps: {
+      alerts: { title: 'Elige tus primeras alertas', text: 'Follow, suscripción, bits y raid ya están listas, con mensaje y música. Quita las que no quieras y agrégalas; después puedes cambiarles lo que quieras.' },
+      source: { title: 'Llévalas a OBS', text: 'Abre «Fuente de navegador» y copia la URL. En OBS, agrega una fuente «Navegador» con esa URL y el tamaño de tu lienzo. Sirve para todas tus alertas, también las que agregues después.' },
+      test: { title: 'Pruébalas', text: 'Presiona este botón y mira tu alerta aquí y en OBS. En la lista puedes elegir otro evento para probarlo o editarlo.' },
+    } },
     ai: { createKey: 'Crear una API key en Groq', steps: {
       aiUrl: { title: 'Conecta un proveedor de IA', text: 'Aquí va la dirección del servicio que hace funcionar la IA. Vamos a usar Groq de ejemplo: tiene un nivel gratuito, con límites. Copia esta URL, pégala en el campo y presiona Guardar.' },
       aiApiKey: { title: 'Agrega tu API key', text: 'Es la clave privada que te da el proveedor. Crea una en Groq con este enlace, pégala aquí y presiona Guardar. Groq la muestra una sola vez; no la compartas con nadie.' },

@@ -12,6 +12,7 @@ import {
 } from './overlayModel';
 import { RichTextPreview } from './RichTextPreview';
 
+export type CanvasTab = 'edit' | 'preview';
 type Interaction = { index: number; mode: 'move' | 'resize'; startX: number; startY: number; layout: Layout };
 
 const SIZE = /^([0-9]{1,4})x([0-9]{1,4})$/;
@@ -66,7 +67,7 @@ const CanvasSizeForm = ({ id, saved, pending, onChange, onSave }: {
 /** The canvas card: the editing canvas, where boxes move and resize, and the browser source preview. */
 export const OverlayCanvas = ({
   id, width, height, saved, savePending, elements, assets, assetUrl, editing, highlighted, previewUrl, canPreview,
-  onSelectElement, onLayoutChange, onMeasured, onSizeChange, onSaveSize, onPreview, onPreviewUnavailable, previewFrame,
+  onSelectElement, onLayoutChange, onMeasured, onSizeChange, onSaveSize, onPreview, onPreviewUnavailable, previewFrame, tab, onTabChange,
 }: {
   id: string;
   width: number;
@@ -89,9 +90,11 @@ export const OverlayCanvas = ({
   onPreview: () => void;
   onPreviewUnavailable: () => void;
   previewFrame: RefObject<HTMLIFrameElement | null>;
+  /** The editing canvas, or the preview with the test button. */
+  tab: CanvasTab;
+  onTabChange: (tab: CanvasTab) => void;
 }) => {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const canvas = useRef<HTMLDivElement>(null);
   const interaction = useRef<Interaction | undefined>(undefined);
   const assetOf = (element: ElementDraft) => (element.assetId === undefined ? undefined : assets.find((asset) => asset.id === element.assetId));
@@ -185,14 +188,14 @@ export const OverlayCanvas = ({
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent [&_svg]:size-[18px]"><MonitorPlay aria-hidden /></span>
           <h2 id={`${id}-layout-title`} className="m-0 text-base font-semibold text-fg">{t('overlay.canvasTitle')}</h2>
           <div role="tablist" aria-label={t('overlay.canvasViews')} className="flex rounded-lg border border-line bg-bg p-1">
-            <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => setTab('edit')} className={tabClass(tab === 'edit')}>{t('overlay.layout.title')}</button>
+            <button type="button" role="tab" aria-selected={tab === 'edit'} onClick={() => onTabChange('edit')} className={tabClass(tab === 'edit')}>{t('overlay.layout.title')}</button>
             <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => {
-              setTab('preview');
+              onTabChange('preview');
               if (!previewUrl) onPreviewUnavailable();
             }} className={tabClass(tab === 'preview')}>{t('overlay.previewTitle')}</button>
           </div>
         </div>
-        {tab === 'preview' && <Button size="sm" disabled={!canPreview} onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
+        {tab === 'preview' && <Button size="sm" disabled={!canPreview} data-first-create="overlay-test" onClick={onPreview}><Play aria-hidden />{t('overlay.previewTrigger')}</Button>}
       </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">

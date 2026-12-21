@@ -17,10 +17,11 @@ import { useToast } from '../../ui/Toast';
 import { apiRequest } from '../../api/apiClient';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
+import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { BaseAlertsDialog, BaseAlertsNotice } from './BaseAlertsDialog';
 import { BASE_ALERT_EVENTS } from './baseAlerts';
 import { BrowserSource } from './BrowserSource';
-import { OverlayCanvas } from './OverlayCanvas';
+import { OverlayCanvas, type CanvasTab } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
 import {
@@ -73,6 +74,13 @@ export const OverlayPage = () => {
   /** The trigger asked for while the draft had unsaved changes ('' goes back to the list). */
   const [pendingKey, setPendingKey] = useState<string>();
   const [baseAlertsOpen, setBaseAlertsOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const guide = useFirstCreateGuide(channel.id, 'overlay');
+  /** The last step of the guide; the ones before it follow what the channel has. */
+  const [testing, setTesting] = useState(false);
+  const [canvasTab, setCanvasTab] = useState<CanvasTab>('edit');
+  /** Whoever comes from another page for one alert does not get the guide. */
+  const [cameForAlert] = useState(!!linked);
   /** The draft as last loaded or saved: what it differs from has not been saved. */
   const [savedSnapshot, setSavedSnapshot] = useState('');
   const previewFrame = useRef<HTMLIFrameElement>(null);
@@ -118,6 +126,23 @@ export const OverlayPage = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per link, not per change of the draft.
   }, [linked, catalogReady]);
+
+  const loaded = !!catalog.data && !!settings.data;
+  const hasAlerts = !!catalog.data?.some(({ configured }) => configured);
+  // The first visit to an overlay without alerts starts the guide, unless it was skipped or finished before.
+  const startsGuide = loaded && !hasAlerts && !cameForAlert;
+  useEffect(() => {
+    if (startsGuide && !guide.active) guide.begin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the overlay loads: not again after it is closed.
+  }, [startsGuide]);
+  const showTest = () => {
+    // An alert to test, unless the person is already editing one.
+    const first = catalog.data?.find(({ configured }) => configured);
+    if (first && !dirty && !draft?.elements.length) select(first.key);
+    setCanvasTab('preview');
+    setTesting(true);
+  };
+  const guideActive = guide.active && loaded;
 
   const patchElement = (index: number, changes: Partial<ElementDraft>) => setDraft((current) => current && ({
     ...current,
@@ -224,6 +249,8 @@ export const OverlayPage = () => {
   /** Shows the draft locally and sends it through the authenticated panel session to connected overlays. */
   const preview = async () => {
     if (!draft || !item || !url) return;
+    // The alert must be seen without the guide over it.
+    if (guideActive && testing) guide.complete();
     const message = buildPreviewMessage({ overlayUrl: url, channelLogin: channel.name, width, height, item, draft, assets: assetList });
     previewFrame.current?.contentWindow?.postMessage(message, new URL(url, window.location.href).origin);
     if (typeof BroadcastChannel !== 'undefined') {
@@ -243,13 +270,17 @@ export const OverlayPage = () => {
     <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3">
       <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
         <BaseAlertsDialog
-          open={baseAlertsOpen} onOpenChange={setBaseAlertsOpen} ready={!!catalog.data && !!settings.data}
+          open={baseAlertsOpen} onOpenChange={setBaseAlertsOpen} ready={loaded} highlighted={offersBaseAlerts}
           canvas={saved} taken={takenEvents} pending={saveTrigger.isPending} onSave={(triggers) => void saveBaseAlerts(triggers)}
         />
-        <BrowserSource id={id} channelId={channel.id} url={url} pending={overlay.isPending} />
+        <BrowserSource
+          id={id} channelId={channel.id} url={url} pending={overlay.isPending}
+          onOpenChange={(open) => { setSourceOpen(open); if (!open && guideActive && hasAlerts) showTest(); }}
+        />
         <GuideLink page="channel" section="overlay" />
         <RecipeLink group="overlay" />
       </>} />
+      {offersBaseAlerts && loaded && !guideActive && <BaseAlertsNotice channelId={channel.id} onOpen={() => setBaseAlertsOpen(true)} />}
       <div data-testid="overlay-layout" className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(15.6rem,19.2rem)_minmax(0,1fr)]">
         <div data-testid="overlay-trigger-column" className={cn('flex min-h-0 min-w-0 flex-col', item && '@max-3xl:hidden')}>
           <TriggerList id={id} items={catalog.data} pending={catalog.isPending} selectedKey={selectedKey} onSelect={requestSelect} />
@@ -258,14 +289,13 @@ export const OverlayPage = () => {
           data-testid="overlay-workspace"
           className={cn('flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain pb-(--helper-space)', !item && '@max-3xl:hidden')}
         >
-          {offersBaseAlerts && !!settings.data && <BaseAlertsNotice channelId={channel.id} onOpen={() => setBaseAlertsOpen(true)} />}
           <RecipeSpotlight group="overlay" topic="overlay" compact />
           {item && <Button variant="ghost" size="sm" className="w-fit @3xl:hidden" onClick={() => requestSelect('')}><BackIcon aria-hidden />{t('overlay.backToTriggers')}</Button>}
           <div data-testid="overlay-canvas-column" className="min-w-0 shrink-0">
             <OverlayCanvas
               id={id} width={width} height={height} saved={saved} savePending={settings.isPending || saveSettings.isPending}
               elements={draft?.elements ?? []} assets={assetList} assetUrl={assetUrl} editing={editing} highlighted={hovered}
-              previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame}
+              previewUrl={previewUrlOf(url)} canPreview={!!draft?.elements.length} previewFrame={previewFrame} tab={canvasTab} onTabChange={setCanvasTab}
               onSelectElement={setEditing} onLayoutChange={setLayout} onMeasured={measured}
               onSizeChange={setTypedSize} onSaveSize={saveSize} onPreview={preview}
               onPreviewUnavailable={() => showToast({ tone: 'error', title: t('overlay.toast.previewUnavailable') })}
@@ -282,6 +312,10 @@ export const OverlayPage = () => {
           </div>
         </div>
       </div>
+      <FirstCreateCoach
+        resource="overlay" active={guideActive && !baseAlertsOpen && !sourceOpen} onClose={guide.dismiss} onFinish={guide.complete}
+        controlled={{ step: !hasAlerts ? 0 : testing ? 2 : 1, onNext: hasAlerts ? showTest : () => setBaseAlertsOpen(true) }}
+      />
       <Dialog.Root open={pendingKey !== undefined} onOpenChange={(open) => { if (!open) setPendingKey(undefined); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />

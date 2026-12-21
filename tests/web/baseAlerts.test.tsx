@@ -52,7 +52,9 @@ const NAMES = ['Follow', 'Subscription', 'Bits', 'Raid'];
 const checkbox = (dialog: HTMLElement, name: string) => within(dialog).getByRole<HTMLInputElement>('checkbox', { name });
 const saveButton = (dialog: HTMLElement, name: string) => within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
-beforeEach(() => localStorage.clear());
+const skipGuide = async () => userEvent.click(await screen.findByRole('button', { name: 'Skip guide' }));
+
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe('base alert sizes', () => {
   it.each([
@@ -112,11 +114,75 @@ describe('base alert URLs', () => {
   });
 });
 
+describe('overlay first visit', () => {
+  const step = (name: string) => screen.findByRole('dialog', { name });
+  const guide = () => screen.queryByRole('button', { name: 'Skip guide' });
+
+  it('guides from the base alerts to OBS and to testing one, only once', async () => {
+    mockSession();
+    mockOverlay();
+    network.use(http.post(`${API}/preview`, () => new HttpResponse(null, { status: 204 })));
+    const { unmount } = renderApp(PAGE);
+    const first = await step('Choose your first alerts');
+    expect(screen.queryByText('Start with the base alerts')).toBeNull();
+    await userEvent.click(within(first).getByRole('button', { name: 'Choose alerts' }));
+    const alerts = await step('Base alerts');
+    expect(guide()).toBeNull();
+    await userEvent.click(saveButton(alerts, 'Add 4 alerts'));
+
+    await step('Take them to OBS');
+    await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
+    const source = await step('Browser source');
+    expect(guide()).toBeNull();
+    await userEvent.click(within(source).getByRole('button', { name: 'Close' }));
+
+    await step('Try them');
+    const test = screen.getByRole<HTMLButtonElement>('button', { name: 'Test alert' });
+    expect(test.disabled).toBe(false);
+    await userEvent.click(test);
+    expect(guide()).toBeNull();
+
+    unmount();
+    renderApp(PAGE);
+    await openDialog();
+    expect(guide()).toBeNull();
+  });
+
+  it('comes back to the first step when the alerts are not added, and stays closed once skipped', async () => {
+    mockSession();
+    mockOverlay();
+    const { unmount } = renderApp(PAGE);
+    await userEvent.click(within(await step('Choose your first alerts')).getByRole('button', { name: 'Choose alerts' }));
+    await userEvent.click(within(await step('Base alerts')).getByRole('button', { name: 'Cancel' }));
+    await step('Choose your first alerts');
+    await skipGuide();
+    // The notice still offers them, and the page does not depend on it being wide.
+    const notice = await screen.findByRole('region', { name: 'Start with the base alerts' });
+    expect(screen.getByTestId('overlay-layout').contains(notice)).toBe(false);
+    unmount();
+    renderApp(PAGE);
+    await screen.findByRole('region', { name: 'Start with the base alerts' });
+    expect(guide()).toBeNull();
+  });
+
+  it.each([
+    ['has an alert of its own', ['onstreamonline'], PAGE],
+    ['comes from a link to an alert', [], `${PAGE}?trigger=eventsub%3Aonfollow`],
+  ])('does not show to who %s', async (_, configured, page) => {
+    mockSession();
+    mockOverlay({ configured });
+    renderApp(page);
+    await screen.findByRole('region', { name: 'Start with the base alerts' });
+    expect(guide()).toBeNull();
+  });
+});
+
 describe('base alerts dialog', () => {
   it('adds the four alerts from the notice, which goes away', async () => {
     mockSession();
     const received = mockOverlay();
     renderApp(PAGE);
+    await skipGuide();
     await userEvent.click(await screen.findByRole('button', { name: 'Choose alerts' }));
     const dialog = await screen.findByRole('dialog', { name: 'Base alerts' });
     await userEvent.click(saveButton(dialog, 'Add 4 alerts'));
@@ -207,6 +273,7 @@ describe('base alerts dialog', () => {
     mockSession();
     mockOverlay();
     const { unmount } = renderApp(PAGE);
+    await skipGuide();
     await userEvent.click(await screen.findByRole('button', { name: 'Close this notice' }));
     expect(screen.queryByText('Start with the base alerts')).toBeNull();
     unmount();
