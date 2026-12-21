@@ -397,4 +397,65 @@ describe('overlay browser runtime', () => {
     });
     expect(document.querySelector('[aria-label="Overlay text"]')?.textContent).toBe('Gracias Ana: ¡te sigo! / ana (onfollow)');
   });
+
+  describe('voices the browser lists late', () => {
+    const SABINA = { name: 'Microsoft Sabina - Spanish (Mexico)' };
+    const ttsText = (text: string, voice?: string): Element => ({
+      id: 1, position: 0, type: 'text', durationSeconds: 10, config: { ...plainText(text), tts: true, ttsVolume: 100, ttsVoice: voice },
+    });
+    const stubVoices = () => {
+      const voices: Array<{ name: string }> = [];
+      const listeners = new Set<() => void>();
+      const speak = vi.fn();
+      vi.stubGlobal('speechSynthesis', {
+        cancel: vi.fn(),
+        speak,
+        getVoices: () => voices,
+        addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      });
+      vi.stubGlobal('SpeechSynthesisUtterance', class { volume = 1; voice: unknown; constructor(readonly text: string) {} });
+      const load = () => {
+        voices.push(SABINA);
+        [...listeners].forEach((listener) => listener());
+      };
+      return { speak, load, listeners };
+    };
+    const startWith = async (elements: Element[]) => {
+      await startOverlay(configWith(elements));
+      vi.useFakeTimers();
+    };
+    const fire = () => MockWebSocket.instance!.onmessage?.(fired(['eventsub:onfollow']));
+    const spoken = (speak: ReturnType<typeof vi.fn>) => speak.mock.calls.map(([utterance]) => utterance as { text: string; voice?: { name: string } });
+
+    it('waits for them before the first reading, so it uses the chosen voice, in order', async () => {
+      const { speak, load, listeners } = stubVoices();
+      await startWith([ttsText('first', 'sabina'), { ...ttsText('second'), id: 2, position: 1 }]);
+      fire();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(speak).not.toHaveBeenCalled();
+
+      load();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(spoken(speak).map(({ text, voice }) => [text, voice?.name])).toEqual([['first', SABINA.name], ['second', undefined]]);
+      expect(listeners.size).toBe(0);
+
+      fire();
+      expect(spoken(speak)[2]).toMatchObject({ text: 'first', voice: SABINA });
+    });
+
+    it('waits 2 seconds only once when they never come, and then reads at once with the default voice', async () => {
+      const { speak, listeners } = stubVoices();
+      await startWith([ttsText('hola', 'sabina')]);
+      fire();
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(speak).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(spoken(speak)).toEqual([expect.objectContaining({ text: 'hola', voice: undefined })]);
+      expect(listeners.size).toBe(0);
+
+      fire();
+      expect(speak).toHaveBeenCalledTimes(2);
+    });
+  });
 });

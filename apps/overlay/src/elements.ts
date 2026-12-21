@@ -50,15 +50,39 @@ const layoutOf = (element: OverlayElement, canvas: Canvas): Layout => {
   };
 };
 
+const VOICES_WAIT_MS = 2000;
+let voicesWait: Promise<void> | undefined;
+let voicesSettled = false;
+
+/** The browser lists its voices a moment after the page loads: waits for them once, at most 2 s. */
+const waitForVoices = (): Promise<void> => new Promise((resolve) => {
+  const done = () => {
+    window.clearTimeout(timer);
+    window.speechSynthesis.removeEventListener('voiceschanged', done);
+    voicesSettled = true;
+    resolve();
+  };
+  const timer = window.setTimeout(done, VOICES_WAIT_MS);
+  window.speechSynthesis.addEventListener('voiceschanged', done);
+});
+
 /** Reads a text aloud, after whatever is already being read. */
 export const speak = (text: string, volume: number, voiceName?: string): void => {
   if (!text.trim() || !('speechSynthesis' in window)) return;
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.volume = volume / 100;
-  const wanted = voiceName?.trim().toLowerCase();
-  const voice = wanted ? window.speechSynthesis.getVoices().find(({ name }) => name.toLowerCase().includes(wanted)) : undefined;
-  if (voice) utterance.voice = voice;
-  window.speechSynthesis.speak(utterance);
+  const read = () => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.volume = volume / 100;
+    const wanted = voiceName?.trim().toLowerCase();
+    const voice = wanted ? window.speechSynthesis.getVoices().find(({ name }) => name.toLowerCase().includes(wanted)) : undefined;
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  };
+  if (voicesSettled || window.speechSynthesis.getVoices().length > 0) {
+    read();
+    return;
+  }
+  voicesWait ??= waitForVoices();
+  void voicesWait.then(read);
 };
 
 /**
