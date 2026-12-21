@@ -57,11 +57,12 @@ export const PermissionsNotice = ({ channel, collapsed, onAction }: {
           type="button"
           title={collapsed ? t('shell.permissions.notice') : undefined}
           className={cn(
-            'flex w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/35 bg-warn-soft px-2.5 py-2 text-left text-xs font-medium text-fg transition-colors hover:border-warn',
-            collapsed && 'lg:justify-center lg:px-0',
+            'flex w-full cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-1 py-0 text-left text-xs text-fg-muted transition-colors hover:text-fg',
+            collapsed && 'lg:justify-center',
           )}
         >
-          <TriangleAlert className="size-4 shrink-0 text-warn" aria-hidden />
+          {/* As wide as the dot of the connection below it, so both texts start at the same place. */}
+          <TriangleAlert className="-mx-[3px] size-3.5 shrink-0 text-warn" aria-hidden />
           <span className={cn(collapsed && 'lg:sr-only')}>{t('shell.permissions.notice')}</span>
         </button>
       </Dialog.Trigger>
