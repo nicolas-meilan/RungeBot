@@ -14,6 +14,7 @@ import logger from '@runge-bot/core/utils/logger';
 import type { BackupLabel, OverlayUrl, ServerStartFailure, TelemetryStatus } from '@runge-bot/contracts/serverProcess';
 import { startApplication } from './index';
 import { attachLogFile } from './logFile';
+import { waitForFreePort } from './portCheck';
 import { installCrashReporting } from './services/crashReporting';
 import { createPostHogTelemetry } from './services/posthogTelemetry';
 import type { ServerNotices } from './services/serverNotices';
@@ -76,6 +77,10 @@ const telemetryProperties = (config: AppConfig): TelemetryProperties => ({
   node: process.versions.node,
 });
 
+const portInUseError = (port: number, cause?: unknown) => (
+  new ServerStartError('port-in-use', `Port ${port} is already in use. Close the program that uses it (maybe another RungeBot) and try again.`, cause)
+);
+
 const isPortInUse = (error: unknown): boolean => (
   typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'EADDRINUSE'
 );
@@ -122,6 +127,9 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
   let usage: UsageStats = inactiveUsageStats;
   let removeCrashReporting: () => void = () => undefined;
   try {
+    // Before the database and the accounts' tokens are touched: the other RungeBot may be using them.
+    const { mode, port, host } = config.server;
+    if (mode !== 'bot' && port !== 0 && !await waitForFreePort(port, host)) throw portInUseError(port);
     const openDb = await stage(openDatabase, (error) => new ServerStartError('database', `The database could not be opened: ${errorMessage(error)}`, error));
     db = openDb;
     const created = createRepositories(openDb);
@@ -144,13 +152,13 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
       if (unusedFiles) logger.info(`Removed ${unusedFiles} overlay file(s) that no channel uses.`);
       return startApplication(repos, { onNotice: options.onNotice, telemetry, usage });
     }, (error) => (isPortInUse(error)
-      ? new ServerStartError('port-in-use', `Port ${config.server.port} is already in use. Close the program that uses it (maybe another RungeBot) and try again.`, error)
+      ? portInUseError(config.server.port, error)
       : new ServerStartError('unknown', errorMessage(error), error)));
   } catch (error) {
     logger.error(`Server startup failed: ${errorMessage(error)}`);
-    // A failed migration may leave consent unreadable: then nothing is sent.
-    if (await telemetry.refreshConsent()) {
-      const reason = error instanceof ServerStartError ? error.reason : 'unknown';
+    const reason = error instanceof ServerStartError ? error.reason : 'unknown';
+    // A taken port is not a fault of the app. A failed migration may leave consent unreadable: then nothing is sent.
+    if (reason !== 'port-in-use' && await telemetry.refreshConsent()) {
       telemetry.captureError(error instanceof ServerStartError && error.cause !== undefined ? error.cause : error, { source: 'server_start', reason });
     }
     await telemetry.shutdown(TELEMETRY_FLUSH_TIMEOUT_MS);

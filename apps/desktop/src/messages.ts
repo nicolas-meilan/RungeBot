@@ -7,7 +7,17 @@ export interface DesktopMessages {
   close: string;
   cancel: string;
   startFailedTitle: string;
-  startFailed: Record<ServerStartFailure, (port: number) => string>;
+  startFailed: Record<Exclude<ServerStartFailure, 'port-in-use'>, string>;
+  /** The server's port is taken: by another RungeBot, or by another program. */
+  portInUse: {
+    rungeBotTitle: string;
+    rungeBot: (version: string) => string;
+    otherTitle: string;
+    other: (port: number) => string;
+    openPanel: string;
+    retry: string;
+    quit: string;
+  };
   crashedTitle: string;
   crashed: string;
   keyUnreadableTitle: string;
@@ -83,10 +93,18 @@ const en: DesktopMessages = {
   cancel: 'Cancel',
   startFailedTitle: 'RungeBot could not start',
   startFailed: {
-    'port-in-use': (port) => `Port ${port} is in use. Another RungeBot (or yarn start) may be running: close it and open RungeBot again.`,
-    config: () => 'The configuration of the app is invalid.',
-    database: () => 'The database could not be opened.',
-    unknown: () => 'The server stopped with an error.',
+    config: 'The configuration of the app is invalid.',
+    database: 'The database could not be opened.',
+    unknown: 'The server stopped with an error.',
+  },
+  portInUse: {
+    rungeBotTitle: 'RungeBot is already open',
+    rungeBot: (version) => `Another copy of RungeBot (version ${version}) is running on this computer, and only one can run at a time. It may be in the system tray, next to the clock.\n\nTo use this one, quit the other from its tray icon and choose Retry.\n\nWe recommend keeping a single installation. If you have two (for example, the one from the website and the one from the Microsoft Store), uninstall the one you do not use. Each has its own data: export what you want to keep first.`,
+    otherTitle: 'Another program is using RungeBot\'s port',
+    other: (port) => `RungeBot needs port ${port} for the Twitch login and the OBS overlays, and another program on this computer is using it.\n\nClose that program and choose Retry. If you do not know which one it is, restart the computer.`,
+    openPanel: 'Open its panel',
+    retry: 'Retry',
+    quit: 'Quit',
   },
   crashedTitle: 'RungeBot stopped',
   crashed: 'The server stopped several times in a minute and was not restarted again.',
@@ -166,10 +184,18 @@ const es: DesktopMessages = {
   cancel: 'Cancelar',
   startFailedTitle: 'RungeBot no pudo arrancar',
   startFailed: {
-    'port-in-use': (port) => `El puerto ${port} está ocupado. Puede que haya otro RungeBot (o yarn start) corriendo: ciérralo y vuelve a abrir RungeBot.`,
-    config: () => 'La configuración de la app no es válida.',
-    database: () => 'No se pudo abrir la base de datos.',
-    unknown: () => 'El servidor se detuvo con un error.',
+    config: 'La configuración de la app no es válida.',
+    database: 'No se pudo abrir la base de datos.',
+    unknown: 'El servidor se detuvo con un error.',
+  },
+  portInUse: {
+    rungeBotTitle: 'RungeBot ya está abierto',
+    rungeBot: (version) => `Otra copia de RungeBot (versión ${version}) está funcionando en esta computadora, y solo puede haber una a la vez. Puede estar en la bandeja del sistema, junto al reloj.\n\nPara usar esta, sal de la otra desde su icono de la bandeja y elige Reintentar.\n\nTe recomendamos tener una sola instalación. Si tienes dos (por ejemplo, la de la web y la de Microsoft Store), desinstala la que no uses. Cada una tiene sus propios datos: antes exporta lo que quieras conservar.`,
+    otherTitle: 'Otro programa está usando el puerto de RungeBot',
+    other: (port) => `RungeBot necesita el puerto ${port} para el login de Twitch y los overlays de OBS, y otro programa de esta computadora lo está usando.\n\nCierra ese programa y elige Reintentar. Si no sabes cuál es, reinicia la computadora.`,
+    openPanel: 'Abrir su panel',
+    retry: 'Reintentar',
+    quit: 'Salir',
   },
   crashedTitle: 'RungeBot se detuvo',
   crashed: 'El servidor se detuvo varias veces en un minuto y no se volvió a iniciar.',

@@ -45,6 +45,7 @@ import { buildAppMenu, buildTrayMenu, trayTooltip, type HelpActions, type TraySt
 import { getMessages } from './messages';
 import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './navigation';
 import { createNoticeThrottle } from './noticeThrottle';
+import { identifyPortHolder, portInUseDialog } from './portInUse';
 import { loadPreferences, savePreferences, type Preferences } from './preferences';
 import { createRestartPolicy } from './restartPolicy';
 import { STARTUP_SETTINGS_URL, storeDataDir } from './storePackage';
@@ -68,7 +69,7 @@ declare const __TELEMETRY_KEY__: string;
 
 /**
  * Fixed: the Twitch login redirect (http://localhost:6789/auth/twitch/callback) and the overlay URLs in OBS depend
- * on it. If it is taken, the app says so and exits.
+ * on it. If it is taken, the app says who has it and offers to try again (portInUse.ts).
  */
 const PORT = 6789;
 const APP_ORIGIN = `http://localhost:${PORT}`;
@@ -134,6 +135,8 @@ let readyToQuit = false;
 let unsavedChanges = false;
 /** A restart asked from the menu (or a key import) is running. */
 let restarting = false;
+/** The dialog of a taken port is open: only its answer starts the server again. */
+let choosingForPort = false;
 /** Looks for newer releases; only in the packaged app (a development run has nothing to update). */
 let updates: UpdateController | undefined;
 
@@ -346,6 +349,32 @@ const runDailyBackup = async () => {
   }
 };
 
+/**
+ * The server's port is taken: says by whom and asks what to do. True to start the server again; false when the app is
+ * quitting. Not an error of the app: it is counted as an event.
+ */
+const resolvePortInUse = async (host: ServerHost): Promise<boolean> => {
+  choosingForPort = true;
+  try {
+    const holder = await identifyPortHolder(PORT);
+    telemetry.track('port_in_use', { holder: holder.kind });
+    if (quitting) return false;
+    const { options, choices } = portInUseDialog(holder, PORT, messages().portInUse);
+    const choice = choices[(await dialog.showMessageBox(options)).response] ?? 'quit';
+    if (quitting) return false;
+    if (choice === 'retry') {
+      // The failed server process may still be exiting, and only one runs at a time.
+      await host.stop(SHUTDOWN_TIMEOUT_MS);
+      return !quitting;
+    }
+    if (choice === 'open-panel') await shell.openExternal(APP_ORIGIN).catch(logError('Could not open the panel of the other RungeBot'));
+    app.quit();
+    return false;
+  } finally {
+    choosingForPort = false;
+  }
+};
+
 /** Starts the server with the loading screen in the window, then shows the panel. Quits if it cannot start. */
 const launch = async (host: ServerHost, isRestart: boolean) => {
   setStatus('starting');
@@ -359,8 +388,12 @@ const launch = async (host: ServerHost, isRestart: boolean) => {
     setStatus('stopped');
     const texts = messages();
     const failure = error instanceof ServerStartFailed ? error : new ServerStartFailed('unknown', String(error));
+    if (failure.reason === 'port-in-use') {
+      if (await resolvePortInUse(host)) await launch(host, isRestart);
+      return;
+    }
     telemetry.captureError(failure, { source: 'server_start', reason: failure.reason });
-    await showStartFailure(texts.startFailedTitle, texts.startFailed[failure.reason](PORT), failure.message);
+    await showStartFailure(texts.startFailedTitle, texts.startFailed[failure.reason], failure.message);
     app.quit();
     return;
   }
@@ -390,7 +423,7 @@ const setTelemetryEnabled = (enabled: boolean): boolean => {
 /** Stops the server and starts it again (the tray's "Restart bot", a key import). Not counted as a crash. */
 const restartServer = async () => {
   const host = server;
-  if (!host || restarting || quitting) return;
+  if (!host || restarting || choosingForPort || quitting) return;
   restarting = true;
   try {
     setStatus('starting');

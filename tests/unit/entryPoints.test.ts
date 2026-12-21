@@ -26,6 +26,7 @@ const app = vi.hoisted(() => ({
   removeUnusedOverlayFiles: vi.fn(),
   attachLogFile: vi.fn(),
   detachLogFile: vi.fn(),
+  waitForFreePort: vi.fn(),
   runServer: vi.fn(),
   stopServer: vi.fn(),
 }));
@@ -229,7 +230,11 @@ const mockServerParts = ({ realApplication = false } = {}) => {
   // The real library would sweep DATA_DIR/overlay-assets, the developer's own files.
   vi.doMock('@runge-bot/db/overlayAssets', () => ({ createOverlayAssetLibrary: () => ({ removeUnused: app.removeUnusedOverlayFiles }) }));
   vi.doMock('../../apps/server/src/logFile', () => ({ attachLogFile: app.attachLogFile }));
-  if (!realApplication) vi.doMock('../../apps/server/src/index', () => ({ startApplication: app.startApplication }));
+  if (!realApplication) {
+    vi.doMock('../../apps/server/src/index', () => ({ startApplication: app.startApplication }));
+    vi.doMock('../../apps/server/src/portCheck', () => ({ waitForFreePort: app.waitForFreePort }));
+  }
+  app.waitForFreePort.mockResolvedValue(true);
   app.removeUnusedOverlayFiles.mockResolvedValue(0);
   app.openDatabase.mockResolvedValue(db);
   app.createRepositories.mockReturnValue(repos);
@@ -239,7 +244,7 @@ const mockServerParts = ({ realApplication = false } = {}) => {
 
 const unmockServerParts = () => {
   for (const module of ['@runge-bot/db', '@runge-bot/db/migrate', '@runge-bot/db/repositories', '@runge-bot/db/overlayAssets',
-    '../../apps/server/src/logFile', '../../apps/server/src/index']) vi.doUnmock(module);
+    '../../apps/server/src/logFile', '../../apps/server/src/index', '../../apps/server/src/portCheck']) vi.doUnmock(module);
 };
 
 const startError = async (start: Promise<unknown>) => {
@@ -378,7 +383,24 @@ describe('runServer', () => {
     expect(vi.mocked(logger.error).mock.invocationCallOrder[0]).toBeLessThan(app.detachLogFile.mock.invocationCallOrder[0]!);
   });
 
-  it('fails with reason port-in-use, naming the port, when it is taken', async () => {
+  it('fails with reason port-in-use before it opens the database when the port stays taken', async () => {
+    vi.stubEnv('LOG_FILE', path.join(os.tmpdir(), 'rungebot.log'));
+    app.waitForFreePort.mockResolvedValue(false);
+    const error = await startError((await loadRunServer())());
+    expect(error.reason).toBe('port-in-use');
+    expect(error.message).toContain('Port 7788 is already in use');
+    expect(app.openDatabase).not.toHaveBeenCalled();
+    expect(app.startApplication).not.toHaveBeenCalled();
+    expect(app.detachLogFile).toHaveBeenCalledOnce();
+  });
+
+  it('does not check the port in bot mode, which does not listen', async () => {
+    vi.stubEnv('SERVER_MODE', 'bot');
+    await (await loadRunServer())();
+    expect(app.waitForFreePort).not.toHaveBeenCalled();
+  });
+
+  it('fails with reason port-in-use, naming the port, when it is taken after the check', async () => {
     app.startApplication.mockRejectedValue(Object.assign(new Error('listen EADDRINUSE: address already in use'), { code: 'EADDRINUSE' }));
     const error = await startError((await loadRunServer())());
     expect(error.reason).toBe('port-in-use');
@@ -450,6 +472,12 @@ describe('runServer', () => {
       expect(process.listenerCount('uncaughtException')).toBe(crashListeners);
     });
 
+    it('does not send a taken port as an error', async () => {
+      app.startApplication.mockRejectedValue(Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' }));
+      await startError((await loadRunServer())({ createTelemetryAdapter }));
+      expect(adapter.captureError).not.toHaveBeenCalled();
+    });
+
     it('sends nothing about a failed startup when no account accepted', async () => {
       telemetryRepo.hasAcceptedTerms.mockResolvedValue(false);
       app.startApplication.mockRejectedValue(new Error('boom'));
@@ -493,8 +521,8 @@ describe('runServer with the real application', () => {
       const error = await startError(runServer());
       expect(error.reason).toBe('port-in-use');
       expect(error.message).toContain(`Port ${port} is already in use`);
-      expect(app.supervisorStop).toHaveBeenCalledOnce();
-      expect(app.closeDatabase).toHaveBeenCalledOnce();
+      expect(app.openDatabase).not.toHaveBeenCalled();
+      expect(app.loadSupervisor).not.toHaveBeenCalled();
     } finally {
       await new Promise((resolve) => { taken.close(resolve); });
     }
