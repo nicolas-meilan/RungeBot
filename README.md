@@ -7,11 +7,12 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 - **Chat commands** that are stored in a database and can be created, edited, and removed from the chat, without restarting the bot.
 - A **template language** for responses: variables, arguments, conditionals, math, random values, lists, and calls to other commands.
 - **Endpoint commands** that call an HTTPS API (Twitch, Valorant, or any other) and format the result.
+- **Reactions**: when a message starts with a word or phrase such as `hello`, without a command, the bot answers or runs one of the commands on its own.
 - **Twitch events** (follows, subs, gifts, raids, bits, channel-point rewards) and **timers** that run actions automatically.
 - **Lists** stored per channel, such as a queue of players.
 - An **overlay** (an OBS browser source) that shows media, text with text-to-speech, HTML, or embedded pages when commands, built-ins, Twitch events, or rewards run.
 - An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
-- **Export and import** of the whole channel configuration as one ZIP file, or of one command, event, timer, list, or overlay alert with everything it needs.
+- **Export and import** of the whole channel configuration as one ZIP file, or of one command, reaction, event, timer, list, or overlay alert with everything it needs.
 
 ## Table of contents
 
@@ -47,19 +48,20 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 9. [Endpoint commands](#endpoint-commands)
 10. [Default values](#default-values)
 11. [Lists](#lists)
-12. [Twitch events](#twitch-events)
-13. [Timers](#timers)
-14. [AI assistant](#ai-assistant)
-15. [OBS integration](#obs-integration)
-16. [Export and import](#export-and-import)
-17. [Panel](#panel)
-18. [Panel API](#panel-api)
-19. [Security notes](#security-notes)
-20. [Telemetry](#telemetry)
-21. [Database](#database)
-22. [Project structure](#project-structure)
-23. [License](#license)
-24. [Desktop app](#desktop-app)
+12. [Reactions](#reactions)
+13. [Twitch events](#twitch-events)
+14. [Timers](#timers)
+15. [AI assistant](#ai-assistant)
+16. [OBS integration](#obs-integration)
+17. [Export and import](#export-and-import)
+18. [Panel](#panel)
+19. [Panel API](#panel-api)
+20. [Security notes](#security-notes)
+21. [Telemetry](#telemetry)
+22. [Database](#database)
+23. [Project structure](#project-structure)
+24. [License](#license)
+25. [Desktop app](#desktop-app)
 
 ---
 
@@ -253,7 +255,7 @@ yarn channel:config <broadcaster> <setting> --reset   # put it back to its defau
 | `aiMemoryMessages` | `5` | Messages of the conversation the AI remembers (1 to 50). |
 | `aiCooldownSeconds` | `5` | Seconds between AI replies in the channel (0 disables it; maximum 3600). |
 | `aiTrigger` | `@<bot username>` | Text that sends a chat message to the AI, without spaces and not starting with a symbol that `commandPrefix` accepts. Useful when the bot is the broadcaster's own account, so mentions of the streamer do not go to the AI. |
-| `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
+| `allowModPanel` | `false` | `true` lets the channel's Twitch moderators use the panel API (commands, reactions, events, timers, lists, and chat messages; not settings, variables, the overlay, or export/import). |
 | `commandPrefix` | `!` | The symbol that starts the chat commands: one of `! # $ % & * + - : ; = ? ^ ~ \|`. Only messages that start with it run commands, built-in or stored. See [Command prefix](#command-prefix). |
 
 A running bot applies the changes after a restart.
@@ -392,7 +394,7 @@ The roles and their names are defined in [`data/command-permissions.json`](data/
 | --- | --- | --- |
 | **Built-in commands** | In the code. They manage the bot (create commands, lists, events...). | No |
 | **Stored commands** | In the database, per channel. Created with `!addcommand` or imported from a JSON file. | Yes |
-| **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, events, and timers call them. | Yes |
+| **Subcommands** | Stored commands marked as internal. They cannot be typed in the chat; other commands, reactions, events, and timers call them. | Yes |
 
 Command names (aliases) are case-insensitive, accept an optional prefix symbol (`!` or the channel's [prefix](#command-prefix)), and use only letters (a-z), numbers, and `_` (no accents, `ñ`, or other symbols), stored in lowercase. A stored command can have several aliases that share the same response, description, and permission.
 
@@ -400,7 +402,7 @@ Command names (aliases) are case-insensitive, accept an optional prefix symbol (
 
 A chat message runs a command only when it starts with the channel's `commandPrefix` (`!` by default): `!commands` runs, `commands` does not. With `commandPrefix` set to `?`, the commands are typed `?commands`, `?addcommand ?hello / Hello`, and so on, and the built-in commands write them that way in their messages (`!commands`, `!help`, usage messages).
 
-This README writes every command with `!`. Inside the bot commands are always named with `!`, whatever the prefix: template references (`{command=(!alias)}`), event and timer actions, exports, the AI, and the overlay events keep `!`, so changing the prefix never breaks what is stored.
+This README writes every command with `!`. Inside the bot commands are always named with `!`, whatever the prefix: template references (`{command=(!alias)}`), reaction, event, and timer actions, exports, the AI, and the overlay events keep `!`, so changing the prefix never breaks what is stored.
 
 ### Chat syntax conventions
 
@@ -539,11 +541,11 @@ Options go after the response and before the optional final description:
 - `!removecommand` removes one alias; the command stays while other aliases point to it.
 - Existing aliases and built-in names cannot be reused; remove the alias first to recreate a command.
 - To edit a complex command, [export](#export-and-import) the configuration, edit the command's `definition` in the file, and import it with `yarn import:force`.
-- A command can have a cooldown (`cooldownSeconds` in its `definition`, 1 to 86400, set in the panel): after it runs from the chat, it does nothing for that long, whoever writes it, except mods and the broadcaster. Events, timers, and commands that call it are not held back. Cooldowns restart with the bot.
+- A command can have a cooldown (`cooldownSeconds` in its `definition`, 1 to 86400, set in the panel): after it runs from the chat, it does nothing for that long, whoever writes it, except mods and the broadcaster. Reactions, events, timers, and commands that call it are not held back. Cooldowns restart with the bot.
 
 ### Subcommands
 
-A subcommand is a command that is not shown in lists or help, cannot be typed in the chat, and is not offered to the AI. It is used to split logic into reusable parts and is called from other commands, events, or timers with `{command=(...)}`:
+A subcommand is a command that is not shown in lists or help, cannot be typed in the chat, and is not offered to the AI. It is used to split logic into reusable parts and is called from other commands, reactions, events, or timers with `{command=(...)}`:
 
 ```text
 !addcommand !greetingtext / {random=(Hi:40,Hello:30,Hey)} / subcommand
@@ -552,7 +554,7 @@ A subcommand is a command that is not shown in lists or help, cannot be typed in
 
 ## Template language
 
-Responses, event actions, and timer actions are templates: plain text with expressions inside `{...}`.
+Responses and the actions of reactions, events, and timers are templates: plain text with expressions inside `{...}`.
 
 ### Variables
 
@@ -565,9 +567,9 @@ Runtime values:
 
 | Variable | Available in | Description |
 | --- | --- | --- |
-| `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, events, timers | The user who triggered the action (in timers, the broadcaster). |
-| `{USER.isMod}`, `{USER.isVip}`, `{USER.isSub}`, `{USER.isBroadcaster}` | Commands, events, timers | The user's roles, as `true`/`false`. |
-| `{VALUE}` | Commands, events | The full text sent after the command. |
+| `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, reactions, events, timers | The user who triggered the action (in timers, the broadcaster). |
+| `{USER.isMod}`, `{USER.isVip}`, `{USER.isSub}`, `{USER.isBroadcaster}` | Commands, reactions, events, timers | The user's roles, as `true`/`false`. |
+| `{VALUE}` | Commands, reactions, events | The full text sent after the command, or after the phrase of the reaction. |
 | `{DATA...}` | Commands, events | JSON received by the command, or the Twitch event payload, e.g. `{DATA.user_name}`. |
 | `{BROADCASTER}` | Everywhere | The broadcaster's username. |
 | `{TIMESTAMP}` | Everywhere | Current time in milliseconds. |
@@ -661,7 +663,7 @@ Repeated `@` are collapsed into one, so `@{user}` works whether or not the viewe
 Permissions:
 
 - A command can only call commands that let in everyone it lets in. A `SUBSCRIPTOR` command can call a `SUBSCRIPTOR, MOD` command or a `BASIC` one, but not a `MOD` one.
-- **Built-in admin commands** called from a command, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. The list functions are authorized the same way: this is how a `BASIC` command can add the viewer to a list with `{addlistitem=(...)}`. List commands and functions return `true` or `false` so they can be used inside `if`.
+- **Built-in admin commands** called from a command, reaction, event, or timer are authorized by whoever configured that action, not by the viewer who triggered it. The list functions are authorized the same way: this is how a `BASIC` command can add the viewer to a list with `{addlistitem=(...)}`. List commands and functions return `true` or `false` so they can be used inside `if`.
 
 ### Limits
 
@@ -819,6 +821,24 @@ A list can remove its items a given time after they were added, and run an actio
 - The item is removed only when the action worked, and then its answer is sent to the chat. The action failed when it throws an error, answers `false` (as the list commands do when they fail), or one of its requests fails; the item then stays and is tried again on the next check. An action can answer `true` to remove the item without a message even if a request failed, for errors that mean the work is already done, such as removing a VIP from someone who is no longer one. Without an action, expired items are just removed.
 - Removing an item with `!removelistitem` or `!cleanlist` does not run the action.
 
+## Reactions
+
+A reaction runs an action when a normal chat message **starts with** one of its phrases: nobody types a command. They are created in the [panel](#panel) (**Reactions**).
+
+| When someone writes | The bot does this | Wait |
+| --- | --- | --- |
+| `hello / hi / good evening` | `Hi, {USER.displayName}! Welcome to the stream 💜` | 30 s |
+| `what time` | `{command=(!schedule)}` | 30 s |
+| `gg / good game` | `{withevent=(!gg)}` | 60 s |
+
+- A reaction has 1 to 20 phrases of up to 100 characters, stored in lowercase. A phrase belongs to one reaction of the channel, cannot contain `/` (it separates them in the panel), and cannot start with `!` or the channel's prefix.
+- The phrase must be at the start of the message, as whole words: `hello` matches `HELLO chat` and `¡Hello!`, not `hellooo` or `chat, hello`. Capitals, accents, repeated spaces, and the punctuation around it do not matter (`ñ` is its own letter).
+- A message fires at most one reaction, the one with the longest phrase. Commands go first, then mentions of the [AI assistant](#ai-assistant); the bot never reacts to its own messages.
+- After it runs, a reaction does nothing during its **wait** (5 to 86400 seconds, 30 by default), whoever writes, moderators included. The waits start over when the bot restarts or the channel's reactions change.
+- The action is a template, like a command's response, or a call to a command. `{USER...}` is who wrote, with their roles, and `{VALUE}` is what comes after the phrase: `{command=(!alias {VALUE})}` passes it to a command.
+- It runs with the permissions of whoever wrote. If it calls a command they cannot use, or something fails, the bot says nothing.
+- A reaction never fires the [overlay](#obs-integration) by itself. A command it calls with `{withevent=(!alias)}` does show its alert.
+
 ## Twitch events
 
 Events run an action when something happens on the channel. The action can be a template, an endpoint, or a command call; the event payload is available as `{DATA...}`.
@@ -974,7 +994,7 @@ It fits any size and is transparent outside the frame (and around it, unless `fu
 
 ## Export and import
 
-The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), events, timers, lists, settings, and overlay (canvas, triggers, and elements), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
+The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), reactions, events, timers, lists, settings, and overlay (canvas, triggers, and elements), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
 
 ```bash
 yarn export <username> [file.zip]            # default file: backup/<username>.zip
@@ -982,15 +1002,15 @@ yarn import <username> <file>                # add what is missing (.zip, or the
 yarn import:force <username> <file>          # replace the channel's data
 ```
 
-- **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, events, timers, lists, and overlay triggers stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, list items with new keys, and overlay triggers the channel does not have.
-- **`import:force`** replaces the channel's settings, commands, defaults, events, timers, lists (including their items), and overlay triggers with the file, so the database ends equal to the file. A command whose first alias in the file already exists keeps its ID; commands the file does not have are removed with their overlay triggers, so no trigger can end up on another command. The overlay goes back to its default canvas before loading the file. User variables, the overlay URL, and the overlay's file library are kept.
+- **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, reactions with a phrase that is already taken, events, timers, lists, and overlay triggers stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, list items with new keys, and overlay triggers the channel does not have.
+- **`import:force`** replaces the channel's settings, commands, defaults, reactions, events, timers, lists (including their items), and overlay triggers with the file, so the database ends equal to the file. A command whose first alias in the file already exists keeps its ID; commands the file does not have are removed with their overlay triggers, so no trigger can end up on another command. The overlay goes back to its default canvas before loading the file. User variables, the overlay URL, and the overlay's file library are kept.
 - Overlay triggers point to commands by their first alias and to files by their SHA-256. The archive is validated before anything is written (each file must match its hash); its files are added to the library first, and the data is imported in one transaction: an invalid file changes nothing. A `.json` with overlay elements that use files can only be imported once those files are in the library.
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
 
 Exports go by default to the `backup/` folder, which git ignores because it holds channel data, not code. A useful workflow is to change commands from the chat and run `yarn export <username>` to keep a backup.
 
-In the panel, the download button on a row of **Commands**, **Events**, **Timers**, or **Lists**, or on a saved alert of the **Overlay**, exports just that as the same kind of ZIP, with everything it needs to work in another channel: the commands and lists it uses (transitively, list expirations included), the overlay triggers of those commands, an event's own trigger, and the files of the included triggers. A command's trigger brings its command along. Share it with someone else. During import, **Replace existing commands** updates commands with matching aliases and replaces the overlay triggers the file has for them; when it is off, existing commands and triggers stay as they are. Data missing from the file is always kept in the panel import.
+In the panel, the download button on a row of **Commands**, **Reactions**, **Events**, **Timers**, or **Lists**, or on a saved alert of the **Overlay**, exports just that as the same kind of ZIP, with everything it needs to work in another channel: the commands and lists it uses (transitively, list expirations included), the overlay triggers of those commands, an event's own trigger, and the files of the included triggers. A command's trigger brings its command along. Share it with someone else. During import, **Replace existing commands** updates commands with matching aliases and replaces the overlay triggers the file has for them; when it is off, existing commands and triggers stay as they are. Data missing from the file is always kept in the panel import.
 
 When an imported trigger was made on a canvas of another size than the channel's, its elements are fitted: with the same proportions, their layouts and text sizes scale; with other proportions, their layout is dropped, so they take the default one.
 
@@ -1022,6 +1042,7 @@ File format (every section and field marked optional can be left out):
       ]
     }
   ],
+  "reactions": [{ "phrases": ["hello", "hi"], "action": "Hi, {USER.displayName}!", "description": "", "cooldownSeconds": 30 }],
   "events": [{ "sourceType": "eventsub", "eventKey": "onfollow", "action": "Thanks, {DATA.user_name}!", "description": "" }],
   "timers": [{ "name": "hydrate", "intervalMinutes": 60, "action": "Drink water!", "description": "" }],
   "lists": [
@@ -1045,6 +1066,7 @@ File format (every section and field marked optional can be left out):
 | `allowedRoles` | Optional, default everyone (`["BASIC"]`); `[]` is only the broadcaster. Exports from before `allowedRoles` have `requiredRole`, a single role, imported as that role alone. |
 | `isSubcommand` | Optional, default `false`. |
 | `defaults` | Optional. `lookupValues` lets several keys share the same values. |
+| `reactions[].cooldownSeconds` | Optional, default 30. The wait of the [reaction](#reactions). Exports from before reactions do not have the section. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
 | `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
 | `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
@@ -1056,6 +1078,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Add your channel**: logging in to the panel already connects the account's channel (the panel login is the broadcaster login), so the panel only asks for the bot, its own account or another one (Twitch asks to log in as that account), through Twitch's authorization page and back to the panel. A channel whose broadcaster lost their tokens asks to connect it again first. Once both are logged in, the running bot starts the channel without a restart. If a login fails, the panel shows why.
 - **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50). While the channel has no bot that can run it (no bot yet, or one whose login stopped working), the broadcaster sees **Finish setup** here, to log in the bot.
 - **Commands**: search, create, edit (aliases, response, role, subcommand, arguments, and an optional [request](#endpoint-commands) with its headers and JSON body), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one. **New command** has ready-made **Twitch presets** in English and Spanish (title, category, clips, followage, VIP, timeouts, polls, raids...): picking one fills in the form, and creating the command also creates the subcommands it calls, unless the channel already has one that does the same, under any name.
+- **Reactions**: create, edit, and delete [reactions](#reactions). The editor shows messages that fire the phrases and messages that do not, and the first one starts with a guided greeting.
 - **Events**: the action of each [Twitch event](#twitch-events), and of each channel point reward by its title.
 - **Timers**: create, edit (not the name), and delete [timers](#timers).
 - **Lists**: create and delete [lists](#lists), open or close them, change their expiration and its action, and add, edit, and remove their items (key, value, and any other fields as JSON).
@@ -1066,7 +1089,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 
 Moderators do not see variables, settings, the overlay, or export/import.
 
-**Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, connecting the channel and the bot (logins, moderators, settings, overlay, export), commands, variables, functions, subcommands, requests, default values, lists, events, timers, the overlay, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. The menu links to it from every section, and every page has a **Guide** button to its part of it. New commands, events, timers, and list expirations open with a short explanation, an example, and **See variables and functions**; each template field of the editors also has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
+**Documentation.** `/docs` is a usage guide that needs no session (in English and Spanish): getting started, connecting the channel and the bot (logins, moderators, settings, overlay, export), commands, variables, functions, subcommands, requests, default values, lists, reactions, events, timers, the overlay, built-in commands, and recipes, each with what to create in the panel and how it answers in chat. Every example is checked against the bot by the tests. The menu links to it from every section, and every page has a **Guide** button to its part of it. New commands, events, timers, and list expirations open with a short explanation, an example, and **See variables and functions**; each template field of the editors also has **Variables and functions**: what that field can use, with a search, **Insert** (at the cursor), and a link to its section of the guide; each editor links to its page of the guide too.
 
 The server checks every change with the same rules as the chat and, when it refuses one, the panel shows the chat's message and keeps what was typed. The page keeps one WebSocket open to [`/api/events`](#panel-api): what another tab, the chat's admin commands, or the bot (expired list items) change shows up without reloading.
 
@@ -1080,7 +1103,7 @@ The server also serves the JSON API the [panel](#panel) uses, on the same `PORT`
 
 **Accounts.** Everyone who logs in to the panel gets an account in the bot. Each account has a username in the bot, apart from its Twitch login: a new account (from the panel or from `yarn channel:add`) starts with a generic one (`user_` and 8 hex digits) and `GET /api/session` answers `usernameChosen: false` until the person changes it with `PUT /api/session/username` (`{ "username": "..." }`: 3 to 25 letters, numbers, or underscores, stored in lowercase, not taken by another account). Logging in again only updates the Twitch login, never the chosen username. Accounts from before this existed keep their Twitch login as their username.
 
-**Who can manage a channel.** Its broadcaster, always. Its Twitch moderators only when the channel sets [`allowModPanel`](#channel-settings) to `true`; they can manage commands, events, timers, and lists, see the bot's status, and send chat messages, but not settings, variables, the overlay, or export/import. A route without a session answers `401`; a channel the session cannot manage (or that does not exist) answers `403`. Requests that change something from a page of another site (an `Origin` that is not this server) answer `403`.
+**Who can manage a channel.** Its broadcaster, always. Its Twitch moderators only when the channel sets [`allowModPanel`](#channel-settings) to `true`; they can manage commands, reactions, events, timers, and lists, see the bot's status, and send chat messages, but not settings, variables, the overlay, or export/import. A route without a session answers `401`; a channel the session cannot manage (or that does not exist) answers `403`. Requests that change something from a page of another site (an `Origin` that is not this server) answer `403`.
 
 Every route below is under `/api/channels/<channelId>`, where `<channelId>` is the channel's public UUID from `GET /api/session`. Numeric database IDs are not accepted. Validation errors answer `400` with the same messages as the chat.
 
@@ -1092,6 +1115,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `PATCH /commands/<alias>` | broadcaster, mods | Changes its `description`. |
 | `DELETE /commands/<alias>` | broadcaster, mods | Removes one alias; the command goes with its last one. |
 | `GET /commands/<alias>/defaults`, `PUT /commands/<alias>/defaults`, `DELETE /commands/<alias>/defaults?targetField=&lookupValue=` | broadcaster, mods | [Default values](#default-values): `{ targetField, lookupValue, values }`, where `targetField` is `$result`, `$arguments`, or a body field. |
+| `GET /reactions`, `POST /reactions`, `PUT /reactions/<id>`, `DELETE /reactions/<id>` | broadcaster, mods | [Reactions](#reactions): `{ phrases, action, description?, cooldownSeconds? }`. `PUT` replaces the whole reaction. |
 | `GET /events`, `PUT /events/<eventsub\|powerup>/<key>`, `DELETE /events/<source>/<key>` | broadcaster, mods | [Twitch events](#twitch-events): `{ action, description? }`. |
 | `GET /timers`, `PUT /timers/<name>`, `DELETE /timers/<name>` | broadcaster, mods | [Timers](#timers): `{ intervalMinutes, action, description? }`. A running bot reschedules them at once. |
 | `GET /lists`, `PUT /lists/<name>`, `DELETE /lists/<name>` | broadcaster, mods | [Lists](#lists): `GET` gives each list with `isAvailable`, `expiration` (`{ minutes, action }` or `null`), and its items; `PUT` creates the list or changes `{ initialItem?, expiration?: { minutes, action? } \| null }`. |
@@ -1124,7 +1148,7 @@ With `SERVER_MODE=api` there is no bot in the process: `GET /status` says it doe
 - `yarn variable:set` receives the value as a command-line argument, so it may stay in your shell history.
 - **Be careful when a command open to viewers passes their input to an admin command.** For example, `!addcommand !delete / {command=(!removecommand !{name})}` would let any viewer remove any command. Keep such commands for moderators or the broadcaster, or call admin commands only with fixed arguments.
 - `!allowmodsadmincommands on` gives every moderator full control over the bot's configuration.
-- `allowModPanel` lets every Twitch moderator of the channel change its commands, events, timers, and lists from the panel, and send chat messages as the bot.
+- `allowModPanel` lets every Twitch moderator of the channel change its commands, reactions, events, timers, and lists from the panel, and send chat messages as the bot.
 
 ## Telemetry
 
@@ -1132,7 +1156,7 @@ RungeBot sends anonymous usage statistics and error reports to [PostHog](https:/
 
 - **Nothing is sent** without `TELEMETRY_KEY` (a clone of the repository has none), with `TELEMETRY=off`, or until some account accepted the terms of use in the panel, which announces the statistics.
 - **Identities are random**: one UUID per installation (`installation` table) and one per account (`user.telemetry_id`), never derived from Twitch and never shown in the panel. Channel events carry their `platform` (`twitch`).
-- **Never sent**: Twitch names or IDs, chat messages, the text of commands, events, timers, and lists, variables, tokens, endpoint or overlay URLs, files, or IP addresses (the PostHog project discards them). Error messages, stack frames, and source lines go through a redactor ([telemetryRedaction.ts](libs/contracts/src/telemetryRedaction.ts)) that removes credentials, URLs of unknown hosts, overlay routes, the system user in paths, emails, channels, mentions, long tokens, and the logins and usernames of the installation's accounts.
+- **Never sent**: Twitch names or IDs, chat messages, the text of commands, reactions, events, timers, and lists, variables, tokens, endpoint or overlay URLs, files, or IP addresses (the PostHog project discards them). Error messages, stack frames, and source lines go through a redactor ([telemetryRedaction.ts](libs/contracts/src/telemetryRedaction.ts)) that removes credentials, URLs of unknown hosts, overlay routes, the system user in paths, emails, channels, mentions, long tokens, and the logins and usernames of the installation's accounts.
 - **Switches**: `TELEMETRY=off` for a whole server; each account turns off the statistics of its channel in the panel settings (`user.share_stats`), and the desktop app has its own switch in Settings.
 - **The startup log says it**: with `TELEMETRY_KEY` set and `TELEMETRY` on, the server logs at startup whether it sends (or will once an account accepts) and how to turn it off.
 
@@ -1172,6 +1196,9 @@ erDiagram
     chat_command_value |o--o{ overlay_trigger : fires
     overlay_asset |o--o{ overlay_element : attached_to
     user ||--o{ user_variable : defines
+    user ||--o{ chat_reaction : reacts_with
+    chat_reaction ||--|{ chat_reaction_phrase : fired_by
+    user ||--o{ chat_reaction_phrase : owns
     user ||--o{ chat_event : configures
     user ||--o{ chat_timer : schedules
     user ||--o{ chat_list : owns
@@ -1261,6 +1288,19 @@ erDiagram
     chat_permission_role_alias {
         string alias PK
         int role_id FK
+    }
+    chat_reaction {
+        int id PK
+        int user_id FK
+        string action
+        string description "default empty"
+        int cooldown_seconds "5 to 86400, default 30"
+    }
+    chat_reaction_phrase {
+        int user_id PK, FK
+        string phrase PK "lowercase"
+        int chat_reaction_id FK
+        int position
     }
     chat_timer {
         int user_id PK, FK
@@ -1354,6 +1394,7 @@ erDiagram
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
+- A reaction (`chat_reaction`) has one or more phrases (`chat_reaction_phrase`), in the order they were written. A phrase is unique per channel, `(user_id, phrase)`, so a message never has two reactions for the same words; removing a reaction removes its phrases.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
 - A `bot` is a `user` that chats for channels. One bot can serve several channels, and each channel has one bot. A bot still assigned to a channel cannot be removed. For now the bot must be a different Twitch account than the broadcaster.
@@ -1386,7 +1427,7 @@ apps/                           Programs that wire the libraries together
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
+  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, reactions, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)

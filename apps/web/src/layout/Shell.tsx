@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +27,7 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '': House,
   '/bot': Bot,
   '/commands': SquareTerminal,
+  '/reactions': MessageCircle,
   '/events': Zap,
   '/timers': Clock,
   '/lists': ListChecks,

@@ -441,6 +441,17 @@ const runTemplateBuiltinCommand = async (
   return captured.join(' ');
 };
 
+/** {USER...}: whoever wrote the message. */
+const getUserTemplateData = (user: ChatUser, channel: ChannelContext) => ({
+  username: user.username,
+  displayName: user.displayName || user.username,
+  id: user.id,
+  isMod: user.isMod,
+  isVip: user.isVip,
+  isSub: user.isSubscriber,
+  isBroadcaster: isBroadcasterUser(user, channel),
+});
+
 /**
  * Runs a chat command. Returns false when the command did not run because it is unknown, is a
  * subcommand, or the user lacks permission; overlays are not notified of those.
@@ -485,15 +496,7 @@ const executeCommandInternal = async (
       [],
       executionMetadata,
       {
-        USER: {
-          username: user.username,
-          displayName: user.displayName || user.username,
-          id: user.id,
-          isMod: user.isMod,
-          isVip: user.isVip,
-          isSub: user.isSubscriber,
-          isBroadcaster: isBroadcasterUser(user, channel),
-        },
+        USER: getUserTemplateData(user, channel),
         VALUE: sanitizeChatMessageText(value),
         STREAM_IS_ONLINE: channel.stream.isOnline,
         ...(data ? { [CHAT_COMMAND_DATA_KEY]: data } : {}),
@@ -667,7 +670,7 @@ const getEventCommandUser = (runtimeContext: Record<string, unknown>): ChatUser 
   };
 };
 
-/** Event and timer actions created with url=(...) are stored as a command definition. */
+/** Event, timer, and reaction actions created with url=(...) are stored as a command definition. */
 const parseActionDefinition = (action: string): ChatCommandDefinition | undefined => {
   if (!action.startsWith('{"')) return undefined;
   return parseChatCommandDefinition(action);
@@ -765,4 +768,48 @@ export const executeChatEventAction = async (params: {
     output,
   });
   return finish(response);
+};
+
+/**
+ * Runs the action of a reaction as whoever wrote the message: unlike an event's, it can only run the commands
+ * that person can use. Returns false when they cannot. It tells the overlay nothing: only the commands it
+ * calls with {withevent=(...)} do.
+ */
+export const executeChatReactionAction = async ({ chat, channel, user, action, value }: {
+  chat: ChatPort;
+  channel: ChannelContext;
+  user: ChatUser;
+  action: string;
+  /** What the message says after the phrase. */
+  value: string;
+}): Promise<boolean> => {
+  const runtimeContext = await withChatters(action, {
+    USER: getUserTemplateData(user, channel),
+    VALUE: sanitizeChatMessageText(value),
+    STREAM_IS_ONLINE: channel.stream.isOnline,
+    BROADCASTER: channel.broadcaster.twitchUsername,
+    TIMESTAMP: Date.now(),
+    LIST: await channel.repos.chatLists.getChatListTemplateData(channel.id),
+  } satisfies TemplateRuntimeContext, channel);
+  const output = createCommandSideOutput();
+  try {
+    const response = await executeDefinition({
+      definition: parseActionDefinition(action) || { response: action },
+      argumentInput: {},
+      // No roles to compare with: what each command it calls allows is checked against the user.
+      allowedRoles: [],
+      commandPath: [],
+      user,
+      channel,
+      runtimeContext,
+      chat,
+      output,
+    });
+    sendEventActionResponse(chat, channel, response);
+  } catch (error) {
+    if (error instanceof ChatCommandPermissionError) return false;
+    throw error;
+  }
+  scheduleDelayedResponses(chat, channel, output.delayed);
+  return true;
 };

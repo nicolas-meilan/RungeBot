@@ -6,7 +6,7 @@ import type { ChatCommandRepository } from '../domain/ports';
 import { parseChatCommandRequestDirective } from '../services/chatCommandExecutor';
 
 /**
- * Validates the action of an event, a timer, or a list expiration and puts it in its stored form:
+ * Validates the action of an event, a timer, a reaction, or a list expiration and puts it in its stored form:
  * a request (url=(...)) becomes its JSON definition, and a command call ({command=(!alias ...)})
  * must name an existing command that can run outside the chat. Anything else is a template.
  */

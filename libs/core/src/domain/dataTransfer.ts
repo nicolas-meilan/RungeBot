@@ -31,6 +31,13 @@ export type ExportedEvent = {
   description: string;
 };
 
+export type ExportedReaction = {
+  phrases: string[];
+  action: string;
+  description: string;
+  cooldownSeconds: number;
+};
+
 export type ExportedTimer = {
   name: string;
   intervalMinutes: number;
@@ -89,6 +96,7 @@ export type ExportedOverlay = {
 export type ExportedData = {
   settings?: StoredChannelSettings;
   commands: ExportedCommand[];
+  reactions: ExportedReaction[];
   events: ExportedEvent[];
   timers: ExportedTimer[];
   lists: ExportedList[];

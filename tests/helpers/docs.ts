@@ -82,6 +82,9 @@ export const applySteps = async (steps: SetupStep[]) => {
         OWNER_USER_ID, step.aliases, toCommandDefinition(step), step.description ?? '', step.roles, step.subcommand ?? false,
       );
       break;
+    case 'reaction':
+      await services.reactions.addReaction(OWNER_USER_ID, { phrases: step.phrases, action: step.action, cooldownSeconds: step.cooldown });
+      break;
     case 'event':
       await services.events.addEvent(OWNER_USER_ID, step.reward ? 'powerup' : 'eventsub', step.key, step.action, '');
       break;
@@ -164,20 +167,26 @@ export const playTurns = async (turns: Turn[], { chat, channel: target }: { chat
   const aiService = usesAi ? await import('@runge-bot/core/services/aiService/aiService') : undefined;
   const aiSession = aiService?.createAiSession({ timeoutMs: 1000, logTokenUsage: false });
   const { default: executeTwitchEvent } = await import('@runge-bot/core/actions/eventActions');
+  const { ChatReactions } = await import('@runge-bot/core/services/chatReactions');
   const runs: CommandExecutedEvent[] = [];
   const channel: ChannelContext = {
     ...target,
     overlay: { commandExecuted: async (event) => { runs.push(event); await target.overlay.commandExecuted(event); } },
   };
+  const reactions = new ChatReactions(chat.client, channel);
   for (const turn of turns) {
     chat.clear();
     runs.length = 0;
     switch (turn.kind) {
     case 'chat': {
-      const { command, value } = dispatcher.parseCommandMessage(turn.message);
-      await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
-      if (aiService && aiSession && aiService.isAiMention(turn.message, channel)) {
+      // As ChannelRuntime sends them: a command, a mention of the AI, or a phrase with a reaction.
+      if (turn.message.startsWith('!')) {
+        const { command, value } = dispatcher.parseCommandMessage(turn.message);
+        await dispatcher.executeCommand({ chat: chat.client, channel, user: docChatUser(turn.user), command, value });
+      } else if (aiService && aiSession && aiService.isAiMention(turn.message, channel)) {
         await aiService.handleAiMention(aiSession, chat.client, channel, docChatUser(turn.user), turn.message);
+      } else {
+        await reactions.handle(docChatUser(turn.user), turn.message);
       }
       expectReplies(chat.messages(), turn.replies, `${turn.user}: ${turn.message}`);
       await expectOverlay(channel, runs, turn, `${turn.user}: ${turn.message}`);

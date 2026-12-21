@@ -1,4 +1,5 @@
 import { ChannelContext } from '../domain/channel';
+import type { ChannelSettingsRepository } from '../domain/ports';
 import { CHAT_NAME_CHARACTERS } from '../domain/names';
 
 /**
@@ -16,9 +17,11 @@ export const INTERNAL_COMMAND_PREFIX = '!';
 
 export const isCommandPrefix = (value: string): boolean => COMMAND_PREFIXES.includes(value);
 
-export const getCommandPrefix = (channel: ChannelContext): string => (
-  channel.repos.channelSettings.getChannelSettings(channel.id).commandPrefix
+export const getChannelPrefixOf = (channelSettings: ChannelSettingsRepository, channelId: number): string => (
+  channelSettings.getChannelSettings(channelId).commandPrefix
 );
+
+export const getCommandPrefix = (channel: ChannelContext): string => getChannelPrefixOf(channel.repos.channelSettings, channel.id);
 
 /** An alias typed with any prefix symbol (or none) without it: ?game and !game are both game. */
 export const stripCommandPrefix = (alias: string): string => (

@@ -68,6 +68,8 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['POST', '/commands', newCommand],
   ['PUT', '/commands/saludo', { aliases: ['saludo'], definition: { response: 'Hola' } }],
   ['GET', '/commands/saludo/defaults'],
+  ['GET', '/reactions'],
+  ['POST', '/reactions', () => ({ phrases: [`hola ${++created}`], action: 'Hola' })],
   ['GET', '/events'],
   ['PUT', '/events/eventsub/onfollow', { action: 'Gracias {user}' }],
   ['GET', '/timers'],
@@ -268,6 +270,24 @@ describe('channel API', () => {
     supervisor.reloadTimers.mockClear();
     await expect(as('streamer', channel('/timers/redes'), { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
     expect(supervisor.reloadTimers).toHaveBeenCalledWith(OWNER_USER_ID);
+  });
+
+  it('manages the reactions, and says what is wrong with them', async () => {
+    const add = (body: unknown) => as('streamer', channel('/reactions'), { method: 'POST', body });
+    const added = await add({ phrases: ['  HOLA ', 'Buenas   Noches'], action: ' ¡Hola! ' });
+    expect(added).toMatchObject({ status: 201, body: { phrases: ['hola', 'buenas noches'], action: '¡Hola!', description: '', cooldownSeconds: 30 } });
+    await expect(add({ phrases: ['Hóla'], action: 'Otra' })).resolves.toMatchObject({ status: 400, body: { message: 'The phrase "hóla" already belongs to another reaction.' } });
+    await expect(add({ phrases: ['!hola'], action: 'Otra' })).resolves.toMatchObject({ status: 400, body: { message: '"!hola" is written like a command: remove the symbol at the start.' } });
+    await expect(add({ phrases: 'hola', action: 'Otra' })).resolves.toMatchObject({ status: 400 });
+
+    const path = channel(`/reactions/${added.body.id}`);
+    await expect(as('streamer', path, { method: 'PUT', body: { phrases: ['hola'], action: 'Hola de nuevo', description: 'Saludo', cooldownSeconds: 60 } }))
+      .resolves.toMatchObject({ status: 200, body: { id: added.body.id, phrases: ['hola'], action: 'Hola de nuevo', description: 'Saludo', cooldownSeconds: 60 } });
+    await expect(as('streamer', channel('/reactions'))).resolves.toMatchObject({ body: [{ id: added.body.id, phrases: ['hola'], cooldownSeconds: 60 }] });
+    await expect(as('streamer', channel('/reactions/999'), { method: 'PUT', body: { phrases: ['chau'], action: 'Chau' } })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', path, { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+    await expect(as('streamer', path, { method: 'DELETE' })).resolves.toMatchObject({ status: 400 });
+    await expect(as('streamer', channel('/reactions'))).resolves.toMatchObject({ body: [] });
   });
 
   it('manages lists and their items', async () => {
@@ -626,12 +646,18 @@ describe('channel API', () => {
       expect(timer.data.lists.map((each: { name: string }) => each.name)).toEqual(['cola']);
       expect(alertNames(timer.data)).toEqual(['!gracias']);
 
+      const reactionId = (await as('streamer', channel('/reactions'), { method: 'POST', body: { phrases: ['gracias'], action: '{withevent=(!gracias)}' } })).body.id;
+      const reaction = await download(`reactions/${reactionId}`);
+      expect(reaction.files).toEqual(['data.json', `overlay-assets/${sha(thanksPng)}`]);
+      expect(reaction.data.reactions).toEqual([{ phrases: ['gracias'], action: '{withevent=(!gracias)}', description: '', cooldownSeconds: 30 }]);
+      expect(alertNames(reaction.data)).toEqual(['!gracias']);
+
       const list = await download('lists/cola');
       expect(list.files).toEqual(['data.json']);
       expect(list.data).toMatchObject({ commands: [], events: [], timers: [], lists: [{ name: 'cola', isAvailable: true, items: [] }] });
       expect(list.data.overlay).toBeUndefined();
 
-      for (const missing of ['timers/nada', 'lists/nada', 'commands/nada', 'events/eventsub/onsub', 'overlay/eventsub%3Aonsub', 'overlay/builtin%3Ahelp', 'overlay/nada', `overlay/command%3A${thanks.body.id + 99}`]) {
+      for (const missing of ['timers/nada', 'reactions/999', 'lists/nada', 'commands/nada', 'events/eventsub/onsub', 'overlay/eventsub%3Aonsub', 'overlay/builtin%3Ahelp', 'overlay/nada', `overlay/command%3A${thanks.body.id + 99}`]) {
         await expect(as('streamer', channel(`/export/${missing}`)), missing).resolves.toMatchObject({ status: 404 });
       }
       await expect(as('streamer', channel('/export/events/otro/onfollow'))).resolves.toMatchObject({ status: 400 });
@@ -685,6 +711,10 @@ describe('channel API', () => {
       await expect(importInto(timer.bytes)).resolves.toMatchObject({ status: 200, body: { timers: { added: 1 }, commands: { skipped: 2 } } });
       expect(supervisor.reloadTimers).toHaveBeenCalledWith(otherId);
       await expect(as('other', `/api/channels/${otherPublicId}/timers`)).resolves.toMatchObject({ body: [expect.objectContaining({ name: 'anuncio' })] });
+      // The bot had already read that the channel had no reactions: the import makes it read them again.
+      await expect(getBootedRepos().chatReactions.getChatReactions(otherId)).resolves.toEqual([]);
+      await expect(importInto(reaction.bytes)).resolves.toMatchObject({ status: 200, body: { reactions: { added: 1 }, commands: { skipped: 1 } } });
+      await expect(getBootedRepos().chatReactions.getChatReactions(otherId)).resolves.toEqual([expect.objectContaining({ phrases: ['gracias'] })]);
       // Nothing of the first channel changed.
       expect((await as('streamer', channel('/overlay/assets'))).body).toHaveLength(3);
     } finally {

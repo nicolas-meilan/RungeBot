@@ -29,6 +29,9 @@ import { ToastProvider } from './ui/Toast';
 const CommandsPage = lazyRouteComponent(() => import('./content/commands/CommandsPage'), 'CommandsPage');
 const NewCommandPage = lazyRouteComponent(() => import('./content/commands/CommandEditor'), 'NewCommandPage');
 const EditCommandPage = lazyRouteComponent(() => import('./content/commands/CommandEditor'), 'EditCommandPage');
+const ReactionsPage = lazyRouteComponent(() => import('./content/reactions/ReactionsPage'), 'ReactionsPage');
+const NewReactionPage = lazyRouteComponent(() => import('./content/reactions/ReactionEditor'), 'NewReactionPage');
+const EditReactionPage = lazyRouteComponent(() => import('./content/reactions/ReactionEditor'), 'EditReactionPage');
 const EventsPage = lazyRouteComponent(() => import('./content/events/EventsPage'), 'EventsPage');
 const NewRewardEventPage = lazyRouteComponent(() => import('./content/events/EventEditor'), 'NewRewardEventPage');
 const EditEventPage = lazyRouteComponent(() => import('./content/events/EventEditor'), 'EditEventPage');
@@ -184,6 +187,9 @@ const editCommandRoute = createRoute({ getParentRoute: () => channelRoute, path:
 const eventsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events', validateSearch: searchFilter, component: EventsPage });
 const newEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/new', component: NewRewardEventPage });
 const editEventRoute = createRoute({ getParentRoute: () => channelRoute, path: '/events/$sourceType/$eventKey', component: EditEventPage });
+const reactionsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/reactions', validateSearch: searchFilter, component: ReactionsPage });
+const newReactionRoute = createRoute({ getParentRoute: () => channelRoute, path: '/reactions/new', component: NewReactionPage });
+const editReactionRoute = createRoute({ getParentRoute: () => channelRoute, path: '/reactions/$reactionId', component: EditReactionPage });
 const timersRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers', validateSearch: searchFilter, component: TimersPage });
 const newTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/new', component: NewTimerPage });
 const editTimerRoute = createRoute({ getParentRoute: () => channelRoute, path: '/timers/$name', component: EditTimerPage });
@@ -209,6 +215,7 @@ const routeTree = rootRoute.addChildren([
     channelHomeRoute,
     commandsRoute, newCommandRoute, editCommandRoute,
     eventsRoute, newEventRoute, editEventRoute,
+    reactionsRoute, newReactionRoute, editReactionRoute,
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,

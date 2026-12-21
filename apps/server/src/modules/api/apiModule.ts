@@ -19,6 +19,7 @@ import { ChannelController } from './channels/channelController';
 import { CommandsController } from './channels/commandsController';
 import { EventsController } from './channels/eventsController';
 import { ListsController } from './channels/listsController';
+import { ReactionsController } from './channels/reactionsController';
 import { SettingsController } from './channels/settingsController';
 import { TimersController } from './channels/timersController';
 import { VariablesController } from './channels/variablesController';
@@ -53,7 +54,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
   controllers: [
     HealthController, AuthController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
-    CommandsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
+    CommandsController, ReactionsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
     ChannelController, BotController, AiHelperController,
   ],
   providers: [

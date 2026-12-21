@@ -64,6 +64,29 @@ export type SetCommandDefaults = z.infer<typeof setCommandDefaultsSchema>;
 export const commandDefaultsSchema = z.array(z.object({ targetField: z.string(), lookupValue: z.string(), values: defaultValues }));
 export type CommandDefaults = z.infer<typeof commandDefaultsSchema>;
 
+// Reactions
+
+export const reactionSchema = z.object({
+  id: z.number().int(),
+  /** Lowercase; a message that starts with one of them, without a prefix, fires the reaction. */
+  phrases: z.array(z.string()),
+  action: z.string(),
+  description: z.string(),
+  /** Seconds after a run during which it does nothing. */
+  cooldownSeconds: z.number().int(),
+});
+export type Reaction = z.infer<typeof reactionSchema>;
+
+/** POST /reactions, and PUT /reactions/:id (replaces the whole reaction) */
+export const saveReactionSchema = z.object({
+  phrases: z.array(z.string().max(500)).max(100),
+  action: text,
+  description: z.string().max(500).optional(),
+  /** Default 30. */
+  cooldownSeconds: z.number().int().optional(),
+});
+export type SaveReaction = z.infer<typeof saveReactionSchema>;
+
 // Events
 
 export const eventSourceTypeSchema = z.enum(['eventsub', 'powerup']);

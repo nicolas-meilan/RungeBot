@@ -2,7 +2,7 @@ import type { ChannelAccess } from '@runge-bot/contracts/session';
 import type { en } from '../i18n/en';
 
 /** The pages of a channel, below /channels/$channelId. */
-export type SectionPath = '' | '/bot' | '/commands' | '/events' | '/timers' | '/lists' | '/variables' | '/settings' | '/ai' | '/overlay' | '/data';
+export type SectionPath = '' | '/bot' | '/commands' | '/reactions' | '/events' | '/timers' | '/lists' | '/variables' | '/settings' | '/ai' | '/overlay' | '/data';
 
 export interface Section {
   /** The translation key of its name. */
@@ -17,6 +17,7 @@ export interface Section {
 export const SECTIONS: Section[] = [
   { labelKey: 'sections.home', path: '' },
   { labelKey: 'sections.commands', path: '/commands' },
+  { labelKey: 'sections.reactions', path: '/reactions' },
   { labelKey: 'sections.events', path: '/events' },
   { labelKey: 'sections.timers', path: '/timers' },
   { labelKey: 'sections.lists', path: '/lists' },

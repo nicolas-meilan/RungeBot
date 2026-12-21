@@ -86,6 +86,88 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'chat-greeting',
+    group: 'basics',
+    topics: ['reactions'],
+    content: {
+      es: {
+        title: 'Saludar a quien dice hola',
+        summary: 'El bot da la bienvenida solo cuando alguien saluda en el chat, sin que nadie escriba un comando.',
+        steps: [
+          { kind: 'reaction', phrases: ['hola', 'buenas', 'buenas noches'], action: '¡Hola, {USER.displayName}! Te damos la bienvenida al stream 💜', cooldown: 30 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'Hola a todos!', replies: ['¡Hola, Ana! Te damos la bienvenida al stream 💜'] },
+          { kind: 'chat', user: 'viewer2', message: 'buenas', replies: [] },
+        ],
+        notes: [
+          'Es una [reacción](/docs/reactions), no un comando: responde a mensajes normales que **empiezan** con una de las frases, sin importar mayúsculas ni acentos.',
+          'Beto saluda enseguida y el bot no contesta: la reacción espera 30 segundos antes de repetirse. Súbela si tu chat es muy activo.',
+          'Agrega los saludos de tu comunidad separados por `/`, por ejemplo `hola / buenas / holi`.',
+        ],
+      },
+      en: {
+        title: 'Greet whoever says hi',
+        summary: 'The bot welcomes people on its own when they say hi in the chat, without anyone typing a command.',
+        steps: [
+          { kind: 'reaction', phrases: ['hi', 'hello', 'good evening'], action: 'Hi, {USER.displayName}! Welcome to the stream 💜', cooldown: 30 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'Hi everyone!', replies: ['Hi, Ana! Welcome to the stream 💜'] },
+          { kind: 'chat', user: 'viewer2', message: 'hello', replies: [] },
+        ],
+        notes: [
+          'It is a [reaction](/docs/reactions), not a command: it answers normal messages that **start** with one of the phrases, whatever the capitals or accents.',
+          'Beto says hello right away and the bot does not answer: the reaction waits 30 seconds before it repeats. Raise it if your chat is very active.',
+          'Add the greetings of your community separated by `/`, for example `hi / hello / hey`.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'gg-reaction',
+    group: 'basics',
+    topics: ['reactions', 'subcommands'],
+    content: {
+      es: {
+        title: 'Festejar cuando el chat dice GG',
+        summary: 'Alguien escribe gg y el bot festeja en el chat y en la pantalla, como mucho una vez por minuto.',
+        steps: [
+          { kind: 'command', aliases: ['gg'], subcommand: true, response: '🏆 ¡GG! Festeja {USER.displayName}', description: 'La alerta de GG' },
+          { kind: 'overlay', trigger: { command: 'gg' }, elements: [{ type: 'text', text: '¡GG, {USER.displayName}!', style: 'outline', size: 96, duration: 5 }] },
+          { kind: 'reaction', phrases: ['gg', 'buena partida'], action: '{withevent=(!gg)}', cooldown: 60 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'GG', replies: ['🏆 ¡GG! Festeja Ana'], overlay: '«¡GG, Ana!» durante 5 segundos' },
+          { kind: 'chat', user: 'viewer2', message: 'gg chat', replies: [] },
+        ],
+        notes: [
+          'Una reacción sola no muestra nada en el overlay. `{withevent=(!gg)}` ejecuta el comando `gg` y además muestra su alerta.',
+          '`gg` es un [subcomando](/docs/subcommands): nadie lo puede escribir con `!`, solo lo usa la reacción.',
+          'La espera de 60 segundos vale para el mensaje y para la alerta, así nadie puede llenar la pantalla.',
+        ],
+      },
+      en: {
+        title: 'Celebrate when the chat says GG',
+        summary: 'Someone writes gg and the bot celebrates in the chat and on screen, at most once a minute.',
+        steps: [
+          { kind: 'command', aliases: ['gg'], subcommand: true, response: '🏆 GG! {USER.displayName} celebrates', description: 'The GG alert' },
+          { kind: 'overlay', trigger: { command: 'gg' }, elements: [{ type: 'text', text: 'GG, {USER.displayName}!', style: 'outline', size: 96, duration: 5 }] },
+          { kind: 'reaction', phrases: ['gg', 'good game'], action: '{withevent=(!gg)}', cooldown: 60 },
+        ],
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: 'GG', replies: ['🏆 GG! Ana celebrates'], overlay: '“GG, Ana!” for 5 seconds' },
+          { kind: 'chat', user: 'viewer2', message: 'gg chat', replies: [] },
+        ],
+        notes: [
+          'A reaction alone shows nothing on the overlay. `{withevent=(!gg)}` runs the `gg` command and also shows its alert.',
+          '`gg` is a [subcommand](/docs/subcommands): nobody can type it with `!`, only the reaction uses it.',
+          'The 60-second wait covers the message and the alert, so nobody can flood the screen.',
+        ],
+      },
+    },
+  },
+  {
     id: 'dice',
     group: 'basics',
     topics: ['commands', 'functions', 'defaults'],

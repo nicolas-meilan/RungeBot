@@ -7,7 +7,9 @@ import type { DocsPageId, Localized, TemplateContext } from './model';
  */
 
 const COMMAND: TemplateContext[] = ['command', 'request', 'response', 'error'];
-const EVERYWHERE: TemplateContext[] = [...COMMAND, 'event', 'timer', 'expiration'];
+const EVERYWHERE: TemplateContext[] = [...COMMAND, 'reaction', 'event', 'timer', 'expiration'];
+/** Where a person of the chat wrote what runs it, so the bot knows their roles. */
+const BY_VIEWER: TemplateContext[] = [...COMMAND, 'reaction'];
 
 /** What the variables and functions are about, in the order the tables show them. */
 export const REFERENCE_GROUPS = [
@@ -69,7 +71,7 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.id',
     insert: '{USER.id}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
     group: 'user',
     description: { es: 'El ID de Twitch de quien usó el comando.', en: 'The Twitch ID of whoever used the command.' },
     page: 'variables',
@@ -78,7 +80,7 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isMod',
     insert: '{USER.isMod}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
     group: 'user',
     description: { es: '`true` si es moderador, si no `false`.', en: '`true` for a moderator, otherwise `false`.' },
     example: { es: '{if=({USER.isMod} == true / Hola, mod / Hola)}', en: '{if=({USER.isMod} == true / Hi, mod / Hi)}' },
@@ -88,7 +90,7 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isVip',
     insert: '{USER.isVip}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
     group: 'user',
     description: { es: '`true` si es VIP.', en: '`true` for a VIP.' },
     page: 'variables',
@@ -97,7 +99,7 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isSub',
     insert: '{USER.isSub}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
     group: 'user',
     description: { es: '`true` si está suscripto.', en: '`true` for a subscriber.' },
     example: { es: '{if=({USER.isSub} == true / ¡Gracias por el sub! / Suscríbete para apoyar el canal)}', en: '{if=({USER.isSub} == true / Thanks for subbing! / Subscribe to support the channel)}' },
@@ -107,7 +109,7 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'USER.isBroadcaster',
     insert: '{USER.isBroadcaster}',
-    contexts: COMMAND,
+    contexts: BY_VIEWER,
     group: 'user',
     description: { es: '`true` si es el dueño del canal.', en: '`true` for the channel owner.' },
     page: 'variables',
@@ -116,11 +118,11 @@ export const VARIABLES: ReferenceEntry[] = [
   {
     name: 'VALUE',
     insert: '{VALUE}',
-    contexts: [...COMMAND, 'event'],
+    contexts: [...BY_VIEWER, 'event'],
     group: 'message',
     description: {
-      es: 'Todo el texto que se escribió después del comando. En eventos, el mensaje del evento o, si no hay, el nombre de quien lo hizo.',
-      en: 'All the text typed after the command. In events, the event message or, when there is none, the name of whoever did it.',
+      es: 'Todo el texto que se escribió después del comando, o de la frase en una reacción. En eventos, el mensaje del evento o, si no hay, el nombre de quien lo hizo.',
+      en: 'All the text typed after the command, or after the phrase in a reaction. In events, the event message or, when there is none, the name of whoever did it.',
     },
     example: { es: '{USER.displayName} dice: {VALUE}', en: '{USER.displayName} says: {VALUE}' },
     page: 'variables',
@@ -634,7 +636,7 @@ export const FUNCTIONS: ReferenceEntry[] = [
   {
     name: 'delay',
     insert: '{delay=(10 / )}',
-    contexts: ['command', 'response', 'error', 'event', 'timer'],
+    contexts: ['command', 'response', 'error', 'reaction', 'event', 'timer'],
     group: 'commands',
     usage: { es: '{delay=(segundos / texto)}', en: '{delay=(seconds / text)}' },
     description: {

@@ -8,7 +8,9 @@ import type {
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH, type OverlayMediaType } from '@runge-bot/core/domain/overlay';
 import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/domain/ports';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
+import { normalizeReactionText } from '@runge-bot/core/services/reactionMatcher';
 import { fitElementToCanvas } from '@runge-bot/core/useCases/overlay';
+import { insertChatReaction, selectChatReactions } from './chatReactions';
 import { createOverlayToken, ensureChannelStateRow } from './channels';
 import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
 import { sql, type Kysely } from 'kysely';
@@ -153,6 +155,9 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .select(Object.values(CHANNEL_SETTING_COLUMNS))
       .where('user_id', '=', userId)
       .executeTakeFirst();
+    const reactions = (await selectChatReactions(kysely, userId)).map(({ phrases, action, description, cooldownSeconds }) => (
+      { phrases, action, description, cooldownSeconds }
+    ));
     const eventRows = await kysely.selectFrom('chat_event')
       .select(['source_type', 'event_key', 'action', 'description'])
       .where('user_id', '=', userId)
@@ -197,6 +202,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     return {
       ...(Object.keys(settings).length > 0 ? { settings } : {}),
       commands: await exportCommands(userId),
+      reactions,
       events,
       timers,
       lists,
@@ -214,6 +220,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     await trx.deleteFrom('overlay_trigger')
       .where('overlay_id', 'in', trx.selectFrom('overlay').select('id').where('user_id', '=', userId))
       .execute();
+    await trx.deleteFrom('chat_reaction').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_event').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_timer').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_list').where('user_id', '=', userId).execute();
@@ -435,6 +442,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     const summary: ImportSummary = {
       settings: { added: 0, skipped: 0 },
       commands: { added: 0, skipped: 0 },
+      reactions: { added: 0, skipped: 0 },
       events: { added: 0, skipped: 0 },
       timers: { added: 0, skipped: 0 },
       lists: { added: 0, skipped: 0 },
@@ -468,6 +476,16 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       }
       if (force && !replaceCommands) await replaceAllCommands(trx, userId, data.commands, summary);
       else await importCommands(trx, userId, data.commands, summary, replaceCommands);
+      // A phrase fires one reaction, so one of the channel with any of the same phrases stays as it is.
+      const takenPhrases = new Set((await selectChatReactions(trx, userId)).flatMap(({ phrases }) => phrases.map(normalizeReactionText)));
+      for (const reaction of data.reactions) {
+        if (reaction.phrases.some((phrase) => takenPhrases.has(normalizeReactionText(phrase)))) {
+          summary.reactions.skipped += 1;
+          continue;
+        }
+        await insertChatReaction(trx, userId, reaction);
+        summary.reactions.added += 1;
+      }
       for (const event of data.events) {
         const { numInsertedOrUpdatedRows } = await trx.insertInto('chat_event')
           .values({ user_id: userId, source_type: event.sourceType, event_key: event.eventKey, action: event.action, description: event.description })

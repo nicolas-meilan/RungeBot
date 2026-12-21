@@ -6,7 +6,7 @@ import { trackPanelEvent } from '../telemetry/telemetryClient';
 import { DocsLink } from './DocsLink';
 
 type RecipeGroup = Extract<Recipe['group'], 'basics' | 'events' | 'lists' | 'overlay'>;
-type RecipeTopic = 'commands' | 'events' | 'lists' | 'overlay' | 'timers';
+type RecipeTopic = 'commands' | 'reactions' | 'events' | 'lists' | 'overlay' | 'timers';
 
 /** A short, in-context selection from the tested recipe guide. */
 export const RecipeSpotlight = ({ group, topic, compact = false }: { group: RecipeGroup; topic: RecipeTopic; compact?: boolean }) => {

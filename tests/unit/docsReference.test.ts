@@ -161,6 +161,13 @@ describe('documentation pages', () => {
     }
   });
 
+  it('keep the headings of the tables plain, because they are shown as they are written', () => {
+    for (const language of LANGUAGES) {
+      const heads = Object.values(DOCS_PAGES[language]).flatMap(({ blocks }) => blocks.flatMap((block) => block.type === 'table' ? block.head : []));
+      expect(heads.filter((head) => /[`*]|\]\(/.test(head)), language).toEqual([]);
+    }
+  });
+
   it('give every recipe a unique id and existing topics', () => {
     expect(new Set(RECIPES.map(({ id }) => id)).size).toBe(RECIPES.length);
     for (const group of RECIPE_GROUPS) {

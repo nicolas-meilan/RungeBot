@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Headers, HttpCode, Inject, NotFoundException, Param, Post, Query, Req, Res, UseGuards,
+  Controller, Get, Headers, HttpCode, Inject, NotFoundException, Param, ParseIntPipe, Post, Query, Req, Res, UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { eventSourceTypeSchema, EXPORT_ARCHIVE_TYPE, type Overlay } from '@runge-bot/contracts/channels';
@@ -63,6 +63,15 @@ export class ChannelController {
   @Get('export/commands/:alias')
   async exportCommand(@CurrentChannel() channel: PanelChannel, @Param('alias') alias: string, @Res() response: Response): Promise<void> {
     await this.sendTree(channel, { command: alias }, `Command !${alias} was not found.`, `runge-bot-${alias}.zip`, response);
+  }
+
+  /** One reaction with the commands and lists its action uses (and their alerts), as an export archive. */
+  @Get('export/reactions/:reactionId')
+  async exportReaction(@CurrentChannel() channel: PanelChannel, @Param('reactionId', ParseIntPipe) reactionId: number, @Res() response: Response): Promise<void> {
+    const missing = `Reaction ${reactionId} was not found.`;
+    const reaction = (await this.repos.chatReactions.getChatReactions(channel.databaseId)).find(({ id }) => id === reactionId);
+    if (!reaction) throw new NotFoundException(missing);
+    await this.sendTree(channel, { reaction: reaction.phrases[0]! }, missing, `runge-bot-reaction-${reactionId}.zip`, response);
   }
 
   /** One event with its alert and the commands and lists its action uses, as an export archive. */
@@ -147,6 +156,7 @@ export class ChannelController {
     }, { validation: true });
     // The import writes past the caches of the commands and the settings: load them again for the bot.
     await this.repos.chatCommands.refreshChatCommandCache();
+    this.repos.chatReactions.refreshChatReactionCache();
     await this.repos.channelSettings.refreshChannelSettings();
     await this.changes.timersChanged(channel.databaseId);
     this.overlays.sendOverlayConfigChanged(channel.databaseId);

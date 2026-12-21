@@ -108,7 +108,7 @@ export const CodeValue = ({ code, what, className }: { code: string; what?: stri
   </div>
 );
 
-const EVERYWHERE: TemplateContext[] = ['command', 'request', 'response', 'error', 'event', 'timer', 'expiration'];
+const EVERYWHERE: TemplateContext[] = ['command', 'request', 'response', 'error', 'reaction', 'event', 'timer', 'expiration'];
 const COMMAND_PARTS: TemplateContext[] = ['request', 'response', 'error'];
 
 /** Where a variable or function can be used, in a few words. */

@@ -23,6 +23,7 @@ export const PAGES_SEO: Record<DocsLanguage, Record<DocsPageId, PageSeo>> = {
     requests: { title: 'Call any API from a Twitch chat command', description: 'Make a Twitch command that asks an API, Twitch\'s or any other, and answers in chat with the result. Headers, body, and errors explained.' },
     defaults: { title: 'Default values for Twitch command arguments', description: 'Choose what a Twitch command uses when a viewer types it without arguments, and set short names for long values.' },
     lists: { title: 'Queues, counters, and rankings for Twitch chat', description: 'Keep viewer queues, giveaway entries, death counters, quotes, and rankings in lists your Twitch commands read and change.' },
+    reactions: { title: 'Make your Twitch bot answer words in chat', description: 'Your Twitch bot greets or answers on its own when a viewer writes a word or phrase, without a command. With a wait so it never floods the chat.' },
     events: { title: 'React to Twitch follows, subs, bits, and raids', description: 'Thank every follow, sub, gift, cheer, raid, and channel point reward automatically in your Twitch chat, with the data Twitch sends.' },
     timers: { title: 'Twitch chat timers: automatic messages', description: 'Repeat messages in your Twitch chat every few minutes while you are live: your social links, your schedule, or rotating tips.' },
     overlay: { title: 'Twitch alerts for OBS with text to speech', description: 'Add free Twitch alerts to OBS with one browser source: images, video, sound, text, and text to speech for events, rewards, and commands.' },
@@ -42,6 +43,7 @@ export const PAGES_SEO: Record<DocsLanguage, Record<DocsPageId, PageSeo>> = {
     requests: { title: 'Conecta un comando de Twitch con cualquier API', description: 'Arma un comando de Twitch que consulta una API, la de Twitch o cualquier otra, y responde en el chat. Con headers, body y errores explicados.' },
     defaults: { title: 'Valores por defecto en comandos de Twitch', description: 'Elige qué usa un comando de Twitch cuando alguien lo escribe sin argumentos, y crea nombres cortos para valores largos.' },
     lists: { title: 'Colas, contadores y rankings para Twitch', description: 'Guarda colas de viewers, participantes de sorteos, contadores de muertes, frases y rankings en listas que tus comandos de Twitch leen y cambian.' },
+    reactions: { title: 'Haz que tu bot de Twitch responda a palabras', description: 'Tu bot de Twitch saluda o contesta solo cuando alguien escribe una palabra o frase, sin comandos y con una espera para no llenar el chat.' },
     events: { title: 'Reacciona a follows, subs, bits y raids de Twitch', description: 'Agradece cada follow, sub, regalo, bits, raid y recompensa de puntos en tu chat de Twitch, de forma automática y con los datos del evento.' },
     timers: { title: 'Timers de Twitch: mensajes automáticos en el chat', description: 'Repite mensajes en tu chat de Twitch cada tantos minutos mientras estás en vivo: tus redes, tus horarios o consejos que rotan.' },
     overlay: { title: 'Alertas de Twitch para OBS con texto a voz', description: 'Agrega alertas de Twitch gratis a OBS con una sola fuente de navegador: imágenes, video, sonido, texto y voz para eventos, puntos y comandos.' },
@@ -58,6 +60,8 @@ export const RECIPES_SEO: Record<DocsLanguage, Record<string, PageSeo>> = {
   en: {
     'groq-chat-ai': { title: 'Twitch chat bot with free AI using Groq', description: 'Connect Groq to your Twitch bot and it answers with AI when a viewer mentions it. The exact settings to copy, and a sample chat.' },
     greeting: { title: 'Twitch greeting command: say hi by name', description: 'The simplest Twitch command: a greeting with the name of whoever types it and two aliases. Copy it and make it yours.' },
+    'chat-greeting': { title: 'Twitch bot that greets viewers automatically', description: 'Your Twitch bot welcomes viewers by name when they say hi in chat, without any command. Copy the phrases and the message.' },
+    'gg-reaction': { title: 'Twitch bot reaction to GG with a screen alert', description: 'When your chat says GG, the bot celebrates in Twitch chat and shows an alert on your stream, at most once a minute. Ready to copy.' },
     dice: { title: 'Twitch dice command with any number of sides', description: 'A Twitch command that rolls a die: viewers choose how many sides, and it uses a default when they type nothing. Ready to copy.' },
     'marry-kill': { title: 'Twitch marry, kill, fling command for your chat', description: 'A Twitch chat game that picks three different people of those in your chat: who you marry, who you kill, and who you have a fling with. Ready to copy.' },
     shoutout: { title: 'Twitch shoutout command for mods', description: 'A Twitch shoutout command only moderators can use to recommend another channel to your chat. Copy it into your bot.' },
@@ -87,6 +91,8 @@ export const RECIPES_SEO: Record<DocsLanguage, Record<string, PageSeo>> = {
   es: {
     'groq-chat-ai': { title: 'Bot de Twitch con IA gratis usando Groq', description: 'Conecta Groq a tu bot de Twitch y responde con IA cuando alguien lo menciona. Con la configuración exacta para copiar y un chat de ejemplo.' },
     greeting: { title: 'Comando de saludo para Twitch, con el nombre', description: 'El comando de Twitch más simple: un saludo con el nombre de quien lo escribe y dos alias. Cópialo y hazlo tuyo.' },
+    'chat-greeting': { title: 'Bot de Twitch que saluda solo a los viewers', description: 'Tu bot de Twitch da la bienvenida por su nombre a quien dice hola en el chat, sin ningún comando. Copia las frases y el mensaje.' },
+    'gg-reaction': { title: 'Reacción del bot de Twitch al GG, con alerta', description: 'Cuando tu chat dice GG, el bot festeja en el chat de Twitch y muestra una alerta en el stream, como mucho una vez por minuto. Lista para copiar.' },
     dice: { title: 'Comando de dado para Twitch, con caras a elección', description: 'Un comando de Twitch que tira un dado: cada uno elige cuántas caras tiene, y usa un valor por defecto si no escribe nada. Listo para copiar.' },
     'marry-kill': { title: 'Comando me caso, mato y aventura para Twitch', description: 'Un juego para el chat de Twitch que elige a tres personas distintas de tu chat: con quién te casas, a quién matas y con quién tienes una aventura.' },
     shoutout: { title: 'Comando de shoutout para Twitch, solo para mods', description: 'Un comando de shoutout para Twitch que solo usan los moderadores para recomendar otro canal en tu chat. Cópialo en tu bot.' },

@@ -6,6 +6,7 @@ import { createCommandPermissionRepository } from './commandPermissions';
 import { createChannelSettingsRepository } from './channelSettings';
 import { createChatCommandRepository } from './chatCommands';
 import { createChatEventRepository } from './chatEvents';
+import { createChatReactionRepository } from './chatReactions';
 import { createChatTimerRepository } from './chatTimers';
 import { createChatListRepository } from './chatLists';
 import { createUserVariableRepository } from './userVariables';
@@ -32,6 +33,7 @@ export const createRepositories = (db: Database): Repositories => {
     channelSettings,
     chatCommands: createChatCommandRepository(db, { channelSettings, permissions }),
     chatEvents: createChatEventRepository(db),
+    chatReactions: createChatReactionRepository(db),
     chatTimers: createChatTimerRepository(db),
     chatLists: createChatListRepository(db),
     userVariables: createUserVariableRepository(db),

@@ -4,7 +4,7 @@ import type { en } from '../i18n/en';
 type KnownError = keyof typeof en.errors.known;
 
 /**
- * The server's messages about commands, events, timers, and lists that the panel says in the person's
+ * The server's messages about commands, reactions, events, timers, and lists that the panel says in the person's
  * language: the named groups fill the translation. A test checks that each one is still a message of the server.
  */
 export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> = [
@@ -29,10 +29,16 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^(?<name>\S+) can only be used from the chat\.$/, 'chatOnly'],
   [/^Write command references as \{command=\(!alias arguments\)\}\.$/, 'commandCall'],
   [/^The event name must have between 1 and (?<max>\d+) characters\.$/, 'eventName'],
-  [/^The (?:event|timer) action must have between 1 and (?<max>\d+) characters\.$/, 'actionLength'],
-  [/^The (?:event|timer) description cannot be longer than (?<max>\d+) characters\.$/, 'descriptionLength'],
+  [/^The (?:event|timer|reaction) action must have between 1 and (?<max>\d+) characters\.$/, 'actionLength'],
+  [/^The (?:event|timer|reaction) description cannot be longer than (?<max>\d+) characters\.$/, 'descriptionLength'],
   [/^The timer name must have between 1 and (?<max>\d+) letters, numbers, or underscores\.$/, 'timerName'],
   [/^The timer minutes must be a whole number between 1 and (?<max>\d+)\.$/, 'timerMinutes'],
+  [/^A reaction needs between 1 and (?<max>\d+) phrases\.$/, 'phraseCount'],
+  [/^Each phrase must have between 1 and (?<max>\d+) characters\.$/, 'phraseLength'],
+  [/^The phrase "(?<name>.*)" is repeated\.$/, 'phraseRepeated'],
+  [/^The phrase "(?<name>.*)" already belongs to another reaction\.$/, 'phraseTaken'],
+  [/^"(?<name>.*)" is written like a command: remove the symbol at the start\.$/, 'phraseCommand'],
+  [/^The reaction wait must be whole seconds between \d+ and (?<max>\d+)\.$/, 'reactionWait'],
   [/^The list name must have between 1 and (?<max>\d+) characters\.$/, 'listNameLength'],
   [/^The list name "(?<name>.*)" is not valid: use only letters \(a-z\), numbers, and _\.$/, 'listName'],
   [/^That list name is reserved\.$/, 'listNameReserved'],
@@ -41,7 +47,7 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^The item is already in the list\.$/, 'itemTaken'],
   [/^"(?<name>.*)" is a reserved property: the bot sets it to the time the item was added\.$/, 'itemReserved'],
   [/^The "key" property of an item cannot be changed\.$/, 'itemKey'],
-  [/^(?:Command|Event|Timer|List|Item|Overlay alert) (?<name>.+?) (?:was )?not found\.$/, 'notFound'],
+  [/^(?:Command|Reaction|Event|Timer|List|Item|Overlay alert) (?<name>.+?) (?:was )?not found\.$/, 'notFound'],
 ];
 
 /** The message in the person's language when it is a known one; otherwise, as the server wrote it. */
