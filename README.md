@@ -992,7 +992,7 @@ It fits any size and is transparent outside the frame (and around it, unless `fu
 `https://rungebot.app/alert/` shows a message with the RungeBot robot and a short tune, on a transparent background. The panel's **Base alerts** (follow, subscription, bits, and raid) use it, except for a raid with a clip, which uses the clip viewer:
 
 ```text
-https://rungebot.app/alert/?text=💜 Thanks for the follow, {DATA.user_name}!&sound=chime&vol=0.2&dur=8
+https://rungebot.app/alert/?text=💜 Thanks for the follow, {DATA.user_name}!&sound=arcade&vol=0.2&dur=8
 ```
 
 | Parameter | What it is | Default |

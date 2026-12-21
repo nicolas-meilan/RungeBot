@@ -86,13 +86,13 @@ describe('base alert URLs', () => {
 
   it('reach their page with the values of the event, and keep what the person wrote', () => {
     expect(opened(baseAlertUrl('onfollow', '100% & #1 + {DATA.user_name}!', false), { user_name: 'Lu&na #1' })).toEqual({
-      page: 'https://rungebot.app/alert/', text: '100% & #1 + Lu&na #1!', sound: 'chime', vol: '0.2', dur: '8',
+      page: 'https://rungebot.app/alert/', text: '100% & #1 + Lu&na #1!', sound: 'arcade', vol: '0.2', dur: '8',
     });
-    expect(opened(baseAlertUrl('onsub', 'Hi', false), { is_gift: true })).toMatchObject({ gifted: 'true', sound: 'party' });
+    expect(opened(baseAlertUrl('onsub', 'Hi', false), { is_gift: true })).toMatchObject({ gifted: 'true', sound: 'arcade' });
     expect(opened(baseAlertUrl('onraid', baseAlertMessage('es', 'onraid'), true), { from_broadcaster_user_login: 'luna', from_broadcaster_user_name: 'Luna' })).toEqual({
       page: 'https://rungebot.app/clipviewer/', channel: 'luna', text: '💜 ¡Gracias por la raid, Luna! 🚀 ¡Bienvenidos todos! 🫶🎮', vol: '0.2', dur: '70',
     });
-    expect(opened(baseAlertUrl('onraid', 'Hi', false), {})).toMatchObject({ page: 'https://rungebot.app/alert/', sound: 'fanfare' });
+    expect(opened(baseAlertUrl('onraid', 'Hi', false), {})).toMatchObject({ page: 'https://rungebot.app/alert/', sound: 'arcade' });
   });
 
   it('are what the server accepts, with messages that fit the page', () => {

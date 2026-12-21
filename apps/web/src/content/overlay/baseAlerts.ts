@@ -14,7 +14,8 @@ export type BaseAlertEvent = typeof BASE_ALERT_EVENTS[number];
 /** The tunes of the alert page (its `sound` parameter), as its own script names them. */
 export const ALERT_SOUNDS = ['chime', 'party', 'musicbox', 'arcade', 'fanfare'] as const;
 
-const SOUNDS: Record<BaseAlertEvent, typeof ALERT_SOUNDS[number]> = { onfollow: 'chime', onsub: 'party', onbits: 'arcade', onraid: 'fanfare' };
+/** In every base alert, and in its URL so it is easy to change. */
+const BASE_ALERT_SOUND: typeof ALERT_SOUNDS[number] = 'arcade';
 
 const MESSAGES: Record<Language, Record<BaseAlertEvent, string>> = {
   es: {
@@ -59,7 +60,7 @@ export const baseAlertUrl = (event: BaseAlertEvent, message: string, withClip: b
   }
   // Twitch also sends a subscription for each gifted one: the page skips those.
   const gifted = event === 'onsub' ? '&gifted={DATA.is_gift}' : '';
-  return `${ABOUT.homeUrl}alert/?text=${text}&sound=${SOUNDS[event]}&vol=0.2&dur=${ALERT_SECONDS}${gifted}`;
+  return `${ABOUT.homeUrl}alert/?text=${text}&sound=${BASE_ALERT_SOUND}&vol=0.2&dur=${ALERT_SECONDS}${gifted}`;
 };
 
 export const isBaseAlertReady = (event: BaseAlertEvent, message: string, withClip: boolean): boolean => (
