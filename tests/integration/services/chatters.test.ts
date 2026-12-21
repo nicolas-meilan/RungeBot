@@ -1,10 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getAppConfig } from '@runge-bot/config/appConfig';
 import type { Chatter } from '@runge-bot/core/domain/channel';
 import logger from '@runge-bot/core/utils/logger';
 import { createChatters } from '@runge-bot/twitch/chatters';
 import { twitchPreset } from '../../../apps/web/src/content/commands/twitchPresets';
-import { BOT_ID, bootApp, createTestChannel, getBootedServices, OWNER_ID, OWNER_USER_ID, TEST_ACCESS_TOKENS } from '../../helpers/app';
+import { BOT_ID, bootApp, createTestChannel, getBootedRepos, getBootedServices, OWNER_ID, OWNER_USER_ID, TEST_ACCESS_TOKENS } from '../../helpers/app';
 import { chatUser, createFakeChat } from '../../helpers/chat';
 import { useMockNetwork } from '../../helpers/network';
 
@@ -79,6 +80,32 @@ describe('{CHATTERS}', () => {
   it('has a preset that says when there are not enough people', async () => {
     await add('destiny', twitchPreset('en', 'marry-kill').command.definition.response as string);
     await expect(run('destiny')).resolves.toEqual(['It takes at least 3 more people in the chat']);
+  });
+
+  it('works from the chat to Twitch in a channel loaded as the server does', async () => {
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: OWNER_ID, login: 'streamer' }, { access_token: 'owner-token', refresh_token: 'r1' });
+    await getBootedRepos().tokens.saveAccountTokens({ user_id: BOT_ID, login: 'botty' }, { access_token: 'botty-token', refresh_token: 'r2' });
+    let requests = 0;
+    network.use(
+      http.get('https://id.twitch.tv/oauth2/validate', () => HttpResponse.json({ client_id: getAppConfig().twitch.clientId, login: 'streamer', user_id: OWNER_ID, scopes: ['moderator:read:chatters'], expires_in: 5000 })),
+      http.get(URL_CHATTERS, ({ request }) => {
+        requests += 1;
+        expect(request.headers.get('Authorization')).toBe('Bearer owner-token');
+        return HttpResponse.json({ data: twitchUsers('Ana', 'Beto', 'Carla', 'Dani', 'Nightbot', 'Botty'), pagination: {}, total: 6 });
+      }),
+    );
+    const { loadReadyChannelContexts } = await import('../../../apps/server/src/services/channelContext');
+    const [channel] = await loadReadyChannelContexts(getBootedRepos());
+    await add('destino', twitchPreset('es', 'marry-kill').command.definition.response as string);
+    const { executeCommand } = await import('@runge-bot/core/commandDispatcher');
+    const chat = createFakeChat();
+    for (let run = 0; run < 100; run++) await executeCommand({ chat: chat.client, channel: channel!, user: chatUser({ username: 'ana', displayName: 'Ana' }), command: '!destino', value: '' });
+    expect(chat.messages()).toHaveLength(100);
+    for (const message of chat.messages()) {
+      const names = /^Ana se casa con (\w+) 💍, mata a (\w+) 🔪 y tiene una aventura con (\w+) 🔥$/.exec(message)?.slice(1);
+      expect(names?.sort(), message).toEqual(['Beto', 'Carla', 'Dani']);
+    }
+    expect(requests).toBe(1);
   });
 
   it('is not read by the commands that do not name it', async () => {
