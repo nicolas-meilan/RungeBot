@@ -759,7 +759,7 @@ export const RECIPES: Recipe[] = [
         summary: 'Un mensaje automático para cada evento de Twitch, con los datos que manda Twitch.',
         steps: [
           { kind: 'event', key: 'onfollow', action: '¡Gracias por el follow, {DATA.user_name}! 💜' },
-          { kind: 'event', key: 'onsub', action: '🎉 ¡{DATA.user_name} se suscribió con tier {math=({DATA.tier} / 1000)}! Bienvenido a la familia' },
+          { kind: 'event', key: 'onsub', action: '{if=({DATA.is_gift} == true / {silent=(regalada)} / 🎉 ¡{DATA.user_name} se suscribió con tier {math=({DATA.tier} / 1000)}! Bienvenido a la familia)}' },
           { kind: 'event', key: 'ongift', action: '🎁 {if=({DATA.is_anonymous} == true / Alguien anónimo / {DATA.user_name})} regaló {DATA.total} subs. ¡Gracias!' },
           { kind: 'event', key: 'onbits', action: '💎 {DATA.user_name} tiró {DATA.bits} bits: {MESSAGE}' },
           { kind: 'event', key: 'onraid', action: '🚀 ¡Raid de {DATA.from_broadcaster_user_name} con {DATA.viewers} personas! Vayan a seguirlo: twitch.tv/{DATA.from_broadcaster_user_login}' },
@@ -767,6 +767,7 @@ export const RECIPES: Recipe[] = [
         conversation: [
           { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: ['¡Gracias por el follow, Ana! 💜'] },
           { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '2000', is_gift: false }, replies: ['🎉 ¡Beto se suscribió con tier 2! Bienvenido a la familia'] },
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '555', user_login: 'eli', user_name: 'Eli', tier: '1000', is_gift: true }, replies: [] },
           { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: ['🎁 Carla regaló 5 subs. ¡Gracias!'] },
           { kind: 'event', type: 'channel.subscription.gift', data: { user_id: null, user_login: null, user_name: null, total: 1, tier: '1000', is_anonymous: true }, replies: ['🎁 Alguien anónimo regaló 1 subs. ¡Gracias!'] },
           { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 ¡vamos!', is_anonymous: false }, replies: ['💎 Ana tiró 100 bits: Cheer100 ¡vamos!'] },
@@ -776,6 +777,7 @@ export const RECIPES: Recipe[] = [
           'Cada evento tiene sus datos en `{DATA...}`, con los nombres de campos de Twitch: la página [Eventos](/docs/events) lista los de cada uno.',
           'El tier llega como `1000`, `2000` o `3000`: `{math=({DATA.tier} / 1000)}` lo convierte en 1, 2 o 3.',
           'En los regalos anónimos `user_name` viene vacío: el `if` muestra otro texto.',
+          'Twitch también manda un `onsub` por cada sub regalada, con `is_gift` en `true`: el `if` no dice nada para esas, así un regalo de 10 subs da un solo mensaje.',
         ],
       },
       en: {
@@ -783,7 +785,7 @@ export const RECIPES: Recipe[] = [
         summary: 'An automatic message for each Twitch event, with the data Twitch sends.',
         steps: [
           { kind: 'event', key: 'onfollow', action: 'Thanks for the follow, {DATA.user_name}! 💜' },
-          { kind: 'event', key: 'onsub', action: '🎉 {DATA.user_name} subscribed at tier {math=({DATA.tier} / 1000)}! Welcome to the family' },
+          { kind: 'event', key: 'onsub', action: '{if=({DATA.is_gift} == true / {silent=(gifted)} / 🎉 {DATA.user_name} subscribed at tier {math=({DATA.tier} / 1000)}! Welcome to the family)}' },
           { kind: 'event', key: 'ongift', action: '🎁 {if=({DATA.is_anonymous} == true / Someone anonymous / {DATA.user_name})} gifted {DATA.total} subs. Thank you!' },
           { kind: 'event', key: 'onbits', action: '💎 {DATA.user_name} cheered {DATA.bits} bits: {MESSAGE}' },
           { kind: 'event', key: 'onraid', action: '🚀 Raid from {DATA.from_broadcaster_user_name} with {DATA.viewers} people! Go follow them: twitch.tv/{DATA.from_broadcaster_user_login}' },
@@ -791,6 +793,7 @@ export const RECIPES: Recipe[] = [
         conversation: [
           { kind: 'event', type: 'channel.follow', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', followed_at: '2026-12-07T20:00:00Z' }, replies: ['Thanks for the follow, Ana! 💜'] },
           { kind: 'event', type: 'channel.subscribe', data: { user_id: '222', user_login: 'beto', user_name: 'Beto', tier: '2000', is_gift: false }, replies: ['🎉 Beto subscribed at tier 2! Welcome to the family'] },
+          { kind: 'event', type: 'channel.subscribe', data: { user_id: '555', user_login: 'eli', user_name: 'Eli', tier: '1000', is_gift: true }, replies: [] },
           { kind: 'event', type: 'channel.subscription.gift', data: { user_id: '333', user_login: 'carla', user_name: 'Carla', total: 5, tier: '1000', is_anonymous: false }, replies: ['🎁 Carla gifted 5 subs. Thank you!'] },
           { kind: 'event', type: 'channel.subscription.gift', data: { user_id: null, user_login: null, user_name: null, total: 1, tier: '1000', is_anonymous: true }, replies: ['🎁 Someone anonymous gifted 1 subs. Thank you!'] },
           { kind: 'event', type: 'channel.cheer', data: { user_id: '111', user_login: 'ana', user_name: 'Ana', bits: 100, message: 'Cheer100 let\'s go!', is_anonymous: false }, replies: ['💎 Ana cheered 100 bits: Cheer100 let\'s go!'] },
@@ -800,6 +803,7 @@ export const RECIPES: Recipe[] = [
           'Each event has its data in `{DATA...}`, with Twitch\'s field names: the [Events](/docs/events) page lists those of each one.',
           'The tier arrives as `1000`, `2000`, or `3000`: `{math=({DATA.tier} / 1000)}` turns it into 1, 2, or 3.',
           'In anonymous gifts `user_name` is empty: the `if` shows another text.',
+          'Twitch also sends an `onsub` for each gifted sub, with `is_gift` set to `true`: the `if` says nothing for those, so a gift of 10 subs gives a single message.',
         ],
       },
     },
@@ -1182,7 +1186,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['crearclip'],
             subcommand: true,
-            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
             description: 'Crea el clip',
             request: {
               method: 'POST',
@@ -1194,11 +1198,14 @@ export const RECIPES: Recipe[] = [
           { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!crearclip)} / El stream está offline: no hay nada para clipear)}', description: 'Crea un clip del momento' },
         ],
         conversation: [
-          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Creando el clip: en 20 segundos les paso el link'] },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
           'El bot tiene el permiso `clips:edit`, así que el request usa su token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
           '`!clip` revisa `{STREAM_IS_ONLINE}` antes de llamar al subcomando que hace el request.',
+          'Twitch contesta enseguida con el ID, pero tarda unos segundos en procesar el clip: si abren el link antes, Twitch dice que no se puede ver. Por eso el link sale 20 segundos después, con `{delay=(...)}`.',
+          'Twitch contesta aunque después no pueda crear el clip. Si el link nunca abre, revisa en Twitch que la cuenta del bot pueda hacer clips en tu canal: los clips se pueden desactivar o limitar en la configuración del canal.',
           'Lo pueden usar suscriptores, VIPs y moderadores (cada casilla por separado), para que no se llene de clips.',
         ],
       },
@@ -1210,7 +1217,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['makeclip'],
             subcommand: true,
-            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
             description: 'Creates the clip',
             request: {
               method: 'POST',
@@ -1222,11 +1229,14 @@ export const RECIPES: Recipe[] = [
           { kind: 'command', aliases: ['clip'], roles: ['SUBSCRIPTOR', 'VIP', 'MOD'], response: '{if=({STREAM_IS_ONLINE} == true / {command=(!makeclip)} / The stream is offline: there is nothing to clip)}', description: 'Clips the moment' },
         ],
         conversation: [
-          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Making the clip: the link is coming in 20 seconds'] },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
           'The bot has the `clips:edit` permission, so the request uses its token: `{TWITCH_BOT_ACCESS_TOKEN}`.',
           '`!clip` checks `{STREAM_IS_ONLINE}` before calling the subcommand that makes the request.',
+          'Twitch answers right away with the ID, but takes a few seconds to process the clip: opened before that, Twitch says it cannot be viewed. That is why the link goes out 20 seconds later, with `{delay=(...)}`.',
+          'Twitch answers even when it cannot make the clip later. If the link never opens, check on Twitch that the bot\'s account can make clips on your channel: clips can be turned off or limited in the channel\'s settings.',
           'Subscribers, VIPs, and moderators can use it (each box on its own), so it does not fill up with clips.',
         ],
       },
@@ -1424,6 +1434,7 @@ export const RECIPES: Recipe[] = [
           'El texto del sub tiene 1 segundo de espera, así aparece cuando el video ya arrancó.',
           'El overlay no corre funciones: muestra los datos como llegan. El tier llega como `1000`, `2000` o `3000`; para mostrarlo como 1, 2 o 3, calcúlalo en el chat como en la receta [Agradecer follows, subs, regalos, bits y raids](/docs/recipes/thanks).',
           'En un regalo anónimo `{DATA.user_name}` llega vacío y el texto empieza con «regaló».',
+          'Twitch también manda un `onsub` por cada sub regalada: con 5 regaladas se ven 5 alertas de sub después de la del regalo. Activa **Esperar su turno** en los dos disparadores para que salgan de a una, o usa las [alertas base](/docs/overlay#base-alerts), que saltean las regaladas.',
         ],
       },
       en: {
@@ -1457,6 +1468,7 @@ export const RECIPES: Recipe[] = [
           'The sub text waits 1 second, so it shows once the video has started.',
           'The overlay runs no functions: it shows the data as it arrives. The tier arrives as `1000`, `2000`, or `3000`; to show it as 1, 2, or 3, work it out in the chat as in the recipe [Thank follows, subs, gifts, bits, and raids](/docs/recipes/thanks).',
           'In an anonymous gift `{DATA.user_name}` is empty and the text starts with “gifted”.',
+          'Twitch also sends an `onsub` for each gifted sub: 5 gifted subs show 5 sub alerts after the gift one. Turn on **Wait its turn** on both triggers so they show one at a time, or use the [base alerts](/docs/overlay#base-alerts), which skip the gifted ones.',
         ],
       },
     },
@@ -1690,7 +1702,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['crearclip'],
             subcommand: true,
-            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            response: '🎬⏳ Creando el clip: en 20 segundos les paso el link{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
             description: 'Crea el clip',
             request: {
               method: 'POST',
@@ -1705,17 +1717,18 @@ export const RECIPES: Recipe[] = [
             trigger: { command: 'clip' },
             cooldown: 60,
             elements: [
-              { type: 'iframe', url: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}&autoplay=true', delay: 15, duration: 30 },
+              { type: 'iframe', url: 'https://rungebot.app/clipviewer/?vol=0.0&clip={ENDPOINT_RESPONSE.data.0.id}&fullwidth&dur=35', delay: 30, duration: 35 },
             ],
           },
         ],
         conversation: [
-          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], overlay: 'el clip, 15 segundos después, durante 30 segundos' },
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Creando el clip: en 20 segundos les paso el link'], overlay: 'el clip, 30 segundos después, durante 35 segundos' },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
           'Los dos comandos son los de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta del request que hace `!crearclip`.',
-          'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 15 segundos.',
-          '`{OVERLAY_HOST}` es el `parent` que pide Twitch para mostrar un clip en otra página.',
+          'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 30 segundos. Si todavía no está, el [visor de clips](/docs/tools#clips) lo sigue esperando.',
+          '`vol=0.0` lo silencia, porque es un clip de tu propio stream; `fullwidth` estira el marco a todo el ancho del elemento, y `dur=35` hace que se despida antes de que termine el elemento.',
           'El cooldown de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
         ],
       },
@@ -1727,7 +1740,7 @@ export const RECIPES: Recipe[] = [
             kind: 'command',
             aliases: ['makeclip'],
             subcommand: true,
-            response: '🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id}',
+            response: '🎬⏳ Making the clip: the link is coming in 20 seconds{delay=(20 / 🎬 Clip: https://clips.twitch.tv/{ENDPOINT_RESPONSE.data.0.id})}',
             description: 'Creates the clip',
             request: {
               method: 'POST',
@@ -1742,17 +1755,18 @@ export const RECIPES: Recipe[] = [
             trigger: { command: 'clip' },
             cooldown: 60,
             elements: [
-              { type: 'iframe', url: 'https://clips.twitch.tv/embed?clip={ENDPOINT_RESPONSE.data.0.id}&parent={OVERLAY_HOST}&autoplay=true', delay: 15, duration: 30 },
+              { type: 'iframe', url: 'https://rungebot.app/clipviewer/?vol=0.0&clip={ENDPOINT_RESPONSE.data.0.id}&fullwidth&dur=35', delay: 30, duration: 35 },
             ],
           },
         ],
         conversation: [
-          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'], overlay: 'the clip, 15 seconds later, for 30 seconds' },
+          { kind: 'chat', user: 'subscriber', message: '!clip', replies: ['🎬⏳ Making the clip: the link is coming in 20 seconds'], overlay: 'the clip, 30 seconds later, for 35 seconds' },
+          { kind: 'wait', seconds: 20, replies: ['🎬 Clip: https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage'] },
         ],
         notes: [
           'Both commands come from the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of the request `!makeclip` makes.',
-          'Twitch takes a few seconds to process a new clip: hence the 15-second delay.',
-          '`{OVERLAY_HOST}` is the `parent` Twitch asks for to show a clip on another page.',
+          'Twitch takes a few seconds to process a new clip: hence the 30-second delay. If it is not ready yet, the [clip viewer](/docs/tools#clips) keeps waiting for it.',
+          '`vol=0.0` mutes it, because it is a clip of your own stream; `fullwidth` stretches the frame to the full width of the element, and `dur=35` makes it leave before the element ends.',
           'The 60-second cooldown keeps several clips in a row from overlapping on screen.',
         ],
       },
