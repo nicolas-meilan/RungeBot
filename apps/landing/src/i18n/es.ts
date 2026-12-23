@@ -62,7 +62,6 @@ export const es: Messages = {
       download: 'Descargar para Windows',
       requirements: 'Windows 10 / 11 · 64 bits',
       web: 'Panel web',
-      webText: 'Desde cualquier navegador, sin instalar',
       guide: 'Lee la guía',
       stageLabel: 'El panel de RungeBot, el chat del stream con el bot respondiendo y una alerta en el overlay de OBS',
       panelMenu: ['Inicio', 'Comandos', 'Reacciones', 'Eventos', 'Timers', 'Listas', 'Overlay', 'Inteligencia Artificial', 'Configuración'],
@@ -203,8 +202,8 @@ export const es: Messages = {
       title: 'En vivo en tres pasos',
       items: [
         { title: 'Instala', text: 'Descarga RungeBot para Windows o Linux y ábrelo. Sin Node, sin terminal, sin archivos de configuración.' },
-        { title: 'Entra con Twitch', text: 'Conecta tu canal y elige la cuenta del bot: una segunda cuenta o la tuya.' },
-        { title: 'Suma el overlay a OBS', text: 'Copia la URL del overlay desde la bandeja y agrégala como fuente de navegador. Listo.' },
+        { title: 'Entra con Twitch', text: 'Tu cuenta ya queda como bot, y con un clic activas comandos, agradecimientos y alertas.' },
+        { title: 'Suma el overlay a OBS', text: 'Al terminar te damos el enlace: agrégalo como fuente de navegador. Listo.' },
       ],
     },
     faq: {
@@ -220,9 +219,9 @@ export const es: Messages = {
         ask: 'Reporta en GitHub',
       },
       items: [
-        { id: 'faq-smartscreen', question: 'Windows dice que protegió mi PC. ¿Es seguro?', answer: MICROSOFT_STORE_URL
-          ? `Sí. Si lo instalas desde la Microsoft Store, Windows no avisa: la Store revisa la app y la firma. El instalador de GitHub todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.`
-          : `Sí. El instalador de RungeBot todavía no está firmado, así que SmartScreen avisa como con cualquier app nueva: haz clic en "Más información" y "Ejecutar de todas formas". El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
+        { id: 'faq-install', question: '¿Cómo lo instalo?', answer: MICROSOFT_STORE_URL
+          ? `En Windows, desde la Microsoft Store: se instala con un clic y se actualiza solo. En Linux, abre el .deb si usas Ubuntu o Debian, o usa el AppImage en otras distribuciones. Todos los archivos también están en GitHub, con el checksum de cada uno; si bajas de ahí el instalador de Windows, que todavía no está firmado, Windows puede pedirte confirmarlo con "Más información" y "Ejecutar de todas formas".`
+          : `En Windows, descarga el instalador y ábrelo; como todavía no está firmado, Windows puede pedirte confirmarlo con "Más información" y "Ejecutar de todas formas". En Linux, abre el .deb si usas Ubuntu o Debian, o usa el AppImage en otras distribuciones. El código está abierto en GitHub, y cada release lista el checksum de cada archivo.` },
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: comandos, timers, sorteos, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas del overlay, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },

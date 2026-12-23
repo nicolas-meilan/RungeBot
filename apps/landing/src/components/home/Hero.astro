@@ -5,7 +5,6 @@ import { RELEASES_URL } from '../../links';
 import Icon from '../Icon.astro';
 import DownloadButton from './DownloadButton.astro';
 import HeroStage from './HeroStage.astro';
-import SoonBadge from './SoonBadge.astro';
 
 interface Props {
   t: Messages['home'];
@@ -22,14 +21,10 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
     <p class="lead mt-5">{t.hero.lead}</p>
     <div class="mt-8 grid max-w-[490px] gap-3">
       <DownloadButton t={t} />
-      <a class="btn btn-big hype lift" href="#upcoming">
-        <Icon name="globe" color="var(--sky)" />
-        <span>{t.hero.web}<small>{t.hero.webText}</small></span>
-        <SoonBadge label={t.soon} />
-      </a>
       <div class="flex flex-wrap items-center gap-2">
         <a class="plat plat-ready" href={RELEASES_URL}><Icon name="linux" size={14} />Linux · {t.available}</a>
         <span class="plat"><span class="pulse"></span>macOS · {t.soonShort}</span>
+        <a class="plat" href="#upcoming"><span class="pulse"></span>{t.hero.web} · {t.soonShort}</a>
         <a href={guide} class="ml-1 inline-flex items-center gap-1.5 text-sm text-fg-soft hover:text-fg">
           <Icon name="book" size={16} />
           {t.hero.guide}

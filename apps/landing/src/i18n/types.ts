@@ -106,7 +106,6 @@ export interface Messages {
       download: string;
       requirements: string;
       web: string;
-      webText: string;
       guide: string;
       stageLabel: string;
       /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, overlay, AI, settings. */
