@@ -48,7 +48,7 @@ const openDialog = async () => {
   await userEvent.click(button);
   return screen.findByRole('dialog', { name: 'Base alerts' });
 };
-const NAMES = ['Follow', 'Subscription', 'Bits', 'Raid'];
+const NAMES = ['Follow', 'Subscription', 'Gifted subs', 'Bits', 'Raid'];
 const checkbox = (dialog: HTMLElement, name: string) => within(dialog).getByRole<HTMLInputElement>('checkbox', { name });
 const saveButton = (dialog: HTMLElement, name: string) => within(dialog).getByRole<HTMLButtonElement>('button', { name });
 
@@ -91,6 +91,10 @@ describe('base alert URLs', () => {
       page: 'https://rungebot.app/alert/', text: '100% & #1 + Lu&na #1!', sound: 'arcade', vol: '0.2', dur: '8',
     });
     expect(opened(baseAlertUrl('onsub', 'Hi', false), { is_gift: true })).toMatchObject({ gifted: 'true', sound: 'arcade' });
+    // The gift itself always shows; an anonymous one has no name, and the page drops its comma.
+    expect(opened(baseAlertUrl('ongift', baseAlertMessage('es', 'ongift'), false), { user_name: '' })).toEqual({
+      page: 'https://rungebot.app/alert/', text: '🎁 ¡Gracias por regalar suscripciones, ! 💜 ¡Qué generosidad! 🎉', sound: 'arcade', vol: '0.2', dur: '8',
+    });
     expect(opened(baseAlertUrl('onraid', baseAlertMessage('es', 'onraid'), true), { from_broadcaster_user_login: 'luna', from_broadcaster_user_name: 'Luna' })).toEqual({
       page: 'https://rungebot.app/clipviewer/', channel: 'luna', text: '💜 ¡Gracias por la raid, Luna! 🚀 ¡Bienvenidos todos! 🫶🎮', vol: '0.2', dur: '70',
     });
@@ -128,7 +132,7 @@ describe('overlay first visit', () => {
     await userEvent.click(within(first).getByRole('button', { name: 'Choose alerts' }));
     const alerts = await step('Base alerts');
     expect(guide()).toBeNull();
-    await userEvent.click(saveButton(alerts, 'Add 4 alerts'));
+    await userEvent.click(saveButton(alerts, 'Add 5 alerts'));
 
     await step('Take them to OBS');
     await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
@@ -185,9 +189,9 @@ describe('base alerts dialog', () => {
     await skipGuide();
     await userEvent.click(await screen.findByRole('button', { name: 'Choose alerts' }));
     const dialog = await screen.findByRole('dialog', { name: 'Base alerts' });
-    await userEvent.click(saveButton(dialog, 'Add 4 alerts'));
+    await userEvent.click(saveButton(dialog, 'Add 5 alerts'));
 
-    await findToast('4 alerts saved.');
+    await findToast('5 alerts saved.');
     expect(received).toEqual(BASE_ALERT_EVENTS.map((event) => (
       baseAlertTrigger({ event, message: baseAlertMessage('en', event), withClip: true, width: 1920, height: 1080 })
     )));
@@ -202,12 +206,13 @@ describe('base alerts dialog', () => {
     renderApp(PAGE);
     const dialog = await openDialog();
     expect(screen.queryByText('Start with the base alerts')).toBeNull();
-    expect(NAMES.map((name) => checkbox(dialog, name).checked)).toEqual([false, true, false, true]);
+    expect(NAMES.map((name) => checkbox(dialog, name).checked)).toEqual([false, true, true, false, true]);
     expect(within(dialog).queryByText(REPLACE_WARNING)).toBeNull();
 
     await userEvent.click(checkbox(dialog, 'Follow'));
     expect(within(dialog).getByText(REPLACE_WARNING)).toBeTruthy();
     await userEvent.click(checkbox(dialog, 'Subscription'));
+    await userEvent.click(checkbox(dialog, 'Gifted subs'));
     await userEvent.click(checkbox(dialog, 'With a clip of theirs'));
     await userEvent.click(saveButton(dialog, 'Add 1 and replace 1'));
     await findToast('2 alerts saved.');
@@ -222,8 +227,8 @@ describe('base alerts dialog', () => {
     const dialog = await openDialog();
     await writeTemplate('Message: Follow', 'Yay, {DATA.user_name}!');
     await chooseOption('Language of the messages', 'Español');
-    await userEvent.click(saveButton(dialog, 'Add 4 alerts'));
-    await findToast('4 alerts saved.');
+    await userEvent.click(saveButton(dialog, 'Add 5 alerts'));
+    await findToast('5 alerts saved.');
     expect(received[0]!.elements[0]!.config.url).toContain('text=Yay, {DATA.user_name}!&');
     expect(received[1]!.elements[0]!.config.url).toContain('¡Gracias por suscribirte');
   });
@@ -234,9 +239,9 @@ describe('base alerts dialog', () => {
     renderApp(PAGE);
     const dialog = await openDialog();
     await writeTemplate('Message: Follow', ' ');
-    expect(saveButton(dialog, 'Add 4 alerts').disabled).toBe(true);
+    expect(saveButton(dialog, 'Add 5 alerts').disabled).toBe(true);
     await userEvent.click(checkbox(dialog, 'Follow'));
-    expect(saveButton(dialog, 'Add 3 alerts').disabled).toBe(false);
+    expect(saveButton(dialog, 'Add 4 alerts').disabled).toBe(false);
     for (const name of NAMES.slice(1)) await userEvent.click(checkbox(dialog, name));
     expect(saveButton(dialog, 'Add 0 alerts').disabled).toBe(true);
   });
@@ -245,7 +250,7 @@ describe('base alerts dialog', () => {
     mockSession();
     const received = mockOverlay({ fails: 'onsub' });
     renderApp(PAGE);
-    await userEvent.click(saveButton(await openDialog(), 'Add 4 alerts'));
+    await userEvent.click(saveButton(await openDialog(), 'Add 5 alerts'));
     expect(await screen.findByText(/It did not work\./)).toBeTruthy();
     expect(received.map(({ trigger }) => trigger.eventKey)).toEqual(['onfollow']);
     expect(screen.getByRole('dialog', { name: 'Base alerts' })).toBeTruthy();
