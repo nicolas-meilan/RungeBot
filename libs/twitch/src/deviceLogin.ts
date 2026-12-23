@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import logger from '@runge-bot/core/utils/logger';
 import {
-  type DeviceAuthorization, getScopesForRoles, missingScopes, pollDeviceAuthorization, startDeviceAuthorization,
+  type DeviceAuthorization, getPanelLoginRequestScopes, missingScopes, pollDeviceAuthorization, startDeviceAuthorization,
 } from './auth';
 import { type AccountLoginPlan, LoginError, LoginFlow, type LoginRequest, type LoginResult, UNKNOWN_LOGIN_MESSAGE } from './loginFlow';
 import { identifyPanelLogin, type PanelIdentity } from './panelLogin';
@@ -66,7 +66,7 @@ export class DeviceLoginFlow {
   async begin(request: DeviceLoginRequest): Promise<{ id: string; state: Extract<DeviceLoginState, { status: 'pending' }> }> {
     this.purgeExpired();
     const plan = request.kind === 'account' ? await this.logins.prepareAccountLogin(request) : undefined;
-    const scopes = plan?.scopes ?? getScopesForRoles(['broadcaster']);
+    const scopes = plan?.scopes ?? getPanelLoginRequestScopes();
     const authorization = await this.authorize(scopes);
     const id = randomBytes(32).toString('base64url');
     const login: PendingDeviceLogin = {
@@ -149,7 +149,7 @@ export class DeviceLoginFlow {
       logger.info(`${identity.login} is also a bot: Twitch has to authorize the scopes of every role.`);
       return this.pendingState(login);
     }
-    const { account } = await this.logins.completeBroadcaster(tokenIdentity, tokens);
+    const { account } = await this.logins.completeBroadcaster(tokenIdentity, tokens, identity.moderatedTwitchIds);
     return { status: 'done', outcome: { kind: 'panel', identity, accountId: account.id } };
   }
 

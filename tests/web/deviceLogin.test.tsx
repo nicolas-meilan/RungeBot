@@ -4,9 +4,19 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DESKTOP_BRIDGE_KEY, type DesktopBridge } from '@runge-bot/contracts/desktop';
 import type { DeviceLoginState } from '@runge-bot/contracts/deviceLogin';
-import type { Session } from '@runge-bot/contracts/session';
+import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
 import i18n from '../../apps/web/src/i18n';
+import { stopPanelTelemetry } from '../../apps/web/src/telemetry/telemetryClient';
 import { mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
+
+/** posthog-js, replaced: what the panel sends with statistics on. */
+const posthog = vi.hoisted(() => ({
+  init: vi.fn(), register: vi.fn(), capture: vi.fn(), captureException: vi.fn(), has_opted_out_capturing: vi.fn(() => false),
+}));
+vi.mock('posthog-js', () => ({ default: posthog }));
+const STATS: PanelTelemetry = {
+  enabled: true, key: 'phc_test', host: 'https://eu.i.posthog.com', installationId: 'install-1', accountId: 'account-1',
+};
 
 const CHANNEL = '/channels/00000000-0000-4000-8000-000000000001';
 const NEW_CHANNEL = { id: '00000000-0000-4000-8000-000000000001', name: 'streamer', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false } as const;
@@ -91,6 +101,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  stopPanelTelemetry();
+  posthog.capture.mockClear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   delete (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY];
@@ -137,6 +149,8 @@ describe('Twitch logins in the desktop app', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Log in with Twitch' }));
     const dialog = await screen.findByRole('dialog', { name: 'Log in with Twitch' });
     await within(dialog).findByText('CODE1');
+    expect(within(dialog).getByRole('note').textContent).toContain('Activate your device');
+    expect(within(dialog).queryByRole('button', { name: 'Copy link' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Open Twitch again' }));
     expect(bridge.openExternal).toHaveBeenCalledTimes(2);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Copy code' }));
@@ -217,7 +231,9 @@ describe('Twitch logins in the desktop app', () => {
 
   it('logs in a bot that is another account without opening the browser: the person may use their phone', async () => {
     const bridge = installBridge();
-    mockSession({ ...SESSION, channels: [NEW_CHANNEL] } as Session);
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mockSession({ ...SESSION, channels: [NEW_CHANNEL] } as Session, STATS);
     mockStatus({ running: false, online: false, paused: null });
     const logins = mockDeviceLogins(() => [pending(1, { account: 'mybot' }), { status: 'done', account: 'mybot' }]);
     renderApp('/setup');
@@ -230,6 +246,10 @@ describe('Twitch logins in the desktop app', () => {
     expect(within(dialog).getByText(/not yours: open/)).toBeTruthy();
     expect(within(dialog).getByText('twitch.tv/activate')).toBeTruthy();
     expect(bridge.openExternal).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith('https://www.twitch.tv/activate?public=true&device-code=CODE1');
+    expect(await within(dialog).findByRole('button', { name: 'Link copied' })).toBeTruthy();
+    expect(posthog.capture).toHaveBeenCalledWith('device_login_link_copied', {});
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Open in this browser' }));
     expect(bridge.openExternal).toHaveBeenCalledWith('https://www.twitch.tv/activate?public=true&device-code=CODE1');

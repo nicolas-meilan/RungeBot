@@ -1,6 +1,7 @@
 import type { PostHog, PostHogConfig } from 'posthog-js';
 import type { PanelTelemetry } from '@runge-bot/contracts/session';
 import { redactExceptionProperties } from '@runge-bot/contracts/telemetryRedaction';
+import { useSyncExternalStore } from 'react';
 
 /**
  * The panel's anonymous usage (Plan H). Only when the server says so (GET /api/session/telemetry: the installation
@@ -66,6 +67,12 @@ export const posthogConfig = (settings: EnabledPanelTelemetry, knownValues: () =
 });
 
 let client: PanelTelemetryClient | undefined;
+const listeners = new Set<() => void>();
+const setClient = (next: PanelTelemetryClient | undefined) => {
+  if (client === next) return;
+  client = next;
+  for (const listener of listeners) listener();
+};
 let started: string | undefined;
 /** The current account's names: posthog-js keeps its first configuration when another account starts it again. */
 let currentNames: () => readonly string[] = () => [];
@@ -99,7 +106,7 @@ export const startPanelTelemetry = async (
       posthog.clear_opt_in_out_capturing();
     }
     posthog.register({ ...clean(base), channel_id: settings.accountId, platform: 'twitch', mode: base.mode ?? 'web', $process_person_profile: false });
-    client = posthog;
+    setClient(posthog);
     return true;
   } catch {
     if (started === id) started = undefined;
@@ -110,8 +117,18 @@ export const startPanelTelemetry = async (
 /** Stops sending (statistics turned off, logged out). Nothing is captured without `client`, so no opt-out is stored. */
 export const stopPanelTelemetry = (): void => {
   started = undefined;
-  client = undefined;
+  setClient(undefined);
 };
+
+/**
+ * Whether the panel sends now, as React state: for an event of something that shows at once (a first-run prompt),
+ * which would otherwise be lost while posthog-js loads.
+ */
+export const usePanelTelemetryActive = (): boolean => useSyncExternalStore(
+  (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  isPanelTelemetryActive,
+  () => false,
+);
 
 const clean = (properties: PanelEventProperties): Record<string, Value> => (
   Object.fromEntries(Object.entries(properties).filter((entry): entry is [string, Value] => entry[1] !== undefined))

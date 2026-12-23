@@ -2,10 +2,12 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
 import type { RunningApplication } from '../../../apps/server/src/index';
+import { createAccountTokenStore } from '@runge-bot/twitch/auth';
+import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
 import { useMockNetwork } from '../../helpers/network';
 import {
-  completePanelLogin, createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv,
+  createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv,
 } from '../../helpers/server';
 
 const network = useMockNetwork();
@@ -41,6 +43,8 @@ const BROADCASTER_SCOPES = [
   'user:read:moderated_channels',
 ];
 const BOT_SCOPES = ['chat:edit', 'chat:read', 'clips:edit', 'moderator:manage:banned_users', 'moderator:read:followers'];
+/** What every panel login asks for: the broadcaster's scopes and the bot's. */
+const PANEL_SCOPES = [...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort();
 
 let application: RunningApplication | undefined;
 let url: string;
@@ -118,7 +122,7 @@ describe('panel login', () => {
   it('is the broadcaster login: it stores the tokens and opens a session with the connected channel', async () => {
     const start = await request(url, '/auth/twitch/panel');
     const location = new URL(start.headers.location!);
-    expect(location.searchParams.get('scope')).toBe(BROADCASTER_SCOPES.join(' '));
+    expect(location.searchParams.get('scope')).toBe(PANEL_SCOPES.join(' '));
     // Twitch shows the account, so another one can be chosen.
     expect(location.searchParams.get('force_verify')).toBe('true');
 
@@ -149,21 +153,22 @@ describe('panel login', () => {
     await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(OWNER_USER_ID));
   });
 
-  it('logs in again with the scopes of every role an account that is also a bot, so its bot keeps working', async () => {
+  it('logs in an account that is also a bot at once: the first login already asks for its bot\'s scopes', async () => {
     const start = await request(url, '/auth/twitch/panel?returnTo=/setup');
-    const first = await request(url, `/auth/twitch/callback?code=botty&state=${new URL(start.headers.location!).searchParams.get('state')}`);
-    expect(first.status).toBe(302);
-    const again = new URL(first.headers.location!);
-    expect(again.origin + again.pathname).toBe('https://id.twitch.tv/oauth2/authorize');
-    expect(again.searchParams.get('scope')).toBe([...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort().join(' '));
-    expect(again.searchParams.has('force_verify')).toBe(false);
-    expect(first.headers['set-cookie']).toBeUndefined();
-    await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toBeUndefined();
-
-    const done = await completePanelLogin(url, again.toString(), 'botty');
+    const done = await request(url, `/auth/twitch/callback?code=botty&state=${new URL(start.headers.location!).searchParams.get('state')}`);
     expect(done).toMatchObject({ status: 302, headers: { location: '/setup' } });
     expect(String(done.headers['set-cookie']?.[0])).toMatch(/^runge_bot_session=/);
     await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toEqual({ access_token: 'botty-a', refresh_token: 'botty-r' });
+  });
+
+  it('refuses a panel login that lacks the bot\'s scopes, and stores nothing', async () => {
+    mockTwitchAccounts(network, { partial: { ...BOT, scopes: BROADCASTER_SCOPES } });
+    const start = await request(url, '/auth/twitch/panel');
+    const first = await request(url, `/auth/twitch/callback?code=partial&state=${new URL(start.headers.location!).searchParams.get('state')}`);
+    // The panel login checks the scopes it asked for: without the bot's, nothing is stored.
+    expect(first.status).toBe(302);
+    expect(new URL(first.headers.location!, 'http://x').searchParams.get('loginError')).toBe(`The panel login did not grant: ${BOT_SCOPES.filter((scope) => !BROADCASTER_SCOPES.includes(scope)).join(', ')}.`);
+    await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toBeUndefined();
   });
 
   it('sends a browser that already has a session straight back, without Twitch', async () => {
@@ -194,11 +199,37 @@ describe('panel login', () => {
     ]);
   });
 
-  it('gives every other account its own channel, waiting for a bot', async () => {
+  it('gives every other account its own channel, with its own account as the bot, and starts it', async () => {
+    supervisor.startChannel.mockClear();
     const cookie = await panelLogin(url, 'stranger');
     await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
-      status: 200, body: { channels: [{ name: 'stranger', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false }] },
+      status: 200, body: { channels: [{ name: 'stranger', access: 'broadcaster', bot: 'stranger', broadcasterConnected: true, ready: true }] },
     });
+    const stranger = (await getBootedRepos().users.getUserByTwitchUsername('stranger'))!;
+    await vi.waitFor(() => expect(supervisor.startChannel).toHaveBeenCalledWith(stranger.id));
+  });
+
+  it('keeps the bot a channel already has', async () => {
+    await panelLogin(url, 'streamer');
+    await expect(getBootedRepos().channels.getChannelBot('streamer')).resolves.toMatchObject({ twitchUsername: 'botty' });
+  });
+
+  it('gives no bot to the channel of someone who moderates another channel here', async () => {
+    const cookie = await panelLogin(url, 'mod');
+    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
+      body: { channels: [{ name: 'moddy', access: 'broadcaster', bot: null, broadcasterConnected: true, ready: false }] },
+    });
+  });
+
+  it('leaves a channel without a bot when the account\'s login lacks the bot\'s scopes', async () => {
+    // An older login: the account and its tokens, from before the panel asked for the bot's scopes.
+    await getBootedRepos().users.ensureUser(STRANGER.user_id, STRANGER.login);
+    const logins = new LoginFlow(getBootedRepos(), createAccountTokenStore(getBootedRepos()));
+    await logins.completeBroadcaster({ ...STRANGER, scopes: BROADCASTER_SCOPES }, { access_token: 'a', refresh_token: 'r' });
+    await expect(getBootedRepos().channels.getChannelBot('stranger')).resolves.toBeUndefined();
+    // Its next login with every scope makes it its own bot.
+    await logins.completeBroadcaster({ ...STRANGER, scopes: PANEL_SCOPES }, { access_token: 'b', refresh_token: 'r' });
+    await expect(getBootedRepos().channels.getChannelBot('stranger')).resolves.toMatchObject({ twitchUsername: 'stranger' });
   });
 
   it('refuses requests without a valid session', async () => {
@@ -258,7 +289,7 @@ describe('panel login', () => {
     state = new URL(start.headers.location!).searchParams.get('state');
     const done = await request(url, `/auth/twitch/callback?code=noscope&state=${state}`);
     expect(done.status).toBe(302);
-    expect(failure(done.headers.location)).toEqual(['/', `The panel login did not grant: ${BROADCASTER_SCOPES.join(', ')}.`]);
+    expect(failure(done.headers.location)).toEqual(['/', `The panel login did not grant: ${PANEL_SCOPES.join(', ')}.`]);
     expect(done.headers['set-cookie']).toBeUndefined();
   });
 

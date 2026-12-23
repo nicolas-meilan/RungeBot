@@ -10,10 +10,12 @@ export const backLinkClass = 'inline-flex w-fit items-center gap-1.5 text-[13px]
 /** Where the Shell shows the page's header: above the part that scrolls, so the page never scrolls under it. */
 export const PageHeaderSlot = createContext<HTMLElement | null>(null);
 
-const PageHeaderContent = ({ title, titleId, description, actions, back }: {
+const PageHeaderContent = ({ title, titleId, description, status, actions, back }: {
   title: ReactNode;
   titleId?: string;
   description?: ReactNode;
+  /** Under the line about the page, on every screen: the state of what the page is about. */
+  status?: ReactNode;
   actions?: ReactNode;
   /** A <Link className={backLinkClass}> to the page above, with <BackIcon />. */
   back?: ReactNode;
@@ -24,6 +26,7 @@ const PageHeaderContent = ({ title, titleId, description, actions, back }: {
       <div className="min-w-0">
         <h1 id={titleId} className="m-0 truncate text-2xl font-bold tracking-tight text-fg sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1.5 mb-0 hidden max-w-3xl text-sm text-fg-muted lg:block">{description}</p>}
+        {status && <div className="mt-2.5 flex flex-wrap items-center gap-2">{status}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-2.5">{actions}<DonateButton /></div>
     </div>

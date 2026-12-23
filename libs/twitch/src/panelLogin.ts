@@ -6,7 +6,7 @@ import logger from '@runge-bot/core/utils/logger';
 import type { Tokens } from '@runge-bot/core/domain/accounts';
 import type { TwitchAccount } from '@runge-bot/core/domain/channel';
 import {
-  type AccountTokenStore, buildLoginUrl, createCodeVerifier, fetchTokens, getScopesForRoles, missingScopes, MODERATED_CHANNELS_SCOPE,
+  type AccountTokenStore, buildLoginUrl, createCodeVerifier, fetchTokens, getPanelLoginRequestScopes, missingScopes, MODERATED_CHANNELS_SCOPE,
   validateAccessToken, type ValidIdentity,
 } from './auth';
 import { LOGIN_TTL_MS, LoginError, UNKNOWN_LOGIN_MESSAGE } from './loginFlow';
@@ -27,7 +27,7 @@ export interface PanelLoginResult {
   /** The tokens of the login, and what Twitch says they grant: the caller stores them as the account's. */
   tokens: Tokens;
   tokenIdentity: ValidIdentity;
-  /** The scopes this login asked for (the broadcaster's, or every role's in the extended one). */
+  /** The scopes this login asked for (the broadcaster's and the bot's, or every role's in the extended one). */
   scopes: string[];
   /** Whether this was the extended login, which already asked for the scopes of every role. */
   extended: boolean;
@@ -36,7 +36,7 @@ export interface PanelLoginResult {
 }
 
 export interface BeginPanelLoginOptions {
-  /** The scopes to ask for. Default: the broadcaster's. */
+  /** The scopes to ask for. Default: the broadcaster's and the bot's (getPanelLoginRequestScopes). */
   scopes?: string[];
   /** A second login for an account with more roles, which asks for all of their scopes. */
   extended?: boolean;
@@ -119,7 +119,7 @@ export class PanelLoginFlow {
   constructor(private readonly now: () => number = Date.now) {}
 
   /** The Twitch page of a new panel login. */
-  begin(returnTo?: string, { scopes = getScopesForRoles(['broadcaster']), extended = false }: BeginPanelLoginOptions = {}): { id: string; url: string } {
+  begin(returnTo?: string, { scopes = getPanelLoginRequestScopes(), extended = false }: BeginPanelLoginOptions = {}): { id: string; url: string } {
     this.purgeExpired();
     const id = randomBytes(32).toString('base64url');
     const codeVerifier = createCodeVerifier();

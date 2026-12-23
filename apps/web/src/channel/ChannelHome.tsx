@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Activity as ActivityIcon, Bot, MessageSquare, Radio, Send, Wrench } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
+import { Activity as ActivityIcon, ChevronRight, Send, Star, TriangleAlert, Wrench } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { channelStatusSchema } from '@runge-bot/contracts/channels';
 import type { PanelChannel } from '@runge-bot/contracts/session';
 import { apiRequest, isApiError } from '../api/apiClient';
@@ -13,63 +14,62 @@ import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
-import { cn } from '../ui/cn';
-import { Field, Input } from '../ui/form';
+import { Input } from '../ui/form';
 import { EmptyState, PageHeader } from '../ui/layout';
-import { Alert, ErrorMessage, errorMessage, Success } from '../ui/messages';
+import { Alert, errorMessage, Success } from '../ui/messages';
 import { Skeleton } from '../ui/Skeleton';
 import { TwitchLoginAction } from '../session/TwitchLoginAction';
 import { BotStatusPill } from './BotStatusPill';
+import { ChannelIdeas } from './ChannelIdeas';
 import { useCurrentChannel } from './currentChannel';
+import { FirstRunPack } from './FirstRunPack';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
-import { StarterPackEntry } from './StarterPack';
+import { trackPanelEvent } from '../telemetry/telemetryClient';
 
-const StatusTile = ({ icon, label, children, on }: { icon: ReactNode; label: string; children: ReactNode; on: boolean }) => (
-  <div className="flex items-center gap-4 rounded-xl border border-line bg-bg/50 p-4">
-    <span
-      className={cn('grid size-11 shrink-0 place-items-center rounded-xl [&_svg]:size-5', on ? 'bg-ok-soft text-ok' : 'bg-active text-fg-muted')}
-      aria-hidden
-    >
-      {icon}
-    </span>
-    <dl className="m-0 flex min-w-0 flex-col gap-1">
-      <dt className="text-xs font-medium tracking-wide text-fg-muted uppercase">{label}</dt>
-      <dd className="m-0">{children}</dd>
-    </dl>
-  </div>
-);
-
-const StatusCard = ({ channelId }: { channelId: string }) => {
+/** Whether the bot is in the chat and whether the stream is live, under the page's title. */
+const StatusPills = ({ channel }: { channel: PanelChannel }) => {
   const { t } = useTranslation();
   const status = useQuery({
-    queryKey: channelResourceKey(channelId, 'status'),
-    queryFn: () => apiRequest(`/api/channels/${channelId}/status`, channelStatusSchema),
+    queryKey: channelResourceKey(channel.id, 'status'),
+    queryFn: () => apiRequest(`/api/channels/${channel.id}/status`, channelStatusSchema),
   });
+  if (status.isPending) return <Skeleton className="h-6 w-48 rounded-full" />;
+  if (!status.data) return null;
   return (
-    <Card aria-labelledby="status-title">
-      <CardHeader id="status-title" title={t('home.status.title')} icon={<Radio aria-hidden />} />
-      {status.isPending && (
-        <div role="status" aria-label={t('common.loading')} className="grid gap-3 sm:grid-cols-2">
-          <Skeleton className="h-[78px] rounded-xl" />
-          <Skeleton className="h-[78px] rounded-xl" />
-        </div>
-      )}
-      <ErrorMessage error={status.error} />
-      {status.data && (
-        <div className="grid gap-3 xl:grid-cols-2">
-          <StatusTile icon={<Bot />} label={t('home.status.bot')} on={status.data.running}>
-            <BotStatusPill status={status.data} />
-          </StatusTile>
-          <StatusTile icon={<Radio />} label={t('home.status.stream')} on={status.data.online}>
-            <StatusPill on={status.data.online}>{status.data.online ? t('home.status.live') : t('home.status.offline')}</StatusPill>
-          </StatusTile>
-        </div>
-      )}
-    </Card>
+    <>
+      {channel.bot ? <BotStatusPill status={status.data} /> : <Badge tone="warn">{t('home.status.noBot')}</Badge>}
+      <StatusPill on={status.data.online}>{status.data.online ? t('home.status.live') : t('home.status.offline')}</StatusPill>
+    </>
   );
 };
 
-const SendMessageCard = ({ channelId, channelName }: { channelId: string; channelName: string }) => {
+/** A line on top of the home about the bot's account: missing (a warning), or the broadcaster's own (a recommendation). */
+const BotAccountNotice = ({ channel }: { channel: PanelChannel }) => {
+  const { t } = useTranslation();
+  const toBot = { to: '/channels/$channelId/bot', params: { channelId: channel.id } } as const;
+  if (!channel.bot) {
+    return (
+      <section aria-label={t('home.noBot.title')} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3">
+        <TriangleAlert className="size-5 shrink-0 text-warn" aria-hidden />
+        <p className="m-0 min-w-0 flex-[1_1_16rem] text-sm text-fg-soft"><strong className="text-warn">{t('home.noBot.title')}</strong> {t('home.noBot.text')}</p>
+        <Button asChild size="sm" className="border-0 bg-warn text-bg hover:bg-warn/90"><Link {...toBot} onClick={() => trackPanelEvent('bot_notice_clicked', { state: 'no_bot' })}>{t('home.noBot.action')}<ChevronRight aria-hidden /></Link></Button>
+      </section>
+    );
+  }
+  if (channel.bot !== channel.name || !channel.ready) return null;
+  return (
+    <section aria-label={t('home.ownBot.action')} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-accent/35 bg-accent-soft px-4 py-3">
+      <Star className="size-5 shrink-0 text-accent" aria-hidden />
+      <p className="m-0 min-w-0 flex-[1_1_16rem] text-sm text-fg-soft">
+        <Trans i18nKey="home.ownBot.text" values={{ channel: channel.name }} components={{ strong: <strong className="text-fg" /> }} />
+      </p>
+      <Button asChild size="sm" variant="primary"><Link {...toBot} onClick={() => trackPanelEvent('bot_notice_clicked', { state: 'own_bot' })}>{t('home.ownBot.action')}</Link></Button>
+    </section>
+  );
+};
+
+/** One line to write in the chat as the bot, above the activity so it never scrolls away. */
+const SendMessage = ({ channelId, channelName }: { channelId: string; channelName: string }) => {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const send = useMutation({
@@ -85,40 +85,41 @@ const SendMessageCard = ({ channelId, channelName }: { channelId: string; channe
   };
 
   return (
-    <Card aria-labelledby="say-title">
-      <CardHeader id="say-title" title={t('home.say.title')} icon={<MessageSquare aria-hidden />} />
-      <form className="flex flex-col gap-3" onSubmit={submit}>
-        <Field label={t('home.say.label', { channel: channelName })} htmlFor="message">
-          <div className="flex gap-2">
-            <Input
-              id="message"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                if (!send.isIdle) send.reset();
-              }}
-              maxLength={500}
-              required
-            />
-            <Button type="submit" variant="primary" disabled={send.isPending || !text.trim()}>
-              <Send aria-hidden />
-              {t('home.say.send')}
-            </Button>
-          </div>
-        </Field>
-        {send.isError && <Alert>{isApiError(send.error, 503) ? t('home.say.botNotRunning') : errorMessage(send.error)}</Alert>}
-        {send.isSuccess && <Success>{t('home.say.sent')}</Success>}
+    <Card aria-labelledby="say-title" className="gap-3 sm:py-4">
+      <form className="flex flex-wrap items-center gap-x-4 gap-y-2" onSubmit={submit}>
+        <h2 id="say-title" className="m-0 text-sm font-semibold whitespace-nowrap text-fg">{t('home.say.title')}</h2>
+        <div className="flex min-w-0 flex-[1_1_18rem] gap-2">
+          <Input
+            id="message"
+            aria-label={t('home.say.label', { channel: channelName })}
+            placeholder={t('home.say.label', { channel: channelName })}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              if (!send.isIdle) send.reset();
+            }}
+            maxLength={500}
+            required
+          />
+          <Button type="submit" variant="secondary" disabled={send.isPending || !text.trim()}>
+            <Send aria-hidden />
+            {t('home.say.send')}
+          </Button>
+        </div>
       </form>
+      {send.isError && <Alert>{isApiError(send.error, 503) ? t('home.say.botNotRunning') : errorMessage(send.error)}</Alert>}
+      {send.isSuccess && <Success>{t('home.say.sent')}</Success>}
     </Card>
   );
 };
 
+/** What the bot runs, as it happens: it takes the rest of the window. */
 const ActivityCard = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
   const { activity } = usePanelEvents();
   const items = activity.filter((item) => item.channelId === channelId);
   return (
-    <Card aria-labelledby="activity-title" className="lg:col-span-2">
+    <Card aria-labelledby="activity-title" className="min-h-[18rem] flex-1">
       <CardHeader
         id="activity-title"
         title={t('home.activity.title')}
@@ -145,52 +146,55 @@ const ActivityCard = ({ channelId }: { channelId: string }) => {
 };
 
 /**
- * A channel the bot cannot run: its broadcaster logs in their own account first when its tokens are
- * missing, then the bot.
+ * A channel with a bot that cannot run: its broadcaster logs in their own account first when its tokens are
+ * missing, then the bot logs in again. (A channel without a bot is sent to the bot's page by BotAccountNotice.)
  */
 const FinishSetupCard = ({ channel }: { channel: PanelChannel }) => {
   const { t } = useTranslation();
   const returnTo = `/channels/${channel.id}`;
   return (
-  <Card aria-labelledby="finish-setup-title" className="border-warn/30 xl:col-span-2">
-    <CardHeader
-      id="finish-setup-title"
-      title={t('home.finish.title')}
-      icon={<Wrench aria-hidden />}
-      description={channel.broadcasterConnected ? t('home.finish.description') : t('home.finish.connectDescription', { channel: channel.name })}
-    />
-    <div className="flex flex-col gap-4">
-      <LoginErrorNotice />
-      {channel.broadcasterConnected ? (
-        <BotLoginForm channel={channel} returnTo={returnTo} />
-      ) : (
-        <div>
-          <TwitchLoginAction target={{ kind: 'account', role: 'broadcaster', username: channel.name, returnTo }}>
-            {t('setup.connectButton')}
-          </TwitchLoginAction>
-        </div>
-      )}
-    </div>
-  </Card>
+    <Card aria-labelledby="finish-setup-title" className="border-warn/30">
+      <CardHeader
+        id="finish-setup-title"
+        title={t('home.finish.title')}
+        icon={<Wrench aria-hidden />}
+        description={channel.broadcasterConnected ? t('home.finish.description') : t('home.finish.connectDescription', { channel: channel.name })}
+      />
+      <div className="flex flex-col gap-4">
+        <LoginErrorNotice />
+        {channel.broadcasterConnected ? (
+          <BotLoginForm channel={channel} returnTo={returnTo} />
+        ) : (
+          <div>
+            <TwitchLoginAction target={{ kind: 'account', role: 'broadcaster', username: channel.name, returnTo }}>
+              {t('setup.connectButton')}
+            </TwitchLoginAction>
+          </div>
+        )}
+      </div>
+    </Card>
   );
 };
 
-/** The channel's page: the bot and the stream, a message as the bot, and what the bot runs live. */
+/** The channel's page: how the bot is, what to add next, a message as the bot, and what the bot runs live. */
 export const ChannelHome = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
+  const broadcaster = channel.access === 'broadcaster';
   return (
     <>
       <PageHeader
         title={channel.name}
-        description={channel.access === 'moderator' ? t('home.moderator') : t('home.broadcaster')}
-        actions={<><GuideLink page={channel.access === 'moderator' ? 'start' : 'channel'} /><RecipeLink group="basics" /></>}
+        description={broadcaster ? t('home.broadcaster') : t('home.moderator')}
+        status={<StatusPills channel={channel} />}
+        actions={<><GuideLink page={broadcaster ? 'channel' : 'start'} /><RecipeLink group="basics" /></>}
       />
-      <div className="mb-5 flex flex-col gap-3"><StarterPackEntry key={channel.id} /></div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        {channel.access === 'broadcaster' && !channel.ready && <FinishSetupCard channel={channel} />}
-        <StatusCard channelId={channel.id} />
-        <SendMessageCard channelId={channel.id} channelName={channel.name} />
+      <div className="flex flex-1 flex-col gap-5">
+        {broadcaster && <BotAccountNotice channel={channel} />}
+        {broadcaster && channel.bot && !channel.ready && <FinishSetupCard channel={channel} />}
+        {broadcaster && <FirstRunPack key={channel.id} channel={channel} />}
+        <ChannelIdeas key={channel.id} channel={channel} />
+        <SendMessage channelId={channel.id} channelName={channel.name} />
         <ActivityCard channelId={channel.id} />
       </div>
     </>

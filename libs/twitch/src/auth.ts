@@ -49,6 +49,12 @@ export const getScopesForRoles = (roles: Iterable<AccountRole>): string[] => (
 );
 
 /**
+ * What a panel login asks for: the broadcaster's scopes and the bot's, in one Twitch page, so the account can be its
+ * own channel's bot from its first login (LoginFlow.completeBroadcaster).
+ */
+export const getPanelLoginRequestScopes = (): string[] => getScopesForRoles(['broadcaster', 'bot']);
+
+/**
  * The app's credentials for the token endpoint: the client ID, plus the secret of the private app.
  * The public app (the desktop distribution) has no secret.
  */

@@ -19,7 +19,7 @@ const BROADCASTER_SCOPES = [
   'moderator:manage:warnings', 'moderator:read:chatters', 'moderator:read:followers', 'user:read:moderated_channels',
 ];
 const ACCOUNTS = {
-  newcomer: { user_id: '3003', login: 'newcomer', scopes: BROADCASTER_SCOPES },
+  newcomer: { user_id: '3003', login: 'newcomer', scopes: [...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort() },
   stranger: { user_id: '5005', login: 'stranger' },
   botty: { user_id: '2002', login: 'botty', scopes: BOT_SCOPES },
   streamer: { user_id: '1001', login: 'streamer', scopes: BOT_SCOPES },
@@ -88,7 +88,10 @@ describe('logins with a code in the desktop app', () => {
     const cookie = String(done.headers['set-cookie']?.[0] ?? '').split(';')[0];
     expect(cookie).toMatch(/^runge_bot_session=[\w-]{43}$/);
     expect(String(done.headers['set-cookie']?.[0])).toContain('HttpOnly; SameSite=Strict');
-    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({ status: 200, body: { user: { login: 'newcomer' } } });
+    await expect(request(url, '/api/session', { cookie })).resolves.toMatchObject({
+      status: 200,
+      body: { user: { login: 'newcomer' }, channels: [{ name: 'newcomer', access: 'broadcaster', bot: 'newcomer', ready: true }] },
+    });
 
     // Told once: the same ID opens nothing else.
     await expect(request(url, `/auth/twitch/device/${id}`)).resolves.toMatchObject({

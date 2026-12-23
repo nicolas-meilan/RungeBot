@@ -129,6 +129,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
   /** The overlay editor uses the whole width and height; the other pages a centered column. */
   const wide = pathname.endsWith('/overlay');
+  /** A channel's home is at least as tall as the window: its live activity takes the rest of it. */
+  const fills = /^\/channels\/[^/]+\/?$/.test(pathname);
   const frameClass = wide ? 'max-w-none px-3 sm:px-4 lg:px-5' : 'max-w-[1400px] px-4 sm:px-6 lg:px-10';
   /** Only on wide windows: the drawer always shows everything. */
   const whenCollapsed = (className: string) => (collapsed ? className : undefined);
@@ -295,7 +297,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
                 wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
               )}
             >
-              <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : 'pt-6 pb-[calc(--spacing(6)+var(--helper-space,0px))] lg:pt-9 lg:pb-[calc(--spacing(9)+var(--helper-space,0px))]')}>
+              <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : cn(fills && 'flex min-h-full flex-col', 'pt-6 pb-[calc(--spacing(6)+var(--helper-space,0px))] lg:pt-9 lg:pb-[calc(--spacing(9)+var(--helper-space,0px))]'))}>
                 <PageHeaderSlot.Provider value={headerSlot}>{children}</PageHeaderSlot.Provider>
               </div>
             </div>

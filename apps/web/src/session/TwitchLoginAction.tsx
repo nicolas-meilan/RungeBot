@@ -9,22 +9,23 @@ import { loginUrlOf, type LoginTarget } from './deviceLogin';
 /**
  * The button of a Twitch login. In a browser, a link to the server's route, which goes to Twitch and back. In the
  * desktop app, Twitch's pages would refuse Google and other services, so it opens the login with a code
- * (DeviceLoginDialog), authorized in the browser or on a phone.
+ * (DeviceLoginDialog), authorized in the browser or on a phone. `onStart`: when the person starts it (statistics).
  */
-export const TwitchLoginAction = ({ target, children, size = 'md', className }: {
+export const TwitchLoginAction = ({ target, children, size = 'md', className, onStart }: {
   target: LoginTarget;
   children: ReactNode;
   size?: 'md' | 'lg';
   className?: string;
+  onStart?: () => void;
 }) => {
   const [open, setOpen] = useState(false);
-  if (!getDesktopBridge()) return <TwitchLoginLink size={size} className={className} href={loginUrlOf(target)}>{children}</TwitchLoginLink>;
+  if (!getDesktopBridge()) return <TwitchLoginLink size={size} className={className} href={loginUrlOf(target)} onClick={onStart}>{children}</TwitchLoginLink>;
   return (
     <>
       <button
         type="button"
         className={cn(buttonVariants({ variant: 'twitch', size }), '[&_svg]:size-[18px]', className)}
-        onClick={() => setOpen(true)}
+        onClick={() => { onStart?.(); setOpen(true); }}
       >
         <TwitchIcon />
         {children}

@@ -153,7 +153,7 @@ export class AuthController {
         redirect(res, this.panelLogins.begin(returnTo, { scopes, extended: true }).url);
         return;
       }
-      const { account } = await this.logins.completeBroadcaster(login.tokenIdentity, login.tokens);
+      const { account } = await this.logins.completeBroadcaster(login.tokenIdentity, login.tokens, identity.moderatedTwitchIds);
       res.setHeader('Set-Cookie', this.sessions.cookie(await this.sessions.create(identity, account.id)));
       if (returnTo) {
         redirect(res, returnPath(returnTo));

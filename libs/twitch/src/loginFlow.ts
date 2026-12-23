@@ -272,12 +272,29 @@ export class LoginFlow {
   /**
    * Stores the tokens of a panel login as the account's and creates its channel, like a broadcaster
    * login: the panel login is the broadcaster login. The caller checked that they have every scope of
-   * getPanelLoginScopes.
+   * getPanelLoginScopes. A channel without a bot gets the account as its bot when the login granted the
+   * bot's scopes too, so one login leaves it ready; an older login without them leaves it without a bot,
+   * and so does the login of someone who moderates another channel of this installation (they came to
+   * manage that one: their own chat gets no bot they did not ask for). `moderatedTwitchIds`: the channels
+   * the account moderates, as the panel login read them.
    */
-  async completeBroadcaster(identity: ValidIdentity, tokens: Tokens): Promise<LoginResult> {
+  async completeBroadcaster(identity: ValidIdentity, tokens: Tokens, moderatedTwitchIds: readonly string[] = []): Promise<LoginResult> {
     const account = await this.repos.tokens.saveAccountTokens(identity, tokens);
     logger.info(`${identity.login} logged in as a broadcaster through the panel.`);
+    await this.repos.channels.ensureChannelSettings(account.id);
+    if (await this.becomesOwnBot(account, identity, moderatedTwitchIds)) {
+      await this.repos.channels.assignBotToChannel(account.id, await this.repos.channels.ensureBot(account.id));
+      logger.info(`${identity.login} is now the bot of its own channel.`);
+    }
     return this.finish('broadcaster', account, undefined);
+  }
+
+  /** Whether a panel login makes the account its own channel's bot (see completeBroadcaster). */
+  private async becomesOwnBot(account: TwitchUser, identity: ValidIdentity, moderatedTwitchIds: readonly string[]): Promise<boolean> {
+    if (missingScopes(identity, getScopesForRoles(['bot'])).length) return false;
+    if (await this.repos.channels.getChannelBot(account.twitchUsername)) return false;
+    const moderated = new Set(moderatedTwitchIds);
+    return !(await this.repos.channels.getChannels()).some(({ twitchId }) => twitchId !== account.twitchId && moderated.has(twitchId));
   }
 
   /** Creates the broadcaster's channel or assigns the bot to its channel, and reports a ready channel. */

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_ACTIVITY } from '../../apps/web/src/events/panelEvents';
-import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp, SESSION } from './helpers';
+import { chooseOption, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const sections = () => within(screen.getByRole('navigation', { name: 'Panel' })).getAllByRole('listitem')
   .map((item) => item.textContent);
@@ -49,27 +49,6 @@ describe('channel layout', () => {
     const { history } = renderApp('/channels/99');
     expect(await screen.findByRole('heading', { level: 1, name: 'streamer' })).toBeTruthy();
     expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001');
-  });
-
-  it('offers the starter pack on an empty channel before the bot is ready', async () => {
-    const channel = { ...SESSION.channels[0]!, broadcasterConnected: false, ready: false };
-    localStorage.removeItem('runge_bot_starter_pack_prompted:00000000-0000-4000-8000-000000000001');
-    mockSession({ ...SESSION, channels: [channel] });
-    network.use(
-      http.get('/api/channels/:channelId/commands', () => HttpResponse.json([])),
-      http.get('/api/channels/:channelId/events', () => HttpResponse.json([])),
-      http.get('/api/channels/:channelId/timers', () => HttpResponse.json([])),
-      http.get('/api/channels/:channelId/lists', () => HttpResponse.json([])),
-    );
-    renderApp('/channels/00000000-0000-4000-8000-000000000001');
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Yes|SÃ­/ }));
-    expect(await screen.findAllByText(/!followage/)).not.toHaveLength(0);
-    expect(screen.getAllByText(/!titulo|!title/)).not.toHaveLength(0);
-    expect(screen.getAllByText(/!juego|!game/)).not.toHaveLength(0);
-    expect(screen.getAllByText(/!categoria|!category/)).not.toHaveLength(0);
-    expect(screen.queryByText(/!hola|!hello/)).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('shows a page for unknown paths', async () => {

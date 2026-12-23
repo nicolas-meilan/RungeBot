@@ -15,12 +15,14 @@ export const channelPath = (channelId: string, ...parts: string[]): string => (
 
 /**
  * A read of one resource of the channel. Its key starts with the resource's, so a change to it
- * (here or announced by channel.changed) reloads every read of that resource.
+ * (here or announced by channel.changed) reloads every read of that resource. Not `enabled`, it reads nothing.
  */
-export const useChannelQuery = <T>(channelId: string, resource: ContentResource, path: string, schema: z.ZodType<T>) => useQuery({
-  queryKey: [...channelResourceKey(channelId, resource), path],
-  queryFn: () => apiRequest(path, schema),
-});
+export const useChannelQuery = <T>(
+  channelId: string, resource: ContentResource, path: string, schema: z.ZodType<T>, { enabled = true }: { enabled?: boolean } = {},
+) => {
+  const key = [...channelResourceKey(channelId, resource), path];
+  return useQuery({ queryKey: key, queryFn: () => apiRequest(path, schema), enabled });
+};
 
 export interface Write extends RequestOptions {
   path: string;

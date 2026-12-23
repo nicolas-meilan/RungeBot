@@ -23,9 +23,9 @@ const ACCOUNTS = {
   streamer: { user_id: '1001', login: 'streamer', scopes: ALL_SCOPES },
   botty: { user_id: '2002', login: 'botty', scopes: BOT_SCOPES },
   bottyPartial: { user_id: '2002', login: 'botty', scopes: ['chat:read'] },
-  newcomer: { user_id: '3003', login: 'newcomer', scopes: BROADCASTER_SCOPES, moderates: ['1001'] },
+  newcomer: { user_id: '3003', login: 'newcomer', scopes: ALL_SCOPES, moderates: ['1001'] },
+  fresh: { user_id: '6006', login: 'fresh', scopes: ALL_SCOPES },
   ownBotFirst: { user_id: '4004', login: 'ownbot', scopes: BROADCASTER_SCOPES },
-  ownBotAll: { user_id: '4004', login: 'ownbot', scopes: ALL_SCOPES },
 };
 
 let now: number;
@@ -181,11 +181,11 @@ describe('an account login with a code', () => {
 });
 
 describe('the panel login with a code', () => {
-  it('asks for the broadcaster scopes and, once authorized, stores the account and gives who logged in', async () => {
+  it('asks for the broadcaster\'s and the bot\'s scopes and, once authorized, stores the account and gives who logged in', async () => {
     const { id, state } = await flow.begin({ kind: 'panel' });
     expect(state).toMatchObject({ status: 'pending', again: false });
     expect(state).not.toHaveProperty('account');
-    expect(twitch.issued[0]!.scopes).toEqual(BROADCASTER_SCOPES);
+    expect(twitch.issued[0]!.scopes).toEqual(ALL_SCOPES);
 
     twitch.answer('device-1', { code: 'newcomer' });
     const done = await pollLater(id);
@@ -197,35 +197,26 @@ describe('the panel login with a code', () => {
     expect(account).toBeDefined();
     expect((await getBootedRepos().channels.getAccountRoles(account!.id)).broadcaster).toBe(true);
     expect(await getBootedRepos().tokens.loadAccountTokens('3003')).toEqual({ access_token: 'newcomer-a', refresh_token: 'newcomer-r' });
+    // It moderates a channel of this installation: it came to manage that one, so its own gets no bot.
+    await expect(getBootedRepos().channels.getChannelBot('newcomer')).resolves.toBeUndefined();
   });
 
-  it('asks for a second code with every role\'s scopes when the account is also a bot, so its bot keeps them', async () => {
-    const own = await getBootedRepos().users.ensureUser('4004', 'ownbot');
-    await getBootedRepos().channels.assignBotToChannel(own.id, await getBootedRepos().channels.ensureBot(own.id));
+  it('makes a new account the bot of its own channel, which is ready at once', async () => {
+    const { id } = await flow.begin({ kind: 'panel' });
+    twitch.answer('device-1', { code: 'fresh' });
+    expect(await pollLater(id)).toMatchObject({ status: 'done', outcome: { kind: 'panel', identity: { login: 'fresh' } } });
+    await expect(getBootedRepos().channels.getChannelBot('fresh')).resolves.toMatchObject({ twitchUsername: 'fresh' });
+    const fresh = (await getBootedRepos().users.getUserByTwitchId('6006'))!;
+    await vi.waitFor(() => expect(onChannelReady).toHaveBeenCalledWith(fresh.id));
+  });
+
+  it('stores nothing when the tokens lack the bot\'s scopes', async () => {
+    await getBootedRepos().users.ensureUser('4004', 'ownbot');
     await getBootedRepos().tokens.saveAccountTokens({ user_id: '4004', login: 'ownbot' }, { access_token: 'old-a', refresh_token: 'old-r' });
-
     const { id } = await flow.begin({ kind: 'panel' });
     twitch.answer('device-1', { code: 'ownBotFirst' });
-    const again = await pollLater(id);
-    expect(again).toMatchObject({ status: 'pending', userCode: 'CODE2', again: true });
-    expect(twitch.issued[1]!.scopes).toEqual(ALL_SCOPES);
-    // The first tokens would take its bot's scopes away: they are not stored.
-    expect(await getBootedRepos().tokens.loadAccountTokens('4004')).toEqual({ access_token: 'old-a', refresh_token: 'old-r' });
-
-    twitch.answer('device-2', { code: 'ownBotAll' });
-    expect(await pollLater(id)).toMatchObject({ status: 'done', outcome: { kind: 'panel', identity: { login: 'ownbot' } } });
-    expect(await getBootedRepos().tokens.loadAccountTokens('4004')).toEqual({ access_token: 'ownBotAll-a', refresh_token: 'ownBotAll-r' });
-  });
-
-  it('fails when the second code still lacks a scope', async () => {
-    const own = await getBootedRepos().users.ensureUser('4004', 'ownbot');
-    await getBootedRepos().channels.assignBotToChannel(own.id, await getBootedRepos().channels.ensureBot(own.id));
-
-    const { id } = await flow.begin({ kind: 'panel' });
-    twitch.answer('device-1', { code: 'ownBotFirst' });
-    await pollLater(id);
-    twitch.answer('device-2', { code: 'ownBotFirst' });
     expect(await pollLater(id)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^The panel login did not grant: chat:edit/) });
+    expect(await getBootedRepos().tokens.loadAccountTokens('4004')).toEqual({ access_token: 'old-a', refresh_token: 'old-r' });
   });
 
   it('says that Twitch refused it as the panel login', async () => {

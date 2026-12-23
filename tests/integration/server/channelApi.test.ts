@@ -813,8 +813,11 @@ describe('permissions of the logins', () => {
   it('counts a bot that is the broadcaster once, with the permissions of both', async () => {
     const { channels } = getBootedRepos();
     await channels.assignBotToChannel(OWNER_USER_ID, await channels.ensureBot(OWNER_USER_ID));
-    // The login of the broadcaster alone did not ask for the bot's chat permissions.
+    // An older login of the broadcaster alone did not ask for the bot's chat permissions.
+    mockTwitchAccounts(network, { ...ACCOUNTS, streamer: { ...ACCOUNTS.streamer, scopes: ['channel:manage:broadcast'] } });
     await expect(missing()).resolves.toEqual({ missing: ['broadcaster'] });
+    // The panel login asks for both.
+    mockTwitchAccounts(network, ACCOUNTS);
     cookies.streamer = await panelLogin(url, 'streamer');
     await expect(missing()).resolves.toEqual({ missing: [] });
   });

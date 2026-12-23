@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, Copy, ExternalLink, LoaderCircle } from 'lucide-react';
+import { Check, Copy, ExternalLink, Info, Link2, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { translateServerError } from '../api/serverErrors';
@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Alert } from '../ui/messages';
 import { TwitchIcon } from '../ui/TwitchButton';
 import { getDesktopBridge } from './desktopBridge';
+import { trackPanelEvent } from '../telemetry/telemetryClient';
 
 /** Twitch's activation page as people type it, without the code. */
 const ACTIVATE_PAGE = 'twitch.tv/activate';
@@ -35,6 +36,22 @@ const Code = ({ code }: { code: string }) => {
         {copied ? t('deviceLogin.copied') : t('deviceLogin.copy')}
       </Button>
     </div>
+  );
+};
+
+/** Copies the activation link with its code, to open it in another browser or send it to a phone. */
+const CopyLink = ({ url }: { url: string }) => {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    trackPanelEvent('device_login_link_copied');
+    void navigator.clipboard.writeText(url).then(() => setCopied(true), () => undefined);
+  };
+  return (
+    <Button variant="secondary" onClick={copy}>
+      {copied ? <Check aria-hidden /> : <Link2 aria-hidden />}
+      {copied ? t('deviceLogin.linkCopied') : t('deviceLogin.copyLink')}
+    </Button>
   );
 };
 
@@ -79,12 +96,17 @@ const Body = ({ target, view, retry, onClose }: {
         <p className="m-0 text-sm text-fg-muted">{t('deviceLogin.text')}</p>
       )}
       <Code code={state.userCode} />
+      <p role="note" className="m-0 flex items-start gap-2.5 rounded-lg bg-accent-soft px-3.5 py-2.5 text-sm text-fg-soft">
+        <Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+        <span><Trans i18nKey="deviceLogin.activateNote" components={{ strong: <strong className="text-fg" /> }} /></span>
+      </p>
       <Waiting text={t('deviceLogin.waiting')} />
       <div className="flex flex-wrap items-center gap-2">
         <Button variant={other ? 'secondary' : 'primary'} onClick={() => openOutside(state.verificationUri)}>
           <ExternalLink aria-hidden />
           {other ? t('deviceLogin.openHere') : t('deviceLogin.openAgain')}
         </Button>
+        {other && <CopyLink url={state.verificationUri} />}
         <Button variant="ghost" className="ml-auto" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </>
