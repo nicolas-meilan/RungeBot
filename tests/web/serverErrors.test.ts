@@ -11,8 +11,8 @@ const sources = (folder: string): string[] => readdirSync(folder, { recursive: t
   .map((file) => readFileSync(join(folder, file), 'utf8'));
 
 /** The texts of the server's errors, with a 1 where each one has a value. */
-const serverMessages = ['libs/core/src', 'libs/db/src', 'apps/server/src/modules/api'].flatMap(sources).flatMap((source) => (
-  [...source.matchAll(/(?:Error|Exception|requireFound|orNotFound)\((?:[^'`\n]*, )?(['`])(.*?)\1/g)].map((match) => match[2]!.replace(/\$\{[^}]*\}/g, '1'))
+const serverMessages = ['libs/core/src', 'libs/db/src', 'libs/twitch/src', 'apps/server/src/modules/api'].flatMap(sources).flatMap((source) => (
+  [...source.matchAll(/(?:Error|Exception|requireFound|orNotFound|_MESSAGE = )\(?(?:[^'`\n]*, )?(['`])(.*?)\1/g)].map((match) => match[2]!.replace(/\$\{[^}]*\}/g, '1'))
 ));
 
 afterEach(async () => { await i18n.changeLanguage('en'); });

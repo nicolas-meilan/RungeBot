@@ -41,6 +41,9 @@ export type LoginStatus =
   | ({ status: 'done' } & LoginResult)
   | { status: 'failed'; error: string };
 
+/** What a login that expired, was used, or never started says. */
+export const UNKNOWN_LOGIN_MESSAGE = 'This login is unknown or expired. Start it again.';
+
 /** A login that cannot go on, with a message for the person logging in. */
 export class LoginError extends Error {
   constructor(message: string) {
@@ -174,6 +177,12 @@ export class LoginFlow {
     return this.finished.get(id)?.status;
   }
 
+  /** Whether a login with this state waits for its redirect. */
+  isPending(state: string | undefined): boolean {
+    this.purgeExpired();
+    return !!state && this.pending.has(state);
+  }
+
   /** Where the browser of a pending login goes back to, if it said so when it started. */
   returnToOf(state: string | undefined): string | undefined {
     this.purgeExpired();
@@ -183,7 +192,7 @@ export class LoginFlow {
   /** Resolves when the login finishes; rejects when it fails or expires. */
   wait(id: string): Promise<LoginResult> {
     const login = this.pending.get(id);
-    if (!login) return Promise.reject(new LoginError('This login is unknown or expired. Start it again.'));
+    if (!login) return Promise.reject(new LoginError(UNKNOWN_LOGIN_MESSAGE));
     const timeout = setTimeout(() => {
       if (this.pending.get(id) !== login) return;
       this.pending.delete(id);
@@ -195,7 +204,7 @@ export class LoginFlow {
   private takePending(state: string | undefined): PendingLogin {
     this.purgeExpired();
     const login = state ? this.pending.get(state) : undefined;
-    if (!login) throw new LoginError('This login is unknown or expired. Start it again.');
+    if (!login) throw new LoginError(UNKNOWN_LOGIN_MESSAGE);
     // One use: a second redirect with the same state finds nothing.
     this.pending.delete(state!);
     return login;

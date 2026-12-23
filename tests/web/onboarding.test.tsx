@@ -77,7 +77,7 @@ describe('onboarding', () => {
     mockStatus({ running: false, online: false, paused: null });
     renderApp('/channels/00000000-0000-4000-8000-000000000001?loginError=The+login+of+botty+did+not+grant%3A+chat%3Aread.');
     const card = await screen.findByRole('region', { name: 'Finish setup' });
-    expect(within(card).getByRole('alert').textContent).toBe('The login of botty did not grant: chat:read.');
+    expect(within(card).getByRole('alert').textContent).toBe('Some Twitch permissions are missing. Try again and accept all of them.');
     expect(within(card).getByText(/The bot of this channel is botty/)).toBeTruthy();
     expect((within(card).getByLabelText('Bot\'s Twitch login') as HTMLInputElement).value).toBe('botty');
     expect(loginParams(within(card).getByRole('link', { name: 'Log in the bot with Twitch' })))

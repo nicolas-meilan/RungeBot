@@ -50,7 +50,7 @@ describe('bot page', () => {
     expect(within(account).getByText('Your own account')).toBeTruthy();
     expect(within(account).getByText('Has to log in again')).toBeTruthy();
     const change = screen.getByRole('region', { name: 'Change the bot' });
-    expect(within(change).getByRole('alert').textContent).toBe('The login of streamer did not grant: chat:read.');
+    expect(within(change).getByRole('alert').textContent).toBe('Some Twitch permissions are missing. Try again and accept all of them.');
     expect(within(change).getByText(/Your own account will be the bot/)).toBeTruthy();
   });
 

@@ -4,7 +4,7 @@ import type { en } from '../i18n/en';
 type KnownError = keyof typeof en.errors.known;
 
 /**
- * The server's messages about commands, reactions, events, timers, and lists that the panel says in the person's
+ * The server's messages about commands, reactions, events, timers, lists, and Twitch logins that the panel says in the person's
  * language: the named groups fill the translation. A test checks that each one is still a message of the server.
  */
 export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> = [
@@ -48,6 +48,11 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^"(?<name>.*)" is a reserved property: the bot sets it to the time the item was added\.$/, 'itemReserved'],
   [/^The "key" property of an item cannot be changed\.$/, 'itemKey'],
   [/^(?:Command|Reaction|Event|Timer|List|Item|Overlay alert) (?<name>.+?) (?:was )?not found\.$/, 'notFound'],
+  [/^Twitch did not authorize the (?:panel login|login of \S+): .+\.$/, 'loginNotAuthorized'],
+  [/^This login is unknown or expired\. Start it again\.$/, 'loginExpired'],
+  [/^Twitch authorized "[^"]*", not "(?<name>[^"]*)"\. Log in to Twitch as .+ and try again\.$/, 'loginWrongAccount'],
+  [/^The (?:panel login|login of \S+|login) did not grant: .+\.$/, 'loginPermissions'],
+  [/^Twitch did not say which channels you moderate\. Try again\.$/, 'loginModeratedChannels'],
 ];
 
 /** The message in the person's language when it is a known one; otherwise, as the server wrote it. */

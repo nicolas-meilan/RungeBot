@@ -10,7 +10,7 @@ import { usePanelEvents } from '../events/panelEvents';
 import i18n from '../i18n';
 import { BotLoginForm } from '../setup/BotLoginForm';
 import { getAccountLoginUrl } from '../setup/setup';
-import { LoginErrorNotice } from '../setup/SetupPage';
+import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';

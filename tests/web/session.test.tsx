@@ -14,6 +14,13 @@ describe('session', () => {
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Log in with Twitch', 'Documentation']);
   });
 
+  it('says why the last login failed, in the language of the panel, beside the button to try again', async () => {
+    mockSession(null);
+    renderApp(`/setup?loginError=${encodeURIComponent('Twitch did not authorize the panel login: The user denied you access.')}`);
+    expect((await screen.findByRole('alert')).textContent).toBe('Twitch did not authorize the login. If you cancelled it, try again.');
+    expect(screen.getByRole('link', { name: 'Log in with Twitch' })).toBeTruthy();
+  });
+
   it('leaves the login when the tab comes back after logging in from another tab', async () => {
     mockSession(null);
     mockStatus();

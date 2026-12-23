@@ -9,7 +9,7 @@ import {
   type AccountTokenStore, buildLoginUrl, createCodeVerifier, fetchTokens, getScopesForRoles, missingScopes, MODERATED_CHANNELS_SCOPE,
   validateAccessToken, type ValidIdentity,
 } from './auth';
-import { LOGIN_TTL_MS, LoginError } from './loginFlow';
+import { LOGIN_TTL_MS, LoginError, UNKNOWN_LOGIN_MESSAGE } from './loginFlow';
 
 const MODERATED_CHANNELS_PAGE_SIZE = 100;
 /** Stops paging a broken cursor: nobody moderates this many channels. */
@@ -103,13 +103,20 @@ export class PanelLoginFlow {
     this.pending.set(id, {
       returnTo: isLocalPath(returnTo) ? returnTo : undefined, codeVerifier, scopes, extended, expiresAt: this.now() + LOGIN_TTL_MS,
     });
-    return { id, url: buildLoginUrl(scopes, id, codeVerifier, { forceVerify: false }) };
+    // Twitch shows which account logs in, so it can be switched; the second login goes on with the one just chosen.
+    return { id, url: buildLoginUrl(scopes, id, codeVerifier, { forceVerify: !extended }) };
   }
 
   /** Whether a redirect with this state belongs to a panel login. */
   owns(state: string | undefined): boolean {
     this.purgeExpired();
     return !!state && this.pending.has(state);
+  }
+
+  /** Where the browser of a pending panel login goes back to, if it said so when it started. */
+  returnToOf(state: string | undefined): string | undefined {
+    this.purgeExpired();
+    return state ? this.pending.get(state)?.returnTo : undefined;
   }
 
   /** Completes the panel login of `state` with the code Twitch sent. Single use. */
@@ -148,7 +155,7 @@ export class PanelLoginFlow {
   private take(state: string | undefined): PendingPanelLogin {
     this.purgeExpired();
     const login = state ? this.pending.get(state) : undefined;
-    if (!login) throw new LoginError('This login is unknown or expired. Start it again.');
+    if (!login) throw new LoginError(UNKNOWN_LOGIN_MESSAGE);
     this.pending.delete(state!);
     return login;
   }

@@ -119,7 +119,8 @@ describe('panel login', () => {
     const start = await request(url, '/auth/twitch/panel');
     const location = new URL(start.headers.location!);
     expect(location.searchParams.get('scope')).toBe(BROADCASTER_SCOPES.join(' '));
-    expect(location.searchParams.has('force_verify')).toBe(false);
+    // Twitch shows the account, so another one can be chosen.
+    expect(location.searchParams.get('force_verify')).toBe('true');
 
     const done = await request(url, `/auth/twitch/callback?code=streamer&state=${location.searchParams.get('state')}`);
     expect(done.status).toBe(200);
@@ -155,6 +156,7 @@ describe('panel login', () => {
     const again = new URL(first.headers.location!);
     expect(again.origin + again.pathname).toBe('https://id.twitch.tv/oauth2/authorize');
     expect(again.searchParams.get('scope')).toBe([...new Set([...BROADCASTER_SCOPES, ...BOT_SCOPES])].sort().join(' '));
+    expect(again.searchParams.has('force_verify')).toBe(false);
     expect(first.headers['set-cookie']).toBeUndefined();
     await expect(getBootedRepos().tokens.loadAccountTokens('2002')).resolves.toBeUndefined();
 
@@ -241,18 +243,42 @@ describe('panel login', () => {
       .resolves.toMatchObject({ status: 204 });
   });
 
-  it('shows an error for a panel login Twitch did not authorize or that lacks the scope', async () => {
+  it('goes back to the panel with the reason when Twitch did not authorize the login or it lacks the scope', async () => {
+    const failure = (location: string | undefined) => {
+      const target = new URL(location!, 'http://x');
+      return [target.pathname, target.searchParams.get('loginError')];
+    };
     mockTwitchAccounts(network, { noscope: { ...STRANGER, scopes: [] } });
-    let start = await request(url, '/auth/twitch/panel');
+    let start = await request(url, '/auth/twitch/panel?returnTo=/setup');
     let state = new URL(start.headers.location!).searchParams.get('state');
-    await expect(request(url, `/auth/twitch/callback?error=access_denied&state=${state}`)).resolves.toMatchObject({
-      status: 400, text: expect.stringContaining('Twitch did not authorize the panel login: access_denied.'),
-    });
+    const denied = await request(url, `/auth/twitch/callback?error=access_denied&state=${state}`);
+    expect(denied.status).toBe(302);
+    expect(failure(denied.headers.location)).toEqual(['/setup', 'Twitch did not authorize the panel login: access_denied.']);
     start = await request(url, '/auth/twitch/panel');
     state = new URL(start.headers.location!).searchParams.get('state');
     const done = await request(url, `/auth/twitch/callback?code=noscope&state=${state}`);
-    expect(done).toMatchObject({ status: 400, text: expect.stringContaining(`The panel login did not grant: ${BROADCASTER_SCOPES.join(', ')}.`) });
+    expect(done.status).toBe(302);
+    expect(failure(done.headers.location)).toEqual(['/', `The panel login did not grant: ${BROADCASTER_SCOPES.join(', ')}.`]);
     expect(done.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('forgets the reason of an old failure once the login works', async () => {
+    const start = await request(url, `/auth/twitch/panel?returnTo=${encodeURIComponent('/channels/1?tab=x&loginError=old')}`);
+    const state = new URL(start.headers.location!).searchParams.get('state');
+    const done = await request(url, `/auth/twitch/callback?code=streamer&state=${state}`);
+    expect(done).toMatchObject({ status: 302, headers: { location: '/channels/1?tab=x' } });
+    const cookie = String(done.headers['set-cookie']?.[0]).split(';')[0];
+    await expect(request(url, `/auth/twitch/panel?returnTo=${encodeURIComponent('/?loginError=old')}`, { cookie }))
+      .resolves.toMatchObject({ status: 302, headers: { location: '/' } });
+  });
+
+  it('goes to the panel when a login expired or was already used', async () => {
+    const start = await request(url, '/auth/twitch/panel?returnTo=/setup');
+    const state = new URL(start.headers.location!).searchParams.get('state');
+    await request(url, `/auth/twitch/callback?code=streamer&state=${state}`);
+    const again = await request(url, `/auth/twitch/callback?code=streamer&state=${state}`);
+    expect(again).toMatchObject({ status: 302, headers: { location: '/?loginError=This+login+is+unknown+or+expired.+Start+it+again.' } });
+    expect(again.headers['set-cookie']).toBeUndefined();
   });
 });
 

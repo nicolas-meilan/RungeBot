@@ -199,7 +199,7 @@ describe('Twitch login routes', () => {
 
   it('answers a callback with an unknown state, without a code, or with an error from Twitch', async () => {
     await start();
-    await expect(callback('code=code&state=nope')).resolves.toMatchObject({ status: 400 });
+    await expect(redirectOf('code=code&state=nope')).resolves.toBe('/?loginError=This+login+is+unknown+or+expired.+Start+it+again.');
     const state = await browserLogin('role=broadcaster&username=streamer');
     const denied = await callback(`error=access_denied&error_description=The+user+denied+you+access&state=${state}`);
     expect(denied.status).toBe(400);

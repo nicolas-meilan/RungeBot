@@ -4,19 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Shell } from '../layout/Shell';
 import { Card } from '../ui/Card';
 import { PageHeader } from '../ui/layout';
-import { Alert } from '../ui/messages';
 import { TwitchLoginLink } from '../ui/TwitchButton';
 import { BotLoginForm } from './BotLoginForm';
-import { getAccountLoginUrl, ownChannel, useLoginError } from './setup';
+import { LoginErrorNotice } from './LoginErrorNotice';
+import { getAccountLoginUrl, ownChannel } from './setup';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
 
 const SETUP_PATH = '/setup';
-
-/** Why the last login failed, as the server sent it back. */
-export const LoginErrorNotice = () => {
-  const error = useLoginError();
-  return error ? <Alert>{error}</Alert> : null;
-};
 
 /**
  * Finishes the person's channel: the panel login already connected it (it is the broadcaster login),

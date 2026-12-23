@@ -6,7 +6,7 @@ import { channelStatusSchema } from '@runge-bot/contracts/channels';
 import { apiRequest } from '../api/apiClient';
 import { channelResourceKey } from '../api/keys';
 import { BotLoginForm } from '../setup/BotLoginForm';
-import { LoginErrorNotice } from '../setup/SetupPage';
+import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';

@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { missingScopes } from '@runge-bot/twitch/auth';
 import {
-  BeginLoginResult, LoginError, LoginFlow, LoginRequest, LoginStatus,
+  BeginLoginResult, LoginError, LoginFlow, LoginRequest, LoginStatus, UNKNOWN_LOGIN_MESSAGE,
 } from '@runge-bot/twitch/loginFlow';
 import {
   handleLoginCallback, LoginCallbackQuery, LoginPage, loginErrorMessage, loginErrorPage, panelLoginPage,
@@ -61,7 +61,7 @@ export class AuthController {
   @Get('panel')
   async panel(@Query('returnTo') returnTo: unknown, @Req() req: IncomingMessage, @Res() res: ServerResponse): Promise<void> {
     if (await this.sessions.fromRequest(req)) {
-      redirect(res, isLocalPath(returnTo) ? returnTo : '/');
+      redirect(res, isLocalPath(returnTo) ? returnPath(returnTo) : '/');
       return;
     }
     const { url } = this.panelLogins.begin(typeof returnTo === 'string' ? returnTo : undefined);
@@ -91,6 +91,11 @@ export class AuthController {
   async callback(@Query() query: LoginCallbackQuery, @Res() res: ServerResponse): Promise<void> {
     if (this.panelLogins.owns(query.state)) {
       await this.panelCallback(query, res);
+      return;
+    }
+    // Expired, already used, or never started here: nothing says where it came from, so the panel says it.
+    if (!this.logins.isPending(query.state)) {
+      redirect(res, returnPath('/', UNKNOWN_LOGIN_MESSAGE));
       return;
     }
     const returnTo = this.logins.returnToOf(query.state);
@@ -133,9 +138,10 @@ export class AuthController {
    * back to the panel (or shows who logged in). Anyone who logs in gets an account (a generic username
    * the panel asks them to change) and a channel. An account that is also a bot gets its tokens
    * replaced only by a second login that asks for the scopes of every role (transparent when Twitch
-   * already has them authorized), so its bot keeps working.
+   * already has them authorized), so its bot keeps working. When it fails, the panel says why.
    */
   private async panelCallback(query: LoginCallbackQuery, res: ServerResponse): Promise<void> {
+    const from = this.panelLogins.returnToOf(query.state) ?? '/';
     try {
       if (query.error) throw this.panelLogins.fail(query.state, query.error_description || query.error);
       const login = await this.panelLogins.complete(query.state, query.code);
@@ -150,12 +156,12 @@ export class AuthController {
       const { account } = await this.logins.completeBroadcaster(login.tokenIdentity, login.tokens);
       res.setHeader('Set-Cookie', this.sessions.cookie(await this.sessions.create(identity, account.id)));
       if (returnTo) {
-        redirect(res, returnTo);
+        redirect(res, returnPath(returnTo));
         return;
       }
       sendPage(res, panelLoginPage(identity.login));
     } catch (error) {
-      sendPage(res, loginErrorPage(error));
+      redirect(res, returnPath(from, loginErrorMessage(error)));
     }
   }
 }

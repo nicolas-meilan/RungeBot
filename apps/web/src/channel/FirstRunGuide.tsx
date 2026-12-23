@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { Select } from '../ui/Select';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import type { PanelChannel } from '@runge-bot/contracts/session';
-import { LoginErrorNotice } from '../setup/SetupPage';
+import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 
 const skippedKey = (channelId: string) => `runge_bot_first_run_guide_skipped:${channelId}`;
 const stepKey = (channelId: string) => `runge_bot_first_run_guide_step:${channelId}`;

@@ -69,8 +69,8 @@ const codeChallengeOf = (codeVerifier: string): string => createHash('sha256').u
  * Twitch's authorization page for these scopes. `state` comes back in the redirect and ties it to
  * the login that opened it; the code it brings is exchanged with the same `codeVerifier`.
  * force_verify shows the page even when the browser's account already authorized the app, so the
- * person can see which account is logged in and switch it (the panel login skips it: any account
- * may log in to the panel).
+ * person can see which account is logged in and switch it (only the second login of a panel login
+ * skips it: the account was just chosen).
  */
 export const buildLoginUrl = (
   scopes: string[],

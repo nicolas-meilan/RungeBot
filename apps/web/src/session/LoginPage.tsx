@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthCard, AuthLayout } from '../ui/AuthLayout';
 import { LOGO_URL } from '../ui/logo';
 import { TwitchLoginLink } from '../ui/TwitchButton';
+import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 import { getLoginUrl } from './session';
 
 const FEATURES = [
@@ -36,6 +37,7 @@ export const LoginPage = () => {
           </li>
         ))}
       </ul>
+      <LoginErrorNotice />
       <TwitchLoginLink size="lg" className="w-full" href={getLoginUrl(`${window.location.pathname}${window.location.search}`)}>
         {t('login.button')}
       </TwitchLoginLink>
