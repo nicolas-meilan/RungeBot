@@ -53,6 +53,7 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^Twitch authorized "[^"]*", not "(?<name>[^"]*)"\. Log in to Twitch as .+ and try again\.$/, 'loginWrongAccount'],
   [/^The (?:panel login|login of \S+|login) did not grant: .+\.$/, 'loginPermissions'],
   [/^Twitch did not say which channels you moderate\. Try again\.$/, 'loginModeratedChannels'],
+  [/^Twitch did not give a login code\. Try again\.$/, 'loginCodeUnavailable'],
 ];
 
 /** The message in the person's language when it is a known one; otherwise, as the server wrote it. */

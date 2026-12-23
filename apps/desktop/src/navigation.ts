@@ -1,24 +1,18 @@
 /**
- * Where the app's windows may go. The main window shows only the panel; every Twitch login opens in a login window
- * over it (closing that window is how the user goes back), which comes back to the main window once Twitch sends the
- * browser to the app again. The guide (/docs) opens in the main window too, even
- * from a link that asks for a new tab. Any other web or mail link opens in the system browser or mail app; the rest is blocked.
+ * Where the app's window may go: it shows only the panel and the guide (/docs), even from a link that asks for a new
+ * tab. Any other web or mail link opens in the system browser or mail app; the rest is blocked. Twitch logins never
+ * show a page of Twitch here: the panel logs in with a code that the person authorizes in their browser or phone
+ * (POST /auth/twitch/device), so the server routes that send a browser to Twitch are blocked.
  */
 
-/** Sites the Twitch login goes through (auth.twitch.tv: switching accounts). */
-export const TWITCH_LOGIN_ORIGINS: readonly string[] = ['https://id.twitch.tv', 'https://auth.twitch.tv', 'https://www.twitch.tv'];
-
-/** Server routes that start a login: the panel's, and the one of an account that runs a channel. */
+/** Server routes that send the browser to Twitch to log in: the panel's, and the one of an account that runs a channel. */
 const LOGIN_START_PATHS: readonly string[] = ['/auth/twitch/panel', '/auth/twitch/login'];
 
 /** Schemes the system may open for the user. */
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
-/** Main window: stay, open the login window with the URL, open it outside, or nothing. */
-export type NavigationDecision = 'allow' | 'login' | 'external' | 'block';
-
-/** Login window: stay (Twitch), give the URL back to the main window and close (the app), open it outside, or nothing. */
-export type LoginNavigationDecision = 'allow' | 'finish' | 'external' | 'block';
+/** Main window: stay, open it outside, or nothing. */
+export type NavigationDecision = 'allow' | 'external' | 'block';
 
 const parseUrl = (url: string): URL | undefined => {
   try {
@@ -43,17 +37,7 @@ const outside = (parsed: URL): 'external' | 'block' => (EXTERNAL_PROTOCOLS.has(p
 export const decideNavigation = (url: string, appOrigin: string): NavigationDecision => {
   const parsed = parseUrl(url);
   if (!parsed) return 'block';
-  if (parsed.origin === appOrigin) return LOGIN_START_PATHS.includes(parsed.pathname) ? 'login' : 'allow';
-  if (TWITCH_LOGIN_ORIGINS.includes(parsed.origin)) return 'login';
-  return outside(parsed);
-};
-
-/** What to do when the login window's page tries to go to `url`. */
-export const decideLoginNavigation = (url: string, appOrigin: string): LoginNavigationDecision => {
-  const parsed = parseUrl(url);
-  if (!parsed) return 'block';
-  if (parsed.origin === appOrigin) return 'finish';
-  if (TWITCH_LOGIN_ORIGINS.includes(parsed.origin)) return 'allow';
+  if (parsed.origin === appOrigin) return LOGIN_START_PATHS.includes(parsed.pathname) ? 'block' : 'allow';
   return outside(parsed);
 };
 

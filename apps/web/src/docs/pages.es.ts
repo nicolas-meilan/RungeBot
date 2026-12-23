@@ -78,6 +78,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'Para que el bot funcione en tu canal hacen falta dos cuentas de Twitch con la sesión iniciada: **la tuya** (el broadcaster), para leer los eventos del canal y administrarlo, y **la del bot**, que es la que escribe en el chat. Pueden ser la misma.' },
       { type: 'heading', id: 'login', text: 'Entrar al panel' },
       { type: 'list', ordered: true, items: ['Abre el panel y haz clic en **Inicia sesión con Twitch**.', 'Twitch te muestra los permisos que pide el bot para tu canal (abajo está para qué sirve cada uno) y vuelves al panel.', 'Esa misma sesión ya conecta **tu** canal: no hace falta iniciar sesión dos veces con tu cuenta.'] },
+      { type: 'note', tone: 'tip', text: 'En la **app de escritorio**, el inicio de sesión usa un código: la app abre Twitch en tu navegador con el código ya cargado. Autoriza RungeBot ahí (con tu contraseña, Google o lo que uses) y la app sigue sola.' },
       {
         type: 'table',
         head: ['Permiso', 'Para qué'],
@@ -105,6 +106,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'Si pones tu propio usuario, el bot escribe en el chat como tú. Es lo más rápido: no hace falta otra cuenta. Tus mensajes igual corren comandos y, si mencionas al bot, la IA.' },
       { type: 'heading', level: 3, id: 'separate-account', text: 'Con una cuenta aparte' },
       { type: 'list', items: ['Crea una cuenta de Twitch para el bot (por ejemplo `tucanal_bot`).', 'En el panel escribe ese usuario y haz clic en **Iniciar sesión del bot con Twitch**. Twitch te pide que entres **como el bot**: si te muestra tu cuenta, cambia de cuenta en esa misma página (o cierra sesión en twitch.tv, entra como el bot y vuelve a tocar el botón).', 'El login solo se acepta si la cuenta que autoriza es la que escribiste.', 'Haz moderador al bot en tu canal (`/mod tucanal_bot`) si va a banear o dar timeouts con [requests](/docs/requests#twitch).'] },
+      { type: 'note', tone: 'tip', text: 'En la app de escritorio, para un bot con otra cuenta el navegador no se abre solo: seguramente tiene abierta tu cuenta. Abre **twitch.tv/activate** en tu celular (o en un navegador donde esté abierta la cuenta del bot), escribe el código que muestra la app y autorízalo como el bot.' },
       { type: 'note', tone: 'tip', text: 'Un mismo bot puede atender varios canales: cada broadcaster lo elige en su panel e inicia sesión con esa cuenta.' },
       { type: 'heading', id: 'ready', text: 'Cuando el canal está listo' },
       { type: 'list', items: ['Con las dos sesiones iniciadas, el bot entra a tu chat solo, sin reiniciar nada.', 'En **Inicio**, **Estado** dice si el bot está corriendo y si estás en vivo; ahí también puedes mandar un mensaje como el bot y ver la actividad en vivo.', 'Si falta algo, **Inicio** muestra **Termina la configuración** con el paso que queda.', 'En **Bot** ves la cuenta del bot y su sesión, y puedes **cambiar el bot**: inicia sesión con otra cuenta, o con la misma para renovarla. El canal se reinicia y el bot sale del chat unos segundos.'] },

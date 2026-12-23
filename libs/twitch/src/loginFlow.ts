@@ -52,12 +52,21 @@ export class LoginError extends Error {
   }
 }
 
-interface PendingLogin {
+/**
+ * A login of an explicit account, checked and ready to ask Twitch: the scopes it needs, and what its tokens must belong
+ * to. Whatever way the tokens arrive (a redirect, or a code authorized on Twitch's activation page), completeWithTokens
+ * stores them only for that account.
+ */
+export interface AccountLoginPlan {
   username: string;
   role: AccountRole;
+  /** For a bot: the broadcaster whose channel it runs. */
   channel?: TwitchUser;
   scopes: string[];
   storedTwitchId?: string;
+}
+
+interface PendingLogin extends AccountLoginPlan {
   returnTo?: string;
   url: string;
   /** PKCE: the authorization code of this login is only exchanged with it. */
@@ -113,13 +122,9 @@ export class LoginFlow {
    */
   async begin(request: LoginRequest, { reuseStoredTokens = true, returnTo }: BeginLoginOptions = {}): Promise<BeginLoginResult> {
     this.purgeExpired();
-    if (!ACCOUNT_ROLES.includes(request.role)) throw new LoginError('The role must be broadcaster or bot.');
-    const username = normalizeTwitchUsername(request.username ?? '');
-    if (!username) throw new LoginError(`"${request.username ?? ''}" is not a valid Twitch username.`);
-    const channel = request.role === 'bot' ? await this.findChannel(request.channel) : undefined;
-
-    const stored = await this.repos.users.getUserByTwitchUsername(username);
-    const scopes = getScopesForRoles(await this.getRequiredRoles(stored, request.role));
+    const plan = await this.prepareAccountLogin(request);
+    const { username, channel, scopes } = plan;
+    const stored = plan.storedTwitchId ? await this.repos.users.getUserByTwitchUsername(username) : undefined;
     if (stored && reuseStoredTokens) {
       const current = await this.tokens.load(stored);
       if (current) {
@@ -139,11 +144,45 @@ export class LoginFlow {
     const result = new Promise<LoginResult>((resolve, reject) => { settle = { resolve, reject }; });
     // wait() may never be called: a failed login must not be an unhandled rejection.
     result.catch(() => undefined);
-    this.pending.set(id, {
-      username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId, returnTo, url, codeVerifier, expiresAt: this.now() + LOGIN_TTL_MS, settle, result,
-    });
+    this.pending.set(id, { ...plan, returnTo, url, codeVerifier, expiresAt: this.now() + LOGIN_TTL_MS, settle, result });
     logger.info(`Awaiting login for ${username}...`);
     return { status: 'pending', id, url };
+  }
+
+  /**
+   * Checks a login of an explicit account and finds the scopes it needs (those of every role the account has), without
+   * asking Twitch yet.
+   */
+  async prepareAccountLogin(request: LoginRequest): Promise<AccountLoginPlan> {
+    if (!ACCOUNT_ROLES.includes(request.role)) throw new LoginError('The role must be broadcaster or bot.');
+    const username = normalizeTwitchUsername(request.username ?? '');
+    if (!username) throw new LoginError(`"${request.username ?? ''}" is not a valid Twitch username.`);
+    const channel = request.role === 'bot' ? await this.findChannel(request.channel) : undefined;
+    const stored = await this.repos.users.getUserByTwitchUsername(username);
+    const scopes = getScopesForRoles(await this.getRequiredRoles(stored, request.role));
+    return { username, role: request.role, channel, scopes, storedTwitchId: stored?.twitchId };
+  }
+
+  /**
+   * Stores the tokens of a prepared login when they belong to its account and grant its scopes, and creates its
+   * channel or assigns its bot. Throws a LoginError, and stores nothing, otherwise.
+   */
+  async completeWithTokens(plan: AccountLoginPlan, tokens: Tokens): Promise<LoginResult> {
+    const { username, scopes } = plan;
+    const identity = await validateAccessToken(tokens.access_token);
+    if (!identity) throw new LoginError(`The access token for ${username} could not be validated.`);
+    if (identity.login !== username) {
+      throw new LoginError(`Twitch authorized "${identity.login}", not "${username}". Log in to Twitch as ${username} and try again.`);
+    }
+    if (plan.storedTwitchId && identity.user_id !== plan.storedTwitchId) {
+      throw new LoginError(`"${username}" now belongs to another Twitch account than the stored one.`);
+    }
+    const missing = missingScopes(identity, scopes);
+    if (missing.length) throw new LoginError(`The login of ${username} did not grant: ${missing.join(', ')}.`);
+
+    const account = await this.repos.tokens.saveAccountTokens(identity, tokens);
+    logger.info('Login success');
+    return this.finish(plan.role, account, plan.channel);
   }
 
   /** Completes the login whose `state` came back in the redirect, with the code Twitch sent. */
@@ -217,22 +256,8 @@ export class LoginFlow {
   }
 
   private async storeLogin(login: PendingLogin, code: string): Promise<LoginResult> {
-    const { username, scopes } = login;
-    const tokens = await fetchTokens(code, login.codeVerifier, username, scopes);
-    const identity = await validateAccessToken(tokens.access_token);
-    if (!identity) throw new LoginError(`The access token for ${username} could not be validated.`);
-    if (identity.login !== username) {
-      throw new LoginError(`Twitch authorized "${identity.login}", not "${username}". Log in to Twitch as ${username} and try again.`);
-    }
-    if (login.storedTwitchId && identity.user_id !== login.storedTwitchId) {
-      throw new LoginError(`"${username}" now belongs to another Twitch account than the stored one.`);
-    }
-    const missing = missingScopes(identity, scopes);
-    if (missing.length) throw new LoginError(`The login of ${username} did not grant: ${missing.join(', ')}.`);
-
-    const account = await this.repos.tokens.saveAccountTokens(identity, tokens);
-    logger.info('Login success');
-    return this.finish(login.role, account, login.channel);
+    const tokens = await fetchTokens(code, login.codeVerifier, login.username, login.scopes);
+    return this.completeWithTokens(login, tokens);
   }
 
   /**

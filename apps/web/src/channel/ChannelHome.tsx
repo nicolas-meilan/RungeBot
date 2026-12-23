@@ -9,7 +9,6 @@ import { channelResourceKey } from '../api/keys';
 import { usePanelEvents } from '../events/panelEvents';
 import i18n from '../i18n';
 import { BotLoginForm } from '../setup/BotLoginForm';
-import { getAccountLoginUrl } from '../setup/setup';
 import { LoginErrorNotice } from '../setup/LoginErrorNotice';
 import { Badge, StatusPill } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -19,7 +18,7 @@ import { Field, Input } from '../ui/form';
 import { EmptyState, PageHeader } from '../ui/layout';
 import { Alert, ErrorMessage, errorMessage, Success } from '../ui/messages';
 import { Skeleton } from '../ui/Skeleton';
-import { TwitchLoginLink } from '../ui/TwitchButton';
+import { TwitchLoginAction } from '../session/TwitchLoginAction';
 import { BotStatusPill } from './BotStatusPill';
 import { useCurrentChannel } from './currentChannel';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
@@ -166,9 +165,9 @@ const FinishSetupCard = ({ channel }: { channel: PanelChannel }) => {
         <BotLoginForm channel={channel} returnTo={returnTo} />
       ) : (
         <div>
-          <TwitchLoginLink href={getAccountLoginUrl({ role: 'broadcaster', username: channel.name, returnTo })}>
+          <TwitchLoginAction target={{ kind: 'account', role: 'broadcaster', username: channel.name, returnTo }}>
             {t('setup.connectButton')}
-          </TwitchLoginLink>
+          </TwitchLoginAction>
         </div>
       )}
     </div>

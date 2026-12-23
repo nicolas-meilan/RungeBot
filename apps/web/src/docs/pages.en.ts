@@ -78,6 +78,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'The bot needs two Twitch accounts logged in for your channel: **yours** (the broadcaster), to read the channel\'s events and manage it, and **the bot\'s**, the one that writes in the chat. They can be the same.' },
       { type: 'heading', id: 'login', text: 'Logging in to the panel' },
       { type: 'list', ordered: true, items: ['Open the panel and click **Log in with Twitch**.', 'Twitch shows the permissions the bot asks for your channel (what each one is for is below) and sends you back to the panel.', 'That same login already connects **your** channel: you do not log in twice with your account.'] },
+      { type: 'note', tone: 'tip', text: 'In the **desktop app**, logins use a code: the app opens Twitch in your browser with the code already filled in. Authorize RungeBot there (with your password, Google, or whatever you use) and the app goes on by itself.' },
       {
         type: 'table',
         head: ['Permission', 'What for'],
@@ -105,6 +106,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
       { type: 'paragraph', text: 'If you type your own login, the bot writes in the chat as you. It is the quickest way: no other account needed. Your own messages still run commands and, when you mention the bot, the AI.' },
       { type: 'heading', level: 3, id: 'separate-account', text: 'With a separate account' },
       { type: 'list', items: ['Create a Twitch account for the bot (for example `yourchannel_bot`).', 'Type that login in the panel and click **Log in the bot with Twitch**. Twitch asks you to log in **as the bot**: if it shows your account, switch accounts on that same page (or log out on twitch.tv, log in as the bot, and click the button again).', 'The login is only accepted when the account that authorizes is the one you typed.', 'Make the bot a moderator of your channel (`/mod yourchannel_bot`) if it will ban or time out people with [requests](/docs/requests#twitch).'] },
+      { type: 'note', tone: 'tip', text: 'In the desktop app the browser does not open for a separate bot account: your browser is probably signed in as you. Open **twitch.tv/activate** on your phone (or in a browser where the bot is signed in), enter the code the app shows, and authorize it as the bot.' },
       { type: 'note', tone: 'tip', text: 'One bot can serve several channels: each broadcaster picks it in their panel and logs in with that account.' },
       { type: 'heading', id: 'ready', text: 'When the channel is ready' },
       { type: 'list', items: ['Once both accounts are logged in, the bot joins your chat on its own, without restarting anything.', 'On **Home**, **Status** says whether the bot is running and whether you are live; there you can also send a message as the bot and see the live activity.', 'If something is missing, **Home** shows **Finish setup** with the step left.', 'In **Bot** you see the bot\'s account and its login, and you can **change the bot**: log in with another account, or with the same one to renew it. The channel restarts and the bot leaves the chat for a few seconds.'] },

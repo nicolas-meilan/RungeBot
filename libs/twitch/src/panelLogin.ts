@@ -71,6 +71,29 @@ export const readModeratedChannels = async (tokens: AccountTokenStore, account: 
   return fetchModeratedChannelIds(valid.tokens.access_token, account.twitchId);
 };
 
+/**
+ * Who the tokens of a panel login belong to, and the channels they moderate. Throws a LoginError when Twitch does not
+ * accept them or they lack `scopes` (the ones the login asked for).
+ */
+export const identifyPanelLogin = async (
+  tokens: Tokens,
+  scopes: string[],
+): Promise<Pick<PanelLoginResult, 'identity' | 'tokens' | 'tokenIdentity'>> => {
+  const identity = await validateAccessToken(tokens.access_token);
+  if (!identity) throw new LoginError('The panel login could not be validated.');
+  const missing = missingScopes(identity, scopes);
+  if (missing.length) throw new LoginError(`The panel login did not grant: ${missing.join(', ')}.`);
+  let moderatedTwitchIds: string[];
+  try {
+    moderatedTwitchIds = await fetchModeratedChannelIds(tokens.access_token, identity.user_id);
+  } catch {
+    logger.error(`Could not read the channels ${identity.login} moderates.`);
+    throw new LoginError('Twitch did not say which channels you moderate. Try again.');
+  }
+  logger.info(`${identity.login} logged in to the panel.`);
+  return { identity: { twitchId: identity.user_id, login: identity.login, moderatedTwitchIds }, tokens, tokenIdentity: identity };
+};
+
 /** A path of this server, never another site: `/x`, not `//x` or `https://x`. */
 export const isLocalPath = (value: unknown): value is string => (
   typeof value === 'string' && /^\/(?![/\\])\S*$/.test(value) && value.length <= 500
@@ -124,26 +147,7 @@ export class PanelLoginFlow {
     const login = this.take(state);
     if (!code) throw new LoginError('Twitch did not send a login code.');
     const tokens = await fetchTokens(code, login.codeVerifier, 'the panel', login.scopes);
-    const identity = await validateAccessToken(tokens.access_token);
-    if (!identity) throw new LoginError('The panel login could not be validated.');
-    const missing = missingScopes(identity, login.scopes);
-    if (missing.length) throw new LoginError(`The panel login did not grant: ${missing.join(', ')}.`);
-    let moderatedTwitchIds: string[];
-    try {
-      moderatedTwitchIds = await fetchModeratedChannelIds(tokens.access_token, identity.user_id);
-    } catch {
-      logger.error(`Could not read the channels ${identity.login} moderates.`);
-      throw new LoginError('Twitch did not say which channels you moderate. Try again.');
-    }
-    logger.info(`${identity.login} logged in to the panel.`);
-    return {
-      identity: { twitchId: identity.user_id, login: identity.login, moderatedTwitchIds },
-      tokens,
-      tokenIdentity: identity,
-      scopes: login.scopes,
-      extended: login.extended,
-      returnTo: login.returnTo,
-    };
+    return { ...await identifyPanelLogin(tokens, login.scopes), scopes: login.scopes, extended: login.extended, returnTo: login.returnTo };
   }
 
   /** Ends a panel login that Twitch redirected back with an error. */

@@ -40,7 +40,6 @@ import {
   parseRecoveryKey,
   replaceEncryptionKey,
 } from './encryptionKey';
-import { openLoginWindow } from './loginWindow';
 import { buildAppMenu, buildTrayMenu, trayTooltip, type HelpActions, type TrayState } from './menus';
 import { getMessages } from './messages';
 import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './navigation';
@@ -58,7 +57,7 @@ import {
   type ServerHost,
 } from './serverHost';
 import { createUpdateController, HOME_URL, legalPageUrl, type UpdateController } from './updates';
-import { forgetBrowsingData, forgetTwitchSession, isBotLoginUrl, isLogoutRequest } from './twitchSession';
+import { forgetBrowsingData, isLogoutRequest } from './twitchSession';
 import { loadWindowState, MIN_WINDOW_SIZE, saveWindowState } from './windowState';
 import { decideWindowClose } from './windowClose';
 
@@ -617,27 +616,6 @@ const offerUpdate = async (showDialog: boolean) => {
 
 // ---- Window ----
 
-/** Opens a Twitch login over the panel; when Twitch comes back to the app, the panel loads that URL (the callback). */
-const startLogin = async (parent: BrowserWindow, url: string) => {
-  // The bot is another account: Twitch has to ask for it, not offer the one signed in. The login waits until the
-  // session is gone, so its first request to Twitch never carries it.
-  if (isBotLoginUrl(url, APP_ORIGIN)) {
-    await forgetTwitchSession(session.defaultSession).catch(logError('Could not forget the Twitch session'));
-  }
-  if (parent.isDestroyed()) return;
-  openLoginWindow(url, {
-    parent,
-    appOrigin: APP_ORIGIN,
-    title: messages().loginWindowTitle,
-    backgroundColor: BACKGROUND_COLOR,
-    openExternal,
-    onFinish: (finalUrl) => {
-      if (parent.isDestroyed()) return;
-      parent.loadURL(finalUrl).catch(logError('Could not finish the login'));
-    },
-  });
-};
-
 const saveWindow = (window: BrowserWindow) => {
   try {
     saveWindowState(userData, { ...window.getNormalBounds(), maximized: window.isMaximized() });
@@ -718,8 +696,7 @@ const createWindow = (): BrowserWindow => {
     const decision = decideNavigation(event.url, APP_ORIGIN);
     if (decision === 'allow') return;
     event.preventDefault();
-    if (decision === 'login') void startLogin(window, event.url);
-    else if (decision === 'external') openExternal(event.url);
+    if (decision === 'external') openExternal(event.url);
   };
   contents.on('will-navigate', guard);
   contents.on('will-redirect', (event) => {
@@ -788,7 +765,7 @@ const start = async () => {
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => (
     permission !== 'media' || isAppUrl(requestingOrigin, APP_ORIGIN)
   ));
-  // A logout of the panel also forgets what the logins left in the window, so the next one starts from scratch.
+  // A logout of the panel also forgets what older versions' Twitch logins left in the window.
   session.defaultSession.webRequest.onCompleted({ urls: [`${APP_ORIGIN}/api/session/logout`] }, (details) => {
     if (!isLogoutRequest(details, APP_ORIGIN)) return;
     forgetBrowsingData(session.defaultSession).catch(logError('Could not forget the browsing data after the logout'));

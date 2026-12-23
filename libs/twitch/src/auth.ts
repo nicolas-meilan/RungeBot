@@ -115,6 +115,106 @@ export const fetchTokens = async (code: string, codeVerifier: string, username: 
   }
 };
 
+/** The grant of Twitch's Device Code Flow, when the app asks whether the person authorized its code. */
+export const DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
+
+const DEVICE_AUTHORIZATION_ENDPOINT = '/oauth2/device';
+
+const FORM_HEADERS = { 'Content-Type': 'application/x-www-form-urlencoded' };
+
+/**
+ * A code for the person to authorize the app on Twitch's activation page (Device Code Flow): any browser or phone,
+ * signed in to Twitch with whatever service they use. Only the public app (the desktop distribution) may ask for one.
+ */
+export interface DeviceAuthorization {
+  /** What the app sends to ask whether it was authorized. Never shown. */
+  deviceCode: string;
+  /** What the person sees, and may type on the activation page. */
+  userCode: string;
+  /** The activation page, with the code already filled in. */
+  verificationUri: string;
+  expiresInMs: number;
+  /** How long to wait between two questions. */
+  intervalMs: number;
+}
+
+interface DeviceAuthorizationResponse {
+  device_code?: unknown;
+  user_code?: unknown;
+  verification_uri?: unknown;
+  expires_in?: unknown;
+  interval?: unknown;
+}
+
+const positiveSeconds = (value: unknown, fallback: number): number => (
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback
+);
+
+/** Asks Twitch for a code that authorizes these scopes (POST /oauth2/device). */
+export const startDeviceAuthorization = async (scopes: string[]): Promise<DeviceAuthorization> => {
+  let data: DeviceAuthorizationResponse;
+  try {
+    const response = await axios.post<DeviceAuthorizationResponse>(
+      `${BASE_AUTH_URL}${DEVICE_AUTHORIZATION_ENDPOINT}`,
+      new URLSearchParams({ client_id: getAppConfig().twitch.clientId, scopes: scopes.join(' ') }).toString(),
+      { headers: FORM_HEADERS },
+    );
+    data = response.data;
+  } catch {
+    logger.error('Twitch did not give a login code.');
+    throw new Error('Twitch did not give a login code. Try again.');
+  }
+  const { device_code: deviceCode, user_code: userCode, verification_uri: verificationUri } = data;
+  if (typeof deviceCode !== 'string' || typeof userCode !== 'string' || typeof verificationUri !== 'string'
+    || !verificationUri.startsWith('https://')) {
+    logger.error('Twitch answered an incomplete login code.');
+    throw new Error('Twitch did not give a login code. Try again.');
+  }
+  return {
+    deviceCode,
+    userCode,
+    verificationUri,
+    // Twitch's examples: 30 minutes, every 5 seconds.
+    expiresInMs: positiveSeconds(data.expires_in, 1800) * 1000,
+    intervalMs: positiveSeconds(data.interval, 5) * 1000,
+  };
+};
+
+/** What Twitch says of a code: not authorized yet, ask less often, authorized (its tokens), refused, or no answer. */
+export type DeviceAuthorizationPoll =
+  | { status: 'pending' }
+  | { status: 'slow-down' }
+  | { status: 'done'; tokens: Tokens }
+  | { status: 'refused'; reason: string }
+  | { status: 'unavailable' };
+
+/**
+ * Asks Twitch whether the person authorized the code (POST /oauth2/token with the device code grant). While they
+ * did not, Twitch answers 400 `authorization_pending`; another 400 (the code was used, expired, or refused) ends it.
+ * A network error or a 5xx says nothing about the code: `unavailable`, ask again later.
+ */
+export const pollDeviceAuthorization = async (deviceCode: string, scopes: string[]): Promise<DeviceAuthorizationPoll> => {
+  try {
+    const response = await axios.post<Tokens>(`${BASE_AUTH_URL}${TOKENS_GENERATION_ENDPOINT}`, new URLSearchParams({
+      ...clientCredentials(),
+      scopes: scopes.join(' '),
+      device_code: deviceCode,
+      grant_type: DEVICE_CODE_GRANT,
+    }).toString(), { headers: FORM_HEADERS });
+    const { access_token: accessToken, refresh_token: refreshToken } = response.data;
+    if (typeof accessToken !== 'string' || typeof refreshToken !== 'string') return { status: 'unavailable' };
+    return { status: 'done', tokens: { access_token: accessToken, refresh_token: refreshToken } };
+  } catch (error) {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (status !== 400 && status !== 401 && status !== 403) return { status: 'unavailable' };
+    const { message } = ((axios.isAxiosError(error) ? error.response?.data : undefined) ?? {}) as { message?: unknown };
+    const reason = typeof message === 'string' && message ? message : 'refused';
+    if (reason === 'authorization_pending') return { status: 'pending' };
+    if (reason === 'slow_down') return { status: 'slow-down' };
+    return { status: 'refused', reason };
+  }
+};
+
 /**
  * The account and the scopes of an access token, or undefined when Twitch does not accept it or it
  * belongs to another Twitch app (tokens stored by the other distribution): that account logs in again.

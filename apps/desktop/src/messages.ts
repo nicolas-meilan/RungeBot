@@ -24,7 +24,6 @@ export interface DesktopMessages {
   keyUnreadable: (file: string) => string;
   weakKeyTitle: string;
   weakKey: string;
-  loginWindowTitle: string;
   trayStatus: Record<ServerStatus | 'withProblems', string>;
   /** A notice as a line of the tray menu. */
   noticeLine: (notice: ServerNotice) => string;
@@ -112,7 +111,6 @@ const en: DesktopMessages = {
   keyUnreadable: (file) => `RungeBot cannot read its encryption key (${file}). Without it, the saved logins cannot be used, so the app does not create a new one. Restore the file, or move it away to start over (every account will have to log in again).`,
   weakKeyTitle: 'The encryption key is not protected',
   weakKey: 'This system has no keyring (such as GNOME Keyring or KWallet), so the key that protects your Twitch logins is saved almost as plain text in the data folder.',
-  loginWindowTitle: 'Log in with Twitch',
   trayStatus: {
     starting: 'Starting…',
     running: 'Running',
@@ -203,7 +201,6 @@ const es: DesktopMessages = {
   keyUnreadable: (file) => `RungeBot no puede leer su clave de cifrado (${file}). Sin ella no se pueden usar los logins guardados, así que la app no crea una nueva. Restaura el archivo, o muévelo a otro lado para empezar de cero (todas las cuentas van a tener que volver a loguearse).`,
   weakKeyTitle: 'La clave de cifrado no está protegida',
   weakKey: 'Este sistema no tiene un llavero (como GNOME Keyring o KWallet), así que la clave que protege tus logins de Twitch queda guardada casi en texto plano en la carpeta de datos.',
-  loginWindowTitle: 'Iniciar sesión con Twitch',
   trayStatus: {
     starting: 'Iniciando…',
     running: 'Corriendo',

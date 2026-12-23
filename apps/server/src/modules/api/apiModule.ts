@@ -5,6 +5,7 @@ import { createServices } from '@runge-bot/core/useCases/index';
 import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
 import logger from '@runge-bot/core/utils/logger';
 import type { AccountTokenStore } from '@runge-bot/twitch/auth';
+import { DeviceLoginFlow } from '@runge-bot/twitch/deviceLogin';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import { PanelLoginFlow, readModeratedChannels } from '@runge-bot/twitch/panelLogin';
 import type { BotControl } from '../bot/botControl';
@@ -12,6 +13,7 @@ import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES } f
 import { AccountLoginGuard } from './accountLoginGuard';
 import { AuthController } from './authController';
 import { ChannelChanges } from './channelChanges';
+import { DeviceLoginController, DeviceLoginGuard } from './deviceLoginController';
 import { ChannelChangesInterceptor } from './channelChangesInterceptor';
 import { AiHelperController } from './channels/aiHelperController';
 import { BotController } from './channels/botController';
@@ -52,7 +54,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
  */
 @Module({
   controllers: [
-    HealthController, AuthController, SessionController, OverlayController, OverlayAssetController,
+    HealthController, AuthController, DeviceLoginController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
     CommandsController, ReactionsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
     ChannelController, BotController, AiHelperController,
@@ -66,6 +68,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     PanelGuard,
     ChannelActivity,
     AccountLoginGuard,
+    DeviceLoginGuard,
     ChannelChanges,
     { provide: APP_INTERCEPTOR, useClass: ChannelChangesInterceptor },
     {
@@ -84,6 +87,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
       useFactory: createLoginFlow,
       inject: [REPOSITORIES, ACCOUNT_TOKENS, { token: BOT_CONTROL, optional: true }],
     },
+    { provide: DeviceLoginFlow, useFactory: (logins: LoginFlow) => new DeviceLoginFlow(logins), inject: [LoginFlow] },
   ],
 })
 export class ApiModule {}

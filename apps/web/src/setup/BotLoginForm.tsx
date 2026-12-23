@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelChannel } from '@runge-bot/contracts/session';
 import { Field, Input } from '../ui/form';
-import { TwitchLoginButtonDisabled, TwitchLoginLink } from '../ui/TwitchButton';
-import { getAccountLoginUrl } from './setup';
+import { TwitchLoginAction } from '../session/TwitchLoginAction';
+import { TwitchLoginButtonDisabled } from '../ui/TwitchButton';
 
 /** A Twitch login as people type it, without spaces, the @ of a mention, or capitals (the server normalizes it the same way). */
 const normalizeLogin = (text: string): string => text.trim().replace(/^@/, '').toLowerCase();
@@ -54,9 +54,9 @@ export const BotLoginForm = ({ channel, returnTo }: { channel: PanelChannel; ret
       )}
       <div>
         {username ? (
-          <TwitchLoginLink href={getAccountLoginUrl({ role: 'bot', username, channel: channel.name, returnTo })}>
+          <TwitchLoginAction target={{ kind: 'account', role: 'bot', username, channel: channel.name, returnTo }}>
             {t('botLogin.button')}
-          </TwitchLoginLink>
+          </TwitchLoginAction>
         ) : (
           <TwitchLoginButtonDisabled>{t('botLogin.button')}</TwitchLoginButtonDisabled>
         )}

@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Shell } from '../layout/Shell';
 import { Card } from '../ui/Card';
 import { PageHeader } from '../ui/layout';
-import { TwitchLoginLink } from '../ui/TwitchButton';
+import { TwitchLoginAction } from '../session/TwitchLoginAction';
 import { BotLoginForm } from './BotLoginForm';
 import { LoginErrorNotice } from './LoginErrorNotice';
-import { getAccountLoginUrl, ownChannel } from './setup';
+import { ownChannel } from './setup';
 import { GuideLink, RecipeLink } from '../docs/GuideLink';
 
 const SETUP_PATH = '/setup';
@@ -42,9 +42,9 @@ export const SetupPage = ({ session }: { session: Session }) => {
               <h2 className="m-0 text-lg font-semibold">{t('setup.connectTitle')}</h2>
               <p className="m-0 text-sm text-fg-muted">{t('setup.connectText', { login: session.user.login })}</p>
               <div className="pt-2">
-                <TwitchLoginLink href={getAccountLoginUrl({ role: 'broadcaster', username: session.user.login, returnTo: SETUP_PATH })}>
+                <TwitchLoginAction target={{ kind: 'account', role: 'broadcaster', username: session.user.login, returnTo: SETUP_PATH }}>
                   {t('setup.connectButton')}
-                </TwitchLoginLink>
+                </TwitchLoginAction>
               </div>
             </div>
           )}

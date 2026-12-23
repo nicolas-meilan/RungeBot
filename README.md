@@ -174,7 +174,7 @@ API keys used by commands, such as the Valorant one, are not environment variabl
 
 For each account it opens (or prints) a Twitch login URL. Twitch sends the browser back to `http://localhost:<PORT>/auth/twitch/callback`: if the bot is running, it receives the login itself (and starts the channel as soon as both accounts are logged in); otherwise `yarn channel:add` listens on `PORT` only while it waits. Twitch always shows its authorization page, so you can check which account is logged in and switch it: **log in with the account the command names**. A login authorized by another account is rejected and nothing is stored. At the end it prints the channel's [overlay URL](#obs-integration). Each account has one token with the scopes of every role it has (for example, a broadcaster that is also the bot of another channel). An account whose stored token already has every scope it needs does not log in again.
 
-The [panel](#panel) adds a channel the same way: its login connects the broadcaster, and **Add your channel** logs in the bot. A browser on the same machine can also do it by hand while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster.
+The [panel](#panel) adds a channel the same way: its login connects the broadcaster, and **Add your channel** logs in the bot. A browser on the same machine can also do it by hand while the bot runs: open `http://localhost:<PORT>/auth/twitch/login?role=broadcaster&username=<broadcaster>`, then `http://localhost:<PORT>/auth/twitch/login?role=bot&username=<bot>&channel=<broadcaster>`. Each one always goes to Twitch's authorization page. The login routes answer requests from this machine, or from the [panel](#panel-api) session of that broadcaster. The desktop app's window [logs in with a code](#twitch-login-in-the-desktop-app) instead.
 
 Tokens are stored encrypted and refreshed automatically, so restarting the bot needs no login. If a refresh token stops working (Twitch revokes it, for example when the password changes or the app is disconnected), the bot deletes that account's tokens and stops every channel where it is the broadcaster or the bot, until it logs in again (from the panel or with `yarn channel:add`). Use `yarn deleteUserTokens <username>` to delete one account's tokens and force a new login.
 
@@ -345,12 +345,22 @@ To try it before submitting it:
 4. Open it from Start (search **RungeBot**) or with `explorer.exe "shell:AppsFolder\Rungekutta.RungeBot_navqaxpbnpw3a!RungeBot"`. It starts with empty data: log in again, or import an export.
 5. Check that:
    - Windows' firewall does not ask (the server listens on `127.0.0.1`), and logging in the broadcaster and the bot asks for no camera.
-   - The panel, the Twitch logins, and an overlay in OBS (`http://localhost:6789/overlay/...`) work.
+   - The panel, the Twitch logins (with a code, in the browser and on a phone), and an overlay in OBS (`http://localhost:6789/overlay/...`) work.
    - **Help → Open data folder** opens `%LOCALAPPDATA%\Packages\Rungekutta.RungeBot_navqaxpbnpw3a\LocalCache\Roaming\RungeBot`, with files; **Back up now** writes there.
    - The tray's **Start with Windows…** and the panel's button (Settings → Desktop app) open Windows' startup apps, with RungeBot listed.
    - No "new version" notice appears, even with a newer release on GitHub.
    - Notifications (Copy overlay URL from the tray) show as RungeBot, and the taskbar and Start icons are transparent, not on an accent-colored plate (Windows caches icons: unpin it, or restart Explorer, if it still shows the old one).
 6. Remove it, with its data: `Get-AppxPackage *RungeBot* | Remove-AppxPackage`, then delete `%USERPROFILE%\RungeBotStoreTest`.
+
+### Twitch login in the desktop app
+
+The app's window never shows Twitch's pages: Google (and Apple, and the other services Twitch signs in with) refuse to sign in inside another app. Every login of the window (the panel's, connecting the channel, and the bot's) uses a code, with Twitch's [Device Code Flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow):
+
+1. The panel asks the server for a code (`POST /auth/twitch/device`, [deviceLoginController.ts](apps/server/src/modules/api/deviceLoginController.ts)), and the server asks Twitch (`POST https://id.twitch.tv/oauth2/device`) with the scopes of every role of the account, as any login does.
+2. The panel shows the code ([DeviceLoginDialog.tsx](apps/web/src/desktop/DeviceLoginDialog.tsx)) and opens Twitch's activation page in the system browser, with the code already filled in. For a bot that is not the broadcaster the browser does not open on its own: the panel says which account authorizes it, so the person can use their phone, or a browser where the bot is signed in.
+3. Every 2 seconds the panel asks the server how it goes (`GET /auth/twitch/device/<id>`); the server asks Twitch at Twitch's pace ([deviceLogin.ts](libs/twitch/src/deviceLogin.ts)). Once authorized it checks the tokens as any login does (the account named, every scope) and stores them. For the panel's login, that same answer sets the session cookie: no other browser or process ever has it.
+
+The ID of a login is a secret: only the window that started it follows it, and `DELETE /auth/twitch/device/<id>` gives it up (nothing it brings later is stored). Codes last what Twitch says (30 minutes). An account that is also a bot gets a second code for the scopes of every role, as the panel's second login of the web version. The routes exist only with `DISTRIBUTION=desktop` (Twitch allows codes for public apps) and answer this computer only. The server of `yarn start` and a browser that opens the desktop app's panel log in as before, through Twitch's page. Tokens are the public app's as always: refreshed every few hours, and asked for again after 30 days without the app running.
 
 ### Moving from `yarn start`
 

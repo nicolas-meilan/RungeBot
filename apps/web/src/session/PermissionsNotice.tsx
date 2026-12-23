@@ -9,6 +9,8 @@ import type { PanelChannel } from '@runge-bot/contracts/session';
 import { apiRequest } from '../api/apiClient';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { DeviceLoginDialog } from '../desktop/DeviceLoginDialog';
+import { getDesktopBridge } from '../desktop/desktopBridge';
 import { getLoginUrl, useLogout } from './session';
 
 /** The accounts that lack permissions. They only change with a login, which loads the panel again: asked once per load. */
@@ -40,17 +42,26 @@ export const PermissionsNotice = ({ channel, collapsed, onAction }: {
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
   const missing = useMissingPermissions(channel.id);
   const logout = useLogout();
   if (!missing.length) return null;
 
-  // With a session the login does not go to Twitch, so it ends first. If that fails, the panel's own login shows.
+  const returnTo = `${window.location.pathname}${window.location.search}`;
+  // In a browser, with a session the login does not go to Twitch, so it ends first (if that fails, the panel's own login
+  // shows). The desktop app logs in with a code, whose session replaces this one.
   const logInAgain = () => {
-    const loginUrl = getLoginUrl(`${window.location.pathname}${window.location.search}`);
-    logout.mutateAsync().then(() => window.location.assign(loginUrl), () => undefined);
+    if (getDesktopBridge()) {
+      setOpen(false);
+      setLoggingIn(true);
+      return;
+    }
+    logout.mutateAsync().then(() => window.location.assign(getLoginUrl(returnTo)), () => undefined);
   };
 
   return (
+    <>
+    {loggingIn && <DeviceLoginDialog target={{ kind: 'panel', returnTo }} onClose={() => setLoggingIn(false)} />}
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button
@@ -98,5 +109,6 @@ export const PermissionsNotice = ({ channel, collapsed, onAction }: {
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    </>
   );
 };
