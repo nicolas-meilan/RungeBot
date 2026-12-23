@@ -24,7 +24,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         type: 'table',
         head: ['Bot', 'Nombre propio', 'Alertas en OBS', 'IA', 'Dónde corre', 'Plataformas'],
         rows: [
-          ['**RungeBot**', '✓ Sí, gratis', '✓ Sí, con texto a voz', '✓ Conversa en el chat y arma comandos y alertas', 'Tu PC (Windows)', 'Twitch'],
+          ['**RungeBot**', '✓ Sí, gratis', '✓ Sí, con texto a voz', '✓ Conversa en el chat y arma comandos y alertas', 'Tu PC (Windows o Linux)', 'Twitch'],
           ['**Nightbot**', '✗ No', '✗ No lo encontramos', '✗ No lo encontramos', 'La nube', 'Twitch, YouTube y SOOP'],
           ['**StreamElements**', '✗ Solo en Twitch, tras completar campañas de patrocinio', 'Sí, con texto a voz', '✗ Solo una variable, `$(ai)`, en beta', 'La nube', 'Twitch y YouTube'],
           ['**Streamlabs Cloudbot**', '✗ Pagando Ultra', 'Sí, con texto a voz', '✗ Sidekick: 100 interacciones gratis', 'La nube', 'Twitch, YouTube, Kick y X'],
@@ -56,7 +56,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Ya usas otro bot y no quieres perderlo.** RungeBot igual. Convive con el que tengas: deja que el otro filtre el spam y pasa a RungeBot los comandos, las alertas y la IA. Empieza por [cómo pasar tus comandos de Nightbot](/docs/nightbot-alternative#migrate).',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de instalarlo: RungeBot es para Twitch, corre en Windows 10 u 11 mientras tu PC está encendida y no trae filtros de spam propios. Si haces stream en YouTube o Kick, o usas macOS o Linux, mira la tabla de arriba.' },
+      { type: 'note', tone: 'tip', text: 'Antes de instalarlo: RungeBot es para Twitch, corre en Windows 10 u 11 o en Linux mientras tu PC está encendida y no trae filtros de spam propios. Si haces stream en YouTube o Kick, o usas macOS o Linux, mira la tabla de arriba.' },
       { type: 'heading', id: 'cloud-or-pc', text: '¿Bot en la nube o en tu PC?' },
       { type: 'paragraph', text: 'RungeBot corre en tu PC, y para un streamer eso suele ser una ventaja: mientras estás en vivo, la computadora ya está encendida.' },
       {
@@ -135,7 +135,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Tu canal es tuyo.** La configuración queda en tu computadora y la [exportas a un archivo](/docs/channel#data) cuando quieras.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows mientras tu PC está encendida, es para Twitch y no trae filtros de spam ni pedidos de canciones. Si los usas, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
+      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no trae filtros de spam ni pedidos de canciones. Si los usas, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
       { type: 'heading', id: 'migrate', text: 'Cómo pasar tus comandos de Nightbot a RungeBot' },
       { type: 'paragraph', text: 'No hay importación automática: los copias a mano o se los pides a la IA del panel.' },
       {
@@ -234,7 +234,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Tu canal en un archivo.** [Exportas todo](/docs/channel#data), con imágenes y sonidos, y lo llevas a otra computadora.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows mientras tu PC está encendida, es para Twitch y no tiene propinas, plantillas ni filtros de spam. Si los usas, combínalos: deja las propinas donde están y pasa a RungeBot el bot, los comandos, los puntos de canal y las alertas del chat.' },
+      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no tiene propinas, plantillas ni filtros de spam. Si los usas, combínalos: deja las propinas donde están y pasa a RungeBot el bot, los comandos, los puntos de canal y las alertas del chat.' },
       { type: 'heading', id: 'migrate', text: 'Cómo pasar tus alertas a RungeBot' },
       {
         type: 'list',
@@ -300,7 +300,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Crece contigo.** Cuando quieras más, tienes condiciones, cuentas, [listas](/docs/lists) y [pedidos a cualquier API](/docs/requests), en la misma respuesta de texto.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de elegir: RungeBot no cambia escenas de OBS, no modera solo ni trae moneda del canal, y es para Twitch en Windows. Si ya automatizas tus escenas con Streamer.bot, quédate con los dos: él mueve OBS y RungeBot se ocupa del chat, las alertas y la IA.' },
+      { type: 'note', tone: 'tip', text: 'Antes de elegir: RungeBot no cambia escenas de OBS, no modera solo ni trae moneda del canal, y es para Twitch en Windows o Linux. Si ya automatizas tus escenas con Streamer.bot, quédate con los dos: él mueve OBS y RungeBot se ocupa del chat, las alertas y la IA.' },
       { type: 'heading', id: 'example', text: 'Cómo se ve un comando en RungeBot' },
       { type: 'paragraph', text: 'Un comando es una respuesta con variables y funciones entre llaves. Un dado, por ejemplo, es una sola línea:' },
       {
@@ -314,7 +314,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
       { type: 'heading', level: 3, id: 'faq-together', text: '¿Puedo usar RungeBot junto con Streamer.bot?' },
       { type: 'paragraph', text: 'Sí. Puedes dejarle a Streamer.bot las escenas y a RungeBot los comandos, las alertas y la IA. Evita repetir el mismo comando en los dos.' },
       { type: 'heading', level: 3, id: 'faq-pc', text: '¿Hace falta dejar la PC encendida?' },
-      { type: 'paragraph', text: 'Sí, en los cuatro: el bot corre en tu computadora, así que funciona mientras la app está abierta. Mientras estás en vivo ya la tienes encendida, y RungeBot puede arrancar con Windows y quedarse en la bandeja. Aquí tienes [qué cambia con un bot en la nube](/docs/best-twitch-bots#cloud-or-pc).' },
+      { type: 'paragraph', text: 'Sí, en los cuatro: el bot corre en tu computadora, así que funciona mientras la app está abierta. Mientras estás en vivo ya la tienes encendida, y RungeBot puede arrancar con la computadora y quedarse en la bandeja. Aquí tienes [qué cambia con un bot en la nube](/docs/best-twitch-bots#cloud-or-pc).' },
       { type: 'heading', id: 'more', text: 'Prueba RungeBot gratis' },
       { type: 'paragraph', text: `${DOWNLOAD} y crea tu primer comando con [los primeros pasos](/docs/start). ¿Quieres seguir comparando? Mira [los mejores bots para Twitch](/docs/best-twitch-bots) y [la alternativa a Nightbot](/docs/nightbot-alternative).` },
       { type: 'heading', id: 'sources', text: 'Fuentes' },

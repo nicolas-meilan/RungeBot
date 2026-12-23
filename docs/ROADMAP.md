@@ -8,7 +8,7 @@ Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migratio
 
 In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store.
 
-Next: Linux and macOS builds, then the server (F).
+Next: macOS builds, then the server (F).
 
 ## Principles for every step
 
@@ -39,7 +39,7 @@ Next: Linux and macOS builds, then the server (F).
 | One port | API, WebSocket, overlay, OAuth callback, and panel on a single HTTP port. | An executable cannot ask for several ports to be opened. |
 | Database | SQLite locally, in the desktop app, and on a simple server; Postgres on a split server. Kysely, a portable schema, versioned migrations with a backup first. | Electron needs SQLite; separate processes cannot share a file. |
 | Configuration | The deployment's (environment validated with Zod; the desktop app builds it) apart from each channel's (in the database, editable from the panel and the CLI). | A streamer does not edit a `.env` file. |
-| Executable | **Electron only**, one installer per system (Windows today; macOS and Linux next), GitHub releases (`release.yml`), and updates at startup with electron-updater (only the NSIS setup installs them; the portable build and other systems open the download page). | The server is already Node + Nest + `better-sqlite3`, which Electron runs as is, and Electron brings the window, the tray, and the installer. |
+| Executable | **Electron only**, one installer per system (Windows and Linux today; macOS next), GitHub releases (`release.yml`), and updates at startup with electron-updater (the NSIS setup and the Linux AppImage install them; the portable build, the `.deb`, and other systems open the download page). | The server is already Node + Nest + `better-sqlite3`, which Electron runs as is, and Electron brings the window, the tray, and the installer. |
 | Twitch app | `DISTRIBUTION=desktop` uses the **public** app (`PUBLIC_CLIENT_ID`, no secret); `server` the **confidential** one. Authorization code + PKCE in both. | An executable cannot keep a secret. The public app's refresh tokens are single-use: one refresher per process. |
 | Panel sign-in | Twitch login; the session in an `HttpOnly` + `SameSite=Strict` cookie, no CORS. In the desktop app, every login uses a code (Twitch's Device Code Flow) authorized in the browser or on a phone, so Google and other services work. The broadcaster signs in and, with `allowModPanel`, their moderators. | One mechanism for the executable and the server. |
 | SQLite driver | `better-sqlite3` (prebuilt N-API binaries); Electron loads the same prebuild without rebuilding it (in `app.asar.unpacked`). | Kysely has no dialect for `sqlite3`. |
@@ -47,13 +47,13 @@ Next: Linux and macOS builds, then the server (F).
 
 Open decision: **when to run the tests against Postgres in CI** (F2); earlier if non-portable SQL shows up.
 
-## Plan E: desktop app (done for Windows)
+## Plan E: desktop app (done for Windows and Linux)
 
 An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utilityProcess`, tray, menus, notifications, start with the system, daily backup, the key in `safeStorage`), an About page in the panel, an NSIS installer and a portable build with electron-builder, `release.yml`, and updates at startup. The architecture is in [CLAUDE.md](../CLAUDE.md); the step-by-step plan is in the git history (`docs/ROADMAP-E.md`).
 
 ### Desktop: what comes next
 
-- **Linux x64**: AppImage and `.deb` (already configured in electron-builder), a job in `release.yml`, and testing on Ubuntu (install, use, update; the AppImage updates with electron-updater, the `.deb` opens the release page). Without a keyring, `safeStorage` keeps the key almost in plain text (the app should say so), and the tray depends on the desktop environment (GNOME needs AppIndicator).
+- **Linux x64 (done)**: the `.deb` (Ubuntu/Debian, with an AppArmor profile for Chromium's sandbox) and the AppImage (other distributions; it updates itself), built and smoke-tested by the `linux` job of `release.yml`; the website offers the `.deb` first. Left: the tray depends on the desktop environment (GNOME needs AppIndicator), and an AppImage runtime without FUSE 2 once electron-builder's newer one is stable.
 - **macOS**: arm64 and x64 DMGs (ad-hoc signed), Apple Silicon first; an Intel runner if the x64 build fails on an ARM one. Without notarization, Gatekeeper asks for "Open Anyway", and the Keychain may ask again after each update.
 - **Paid signing and extras (optional)**: an Authenticode certificate on Windows and a Developer ID with notarization on macOS (SmartScreen may still warn until the publisher builds reputation), and release notes inside the app after an update.
 

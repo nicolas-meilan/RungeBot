@@ -1,6 +1,7 @@
 ---
 import type { Messages } from '../../i18n/types';
 import { guideUrl, toLocale } from '../../i18n';
+import { RELEASES_URL } from '../../links';
 import Icon from '../Icon.astro';
 import DownloadButton from './DownloadButton.astro';
 import HeroStage from './HeroStage.astro';
@@ -27,7 +28,7 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
         <SoonBadge label={t.soon} />
       </a>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="plat"><span class="pulse"></span>Ubuntu · {t.soonShort}</span>
+        <a class="plat plat-ready" href={RELEASES_URL}><Icon name="linux" size={14} />Linux · {t.available}</a>
         <span class="plat"><span class="pulse"></span>macOS · {t.soonShort}</span>
         <a href={guide} class="ml-1 inline-flex items-center gap-1.5 text-sm text-fg-soft hover:text-fg">
           <Icon name="book" size={16} />

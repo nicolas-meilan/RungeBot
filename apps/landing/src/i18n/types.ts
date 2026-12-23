@@ -80,12 +80,14 @@ export interface Messages {
     };
     soon: string;
     soonShort: string;
+    available: string;
     download: {
       macLabel: string;
       linuxLabel: string;
       version: string;
       portable: string;
-      deb: string;
+      appImage: string;
+      linuxRequirements: string;
       all: string;
       unsupported: string;
       mobile: string;
@@ -107,10 +109,15 @@ export interface Messages {
       webText: string;
       guide: string;
       stageLabel: string;
-      panelMenu: readonly string[];
+      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, overlay, AI, settings. */
+      panelMenu: readonly [string, string, string, string, string, string, string, string, string];
       running: string;
       chat: string;
-      newFollower: string;
+      /** The panel's base follow alert (a test keeps it equal), shown by the real alert page. */
+      followAlert: string;
+      /** The stream window that shows the alert: its title and its live badge. */
+      stream: string;
+      live: string;
     };
     features: {
       title: string;
@@ -119,10 +126,11 @@ export interface Messages {
       events: Feature & { follow: string; sub: string; raid: string };
       botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
-      overlay: Feature & { newSub: string };
+      /** subAlert: the panel's base subscription alert (a test keeps it equal). */
+      overlay: Feature & { subAlert: string };
       /** The panel's assistant: what the streamer asks, and what it answers with the command it made. */
       aiHelper: Feature & { ask: string; done: string; askAlert: string; doneAlert: string };
-      ai: Feature & { connected: string; url: string; model: string };
+      ai: Feature & { connected: string; url: string; apiKey: string; model: string };
     };
     compare: {
       kicker: string;
@@ -156,7 +164,6 @@ export interface Messages {
       webText: string;
       webBar: string;
       webPoints: readonly string[];
-      linux: string;
       mac: string;
       star: string;
     };

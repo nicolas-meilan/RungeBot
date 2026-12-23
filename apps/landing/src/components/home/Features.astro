@@ -81,12 +81,8 @@ const items: { key: string; feature: Feature }[] = [
         )}
         {key === 'overlay' && (
           <div class="mock reveal delay-1" aria-hidden="true">
-            <div class="canvas">
-              <div class="alert">
-                <div class="alert-icon"><Icon name="star" size={22} /></div>
-                <div><small>{f.overlay.newSub}</small><strong>gonza_tv</strong></div>
-                <div class="wave"><i></i><i></i><i></i><i></i></div>
-              </div>
+            <div class="canvas stream-scene">
+              <div class="live-alert" data-live-alert data-text={f.overlay.subAlert} data-names="gonza_tv,lunaplays,MateoGG"></div>
             </div>
             <span class="text-[13px] text-fg-muted">OBS · Browser source · localhost:6789/overlay/…</span>
           </div>
@@ -103,12 +99,13 @@ const items: { key: string; feature: Feature }[] = [
         {key === 'ai' && (
           <div class="mock mock-ai hype reveal delay-1" aria-hidden="true">
             <div class="chips">
-              <span class="chip chip-on">LM Studio</span><span class="chip">Ollama</span><span class="chip">vLLM</span>
+              <span class="chip chip-on">Groq</span><span class="chip">OpenAI</span><span class="chip">OpenRouter</span>
               <span class="connected"><span class="dot"></span>{f.ai.connected}</span>
             </div>
             <div class="fields">
-              <div class="field"><span>{f.ai.url}</span><b>http://localhost:1234/v1</b></div>
-              <div class="field"><span>{f.ai.model}</span><b>llama-3.1-8b</b></div>
+              <div class="field field-wide"><span>{f.ai.url}</span><b>https://api.groq.com/openai/v1</b></div>
+              <div class="field"><span>{f.ai.apiKey}</span><b>gsk_••••••••••</b></div>
+              <div class="field"><span>{f.ai.model}</span><b>openai/gpt-oss-120b</b></div>
             </div>
             <div class="entry"><span>s</span><span><b>sofi.exe</b>: @rungebot ¿qué juego viene mañana?</span></div>
             <div class="entry entry-bot"><span>R</span><span><b>RungeBot</b>: Mañana arranca un metroidvania, trae paciencia 🪲</span></div>

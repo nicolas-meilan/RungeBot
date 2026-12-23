@@ -111,11 +111,15 @@ const launchCommand: LaunchCommand = app.isPackaged
   : { executable: process.execPath, args: [app.getAppPath()] };
 
 /**
- * The app installs a newer release by itself only from the Windows installer. The portable .exe (and, for now, the
- * other systems) only says there is one and opens its page. The Store app does not look for releases: the Store
+ * The app installs a newer release by itself from the Windows installer and from the Linux AppImage (electron-updater
+ * replaces the file it runs from). The portable .exe, the .deb (installing it asks for the system password), and the
+ * other systems only say there is one and open its page. The Store app does not look for releases: the Store
  * updates it (and does not accept apps that update themselves).
  */
-const canInstallUpdates = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE;
+const canInstallUpdates = app.isPackaged && (
+  (process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE)
+  || (process.platform === 'linux' && !!process.env.APPIMAGE)
+);
 const checksForUpdates = app.isPackaged && !fromStore;
 
 /** Started by the system at login: the app stays in the tray. */

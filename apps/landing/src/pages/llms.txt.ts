@@ -12,7 +12,7 @@ export const GET: APIRoute = ({ site }) => {
 
 > ${en.meta.description}
 
-${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop app for Windows (Ubuntu and macOS are coming, and a web panel that runs the bot in the cloud). It is free for streamers, with its source code on GitHub, and it works in English and Spanish.
+${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop app for Windows and Linux (macOS is coming, and a web panel that runs the bot in the cloud). It is free for streamers, with its source code on GitHub, and it works in English and Spanish.
 
 ## What it does
 
@@ -32,7 +32,7 @@ Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and 
 
 - [Home](${absolute(pageUrl('en', ''))}): features, comparison, and questions
 - [Home in Spanish](${absolute(pageUrl('es', ''))})
-- [Download](${RELEASES_URL}): the latest release for Windows
+- [Download](${RELEASES_URL}): the latest release for Windows and Linux
 - [User guide](${absolute(guideUrl('en'))}): every screen of the panel, with examples
 - [Recipes](${absolute(guidePageUrl('en', 'recipes'))}): Twitch commands and alerts ready to copy
 ${Object.entries(en.home.compare.pages).map(([page, label]) => `- [${label}](${absolute(guidePageUrl('en', page))}): with the date of its facts and their sources`).join('\n')}

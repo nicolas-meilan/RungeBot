@@ -251,6 +251,14 @@
     color: var(--color-ok);
   }
 
+  .plat-ready {
+    color: var(--color-fg);
+  }
+
+  .plat-ready:hover {
+    border-color: var(--color-fg-soft);
+  }
+
   /* Hero scene */
   .hero {
     display: grid;
@@ -319,7 +327,7 @@
 
   .win-body {
     display: grid;
-    grid-template-columns: 120px 1fr;
+    grid-template-columns: max-content 1fr;
     min-height: 0;
   }
 
@@ -333,16 +341,48 @@
     gap: 2px;
   }
 
-  .win-side span {
-    padding: 7px 10px;
+  /* As the panel's menu reads (layout/Shell.tsx): icon and name on one line, the open page marked, AI with its gradient. */
+  .win-side > span {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 9px;
     border-radius: 7px;
     color: var(--color-fg-soft);
     font-weight: 500;
+    white-space: nowrap;
   }
 
-  .win-side span:first-child {
+  .win-side > span svg {
+    flex: none;
+  }
+
+  .win-side > span.active {
     background: var(--color-active);
     color: var(--color-fg);
+  }
+
+  .win-side > span.active::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 5px;
+    bottom: 5px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--color-accent);
+  }
+
+  .win-side > span.ai svg {
+    color: #d79bff;
+  }
+
+  .win-side > span.ai > span {
+    background: linear-gradient(to right, #c6a0ff, #f08adb);
+    background-clip: text;
+    color: transparent;
+    font-weight: 600;
   }
 
   .win-main {
@@ -397,9 +437,9 @@
 
   .win-chat {
     right: 0;
-    top: 10%;
-    width: 46%;
-    bottom: 0;
+    top: 6%;
+    width: 42%;
+    bottom: 12%;
     display: grid;
     grid-template-rows: 32px 1fr;
   }
@@ -436,75 +476,6 @@
 
   .msgs.playing .msg.shown {
     animation: pop 0.45s ease both;
-  }
-
-  .alert {
-    position: absolute;
-    left: 6%;
-    bottom: 2%;
-    width: 58%;
-    background: linear-gradient(var(--color-raised), var(--color-surface));
-    border: 1px solid var(--color-accent);
-    border-radius: 14px;
-    padding: 14px 16px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    box-shadow: 0 20px 50px -20px #a98bff66;
-  }
-
-  .alert-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    background: var(--color-accent);
-    display: grid;
-    place-items: center;
-    flex: none;
-    color: var(--color-on-accent);
-    font-size: 20px;
-  }
-
-  .alert small {
-    display: block;
-    color: var(--color-fg-muted);
-    font-size: 12px;
-  }
-
-  .alert strong {
-    font-size: 16px;
-  }
-
-  .alert.live {
-    animation: pop 0.5s ease both, rise 5s ease-in-out 1s infinite;
-  }
-
-  .wave {
-    display: flex;
-    gap: 3px;
-    align-items: end;
-    height: 18px;
-    margin-left: auto;
-  }
-
-  .wave i {
-    width: 3px;
-    height: 4px;
-    background: var(--color-accent);
-    border-radius: 2px;
-    animation: wave 1s ease-in-out infinite;
-  }
-
-  .wave i:nth-child(2) {
-    animation-delay: 0.15s;
-  }
-
-  .wave i:nth-child(3) {
-    animation-delay: 0.3s;
-  }
-
-  .wave i:nth-child(4) {
-    animation-delay: 0.45s;
   }
 
   /* Features */
@@ -614,11 +585,92 @@
     border: 1px solid var(--color-line);
   }
 
-  .canvas .alert {
-    left: 8%;
-    right: 8%;
-    width: auto;
-    bottom: 12%;
+  /* A stream behind the alert: a still night sky, dark and starry like the page itself, so the alert is the only thing
+     that moves and catches the eye. */
+  .stream-scene {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(1px 1px at 12% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 31% 64%, #ffffffcc, transparent),
+      radial-gradient(1.5px 1.5px at 47% 14%, #fff, transparent),
+      radial-gradient(1px 1px at 58% 41%, #ffffffaa, transparent),
+      radial-gradient(1px 1px at 69% 78%, #ffffffcc, transparent),
+      radial-gradient(1.5px 1.5px at 83% 27%, #fff, transparent),
+      radial-gradient(1px 1px at 91% 59%, #ffffffaa, transparent),
+      radial-gradient(1px 1px at 7% 83%, #ffffffaa, transparent),
+      radial-gradient(1px 1px at 24% 44%, #ffffff88, transparent),
+      radial-gradient(1px 1px at 76% 9%, #ffffff99, transparent),
+      radial-gradient(ellipse 80% 60% at 50% 110%, #ffffff0a, transparent 70%),
+      linear-gradient(180deg, #050508 0%, #0b0b14 100%);
+  }
+
+  .stream-live,
+  .stream-viewers {
+    position: absolute;
+    top: 8px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .stream-live {
+    left: 8px;
+    background: #eb0400;
+    color: #fff;
+  }
+
+  .stream-viewers {
+    left: 64px;
+    background: #0008;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* Right of the panel's menu, so every section stays in sight. */
+  .win-stream {
+    left: 24%;
+    bottom: -6%;
+    width: 50%;
+    display: grid;
+    grid-template-rows: 32px auto;
+    box-shadow: 0 30px 80px -25px #000, 0 0 60px -25px #9146ff80;
+  }
+
+  .win-stream .stream-scene {
+    aspect-ratio: 16 / 7;
+  }
+
+  /* The real alert page (public/alert, untouched): it scales itself to its frame, a 3:1 box, and is transparent. */
+  .live-alert {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 4%;
+    aspect-ratio: 3 / 1;
+    pointer-events: none;
+  }
+
+  .live-alert iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    /* The alert page says dark: the same scheme keeps the frame transparent. */
+    color-scheme: dark;
+  }
+
+  .canvas .live-alert {
+    left: 4%;
+    right: 4%;
+    bottom: 6%;
   }
 
   .mock-ai {
@@ -684,6 +736,11 @@
   .field b {
     font: 600 13px var(--font-mono);
     color: var(--color-fg);
+    overflow-wrap: anywhere;
+  }
+
+  .field-wide {
+    grid-column: 1 / -1;
   }
 
   .typing {
@@ -712,6 +769,7 @@
   .upcoming {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
     gap: 18px;
     margin-top: 36px;
   }
@@ -729,9 +787,6 @@
     color: var(--color-fg-soft);
   }
 
-  .up-web {
-    grid-row: span 2;
-  }
 
   .card-head {
     display: flex;
@@ -1326,8 +1381,6 @@
     .stage,
     .pulse,
     .shine,
-    .alert.live,
-    .wave i,
     .typing i,
     .msgs.playing .msg.shown {
       animation: none;
@@ -1348,10 +1401,6 @@
 
     .feat:nth-child(even) > .mock {
       order: 0;
-    }
-
-    .up-web {
-      grid-row: auto;
     }
   }
 
@@ -1389,8 +1438,8 @@
       width: 72%;
     }
 
-    .alert {
-      width: 80%;
+    .win-stream {
+      width: 86%;
       left: 0;
     }
 
@@ -1433,27 +1482,7 @@
   }
 }
 
-@keyframes rise {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
 
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes wave {
-  0%,
-  100% {
-    height: 4px;
-  }
-
-  50% {
-    height: 18px;
-  }
-}
 
 @keyframes typing {
   0%,

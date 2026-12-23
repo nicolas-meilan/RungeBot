@@ -2,9 +2,10 @@ name: Release
 
 # Publishing a GitHub release builds the desktop app and attaches its packages to that release. The version comes from
 # the tag (v1.4.0 → 1.4.0); a tag with a pre-release part (v0.1.0-beta.1) must be published as a pre-release.
-# Platforms go in separate jobs so a later one (Linux, then macOS) never holds back or removes the Windows packages.
-# The installed app updates itself from the update file of its platform (latest.yml for the Windows installer): it is
-# uploaded last, so a release offers an update only once all its packages are there.
+# Platforms go in separate jobs so one (Windows, Linux, later macOS) never holds back or removes another's packages.
+# The installed app updates itself from the update file of its platform (latest.yml for the Windows installer,
+# latest-linux.yml for the AppImage): each job uploads it last, so a release offers an update only once all the
+# packages of that platform are there.
 
 on:
   release:
@@ -141,6 +142,94 @@ jobs:
           name: RungeBot-Store-${{ env.VERSION }}
           path: apps/desktop/release/RungeBot-Store-${{ env.VERSION }}.appx
           if-no-files-found: error
+
+  linux:
+    name: Linux x64 (AppImage and .deb)
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      PRERELEASE: ${{ github.event.release.prerelease || false }}
+      PUBLIC_CLIENT_ID: ${{ vars.PUBLIC_CLIENT_ID }}
+      TELEMETRY_KEY: ${{ vars.TELEMETRY_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the tag and the build variables
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The tag must be vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-<pre-release> (got $TAG)."
+            exit 1
+          fi
+          if [[ "$TAG" == *-* && "$PRERELEASE" != "true" ]]; then
+            echo "::error::$TAG has a pre-release part: publish the release as a pre-release."
+            exit 1
+          fi
+          if [[ -z "$PUBLIC_CLIENT_ID" ]]; then
+            echo "::error::Set the repository variable PUBLIC_CLIENT_ID (the public Twitch app's client ID)."
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npx --yes corepack@0.34.5 yarn install --immutable
+
+      - name: Set the app version from the tag
+        run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+
+      - run: npx --yes corepack@0.34.5 yarn dist:desktop
+        env:
+          INJECT_SOURCEMAPS: ${{ vars.TELEMETRY_KEY != '' && secrets.POSTHOG_PERSONAL_API_KEY != '' && vars.POSTHOG_PROJECT_ID != '' && '1' || '0' }}
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+          HOG_HOST: https://eu.posthog.com
+
+      # The runner has no screen and no keyring: a virtual screen, and an unlocked keyring so the first start keeps its
+      # key encrypted (without one the app first asks to accept a weakly protected key, and nobody answers). Ubuntu
+      # blocks the user namespaces of Chromium's sandbox unless an AppArmor profile allows the app (the .deb installs
+      # one, the AppImage starts without the sandbox there); the unpacked app has neither, so the runner allows them.
+      - name: Smoke test the packaged app
+        env:
+          XDG_CURRENT_DESKTOP: GNOME
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb gnome-keyring dbus-x11
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          dbus-run-session -- bash -c 'echo -n smoke | gnome-keyring-daemon --unlock --components=secrets > /dev/null && xvfb-run -a npx --yes corepack@0.34.5 yarn smoke:desktop "$VERSION"'
+
+      # The Linux bundles are built again, with their own chunk IDs: their source maps go up too.
+      - name: Upload the source maps to PostHog
+        continue-on-error: true
+        env:
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+          HOG_HOST: https://eu.posthog.com
+        run: |
+          if [[ -z "$TELEMETRY_KEY" ]]; then
+            echo "::warning::TELEMETRY_KEY is not set: the app sends no errors, so no source maps are uploaded."
+          elif [[ -z "$HOG_PERSONAL_API_KEY" || -z "$HOG_PROJECT_ID" ]]; then
+            echo "::warning::Set the secret POSTHOG_PERSONAL_API_KEY and the variable POSTHOG_PROJECT_ID to upload the source maps."
+          else
+            node scripts/sourcemaps.mjs upload
+          fi
+
+      - name: Upload the packages
+        working-directory: apps/desktop/release
+        run: |
+          if ! grep -qx "version: $VERSION" latest-linux.yml; then
+            echo "::error::latest-linux.yml is not for $VERSION."
+            cat latest-linux.yml
+            exit 1
+          fi
+          gh release upload "$TAG" "RungeBot-$VERSION.AppImage" "rungebot_${VERSION}_amd64.deb" --clobber --repo "$GITHUB_REPOSITORY"
+
+      # Last: with it, the AppImages start offering this version (the .deb only says there is one).
+      - name: Upload the update file
+        working-directory: apps/desktop/release
+        run: gh release upload "$TAG" latest-linux.yml --clobber --repo "$GITHUB_REPOSITORY"
 
   # Submits the Store package to Partner Center with the Microsoft Store CLI (msstore), signed in as a Microsoft Entra
   # application with the Manager role: the repository variables MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, and

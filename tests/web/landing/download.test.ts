@@ -94,12 +94,13 @@ describe('pickDownload', () => {
     });
   });
 
-  it('gives Linux the AppImage with the .deb, and the Mac the Apple Silicon DMG', () => {
+  it('gives Linux the .deb with the AppImage, and the Mac the Apple Silicon DMG', () => {
     expect(pickDownload(EVERY_SYSTEM, 'linux')).toEqual({
       platform: 'linux',
-      url: `${DOWNLOAD}RungeBot-1.4.0.AppImage`,
-      alternate: { kind: 'deb', url: `${DOWNLOAD}rungebot_1.4.0_amd64.deb` },
+      url: `${DOWNLOAD}rungebot_1.4.0_amd64.deb`,
+      alternate: { kind: 'appImage', url: `${DOWNLOAD}RungeBot-1.4.0.AppImage` },
     });
+    expect(pickDownload(release('RungeBot-1.4.0.AppImage'), 'linux')).toEqual({ platform: 'linux', url: `${DOWNLOAD}RungeBot-1.4.0.AppImage` });
     expect(pickDownload(EVERY_SYSTEM, 'mac')).toEqual({ platform: 'mac', url: `${DOWNLOAD}RungeBot-1.4.0-arm64.dmg` });
     expect(pickDownload(release('RungeBot-1.4.0-x64.dmg'), 'mac')).toEqual({ platform: 'mac', url: `${DOWNLOAD}RungeBot-1.4.0-x64.dmg` });
   });
@@ -169,14 +170,14 @@ describe('applyDownloads', () => {
     document.body.innerHTML = `
       <a id="header" href="${RELEASES_URL}" data-download>Download</a>
       <div>
-        <a id="button" href="${RELEASES_URL}" data-download data-download-button data-label-mac="Download for macOS" data-label-linux="Download for Linux">
+        <a id="button" href="${RELEASES_URL}" data-download data-download-button data-label-mac="Download for macOS" data-label-linux="Download for Linux" data-requirements-linux="Ubuntu / Debian · .deb · 64-bit">
           <span data-download-icon="windows"></span>
           <span data-download-icon="mac" hidden></span>
           <span data-download-icon="linux" hidden></span>
           <span data-download-label>Download for Windows</span><small data-download-requirements data-store-requirements="Microsoft Store · Windows 10 / 11">Windows 10 / 11</small>
         </a>
         <p id="meta" hidden data-download-meta data-version="Version {version} · {date}" data-portable="Portable" data-installer="Installer (.exe)"
-          data-deb=".deb package" data-all="All downloads" data-unsupported="No version for {system} yet." data-mobile="Open this on your PC."></p>
+          data-app-image="AppImage (other distributions)" data-all="All downloads" data-unsupported="No version for {system} yet." data-mobile="Open this on your PC."></p>
         <p id="hint" data-download-hint="windows">Windows may warn you.</p>
       </div>`;
     const get = (id: string) => document.getElementById(id) as HTMLElement;
@@ -209,11 +210,11 @@ describe('applyDownloads', () => {
     const page = renderPage();
     applyDownloads(document, EVERY_SYSTEM, 'linux', 'en');
 
-    expect(page.button.href).toBe(`${DOWNLOAD}RungeBot-1.4.0.AppImage`);
+    expect(page.button.href).toBe(`${DOWNLOAD}rungebot_1.4.0_amd64.deb`);
     expect(page.button.querySelector('[data-download-label]')?.textContent).toBe('Download for Linux');
-    expect(page.button.querySelector('[data-download-requirements]')).toBeNull();
+    expect(page.button.querySelector('[data-download-requirements]')?.textContent).toBe('Ubuntu / Debian · .deb · 64-bit');
     expect(shownIcon(page.button)).toEqual(['linux']);
-    expect(links(page.meta)[0]).toEqual(['.deb package', `${DOWNLOAD}rungebot_1.4.0_amd64.deb`]);
+    expect(links(page.meta)[0]).toEqual(['AppImage (other distributions)', `${DOWNLOAD}RungeBot-1.4.0.AppImage`]);
     expect(page.hint.hidden).toBe(true);
   });
 
@@ -280,7 +281,7 @@ describe('applyDownloads', () => {
     it('leaves other systems and phones as they were', () => {
       const linux = renderPage();
       applyDownloads(document, EVERY_SYSTEM, 'linux', 'en', STORE_URL);
-      expect(linux.button.href).toBe(`${DOWNLOAD}RungeBot-1.4.0.AppImage`);
+      expect(linux.button.href).toBe(`${DOWNLOAD}rungebot_1.4.0_amd64.deb`);
 
       const mac = renderPage();
       applyDownloads(document, WINDOWS_ONLY, 'mac', 'en', STORE_URL);

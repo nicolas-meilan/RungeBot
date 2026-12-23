@@ -6,7 +6,9 @@
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
+  "homepage": "https://rungebot.app",
   "main": "build/main.js",
+  "desktopName": "rungebot.desktop",
   "scripts": {
     "start": "electron .",
     "dist": "node ../../scripts/dist-desktop.mjs",
@@ -120,6 +122,8 @@
       "runAfterFinish": true
     },
     "linux": {
+      "executableName": "rungebot",
+      "syncDesktopName": true,
       "icon": "build/icons",
       "category": "Utility",
       "target": [

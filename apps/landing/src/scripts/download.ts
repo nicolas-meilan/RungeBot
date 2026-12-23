@@ -20,8 +20,8 @@ export interface LatestRelease {
 export interface Download {
   platform: 'windows' | 'mac' | 'linux';
   url: string;
-  /** The other file for the same system: the Windows portable or the Linux .deb. */
-  alternate?: { kind: 'portable' | 'deb'; url: string };
+  /** The other file for the same system: the Windows portable or the Linux AppImage. */
+  alternate?: { kind: 'portable' | 'appImage'; url: string };
 }
 
 /** What detectPlatform reads of `navigator` (userAgentData exists only in Chromium browsers). */
@@ -63,10 +63,12 @@ export function pickDownload(release: LatestRelease, platform: Platform): Downlo
     return { platform, url: setup.url, alternate: portable && { kind: 'portable', url: portable.url } };
   }
   case 'linux': {
-    const appImage = findAsset(release, /\.AppImage$/i);
+    // The .deb first: Ubuntu opens it with a double click and it needs nothing else, while an AppImage needs FUSE 2,
+    // which Ubuntu no longer installs. The AppImage is for other distributions (and it updates itself).
     const deb = findAsset(release, /_amd64\.deb$/i);
-    if (!appImage) return deb ? { platform, url: deb.url } : null;
-    return { platform, url: appImage.url, alternate: deb && { kind: 'deb', url: deb.url } };
+    const appImage = findAsset(release, /\.AppImage$/i);
+    if (!deb) return appImage ? { platform, url: appImage.url } : null;
+    return { platform, url: deb.url, alternate: appImage && { kind: 'appImage', url: appImage.url } };
   }
   case 'mac': {
     // The browser does not tell Apple Silicon from Intel without asking; most Macs sold today are Apple Silicon.
@@ -192,7 +194,10 @@ export function applyDownloads(
       const label = button.querySelector('[data-download-label]');
       const text = button.dataset[download.platform === 'mac' ? 'labelMac' : 'labelLinux'];
       if (label && text) label.textContent = text;
-      button.querySelector('[data-download-requirements]')?.remove();
+      const requirements = button.querySelector('[data-download-requirements]');
+      const requirementsText = download.platform === 'linux' && download.url.endsWith('.deb') ? button.dataset.requirementsLinux : undefined;
+      if (requirements && requirementsText) requirements.textContent = requirementsText;
+      else requirements?.remove();
       button.querySelectorAll<HTMLElement>('[data-download-icon]').forEach((icon) => {
         icon.hidden = icon.dataset.downloadIcon !== download.platform;
       });
@@ -220,7 +225,7 @@ export function applyDownloads(
         appendLink(meta, (download.alternate ? texts.installer : texts.portable) ?? '', download.url);
       }
       if (download?.alternate) {
-        appendLink(meta, (download.alternate.kind === 'portable' ? texts.portable : texts.deb) ?? '', download.alternate.url);
+        appendLink(meta, (download.alternate.kind === 'portable' ? texts.portable : texts.appImage) ?? '', download.alternate.url);
       }
       appendLink(meta, texts.all ?? '', release.pageUrl);
     }
