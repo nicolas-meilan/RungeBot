@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { toTwitchEvent } from '@runge-bot/twitch/eventSubMapper';
 import { EVENT_PRESET_KEYS, eventPresetAction, type EventPresetKey } from '../../../apps/web/src/content/events/eventPresets';
+import { PREVIEW_EVENTS, PREVIEW_SAMPLE, previewThanks } from '../../../apps/web/src/channel/previewSamples';
 import { bootApp, createTestChannel, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
 import { createFakeChat, type FakeChat } from '../../helpers/chat';
 
@@ -71,6 +72,18 @@ describe('event presets', () => {
           const reply = replies[language];
           expect(chat.messages().slice(before)).toEqual(reply === null ? [] : [reply]);
         }
+      });
+    }
+  }
+
+  // The first-run pack shows these thanks before anything is saved: they must be what the bot really says.
+  for (const language of ['es', 'en'] as const) {
+    for (const key of PREVIEW_EVENTS) {
+      it(`the first-run preview of ${key} (${language}) is what the bot says`, async () => {
+        await getBootedServices().events.addEvent(OWNER_USER_ID, 'eventsub', key, eventPresetAction(language, key), '');
+        const sample = { ...PREVIEW_SAMPLE, is_gift: false, is_anonymous: false, total: Number(PREVIEW_SAMPLE.total), bits: Number(PREVIEW_SAMPLE.bits), viewers: Number(PREVIEW_SAMPLE.viewers) };
+        await executeTwitchEvent({ chat: chat.client, channel, event: toTwitchEvent(SUBSCRIPTION_TYPES[key], sample) });
+        expect(chat.messages()).toEqual([previewThanks(language, key)]);
       });
     }
   }

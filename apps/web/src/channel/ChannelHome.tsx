@@ -52,7 +52,7 @@ const BotAccountNotice = ({ channel }: { channel: PanelChannel }) => {
       <section aria-label={t('home.noBot.title')} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3">
         <TriangleAlert className="size-5 shrink-0 text-warn" aria-hidden />
         <p className="m-0 min-w-0 flex-[1_1_16rem] text-sm text-fg-soft"><strong className="text-warn">{t('home.noBot.title')}</strong> {t('home.noBot.text')}</p>
-        <Button asChild size="sm" className="border-0 bg-warn text-bg hover:bg-warn/90"><Link {...toBot} onClick={() => trackPanelEvent('bot_notice_clicked', { state: 'no_bot' })}>{t('home.noBot.action')}<ChevronRight aria-hidden /></Link></Button>
+        <Button asChild size="sm" className="border-0 bg-warn text-bg hover:bg-warn/85 hover:text-bg"><Link {...toBot} onClick={() => trackPanelEvent('bot_notice_clicked', { state: 'no_bot' })}>{t('home.noBot.action')}<ChevronRight aria-hidden /></Link></Button>
       </section>
     );
   }

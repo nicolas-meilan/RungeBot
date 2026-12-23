@@ -245,7 +245,7 @@ export const SettingsPage = () => {
       {data && (
         <div className="grid items-stretch gap-5 xl:grid-cols-2">
           {!isAiPage && <DesktopSettings />}
-          {!isAiPage && <Card aria-labelledby="moderators-title">
+          {!isAiPage && <Card aria-labelledby="moderators-title" className="xl:col-span-2">
             <CardHeader id="moderators-title" title={t('settings.moderatorsTitle')} icon={<Shield aria-hidden />} />
             <SwitchSetting
               settingKey="allowModPanel"

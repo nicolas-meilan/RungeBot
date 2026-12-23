@@ -212,6 +212,8 @@ describe('settings', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/settings');
     const panel = await screen.findByRole('switch', { name: 'Moderators can use this panel' });
     expect(panel.getAttribute('aria-checked')).toBe('false');
+    // The moderators' card takes the whole row, like the others.
+    expect(screen.getByRole('region', { name: 'Moderators' }).className).toContain('xl:col-span-2');
 
     await userEvent.click(panel);
     await waitFor(() => expect(panel.getAttribute('aria-checked')).toBe('true'));

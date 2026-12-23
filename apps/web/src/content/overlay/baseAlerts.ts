@@ -1,6 +1,6 @@
 import type { OverlayElementLayout, OverlayTriggerInput } from '@runge-bot/contracts/overlay';
 import { ABOUT } from '../../about/aboutInfo';
-import type { Language } from '../../i18n';
+import type { DocsLanguage as Language } from '../../docs/model';
 import { centeredLayout } from './overlayModel';
 
 /*

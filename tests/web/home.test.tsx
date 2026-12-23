@@ -1,10 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelTelemetry, Session } from '@runge-bot/contracts/session';
 import type { Command, CreateCommand } from '@runge-bot/contracts/channels';
 import { orderedIdeas, ideaKey } from '../../apps/web/src/channel/ideas';
+import { BASE_ALERT_EVENTS } from '../../apps/web/src/content/overlay/baseAlerts';
+import { previewAlertUrl } from '../../apps/web/src/channel/previewAlert';
+import { PREVIEW_EVENTS } from '../../apps/web/src/channel/previewSamples';
 import { stopPanelTelemetry } from '../../apps/web/src/telemetry/telemetryClient';
 import { mockSession as mockSessionWithoutStats, mockStatus, network, renderApp, SESSION } from './helpers';
 
@@ -77,44 +80,91 @@ afterEach(() => {
 });
 
 describe('first-run pack', () => {
-  it('offers everything checked to an empty channel and adds what stays checked', async () => {
+  it('shows what the bot will do and turns it all on with one click, then where to put the alerts in OBS', async () => {
     mockSession();
     mockStatus();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const writes = mockChannel();
     renderApp(HOME);
-    const dialog = await screen.findByRole('dialog', { name: 'Your bot is in your chat!' });
-    const boxes = within(dialog).getAllByRole('checkbox');
-    expect(boxes).toHaveLength(9);
-    expect(boxes.every((box) => (box as HTMLInputElement).checked)).toBe(true);
-    expect(within(dialog).getByText('9 selected')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Your bot is in your chat! 🎉' });
+    // No choices to make: no checkboxes, only the language.
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    expect(within(dialog).getByText('4 commands')).toBeTruthy();
+    expect(within(dialog).getByText('5 thank-yous')).toBeTruthy();
+    expect(within(dialog).getByText('5 alerts')).toBeTruthy();
+    // The preview: the bot (by its name) thanks the first event, and the real base alert shows it, silent.
+    expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: Thanks for the follow, lunavioleta! 💜');
+    const alert = within(dialog).getByTitle('And on your stream') as HTMLIFrameElement;
+    expect(alert.src).toContain('/alert/?');
+    expect(alert.src).toContain('lunavioleta');
+    expect(alert.src).toContain('vol=0');
 
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: '!clip' }));
-    expect(within(dialog).getByText('8 selected')).toBeTruthy();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add 8' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn it all on' }));
+    const obs = await screen.findByRole('dialog', { name: 'Show your alerts on stream' });
     expect(writes.events.map(({ key }) => key)).toEqual(['onfollow', 'onsub', 'ongift', 'onbits', 'onraid']);
-    const aliases = writes.commands.map(({ aliases: [alias] }) => alias);
-    expect(aliases).toEqual(expect.arrayContaining(['followage', 'uptime', 'shoutout']));
-    expect(aliases).not.toContain('clip');
+    expect(writes.alerts.map(({ key }) => key)).toEqual(['eventsub:onfollow', 'eventsub:onsub', 'eventsub:ongift', 'eventsub:onbits', 'eventsub:onraid']);
+    expect(writes.commands.map(({ aliases: [alias] }) => alias)).toEqual(expect.arrayContaining(['followage', 'uptime', 'clip', 'shoutout']));
     expect(localStorage.getItem(PROMPTED)).toBe('1');
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_shown', { bot_ready: true });
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 3, events: 5, unchecked: 1, failed: 0, language_changed: false });
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', { commands: 4, events: 5, alerts: 5, failed: 0, language_changed: false });
+
+    // The link is copied, never shown.
+    expect(within(obs).getByRole('status', { name: 'Overlay link' }).textContent).not.toContain('secret-token');
+    expect(within(obs).getByText(/width 1920 and height 1080/)).toBeTruthy();
+    await userEvent.click(within(obs).getByRole('button', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/overlay/secret-token');
+    expect(await within(obs).findByRole('button', { name: 'Link copied' })).toBeTruthy();
+    await userEvent.click(within(obs).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(tracked).not.toHaveBeenCalledWith('first_run_pack_skipped', {});
   });
 
-  it('writes in the language chosen in the pack', async () => {
+  it('goes through the events as each alert ends, and only while the window is shown', async () => {
+    mockSession();
+    mockStatus();
+    mockChannel();
+    renderApp(HOME);
+    const dialog = await screen.findByRole('dialog');
+    const ended = () => {
+      // happy-dom loads no page in the frame: the alert's window is a stand-in, the source of its message.
+      const frame = within(dialog).getByTitle('And on your stream');
+      const page = new EventTarget() as unknown as Window;
+      Object.defineProperty(frame, 'contentWindow', { value: page, configurable: true });
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'RUNGE_PAGE_DONE' }, source: page as unknown as MessageEventSource }));
+    };
+    // A message from anything but the alert changes nothing.
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'RUNGE_PAGE_DONE' } }));
+    expect(within(dialog).getByTestId('first-run-thanks').textContent).toContain('Thanks for the follow');
+    act(ended);
+    await waitFor(() => expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: Thanks for subscribing, lunavioleta! 🎉'));
+    expect((within(dialog).getByTitle('And on your stream') as HTMLIFrameElement).src).not.toContain('gifted');
+    act(ended);
+    await waitFor(() => expect(within(dialog).getByTestId('first-run-thanks').textContent).toContain('for gifting 5 subs'));
+
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(within(dialog).queryByTitle('And on your stream')).toBeNull();
+    hidden.mockRestore();
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(within(dialog).getByTitle('And on your stream')).toBeTruthy();
+  });
+
+  it('writes and previews in the language chosen in the pack, and closes when nothing showed on screen', async () => {
     mockSession();
     mockStatus();
     const writes = mockChannel();
+    network.use(http.put('/api/channels/:channelId/overlay/triggers', () => HttpResponse.json({ message: 'No.' }, { status: 400 })));
     renderApp(HOME);
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Language of the bot\'s messages' }));
     await userEvent.click(await screen.findByRole('option', { name: /Español/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add 9' }));
-    await waitFor(() => expect(writes.events).toHaveLength(5));
+    expect(within(dialog).getByTestId('first-run-thanks').textContent).toBe('BOTbotty: ¡Gracias por el follow, lunavioleta! 💜');
+    expect(within(dialog).getByText(/^!followage · !uptime · !clip · !/)).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn it all on' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(writes.events[0]!.action).toContain('Gracias');
-    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ unchecked: 0, language_changed: true }));
+    expect(await screen.findByText('Some items could not be added. Try again from the ideas in your home.')).toBeTruthy();
+    expect(tracked).toHaveBeenCalledWith('first_run_pack_completed', expect.objectContaining({ alerts: 0, failed: 5, language_changed: true }));
   });
 
   it('remembers "Not now" and is not shown again', async () => {
@@ -203,6 +253,21 @@ describe('ideas for the channel', () => {
   });
 });
 
+describe('first-run preview', () => {
+  it('fills every alert of the preview with the sample, silent and without what only the overlay knows', () => {
+    expect(PREVIEW_EVENTS).toEqual(BASE_ALERT_EVENTS);
+    for (const language of ['en', 'es'] as const) {
+      for (const event of PREVIEW_EVENTS) {
+        const url = new URL(previewAlertUrl(language, event));
+        expect(decodeURIComponent(url.href)).not.toContain('{');
+        expect(url.searchParams.get('vol')).toBe('0');
+        expect(url.searchParams.get('dur')).toBe('5');
+        expect(url.pathname.endsWith('/alert/')).toBe(true);
+      }
+    }
+  });
+});
+
 describe('bot account notice', () => {
   it('recommends an account of its own while the bot is the broadcaster', async () => {
     mockSession({ ...SESSION, channels: [{ ...SESSION.channels[0]!, bot: 'streamer' }] });
@@ -233,6 +298,8 @@ describe('bot account notice', () => {
     renderApp(HOME);
     const notice = await screen.findByRole('region', { name: 'Your channel has no bot.' });
     expect(within(notice).getByRole('link', { name: 'Link an account' }).getAttribute('href')).toBe(`${HOME}/bot`);
+    // Dark text on the yellow button, also on hover.
+    expect(within(notice).getByRole('link', { name: 'Link an account' }).className).toContain('hover:text-bg');
     expect(await screen.findByText('No bot')).toBeTruthy();
     expect(screen.getByText('Stream offline')).toBeTruthy();
     await userEvent.click(within(notice).getByRole('link', { name: 'Link an account' }));
