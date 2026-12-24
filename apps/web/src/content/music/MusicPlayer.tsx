@@ -31,7 +31,7 @@ const VolumeControl = ({ volume }: { volume: number }) => {
     setMoved(next);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      void send('POST', ['player'], { action: 'volume', volume: next }, t('music.toast.volume', { volume: next })).then(() => setMoved(undefined));
+      void send('POST', ['player'], { action: 'volume', volume: next }).then(() => setMoved(undefined));
     }, VOLUME_DELAY_MS);
   };
   return <Volume inline id={id} label={t('music.volume', { volume: value })} value={value} onChange={change} />;
@@ -69,17 +69,17 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
           )}
         {(current || (enabled && (paused || hasPrevious))) && <div className="flex shrink-0 items-center gap-1">
           <Button variant="ghost" className="size-11 p-0 text-fg [&_svg]:size-5 [&_svg]:fill-current" aria-label={t('music.previous')} title={t('music.previous')} disabled={!enabled || pending || !hasPrevious}
-            onClick={() => void send('POST', ['player'], { action: 'previous' }, t('music.toast.previous'))}>
+            onClick={() => void send('POST', ['player'], { action: 'previous' })}>
             <SkipBack aria-hidden />
           </Button>
           <Button
             variant="primary" className="size-12 rounded-full p-0 [&_svg]:size-5 [&_svg]:fill-current" aria-label={playLabel} title={playLabel} disabled={!enabled || pending}
-            onClick={() => void send('POST', ['player'], { action: paused ? 'play' : 'pause' }, t(paused ? 'music.toast.playing' : 'music.toast.paused'))}
+            onClick={() => void send('POST', ['player'], { action: paused ? 'play' : 'pause' })}
           >
             <PlayIcon aria-hidden />
           </Button>
           <Button variant="ghost" className="size-11 p-0 text-fg [&_svg]:size-5 [&_svg]:fill-current" aria-label={t('music.skip')} title={t('music.skip')} disabled={!enabled || pending || !current}
-            onClick={() => void send('POST', ['player'], { action: 'skip' }, t('music.toast.skipped'))}>
+            onClick={() => void send('POST', ['player'], { action: 'skip' })}>
             <SkipForward aria-hidden />
           </Button>
         </div>}
@@ -91,7 +91,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
           <div className="flex items-center gap-2.5" title={t('music.video.visibleHint')}>
             <label htmlFor={`${id}-visible`} className="cursor-pointer text-sm text-fg-soft">{t('music.video.visible')}</label>
             <Toggle id={`${id}-visible`} aria-describedby={videoVisible ? undefined : `${id}-visible-hint`} checked={videoVisible} disabled={pending}
-              onCheckedChange={(checked) => void saveSettings({ videoVisible: checked }, t('music.toast.saved'))} />
+              onCheckedChange={(checked) => void saveSettings({ videoVisible: checked })} />
           </div>
         )}
       </div>

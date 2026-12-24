@@ -73,12 +73,12 @@ const MoreOptions = ({ state }: { state: MusicState }) => {
   const { exemptRoles, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
   const exempt = t('music.limits.exempt');
   const [exemptOpen, setExemptOpen] = useState(false);
-  const save = (changes: MusicSettingsChanges, done = t('music.toast.saved')) => saveSettings(changes, done);
+  const save = (changes: MusicSettingsChanges, done?: string) => saveSettings(changes, done);
   return (
     <div className="flex flex-col gap-5">
       <div>
         <NumberRow label={t('music.limits.duration')} hint={t('music.limits.durationHint')} value={secondsToMinutes(maxDurationSeconds)} min={0.5} max={1440} step="any" placeholder={t('music.limits.anyDuration')}
-          onSave={(minutes) => save({ maxDurationSeconds: minutesToSeconds(minutes) })} />
+          onSave={(minutes) => save({ maxDurationSeconds: minutesToSeconds(minutes) }, t('music.toast.saved'))} />
         <div className="border-b border-line py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">

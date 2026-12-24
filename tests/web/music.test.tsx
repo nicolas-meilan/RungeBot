@@ -56,6 +56,8 @@ const mockMusic = (state: MusicState, { canvas = { width: 1920, height: 1080 }, 
 /** A toast while the settings are open: they are modal, so its region is out of reach. */
 const findToastBehind = (text: string) => screen.findAllByText(text);
 
+const toasts = () => within(screen.getByRole('region', { name: 'Notifications' })).queryAllByRole('listitem');
+
 const card = (name: string) => screen.findByRole('region', { name });
 /** Opens the settings, and what few channels need in them. */
 const openSettings = async ({ more = false } = {}) => {
@@ -84,8 +86,7 @@ describe('the music page', () => {
     expect(screen.getByText('The music is off')).toBeTruthy();
     expect(screen.getByText(/Songs can have copyright/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'On' }));
-    await findToast('Music on.');
-    expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]);
+    await waitFor(() => expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]));
   });
 
   it('gives the music its own source, with its URL, and says when it is missing', async () => {
@@ -149,8 +150,7 @@ describe('the music page', () => {
     const shortcut = settings.getByRole('switch', { name: '!currentsong' });
     expect(shortcut.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(shortcut);
-    await findToastBehind('Saved.');
-    expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]);
+    await waitFor(() => expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]));
   });
 
   it('chooses who uses each command with the roles of the commands, saved one after the other', async () => {
@@ -190,14 +190,16 @@ describe('the music page', () => {
     expect(player.getByRole('link', { name: 'Song 1' }).getAttribute('href')).toBe('https://youtu.be/aaaaaaaaaa1');
     expect(player.getByText('Artist · from your playlist')).toBeTruthy();
     await userEvent.click(player.getByRole('button', { name: 'Skip' }));
-    await findToast('Song skipped.');
+    await waitFor(() => expect(writes).toHaveLength(1));
     await userEvent.click(player.getByRole('button', { name: 'Pause' }));
-    await findToast('Music paused.');
+    await waitFor(() => expect(writes).toHaveLength(2));
     const queue = within(await card('Queue'));
     expect(queue.getAllByText(/^Artist/).map(({ textContent }) => textContent)).toEqual(['Artist · from your playlist', 'Artist · requested by ana']);
     expect(queue.queryByRole('button', { name: 'Play Song 2 next' })).toBeNull();
     await userEvent.click(queue.getByRole('button', { name: 'Play Song 3 next' }));
-    await findToast('It plays next.');
+    await waitFor(() => expect(writes).toHaveLength(3));
+    // What the page already shows is not said again.
+    expect(toasts()).toHaveLength(0);
     const input = screen.getByLabelText('Paste a YouTube link');
     await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
     await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
@@ -214,6 +216,14 @@ describe('the music page', () => {
     ]);
   });
 
+  it('says why something failed, also what says nothing when it goes well', async () => {
+    mockMusic(musicState({ queue: [song(1)] }), { fail: 'The music is off.' });
+    await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await findToast('The music is off.');
+    expect(toasts()).toHaveLength(1);
+  });
+
   it('keeps what was written when the server refuses it, and says why', async () => {
     mockMusic(musicState(), { fail: 'That video does not exist.' });
     await openPage();
@@ -228,11 +238,10 @@ describe('the music page', () => {
     await openPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Clear the queue' }));
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs waiting?' })).getByRole('button', { name: 'Confirm' }));
-    await findToast('Queue cleared.');
+    await waitFor(() => expect(writes).toHaveLength(1));
     await userEvent.click(screen.getByRole('button', { name: 'Clear your playlist' }));
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs of your playlist?' })).getByRole('button', { name: 'Confirm' }));
-    await findToast('Playlist cleared.');
-    expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(['DELETE queue', 'DELETE playlist']);
+    await waitFor(() => expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(['DELETE queue', 'DELETE playlist']));
   });
 
   it('says when no overlay is connected', async () => {
@@ -288,7 +297,8 @@ describe('the music page', () => {
     expect(x.value).toBe('160');
     await userEvent.clear(x);
     await userEvent.type(x, '20');
-    await findToast('Video position saved.');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(toasts()).toHaveLength(0);
     await userEvent.click(screen.getByRole('switch', { name: 'Show the video' }));
     await waitFor(() => expect(writes).toEqual([
       { method: 'PUT', path: 'settings', body: { layout: { x: 20, y: 90, width: 480, height: 270 } } },
@@ -307,8 +317,7 @@ describe('the music page', () => {
     expect(within(playing!).queryByRole('button', { name: 'Play Song 9 now' })).toBeNull();
     expect(other!.hasAttribute('aria-current')).toBe(false);
     await userEvent.click(within(other!).getByRole('button', { name: 'Play Song 8 now' }));
-    await findToast('Song 8 is playing.');
-    expect(writes).toEqual([{ method: 'POST', path: 'playlist/8/play', body: undefined }]);
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: 'playlist/8/play', body: undefined }]));
   });
 
   it('goes back to the previous song only when there is one', async () => {
@@ -319,8 +328,7 @@ describe('the music page', () => {
     const writes = mockMusic(musicState({ hasPrevious: true }));
     await openPage();
     await userEvent.click(screen.getByRole('button', { name: 'Previous song' }));
-    await findToast('Previous song.');
-    expect(writes).toEqual([{ method: 'POST', path: 'player', body: { action: 'previous' } }]);
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: 'player', body: { action: 'previous' } }]));
   });
 
   it('gives moderators only the player, the queue, and the playlist', async () => {

@@ -35,7 +35,7 @@ const ShortcutRow = ({ shortcut: { name, enabled, taken }, target }: { shortcut:
   return (
     <li className={rowClass}>
       <CommandLine command={written} detail={t('music.commands.shortcut', { command: target })} off={!enabled}>
-        <Toggle soft aria-label={written} checked={enabled} disabled={pending || taken} onCheckedChange={(checked) => void send('PUT', ['shortcuts', name], { enabled: checked }, t('music.toast.saved'))} />
+        <Toggle soft aria-label={written} checked={enabled} disabled={pending || taken} onCheckedChange={(checked) => void send('PUT', ['shortcuts', name], { enabled: checked })} />
       </CommandLine>
     </li>
   );
@@ -49,7 +49,7 @@ const CommandRow = ({ command, guideTarget }: { command: MusicCommand; guideTarg
   const written = `${MUSIC_COMMAND} ${name}`;
   const who = t('music.commands.who', { command: written });
   const [open, setOpen] = useState(false);
-  const save = (changes: Partial<MusicCommand>) => send('PUT', ['commands', name], { enabled, allowedRoles, ...changes }, t('music.toast.saved'));
+  const save = (changes: Partial<MusicCommand>) => send('PUT', ['commands', name], { enabled, allowedRoles, ...changes });
   return (
     <li className={rowClass} data-first-create={guideTarget}>
       <CommandLine command={written} detail={t(`music.commands.does.${name as CommandName}`)} off={!enabled}>
