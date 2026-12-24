@@ -649,7 +649,7 @@ export const es: Translation = {
     clear: 'Vaciar',
     volume: 'Volumen: {{volume}}%',
     requestedBy: 'la pidió {{name}}',
-    fromPlaylist: 'de la lista de reproducción',
+    fromPlaylist: 'de tu lista',
     nameTaken: {
       title: 'No se puede encender la música',
       text: 'Ya tienes un comando con el nombre {{name}}, y todos los comandos de música empiezan así. Cámbiale el nombre y después vuelve a encenderla.',
@@ -681,7 +681,7 @@ export const es: Translation = {
       example: '{{command}} enlace de YouTube',
     },
     queue: {
-      title: 'Pedidas por el chat',
+      title: 'En cola',
       add: 'A la cola',
       empty: 'No hay canciones en espera.',
       promote: 'Poner {{title}} como la próxima',

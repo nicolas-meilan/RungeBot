@@ -647,7 +647,7 @@ export const en = {
     clear: 'Clear',
     volume: 'Volume: {{volume}}%',
     requestedBy: 'requested by {{name}}',
-    fromPlaylist: 'from the playlist',
+    fromPlaylist: 'from your playlist',
     nameTaken: {
       title: 'The music cannot be turned on',
       text: 'You already have a command called {{name}}, and every music command starts with that name. Rename yours and then come back to turn it on.',
@@ -679,7 +679,7 @@ export const en = {
       example: '{{command}} YouTube link',
     },
     queue: {
-      title: 'Requested by the chat',
+      title: 'Queue',
       add: 'To the queue',
       empty: 'No song is waiting.',
       promote: 'Play {{title}} next',
