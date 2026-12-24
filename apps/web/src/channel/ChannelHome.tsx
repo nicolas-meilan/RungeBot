@@ -192,8 +192,8 @@ export const ChannelHome = () => {
       <div className="flex flex-1 flex-col gap-5">
         {broadcaster && <BotAccountNotice channel={channel} />}
         {broadcaster && channel.bot && !channel.ready && <FinishSetupCard channel={channel} />}
-        {broadcaster && <FirstRunPack key={channel.id} channel={channel} />}
-        <ChannelIdeas key={channel.id} channel={channel} />
+        {broadcaster && <FirstRunPack key={`pack-${channel.id}`} channel={channel} />}
+        <ChannelIdeas key={`ideas-${channel.id}`} channel={channel} />
         <SendMessage channelId={channel.id} channelName={channel.name} />
         <ActivityCard channelId={channel.id} />
       </div>

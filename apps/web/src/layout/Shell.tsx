@@ -149,7 +149,7 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
   return (
     <DesktopUpdateProvider>
       {/* The frame is clipped, not hidden: code that brings a field into view (a guide, the focus) also scrolls what is hidden, and nobody could scroll it back. */}
-      <div className="flex h-dvh w-full overflow-clip bg-bg">
+      <div className="relative flex h-dvh w-full overflow-clip bg-bg">
         {menuOpen && (
           <button
             type="button"

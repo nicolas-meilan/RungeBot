@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { cn } from '../../ui/cn';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input } from '../../ui/form';
 import { ErrorMessage } from '../../ui/messages';
@@ -59,7 +61,7 @@ const Queue = ({ state }: { state: MusicState }) => {
     <section aria-labelledby={id}>
       <h2 id={id} className={headingClass}>{t('music.queue.title')}</h2>
       {waiting.length === 0 && <p className="mt-2 mb-0 text-sm text-fg-muted">{t('music.queue.empty')}</p>}
-      <ol className="m-0 max-h-96 list-none overflow-y-auto p-0">
+      <ol className="m-0 list-none p-0">
         {waiting.map((item, index) => (
           <SongRow key={item.id} tile={index + 1}>
             <Song song={item} detail={item.requestedBy ? t('music.requestedBy', { name: item.requestedBy }) : undefined} />
@@ -93,7 +95,7 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
       {playlist.isPending && <TableSkeleton rows={2} />}
       <ErrorMessage error={playlist.error} />
       {playlist.data?.length === 0 && <p className="mt-2 mb-0 text-sm text-fg-muted">{t('music.playlist.empty')}</p>}
-      <ul className={playlistEnabled ? 'm-0 max-h-96 list-none overflow-y-auto p-0' : 'm-0 max-h-96 list-none overflow-y-auto p-0 opacity-60'}>
+      <ul className={cn('m-0 list-none p-0', !playlistEnabled && 'opacity-60')}>
         {playlist.data?.map((song) => (
           <SongRow key={song.id} tile={<Music className="size-4" />}>
             <Song song={song} />
@@ -114,26 +116,33 @@ export const MusicSongs = ({ state, isBroadcaster }: { state: MusicState; isBroa
   const isEmpty = state.queue.length <= 1 && playlist.data?.length === 0;
   const request = state.shortcuts.some(({ name, enabled }) => name === 'sr' && enabled) ? '!sr' : `${MUSIC_COMMAND} request`;
   return (
-    <div className="flex min-w-0 flex-[1_1_min(100%,320px)] flex-col gap-6">
-      {/* The same element with and without songs: the field keeps what is being written in it. */}
-      <div className={isEmpty ? 'flex flex-1 flex-col justify-center gap-5 rounded-xl border border-dashed border-line-strong px-5 py-8' : undefined}>
-        {isEmpty && (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span aria-hidden className="mb-1 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent"><ListMusic className="size-6" /></span>
-            <h2 className="m-0 text-[15px] font-semibold text-fg">{t('music.empty.title')}</h2>
-            <p className="m-0 max-w-xs text-sm text-fg-muted">{t('music.empty.text')}</p>
-          </div>
-        )}
-        <AddSong searches={state.providers.some((provider) => provider.hasKey)} />
-        {isEmpty && (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <p className="m-0 text-sm text-fg-muted">{t('music.empty.chat')}</p>
-            <code className="max-w-full rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[13px] leading-5 [overflow-wrap:anywhere] text-accent">{t('music.empty.example', { command: request })}</code>
+    <Card className={cn('relative min-w-0', isBroadcaster && '@min-[820px]:p-0')}>
+      {/* Beside the player it is as tall as it: its lists scroll inside, and neither card has a gap. */}
+      <div className={cn('flex flex-col gap-6', isBroadcaster && '@min-[820px]:absolute @min-[820px]:inset-0 @min-[820px]:p-6')}>
+        {/* The same element with and without songs: the field keeps what is being written in it. */}
+        <div className={isEmpty ? 'flex flex-1 flex-col justify-center gap-5' : undefined}>
+          {isEmpty && (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <span aria-hidden className="mb-1 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent"><ListMusic className="size-6" /></span>
+              <h2 className="m-0 text-[15px] font-semibold text-fg">{t('music.empty.title')}</h2>
+              <p className="m-0 max-w-xs text-sm text-fg-muted">{t('music.empty.text')}</p>
+            </div>
+          )}
+          <AddSong searches={state.providers.some((provider) => provider.hasKey)} />
+          {isEmpty && (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <p className="m-0 text-sm text-fg-muted">{t('music.empty.chat')}</p>
+              <code className="max-w-full rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[13px] leading-5 [overflow-wrap:anywhere] text-accent">{t('music.empty.example', { command: request })}</code>
+            </div>
+          )}
+        </div>
+        {!isEmpty && (
+          <div className={cn('-mr-3 flex max-h-[36rem] min-h-0 flex-col gap-6 overflow-y-auto pr-3', isBroadcaster && '@min-[820px]:max-h-none')}>
+            <Queue state={state} />
+            <Playlist state={state} playlist={playlist} isBroadcaster={isBroadcaster} />
           </div>
         )}
       </div>
-      {!isEmpty && <Queue state={state} />}
-      {!isEmpty && <Playlist state={state} playlist={playlist} isBroadcaster={isBroadcaster} />}
-    </div>
+    </Card>
   );
 };

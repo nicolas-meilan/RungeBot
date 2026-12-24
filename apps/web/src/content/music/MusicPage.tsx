@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { GuideLink } from '../../docs/GuideLink';
+import { cn } from '../../ui/cn';
 import { PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -72,9 +73,10 @@ export const MusicPage = () => {
       {music.isPending && <FormSkeleton fields={4} />}
       <ErrorMessage error={music.error} />
       {state && (
-        <div className="flex flex-col gap-7">
+        <div className="@container flex flex-col gap-5">
           {isBroadcaster && state.nameTaken && <NameTakenNotice name={MUSIC_COMMAND.slice(1)} title={t('music.nameTaken.title')}>{t('music.nameTaken.text', { name: MUSIC_COMMAND })}</NameTakenNotice>}
-          <div className="flex flex-wrap gap-x-10 gap-y-8">
+          {/* Without the canvas (moderators) the player is short: one under the other. */}
+          <div className={cn('grid gap-5', isBroadcaster && '@min-[820px]:grid-cols-[minmax(0,1fr)_340px]')}>
             <MusicPlayer state={state} onSourceOpenChange={isBroadcaster ? setSourceOpen : undefined} />
             <MusicSongs state={state} isBroadcaster={isBroadcaster} />
           </div>

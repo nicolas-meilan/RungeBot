@@ -54,6 +54,7 @@ describe('the button that opens a guide again', () => {
     expect(page.className).toContain('overflow-y-auto');
     // scrollIntoView and the focus scroll what is hidden too, and then the header is out of reach.
     for (let frame = page.parentElement; frame; frame = frame.parentElement) expect(frame.className).not.toContain('overflow-hidden');
+    expect(document.querySelector('.h-dvh.overflow-clip')?.className).toContain('relative');
   });
 
   it('opens it once: the next new command has no guide', async () => {

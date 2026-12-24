@@ -5,6 +5,7 @@ import { overlaySchema } from '@runge-bot/contracts/channels';
 import type { MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
 import { Toggle } from '../../ui/Switch';
 import { Volume } from '../../ui/Volume';
 import { BrowserSource } from '../overlay/BrowserSource';
@@ -57,7 +58,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
   const playLabel = t(paused ? 'music.play' : 'music.pause');
   const PlayIcon = enabled && !paused ? Pause : Play;
   return (
-    <section aria-label={t('music.player.title')} className="flex min-w-0 flex-[999_1_min(100%,460px)] flex-col gap-5">
+    <Card aria-label={t('music.player.title')} className="min-w-0 gap-5">
       <div className="flex items-center gap-x-5 gap-y-3">
         {current
           ? <Song song={current} big detail={current.requestedBy ? t('music.requestedBy', { name: current.requestedBy }) : t('music.fromPlaylist')} />
@@ -96,6 +97,6 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
         <ConnectionStatus connected={playerConnected} className="min-w-0 flex-[1_1_16rem] text-[13px]">{status}</ConnectionStatus>
         {onSourceOpenChange && <MusicSource onOpenChange={onSourceOpenChange} />}
       </div>
-    </section>
+    </Card>
   );
 };
