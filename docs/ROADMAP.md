@@ -1,6 +1,6 @@
 # Roadmap
 
-RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a **desktop app** (a streamer installs it and uses it without editing any configuration file) and on a **server**, with the panel and the overlay served by the same process. [CLAUDE.md](../CLAUDE.md) describes the current architecture; the [README](../README.md) documents how to use it.
+RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a **desktop app** (a streamer installs it and uses it without editing any configuration file) and on a **server**, with the panel and the overlay served by the same process. [CLAUDE.md](../CLAUDE.md) describes the current architecture; the [README](../README.md) documents how to use it; [IMPROVEMENTS.md](IMPROVEMENTS.md) lists what is coming for the people who use the app.
 
 ## Where it stands
 
