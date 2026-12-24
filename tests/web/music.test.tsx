@@ -358,6 +358,7 @@ describe('the guide of the music', () => {
       expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step >= 5);
       expect(!!screen.queryByLabelText('YouTube key (optional)')?.closest(':not([hidden])') && !screen.getByLabelText('YouTube key (optional)').closest('[hidden]')).toBe(step === 6);
       if (step === 5) {
+        expect(guide().getByText('!sr bohemian rhapsody')).toBeTruthy();
         // Only the guide closes it while it shows something in it.
         await userEvent.keyboard('{Escape}');
         await userEvent.click(screen.getByRole('button', { name: 'Close' }));
