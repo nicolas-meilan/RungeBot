@@ -17,10 +17,23 @@ export const getOverlayEventsUrl = (overlayToken: string, requestHost: string | 
   return `${base.replace(/\/+$/, '')}/events/${overlayToken}`;
 };
 
+/**
+ * YouTube's player refuses most music videos on a page of 127.0.0.1, and plays them on localhost, the same computer:
+ * the overlay always goes by the second name.
+ */
+const withoutLoopbackIp = (host: string): string => host.replace(/^127\.0\.0\.1(?=:|$)/, 'localhost');
+
+/** Where the overlay page of a source that has 127.0.0.1 in its address moves to; undefined when it is fine as it is. */
+export const getOverlayRedirect = (requestHost: string | undefined, path: string): string | undefined => {
+  if (!requestHost || !VALID_HOST.test(requestHost)) return undefined;
+  const host = withoutLoopbackIp(requestHost);
+  return host === requestHost ? undefined : `http://${host}${path}`;
+};
+
 /** URL of the overlay page of a token, on the host the panel was requested from (or localhost). */
 export const getOverlayPageUrlFor = (overlayToken: string, requestHost: string | undefined): string => {
   const host = requestHost && VALID_HOST.test(requestHost) ? requestHost : `localhost:${getAppConfig().server.port}`;
-  return `http://${host}/overlay/${overlayToken}`;
+  return `http://${withoutLoopbackIp(host)}/overlay/${overlayToken}`;
 };
 
 /**

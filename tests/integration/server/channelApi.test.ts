@@ -376,7 +376,7 @@ describe('channel API', () => {
   it('gives the overlay URL and disconnects the overlays at once when its token is regenerated', async () => {
     const { body: { url: overlayUrl } } = await as('streamer', channel('/overlay'));
     const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
-    expect(overlayUrl).toBe(`${url}/overlay/${token}`);
+    expect(overlayUrl).toBe(`${url.replace('127.0.0.1', 'localhost')}/overlay/${token}`);
 
     const overlay = new WebSocket(`${url.replace('http', 'ws')}/events/${token}`);
     await new Promise((resolve) => overlay.once('open', resolve));

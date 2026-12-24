@@ -79,6 +79,23 @@ describe('overlay page', () => {
     expect(html).toContain(`"eventsUrl":"${url.replace('http://localhost', 'ws://127.0.0.1')}/events/${TOKEN}"`);
   });
 
+  it('moves a source of 127.0.0.1 to localhost, where YouTube plays every video, but not the preview of the panel', async () => {
+    const url = await start();
+    const open = (address: string, destination: string) => fetch(`${address}/overlay/${TOKEN}?source=music`, {
+      headers: { 'Sec-Fetch-Dest': destination }, redirect: 'manual',
+    });
+    const loopback = url.replace('localhost', '127.0.0.1');
+    const moved = await open(loopback, 'document');
+    expect(moved.status).toBe(302);
+    expect(moved.headers.get('location')).toBe(`${url}/overlay/${TOKEN}?source=music`);
+    expect((await open(loopback, 'iframe')).status).toBe(200);
+    expect((await open(url, 'document')).status).toBe(200);
+
+    const { getOverlayPageUrlFor } = await import('../../../apps/server/src/modules/api/overlayPage');
+    expect(getOverlayPageUrlFor(TOKEN, '127.0.0.1:6789')).toBe(`http://localhost:6789/overlay/${TOKEN}`);
+    expect(getOverlayPageUrlFor(TOKEN, '192.168.0.5:6789')).toBe(`http://192.168.0.5:6789/overlay/${TOKEN}`);
+  });
+
   it.each([
     ['an unknown token', `/overlay/${'u'.repeat(43)}`],
     ['no token', '/overlay/'],
