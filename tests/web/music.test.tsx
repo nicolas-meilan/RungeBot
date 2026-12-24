@@ -268,7 +268,7 @@ describe('the music page', () => {
     await findToastBehind('Saved.');
     await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
-    const cooldown = settings.getByLabelText('Cooldown of the commands (seconds)');
+    const cooldown = settings.getByLabelText('Wait between commands (seconds)');
     await userEvent.clear(cooldown);
     await userEvent.type(cooldown, '5');
     await userEvent.click(settings.getByRole('button', { name: 'Close' }));

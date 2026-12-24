@@ -602,6 +602,13 @@ describe('chat arguments', () => {
     await expect(send('!par x / y#z')).resolves.toEqual(['x / y-z-']);
   });
 
+  it('splits by commas when the command says so', async () => {
+    await getBootedServices().commands.addCommand(OWNER_USER_ID, ['abrazo'], { response: '{amigo}: {mensaje}', argumentSeparator: ',' }, '');
+    await expect(send('!abrazo ana, te quiero')).resolves.toEqual(['ana: te quiero']);
+    await addCommand(['llama'], '{command=(!abrazo ana, te quiero)}');
+    await expect(send('!llama')).resolves.toEqual(['ana: te quiero']);
+  });
+
   it('keeps name=value in the commands that templates call', async () => {
     await addCommand(['dos'], '{a} y {b}', { sub: true });
     await addCommand(['llama'], '{command=(!dos uno / b=dos)}');

@@ -1548,7 +1548,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           '`{MESSAGE}` es el mensaje con el que tiraron los bits, tal como llega (con el `Cheer100`).',
-          'El cooldown de 15 segundos hace que, si llegan varios bits seguidos, el overlay muestre el primero e ignore los demás durante ese tiempo. El chat igual los recibe.',
+          'La espera de 15 segundos hace que, si llegan varios bits seguidos, el overlay muestre el primero e ignore los demás durante ese tiempo. El chat igual los recibe.',
           'La duración del texto tiene que alcanzar para leer el mensaje entero.',
         ],
       },
@@ -1571,7 +1571,7 @@ export const RECIPES: Recipe[] = [
         ],
         notes: [
           '`{MESSAGE}` is the message the bits came with, as it arrives (with the `Cheer100`).',
-          'The 15-second cooldown means that, when several cheers arrive in a row, the overlay shows the first one and ignores the rest for that long. The chat still gets them.',
+          'The 15-second wait means that, when several cheers arrive in a row, the overlay shows the first one and ignores the rest for that long. The chat still gets them.',
           'The text must last long enough to read the whole message.',
         ],
       },
@@ -1602,7 +1602,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           '`{silent=(...)}` arma el texto sin mandarlo al chat; el overlay lo recibe como `{SILENT_RESPONSE}`.',
           'El texto está oculto (sin **Visible en el overlay**): solo se lee. La duración tiene que alcanzar para el mensaje más largo.',
-          'El cooldown de 20 segundos evita que un mensaje pise al anterior.',
+          'La espera de 20 segundos evita que un mensaje pise al anterior.',
           'Para dejarlo solo a suscriptores, pon **Quién puede usarlo** en `SUBSCRIPTOR`.',
         ],
       },
@@ -1626,7 +1626,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           '`{silent=(...)}` builds the text without sending it to the chat; the overlay gets it as `{SILENT_RESPONSE}`.',
           'The text is hidden (without **Visible on the overlay**): it is only read. The duration must be long enough for the longest message.',
-          'The 20-second cooldown keeps a message from cutting off the previous one.',
+          'The 20-second wait keeps a message from cutting off the previous one.',
           'To keep it for subscribers, set **Who can use it** to `SUBSCRIPTOR`.',
         ],
       },
@@ -1729,7 +1729,7 @@ export const RECIPES: Recipe[] = [
           'Los dos comandos son los de la receta [Clip desde el chat](/docs/recipes/clip): el overlay usa la respuesta del request que hace `!crearclip`.',
           'Twitch tarda unos segundos en procesar un clip nuevo: por eso la espera de 30 segundos. Si todavía no está, el [visor de clips](/docs/tools#clips) lo sigue esperando.',
           '`vol=0.0` lo silencia, porque es un clip de tu propio stream; `fullwidth` estira el marco a todo el ancho del elemento, y `dur=35` hace que se despida antes de que termine el elemento.',
-          'El cooldown de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
+          'La espera de 60 segundos evita que varios clips seguidos se pisen en pantalla.',
         ],
       },
       en: {
@@ -1767,7 +1767,7 @@ export const RECIPES: Recipe[] = [
           'Both commands come from the recipe [Clip from the chat](/docs/recipes/clip): the overlay uses the answer of the request `!makeclip` makes.',
           'Twitch takes a few seconds to process a new clip: hence the 30-second delay. If it is not ready yet, the [clip viewer](/docs/tools#clips) keeps waiting for it.',
           '`vol=0.0` mutes it, because it is a clip of your own stream; `fullwidth` stretches the frame to the full width of the element, and `dur=35` makes it leave before the element ends.',
-          'The 60-second cooldown keeps several clips in a row from overlapping on screen.',
+          'The 60-second wait keeps several clips in a row from overlapping on screen.',
         ],
       },
     },
