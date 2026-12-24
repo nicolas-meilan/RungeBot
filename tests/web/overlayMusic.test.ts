@@ -106,6 +106,17 @@ describe('the music player of the overlay', () => {
     expect(layer()).toBeNull();
   });
 
+  it('stays paused when YouTube starts the song by itself, as after an ad', async () => {
+    const player = await open();
+    music.apply(state({ paused: true }));
+    player.events.onStateChange({ data: 1 });
+    expect(player.pauseVideo).toHaveBeenCalledTimes(2);
+    music.apply(state());
+    player.events.onStateChange({ data: 1 });
+    expect(player.playVideo).toHaveBeenCalledTimes(1);
+    expect(player.pauseVideo).toHaveBeenCalledTimes(2);
+  });
+
   it('says what fails, and that the browser wants a click', async () => {
     const player = await open();
     player.events.onError({ data: 150 });

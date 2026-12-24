@@ -114,6 +114,8 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
   const onStateChange = ({ data }: { data: number }): void => {
     if (!player || !loaded) return;
     if (data === ENDED) send({ type: 'MUSIC_ENDED', id: loaded.id });
+    // YouTube may start the song by itself while the music is paused, for example when an ad ends.
+    if (data === PLAYING && loaded.paused) player.pauseVideo();
     if (data !== PLAYING || loaded.started) return;
     loaded.started = true;
     send({ type: 'MUSIC_STARTED', id: loaded.id, duration: player.getDuration() || 0, live: player.getVideoData().isLive === true });
