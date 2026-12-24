@@ -510,7 +510,7 @@ export const es: Translation = {
     music: { steps: {
       enable: { title: 'Enciende la música', text: 'Con esto tu chat ya puede usar los comandos de música. Si tienes un comando con uno de esos nombres, te avisa aquí.' },
       source: { title: 'Suena en tu overlay', text: 'Las canciones salen por el overlay, la misma fuente de tus alertas. Si ya lo tienes en OBS, no hay que hacer nada. Si no, copia su enlace desde aquí y agrégalo como fuente de Navegador.' },
-      song: { title: 'Prueba una canción', text: 'Escribe el nombre de una canción, o pega su enlace de YouTube, y presiona «A la cola». Con tu overlay abierto, empieza a sonar.' },
+      song: { title: 'Prueba una canción', text: 'Escribe el nombre de una canción, o pega su enlace de YouTube, y presiona «A la cola». Con tu overlay abierto, empieza a sonar. Si la música está en pausa, presiona ▶.' },
       commands: { title: 'Cuéntale a tu chat cómo pedir', text: 'Aquí, en Ajustes, están todos los comandos y quién puede usarlos. Los más cortos son !sr, que pide una canción, y !currentsong, que dice cuál suena. Por ejemplo, tu chat escribe:' },
       video: { title: 'Elige dónde se ve el video', text: 'Arrástralo en el lienzo y queda guardado. Los recuadros punteados son tus alertas, para que no las tapes. Recomendamos dejar el video visible.' },
       key: { title: 'Opcional: tu clave de YouTube', text: 'Tu chat ya puede pedir por nombre o con un enlace, así que no la necesitas. Con ella, RungeBot busca primero con la búsqueda oficial de YouTube. Puedes dejarla para después.' },

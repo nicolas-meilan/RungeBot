@@ -39,7 +39,7 @@ export const RoleChoice = ({ id, legend, hint, allowedRoles, disabled = false, c
     return (
       <fieldset className={cn('m-0 min-w-0 border-0 p-0', disabled && 'opacity-60')} disabled={disabled}>
         <legend className="sr-only">{legend ?? t('commandEditor.role')}</legend>
-        <div className="grid grid-cols-3 gap-x-3 sm:gap-x-2.5 sm:grid-cols-[4.2rem_3.9rem_6.6rem_6.8rem_3.3rem_5.3rem]">{checkboxes}</div>
+        <div className="grid grid-cols-3 gap-x-3 sm:gap-x-2.5 sm:grid-cols-[5.2rem_3.9rem_6.6rem_6.8rem_4.4rem_6rem]">{checkboxes}</div>
       </fieldset>
     );
   }

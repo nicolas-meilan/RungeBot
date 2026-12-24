@@ -173,7 +173,7 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.music.steps.source.title', text: 'firstCreateGuides.music.steps.source.text' },
     { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
     { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
-    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr https://youtu.be/dQw4w9WgXcQ' },
+    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr bohemian rhapsody' },
     { title: 'firstCreateGuides.music.steps.key.title', text: 'firstCreateGuides.music.steps.key.text' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
