@@ -117,7 +117,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           ['**Agradecer follows, subs y raids**', '✓ [En el chat y en OBS](/docs/events)', '✗ No lo encontramos en su documentación'],
           ['**Colas, rankings y listas**', '✓ [Las que quieras](/docs/lists), y las comparten tus comandos', '✗ Un contador por comando (`$(count)`)'],
           ['**Una sección para reaccionar a frases**', '✓ [Reacciones](/docs/reactions): varias formas en una (`hola / buenas / buenas noches`), con una vista previa de qué las activa', '✗'],
-          ['**Pedidos de música**', '✓ [En tu overlay de OBS](/docs/music), con video opcional', 'Limitado: suenan en una página de su panel, que hay que dejar abierta'],
+          ['**Pedidos de música**', '✓ [En tu overlay de OBS](/docs/music), con video opcional y su audio en una pista aparte si quieres', 'Limitado: suenan en una página de su panel, que hay que dejar abierta'],
           ['**Condiciones y azar**', '✓ [Funciones simples](/docs/functions): `{random=(1,100)}`', '✗ Hay que escribir JavaScript (`$(eval)`)'],
           ['**Panel y guía en español**', '✓ Sí', '✗ No los encontramos'],
           ['**Dónde queda tu configuración**', '✓ En tu computadora', '✗ En sus servidores'],

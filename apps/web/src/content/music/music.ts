@@ -10,14 +10,14 @@ export const MUSIC_SHORTCUT_TARGETS: Readonly<Record<string, string>> = { sr: 'r
 export const MIN_VIDEO_SIZE = 200;
 export const MAX_QUEUE = 100;
 
-/** A box an alert shows on the canvas. */
+/** A box of the canvas where alerts show; several often share the same one. */
 export interface AlertBox {
   key: string;
-  name: string;
+  names: string[];
   layout: Layout;
 }
 
-/** The boxes of the alerts that are on; elements in the same place show once. */
+/** The boxes of the alerts that are on; the ones in the same place are one, with every name. */
 export const alertBoxes = (catalog: readonly OverlayCatalogItem[], assets: readonly OverlayAsset[], width: number, height: number): AlertBox[] => {
   const boxes = new Map<string, AlertBox>();
   for (const item of catalog) {
@@ -25,8 +25,9 @@ export const alertBoxes = (catalog: readonly OverlayCatalogItem[], assets: reado
     for (const element of draftFromCatalog(item).elements) {
       if (!hasCanvasBox(element, assets.find(({ id }) => id === element.assetId))) continue;
       const layout = elementLayout(element.config, width, height);
-      const key = `${item.key}:${layout.x},${layout.y},${layout.width},${layout.height}`;
-      boxes.set(key, { key, name: triggerLabel(item), layout });
+      const key = `${layout.x},${layout.y},${layout.width},${layout.height}`;
+      const box = boxes.get(key) ?? { key, names: [], layout };
+      boxes.set(key, { ...box, names: [...new Set([...box.names, triggerLabel(item)])] });
     }
   }
   return [...boxes.values()];
@@ -38,7 +39,7 @@ const overlap = (a: Layout, b: Layout): boolean => (
 
 /** The alerts the video would cover, each once. */
 export const coveredAlerts = (video: Layout, boxes: readonly AlertBox[]): string[] => (
-  [...new Set(boxes.filter(({ layout }) => overlap(video, layout)).map(({ name }) => name))]
+  [...new Set(boxes.filter(({ layout }) => overlap(video, layout)).flatMap(({ names }) => names))]
 );
 
 export const sameLayout = (a: Layout, b: Layout): boolean => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;

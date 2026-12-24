@@ -68,7 +68,7 @@ export const MusicVideo = ({ state }: { state: MusicState }) => {
         <CanvasStage
           width={width} height={height} minSize={MIN_VIDEO_SIZE} maxHeight="65dvh" onLayoutChange={(_, next) => move(next)} onLayoutEnd={save}
           boxes={[
-            ...alerts.map((alert) => ({ ...alert, fixed: true })),
+            ...alerts.map(({ key, names, layout }) => ({ key, name: names.join(', '), layout, fixed: true })),
             { key: VIDEO, name: t('music.video.name'), layout: box, look: 'selected', content: (
               <div className={videoVisible ? 'grid size-full place-items-center bg-[#252138] text-center text-xs text-white' : 'grid size-full place-items-center bg-[#252138]/60 text-center text-xs text-white/60'}>
                 {t(videoVisible ? 'music.video.here' : 'music.video.hidden')}

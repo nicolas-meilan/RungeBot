@@ -117,7 +117,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
           ['**Thanks for follows, subs, and raids**', '✓ [In chat and in OBS](/docs/events)', '✗ Not found in its documentation'],
           ['**Queues, rankings, and lists**', '✓ [As many as you want](/docs/lists), shared by your commands', '✗ A counter per command (`$(count)`)'],
           ['**A section for reactions to phrases**', '✓ [Reactions](/docs/reactions): several forms in one (`hi / hello / good evening`), with a preview of what fires them', '✗'],
-          ['**Song requests**', '✓ [In your OBS overlay](/docs/music), with optional video', 'Limited: they play on a page of its dashboard, which has to stay open'],
+          ['**Song requests**', '✓ [In your OBS overlay](/docs/music), with optional video and its audio on its own track if you want', 'Limited: they play on a page of its dashboard, which has to stay open'],
           ['**Conditions and random numbers**', '✓ [Simple functions](/docs/functions): `{random=(1,100)}`', '✗ You have to write JavaScript (`$(eval)`)'],
           ['**Panel and guide in Spanish too**', '✓ Yes', '✗ Not found'],
           ['**Where your setup is kept**', '✓ On your computer', '✗ On its servers'],

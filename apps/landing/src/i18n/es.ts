@@ -103,7 +103,7 @@ export const es: Messages = {
       },
       music: {
         title: 'Tu chat elige la música',
-        text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen.',
+        text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
         ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Tu playlist de YouTube suena cuando nadie pide', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
         done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
@@ -233,7 +233,7 @@ export const es: Messages = {
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: comandos, timers, sorteos, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas del overlay, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },
-        { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones de YouTube con !sr y un enlace. Suenan en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Pedir por el nombre de la canción es opcional y necesita una clave gratis de YouTube.' },
+        { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones de YouTube con !sr y un enlace. Suenan en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Si quieres, la música tiene su propia fuente en OBS, para que su audio vaya en otra pista. Pedir por el nombre de la canción es opcional y necesita una clave gratis de YouTube.' },
         { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas y el overlay. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
         { question: '¿Funciona con OBS?', answer: 'Sí. Copias la URL del overlay y la agregas como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },
         { question: '¿El bot tiene que llamarse RungeBot?', answer: 'No. El bot es la cuenta de Twitch que vinculas: una cuenta nueva con el nombre que quieras, o tu propia cuenta. RungeBot es la app que la maneja; en tu chat se ve tu nombre, sin pagar nada.' },

@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
-import { coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
+import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
 import { youtubePlaylistId } from '../../apps/web/src/content/music/youtubePlaylist';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
@@ -339,8 +340,17 @@ describe('the numbers of the music page', () => {
   });
 
   it('names each alert the video covers once', () => {
-    const box = (key: string, name: string, x: number) => ({ key, name, layout: { x, y: 0, width: 100, height: 100 } });
+    const box = (key: string, name: string, x: number) => ({ key, names: [name], layout: { x, y: 0, width: 100, height: 100 } });
     expect(coveredAlerts({ x: 50, y: 50, width: 200, height: 200 }, [box('a', 'Follow', 0), box('b', 'Follow', 100), box('c', 'Raid', 250)])).toEqual(['Follow']);
+  });
+
+  it('shows the alerts of the same place as one box with every name, so they can be read', () => {
+    const alert = (command: string, x: number) => ({
+      key: `builtin:${command}`, label: `!${command}`, trigger: { sourceType: 'builtin', command },
+      configured: { enabled: true, cooldownSeconds: 0, queued: false, elements: [{ type: 'html', durationSeconds: 5, delaySeconds: 0, position: 0, config: { html: '', css: '', js: '', layout: { x, y: 0, width: 100, height: 100 } } }] },
+    }) as unknown as OverlayCatalogItem;
+    const boxes = alertBoxes([alert('help', 0), alert('commands', 0), alert('uptime', 300)], [], 1920, 1080);
+    expect(boxes.map(({ names }) => names)).toEqual([['!help', '!commands'], ['!uptime']]);
   });
 });
 
