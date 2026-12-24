@@ -1,0 +1,67 @@
+---
+import type { Messages } from '../../i18n/types';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+/** The panel's Music page, simplified: the video plays on a stream where the page has its canvas (scripts/home.ts moves it). */
+const { t } = Astro.props;
+const m = t.features.music;
+
+const PLAYING = 1;
+// `art`: the video, drawn in home.css so none is real.
+const REQUESTS = [
+  { by: 'sofi.exe', art: 'fire' },
+  { by: 'lunaplays', art: 'night' },
+  { by: 'gonza_tv', art: 'vinyl' },
+  { by: 'MateoGG', art: 'rain' },
+] as const;
+const requests = m.requests.map((title, index) => ({ title, ...REQUESTS[index]! }));
+const waiting = requests.slice(0, 2);
+const last = waiting[waiting.length - 1]!;
+const requestedBy = (name: string) => m.requestedBy.replace('{name}', name);
+---
+
+<div class="music reveal delay-1" aria-hidden="true" data-music={JSON.stringify(requests)} data-requested-by={m.requestedBy}>
+  <div class="win-top"><i></i><i></i><i></i><span>RungeBot</span></div>
+  <div class="music-head"><b>{m.page}</b><span class="music-switch"><i>On</i><span>Off</span></span></div>
+  <div class="music-body">
+    <div class="music-card music-player">
+      <div class="music-now">
+        <div class="song"><b data-title>{m.playlist[PLAYING]}</b><span data-detail>{m.fromPlaylist}</span></div>
+        <Icon name="previous" size={18} />
+        <span class="music-pause"><Icon name="pause" size={18} /></span>
+        <Icon name="next" size={18} />
+      </div>
+      <div class="music-stream stream-scene">
+        <span class="stream-live">{t.hero.live}</span>
+        <span class="stream-viewers"><Icon name="people" size={12} />128</span>
+        <div class="music-video"><div class="art art-road" data-art></div></div>
+      </div>
+      <div class="music-volume"><Icon name="volume" size={16} /><i><i></i></i><span>50%</span></div>
+    </div>
+    <div class="music-card">
+      <p>{m.queueTitle}</p>
+      <ol data-queue>
+        {waiting.map((song, index) => (
+          <li><span class="tile">{index + 1}</span><div class="song"><b>{song.title}</b><span>{requestedBy(song.by)}</span></div></li>
+        ))}
+      </ol>
+      <p>{m.playlistTitle}<span class="music-toggle"></span></p>
+      <ul>
+        {m.playlist.map((title, index) => (
+          <li class:list={{ on: index === PLAYING }}>
+            <span class="tile"><Icon name="play" size={14} /><span class="waves"><i></i><i></i><i></i><i></i></span></span>
+            <div class="song"><b>{title}</b></div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+  <div class="music-chat">
+    <p data-ask><b>{last.by}</b>: {m.ask}</p>
+    <p data-reply><b>RungeBot</b>: <span>@{last.by} "{last.title}" was added at position {waiting.length}.</span></p>
+  </div>
+</div>

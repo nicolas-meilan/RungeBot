@@ -2,6 +2,7 @@
 import type { Feature, Messages } from '../../i18n/types';
 import { guidePageUrl, toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
+import MusicPanel from './MusicPanel.astro';
 
 interface Props {
   t: Messages['home'];
@@ -19,12 +20,6 @@ const COMMANDS = [
 ];
 
 const QUEUE = ['gonza_tv', 'lunaplays', 'MateoGG', 'sofi.exe'];
-
-const SONGS = [
-  { title: 'Neon Drive', by: 'gonza_tv' },
-  { title: 'Lluvia en la Costa', by: 'sofi.exe' },
-  { title: 'Lofi hip hop radio', by: 'lunaplays' },
-];
 
 // Any linked account can be the bot: the chat example cycles through a few (scripts/home.ts).
 const BOT_NAMES = ['runge', 'nicolas', 'LaCuevaBot'];
@@ -86,18 +81,7 @@ const items: { key: string; feature: Feature }[] = [
             ))}
           </div>
         )}
-        {key === 'music' && (
-          <div class="mock reveal delay-1" aria-hidden="true">
-            <div class="entry"><span>l</span><span><b>lunaplays</b>: {f.music.ask}</span></div>
-            <div class="entry entry-bot"><span>R</span><span><b>RungeBot</b>: {f.music.done}</span></div>
-            {SONGS.map((song, index) => (
-              <div class="entry">
-                <span>{index === 0 ? '♪' : index}</span><span><b>{song.title}</b> <span class="text-fg-muted">{song.by}</span></span>
-                {index === 0 && <span class="tag ml-auto">{f.music.playing}</span>}
-              </div>
-            ))}
-          </div>
-        )}
+        {key === 'music' && <MusicPanel t={t} />}
         {key === 'overlay' && (
           <div class="mock reveal delay-1" aria-hidden="true">
             <div class="canvas stream-scene">

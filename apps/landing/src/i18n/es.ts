@@ -104,10 +104,15 @@ export const es: Messages = {
       music: {
         title: 'Tu chat elige la música',
         text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
-        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Tu playlist de YouTube suena cuando nadie pide', 'Límites por persona y por duración de la canción'],
+        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Importa tu playlist de YouTube y suena sola entre pedidos', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
-        done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
-        playing: 'sonando',
+        page: 'Música',
+        fromPlaylist: 'de tu lista',
+        requestedBy: 'la pidió {name}',
+        queueTitle: 'En cola',
+        playlistTitle: 'Tu lista, si nadie pide',
+        playlist: ['Noche de verano', 'Camino al sur', 'Luces de neón'],
+        requests: ['Fuego lento', 'Sin apuro', 'Vinilo azul', 'Tarde de lluvia'],
       },
       overlay: {
         title: 'Alertas con voz, directo a OBS',

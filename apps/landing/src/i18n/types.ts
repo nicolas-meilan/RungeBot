@@ -125,8 +125,18 @@ export interface Messages {
       events: Feature & { follow: string; sub: string; raid: string };
       botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
-      /** The songs the chat asks for: what someone types, what the bot answers, and the badge of the one playing. */
-      music: Feature & { ask: string; done: string; playing: string };
+      /** What someone types in chat, and the panel's Music page with its words (a test keeps them equal) and songs that do not exist. */
+      music: Feature & {
+        ask: string;
+        page: string;
+        fromPlaylist: string;
+        /** With {name}. */
+        requestedBy: string;
+        queueTitle: string;
+        playlistTitle: string;
+        playlist: readonly [string, string, string];
+        requests: readonly [string, string, string, string];
+      };
       /** subAlert: the panel's base subscription alert (a test keeps it equal). */
       overlay: Feature & { subAlert: string };
       /** The panel's assistant: what the streamer asks, and what it answers with the command it made. */
