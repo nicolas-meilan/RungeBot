@@ -23,26 +23,13 @@ export interface PresetChoice {
 const PICK = (choices: PresetChoice[]): string => `A streamer asks for something for their chat. These commands are already made:
 ${choices.map(({ id, aliases, description }) => `${id} (${aliases.map((alias) => `!${alias}`).join(' ')}): ${description}`).join('\n')}
 
-Which one does what they ask for? The name they give it does not matter: what counts is what it does. Opposites are different: turning on is not turning off, giving is not removing. If they ask for several things, the one that does one of them.
+Which one does what they ask for? The name they give it does not matter: what counts is what it does. Opposites are different: turning on is not turning off, giving is not removing. If they ask for several things, the one that does one of them. Looking alike is not enough: if none does it, answer none.
 Answer none when they ask a question, change or remove a command, say the text it must write, or want something else.
-"make !title" -> title
-"!abc to see how long I have been live" -> uptime
-"!uptime that says hello" -> none
-"delete !uptime" -> none
-"!uptime and a !dice" -> uptime
 Only the name or none, nothing else.`;
 
 const VERIFY = `A streamer asked for something for their chat, and there is a command already made. Is it what they asked for, or one of the things they asked for? Answer yes or no.
-Wording does not matter: the game is the category of the stream, "I", "my" and "me" are the streamer and their channel, and who uses the command types who or what it is for.
-Asked: !game so my mods change the game. Command: Changes the stream category. -> yes
-Asked: I want to silence people. Command: Times someone out for the seconds you say. -> yes
-Asked: a command that says how many follow me, and a !hi. Command: Shows how many followers the channel has. -> yes
-Asked: take the VIP away. Command: Gives someone VIP. -> no
-Asked: how long I have followed. Command: Shows how long someone else has followed the channel. -> no
-Asked: !title that says the title of my book. Command: Changes the stream title. -> no
-Asked: !raid that says RAID RAID. Command: Raids another channel. -> no
-Asked: how does !title work. Command: Changes the stream title. -> no
-Asked: ban by itself who insults. Command: Bans someone from the chat. -> no`;
+Wording does not matter: the game is the category of the stream, "I", "my" and "me" are the streamer and their channel, and who uses the command types who or what it is for. Showing something is not changing it.
+Answer no when the command does the opposite, or does it to someone else than they ask, when they say the text it must write, when they ask how something works, or when they want it to happen by itself.`;
 
 /** A ready-made command the panel offers with a message, fitted to the commands of the channel (aiHelperPresetSchema in the contracts). */
 export interface AiHelperPreset {

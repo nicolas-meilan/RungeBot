@@ -517,7 +517,7 @@ export const en = {
       aiUrl: { title: 'Connect an AI provider', text: 'This is the address of the service that runs the AI. We will use Groq as the example: it has a free tier, with limits. Copy this URL, paste it in the field, and press Save.' },
       aiApiKey: { title: 'Add your API key', text: 'It is the private key the provider gives you. Create one on Groq with this link, paste it here, and press Save. Groq shows it only once; do not share it with anyone.' },
       aiModel: { title: 'Choose the model', text: 'It is the AI that writes the answers. On Groq you can use this one: paste it and press Save. If you leave it empty, the first model of the list is used, which may not be made for chatting.' },
-      aiHelperEnabled: { title: 'Get help in the panel', text: 'Shows a button at the bottom right, only for you: ask it for commands, events, timers, lists, or alerts, and it creates them. The switch saves by itself.' },
+      aiHelperEnabled: { title: 'Get help in the panel', text: 'Shows a button at the bottom right, only for you: ask it for commands, reactions, events, timers, lists, or alerts, and it creates them. The switch saves by itself.' },
       aiChatEnabled: { title: 'Let the bot answer in chat', text: 'When it is on, the bot answers whoever mentions it. Turning it off keeps your settings and does not change the panel helper. It also saves by itself.' },
       aiMemoryMessages: { title: 'Decide how much it remembers', text: 'How many recent messages the AI takes into account in chat, from 1 to 50. More messages give it more context, and use more of your provider\'s quota. You can leave it as it is.' },
       aiCooldownSeconds: { title: 'Set a pause between answers', text: 'The minimum seconds between two AI answers in chat. It avoids spam and takes care of your quota; 0 removes the pause. You can leave it as it is.' },
@@ -1111,7 +1111,7 @@ export const en = {
     },
     aiHelperEnabled: {
       label: 'Panel helper',
-      hint: 'Shows the AI button in the panel: a chat that helps you and creates commands, events, timers, lists, and alerts.',
+      hint: 'Shows the AI button in the panel: a chat that helps you and creates commands, reactions, events, timers, lists, and alerts.',
     },
     aiChatEnabled: {
       label: 'Reply in chat',
@@ -1686,13 +1686,14 @@ export const en = {
     disclaimer: 'The AI can make mistakes. Check what it creates.',
     result: {
       command: { created: 'Command created', updated: 'Command updated', removed: 'Command deleted' },
+      reaction: { created: 'Reaction created', updated: 'Reaction updated', removed: 'Reaction deleted' },
       event: { created: 'Event created', updated: 'Event updated', removed: 'Event deleted' },
       timer: { created: 'Timer created', updated: 'Timer updated', removed: 'Timer deleted' },
       list: { created: 'List created', updated: 'List updated', removed: 'List deleted' },
       alert: { created: 'Alert created', updated: 'Alert updated', removed: 'Alert deleted' },
     },
-    view: { command: 'Open command', event: 'Open event', timer: 'Open timer', list: 'Open list', alert: 'Open alert' },
-    kind: { command: 'the command', event: 'the event', timer: 'the timer', list: 'the list', alert: 'the alert of' },
+    view: { command: 'Open command', reaction: 'Open reaction', event: 'Open event', timer: 'Open timer', list: 'Open list', alert: 'Open alert' },
+    kind: { command: 'the command', reaction: 'the reaction', event: 'the event', timer: 'the timer', list: 'the list', alert: 'the alert of' },
     confirm: {
       create: 'Create {{item}} {{name}}?',
       replace: 'Replace {{item}} {{name}}?',

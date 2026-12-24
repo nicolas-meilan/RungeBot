@@ -9,8 +9,8 @@ import { overlayTriggerInputSchema } from './overlay';
  */
 
 const item = {
-  kind: z.enum(['command', 'event', 'timer', 'list', 'alert']),
-  /** An alias without !, an event key or reward title, or a name. */
+  kind: z.enum(['command', 'reaction', 'event', 'timer', 'list', 'alert']),
+  /** An alias without !, the first phrase of a reaction, an event key or reward title, or a name. */
   name: z.string(),
   /** What the event, or the trigger of the alert, is. */
   source: z.enum(['command', 'eventsub', 'powerup']).optional(),

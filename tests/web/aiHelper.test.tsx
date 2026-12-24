@@ -171,6 +171,7 @@ describe('the AI helper chat', () => {
         results: [
           { kind: 'command', name: 'dice', action: 'created' },
           { kind: 'event', name: 'onraid', source: 'eventsub', action: 'updated' },
+          { kind: 'reaction', name: 'good night', action: 'created' },
           { kind: 'timer', name: 'dice reminder', action: 'created' },
           { kind: 'list', name: 'queue', action: 'created' },
           { kind: 'alert', name: 'dice', source: 'command', action: 'created' },
@@ -187,9 +188,11 @@ describe('the AI helper chat', () => {
     expect((within(chat).getByRole('textbox', { name: PLACEHOLDER }) as HTMLTextAreaElement).value).toBe('');
     expect(within(chat).getByText('Command created')).toBeTruthy();
     expect(within(chat).getByText('Command deleted')).toBeTruthy();
+    expect(within(chat).getByText('Reaction created')).toBeTruthy();
     expect(within(chat).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       `/channels/${OWN}/commands/dice`,
       `/channels/${OWN}/events/eventsub/onraid`,
+      `/channels/${OWN}/reactions?search=good+night`,
       `/channels/${OWN}/timers/dice%20reminder`,
       `/channels/${OWN}/lists/queue`,
       `/channels/${OWN}/overlay?trigger=command%3Adice`,

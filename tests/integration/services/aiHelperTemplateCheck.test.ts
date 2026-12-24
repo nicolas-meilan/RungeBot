@@ -47,6 +47,15 @@ describe('AI helper template check', () => {
     ['{USER.name}', /USER has: username, displayName/],
     ['{user.name}', /user\.name is not a variable/],
     ['{API_KEY}', /API_KEY is not a variable/],
+    ['{silent=({LIST.participantes.increase(total, 1)})}', /only reads the lists.*changes of save_command/],
+    ['{silent=(Hola)}', /writes nothing and does nothing/],
+    ['Ganó {random=({LIST.participantes.value})}, ¡felicidades {random=({LIST.participantes.value})}!', /each random picks again/],
+    ['Son las {TIMESTAMP}', /milliseconds nobody can read/],
+    ['{if=(1 == 1 && 2 == 2 / sí / no)}', /one comparison, without &&/],
+    ['{VALUE.name}', /\{VALUE} is a single value/],
+    ['{separator=({LIST.participantes.find(key).value}, ", ")}', /looks for one item called "key".*sortlist/],
+    ['{alert=(!prueba)}', /an alert shows by itself/],
+    ['{request=(https://api.test)}', /goes in the request of save_command/],
     ['{TIMER_NAME}', /no value here/],
     ['{ENDPOINT_RESPONSE.x}', /no value here/],
     ['{LIST.otra.value}', /no list otra/],
@@ -59,7 +68,7 @@ describe('AI helper template check', () => {
     ['{math=(hola + 1)}', /invalid value/],
     ['{random=(1,hola)}', /two numbers or two texts/],
     ['{command=(!nada)}', /no command !nada/],
-    ['{command=(!prueba)}', /cannot call itself/],
+    ['{command=(!prueba)}', /cannot call itself.*its alert, that shows by itself/],
     ['{delay=(hola)}', /delay requires/],
     ['Hola {USER.displayName', /never closed/],
   ])('rejects %s', async (response, reason) => {
@@ -74,6 +83,7 @@ describe('AI helper template check', () => {
     '{if=({USER.username} == "streamer" / sí / no)} {if=({DATA.is_gift} == true / regalo / no)}',
     '{command=(!hola {VALUE})} {sortlist=({LIST.participantes.value}, {LIST.participantes.puntos}, " | ", desc, number, numbered)}',
     '{LIST.participantes.find({USER.username}).puntos}',
+    '{sortlist=({LIST.participantes.key}, {LIST.participantes.value}, " | ", desc, number, numbered)}',
   ])('accepts %s', async (response) => {
     await expect(check(response)).resolves.toBeDefined();
   });
@@ -106,6 +116,8 @@ describe('AI helper template check', () => {
     await expect(checkActionTemplate(target(), 'event', 'Gracias {DATA.user_name}: {MESSAGE}')).resolves.toBeDefined();
     await expect(checkActionTemplate(target(), 'timer', 'Hola {DATA.user_name}')).rejects.toThrow(/DATA} has no value here/);
     await expect(checkActionTemplate(target(), 'timer', 'Hola {nombre}')).rejects.toThrow(/nombre is not a variable/);
+    await expect(checkActionTemplate(target(), 'reaction', 'Hola {USER.displayName}: {VALUE}')).resolves.toBeDefined();
+    await expect(checkActionTemplate(target(), 'event', '{if=({DATA.reward.title} == Agua / A tomar / )}', 'onpowerupclaim')).rejects.toThrow(/source "reward", event "Agua"/);
     await expect(checkActionTemplate(target(), 'expiration', '{ITEM.value} salió de {LIST_NAME}')).resolves.toBeDefined();
     await expect(checkActionTemplate(target(), 'event', 'url=(https://api.test GET response="x")')).rejects.toThrow(/cannot send a request/);
     await expect(checkActionTemplate(target(), 'event', '{"response":"x"}')).rejects.toThrow(/cannot send a request/);

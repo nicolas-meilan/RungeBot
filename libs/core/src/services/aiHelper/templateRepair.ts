@@ -31,6 +31,13 @@ const closingOf = (text: string, start: number): number => {
   return -1;
 };
 
+/** {silent=(save_list(...))} of a command whose changes already say it: only a copy of the call. */
+export const dropToolCalls = (template: string): string => {
+  const start = template.search(/\{\s*silent\s*=\s*\(\s*\{?\s*save_[a-z]+\b/i);
+  const end = start < 0 ? -1 : closingOf(template, start);
+  return end < 0 ? template : dropToolCalls(`${template.slice(0, start)}${template.slice(end + 1)}`);
+};
+
 /** {"value":{math=(1 + 1)}) : the object of a function ends before its parenthesis does. */
 const closeObjects = (template: string): string => {
   const open: string[] = [];
@@ -146,6 +153,10 @@ export const repairTemplate = (template: string): string => silenceListChanges(r
     // Lists cannot be counted, but this only asks whether there is something.
     .replace(/(LIST\.\w+\.\w+)\.(?:length|count|size)(\}?)\s*(>|!=|==)\s*0(?![\d.])/g, (_match, list: string, brace: string, operator: string) => `${list}.0${brace} ${operator === '==' ? '==' : '!='} void`)
     .replace(SUM_INSIDE, '{$1}$2')
+    // An item by its key, written as a field.
+    .replace(/\{LIST\.(\w+)\.(?!(?:value|key|ison|find|count|length|size|random|first|last)\b)([A-Za-z_]\w*)\.value\}/g, '{LIST.$1.find($2).value}')
+    // It is a text, the name itself.
+    .replace(/\{BROADCASTER\.(?:displayName|username|name)\}/g, '{BROADCASTER}')
     // An apostrophe opens a quote for the engine: it's, l'amour.
     .replace(/(?<=\p{L})'(?=\p{L})/gu, '’')
     // One item is read by its key: LIST.points.value.{USER.username}

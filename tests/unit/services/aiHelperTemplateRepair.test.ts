@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findBracketMistake, repairTemplate } from '@runge-bot/core/services/aiHelper/templateRepair';
+import { dropToolCalls, findBracketMistake, repairTemplate } from '@runge-bot/core/services/aiHelper/templateRepair';
 
 // The mistakes small models made in real conversations.
 
@@ -26,10 +26,22 @@ describe('repairTemplate', () => {
     ['{if=(LIST.puntos.find("{USER.username}") / tiene / no)}', '{if=({LIST.puntos.find({USER.username})} != void / tiene / no)}'],
     ['{math=(LIST.puntos.value.{USER.username} + 1)}', '{math=({LIST.puntos.find({USER.username}).value} + 1)}'],
     ['{updatelistitem=(puntos, {USER.username}, {"value":{math=({LIST.puntos.find(key={USER.username}).value + 1})})}', '{silent=({updatelistitem=(puntos, {USER.username}, {"value":{math=({LIST.puntos.find({USER.username}).value} + 1)}})})}'],
+    ['Van {LIST.cuentas.total.value}', 'Van {LIST.cuentas.find(total).value}'],
+    ['{BROADCASTER.displayName}, a tomar agua', '{BROADCASTER}, a tomar agua'],
     ["{if=(1 == 1 / it's / no)}", '{if=(1 == 1 / it’s / no)}'],
   ])('%s', (written, repaired) => {
     expect(repairTemplate(written)).toBe(repaired);
     expect(repairTemplate(repaired)).toBe(repaired);
+  });
+});
+
+describe('dropToolCalls', () => {
+  it.each([
+    ['{silent=(save_list(name=frases, items=[{key={USER.username}, value={VALUE}}]))}Guardada', 'Guardada'],
+    ['{silent=({cleanlist=(cola)})}Lista', '{silent=({cleanlist=(cola)})}Lista'],
+    ['{silent=(save_list(cola)Lista', '{silent=(save_list(cola)Lista'],
+  ])('%s', (written, left) => {
+    expect(dropToolCalls(written)).toBe(left);
   });
 });
 

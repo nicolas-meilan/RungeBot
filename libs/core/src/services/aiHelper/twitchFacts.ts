@@ -1,6 +1,6 @@
 import type { ChatCommandDefinition, ChatCommandRequest } from '../chatCommandExecutor';
 import { quoteBranch } from './listChanges';
-import { TemplateCheckError, UnknownValueError } from './templateError';
+import { isAccountName, MissingFactError, TemplateCheckError, UnknownValueError } from './templateError';
 import { withTwitchHeaders } from './twitchRequests';
 
 /*
@@ -43,6 +43,7 @@ const DURATION_AS_NUMBER = new RegExp(`TWITCH\\.(${[...DURATIONS].join('|')})\\b
 const normalize = (text: string): string => text.replace(OF_USER, 'TWITCH.$1').replace(DURATION_AGAIN, '{TWITCH.$1}');
 
 const pathOf = (name: string): string => {
+  if (isAccountName(name)) throw new MissingFactError(`TWITCH.${name} does not exist, and only the person knows it. Nothing was saved. Ask them for it and wait for their answer.`);
   if (!NAMES.includes(name)) throw new UnknownValueError(`TWITCH.${name} does not exist.`);
   return PATHS[name];
 };

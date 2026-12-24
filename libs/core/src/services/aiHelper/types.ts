@@ -3,12 +3,12 @@
  * (libs/contracts/src/aiHelper.ts) describe the same shapes for the panel.
  */
 
-export type AiHelperKind = 'command' | 'event' | 'timer' | 'list' | 'alert';
+export type AiHelperKind = 'command' | 'reaction' | 'event' | 'timer' | 'list' | 'alert';
 
 /** Something of the channel the helper saved or removed; the panel links to it. */
 export interface AiHelperItem {
   kind: AiHelperKind;
-  /** An alias without !, an event key or reward title, or a name. */
+  /** An alias without !, the first phrase of a reaction, an event key or reward title, or a name. */
   name: string;
   /** What the event, or the trigger of the alert, is. */
   source?: 'command' | 'eventsub' | 'powerup';

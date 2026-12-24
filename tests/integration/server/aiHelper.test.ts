@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiHelperConversation } from '@runge-bot/contracts/aiHelper';
 import { aiHelperConversationSchema, AI_HELPER_MAX_TEXT_LENGTH } from '@runge-bot/contracts/aiHelper';
 import { EVENTSUB_EVENT_KEYS, type Command } from '@runge-bot/contracts/channels';
+import { matchReaction } from '@runge-bot/core/services/reactionMatcher';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import { matchPresets, presetsFor } from '../../../apps/web/src/aiHelper/presetMatches';
 import { eventPresetAction } from '../../../apps/web/src/content/events/eventPresets';
@@ -125,9 +126,9 @@ describe('AI helper', () => {
       ['save_alert', { source: 'event', name: 'onraid', text: 'Raid de {USER.displayName}\n¡Gracias!', seconds: 5 }],
     ], 'Listo, quedó todo.');
 
-    const messages = await send('Armá el dado y el resto');
+    const messages = await send('Armá el dado, la recompensa Hidratate y el resto');
     expect(messages).toMatchObject([
-      { role: 'user', text: 'Armá el dado y el resto' },
+      { role: 'user', text: 'Armá el dado, la recompensa Hidratate y el resto' },
       {
         role: 'assistant', text: 'Listo, quedó todo.', confirmations: [],
         results: [
@@ -169,7 +170,7 @@ describe('AI helper', () => {
     );
     expect((await send('Probá')).at(-1)).toMatchObject({ text: 'No pude.', results: [], confirmations: [] });
     expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').slice(1).map(({ content }) => content)).toEqual([
-      'ERROR: Command !nada not found.',
+      'ERROR: Command !nada not found. The bot needs no command to speak: write the text itself.',
       expect.stringMatching(/^ERROR: .*reserved for a built-in command/),
       'ERROR: oninvento is not a Twitch event.',
       'ERROR: The arguments must be a JSON object.',
@@ -202,16 +203,17 @@ describe('AI helper', () => {
       [['save_command', { aliases: ['jugadores'], response: '{LIST.jugadores.value}' }]],
       'Listo.',
     );
-    const answer = (await send('Una lista de jugadores con !unirme')).at(-1)!;
+    const answer = (await send('Haceme una lista de jugadores con !unirme')).at(-1)!;
     expect(answer.error).toBeUndefined();
     expect(answer.confirmations).toEqual([]);
     expect(answer.results.map(({ name, action }) => `${action} ${name}`)).toEqual(['created jugadores', 'created unirme', 'created jugadores']);
     expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content)).toEqual([
       'Saved: list jugadores.',
       'Saved: command unirme. It writes a text and changes nothing.',
-      'Saved: command unirme. It changes the list jugadores: it adds items, and an item already there stays as it was. To count, the change is increase.',
+      'Saved: command unirme. It changes the list jugadores: it adds items, and an item already there stays as it was.',
       expect.stringMatching(/^It is already saved exactly like this/),
-      'Saved: command jugadores. It shows the list jugadores and changes nothing.',
+      // Once is enough: only what was saved last says how to answer.
+      expect.stringMatching(/^Saved: command jugadores\. It shows the list jugadores and changes nothing\.\n\(If nothing is missing.*in Spanish\.\)$/),
     ]);
     expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'unirme')!.definition.response).toBe(`{if=(${add} == true / ¡Adentro! / Ya estabas)}`);
   });
@@ -279,6 +281,184 @@ describe('AI helper', () => {
     expect(answers[3]).toMatch(/^Saved: event onraid/);
   });
 
+  it('reads nothing of the events for a reward, which has its own action', async () => {
+    model(
+      [['save_event', { source: 'event', event: 'onpowerupclaim', action: '{if=({DATA.reward.title} == "Hidratate" / A tomar agua / )}' }], ...reads('events')],
+      [['save_event', { source: 'event', event: 'onpowerupclaim', action: '{if=({DATA.reward.title} == "Hidratate" / A tomar agua / )}' }]],
+      'No sé.', 'No sé.', 'No sé.',
+    );
+    expect((await send('Cuando canjeen Hidratate, que tome agua')).at(-1)).toMatchObject({ results: [] });
+    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content).at(-1)).toMatch(/source "reward", event "Hidratate"/);
+    model([['save_event', { source: 'reward', event: 'Hidratate', action: 'A tomar agua' }]], 'Listo.');
+    expect((await send('Dale')).at(-1)).toMatchObject({ results: [{ kind: 'event', name: 'hidratate', source: 'powerup', action: 'created' }] });
+  });
+
+  it('makes a reaction for a message without !, adds phrases to it, and removes it', async () => {
+    const reactions = () => getBootedRepos().chatReactions.getChatReactions(OWNER_USER_ID);
+    model([['save_reaction', { phrases: ['Hola', 'buenas'], action: '¡Hola {USER.displayName}!' }]], 'Listo.');
+    expect((await send('Cuando alguien escriba hola, saludalo')).at(-1)).toMatchObject({ results: [{ kind: 'reaction', name: 'hola', action: 'created' }] });
+    expect(lastToolAnswer()).toMatch(/It answers the messages that start with that/);
+    expect(matchReaction(await reactions(), 'Holá a todos')?.reaction).toMatchObject({ phrases: ['hola', 'buenas'], action: '¡Hola {USER.displayName}!' });
+
+    // What was already there waits for the person, and keeps its phrases.
+    model([['save_reaction', { phrases: ['HOLA', 'holis'], action: '¡Buenas!', cooldownSeconds: 60 }]], 'Aceptalo.');
+    const { confirmations: [change] } = (await send('Que también responda a holis')).at(-1)!;
+    expect(change).toMatchObject({ kind: 'reaction', name: 'hola', change: 'replace' });
+    await confirm(change!.id, true);
+    expect(await reactions()).toMatchObject([{ phrases: ['hola', 'buenas', 'holis'], action: '¡Buenas!', cooldownSeconds: 60 }]);
+
+    model([['read_channel', { kind: 'reaction' }], ['remove', { kind: 'reaction', name: 'holis' }]], 'Aceptalo.');
+    const { confirmations: [removal] } = (await send('Sacala')).at(-1)!;
+    expect(asked.at(-1)!.messages.find(({ role }) => role === 'tool')!.content).toBe('["hola / buenas / holis"]');
+    await confirm(removal!.id, true);
+    expect(await reactions()).toEqual([]);
+
+    model([['save_reaction', { phrases: ['!hola'], action: 'Hola {DATA.x}' }]], [['save_reaction', { phrases: ['hola'], action: 'Hola {DATA.x}' }]], 'No.', 'No.', 'No.');
+    expect((await send('Otra')).at(-1)).toMatchObject({ error: 'not-saved', results: [] });
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content);
+    expect(answers[0]).toMatch(/written like a command/);
+    expect(answers[1]).toMatch(/\{DATA} has no value here/);
+  });
+
+  it('leaves to the moderators what changes something of the whole channel, unless it says who', async () => {
+    const roles = (alias: string) => getBootedServices().commands.getCommand(OWNER_USER_ID, alias)!.allowedRoles;
+    const count = { do: 'increase', list: 'cuentas', key: 'muertes' };
+    model([
+      ['save_command', { aliases: ['muerte'], response: 'Otra más', changes: [count] }],
+      ['save_command', { aliases: ['rip'], response: 'F', changes: [count], allowedRoles: ['BASIC'] }],
+      ['save_command', { aliases: ['rip'], response: 'F', changes: [count], allowedRoles: ['BASIC'] }],
+      ['save_command', { aliases: ['punto'], response: 'Un punto', changes: [{ do: 'increase', list: 'puntos' }] }],
+      ['save_command', { aliases: ['limpiar'], response: 'Vacía', changes: [{ do: 'empty', list: 'puntos' }] }],
+    ], 'Listo.');
+    await send('Contá las muertes');
+    expect([roles('muerte'), roles('rip'), roles('punto'), roles('limpiar')]).toEqual([['MOD'], ['BASIC'], ['BASIC'], ['MOD']]);
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);
+    expect(answers.map((answer) => answer.includes('Only the streamer and the moderators use it'))).toEqual([true, true, false, false, true]);
+    model([['save_command', { aliases: ['suma'], response: 'Otra', changes: [count], allowedRoles: ['BASIC'] }]], 'Listo.');
+    await send('Un !suma que use cualquiera');
+    expect(roles('suma')).toEqual(['BASIC']);
+  });
+
+  it('asks for the link the person gave when what was saved does not have it', async () => {
+    const save = (response: string): Step => [['save_command', { aliases: ['redes'], response }]];
+    model(save('Instagram: {VALUE}'), 'Listo.', save('Instagram: instagram.com/nico'), 'Ahora sí.');
+    expect((await send('Un !redes con mi instagram, instagram.com/nico')).at(-1)).toMatchObject({ text: 'Ahora sí.' });
+    expect(asked[2]!.messages.at(-1)!.content).toMatch(/instagram\.com\/nico, which goes written as it is/);
+    expect(getBootedServices().commands.getCommand(OWNER_USER_ID, 'redes')!.definition.response).toBe('Instagram: instagram.com/nico');
+  });
+
+  it('gives up when it makes the same mistake in different ways', async () => {
+    const save = (name: string): Step => [['save_command', { aliases: ['a'], response: `{silent=(${name})}{LIST.nada.value}` }]];
+    model(save('1'), save('2'), save('3'), save('4'), 'Nunca llega');
+    expect((await send('Un !a')).at(-1)).toMatchObject({ error: 'not-saved' });
+    expect(asked).toHaveLength(4);
+  });
+
+  it('keeps everything people write in a list, unless there is a text for who already has one', async () => {
+    const add = (alias: string, otherwise?: string): ToolCall => ['save_command', { aliases: [alias], response: 'Guardada', otherwise, changes: [{ do: 'add', list: 'frases', value: '{VALUE}' }] }];
+    const response = (alias: string) => getBootedServices().commands.getCommand(OWNER_USER_ID, alias)!.definition.response;
+    model([add('frase'), add('apuesta', 'Ya apostaste')], 'Listo.');
+    await send('Quiero guardar frases con !frase y una !apuesta por persona');
+    expect(response('frase')).toContain('"key":"{TIMESTAMP}"');
+    expect(response('apuesta')).toContain('"key":"{USER.username}"');
+  });
+
+  it('does not save a reward with a title nobody said, unless it insists', async () => {
+    const save = (event: string): Step => [['save_event', { source: 'reward', event, action: '¡Buu!' }]];
+    model(save('Miedo'), save('Susto'), 'Listo.');
+    expect((await send('Cuando canjeen "Susto", que diga buu')).at(-1)).toMatchObject({ results: [{ name: 'susto' }] });
+    expect(asked[1]!.messages.at(-1)!.content).toMatch(/did not name a reward miedo/);
+    // Copied with a letter wrong.
+    model(save('Susta'), 'Listo.');
+    expect((await send('Con "Susto" me quieren asustar')).at(-1)!.confirmations).toMatchObject([{ name: 'susto' }]);
+    model(save('Hidrate'), 'Listo.');
+    expect((await send('Cuando canjeen Hidratate, que diga buu')).at(-1)).toMatchObject({ results: [{ name: 'hidratate' }] });
+    model(save('Agua'), save('Agua'), 'Listo.');
+    expect((await send('Otra')).at(-1)).toMatchObject({ results: [{ name: 'agua' }] });
+  });
+
+  it('gives how requests work to a model that makes up a function for them', async () => {
+    model([['save_command', { aliases: ['clima'], response: 'Hay {customapi=(https://wttr.in/{ciudad})}' }]], [
+      ['save_command', { aliases: ['clima'], response: '{ENDPOINT_RESPONSE}', request: { url: 'https://wttr.in/{ciudad}?format=3' } }],
+    ], 'Aceptalo.');
+    expect((await send('Un !clima con la ciudad')).at(-1)).toMatchObject({ confirmations: [{ kind: 'command', name: 'clima', change: 'create' }] });
+    expect(asked[1]!.messages.at(-1)!.content).toMatch(/no function customapi[\s\S]*A command with a request asks an API/);
+  });
+
+  it('says how to show a counter, which is not how many items there are', async () => {
+    const save = (shown: string): Step => [['save_command', { aliases: ['muerte'], response: `Van ${shown}`, changes: [{ do: 'increase', list: 'cuentas', key: 'muertes' }] }]];
+    model(save('{count=({LIST.cuentas.value})}'), save('{LIST.cuentas.find(muertes).value}'), 'Listo.');
+    expect((await send('Contá las muertes')).at(-1)).toMatchObject({ results: [{ name: 'cuentas' }, { name: 'muerte' }] });
+    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool')[0]!.content).toMatch(/The number is \{LIST\.cuentas\.find\(muertes\)\.value}/);
+  });
+
+  it('does not take for a total the number of people who have a counter', async () => {
+    model(
+      [['save_command', { aliases: ['muerte'], response: 'Otra', changes: [{ do: 'increase', list: 'cuentas' }] }]],
+      [['save_command', { aliases: ['muertes'], response: 'Van {count=({LIST.cuentas.value})}' }]],
+      'No.', 'No.', 'No.',
+    );
+    expect((await send('Contá las muertes')).at(-1)).toMatchObject({ results: [{ name: 'cuentas' }, { name: 'muerte' }] });
+    expect(asked[2]!.messages.at(-1)!.content).toMatch(/For a single total, first save the command that increases it again, with a fixed word/);
+  });
+
+  it('says which command counts wrong once the list has numbers', async () => {
+    model(
+      [['save_list', { name: 'cuentas' }], ['save_command', { aliases: ['muertes'], response: 'Van {count=({LIST.cuentas.value})}' }]],
+      [['save_command', { aliases: ['muerte'], response: 'Otra', changes: [{ do: 'increase', list: 'cuentas', key: 'total' }] }]],
+      'Listo.',
+    );
+    await send('Contá las muertes');
+    expect(asked[2]!.messages.at(-1)!.content).toMatch(/shown with \{LIST\.cuentas\.find\(total\)\.value}\. But !muertes shows how many items/);
+  });
+
+  it('says that the bot speaks without a command', async () => {
+    model([['save_timer', { name: 'agua', minutes: 20, action: '{command=(!say Tomen agua)}' }]], [['save_timer', { name: 'agua', minutes: 20, action: 'Tomen agua' }]], 'Listo.');
+    expect((await send('Cada 20 minutos, que tomen agua')).at(-1)).toMatchObject({ results: [{ kind: 'timer', name: 'agua' }] });
+    expect(asked[1]!.messages.at(-1)!.content).toMatch(/!say not found.*write the text itself/);
+  });
+
+  it('refuses a still text once when the person asked for movement', async () => {
+    const alert = (look: Record<string, string>): ToolCall => ['save_alert', { source: 'command', name: 'hype', ...look }];
+    model(
+      [['save_command', { aliases: ['hype'], response: '¡Hype!' }], ...reads('alerts')],
+      [alert({ text: 'HYPE' })],
+      [alert({ html: '<h1>HYPE</h1>', css: 'h1 { animation: x 1s infinite; }' })],
+      'Listo.',
+    );
+    await send('Un !hype que muestre HYPE animado en pantalla');
+    expect(asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!)[2]).toMatch(/asked for movement, and a text is still/);
+    expect((await getBootedRepos().overlay.listTriggers(OWNER_USER_ID)).flatMap(({ elements }) => elements.map(({ type }) => type))).toEqual(['html']);
+  });
+
+  it('has the music from the start when the message speaks of it, and before a list of songs is written', async () => {
+    model('En Música?');
+    await send('¿Cómo piden canciones?');
+    expect(asked[0]!.messages.at(-1)!.content).toContain('Song requests, already made');
+    const list: ToolCall = ['save_list', { name: 'song_requests' }];
+    model([list], 'En el panel, en Música.', 'En el panel, en Música.', 'En el panel, en Música.');
+    expect((await send('Que pidan lo que quieran')).at(-1)).toMatchObject({ results: [] });
+    expect(asked[1]!.messages.at(-1)!.content).toMatch(/^NOT SAVED[\s\S]*Song requests, already made/);
+  });
+
+  it('saves nothing else of the step when something only the person knows is missing', async () => {
+    const gaps: ToolCall[] = [['save_list', { name: 'redes', items: [{ key: 'ig', value: '{INSTAGRAM.handle}' }] }], ['save_command', { aliases: ['redes'], response: 'Mis redes' }]];
+    model(gaps, '¿Cuáles son?');
+    expect((await send('Un comando con mis redes')).at(-1)).toMatchObject({ text: '¿Cuáles son?', results: [] });
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);
+    expect(answers[0]).toMatch(/would not be replaced.*ask them/);
+    expect(answers[1]).toMatch(/^NOT SAVED: first ask the person/);
+    model([['save_command', { aliases: ['redes'], response: 'Seguime en {INSTAGRAM.link}' }]], '¿Cuáles son?');
+    expect((await send('Dale')).at(-1)).toMatchObject({ results: [] });
+    expect(lastToolAnswer()).toMatch(/only the person knows it/);
+  });
+
+  it('does not save an item without its value', async () => {
+    model([['save_list', { name: 'redes', items: [{ key: 'twitter', value: '' }] }]], '¿Cuál es tu Twitter?', '¿Cuál es tu Twitter?', '¿Cuál es tu Twitter?');
+    expect((await send('Guardá mis redes')).at(-1)).toMatchObject({ results: [] });
+    expect(await getBootedRepos().chatLists.getChatListDetails(OWNER_USER_ID)).toEqual([]);
+  });
+
   it('asks for the links instead of making them up', async () => {
     const save = (link: string): Step => [['save_command', { aliases: ['redes'], response: `Instagram: ${link}` }]];
     model(save('https://instagram.com/tu_usuario'), '¿Cuál es tu Instagram?');
@@ -286,6 +466,15 @@ describe('AI helper', () => {
     expect(question).toMatchObject({ text: '¿Cuál es tu Instagram?', results: [] });
     expect(question.error).toBeUndefined();
     expect(lastToolAnswer()).toMatch(/Ask them for the real one/);
+    model(save('https://instagram.com/{USER.username}'), '¿Cuál es tu Instagram?');
+    await send('Dale');
+    expect(lastToolAnswer()).toMatch(/may be the account of somebody else/);
+    model(save('{TWITCH.instagram}'), '¿Cuál es tu Instagram?');
+    await send('Dale');
+    expect(lastToolAnswer()).toMatch(/only the person knows it/);
+    model(save('@{instagram}'), '¿Cuál es tu Instagram?');
+    expect((await send('Dale')).at(-1)).toMatchObject({ results: [] });
+    expect(lastToolAnswer()).toMatch(/\{instagram} is something the viewer would have to type/);
     model(save('https://instagram.com/nico'), 'Listo.');
     expect((await send('Es nico')).at(-1)).toMatchObject({ results: [{ kind: 'command', name: 'redes', action: 'created' }] });
   });
@@ -480,7 +669,9 @@ describe('AI helper', () => {
     model('Hola');
     await send('Hola');
     // About 4 characters per token.
-    expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2500);
+    expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2800);
+    // Rules, not samples of what people ask and what to answer: small models copy them.
+    expect(JSON.stringify(asked[0])).not.toMatch(/for example|e\.g\.|such as/i);
     const topics = ['templates', 'events', 'requests', 'alerts', 'music'];
     model(topics.map((topic): ToolCall => ['read_reference', { topic }]), 'Ya sé.');
     await send('Aprendé');
@@ -503,6 +694,26 @@ describe('AI helper', () => {
     model(429, 'Listo.');
     expect((await send('Otra')).at(-1)!.error).toBe('rate-limit');
     expect(asked).toHaveLength(1);
+  });
+
+  it('leaves out what was said before when it does not fit in the limit of the server', async () => {
+    model([['save_list', { name: 'jugadores' }]], 'Creada.');
+    await send('Una lista de jugadores');
+    // Groq: a request over its tokens per minute, though the model has context left.
+    model(413, 'Va de nuevo?');
+    expect((await send('¿Y ahora?')).at(-1)).toMatchObject({ text: 'Va de nuevo?' });
+    expect(asked[0]!.messages.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(asked[1]!.messages.map(({ role }) => role)).toEqual(['system', 'user']);
+    expect(asked[1]!.messages[1]!.content).toMatch(/Done before[\s\S]*jugadores[\s\S]*¿Y ahora\?$/);
+    // Nothing else to leave out.
+    model(413, 413);
+    expect((await send('¿Y?')).at(-1)!.error).toBe('context');
+  });
+
+  it('has from the start how alerts work when the message asks for one', async () => {
+    model([['save_command', { aliases: ['hype'], response: '¡Hype!' }], ['save_alert', { source: 'command', name: 'hype', text: 'HYPE' }]], 'Listo.');
+    expect((await send('Un !hype que muestre HYPE en pantalla')).at(-1)!.results).toMatchObject([{ kind: 'command' }, { kind: 'alert' }]);
+    expect(asked[0]!.messages.at(-1)!.content).toContain('save_alert shows a still text');
   });
 
   it('says why the AI server did not answer, and keeps what was done', async () => {
@@ -685,6 +896,24 @@ describe('the events and alerts the panel already has', () => {
     expect(answer).toMatchObject({ text: 'Listo.', confirmations: [], results: [{ kind: 'event', name: 'onfollow', action: 'created' }, { kind: 'alert', name: 'onfollow', action: 'created' }] });
     expect((await getBootedRepos().chatEvents.getChatEvents(OWNER_USER_ID))[0]!.action).toBe('¡Gracias por el follow, {DATA.user_name}! 💜');
     expect(await alerts()).toMatchObject([{ eventKey: 'onfollow', enabled: true, queued: true, elements: [{ type: 'iframe', config: { url: expect.stringContaining('/alert/?text=') } }] }]);
+  });
+
+  it('stay when the model writes its own over them, unless the person said the text', async () => {
+    const own: Step = [['save_alert', { source: 'event', name: 'onfollow', text: 'Nuevo: {DATA.user_name}' }]];
+    const ready: Step = [['save_alert', { source: 'event', name: 'onfollow', ready: true }]];
+    model(own, ready, own, 'Listo.');
+    expect(await sendWithReadyMade('Una alerta cuando me siguen', 'onfollow')).toMatchObject({ text: 'Listo.', results: [{ kind: 'alert', name: 'onfollow' }] });
+    const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);
+    expect(answers[0]).toMatch(/^NOT SAVED: there is a ready-made one for onfollow.*save_alert with .*"ready":true/);
+    expect(answers[2]).toMatch(/is the ready-made one, already done, and it stays/);
+    expect(await alerts()).toMatchObject([{ elements: [{ type: 'iframe' }] }]);
+  });
+
+  it('give way to the text the person said', async () => {
+    model([['save_alert', { source: 'event', name: 'onfollow', ready: true, text: 'GRACIAS' }]], reads('alerts', 'events'), [['save_alert', { source: 'event', name: 'onfollow', text: 'GRACIAS {DATA.user_name}' }]], 'Listo.');
+    await sendWithReadyMade('Una alerta cuando me siguen que diga GRACIAS y el nombre', 'onfollow');
+    expect(asked.at(-1)!.messages.find(({ role }) => role === 'tool')!.content).toMatch(/has its own text\. .*send it without ready/);
+    expect(await alerts()).toMatchObject([{ elements: [{ type: 'text' }] }]);
   });
 
   it('wait for the person when they replace what the channel has', async () => {
