@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootApp, createTestChannel, OWNER_USER_ID, getBootedServices } from '../../helpers/app';
 import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
+import { mockYouTube, videoLink } from '../../helpers/music';
 import { useMockNetwork } from '../../helpers/network';
 import { UserRole } from '@runge-bot/core/actions/userRoles';
 import logger from '@runge-bot/core/utils/logger';
@@ -406,5 +407,43 @@ describe('commands chosen by the AI', () => {
     chat.clear();
     await mention('@botty baneá a troll', CHAT_USERS.mod);
     expect(chat.messages()).toEqual(['@moddy, Ejecutando (!ban) troll', '@moddy, Baneado troll']);
+  });
+
+  it('knows the commands of the music only while they are on, and who can use each one', async () => {
+    aiServer([answer('hola'), answer('hola')]);
+    await mention('@botty hola');
+    expect(completions[0].messages[0].content).not.toContain('!songs');
+    await channel.services.music.saveSettings(OWNER_USER_ID, { enabled: true });
+    await channel.services.music.saveCommand(OWNER_USER_ID, 'save', { enabled: false, allowedRoles: [] });
+    await mention('@botty hola');
+    const prompt = completions[1].messages[0].content;
+    expect(prompt).toContain('- (!songs skip): skips the song that is playing; usage: !songs skip; permission: moderadores');
+    expect(prompt).toContain('!sr <YouTube link>');
+    expect(prompt).not.toContain('!songs save');
+  });
+
+  it('runs the commands of the music for whoever can use them, however the model writes them', async () => {
+    mockYouTube(network);
+    await channel.services.music.saveSettings(OWNER_USER_ID, { enabled: true });
+    aiServer([
+      answer('', { name: '!songs request', value: videoLink(1) }), answer('', { name: '!sr', value: videoLink(2) }),
+      answer('', { name: '!songs skip', value: '' }), answer('', { name: '!songs', value: 'skip' }), answer('', { name: '!songs dance', value: '' }),
+    ]);
+    await mention('@botty poné esta canción');
+    expect(chat.messages().at(-1)).toBe('@viewer, "Song 1" plays now.');
+    await mention('@botty y esta');
+    expect(chat.messages().at(-1)).toBe('@viewer, "Song 2" was added at position 1.');
+    await mention('@botty pasala');
+    expect(chat.messages().at(-1)).toBe('@viewer, No tenés permiso para hacer eso: (!songs) skip es para moderadores.');
+    await mention('@botty pasala', CHAT_USERS.mod);
+    expect(chat.messages().at(-1)).toBe('@moddy, "Song 1" was skipped.');
+    await mention('@botty bailá');
+    expect(chat.messages().at(-1)).toContain('No pude ejecutar esa acción');
+  });
+
+  it('refuses the commands of the music while it is off', async () => {
+    aiServer([answer('', { name: '!songs skip', value: '' })]);
+    await mention('@botty pasala', CHAT_USERS.mod);
+    expect(chat.messages()).toEqual(['@moddy, No pude ejecutar esa acción: necesito un comando válido y sus argumentos.']);
   });
 });

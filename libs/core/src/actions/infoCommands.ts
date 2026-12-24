@@ -8,8 +8,7 @@ import {
   InfoCommand,
 } from '../configuration/builtinCommands';
 import { getCommandHelp } from '../configuration/commandDescriptions';
-import { isMusicCommand, MUSIC_COMMAND_USAGE } from '../configuration/musicCommands';
-import { getActiveMusicCommands } from '../services/music/musicChat';
+import { getActiveMusicCommands, getMusicHelp } from '../services/music/musicChat';
 import { COMMANDS_SEPARATOR, splitChatMessage } from '../utils/chatMessage';
 import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
@@ -21,12 +20,8 @@ const sayCommandList = (chat: ChatPort, channel: ChannelContext, title: string, 
 };
 
 const showHelp: BuiltinCommandHandler = async ({ chat, channel, value }) => {
-  const command = `!${(value?.trim() || '').toLowerCase().replace(/^!/, '')}`;
-  if (isMusicCommand(command) && (await getActiveMusicCommands(channel)).includes(command)) {
-    chat.say(channel.name, `${command}: request songs and control the music; usage: ${MUSIC_COMMAND_USAGE}.`);
-    return;
-  }
-  chat.say(channel.name, getCommandHelp(value?.trim() || '', channel));
+  const asked = value?.trim() || '';
+  chat.say(channel.name, await getMusicHelp(channel, asked) ?? getCommandHelp(asked, channel));
 };
 
 const listCommands: BuiltinCommandHandler = async ({ chat, channel }) => {

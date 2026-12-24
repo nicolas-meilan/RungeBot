@@ -1,5 +1,7 @@
-import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
-import { MUSIC_COMMAND, MUSIC_COMMAND_USAGE, MUSIC_SHORTCUT_NAMES, parseMusicCommand, type MusicCommandName } from '../../configuration/musicCommands';
+import { ACTION_NOT_ALLOWED, describeAllowedRoles, userHasAccess, type AllowedRoles } from '../../actions/userRoles';
+import {
+  MUSIC_COMMAND, MUSIC_COMMAND_DESCRIPTIONS, MUSIC_COMMAND_USAGE, MUSIC_SHORTCUT_NAMES, MUSIC_SHORTCUTS, parseMusicCommand, type MusicCommandName,
+} from '../../configuration/musicCommands';
 import type { ChannelContext } from '../../domain/channel';
 import type { ChatPort, ChatUser } from '../../domain/chat';
 import { isMusicError, MusicError, type MusicQueueItem, type MusicSong } from '../../domain/music';
@@ -96,6 +98,45 @@ export const getActiveMusicCommands = async (channel: ChannelContext): Promise<s
   if (!(await channel.services.music.getSettings(channel.id)).enabled) return [];
   const shortcuts = await channel.services.music.getShortcuts(channel.id);
   return [MUSIC_COMMAND, ...MUSIC_SHORTCUT_NAMES.filter((name) => shortcuts.some((shortcut) => shortcut.name === name && shortcut.enabled)).map((name) => `!${name}`)];
+};
+
+/** A command of the music that a channel has on, as !help and the AI describe it. */
+export interface MusicCommandInfo {
+  name: MusicCommandName;
+  /** As it is written in the chat: !songs skip. */
+  command: string;
+  usage: string;
+  description: string;
+  allowedRoles: AllowedRoles;
+}
+
+/** The commands that run now, each one with who may use it: none while the music is off. */
+export const describeMusicCommands = async (channel: ChannelContext): Promise<MusicCommandInfo[]> => {
+  const { music } = channel.services;
+  const active = await getActiveMusicCommands(channel);
+  if (!active.length) return [];
+  const canSearch = await music.hasProviderKey(channel.id, 'youtube');
+  return (await music.getCommands(channel.id)).filter(({ enabled }) => enabled).map(({ name, allowedRoles }) => {
+    const command = `${MUSIC_COMMAND} ${name}`;
+    const { description, argument } = MUSIC_COMMAND_DESCRIPTIONS[name];
+    // Without a key of YouTube, a name finds nothing.
+    const written = name === 'request' && !canSearch ? '<YouTube link>' : argument;
+    const shortcuts = MUSIC_SHORTCUT_NAMES.filter((shortcut) => MUSIC_SHORTCUTS[shortcut] === name && active.includes(`!${shortcut}`));
+    return { name, command, description, allowedRoles, usage: [command, ...shortcuts.map((shortcut) => `!${shortcut}`)].map((start) => `${start} ${written}`.trim()).join(' or ') };
+  });
+};
+
+/** What !help answers about !songs, one of its commands (`songs skip`), or a shortcut. Undefined when it is not of the music, or the music is off. */
+export const getMusicHelp = async (channel: ChannelContext, asked: string): Promise<string | undefined> => {
+  const [first = '', ...rest] = asked.trim().toLowerCase().split(/\s+/);
+  const command = `!${first.replace(/^!/, '')}`;
+  if (!(await getActiveMusicCommands(channel)).includes(command)) return undefined;
+  const isWhole = command === MUSIC_COMMAND && !rest.length;
+  const parsed = isWhole ? undefined : parseMusicCommand(command, rest.join(' '));
+  if (!parsed) return `${MUSIC_COMMAND}: request songs and control the music; usage: ${MUSIC_COMMAND_USAGE}. See one with !help ${MUSIC_COMMAND} skip.`;
+  const info = (await describeMusicCommands(channel)).find(({ name }) => name === parsed.name);
+  if (!info) return `${MUSIC_COMMAND} ${parsed.name} is off in this channel.`;
+  return `${parsed.shortcut ? command : info.command}: ${info.description}; usage: ${info.usage}; permission: ${describeAllowedRoles(channel, info.allowedRoles)}.`;
 };
 
 /**

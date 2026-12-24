@@ -54,6 +54,24 @@ describe('music commands in chat', () => {
     await expect(say('!songs dance')).resolves.toMatch(/^Usage: !songs request\|current\|/);
   });
 
+  it('have their help, each one with who uses it, only while they are on', async () => {
+    await expect(say('!help songs')).resolves.not.toContain('request songs');
+    await turnOn();
+    await expect(say('!help')).resolves.toBeTruthy();
+    await expect(say('!help songs')).resolves.toBe('!songs: request songs and control the music; usage: '
+      + '!songs request|current|next|list|playlist|skip|delete|promote|pause|play|volume|save. See one with !help !songs skip.');
+    await expect(say('!help !songs skip')).resolves.toBe('!songs skip: skips the song that is playing; usage: !songs skip; permission: moderadores.');
+    // Without a key a name finds nothing, so only the link is said.
+    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube link> or !sr <YouTube link>; permission: todos.');
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', 'my-key');
+    await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.VIP, UserRole.MOD] });
+    await expect(say('!help songs request')).resolves.toMatch(/usage: !songs request <YouTube link or song name> .*permission: vips, moderadores\.$/i);
+    await music().saveCommand(OWNER_USER_ID, 'skip', { enabled: false, allowedRoles: [] });
+    await expect(say('!help songs skip')).resolves.toBe('!songs skip is off in this channel.');
+    await music().saveShortcut(OWNER_USER_ID, 'sr', false);
+    await expect(say('!help sr')).resolves.not.toContain('adds a song');
+  });
+
   it('let moderators handle the player, and nobody below them', async () => {
     await turnOn();
     for (const song of [1, 2, 3, 4]) await say(`!sr ${videoLink(song)}`, CHAT_USERS.mod);

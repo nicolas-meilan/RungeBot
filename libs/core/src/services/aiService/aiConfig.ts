@@ -1,11 +1,14 @@
 import { ChannelContext } from '../../domain/channel';
 import { ChannelSettings } from '../../domain/settings';
 
+import { describeAllowedRoles } from '../../actions/userRoles';
 import { INFO_COMMANDS } from '../../configuration/builtinCommands';
 import {
   getCommandDefinitions,
   getCommandDescription,
 } from '../../configuration/commandDescriptions';
+
+import type { MusicCommandInfo } from '../music/musicChat';
 
 /** AI options of the deploy, the same for every channel (AI_TIMEOUT_MS, AI_LOG_TOKEN_USAGE): the app passes them to each AiSession. */
 export interface AiOptions {
@@ -88,12 +91,16 @@ export const getAiExecutableCommands = (channel: ChannelContext): Map<string, st
   [...getCommandDefinitions(channel).entries()].filter(([command]) => !AI_EXCLUDED_COMMANDS.includes(command)),
 );
 
-const getAiCommandsGuide = (channel: ChannelContext) => [...getAiExecutableCommands(channel).entries()]
+const getAiCommandsGuide = (channel: ChannelContext, music: MusicCommandInfo[]) => [...getAiExecutableCommands(channel).entries()]
   .sort(([firstCommand], [secondCommand]) => firstCommand.localeCompare(secondCommand))
   .map(([command, permission]) => {
     const { description, usage } = getCommandDescription(command, channel);
     return `- (${command}): ${description}; usage: ${usage}; permission: ${permission}`;
   })
+  // By themselves and not as arguments of !songs: small models pick one of a list better.
+  .concat(music.map(({ command, description, usage, allowedRoles }) => (
+    `- (${command}): ${description}; usage: ${usage}; permission: ${describeAllowedRoles(channel, allowedRoles)}`
+  )))
   .join('\n');
 
 const getAiIdentityPrompt = (channel: ChannelContext) => {
@@ -116,7 +123,7 @@ const AI_DECISION_PROMPT = [
   `3. ${AI_DECISION_TYPES.CONVERSATION}: anything else. Reply in "answer".`,
 ].join('\n');
 
-const getAiCommandPrompt = (channel: ChannelContext) => [
+const getAiCommandPrompt = (channel: ChannelContext, music: MusicCommandInfo[]) => [
   `${AI_DECISION_TYPES.COMMAND}`,
   `Decide based only on the description and usage of each command in ${AVAILABLE_COMMANDS_LIST}.`,
   'The user does not need to write the command name: read the intent of the whole message, not single words. If they correct or rephrase an earlier request, use the most recent intent.',
@@ -127,7 +134,7 @@ const getAiCommandPrompt = (channel: ChannelContext) => [
   'Moderation actions (ban, timeout, or similar) and commands that delete or change the bot\'s content need an explicit request to run them now and an unambiguous target. A complaint, an insult, or an opinion such as "they deserve a ban" is not an order.',
   `Subcommands (hidden commands) are internal pieces of other commands and cannot be run from the chat. Never run, list, name, or guess them. If someone asks for them, say they are internal and cannot be run. Only the commands in ${AVAILABLE_COMMANDS_LIST} exist for you.`,
   `${AVAILABLE_COMMANDS_LIST}`,
-  `${getAiCommandsGuide(channel)}`,
+  `${getAiCommandsGuide(channel, music)}`,
 ].join('\n');
 
 const AI_CONVERSATION_PROMPT = [
@@ -164,10 +171,11 @@ const AI_OUTPUT_FORMAT_PROMPT = [
   `"answer" must be plain text in a single line, without markdown (no bold, italics, lists, or headings): one or two short sentences, never more than ${AI_MAX_ANSWER_LENGTH} characters.`,
 ].join('\n');
 
-export const getSystemPrompt = (channel: ChannelContext): string => [
+/** `music` are the commands of the music the channel has on (describeMusicCommands). */
+export const getSystemPrompt = (channel: ChannelContext, music: MusicCommandInfo[] = []): string => [
   getAiIdentityPrompt(channel),
   AI_DECISION_PROMPT,
-  getAiCommandPrompt(channel),
+  getAiCommandPrompt(channel, music),
   AI_DECLINE_PROMPT,
   AI_CONVERSATION_PROMPT,
   AI_SAFETY_PROMPT,

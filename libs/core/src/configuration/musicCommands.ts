@@ -44,4 +44,20 @@ export const parseMusicCommand = (
   return isMusicCommandName(name) ? { name, argument: rest.join(' ') } : undefined;
 };
 
+/** What each command does and how it is written after `!songs`: for !help and the AI. */
+export const MUSIC_COMMAND_DESCRIPTIONS: Readonly<Record<MusicCommandName, { description: string; argument: string }>> = {
+  request: { description: 'adds a song to the queue', argument: '<YouTube link or song name>' },
+  current: { description: 'says which song is playing, who asked for it, and its link', argument: '' },
+  next: { description: 'says which song plays next', argument: '' },
+  list: { description: 'lists the songs waiting, with their numbers', argument: '' },
+  playlist: { description: 'lists songs of the channel playlist', argument: '' },
+  skip: { description: 'skips the song that is playing', argument: '' },
+  delete: { description: 'removes a waiting song', argument: '<number in !songs list>' },
+  promote: { description: 'makes a waiting song play next', argument: '<number in !songs list>' },
+  pause: { description: 'pauses the music', argument: '' },
+  play: { description: 'resumes the music', argument: '' },
+  volume: { description: 'says the volume of the music, or changes it', argument: '[0-100]' },
+  save: { description: 'saves the song that is playing in the channel playlist', argument: '' },
+};
+
 export const MUSIC_COMMAND_USAGE = `${MUSIC_COMMAND} ${MUSIC_COMMAND_NAMES.join('|')}`;

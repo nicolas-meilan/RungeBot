@@ -4,6 +4,7 @@ import {
   getSystemPrompt,
 } from './aiConfig';
 import { ChannelContext } from '../../domain/channel';
+import type { MusicCommandInfo } from '../music/musicChat';
 import { AiResult, ChatMessage, MemoryMessage } from './types';
 
 /** The last messages of one channel's conversation with the AI, kept by its runtime. */
@@ -27,11 +28,12 @@ export const buildConversation = (
   channel: ChannelContext,
   username: string,
   question: string,
+  music: MusicCommandInfo[] = [],
 ): ChatMessage[] => {
   const history = memory.messages;
 
   return [
-    { role: 'system', content: getSystemPrompt(channel) },
+    { role: 'system', content: getSystemPrompt(channel, music) },
     ...history.map((item) => ({
       role: item.role,
       content: `[user: ${item.username}] ${item.content}`,
