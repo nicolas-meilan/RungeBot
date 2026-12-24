@@ -104,10 +104,15 @@ export const en: Messages = {
       music: {
         title: 'Your chat picks the music',
         text: 'Viewers ask for YouTube songs with !sr, and they play in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume. Its audio can go on its own track, to leave it out of your VOD.',
-        ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Your YouTube playlist plays when nobody is asking', 'Limits per person and per song length'],
+        ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Import your YouTube playlist, and it plays on its own between requests', 'Limits per person and per song length'],
         ask: '!sr youtu.be/…',
-        done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
-        playing: 'playing',
+        page: 'Music',
+        fromPlaylist: 'from your playlist',
+        requestedBy: 'requested by {name}',
+        queueTitle: 'Queue',
+        playlistTitle: 'Playlist, if nobody asks',
+        playlist: ['Summer Night', 'Road South', 'Neon Lights'],
+        requests: ['Slow Burn', 'No Hurry', 'Blue Vinyl', 'Rainy Afternoon'],
       },
       overlay: {
         title: 'Alerts with voice, straight into OBS',

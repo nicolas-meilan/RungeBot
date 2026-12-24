@@ -752,6 +752,412 @@
     animation-delay: 0.4s;
   }
 
+  /* Music: the panel's page, simplified, with a stream where the page has its canvas. */
+  .music {
+    container-type: inline-size;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    background: radial-gradient(90% 50% at 60% 0, #9146ff2e, transparent 70%), var(--color-bg);
+    box-shadow: 0 40px 100px -30px #000, 0 0 80px -30px #9146ff80;
+    font-size: 13px;
+  }
+
+  .music svg {
+    flex: none;
+  }
+
+  .music-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 12px;
+  }
+
+  .music-head > b {
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  .music-switch {
+    display: flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--color-active);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-fg-muted);
+  }
+
+  .music-switch > * {
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-style: normal;
+  }
+
+  .music-switch > i {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .music-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 12px;
+    padding: 0 16px 16px;
+  }
+
+  .music-card {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-surface);
+  }
+
+  .feat .music-card > p {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-fg-muted);
+  }
+
+  .feat .music-card > ol + p {
+    margin-top: 12px;
+  }
+
+  .music-card ol,
+  .music-card ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .music-card li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+  }
+
+  .music-card li.on {
+    margin-inline: -8px;
+    padding-inline: 8px;
+    border-radius: 8px;
+    background: #a98bff13;
+  }
+
+  .song {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    line-height: 1.35;
+  }
+
+  .song > * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .song > b {
+    font-weight: 500;
+  }
+
+  .song > span {
+    font-size: 12px;
+    color: var(--color-fg-muted);
+  }
+
+  .on .song > b {
+    color: var(--color-accent);
+  }
+
+  .tile {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .on .tile {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .on .tile svg,
+  .waves {
+    display: none;
+  }
+
+  .on .waves {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 14px;
+  }
+
+  .waves i {
+    width: 2px;
+    height: 100%;
+    border-radius: 2px;
+    background: currentColor;
+    animation: wave 0.9s ease-in-out infinite alternate;
+  }
+
+  .waves i:nth-child(2) {
+    animation-delay: -0.5s;
+  }
+
+  .waves i:nth-child(3) {
+    animation-delay: -0.2s;
+  }
+
+  .waves i:nth-child(4) {
+    animation-delay: -0.7s;
+  }
+
+  .music-player {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .music-now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .music-now .song > b {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .music-pause {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: 0 8px 20px -8px var(--color-accent);
+  }
+
+  .music-stream {
+    flex: 1;
+    min-height: 150px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 10px;
+  }
+
+  .music-video {
+    position: absolute;
+    right: 4%;
+    bottom: 6%;
+    width: 54%;
+    aspect-ratio: 16 / 9;
+    border: 1px solid #ffffff2b;
+    border-radius: 7px;
+    overflow: hidden;
+    box-shadow: 0 14px 40px -12px #000, 0 0 50px -16px var(--color-accent);
+  }
+
+  .music-volume {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--color-fg-muted);
+  }
+
+  .music-volume > i {
+    flex: 1;
+    height: 6px;
+    border-radius: 6px;
+    background: var(--color-line-strong);
+  }
+
+  .music-volume > i > i {
+    position: relative;
+    display: block;
+    width: 50%;
+    height: 100%;
+    border-radius: 6px;
+    background: var(--color-accent);
+  }
+
+  .music-volume > i > i::after {
+    content: '';
+    position: absolute;
+    right: -6px;
+    top: -3px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--color-accent);
+  }
+
+  .music-toggle {
+    position: relative;
+    width: 28px;
+    height: 16px;
+    border-radius: 16px;
+    background: var(--color-accent);
+  }
+
+  .music-toggle::after {
+    content: '';
+    position: absolute;
+    right: 2px;
+    top: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-on-accent);
+  }
+
+  .music-chat {
+    display: grid;
+    gap: 6px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-nav);
+  }
+
+  .music-chat b {
+    color: var(--sky);
+  }
+
+  .music-chat [data-reply] b {
+    color: var(--color-accent);
+  }
+
+  .music-chat .waiting {
+    visibility: hidden;
+  }
+
+  .music .new {
+    animation: pop 0.45s ease both;
+  }
+
+  @container (max-width: 540px) {
+    .music-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .music-stream {
+      flex: none;
+      min-height: 0;
+      aspect-ratio: 16 / 9;
+    }
+  }
+
+  /* Its answers take one line or two: the page below never moves. */
+  @container (max-width: 420px) {
+    .music-chat [data-reply] {
+      min-height: 2lh;
+    }
+  }
+
+  /* The videos: drawn, none is real. */
+  .art {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .art::before,
+  .art::after {
+    content: '';
+    position: absolute;
+  }
+
+  .art-road {
+    background: linear-gradient(#1b0b45 0, #7a1fa0 38%, #ff5fa2 58%, #180a35 58.5%, #0a0418);
+  }
+
+  .art-road::before {
+    left: 50%;
+    bottom: 41.5%;
+    height: 40%;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: linear-gradient(#ffe08a, #ff5fa2);
+    clip-path: inset(0 0 22% 0);
+  }
+
+  .art-road::after {
+    inset: 58.5% -60% -40%;
+    background:
+      repeating-linear-gradient(90deg, #ff7ad0 0 1.5px, transparent 1.5px 9%),
+      repeating-linear-gradient(#ff7ad0 0 1.5px, transparent 1.5px 18px);
+    transform: perspective(90px) rotateX(48deg);
+    transform-origin: 50% 0;
+    opacity: 0.75;
+    animation: art-road 1.2s linear infinite;
+  }
+
+  .art-fire {
+    background: radial-gradient(60% 80% at 50% 110%, #ffb347, #e2572b 45%, transparent 75%), linear-gradient(#1c0a12, #3a1118);
+  }
+
+  .art-fire::before {
+    inset: 0;
+    background: radial-gradient(35% 60% at 50% 105%, #fff0b3, #ffb34780 55%, transparent 80%);
+    animation: art-glow 1.4s ease-in-out infinite alternate;
+  }
+
+  .art-night {
+    background: radial-gradient(circle at 74% 28%, #ffeec2 0 8%, #ffeec222 9% 16%, transparent 17%), linear-gradient(#15103d, #4b2f86 70%, #0c0820 70.5%);
+  }
+
+  .art-vinyl {
+    background: linear-gradient(140deg, #14264f, #2f6fa8 70%, #8fd0f0);
+  }
+
+  .art-vinyl::before {
+    left: 50%;
+    top: 50%;
+    height: 78%;
+    aspect-ratio: 1;
+    margin: 0;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background:
+      radial-gradient(#7cc4ff 0 16%, transparent 17%),
+      conic-gradient(#ffffff26, transparent 12% 38%, #ffffff26 50%, transparent 62% 88%, #ffffff26),
+      #0d1020;
+    animation: art-spin 3s linear infinite;
+  }
+
+  .art-rain {
+    background: linear-gradient(#0c1d33, #1f4e6e 55%, #0d2a3d 56%, #071521);
+  }
+
+  .art-rain::before {
+    inset: -30px 0 0;
+    background: repeating-linear-gradient(100deg, transparent 0 11px, #b9e4ff66 11px 12px);
+    mask: repeating-linear-gradient(#000 0 14px, transparent 14px 30px);
+    animation: art-rain 0.7s linear infinite;
+  }
+
   /* What's next */
   .upcoming {
     display: grid;
@@ -1369,6 +1775,9 @@
     .pulse,
     .shine,
     .typing i,
+    .waves i,
+    .art::before,
+    .art::after,
     .msgs.playing .msg.shown {
       animation: none;
     }
@@ -1480,6 +1889,37 @@
 
   30% {
     opacity: 1;
+  }
+}
+
+@keyframes wave {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
+@keyframes art-road {
+  to {
+    background-position: 0 0, 0 18px;
+  }
+}
+
+@keyframes art-glow {
+  to {
+    opacity: 0.55;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes art-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes art-rain {
+  to {
+    transform: translateY(30px);
   }
 }
 

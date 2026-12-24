@@ -123,6 +123,70 @@ function rotateBotName(): void {
   }, 3200);
 }
 
+interface RequestedSong { title: string; by: string; art: string }
+
+/** Between one song of the Music example and the next, and between a request and the bot's answer. */
+const SONG_MS = 5000;
+const ANSWER_MS = 1100;
+
+/** The Music example: the chat asks for a song, the first one waiting plays, and the new one waits. Then it starts again. */
+function playMusic(): void {
+  const box = document.querySelector<HTMLElement>('[data-music]');
+  if (!box || reducedMotion()) return;
+  const find = (selector: string): HTMLElement => box.querySelector<HTMLElement>(selector)!;
+  const requests = JSON.parse(box.dataset.music!) as RequestedSong[];
+  const requestedBy = (name: string): string => box.dataset.requestedBy!.replace('{name}', name);
+  const queue = find('[data-queue]');
+  const ask = find('[data-ask]');
+  const reply = find('[data-reply]');
+  const title = find('[data-title]');
+  const detail = find('[data-detail]');
+  const art = find('[data-art]');
+  const fromPlaylist = find('.on');
+  const first = { title: title.textContent ?? '', detail: detail.textContent ?? '', art: art.className };
+  const size = queue.children.length;
+  const pop = (element: HTMLElement): void => {
+    element.classList.remove('new', 'waiting');
+    void element.offsetWidth;
+    element.classList.add('new');
+  };
+  const show = (song: { title: string; detail: string; art: string }): void => {
+    title.textContent = song.title;
+    detail.textContent = song.detail;
+    art.className = song.art;
+    fromPlaylist.classList.toggle('on', song === first);
+  };
+  let played = 0;
+  const next = (): void => {
+    if (document.hidden) return;
+    // After every request, the same ones wait again: the playlist's song is back.
+    if (played === requests.length) {
+      played = 0;
+      show(first);
+      return;
+    }
+    const song = requests[played]!;
+    const asked = requests[(played + size) % requests.length]!;
+    played += 1;
+    reply.classList.add('waiting');
+    ask.querySelector('b')!.textContent = asked.by;
+    pop(ask);
+    setTimeout(() => {
+      show({ title: song.title, detail: requestedBy(song.by), art: `art art-${song.art}` });
+      const row = queue.lastElementChild!.cloneNode(true) as HTMLElement;
+      row.querySelector('.song b')!.textContent = asked.title;
+      row.querySelector('.song span')!.textContent = requestedBy(asked.by);
+      queue.firstElementChild!.remove();
+      queue.append(row);
+      [...queue.children].forEach((item, index) => { item.querySelector('.tile')!.textContent = String(index + 1); });
+      pop(row);
+      reply.querySelector('span')!.textContent = `@${asked.by} "${asked.title}" was added at position ${size}.`;
+      pop(reply);
+    }, ANSWER_MS);
+  };
+  setInterval(next, SONG_MS);
+}
+
 /** Copy buttons (the Mercado Pago alias): shown only where the clipboard works. */
 function setUpCopyButtons(): void {
   if (!navigator.clipboard) return;
@@ -152,6 +216,7 @@ revealOnScroll();
 playChat();
 playLiveAlerts();
 rotateBotName();
+playMusic();
 setUpCopyButtons();
 openQuestionFromHash();
 setUpDownloads(LATEST_RELEASE_API_URL, MICROSOFT_STORE_URL);
