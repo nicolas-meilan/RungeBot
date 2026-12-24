@@ -12,7 +12,7 @@ export interface CrashReportingOptions {
 
 /**
  * Reports uncaught exceptions and unhandled rejections, then ends the process with code 1 as Node does without a
- * handler (after logging the error). Installed only when telemetry is configured: otherwise Node's own behavior stays.
+ * handler. The logger writes the error, so its secrets stay out of the console; without telemetry nothing is sent.
  * Returns the function that removes the handler.
  */
 export const installCrashReporting = (

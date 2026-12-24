@@ -11,6 +11,7 @@ import { createRepositories } from '@runge-bot/db/repositories';
 import { createOverlayAssetLibrary } from '@runge-bot/db/overlayAssets';
 import type { TelemetryProperties } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
+import { hideFromLogs } from '@runge-bot/core/utils/logSecrets';
 import type { BackupLabel, OverlayUrl, ServerStartFailure, TelemetryStatus } from '@runge-bot/contracts/serverProcess';
 import { startApplication } from './index';
 import { attachLogFile } from './logFile';
@@ -108,6 +109,7 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
     if (error instanceof AppConfigError) throw new ServerStartError('config', error.message, error);
     throw error;
   }
+  hideFromLogs(config.encryptionKey, config.twitch.clientSecret);
   const logFile = getLogFile();
   const detachLogFile = logFile ? attachLogFile(logFile) : async () => undefined;
 
@@ -136,8 +138,9 @@ export const runServer = async (options: RunServerOptions = {}): Promise<Running
     const baseProperties = telemetryProperties(config);
     telemetry = createServerTelemetry(config.telemetry, created, options.createTelemetryAdapter
       ?? ((settings) => createPostHogTelemetry(settings, { baseProperties })));
+    // Always: without it Node prints the whole error of a crash, with the request (and the tokens) inside.
+    removeCrashReporting = installCrashReporting(telemetry);
     if (isTelemetryConfigured(config.telemetry)) {
-      removeCrashReporting = installCrashReporting(telemetry);
       usage = createUsageStats({ telemetry, repos: created });
     }
     repos = await stage(async () => {

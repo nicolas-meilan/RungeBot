@@ -37,7 +37,7 @@ const start = async (): Promise<void> => {
 start().catch((error: unknown) => {
   // runServer already logged why it could not start; a configuration error lists what to fix.
   if (!(error instanceof ServerStartError) || error.reason === 'config') {
-    console.error('Application startup failed:', error instanceof ServerStartError ? error.message : error);
+    console.error('Application startup failed:', error instanceof Error ? error.message : error);
   }
   process.exitCode = 1;
 });

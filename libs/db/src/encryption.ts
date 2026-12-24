@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getAppConfig } from '@runge-bot/config/appConfig';
+import { hideFromLogs } from '@runge-bot/core/utils/logSecrets';
 
 const ALGORITHM = 'aes-256-gcm';
 // The version names the algorithm and key of a stored value, so both can change later without breaking old values.
@@ -13,8 +14,10 @@ const getKey = (): Buffer => crypto.createHash('sha256').update(getAppConfig().e
 /**
  * Encrypts text with ENCRYPTION_KEY (AES-256-GCM, a new random IV on every call).
  * The result is self-contained: "v1:<iv>:<auth tag>:<ciphertext>", each part in base64url.
+ * What is encrypted is secret: from here on the logs hide it.
  */
 export const encrypt = (text: string): string => {
+  hideFromLogs(text);
   const iv = crypto.randomBytes(IV_BYTES);
   const cipher = crypto.createCipheriv(ALGORITHM, getKey(), iv, { authTagLength: AUTH_TAG_BYTES });
   const ciphertext = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
@@ -23,7 +26,7 @@ export const encrypt = (text: string): string => {
     .join(':');
 };
 
-/** Decrypts a value from encrypt(). Throws when the value was changed or the key is different. */
+/** Decrypts a value from encrypt(). Throws when the value was changed or the key is different. The logs hide what it returns. */
 export const decrypt = (payload: string): string => {
   const parts = payload.split(':');
   const [version, ivText, tagText, ciphertextText] = parts;
@@ -40,8 +43,10 @@ export const decrypt = (payload: string): string => {
 
   const decipher = crypto.createDecipheriv(ALGORITHM, getKey(), iv, { authTagLength: AUTH_TAG_BYTES });
   decipher.setAuthTag(tag);
-  return Buffer.concat([
+  const text = Buffer.concat([
     decipher.update(Buffer.from(ciphertextText, 'base64url')),
     decipher.final(),
   ]).toString('utf8');
+  hideFromLogs(text);
+  return text;
 };
