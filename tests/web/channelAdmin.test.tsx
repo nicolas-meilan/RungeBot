@@ -394,11 +394,11 @@ describe('settings', () => {
     network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/connections', () => HttpResponse.json({ alerts, music: null })));
     const events = mockPanelEvents();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
-    expect(await screen.findByText('Overlay not connected')).toBeTruthy();
+    expect(await screen.findByText('Not connected')).toBeTruthy();
     await waitFor(() => expect(events.clients).toHaveLength(1));
     alerts = true;
     events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'overlay-connections' });
-    expect(await screen.findByText('Overlay connected')).toBeTruthy();
+    expect(await screen.findByText('Connected')).toBeTruthy();
   });
 
   it('shows a change made somewhere else', async () => {

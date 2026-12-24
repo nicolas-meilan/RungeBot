@@ -65,6 +65,7 @@ const AddSong = ({ searches }: { searches: boolean }) => {
   const { send } = useMusicWrite();
   const [song, setSong] = useState('');
   const [pending, setPending] = useState(false);
+  const [importing, setImporting] = useState(false);
   const importPlaylist = useImportPlaylist();
   const playlist = youtubePlaylist(song);
   const add = async (list: 'queue' | 'playlist') => {
@@ -75,7 +76,9 @@ const AddSong = ({ searches }: { searches: boolean }) => {
   };
   const importWhole = async (id: string) => {
     setPending(true);
+    setImporting(true);
     if (await importPlaylist(id)) setSong('');
+    setImporting(false);
     setPending(false);
   };
   const submit = (event: FormEvent) => {
@@ -88,12 +91,12 @@ const AddSong = ({ searches }: { searches: boolean }) => {
     <form className="flex flex-wrap gap-2" data-first-create="music-song" onSubmit={submit}>
       <Input className="basis-full" maxLength={500} aria-label={label} placeholder={label} readOnly={pending} value={song} onChange={(event) => setSong(event.target.value)} />
       {playlist?.whole
-        ? <Button type="submit" className="flex-1" disabled={disabled}>{t(pending ? 'music.import.pending' : 'music.import.action')}</Button>
+        ? <Button type="submit" className="flex-1" disabled={disabled}>{t(importing ? 'music.import.pending' : 'music.import.action')}</Button>
         : (
           <>
             <Button type="submit" className="flex-1" disabled={disabled}>{t('music.queue.add')}</Button>
             <Button className="flex-1" disabled={disabled} onClick={() => void add('playlist')}>{t('music.playlist.add')}</Button>
-            {playlist && <Button className="basis-full" disabled={disabled} onClick={() => void importWhole(playlist.id)}>{t('music.import.whole')}</Button>}
+            {playlist && <Button className="basis-full" disabled={disabled} onClick={() => void importWhole(playlist.id)}>{t(importing ? 'music.import.pending' : 'music.import.whole')}</Button>}
           </>
         )}
     </form>

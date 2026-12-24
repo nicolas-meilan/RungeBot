@@ -9,7 +9,7 @@ import { Card } from '../../ui/Card';
 import { Toggle } from '../../ui/Switch';
 import { Volume } from '../../ui/Volume';
 import { BrowserSource } from '../overlay/BrowserSource';
-import { ConnectionStatus } from '../overlay/ConnectionStatus';
+import { ConnectionPill } from '../overlay/ConnectionStatus';
 import { channelPath, useChannelQuery } from '../resources';
 import { MusicVideo } from './MusicVideo';
 import { Song } from './Song';
@@ -53,8 +53,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
   const { enabled, paused, separateSource, videoVisible } = settings;
   // With a source of its own, the overlay can be open and the music still have nowhere to play.
   const missing = !separateSource ? 'openOverlay' : overlayConnected ? 'addSource' : 'openSource';
-  const status = playerConnected ? t(separateSource ? 'music.separate.connected' : 'overlay.connection.on')
-    : enabled ? t(`music.player.${missing}`) : t(separateSource ? 'music.separate.disconnected' : 'overlay.connection.off');
+  const source = separateSource ? t(playerConnected ? 'music.separate.connected' : 'music.separate.disconnected') : undefined;
   const playLabel = t(paused ? 'music.play' : 'music.pause');
   const PlayIcon = enabled && !paused ? Pause : Play;
   return (
@@ -94,8 +93,9 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
       </div>
       {onSourceOpenChange && !videoVisible && <p id={`${id}-visible-hint`} className="-mt-3 mb-0 text-right text-xs text-fg-muted">{t('music.video.visibleHint')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-3.5">
-        <ConnectionStatus connected={playerConnected} className="min-w-0 flex-[1_1_16rem] text-[13px]">{status}</ConnectionStatus>
+        <ConnectionPill connected={playerConnected}>{source}</ConnectionPill>
         {onSourceOpenChange && <MusicSource onOpenChange={onSourceOpenChange} />}
+        {enabled && !playerConnected && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
       </div>
     </Card>
   );

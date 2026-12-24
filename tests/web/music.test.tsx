@@ -100,7 +100,7 @@ describe('the music page', () => {
 
     mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false }));
     const missing = await openPage();
-    expect(screen.getByText(/Your overlay is connected, but the music source is not/)).toBeTruthy();
+    expect(screen.getByText(/Your overlay is connected, but the music has its own source/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect((await dialog.findByLabelText<HTMLInputElement>('Music URL')).value).toBe('http://localhost:6789/overlay/token?source=music');
@@ -112,7 +112,8 @@ describe('the music page', () => {
 
     mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false, overlayConnected: false }));
     await openPage();
-    expect(screen.getByText(/The music source is not connected\. Open your streaming program/)).toBeTruthy();
+    expect(screen.getByText('Music source not connected')).toBeTruthy();
+    expect(screen.getByText(/^Open your streaming program/)).toBeTruthy();
   });
 
   it('opens its guide again with the help button, only for the broadcaster', async () => {
@@ -235,7 +236,8 @@ describe('the music page', () => {
   it('says when no overlay is connected', async () => {
     mockMusic(musicState({ playerConnected: false }));
     await openPage();
-    expect(screen.getByText(/The overlay is not connected\. Open your streaming program/)).toBeTruthy();
+    expect(screen.getByText('Overlay not connected')).toBeTruthy();
+    expect(screen.getByText(/^Open your streaming program/)).toBeTruthy();
   });
 
   it('opens the same OBS source as the overlay', async () => {
