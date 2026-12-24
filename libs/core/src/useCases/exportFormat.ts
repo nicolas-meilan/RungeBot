@@ -369,18 +369,27 @@ const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {
   return { width: width as number, height: height as number, triggers, assets };
 };
 
-const parseMusicSettings = (raw: unknown, canvas: { width: number; height: number }): MusicSettings => {
+const parseAllowedRoles = (raw: unknown, name: string, permissions: CommandPermissionRepository): UserRole[] => (
+  normalizeAllowedRoles(asArray(raw, name).map((value) => {
+    const role = typeof value === 'string' ? permissions.parseCommandPermissionRole(value) : undefined;
+    if (!role) throw new Error(`Unknown permission "${String(value)}".`);
+    return role;
+  }))
+);
+
+const parseMusicSettings = (raw: unknown, canvas: { width: number; height: number }, permissions: CommandPermissionRepository): MusicSettings => {
   if (!isRecord(raw)) throw new Error('The music needs its "settings".');
   const settings = { ...DEFAULT_MUSIC_SETTINGS, ...raw } as Record<keyof MusicSettings, unknown>;
   for (const key of Object.keys(settings) as (keyof MusicSettings)[]) {
     if (!(key in DEFAULT_MUSIC_SETTINGS)) throw new Error(`Unknown music setting "${key}".`);
-    const expected = key === 'exemptRole' ? 'string' : key === 'maxDurationSeconds' ? 'number' : typeof DEFAULT_MUSIC_SETTINGS[key];
-    const isNullable = key === 'exemptRole' || key === 'maxDurationSeconds';
-    if (settings[key] === null ? !isNullable : typeof settings[key] !== expected) throw new Error(`The music setting "${key}" is not valid.`);
+    const expected = key === 'maxDurationSeconds' ? 'number' : typeof DEFAULT_MUSIC_SETTINGS[key];
+    if (settings[key] === null ? key !== 'maxDurationSeconds' : typeof settings[key] !== expected) throw new Error(`The music setting "${key}" is not valid.`);
   }
   const { x, y, width, height } = settings.layout as MusicSettings['layout'];
   // The canvas may be smaller than when the box was saved.
-  const parsed = { ...settings, layout: fitMusicLayout({ x, y, width, height }, canvas) } as MusicSettings;
+  const parsed = {
+    ...settings, exemptRoles: parseAllowedRoles(settings.exemptRoles, 'exemptRoles', permissions), layout: fitMusicLayout({ x, y, width, height }, canvas),
+  } as MusicSettings;
   validateMusicSettings(parsed);
   validateMusicLayout(parsed.layout, canvas);
   return parsed;
@@ -388,17 +397,12 @@ const parseMusicSettings = (raw: unknown, canvas: { width: number; height: numbe
 
 const parseMusic = (raw: unknown, overlay: ExportedOverlay | undefined, permissions: CommandPermissionRepository): ExportedMusic => {
   if (!isRecord(raw)) throw new Error('"music" must be an object.');
-  const settings = parseMusicSettings(raw.settings, overlay ?? { width: 1920, height: 1080 });
+  const settings = parseMusicSettings(raw.settings, overlay ?? { width: 1920, height: 1080 }, permissions);
   const commands = asArray(raw.commands, 'music commands').map((entry): MusicCommand => {
     if (!isRecord(entry) || typeof entry.name !== 'string' || !isMusicCommandName(entry.name) || typeof entry.enabled !== 'boolean') {
       throw new Error('Music commands need a known name and "enabled".');
     }
-    const roles = asArray(entry.allowedRoles, 'allowedRoles').map((value) => {
-      const role = typeof value === 'string' ? permissions.parseCommandPermissionRole(value) : undefined;
-      if (!role) throw new Error(`Unknown permission "${String(value)}".`);
-      return role;
-    });
-    return { name: entry.name, enabled: entry.enabled, allowedRoles: normalizeAllowedRoles(roles) };
+    return { name: entry.name, enabled: entry.enabled, allowedRoles: parseAllowedRoles(entry.allowedRoles, 'allowedRoles', permissions) };
   });
   const disabledShortcuts = asArray(raw.disabledShortcuts, 'disabledShortcuts').map((name) => {
     if (typeof name !== 'string' || !isMusicShortcutName(name)) throw new Error(`Unknown music command "${String(name)}".`);

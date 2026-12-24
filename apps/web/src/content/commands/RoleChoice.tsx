@@ -5,8 +5,11 @@ import { ROLE_DISPLAY_ORDER, roleLabel } from './commandForm';
 const CHOSEN_ROLES = ROLE_DISPLAY_ORDER.filter((role) => role !== 'BASIC' && role !== 'BROADCASTER');
 
 /** Who can use a command: everyone, or each role on its own (none is only the broadcaster). */
-export const RoleChoice = ({ id, allowedRoles, disabled = false, onChange }: {
+export const RoleChoice = ({ id, legend, hint, allowedRoles, disabled = false, onChange }: {
   id: string;
+  /** What the roles are for, when it is not using a command, and what to say about them. */
+  legend?: string;
+  hint?: string;
   allowedRoles: string[];
   disabled?: boolean;
   onChange: (allowedRoles: string[]) => void;
@@ -26,7 +29,7 @@ export const RoleChoice = ({ id, allowedRoles, disabled = false, onChange }: {
   };
   return (
     <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-hint`} disabled={disabled}>
-      <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
+      <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{legend ?? t('commandEditor.role')}</legend>
       <div className="flex flex-wrap gap-x-5">
         {ROLE_DISPLAY_ORDER.map((role) => (role === 'BROADCASTER'
           // The broadcaster is implicit for role access; selecting it from Everyone means broadcaster only.
@@ -35,7 +38,7 @@ export const RoleChoice = ({ id, allowedRoles, disabled = false, onChange }: {
         ))}
       </div>
       <Hint id={`${id}-hint`}>
-        {everyone ? t('commandEditor.rolesEveryoneHint') : allowedRoles.length === 0 ? t('commandEditor.rolesNoneHint') : t('commandEditor.rolesHint')}
+        {hint ?? (everyone ? t('commandEditor.rolesEveryoneHint') : allowedRoles.length === 0 ? t('commandEditor.rolesNoneHint') : t('commandEditor.rolesHint'))}
       </Hint>
     </fieldset>
   );

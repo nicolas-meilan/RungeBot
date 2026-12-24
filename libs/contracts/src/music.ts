@@ -26,6 +26,8 @@ export const musicQueueItemSchema = musicSongSchema.extend({
 });
 export type MusicQueueItem = z.infer<typeof musicQueueItemSchema>;
 
+const allowedRolesSchema = z.array(z.enum(['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT'])).max(5);
+
 export const musicSettingsSchema = z.object({
   enabled: z.boolean(),
   videoVisible: z.boolean(),
@@ -35,7 +37,8 @@ export const musicSettingsSchema = z.object({
   paused: z.boolean(),
   queueLimit: z.number().int(),
   userLimit: z.number().int(),
-  exemptRole: z.enum(['SUBSCRIPTOR', 'VIP']).nullable(),
+  /** The roles without the limit per person, as the ones of a command: [BASIC] is everyone, [] only the broadcaster. */
+  exemptRoles: allowedRolesSchema,
   maxDurationSeconds: z.number().int().nullable(),
   playlistEnabled: z.boolean(),
   playlistOnly: z.boolean(),
@@ -83,7 +86,7 @@ export type MusicSettingsChanges = z.infer<typeof musicSettingsChangesSchema>;
 /** PUT /music/commands/:name */
 export const musicCommandInputSchema = z.object({
   enabled: z.boolean(),
-  allowedRoles: z.array(z.enum(['BASIC', 'SUBSCRIPTOR', 'VIP', 'MOD', 'BOT'])).max(5),
+  allowedRoles: allowedRolesSchema,
 }).strict();
 export type MusicCommandInput = z.infer<typeof musicCommandInputSchema>;
 

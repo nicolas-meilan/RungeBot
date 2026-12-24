@@ -698,7 +698,6 @@ export const en = {
       handle: 'Commands to handle the music',
       sameAs: 'The same as {{command}}. Press to turn it on or off.',
       who: 'Who can use {{command}}',
-      levels: { everyone: 'Everyone', supporters: 'Subs, VIPs, and mods', mods: 'Moderators', onlyYou: 'Only you' },
       does: {
         request: 'Request a song',
         current: 'See what is playing',
@@ -724,11 +723,10 @@ export const en = {
     },
     limits: {
       title: 'Limits',
-      description: 'Moderators and you do not have the limit per person.',
       user: 'Songs per person',
       queue: 'Songs in the queue',
       exempt: 'No limit per person for',
-      nobody: 'Nobody else',
+      exemptHint: 'Each role on its own. The broadcaster never has the limit.',
       duration: 'Longest song (minutes)',
       durationHint: 'Longer songs are skipped when they start. Live streams always are.',
       anyDuration: 'Any',

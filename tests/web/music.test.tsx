@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
-import { coveredAlerts, levelOf, minutesToSeconds, ROLE_LEVELS, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
@@ -23,7 +23,7 @@ const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?
   ...changes,
   settings: {
     enabled: true, videoVisible: true, separateSource: false, layout: { x: 1400, y: 770, width: 480, height: 270 }, volume: 50, paused: false, queueLimit: 20, userLimit: 3,
-    exemptRole: null, maxDurationSeconds: null, playlistEnabled: true, playlistOnly: false, ...changes.settings,
+    exemptRoles: ['MOD'], maxDurationSeconds: null, playlistEnabled: true, playlistOnly: false, ...changes.settings,
   },
 });
 
@@ -146,19 +146,19 @@ describe('the music page', () => {
     expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]);
   });
 
-  it('chooses who uses each command, and leaves a combination of roles of its own as it is', async () => {
-    const writes = mockMusic(musicState({ commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['VIP'] }] }));
+  it('chooses who uses each command with the roles of the commands, saved one after the other', async () => {
+    const writes = mockMusic(musicState({ commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['MOD', 'VIP'] }] }));
     await openPage();
     const settings = await openSettings();
-    const who = settings.getByRole('combobox', { name: 'Who can use !songs skip' });
-    expect(who.textContent).toBe('VIPs');
-    await userEvent.click(settings.getByRole('switch', { name: '!songs skip' }));
-    await findToastBehind('Saved.');
-    await userEvent.click(settings.getByRole('combobox', { name: 'Who can use !songs request' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Subs, VIPs, and mods' }));
+    expect(settings.getByRole('button', { name: 'Who can use !songs request: Everyone' })).toBeTruthy();
+    expect(settings.queryByRole('checkbox')).toBeNull();
+    await userEvent.click(settings.getByRole('button', { name: 'Who can use !songs skip: VIPs · Moderators' }));
+    const roles = within(settings.getByRole('group', { name: 'Who can use !songs skip' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
     await waitFor(() => expect(writes).toEqual([
-      { method: 'PUT', path: 'commands/skip', body: { enabled: false, allowedRoles: ['VIP'] } },
-      { method: 'PUT', path: 'commands/request', body: { enabled: true, allowedRoles: ['VIP', 'SUBSCRIPTOR', 'MOD'] } },
+      { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'VIP', 'SUBSCRIPTOR'] } },
+      { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'SUBSCRIPTOR'] } },
     ]));
   });
 
@@ -222,13 +222,13 @@ describe('the music page', () => {
     await userEvent.clear(user);
     await userEvent.type(user, '1{Enter}');
     await findToastBehind('Saved.');
-    await userEvent.click(settings.getByLabelText('No limit per person for'));
-    await userEvent.click(await screen.findByRole('option', { name: 'VIPs' }));
+    await userEvent.click(settings.getByRole('button', { name: 'No limit per person for: Moderators' }));
+    await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
     await userEvent.click(settings.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(writes).toEqual([
       { method: 'PUT', path: 'settings', body: { userLimit: 1 } },
-      { method: 'PUT', path: 'settings', body: { exemptRole: 'VIP' } },
+      { method: 'PUT', path: 'settings', body: { exemptRoles: ['MOD', 'VIP'] } },
       { method: 'PUT', path: 'settings', body: { maxDurationSeconds: 450 } },
     ]));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -302,12 +302,6 @@ describe('the numbers of the music page', () => {
   it('writes the longest song in minutes', () => {
     expect([secondsToMinutes(90), secondsToMinutes(null)]).toEqual(['1.5', '']);
     expect([minutesToSeconds('1.5'), minutesToSeconds(' ')]).toEqual([90, null]);
-  });
-
-  it('knows the level of some roles in any order, and only when they are exactly those', () => {
-    expect(levelOf(['MOD', 'SUBSCRIPTOR', 'VIP'])).toBe('supporters');
-    expect(levelOf(ROLE_LEVELS.onlyYou)).toBe('onlyYou');
-    expect(levelOf(['VIP', 'MOD'])).toBeUndefined();
   });
 
   it('names each alert the video covers once', () => {

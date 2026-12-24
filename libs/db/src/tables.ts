@@ -226,11 +226,16 @@ export interface MusicSettingsTable {
   paused: Generated<number>;
   queue_limit: Generated<number>;
   user_limit: Generated<number>;
-  exempt_role_id: number | null;
   max_duration_seconds: number | null;
   playlist_enabled: Generated<number>;
   playlist_only: Generated<number>;
   separate_source: Generated<number>;
+}
+
+/** The roles without the limit of songs per person; none means only the broadcaster. */
+export interface MusicExemptRoleTable {
+  user_id: number;
+  role_id: number;
 }
 
 /** The channel's own API key of a provider of songs, encrypted. */
@@ -322,6 +327,7 @@ export interface Tables {
   music_provider_key: MusicProviderKeyTable;
   music_command: MusicCommandTable;
   music_command_role: MusicCommandRoleTable;
+  music_exempt_role: MusicExemptRoleTable;
   music_queue_item: MusicQueueItemTable;
   music_playlist_item: MusicPlaylistItemTable;
   oauth_tokens: OauthTokensTable;

@@ -46,20 +46,3 @@ export const sameLayout = (a: Layout, b: Layout): boolean => a.x === b.x && a.y 
 /** A length in the minutes a person writes, with a decimal at most; empty for any. */
 export const secondsToMinutes = (seconds: number | null): string => (seconds === null ? '' : String(Math.round(seconds / 6) / 10));
 export const minutesToSeconds = (minutes: string): number | null => (minutes.trim() === '' ? null : Math.round(Number(minutes) * 60));
-
-/** Who can use a command, from the most open to the most closed. Each role counts alone, so a level names every one it lets in. */
-export const ROLE_LEVELS = {
-  everyone: ['BASIC'],
-  supporters: ['VIP', 'SUBSCRIPTOR', 'MOD'],
-  mods: ['MOD'],
-  onlyYou: [],
-} as const satisfies Record<string, readonly string[]>;
-export type RoleLevel = keyof typeof ROLE_LEVELS;
-
-/** The level with these roles, or undefined for another combination. */
-export const levelOf = (roles: readonly string[]): RoleLevel | undefined => (
-  (Object.keys(ROLE_LEVELS) as RoleLevel[]).find((level) => {
-    const allowed: readonly string[] = ROLE_LEVELS[level];
-    return allowed.length === roles.length && allowed.every((role) => roles.includes(role));
-  })
-);

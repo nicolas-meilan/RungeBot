@@ -1033,7 +1033,7 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 
 - **Names.** While the music is on, no command of the channel can be called `!songs`, nor `!sr` or `!currentsong` while those are on. The other way around, a channel with a command called `!songs` has to rename it before turning the music on, and one called `!sr` or `!currentsong` only keeps that shortcut off.
 - **Songs** come from YouTube: a link, or the ID of a video. Asking by name is optional and needs the broadcaster's own key of the YouTube Data API (free; 100 searches a day by default), stored encrypted and used only to search.
-- **Limits**: songs waiting in total and per person (moderators have no limit per person; subscribers or VIPs can be left out of it too), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
+- **Limits**: songs waiting in total and per person (the broadcaster has no limit per person, and neither do the roles chosen for it, moderators at first), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
 - **Playlist**: plays at random while nobody is waiting. It can also be the only thing the chat may ask for.
 - **Copyright** is up to the streamer: a song can mute a VOD or bring a claim.
 
@@ -1290,7 +1290,8 @@ erDiagram
     user ||--o{ music_playlist_item : saves
     music_command ||--o{ music_command_role : allows
     chat_permission_role ||--o{ music_command_role : granted_in
-    chat_permission_role |o--o{ music_settings : exempt_in
+    music_settings ||--o{ music_exempt_role : exempts
+    chat_permission_role ||--o{ music_exempt_role : exempt_in
     bot |o--o{ chat_channel_settings : chats_in
 
     bot {
@@ -1482,11 +1483,14 @@ erDiagram
         boolean paused "default false"
         int queue_limit "1 to 100, default 20"
         int user_limit "1 to 100, default 3"
-        int exempt_role_id FK "nullable"
         int max_duration_seconds "nullable: any length"
         boolean playlist_enabled "default true"
         boolean playlist_only "default false"
         boolean separate_source "default false"
+    }
+    music_exempt_role {
+        int user_id PK, FK
+        int role_id PK, FK
     }
     music_provider_key {
         int user_id PK, FK

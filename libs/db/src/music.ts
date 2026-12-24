@@ -13,13 +13,14 @@ import type { MusicSettingsTable, Tables } from './tables';
 type Permissions = Pick<CommandPermissionRepository, 'getCommandPermissionRoleId' | 'parseCommandPermissionRole'>;
 
 export const selectMusicSettings = async (query: Kysely<Tables>, permissions: Permissions, channelId: number): Promise<MusicSettings> => {
-  const row = await query.selectFrom('music_settings as settings')
-    .leftJoin('chat_permission_role as roles', 'roles.id', 'settings.exempt_role_id')
-    .selectAll('settings')
-    .select('roles.role_key')
-    .where('user_id', '=', channelId)
-    .executeTakeFirst();
+  const row = await query.selectFrom('music_settings').selectAll().where('user_id', '=', channelId).executeTakeFirst();
   if (!row) return { ...DEFAULT_MUSIC_SETTINGS, layout: { ...DEFAULT_MUSIC_SETTINGS.layout } };
+  const exempt = await query.selectFrom('music_exempt_role as exempt')
+    .innerJoin('chat_permission_role as roles', 'roles.id', 'exempt.role_id')
+    .select('roles.role_key')
+    .where('exempt.user_id', '=', channelId)
+    .orderBy('roles.sort_order')
+    .execute();
   return {
     enabled: row.enabled === 1,
     videoVisible: row.video_visible === 1,
@@ -29,7 +30,7 @@ export const selectMusicSettings = async (query: Kysely<Tables>, permissions: Pe
     paused: row.paused === 1,
     queueLimit: row.queue_limit,
     userLimit: row.user_limit,
-    exemptRole: (row.role_key && permissions.parseCommandPermissionRole(row.role_key)) || null,
+    exemptRoles: exempt.map(({ role_key }) => permissions.parseCommandPermissionRole(role_key)).filter((role): role is UserRole => role !== undefined),
     maxDurationSeconds: row.max_duration_seconds,
     playlistEnabled: row.playlist_enabled === 1,
     playlistOnly: row.playlist_only === 1,
@@ -38,7 +39,7 @@ export const selectMusicSettings = async (query: Kysely<Tables>, permissions: Pe
 
 const flag = (value: boolean | undefined): number | undefined => (value === undefined ? undefined : Number(value));
 
-const toColumns = (permissions: Permissions, changes: Partial<MusicSettings>): Updateable<MusicSettingsTable> => {
+const toColumns = (changes: Partial<MusicSettings>): Updateable<MusicSettingsTable> => {
   const columns: Updateable<MusicSettingsTable> = {
     enabled: flag(changes.enabled),
     video_visible: flag(changes.videoVisible),
@@ -48,7 +49,6 @@ const toColumns = (permissions: Permissions, changes: Partial<MusicSettings>): U
     paused: flag(changes.paused),
     queue_limit: changes.queueLimit,
     user_limit: changes.userLimit,
-    exempt_role_id: changes.exemptRole ? permissions.getCommandPermissionRoleId(changes.exemptRole) : changes.exemptRole,
     max_duration_seconds: changes.maxDurationSeconds,
     playlist_enabled: flag(changes.playlistEnabled),
     playlist_only: flag(changes.playlistOnly),
@@ -57,11 +57,19 @@ const toColumns = (permissions: Permissions, changes: Partial<MusicSettings>): U
 };
 
 export const saveMusicSettings = async (
-  query: Kysely<Tables>, permissions: Permissions, channelId: number, changes: Partial<MusicSettings>,
+  trx: Kysely<Tables>, permissions: Permissions, channelId: number, changes: Partial<MusicSettings>,
 ): Promise<void> => {
-  await query.insertInto('music_settings').values({ user_id: channelId }).onConflict((conflict) => conflict.doNothing()).execute();
-  const columns = toColumns(permissions, changes);
-  if (Object.keys(columns).length) await query.updateTable('music_settings').set(columns).where('user_id', '=', channelId).execute();
+  const { numInsertedOrUpdatedRows } = await trx.insertInto('music_settings').values({ user_id: channelId }).onConflict((conflict) => conflict.doNothing()).executeTakeFirst();
+  const columns = toColumns(changes);
+  if (Object.keys(columns).length) await trx.updateTable('music_settings').set(columns).where('user_id', '=', channelId).execute();
+  // Without rows only the broadcaster is exempt, so a new channel gets the default ones.
+  const exemptRoles = changes.exemptRoles ?? (numInsertedOrUpdatedRows ? DEFAULT_MUSIC_SETTINGS.exemptRoles : undefined);
+  if (!exemptRoles) return;
+  await trx.deleteFrom('music_exempt_role').where('user_id', '=', channelId).execute();
+  if (!exemptRoles.length) return;
+  await trx.insertInto('music_exempt_role')
+    .values(exemptRoles.map((role) => ({ user_id: channelId, role_id: permissions.getCommandPermissionRoleId(role) })))
+    .execute();
 };
 
 export const selectMusicCommands = async (

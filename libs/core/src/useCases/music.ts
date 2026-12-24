@@ -1,4 +1,4 @@
-import { normalizeAllowedRoles, UserRole } from '../actions/userRoles';
+import { normalizeAllowedRoles } from '../actions/userRoles';
 import {
   defaultMusicCommandRoles, MUSIC_COMMAND, MUSIC_COMMAND_NAMES, MUSIC_SHORTCUT_NAMES, type MusicCommandName, type MusicShortcutName,
 } from '../configuration/musicCommands';
@@ -11,9 +11,6 @@ import {
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
 import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '../domain/ports';
 import { MUSIC_PROVIDERS, parseSongQuery } from '../services/music/providers';
-
-/** Roles that can be left without the limit of songs per person; the ones above never have it. */
-export const MUSIC_EXEMPT_ROLES: readonly UserRole[] = [UserRole.SUBSCRIPTOR, UserRole.VIP];
 
 const MAX_PROVIDER_KEY_LENGTH = 200;
 
@@ -30,9 +27,6 @@ export const validateMusicSettings = (changes: Partial<MusicSettings>): void => 
   const { maxDurationSeconds: longest } = changes;
   if (typeof longest === 'number' && (!Number.isInteger(longest) || longest < MIN_MUSIC_DURATION_SECONDS || longest > MAX_MUSIC_DURATION_SECONDS)) {
     throw new MusicError(`The longest song goes from ${MIN_MUSIC_DURATION_SECONDS} seconds to 24 hours.`);
-  }
-  if (changes.exemptRole !== undefined && changes.exemptRole !== null && !MUSIC_EXEMPT_ROLES.includes(changes.exemptRole)) {
-    throw new MusicError('Only subscribers or VIPs can be left without the limit per person.');
   }
 };
 
@@ -182,7 +176,7 @@ export const createMusicService = (
         if (isTaken(channelId, MUSIC_COMMAND)) throw new MusicError(`A command of the channel is called ${MUSIC_COMMAND}. Rename it to turn the music on.`);
         for (const name of MUSIC_SHORTCUT_NAMES) if (isTaken(channelId, name)) await music.saveShortcut(channelId, name, false);
       }
-      await music.saveSettings(channelId, changes);
+      await music.saveSettings(channelId, changes.exemptRoles ? { ...changes, exemptRoles: normalizeAllowedRoles(changes.exemptRoles) } : changes);
       return music.getSettings(channelId);
     },
     getCommands,

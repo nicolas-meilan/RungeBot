@@ -1,4 +1,4 @@
-import { ACTION_NOT_ALLOWED, isBroadcasterUser, userHasAccess } from '../../actions/userRoles';
+import { ACTION_NOT_ALLOWED, userHasAccess } from '../../actions/userRoles';
 import { MUSIC_COMMAND, MUSIC_COMMAND_USAGE, MUSIC_SHORTCUT_NAMES, parseMusicCommand, type MusicCommandName } from '../../configuration/musicCommands';
 import type { ChannelContext } from '../../domain/channel';
 import type { ChatPort, ChatUser } from '../../domain/chat';
@@ -36,8 +36,8 @@ const waitingSong = async ({ channel, argument }: MusicCommandParams): Promise<M
 
 const HANDLERS: Record<MusicCommandName, (params: MusicCommandParams) => Promise<string>> = {
   request: async ({ channel, user, argument }) => {
-    const { exemptRole } = await channel.services.music.getSettings(channel.id);
-    const unlimited = user.isMod || isBroadcasterUser(user, channel) || (exemptRole !== null && userHasAccess(user, [exemptRole], channel));
+    const { exemptRoles } = await channel.services.music.getSettings(channel.id);
+    const unlimited = userHasAccess(user, exemptRoles, channel);
     const name = user.displayName || user.username;
     const { item, position } = await channel.services.music.request(
       channel.id, argument, { twitchId: user.id || user.username, name }, { limit: unlimited ? 'queue' : 'user' },

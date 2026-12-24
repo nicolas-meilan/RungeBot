@@ -1,20 +1,18 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MusicCommand, MusicShortcut, MusicState } from '@runge-bot/contracts/music';
 import { cn } from '../../ui/cn';
-import { Select } from '../../ui/Select';
 import { Toggle } from '../../ui/Switch';
-import { allowedRolesLabel } from '../commands/commandForm';
 import type { en } from '../../i18n/en';
-import { levelOf, MUSIC_COMMAND, MUSIC_SHORTCUT_TARGETS, ROLE_LEVELS, type RoleLevel } from './music';
+import { MUSIC_COMMAND, MUSIC_SHORTCUT_TARGETS } from './music';
 import { NameTakenNotice } from './NameTakenNotice';
+import { RolesButton, RolesEditor } from './Roles';
 import { useMusicWrite } from './useMusic';
 
 type CommandName = keyof typeof en.music.commands.does;
 
 /** What the chat asks for, and what handles the music. */
 const VIEWER_COMMANDS: readonly string[] = ['request', 'current', 'next', 'list', 'playlist'];
-const CUSTOM = 'custom';
 
 const ShortcutChip = ({ shortcut: { name, enabled, taken }, target }: { shortcut: MusicShortcut; target: string }) => {
   const { t } = useTranslation();
@@ -40,28 +38,23 @@ const CommandRow = ({ command, shortcuts, guideTarget }: { command: MusicCommand
   const { send, pending } = useMusicWrite();
   const { name, enabled, allowedRoles } = command;
   const written = `${MUSIC_COMMAND} ${name}`;
-  const level = levelOf(allowedRoles);
-  const save = (changes: Partial<MusicCommand>) => void send('PUT', ['commands', name], { enabled, allowedRoles, ...changes }, t('music.toast.saved'));
+  const who = t('music.commands.who', { command: written });
+  const [open, setOpen] = useState(false);
+  const save = (changes: Partial<MusicCommand>) => send('PUT', ['commands', name], { enabled, allowedRoles, ...changes }, t('music.toast.saved'));
   return (
-    <li className="flex items-center gap-3 py-1.5" data-first-create={guideTarget}>
-      <div className={cn('min-w-0 flex-1', !enabled && 'opacity-60')}>
-        <p className="m-0 text-sm font-medium text-fg">{t(`music.commands.does.${name as CommandName}`)}</p>
-        <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-          <code className="font-mono text-xs whitespace-nowrap text-accent">{written}</code>
-          {shortcuts.map((shortcut) => <ShortcutChip key={shortcut.name} shortcut={shortcut} target={written} />)}
+    <li className="py-1.5" data-first-create={guideTarget}>
+      <div className="flex items-center gap-3">
+        <div className={cn('min-w-0 flex-1', !enabled && 'opacity-60')}>
+          <p className="m-0 text-sm font-medium text-fg">{t(`music.commands.does.${name as CommandName}`)}</p>
+          <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
+            <code className="font-mono text-xs whitespace-nowrap text-accent">{written}</code>
+            {shortcuts.map((shortcut) => <ShortcutChip key={shortcut.name} shortcut={shortcut} target={written} />)}
+          </div>
         </div>
+        <RolesButton label={who} roles={allowedRoles} open={open} controls={`${id}-who`} onOpenChange={setOpen} />
+        <Toggle soft aria-label={written} checked={enabled} disabled={pending} onCheckedChange={(checked) => void save({ enabled: checked })} />
       </div>
-      <Select
-        id={`${id}-who`} aria-label={t('music.commands.who', { command: written })} disabled={pending} value={level ?? CUSTOM}
-        className="h-8 w-auto max-w-[9.5rem] shrink-0 gap-1 border-transparent bg-transparent px-2 text-[13px] text-fg-muted hover:text-fg"
-        onValueChange={(value) => { if (value !== CUSTOM) save({ allowedRoles: [...ROLE_LEVELS[value as RoleLevel]] }); }}
-        options={[
-          // Chosen somewhere else, or before: it stays until another one is picked.
-          ...(level ? [] : [{ value: CUSTOM, label: allowedRolesLabel(allowedRoles) }]),
-          ...(Object.keys(ROLE_LEVELS) as RoleLevel[]).map((value) => ({ value, label: t(`music.commands.levels.${value}`) })),
-        ]}
-      />
-      <Toggle soft aria-label={written} checked={enabled} disabled={pending} onCheckedChange={(checked) => save({ enabled: checked })} />
+      {open && <RolesEditor id={`${id}-who`} legend={who} roles={allowedRoles} onSave={(roles) => save({ allowedRoles: roles })} />}
     </li>
   );
 };

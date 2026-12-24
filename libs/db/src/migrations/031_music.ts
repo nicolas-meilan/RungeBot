@@ -20,12 +20,17 @@ export const musicMigration: Migration = {
       paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0, 1)),
       queue_limit INTEGER NOT NULL DEFAULT 20 CHECK (queue_limit BETWEEN 1 AND 100),
       user_limit INTEGER NOT NULL DEFAULT 3 CHECK (user_limit BETWEEN 1 AND 100),
-      exempt_role_id INTEGER,
       max_duration_seconds INTEGER CHECK (max_duration_seconds BETWEEN 30 AND 86400),
       playlist_enabled INTEGER NOT NULL DEFAULT 1 CHECK (playlist_enabled IN (0, 1)),
       playlist_only INTEGER NOT NULL DEFAULT 0 CHECK (playlist_only IN (0, 1)),
-      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE,
-      FOREIGN KEY (exempt_role_id) REFERENCES chat_permission_role(id)
+      FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+    )`).execute(db);
+    await sql.raw(`CREATE TABLE music_exempt_role (
+      user_id INTEGER NOT NULL,
+      role_id INTEGER NOT NULL,
+      PRIMARY KEY (user_id, role_id),
+      FOREIGN KEY (user_id) REFERENCES music_settings(user_id) ON DELETE CASCADE,
+      FOREIGN KEY (role_id) REFERENCES chat_permission_role(id)
     )`).execute(db);
     await sql.raw(`CREATE TABLE music_provider_key (
       user_id INTEGER NOT NULL,

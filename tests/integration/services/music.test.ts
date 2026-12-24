@@ -115,12 +115,21 @@ describe('the limits of the requests', () => {
     await expect(say(`!sr ${videoLink(5)}`, CHAT_USERS.mod)).resolves.toBe('@Moddy The queue is full.');
   });
 
-  it('can leave subscribers out of the one per person', async () => {
+  it('leave the chosen roles, and no other, out of the one per person', async () => {
     await turnOn();
-    await music().saveSettings(OWNER_USER_ID, { userLimit: 1, exemptRole: UserRole.SUBSCRIPTOR });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([UserRole.MOD]);
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 1, exemptRoles: [UserRole.VIP, UserRole.SUBSCRIPTOR] });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([UserRole.SUBSCRIPTOR, UserRole.VIP]);
     for (const song of [1, 2, 3]) await expect(say(`!sr ${videoLink(song)}`, CHAT_USERS.subscriber)).resolves.toMatch(/now|position/);
     await say(`!sr ${videoLink(4)}`);
     await expect(say(`!sr ${videoLink(5)}`)).resolves.toContain('already have 1 song');
+    await say(`!sr ${videoLink(5)}`, CHAT_USERS.mod);
+    await expect(say(`!sr ${videoLink(6)}`, CHAT_USERS.mod)).resolves.toContain('already have 1 song');
+    // Saving something else keeps them, and none is only the broadcaster.
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 2 });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toHaveLength(2);
+    await music().saveSettings(OWNER_USER_ID, { exemptRoles: [] });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([]);
   });
 
   it('take the whole playlist and nothing else when only it can be requested', async () => {
@@ -132,7 +141,7 @@ describe('the limits of the requests', () => {
   });
 
   it.each([
-    [{ volume: 101 }], [{ volume: 1.5 }], [{ queueLimit: 0 }], [{ userLimit: 101 }], [{ maxDurationSeconds: 5 }], [{ exemptRole: UserRole.MOD }],
+    [{ volume: 101 }], [{ volume: 1.5 }], [{ queueLimit: 0 }], [{ userLimit: 101 }], [{ maxDurationSeconds: 5 }],
     [{ layout: { x: 0, y: 0, width: 199, height: 300 } }], [{ layout: { x: 1800, y: 0, width: 200, height: 200 } }],
   ])('refuse settings out of their range: %j', async (changes) => {
     await expect(music().saveSettings(OWNER_USER_ID, changes)).rejects.toMatchObject({ name: 'MusicError' });

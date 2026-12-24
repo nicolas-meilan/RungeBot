@@ -7,14 +7,12 @@ import { DocsLink } from '../../docs/DocsLink';
 import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Field, Input } from '../../ui/form';
-import { Select } from '../../ui/Select';
 import { Switch } from '../../ui/Switch';
-import { roleLabel } from '../commands/commandForm';
 import { MAX_QUEUE, minutesToSeconds, secondsToMinutes } from './music';
 import { MusicCommands } from './MusicCommands';
+import { RolesButton, RolesEditor } from './Roles';
 import { useMusicWrite } from './useMusic';
 
-const NO_ROLE = 'none';
 const rowClass = 'flex items-center justify-between gap-6 border-b border-line py-2';
 
 /** A number that is saved when the person leaves it, or with Enter. What the server refuses goes back to what it was. */
@@ -72,17 +70,21 @@ const MoreOptions = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const { saveSettings, pending } = useMusicWrite();
-  const { exemptRole, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
+  const { exemptRoles, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
+  const exempt = t('music.limits.exempt');
+  const [exemptOpen, setExemptOpen] = useState(false);
   const save = (changes: MusicSettingsChanges, done = t('music.toast.saved')) => saveSettings(changes, done);
   return (
     <div className="flex flex-col gap-5">
       <div>
         <NumberRow label={t('music.limits.duration')} hint={t('music.limits.durationHint')} value={secondsToMinutes(maxDurationSeconds)} min={0.5} max={1440} step="any" placeholder={t('music.limits.anyDuration')}
           onSave={(minutes) => save({ maxDurationSeconds: minutesToSeconds(minutes) })} />
-        <div className={rowClass}>
-          <label htmlFor={`${id}-exempt`} className="text-sm text-fg">{t('music.limits.exempt')}</label>
-          <Select id={`${id}-exempt`} className="w-40 shrink-0" value={exemptRole ?? NO_ROLE} disabled={pending} onValueChange={(value) => void save({ exemptRole: (value === NO_ROLE ? null : value) as MusicSettingsChanges['exemptRole'] })}
-            options={[{ value: NO_ROLE, label: t('music.limits.nobody') }, ...['SUBSCRIPTOR', 'VIP'].map((role) => ({ value: role, label: roleLabel(role) }))]} />
+        <div className="border-b border-line">
+          <div className={cn(rowClass, 'border-b-0')}>
+            <span className="text-sm text-fg">{exempt}</span>
+            <RolesButton label={exempt} roles={exemptRoles} open={exemptOpen} controls={`${id}-exempt`} onOpenChange={setExemptOpen} />
+          </div>
+          {exemptOpen && <RolesEditor id={`${id}-exempt`} legend={exempt} hint={t('music.limits.exemptHint')} roles={exemptRoles} onSave={(roles) => save({ exemptRoles: roles as MusicSettingsChanges['exemptRoles'] })} />}
         </div>
       </div>
       <Switch id={`${id}-only`} label={t('music.playlist.only')} hint={t('music.playlist.onlyHint')} checked={playlistOnly} disabled={pending} onCheckedChange={(checked) => void save({ playlistOnly: checked })} />
@@ -144,7 +146,7 @@ export const MusicSettings = ({ state, open, moreOpen, guided, onOpenChange, onM
           </div>
           <MusicCommands state={state} />
           <Group title={t('music.limits.title')}>
-            <NumberRow label={t('music.limits.user')} hint={t('music.limits.description')} value={String(userLimit)} min={1} max={MAX_QUEUE} onSave={(value) => saveSettings({ userLimit: Number(value) }, t('music.toast.saved'))} />
+            <NumberRow label={t('music.limits.user')} value={String(userLimit)} min={1} max={MAX_QUEUE} onSave={(value) => saveSettings({ userLimit: Number(value) }, t('music.toast.saved'))} />
             <NumberRow label={t('music.limits.queue')} value={String(queueLimit)} min={1} max={MAX_QUEUE} onSave={(value) => saveSettings({ queueLimit: Number(value) }, t('music.toast.saved'))} />
           </Group>
           <div className="flex flex-col gap-4">

@@ -1,4 +1,4 @@
-import type { AllowedRoles, UserRole } from '../actions/userRoles';
+import { UserRole, type AllowedRoles } from '../actions/userRoles';
 import type { MusicCommandName, MusicShortcutName } from '../configuration/musicCommands';
 
 /** A user-facing music error: the chat and the panel show its message. */
@@ -78,8 +78,8 @@ export interface MusicSettings {
   queueLimit: number;
   /** Songs of one person waiting at most. */
   userLimit: number;
-  /** The role without `userLimit`; moderators and the broadcaster never have it. */
-  exemptRole: UserRole | null;
+  /** Who does not have `userLimit`; the broadcaster never does. */
+  exemptRoles: AllowedRoles;
   /** Longer songs are skipped; null: any length. */
   maxDurationSeconds: number | null;
   /** Plays the playlist when no request is waiting. */
@@ -98,7 +98,7 @@ export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
   paused: false,
   queueLimit: 20,
   userLimit: 3,
-  exemptRole: null,
+  exemptRoles: [UserRole.MOD],
   maxDurationSeconds: null,
   playlistEnabled: true,
   playlistOnly: false,

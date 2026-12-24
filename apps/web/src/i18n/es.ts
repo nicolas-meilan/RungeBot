@@ -700,7 +700,6 @@ export const es: Translation = {
       handle: 'Comandos para manejar la música',
       sameAs: 'Hace lo mismo que {{command}}. Presiónalo para encenderlo o apagarlo.',
       who: 'Quién puede usar {{command}}',
-      levels: { everyone: 'Todos', supporters: 'Subs, VIPs y mods', mods: 'Moderadores', onlyYou: 'Solo tú' },
       does: {
         request: 'Pedir una canción',
         current: 'Ver qué suena',
@@ -726,11 +725,10 @@ export const es: Translation = {
     },
     limits: {
       title: 'Límites',
-      description: 'Tú y tus moderadores no tienen el límite por persona.',
       user: 'Canciones por persona',
       queue: 'Canciones en la cola',
       exempt: 'Sin límite por persona',
-      nobody: 'Nadie más',
+      exemptHint: 'Cada rol por separado. El streamer nunca tiene el límite.',
       duration: 'Canción más larga (minutos)',
       durationHint: 'Las más largas se saltan cuando empiezan. Las transmisiones en vivo, siempre.',
       anyDuration: 'Cualquiera',

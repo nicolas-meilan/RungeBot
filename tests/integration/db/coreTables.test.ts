@@ -30,6 +30,7 @@ describe('schema', () => {
       'installation',
       'music_command',
       'music_command_role',
+      'music_exempt_role',
       'music_playlist_item',
       'music_provider_key',
       'music_queue_item',
