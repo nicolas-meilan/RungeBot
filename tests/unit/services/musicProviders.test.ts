@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient, HttpResponse } from '@runge-bot/core/domain/http';
 import { parseSongQuery, songUrl } from '@runge-bot/core/services/music/providers';
 import { youtubeProvider } from '@runge-bot/core/services/music/youtube';
+import { searchResults } from '../../helpers/music';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -81,7 +82,7 @@ describe('the YouTube provider', () => {
 
   it('searches with the key in a header, never in the address', async () => {
     const http = answering({ data: { items: [{ id: { videoId: ID } }] } });
-    await expect(youtubeProvider.search(http, 'secret-key', 'give you up')).resolves.toBe(ID);
+    await expect(youtubeProvider.search(http, 'give you up', 'secret-key')).resolves.toEqual([ID]);
     const [{ url, headers }] = http.request.mock.calls[0]!;
     expect(url).not.toContain('secret-key');
     expect(headers).toMatchObject({ 'X-Goog-Api-Key': 'secret-key' });
@@ -90,13 +91,34 @@ describe('the YouTube provider', () => {
   });
 
   it.each([
-    [{ status: 403 }, 'The YouTube search limit of today was reached. Use a YouTube link.'],
-    [{ status: 429 }, 'The YouTube search limit of today was reached. Use a YouTube link.'],
-    [{ status: 400 }, 'YouTube rejected the API key of this channel. Use a YouTube link.'],
-    [{ status: 200, data: { items: [] } }, 'No song was found with that name.'],
-    [{ status: 200, data: { items: [{ id: { videoId: '"><script>' } }] } }, 'No song was found with that name.'],
+    [{ status: 403 }, 'The YouTube search limit of today was reached.'],
+    [{ status: 429 }, 'The YouTube search limit of today was reached.'],
+    [{ status: 400 }, 'YouTube rejected the API key of this channel.'],
     [{ status: 503 }, 'YouTube is not answering. Try again in a moment.'],
   ])('explains why a search failed (%j)', async (response, message) => {
-    await expect(youtubeProvider.search(answering(response), 'key', 'x')).rejects.toThrow(message);
+    await expect(youtubeProvider.search(answering(response), 'x', 'key')).rejects.toThrow(message);
+  });
+
+  it.each([[], [{ id: { videoId: '"><script>' } }]].map((items) => [items]))('finds nothing in %j', async (items) => {
+    await expect(youtubeProvider.search(answering({ data: { items } }), 'x', 'key')).resolves.toEqual([]);
+  });
+
+  it('searches without a key as the page of YouTube does: a fixed address, and what was written only as the text', async () => {
+    const others = ['aaaaaaaaaa1', 'aaaaaaaaaa2', 'aaaaaaaaaa3'];
+    const http = answering({ data: searchResults([{ id: 'liveliveliv', live: true }, { id: '"><script>' }, { id: ID }, ...others.map((id) => ({ id }))]) });
+    const name = 'https://evil.example/?q="},"x":{"';
+    await expect(youtubeProvider.search(http, name)).resolves.toEqual([ID, 'aaaaaaaaaa1', 'aaaaaaaaaa2']);
+    const [{ url, headers, body }] = http.request.mock.calls[0]!;
+    expect(url).toBe('https://www.youtube.com/youtubei/v1/search?prettyPrint=false');
+    expect(body).toMatchObject({ query: name });
+    expect(Object.keys(headers)).toEqual(['Accept']);
+  });
+
+  it('finds nothing without a key when the page has no video', async () => {
+    await expect(youtubeProvider.search(answering({ data: searchResults([]) }), 'x')).resolves.toEqual([]);
+  });
+
+  it.each([[{ status: 403 }], [{ status: 429 }], [{ status: 200, data: '<html>' }], [{ status: 200, data: { changed: true } }]])('asks for a link when the page answers something else (%j)', async (response) => {
+    await expect(youtubeProvider.search(answering(response), 'x')).rejects.toThrow('The search is not working now. Use a YouTube link.');
   });
 });

@@ -9,6 +9,8 @@ export const MUSIC_SHORTCUT_TARGETS: Readonly<Record<string, string>> = { sr: 'r
 /** YouTube does not allow a smaller player (libs/core/src/domain/music.ts). */
 export const MIN_VIDEO_SIZE = 200;
 export const MAX_QUEUE = 100;
+/** A day, in seconds, as the cooldown of a command. */
+export const MAX_COOLDOWN = 86400;
 
 /** A box of the canvas where alerts show; several often share the same one. */
 export interface AlertBox {

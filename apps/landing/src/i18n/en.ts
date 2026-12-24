@@ -239,7 +239,7 @@ export const en: Messages = {
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Is it an alternative to Nightbot, StreamElements, or Streamlabs?', answer: 'Yes. It covers what most streamers use them for: commands, timers, giveaways, follow, sub, and raid alerts in OBS, and text to speech, in one app. It also runs next to Nightbot, Moobot, Fossabot, Wizebot, or any other bot while you move your commands over. Unlike them, it runs on your computer, so it needs it on.' },
         { question: 'Can the AI create my commands?', answer: 'Yes. Connect an AI provider in the panel and write what you want, such as "create a !dice command that rolls a number from 1 to 6". It creates commands, events, timers, lists, and alerts, and asks you before replacing or deleting something. It can make mistakes, so check what it made.' },
-        { question: 'Can my chat request songs?', answer: 'Yes. Turn on Music in the panel and your chat asks for YouTube songs with !sr and a link. They play in the overlay you already have in OBS, and you choose where the video goes. If you want, the music has its own OBS source, so its audio can go on another track. Asking by the name of the song is optional and needs a free YouTube key.' },
+        { question: 'Can my chat request songs?', answer: 'Yes. Turn on Music in the panel and your chat asks for YouTube songs with !sr and the name, or a link. They play in the overlay you already have in OBS, and you choose where the video goes. If you want, the music has its own OBS source, so its audio can go on another track.' },
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, and alerts. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },
         { question: 'Does the bot have to be called RungeBot?', answer: 'No. The bot is the Twitch account you link: a new account with any name you want, or your own. RungeBot is the app that runs it; your chat sees your name, at no cost.' },
@@ -270,7 +270,7 @@ export const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
-    updated: 'Last updated: December 24, 2026',
+    updated: 'Last updated: December 25, 2026',
     intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer. The RungeBot project only receives anonymous usage statistics and error reports, which never include your Twitch accounts, your chat, or your settings, and which you can turn off.',
     sections: [
       {
@@ -333,7 +333,7 @@ export const en: Messages = {
       {
         title: 'Song requests and YouTube',
         paragraphs: [
-          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link, the panel asks its player for the videos of a playlist you import, and, if you save a YouTube key, it sends YouTube the name of the song to search for it. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
+          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link and sends it the name of a song to search for it (with your YouTube key, if you save one), and the panel asks its player for the videos of a playlist you import. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
           'What YouTube does with that data is in the Google Privacy Policy: https://policies.google.com/privacy. You can delete your key in Music, and revoke it in your Google account.',
         ],
       },
@@ -383,7 +383,7 @@ export const en: Messages = {
   terms: {
     title: 'Terms of use',
     description: 'The terms under which RungeBot is offered.',
-    updated: 'Last updated: December 24, 2026',
+    updated: 'Last updated: December 25, 2026',
     intro: 'These terms cover the RungeBot app and this website. Each account accepts them, together with the privacy policy, the first time it opens the panel; by using RungeBot, you accept them.',
     sections: [
       {

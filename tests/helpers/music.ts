@@ -14,3 +14,13 @@ export const mockYouTube = (network: SetupServer, { missing = [] }: { missing?: 
     return HttpResponse.json({ title: `Song ${number}`, author_name: 'Artist' });
   }),
 );
+
+/** The page of results of YouTube's own search, with these videos: `live` ones have no length. */
+export const searchResults = (videos: { id: string; live?: boolean }[]) => ({
+  contents: { twoColumnSearchResultsRenderer: { primaryContents: { sectionListRenderer: { contents: [{
+    itemSectionRenderer: { contents: [
+      { adSlotRenderer: {} },
+      ...videos.map(({ id, live }) => ({ videoRenderer: { videoId: id, ...(live ? {} : { lengthText: { simpleText: '3:34' } }) } })),
+    ] },
+  }] } } } },
+});

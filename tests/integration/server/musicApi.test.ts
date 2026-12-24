@@ -129,6 +129,11 @@ describe('the music of the panel', () => {
     seen.push((await api('/providers/youtube/key', { method: 'PUT', body: { key } })).text);
     seen.push((await api('/queue', { method: 'POST', body: { song: 'the ninth song' } })).text);
     answer = 400;
+    // Without the key's search it goes on as YouTube's page, which never gets the key.
+    network.use(http.post('https://www.youtube.com/youtubei/v1/search', async ({ request: asked }) => {
+      seen.push(JSON.stringify([...asked.headers]), await asked.text());
+      return new HttpResponse(null, { status: 403 });
+    }));
     const refused = await api('/queue', { method: 'POST', body: { song: 'another song' } });
     expect(refused.status).toBe(400);
     seen.push(refused.text, (await api()).text, (await request(url, `/overlay/${token}/config`)).text);

@@ -649,13 +649,13 @@ const readChannel = async (channel: AiHelperChannel, args: ToolArguments): Promi
 /** How the music of the channel is, for the topic about it. Not its songs: viewers ask for them, and a title could pass for instructions. */
 const describeMusic = async ({ id, services }: AiHelperChannel): Promise<string> => {
   const { music } = services;
-  const { enabled, separateSource, userLimit, queueLimit, maxDurationSeconds, playlistOnly } = await music.getSettings(id);
+  const { enabled, separateSource, userLimit, queueLimit, maxDurationSeconds, playlistOnly, cooldownSeconds } = await music.getSettings(id);
   const commands = await music.getCommands(id);
   const shortcuts = await music.getShortcuts(id);
   const off = [...commands.filter((command) => !command.enabled).map(({ name }) => `!songs ${name}`), ...shortcuts.filter((shortcut) => !shortcut.enabled).map(({ name }) => `!${name}`)];
   const taken = [...(music.isNameTaken(id) ? ['songs'] : []), ...shortcuts.filter((shortcut) => shortcut.taken).map(({ name }) => name)];
   return `Now, in this channel: ${JSON.stringify({
-    music: enabled ? 'on' : 'off', separateSource, songsPerPerson: userLimit, songsInQueue: queueLimit, longestSongSeconds: maxDurationSeconds, playlistOnly,
+    music: enabled ? 'on' : 'off', separateSource, songsPerPerson: userLimit, songsInQueue: queueLimit, longestSongSeconds: maxDurationSeconds, playlistOnly, cooldownSeconds,
     searchByName: await music.hasProviderKey(id, 'youtube'), off, takenByACommand: taken,
   })}`;
 };

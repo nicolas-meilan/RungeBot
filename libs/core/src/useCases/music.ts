@@ -4,17 +4,23 @@ import {
 } from '../configuration/musicCommands';
 import type { HttpClient } from '../domain/http';
 import {
-  isMusicError, isSameSong, MAX_MUSIC_DURATION_SECONDS, MAX_MUSIC_QUEUE, MIN_MUSIC_DURATION_SECONDS, MIN_MUSIC_VIDEO_SIZE, MUSIC_PROVIDER_IDS, MusicError,
-  MAX_MUSIC_PLAYLIST, type MusicCommand, type MusicCommandSettings, type MusicImportResult, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem,
+  isMusicError, isSameSong, reachedQueueLimit, MAX_MUSIC_DURATION_SECONDS, MAX_MUSIC_QUEUE, MIN_MUSIC_DURATION_SECONDS, MIN_MUSIC_VIDEO_SIZE, MUSIC_PROVIDER_IDS, MusicError,
+  MAX_MUSIC_PLAYLIST, type MusicCommand, type MusicCommandSettings, type MusicImportResult, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem, type MusicQueueLimit,
   type MusicRequester, type MusicSettings, type MusicShortcut, type MusicSong,
 } from '../domain/music';
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
 import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '../domain/ports';
+import { MAX_COMMAND_COOLDOWN_SECONDS } from '../services/commandCooldowns';
 import { MUSIC_PROVIDERS, parseSongQuery } from '../services/music/providers';
+import { normalizeReactionText } from '../services/reactionMatcher';
+import logger from '../utils/logger';
 
 const MAX_PROVIDER_KEY_LENGTH = 200;
 /** Songs that played, to go back to. */
 const MAX_PLAYED = 50;
+/** Searches without a key in a minute, among every channel: nobody can make the bot ask YouTube without end. */
+const MAX_SEARCHES = 20;
+const SEARCHES_WINDOW_MS = 60_000;
 /** Songs of an imported playlist read at the same time. */
 const IMPORT_BATCH = 8;
 
@@ -28,6 +34,7 @@ export const validateMusicSettings = (changes: Partial<MusicSettings>): void => 
   if (changes.volume !== undefined) integerBetween(changes.volume, 0, 100, 'The volume goes from 0 to 100.');
   if (changes.queueLimit !== undefined) integerBetween(changes.queueLimit, 1, MAX_MUSIC_QUEUE, `The queue holds between 1 and ${MAX_MUSIC_QUEUE} songs.`);
   if (changes.userLimit !== undefined) integerBetween(changes.userLimit, 1, MAX_MUSIC_QUEUE, `The songs per person go from 1 to ${MAX_MUSIC_QUEUE}.`);
+  if (changes.cooldownSeconds !== undefined) integerBetween(changes.cooldownSeconds, 0, MAX_COMMAND_COOLDOWN_SECONDS, `The cooldown goes from 0 to ${MAX_COMMAND_COOLDOWN_SECONDS} seconds.`);
   const { maxDurationSeconds: longest } = changes;
   if (typeof longest === 'number' && (!Number.isInteger(longest) || longest < MIN_MUSIC_DURATION_SECONDS || longest > MAX_MUSIC_DURATION_SECONDS)) {
     throw new MusicError(`The longest song goes from ${MIN_MUSIC_DURATION_SECONDS} seconds to 24 hours.`);
@@ -75,7 +82,7 @@ export interface MusicService {
   saveShortcut: (channelId: number, name: MusicShortcutName, enabled: boolean) => Promise<void>;
   /** Whether a command of the channel is called !songs, which does not let the music be turned on. */
   isNameTaken: (channelId: number) => boolean;
-  /** The channel's own key of a provider, needed to find songs by name. */
+  /** The channel's own key of a provider, to find songs by name with its official search. */
   hasProviderKey: (channelId: number, provider: MusicProviderId) => Promise<boolean>;
   /** Null removes it. */
   setProviderKey: (channelId: number, provider: MusicProviderId, key: string | null) => Promise<void>;
@@ -122,13 +129,38 @@ export const createMusicService = (
 ): MusicService => {
   const isTaken = (channelId: number, name: string): boolean => chatCommands.getChatCommand(channelId, name) !== undefined;
 
-  /** The first provider the channel has a key of finds the name. */
-  const searchSong = async (http: HttpClient, channelId: number, name: string): Promise<MusicSong | undefined> => {
-    for (const provider of MUSIC_PROVIDER_IDS) {
-      const key = await music.getProviderKey(channelId, provider);
-      if (key) return MUSIC_PROVIDERS[provider].read(http, await MUSIC_PROVIDERS[provider].search(http, key, name));
+  let searchedAt: number[] = [];
+
+  /** With the channel's own key, and without it when there is none or its search fails: its limit of the day, a key that no longer works. */
+  const searchTracks = async (http: HttpClient, channelId: number, provider: MusicProviderId, name: string): Promise<string[]> => {
+    const key = await music.getProviderKey(channelId, provider);
+    if (key) {
+      try {
+        return await MUSIC_PROVIDERS[provider].search(http, name, key);
+      } catch (error) {
+        if (!isMusicError(error)) throw error;
+        logger.warn(`Song search with the channel's key failed: ${error.message}`);
+      }
     }
-    return undefined;
+    const now = Date.now();
+    searchedAt = searchedAt.filter((at) => now - at < SEARCHES_WINDOW_MS);
+    if (searchedAt.length >= MAX_SEARCHES) throw new MusicError('Too many searches in a minute. Try again in a moment, or use a YouTube link.', true);
+    searchedAt.push(now);
+    return MUSIC_PROVIDERS[provider].search(http, name);
+  };
+
+  /** The best song for a name, of the first provider that finds one. The ones that cannot be played are left for the next. */
+  const searchSong = async (http: HttpClient, channelId: number, name: string): Promise<MusicSong> => {
+    for (const provider of MUSIC_PROVIDER_IDS) {
+      for (const trackId of await searchTracks(http, channelId, provider, name)) {
+        try {
+          return await MUSIC_PROVIDERS[provider].read(http, trackId);
+        } catch (error) {
+          if (!isMusicError(error) || error.temporary) throw error;
+        }
+      }
+    }
+    throw new MusicError('No song was found with that name.');
   };
 
   const findSong = async (channelId: number, input: string): Promise<MusicSong> => {
@@ -136,17 +168,14 @@ export const createMusicService = (
     const query = parseSongQuery(input);
     if (query.kind === 'unsupported-link') throw new MusicError('Only YouTube links of a video work.');
     if (query.kind === 'name') {
-      if (!query.name) throw new MusicError('Write a YouTube link after the command.');
-      const found = await searchSong(http, channelId, query.name);
-      if (!found) throw new MusicError('This channel only takes YouTube links.');
-      return found;
+      if (!query.name) throw new MusicError('Write the name of a song or a YouTube link after the command.');
+      return searchSong(http, channelId, query.name);
     }
     try {
       return await MUSIC_PROVIDERS[query.provider].read(http, query.trackId);
     } catch (error) {
-      const found = query.bare && isMusicError(error) ? await searchSong(http, channelId, query.trackId) : undefined;
-      if (!found) throw error;
-      return found;
+      if (!query.bare || !isMusicError(error)) throw error;
+      return searchSong(http, channelId, query.trackId);
     }
   };
 
@@ -159,6 +188,24 @@ export const createMusicService = (
       ?? (name ? playlist.find(({ title }) => title.toLowerCase().includes(name)) : undefined);
     if (!found) throw new MusicError('Only the songs of the playlist can be requested.');
     return found;
+  };
+
+  /**
+   * A song of the playlist that is surely the one of a name: its whole title, or two words or more that its title and artist
+   * have. A single word is too little: another song may be meant.
+   */
+  const findNamed = async (channelId: number, input: string): Promise<MusicSong | undefined> => {
+    const query = parseSongQuery(input);
+    if (query.kind !== 'name') return undefined;
+    const wordsOf = (text: string): string[] => normalizeReactionText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const words = wordsOf(query.name);
+    if (!words.length) return undefined;
+    const playlist = await music.getPlaylist(channelId);
+    return playlist.find(({ title }) => wordsOf(title).join(' ') === words.join(' '))
+      ?? (words.length > 1 ? playlist.find(({ title, artist }) => {
+        const own = new Set(wordsOf(`${title} ${artist}`));
+        return words.every((word) => own.has(word));
+      }) : undefined);
   };
 
   const addToPlaylist = async (channelId: number, song: MusicSong): Promise<MusicPlaylistItem> => {
@@ -262,13 +309,18 @@ export const createMusicService = (
     getQueue: (channelId) => music.getQueue(channelId),
     request: async (channelId, input, requester, { limit = 'user' } = {}) => {
       const settings = await music.getSettings(channelId);
-      const song = settings.playlistOnly && limit !== 'none' ? await findInPlaylist(channelId, input) : await findSong(channelId, input);
-      const added = await music.addToQueue(channelId, song, requester, {
-        queue: limit === 'none' ? MAX_MUSIC_QUEUE : settings.queueLimit,
-        ...(limit === 'user' ? { user: settings.userLimit } : {}),
-      });
-      if (added === 'queue-full') throw new MusicError('The queue is full.');
-      if (added === 'user-limit') throw new MusicError(`You already have ${settings.userLimit} ${settings.userLimit === 1 ? 'song' : 'songs'} waiting.`);
+      const limits = { queue: limit === 'none' ? MAX_MUSIC_QUEUE : settings.queueLimit, ...(limit === 'user' ? { user: settings.userLimit } : {}) };
+      const limitError = (reached: MusicQueueLimit): MusicError => (reached === 'queue-full'
+        ? new MusicError('The queue is full.')
+        : new MusicError(`You already have ${settings.userLimit} ${settings.userLimit === 1 ? 'song' : 'songs'} waiting.`));
+      // Before searching: who has no room left cannot make the bot ask YouTube over and over.
+      const reached = parseSongQuery(input).kind === 'name' && reachedQueueLimit(await music.getQueue(channelId), requester, limits);
+      if (reached) throw limitError(reached);
+      const song = settings.playlistOnly && limit !== 'none'
+        ? await findInPlaylist(channelId, input)
+        : await findNamed(channelId, input) ?? await findSong(channelId, input);
+      const added = await music.addToQueue(channelId, song, requester, limits);
+      if (added === 'queue-full' || added === 'user-limit') throw limitError(added);
       if (added === 'repeated') throw new MusicError(`"${song.title}" is already in the queue.`);
       return added;
     },

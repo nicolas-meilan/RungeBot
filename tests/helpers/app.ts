@@ -72,6 +72,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
     timers: IDLE_CHANNEL_TIMERS,
     overlay: IDLE_CHANNEL_OVERLAY,
     commandCooldowns: new Map(),
+    musicCooldowns: new Map(),
     ...overrides,
   };
 };

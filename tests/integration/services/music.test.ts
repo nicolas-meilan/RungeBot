@@ -1,11 +1,11 @@
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@runge-bot/core/actions/userRoles';
 import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import type { ChatUser } from '@runge-bot/core/domain/chat';
 import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, query } from '../../helpers/app';
 import { CHAT_USERS, chatUser, createFakeChat, type FakeChat } from '../../helpers/chat';
-import { mockYouTube, videoId, videoLink } from '../../helpers/music';
+import { mockYouTube, searchResults, videoId, videoLink } from '../../helpers/music';
 import { useMockNetwork } from '../../helpers/network';
 
 const network = useMockNetwork();
@@ -22,7 +22,8 @@ beforeEach(async () => {
 });
 
 const music = () => channel.services.music;
-const turnOn = () => music().saveSettings(OWNER_USER_ID, { enabled: true });
+/** Without the cooldown, which would stop a person's next message. */
+const turnOn = () => music().saveSettings(OWNER_USER_ID, { enabled: true, cooldownSeconds: 0 });
 
 /** What the bot answers to a message; undefined when it says nothing. */
 const say = async (message: string, user: ChatUser = CHAT_USERS.viewer): Promise<string | undefined> => {
@@ -54,6 +55,21 @@ describe('music commands in chat', () => {
     await expect(say('!songs dance')).resolves.toMatch(/^Usage: !songs request\|current\|/);
   });
 
+  it('make each person wait between two of them, but not the mods nor the broadcaster', async () => {
+    await music().saveSettings(OWNER_USER_ID, { enabled: true });
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ cooldownSeconds: 1 });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await expect(say('!currentsong')).resolves.toBe('No song is playing.');
+    now.mockReturnValue(1_000_999);
+    await expect(say('!songs next')).resolves.toBeUndefined();
+    await expect(say('!songs next', CHAT_USERS.vip)).resolves.toBeTruthy();
+    for (const user of [CHAT_USERS.mod, CHAT_USERS.broadcaster]) for (let time = 0; time < 2; time += 1) await expect(say('!currentsong', user)).resolves.toBe('No song is playing.');
+    // What it did not answer does not make the wait longer.
+    now.mockReturnValue(1_001_000);
+    await expect(say('!songs next')).resolves.toBeTruthy();
+    now.mockRestore();
+  });
+
   it('say that a song waits for the music to go on while it is paused', async () => {
     await turnOn();
     await music().saveSettings(OWNER_USER_ID, { paused: true });
@@ -68,9 +84,7 @@ describe('music commands in chat', () => {
     await expect(say('!help songs')).resolves.toBe('!songs: request songs and control the music; usage: '
       + '!songs request|current|next|list|playlist|skip|delete|promote|pause|play|volume|save. See one with !help !songs skip.');
     await expect(say('!help !songs skip')).resolves.toBe('!songs skip: skips the song that is playing; usage: !songs skip; permission: moderadores.');
-    // Without a key a name finds nothing, so only the link is said.
-    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube link> or !sr <YouTube link>; permission: todos.');
-    await music().setProviderKey(OWNER_USER_ID, 'youtube', 'my-key');
+    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube link or song name> or !sr <YouTube link or song name>; permission: todos.');
     await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.VIP, UserRole.MOD] });
     await expect(say('!help songs request')).resolves.toMatch(/usage: !songs request <YouTube link or song name> .*permission: vips, moderadores\.$/i);
     await music().saveCommand(OWNER_USER_ID, 'skip', { enabled: false, allowedRoles: [] });
@@ -166,7 +180,7 @@ describe('the limits of the requests', () => {
   });
 
   it.each([
-    [{ volume: 101 }], [{ volume: 1.5 }], [{ queueLimit: 0 }], [{ userLimit: 101 }], [{ maxDurationSeconds: 5 }],
+    [{ volume: 101 }], [{ volume: 1.5 }], [{ queueLimit: 0 }], [{ userLimit: 101 }], [{ maxDurationSeconds: 5 }], [{ cooldownSeconds: -1 }], [{ cooldownSeconds: 86401 }],
     [{ layout: { x: 0, y: 0, width: 199, height: 300 } }], [{ layout: { x: 1800, y: 0, width: 200, height: 200 } }],
   ])('refuse settings out of their range: %j', async (changes) => {
     await expect(music().saveSettings(OWNER_USER_ID, changes)).rejects.toMatchObject({ name: 'MusicError' });
@@ -174,11 +188,66 @@ describe('the limits of the requests', () => {
 });
 
 describe('searching by name', () => {
-  it('needs a key; without one only links work', async () => {
+  const SEARCH = 'https://www.youtube.com/youtubei/v1/search';
+  /** YouTube's own search, answering these videos; the names it was asked. */
+  const mockSearch = (...videos: Parameters<typeof searchResults>[0]) => {
+    const asked: string[] = [];
+    network.use(http.post(SEARCH, async ({ request }) => {
+      asked.push((await request.json() as { query: string }).query);
+      return HttpResponse.json(searchResults(videos));
+    }));
+    return asked;
+  };
+
+  it('works without a key, with the first song that can be played', async () => {
+    mockYouTube(network, { missing: [4] });
+    const asked = mockSearch({ id: videoId(4) }, { id: videoId(5) });
     await turnOn();
-    await expect(say('!sr never gonna give you up')).resolves.toBe('@Viewer This channel only takes YouTube links.');
-    await expect(say('!sr')).resolves.toBe('@Viewer Write a YouTube link after the command.');
+    await expect(say('!sr never gonna give you up')).resolves.toBe('@Viewer "Song 5" plays now.');
+    expect(asked).toEqual(['never gonna give you up']);
+  });
+
+  it('says that nothing was found, or that a link is needed', async () => {
+    mockSearch();
+    await turnOn();
+    await expect(say('!sr qwpoei zxcmnb')).resolves.toBe('@Viewer No song was found with that name.');
+    network.use(http.post(SEARCH, () => new HttpResponse(null, { status: 403 })));
+    await expect(say('!sr qwpoei zxcmnb')).resolves.toBe('@Viewer The search is not working now. Use a YouTube link.');
+    await expect(say('!sr')).resolves.toBe('@Viewer Write the name of a song or a YouTube link after the command.');
     await expect(say('!sr https://open.spotify.com/track/1')).resolves.toBe('@Viewer Only YouTube links of a video work.');
+  });
+
+  it('takes the song from the playlist when it is surely that one', async () => {
+    const asked = mockSearch({ id: videoId(9) });
+    await turnOn();
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(7));
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(8));
+    await expect(say('!sr ARTIST song 7')).resolves.toBe('@Viewer "Song 7" plays now.');
+    expect(asked).toEqual([]);
+    // One word of the title is not enough.
+    await expect(say('!sr song')).resolves.toMatch(/^@Viewer "Song 9"/);
+    expect(asked).toEqual(['song']);
+  });
+
+  it('does not ask YouTube for who has no room left, nor without end', async () => {
+    const asked = mockSearch();
+    await turnOn();
+    for (const number of [1, 2]) await say(`!sr ${videoLink(number)}`);
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 1 });
+    await expect(say('!sr another')).resolves.toBe('@Viewer You already have 1 song waiting.');
+    expect(asked).toEqual([]);
+    const ask = () => music().request(OWNER_USER_ID, 'another', { twitchId: null, name: 'x' }, { limit: 'none' });
+    for (let turn = 0; turn < 20; turn += 1) await expect(ask()).rejects.toThrow('No song was found with that name.');
+    await expect(ask()).rejects.toThrow('Too many searches in a minute.');
+    expect(asked).toHaveLength(20);
+  });
+
+  it('goes on without the key when it stops working', async () => {
+    mockSearch({ id: videoId(6) });
+    await turnOn();
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', 'my-key');
+    network.use(http.get('https://www.googleapis.com/youtube/v3/search', () => new HttpResponse(null, { status: 403 })));
+    await expect(say('!sr the sixth song')).resolves.toBe('@Viewer "Song 6" plays now.');
   });
 
   it('uses the key of the channel, which is stored encrypted', async () => {

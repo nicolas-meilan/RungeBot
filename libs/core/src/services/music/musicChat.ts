@@ -1,4 +1,4 @@
-import { ACTION_NOT_ALLOWED, describeAllowedRoles, userHasAccess, type AllowedRoles } from '../../actions/userRoles';
+import { ACTION_NOT_ALLOWED, describeAllowedRoles, isBroadcasterUser, userHasAccess, type AllowedRoles } from '../../actions/userRoles';
 import {
   MUSIC_COMMAND, MUSIC_COMMAND_DESCRIPTIONS, MUSIC_COMMAND_USAGE, MUSIC_SHORTCUT_NAMES, MUSIC_SHORTCUTS, parseMusicCommand, type MusicCommandName,
 } from '../../configuration/musicCommands';
@@ -7,6 +7,7 @@ import type { ChatPort, ChatUser } from '../../domain/chat';
 import { isMusicError, MusicError, type MusicQueueItem, type MusicSong } from '../../domain/music';
 import { truncateChatText } from '../../utils/chatMessage';
 import logger from '../../utils/logger';
+import { startMusicCooldown } from '../commandCooldowns';
 import { songUrl } from './providers';
 
 /** How many songs !songs list and !songs playlist name. */
@@ -117,14 +118,11 @@ export const describeMusicCommands = async (channel: ChannelContext): Promise<Mu
   const { music } = channel.services;
   const active = await getActiveMusicCommands(channel);
   if (!active.length) return [];
-  const canSearch = await music.hasProviderKey(channel.id, 'youtube');
   return (await music.getCommands(channel.id)).filter(({ enabled }) => enabled).map(({ name, allowedRoles }) => {
     const command = `${MUSIC_COMMAND} ${name}`;
     const { description, argument } = MUSIC_COMMAND_DESCRIPTIONS[name];
-    // Without a key of YouTube, a name finds nothing.
-    const written = name === 'request' && !canSearch ? '<YouTube link>' : argument;
     const shortcuts = MUSIC_SHORTCUT_NAMES.filter((shortcut) => MUSIC_SHORTCUTS[shortcut] === name && active.includes(`!${shortcut}`));
-    return { name, command, description, allowedRoles, usage: [command, ...shortcuts.map((shortcut) => `!${shortcut}`)].map((start) => `${start} ${written}`.trim()).join(' or ') };
+    return { name, command, description, allowedRoles, usage: [command, ...shortcuts.map((shortcut) => `!${shortcut}`)].map((start) => `${start} ${argument}`.trim()).join(' or ') };
   });
 };
 
@@ -143,13 +141,19 @@ export const getMusicHelp = async (channel: ChannelContext, asked: string): Prom
 
 /**
  * Runs !songs or one of its shortcuts. False when nothing ran: the music, that command, or that shortcut is off, or
- * the user cannot use it.
+ * the user cannot use it or waits for the cooldown.
  */
 export const runMusicCommand = async ({ chat, channel, user, command, value }: {
   chat: ChatPort; channel: ChannelContext; user: ChatUser; command: string; value: string;
 }): Promise<boolean> => {
   const { music } = channel.services;
   if (!(await getActiveMusicCommands(channel)).includes(command)) return false;
+  // As with the other commands: during the cooldown nothing is answered, and mods and the broadcaster skip it.
+  const skipsCooldown = !user.id || user.isMod || isBroadcasterUser(user, channel);
+  if (!skipsCooldown && !startMusicCooldown(channel, user.id, (await music.getSettings(channel.id)).cooldownSeconds)) {
+    logger.info(`${user.username} waits for the cooldown of the music commands.`);
+    return false;
+  }
   const say = (message: string): void => {
     logger.info(`BOT: ${message}`);
     void chat.say(channel.name, message);

@@ -6,7 +6,7 @@ import { executeCommand, getCommandAllowedRoles } from '../../commandDispatcher'
 import { getBuiltinCommands } from '../../configuration/builtinCommands';
 import { isMusicCommand, MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES, parseMusicCommand } from '../../configuration/musicCommands';
 import { describeMusicCommands, getActiveMusicCommands } from '../music/musicChat';
-import { isCommandCoolingDown } from '../commandCooldowns';
+import { isCommandCoolingDown, isMusicCoolingDown } from '../commandCooldowns';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, sanitizeChatMessageText, truncateChatText } from '../../utils/chatMessage';
 
@@ -69,7 +69,10 @@ export const executeAiCommand = async (
   // The dispatcher would silently skip it: say so instead of announcing a command that does not run.
   const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
   const skipsCooldown = user.isMod || isBroadcasterUser(user, channel);
-  if (storedCommand && !skipsCooldown && isCommandCoolingDown(channel, storedCommand)) {
+  const isCoolingDown = !skipsCooldown && (music
+    ? isMusicCoolingDown(channel, user.id, (await channel.services.music.getSettings(channel.id)).cooldownSeconds)
+    : storedCommand !== undefined && isCommandCoolingDown(channel, storedCommand));
+  if (isCoolingDown) {
     sayAi(chat, channel, username, messages.coolingDown(command));
     return;
   }

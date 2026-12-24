@@ -8,7 +8,7 @@ import { Button } from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Field, Input } from '../../ui/form';
 import { Switch } from '../../ui/Switch';
-import { MAX_QUEUE, minutesToSeconds, secondsToMinutes } from './music';
+import { MAX_COOLDOWN, MAX_QUEUE, minutesToSeconds, secondsToMinutes } from './music';
 import { MusicCommands } from './MusicCommands';
 import { RolesButton, RolesLine } from './Roles';
 import { useMusicWrite } from './useMusic';
@@ -41,7 +41,7 @@ const NumberRow = ({ label, hint, value, min, max, step = 1, placeholder, onSave
   );
 };
 
-/** The channel's own YouTube key, to request songs by name: it can be replaced or removed, never read back. */
+/** The channel's own YouTube key, to search songs with its official search: it can be replaced or removed, never read back. */
 const YoutubeKey = ({ hasKey }: { hasKey: boolean }) => {
   const { t } = useTranslation();
   const id = useId();
@@ -54,7 +54,7 @@ const YoutubeKey = ({ hasKey }: { hasKey: boolean }) => {
   };
   return (
     <form className="flex flex-col gap-2.5" onSubmit={submit} aria-label={t('music.search.title')} data-first-create="music-key">
-      <Field label={t('music.search.key')} htmlFor={`${id}-key`} hint={<>{t(hasKey ? 'music.search.on' : 'music.search.off')} <DocsLink href="/docs/music#search">{t('music.search.how')}</DocsLink></>}>
+      <Field label={t('music.search.key')} htmlFor={`${id}-key`} hint={<>{t(hasKey ? 'music.search.on' : 'music.search.off')} <DocsLink href="/docs/music#youtube-key">{t('music.search.how')}</DocsLink></>}>
         <Input id={`${id}-key`} type="password" autoComplete="off" maxLength={200} placeholder={t(hasKey ? 'music.search.stored' : 'music.search.placeholder')} value={key} onChange={(event) => setKey(event.target.value)} />
       </Field>
       <div className="flex gap-2">
@@ -70,7 +70,7 @@ const MoreOptions = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const { saveSettings, pending } = useMusicWrite();
-  const { exemptRoles, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
+  const { cooldownSeconds, exemptRoles, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
   const exempt = t('music.limits.exempt');
   const [exemptOpen, setExemptOpen] = useState(false);
   const save = (changes: MusicSettingsChanges, done?: string) => saveSettings(changes, done);
@@ -79,6 +79,8 @@ const MoreOptions = ({ state }: { state: MusicState }) => {
       <div>
         <NumberRow label={t('music.limits.duration')} hint={t('music.limits.durationHint')} value={secondsToMinutes(maxDurationSeconds)} min={0.5} max={1440} step="any" placeholder={t('music.limits.anyDuration')}
           onSave={(minutes) => save({ maxDurationSeconds: minutesToSeconds(minutes) }, t('music.toast.saved'))} />
+        <NumberRow label={t('music.limits.cooldown')} hint={t('music.limits.cooldownHint')} value={String(cooldownSeconds)} min={0} max={MAX_COOLDOWN}
+          onSave={(seconds) => save({ cooldownSeconds: Number(seconds) }, t('music.toast.saved'))} />
         <div className="border-b border-line py-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
