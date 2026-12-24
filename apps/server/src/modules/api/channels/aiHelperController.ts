@@ -57,7 +57,7 @@ export class AiHelperController {
   @Post('messages')
   @HttpCode(200)
   send(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(aiHelperSendSchema)) body: AiHelperSend): Promise<AiHelperConversation> {
-    return this.run(() => this.helper.send(this.target(channel), body.text, body.presets as AiHelperPreset[] | undefined));
+    return this.run(() => this.helper.send(this.target(channel), body.text, body.presets as AiHelperPreset[] | undefined, body.readyMade));
   }
 
   @Post('confirmations/:id')

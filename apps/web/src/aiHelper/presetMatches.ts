@@ -105,7 +105,8 @@ const MAX_MATCHES = 3;
 const MIN_SCORE = 0.15;
 const NAMED = /(?<![\p{L}\p{N}_!])!([a-z0-9_]+)/giu;
 
-const plain = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+/** Without accents or capitals. */
+export const plain = (text: string): string => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const wordsOf = (text: string): string[] => plain(text).match(/[a-z0-9]{3,}/g) ?? [];
 /** The start of each word that means something: enough for its plurals and tenses. */
 const stemsOf = (text: string): Set<string> => new Set(wordsOf(text).filter((word) => !COMMON.has(word)).map((word) => word.slice(0, 5)));

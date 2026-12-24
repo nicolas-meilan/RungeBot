@@ -7,7 +7,7 @@ import type { AiHelperKind } from './types';
  * (read_reference). tests/integration/services/aiHelper.test.ts caps the size.
  */
 
-export const AI_HELPER_TOPICS = ['templates', 'events', 'requests', 'alerts'] as const;
+export const AI_HELPER_TOPICS = ['templates', 'events', 'requests', 'alerts', 'music'] as const;
 export type AiHelperTopic = typeof AI_HELPER_TOPICS[number];
 
 export const AI_HELPER_REFERENCE: Record<AiHelperTopic, string> = {
@@ -52,6 +52,12 @@ speak: true reads it aloud; hidden: true only reads it. style: classic, tiktok, 
 The alert of a command also runs when an event calls it with {withevent=(!alias)}.
 html and css instead of text: your own design, with the same variables, no scripts and no outside files; it goes centered in a transparent box of a 1920x1080 screen, so style the content: big letters, css animations. Use them when asked for HTML, CSS, or an elaborate look.
 You cannot add images, video, or sounds: the person does it in the panel, Overlay. To see alerts in OBS, they add a Browser source with the URL of Overlay > Browser source.`,
+  music: `Song requests, already made: they are not written as commands. You cannot change them: tell the person where it is done in the panel, Music.
+The switch beside its title turns them on. Songs play in the overlay, the same OBS source as the alerts; without it open, nothing sounds.
+Viewers: !sr or !songs request with a YouTube link, !currentsong or !songs current, !songs next, list, playlist. Moderators: !songs skip, delete and promote (with a number of !songs list), pause, play, volume 0-100, save (keeps the one playing in the playlist).
+In Settings: who uses each command, turning each one off, songs per person and in the queue, who has no limit per person. In its More options: the longest song, taking only songs of the playlist, a source of its own to handle its sound apart in OBS, and the YouTube key, optional, only to ask by name.
+A name that a command of the channel has (songs, sr, currentsong) cannot be used until that command is renamed.
+On the page: the player, the queue, the playlist that plays when nobody asks, and the video, which is placed by dragging it. Songs may have copyright.`,
 };
 
 const KINDS: AiHelperKind[] = ['command', 'event', 'timer', 'list', 'alert'];
@@ -61,6 +67,7 @@ const TEXT = { type: 'string' };
 const TEXTS = { type: 'array', items: TEXT };
 const INTEGER = { type: 'integer' };
 const BOOLEAN = { type: 'boolean' };
+const READY = { type: 'boolean', description: 'only for the ready-made ones a message names: nothing else to write' };
 
 const tool = (name: string, description: string, properties: Record<string, object>, required: string[]) => ({
   type: 'function',
@@ -89,7 +96,7 @@ const CHANGES = {
 
 /** The tools, as the Chat Completions API takes them. tools.ts runs them. */
 export const AI_HELPER_TOOLS: readonly object[] = [
-  tool('read_reference', 'Syntax of what is not in your instructions: events and their data, alerts, API requests, more functions. Read it before using them.', {
+  tool('read_reference', 'Syntax of what is not in your instructions: events and their data, alerts, API requests, more functions, the music (song requests). Read it before using or explaining them.', {
     topic: { type: 'string', enum: AI_HELPER_TOPICS },
   }, ['topic']),
   tool('read_channel', 'What the channel has. Without name, the names; with name, the whole item.', { kind: KIND, name: TEXT }, ['kind']),
@@ -106,8 +113,8 @@ export const AI_HELPER_TOOLS: readonly object[] = [
     request: { type: 'object', description: 'only for what a website or another API knows: read the topic requests' },
   }, ['aliases']),
   tool('save_event', 'Sets what runs on a Twitch event or reward.', {
-    source: { type: 'string', enum: ['event', 'reward'] }, event: { type: 'string', description: 'as the topic events names it, or the exact title of the reward' }, action: TEXT, description: TEXT,
-  }, ['source', 'event', 'action']),
+    source: { type: 'string', enum: ['event', 'reward'] }, event: { type: 'string', description: 'as the topic events names it, or the exact title of the reward' }, action: TEXT, description: TEXT, ready: READY,
+  }, ['source', 'event']),
   tool('save_timer', 'Sets an action that repeats while live.', { name: TEXT, minutes: INTEGER, action: TEXT, description: TEXT }, ['name', 'minutes', 'action']),
   tool('save_list', 'Creates a list, or adds items and changes its expiration.', {
     name: TEXT,
@@ -128,6 +135,7 @@ export const AI_HELPER_TOOLS: readonly object[] = [
     color: { type: 'string', description: '#rrggbb' },
     speak: BOOLEAN,
     hidden: BOOLEAN,
+    ready: READY,
   }, ['source', 'name']),
   tool('remove', 'Removes something of the channel.', {
     kind: KIND, name: TEXT, source: { type: 'string', enum: SOURCES, description: 'only for events and alerts' },

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createCommandSchema } from './channels';
+import { overlayTriggerInputSchema } from './overlay';
 
 /*
  * The AI helper of the panel, /api/channels/:channelId/ai-helper (broadcaster only): a conversation that
@@ -50,6 +51,7 @@ export type AiHelperConversation = z.infer<typeof aiHelperConversationSchema>;
 
 export const AI_HELPER_MAX_TEXT_LENGTH = 2000;
 export const AI_HELPER_MAX_PRESETS = 12;
+export const AI_HELPER_MAX_READY_MADE = 8;
 
 /** A ready-made command of the panel that may be what the message asks for, fitted to the channel's commands. */
 export const aiHelperPresetSchema = z.object({
@@ -72,11 +74,22 @@ export const aiHelperPresetSchema = z.object({
 });
 export type AiHelperPreset = z.infer<typeof aiHelperPresetSchema>;
 
+/** What the panel already has for a Twitch event the message speaks of: the model may use it as it is instead of writing its own. */
+export const aiHelperReadyMadeSchema = z.object({
+  event: z.string().min(1).max(50),
+  /** What the bot says. */
+  action: z.string().min(1).max(1000).optional(),
+  /** What the overlay shows. */
+  alert: overlayTriggerInputSchema.optional(),
+});
+export type AiHelperReadyMade = z.input<typeof aiHelperReadyMadeSchema>;
+
 /** POST /messages */
 export const aiHelperSendSchema = z.object({
   text: z.string().min(1).max(AI_HELPER_MAX_TEXT_LENGTH),
   /** Up to three for each part, the likeliest first. The presets live in the panel: the server only knows these. */
   presets: z.array(aiHelperPresetSchema).max(AI_HELPER_MAX_PRESETS).optional(),
+  readyMade: z.array(aiHelperReadyMadeSchema).max(AI_HELPER_MAX_READY_MADE).optional(),
 });
 export type AiHelperSend = z.infer<typeof aiHelperSendSchema>;
 

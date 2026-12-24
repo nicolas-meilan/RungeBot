@@ -10,7 +10,7 @@ import { changeOfPreset, choosePreset, findTwin, presetChanges, writesPreset, ty
 import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
 import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel, type AiHelperToolOutcome } from './tools';
 import {
-  AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperResult,
+  AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperReadyMade, type AiHelperResult,
 } from './types';
 
 /** Messages of a conversation that are kept: what the panel shows and what the model remembers. */
@@ -118,6 +118,14 @@ const newMessage = (role: AiHelperMessage['role'], text: string): AiHelperMessag
   id: randomUUID(), role, text, results: [], confirmations: [],
 });
 
+/** The ready-made events and alerts, for the model. Only with a message that speaks of them: the rest spends nothing. */
+const describeReadyMade = (readyMade: AiHelperReadyMade[]): string => (readyMade.length ? `(Ready-made, only if this asks for them and does not say the text or the look:
+${readyMade.flatMap(({ event, action, alert }) => [
+    ...(action ? [`- save_event {"source":"event","event":"${event}","ready":true}: the bot says ${action}`] : []),
+    ...(alert ? [`- save_alert {"source":"event","name":"${event}","ready":true}: an animated alert with sound that thanks them`] : []),
+  ]).join('\n')}
+They need no topic. Use only the ones asked for.)\n` : '');
+
 /** The new commands that wait for the person, by alias. */
 const pendingCommands = ({ changes }: Conversation): Map<string, NewChatCommand> => new Map(
   [...changes.values()].flatMap((change) => [change, ...change.attached]).flatMap(({ command }) => (
@@ -148,9 +156,10 @@ export class AiHelper {
 
   /**
    * Answers a message; the failures of the AI server are part of the answer (`error`). `presets` are the
-   * ready-made commands that may be what it asks for: when one is, it is used as it is.
+   * ready-made commands that may be what it asks for: when one is, it is used as it is. `readyMade` are the
+   * events and alerts the model may use instead of writing its own.
    */
-  async send(channel: AiHelperTarget, rawText: string, presets: AiHelperPreset[] = []): Promise<AiHelperMessage[]> {
+  async send(channel: AiHelperTarget, rawText: string, presets: AiHelperPreset[] = [], readyMade: AiHelperReadyMade[] = []): Promise<AiHelperMessage[]> {
     const text = rawText.trim();
     if (!text || text.length > AI_HELPER_MAX_TEXT_LENGTH) {
       throw new AiHelperRequestError(`The message must have between 1 and ${AI_HELPER_MAX_TEXT_LENGTH} characters.`);
@@ -170,7 +179,7 @@ export class AiHelper {
           if (used) ready.push(used);
         }
         const isDone = ready.length > 0 && ready.length === parts.size && ready.every(({ whole }) => whole);
-        if (!isDone) await this.answer(channel, conversation, answer, presets, ready);
+        if (!isDone) await this.answer(channel, conversation, answer, presets, ready, readyMade);
         if (ready.length) answer.text = [...ready.map(({ note }) => note), answer.text].filter(Boolean).join('\n\n');
       } catch (error) {
         answer.error = errorCodeOf(error);
@@ -253,7 +262,9 @@ export class AiHelper {
   }
 
   /** `ready` are the ready-made commands, of those offered (`presets`), that already do a part of what was asked. */
-  private async answer(channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, presets: AiHelperPreset[], ready: AiHelperPreset[]): Promise<void> {
+  private async answer(
+    channel: AiHelperTarget, conversation: Conversation, answer: AiHelperMessage, presets: AiHelperPreset[], ready: AiHelperPreset[], readyMade: AiHelperReadyMade[],
+  ): Promise<void> {
     const system = getAiHelperPrompt(channel.broadcaster);
     const messages: AiToolMessage[] = [
       { role: 'system', content: system },
@@ -265,7 +276,7 @@ export class AiHelper {
     const readyNote = ready.length ? `(Already ${answer.confirmations.length ? 'done, or waiting for the person to accept it in the panel' : 'saved'}, complete and right:
 ${ready.map(({ command }) => `- command !${command.aliases[0]}: ${command.description ?? ''}`).join('\n')}
 Do not write them again: do only the rest of what is asked, each thing in its own command. An alert of one of them shows {RESPONSE}, what the bot says.)\n` : '';
-    asked.content = `${done}${readyNote}${REMINDER}\n\n${asked.content}`;
+    asked.content = `${done}${readyNote}${describeReadyMade(readyMade)}${REMINDER}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
     // What a ready-made command writes stays; who uses it, or how often, may be part of what was asked.
@@ -283,7 +294,7 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
     const ai = this.aiOptions();
     const { text } = conversation.messages[conversation.messages.length - 1];
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
-    const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, pending: pendingCommands(conversation) }, name, args);
+    const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, readyMade, pending: pendingCommands(conversation) }, name, args);
     const keep = async (name: string, outcome: AiHelperToolOutcome) => {
       if (outcome.result || outcome.change || outcome.asks) failed.delete(name);
       else if (name.startsWith('save_')) failed.add(name);
