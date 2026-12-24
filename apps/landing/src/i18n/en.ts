@@ -111,6 +111,7 @@ export const en: Messages = {
         requestedBy: 'requested by {name}',
         queueTitle: 'Queue',
         playlistTitle: 'Playlist, if nobody asks',
+        videoHere: 'The video goes here',
         playlist: ['Summer Night', 'Road South', 'Neon Lights'],
         requests: ['Slow Burn', 'No Hurry', 'Blue Vinyl', 'Rainy Afternoon'],
       },

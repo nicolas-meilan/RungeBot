@@ -41,7 +41,7 @@ const items: { key: string; feature: Feature }[] = [
   <p class="lead reveal">{f.lead}</p>
   <div class="mt-10">
     {items.map(({ key, feature }) => (
-      <div class="feat">
+      <div class:list={['feat', { 'feat-wide': key === 'music' }]}>
         <div class="reveal">
           <h3>{feature.title}</h3>
           <p>{feature.text}</p>

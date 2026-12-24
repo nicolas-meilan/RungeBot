@@ -15,5 +15,6 @@ describe('the Music page the home shows', () => {
     expect(landing).toContain(`requestedBy: '${music.requestedBy.replace('{{name}}', '{name}')}',`);
     expect(landing).toContain(`queueTitle: '${music.queue.title}',`);
     expect(landing).toContain(`playlistTitle: '${music.playlist.title}',`);
+    expect(landing).toContain(`videoHere: '${music.video.here}',`);
   });
 });
