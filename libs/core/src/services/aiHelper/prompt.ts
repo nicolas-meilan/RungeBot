@@ -57,7 +57,7 @@ The switch beside its title turns them on. Songs play in the overlay, the same O
 Viewers: !sr or !songs request with a YouTube link, !currentsong or !songs current, !songs next, list, playlist. Moderators: !songs skip, delete and promote (with a number of !songs list), pause, play, volume 0-100, save (keeps the one playing in the playlist).
 In Settings: who uses each command, turning each one off, songs per person and in the queue, who has no limit per person. In its More options: the longest song, taking only songs of the playlist, a source of its own to handle its sound apart in OBS, and the YouTube key, optional, only to ask by name.
 A name that a command of the channel has (songs, sr, currentsong) cannot be used until that command is renamed.
-On the page: the player (also back to the previous song), the queue, the playlist that plays when nobody asks (the link of a YouTube playlist, pasted in the field that adds songs, imports it whole, without a key; ▶ plays one now), and the video, which is placed by dragging it. Songs may have copyright.`,
+On the page: the player (also back to the previous song; paused each time RungeBot opens), the queue, the playlist that plays when nobody asks (the link of a YouTube playlist, pasted in the field that adds songs, imports it whole, without a key; ▶ plays one now), and the video, which is placed by dragging it. Songs may have copyright.`,
 };
 
 const KINDS: AiHelperKind[] = ['command', 'event', 'timer', 'list', 'alert'];

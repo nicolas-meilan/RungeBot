@@ -54,6 +54,8 @@ export const startApplication = async (
 ): Promise<RunningApplication> => {
   const { mode, port, host } = getAppConfig().server;
   await repos.chatCommands.initializeChatCommandRuntime();
+  // Nobody expects a song by surprise when RungeBot opens: somebody has to press play. In `bot` mode another process plays it.
+  if (mode !== 'bot') await repos.music.pauseAll();
 
   const module = AppModule.forMode(mode, repos, createServerNotices(onNotice), telemetry, usage);
   const options = { logger: new NestLogger(), abortOnError: false };

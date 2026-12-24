@@ -256,6 +256,8 @@ export interface MusicRepository {
   addToQueue: (
     channelId: number, song: MusicSong, requester: MusicRequester, limits: { queue?: number; user?: number },
   ) => Promise<{ item: MusicQueueItem; position: number } | MusicQueueRejection>;
+  /** Pauses the music of every channel that has it on. */
+  pauseAll: () => Promise<void>;
   /** Adds a song nobody asked for, only when the queue is empty. */
   addToEmptyQueue: (channelId: number, song: MusicSong) => Promise<boolean>;
   /**

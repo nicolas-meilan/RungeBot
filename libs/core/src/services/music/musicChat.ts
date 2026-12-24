@@ -44,7 +44,9 @@ const HANDLERS: Record<MusicCommandName, (params: MusicCommandParams) => Promise
     const { item, position } = await channel.services.music.request(
       channel.id, argument, { twitchId: user.id || user.username, name }, { limit: unlimited ? 'queue' : 'user' },
     );
-    return `@${name} ${quoteSong(item)} ${position === 0 ? 'plays now.' : `was added at position ${position}.`}`;
+    if (position > 0) return `@${name} ${quoteSong(item)} was added at position ${position}.`;
+    const { paused } = await channel.services.music.getSettings(channel.id);
+    return `@${name} ${quoteSong(item)} ${paused ? 'plays when the music goes on: it is paused.' : 'plays now.'}`;
   },
   current: async ({ channel }) => {
     const [current] = await channel.services.music.getQueue(channel.id);
