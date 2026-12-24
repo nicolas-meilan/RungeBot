@@ -156,7 +156,7 @@ export const findTwin = (presets: AiHelperPreset[], ready: AiHelperPreset[], raw
 };
 
 const ASKS_WHO = /\b(?:mods?|moderadores|moderators|vips?|subs?|suscri\w*|subscri\w*|todos|everyone|streamer)\b/i;
-const ASKS_COOLDOWN = /\d|\bcooldown\b/i;
+const ASKS_COOLDOWN = /\d|\b(?:cooldown|espera|wait)\b/i;
 
 /**
  * What a save_command may change of a ready-made command, as its arguments: who uses it and its cooldown,

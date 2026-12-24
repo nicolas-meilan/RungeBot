@@ -80,7 +80,7 @@ const ASKING = new Set(`
   make create add give want need would like please favor porfa set hola hey hello podes puedes could can new nuevo
 `.split(/\s+/).filter(Boolean));
 /** It asks for something a command alone is not, or for a change of the command. */
-const ASKS_MORE = /\b(?:alerta?s?|overlay|obs|pantalla|screen|html|css|timers?|cada \d+|every \d+|eventos?|events?|listas?|lists?|cooldown|segundos|seconds|minutos|minutes|solo|solamente|only|todos|everyone|mods?|vips?|subs?|ademas|tambien|also|pero|but|despues|then|diga|digas|says?|y|and|e)\b|[\n;,]/g;
+const ASKS_MORE = /\b(?:alerta?s?|overlay|obs|pantalla|screen|html|css|timers?|cada \d+|every \d+|eventos?|events?|listas?|lists?|cooldown|espera|wait|segundos|seconds|minutos|minutes|solo|solamente|only|todos|everyone|mods?|vips?|subs?|ademas|tambien|also|pero|but|despues|then|diga|digas|says?|y|and|e)\b|[\n;,]/g;
 const SPANISH = /[áéíóúñ¿¡]|\b(?:un|una|que|de|el|la|los|las|para|por|con|mi|mis|del|en|quiero|haceme|hazme|crea|crear|comando|necesito|poner|pone|agrega|hace|cuanto|cuando|desde|hola)\b/i;
 const ENGLISH = /\b(?:a|an|the|that|to|for|with|my|of|i|is|in|on|make|create|add|want|need|command|how|long|please|give|show|shows)\b/i;
 
@@ -93,7 +93,7 @@ const NOT_NEW = /\b(?:azar|random|aleatori[oa])\b|\b(?:del|of|cambia\w*|borra\w*
 /** Where a message starts asking for another command: "!a, !b and a !c", "one to ban and another to...". */
 const NEXT_PART = /\s*(?:,|;|\n)\s*(?=(?:un |una |a |otro |another )?!)|\s*(?:,|;|\n)?\s+(?:y|e|and)\s+(?=(?:(?:un|una|otro|otra|a|an|another)\s|!))/i;
 /** What may be asked about a command besides what it does: its alert, who uses it, its cooldown. */
-const EXTRAS = /[,;]?\s+(?:y|e|and|con|with|que|pero|but)\b[^!]{0,40}\b(?:alerta|alert|overlay|pantalla|screen)\b.*$|[,;]?\s+(?:(?:con|with|y|and) (?:(?:una|un|su|an|a|its) )?(?:alerta|alert|overlay|cooldown)|(?:que |y que |and )?(?:tambien |también |also )?(?:muestre|shows?) (?:una|an) (?:alerta|alert)|(?:con|with) (?:a )?\d+[ -](?:segundos|seconds?|minutos|minutes?|s) |(?:pero|but) (?:que )?(?:solo|sólo|only)\b|(?<=![a-z0-9_]+ )(?:solo|sólo|only) (?:para|for)\b).*$/is;
+const EXTRAS = /[,;]?\s+(?:y|e|and|con|with|que|pero|but)\b[^!]{0,40}\b(?:alerta|alert|overlay|pantalla|screen)\b.*$|[,;]?\s+(?:(?:con|with|y|and) (?:(?:una|un|su|an|a|its) )?(?:alerta|alert|overlay|cooldown|espera|wait)|(?:que |y que |and )?(?:tambien |también |also )?(?:muestre|shows?) (?:una|an) (?:alerta|alert)|(?:con|with) (?:a )?\d+[ -](?:segundos|seconds?|minutos|minutes?|s) |(?:pero|but) (?:que )?(?:solo|sólo|only)\b|(?<=![a-z0-9_]+ )(?:solo|sólo|only) (?:para|for)\b).*$/is;
 
 /** A timer, an event, or an alert, when no command is spoken of: no preset is one. */
 const NOT_COMMAND = /\b(?:cada|every) (?:\d+|media|hora|half|hour)|\b(?:recorda\w*|recuerda\w*|remind)\b|\b(?:cuando|cada vez que|when|whenever) (?:me|alguien|un|una|haya|llega|empie\w*|termin\w*|someone|somebody|i|a|the)\b|\b(?:alerta|alert|overlay|obs|pantalla|screen|timer)\b/;

@@ -282,6 +282,21 @@ describe('commands', () => {
     expect(screen.queryByText(/4 OF 5/)).toBeNull();
   });
 
+  it('brings each step of the first-create guide into view, for the screens where the form does not fit', async () => {
+    mockSession();
+    mockPanelEvents();
+    mockCommands([]);
+    const scrolled: Array<string | undefined> = [];
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) { scrolled.push(this.dataset.firstCreate); });
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    await waitFor(() => expect(scrolled.at(-1)).toBe('commands-name'));
+    for (const step of ['reply', 'variables', 'save']) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      await waitFor(() => expect(scrolled.at(-1)).toBe(`commands-${step}`));
+    }
+  });
+
   it('does not show the first-create guide again after skipping it', async () => {
     mockSession();
     mockCommands([]);
@@ -657,6 +672,20 @@ describe('a simple command editor', () => {
     mockCommands([stored]);
     edit('rango');
     expect((await advanced()).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it.each([
+    ['the server rejects', 'Response', '{broken'],
+    ['has a body that is not JSON', 'Body (JSON)', '{ nope'],
+  ])('opens again when saving fails with a request closed: %s', async (_case, field, text) => {
+    mockSession();
+    mockCommands();
+    edit('rango');
+    await writeTemplate(field, text);
+    await userEvent.click(await advanced());
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await advanced()).getAttribute('aria-expanded')).toBe('true'));
   });
 
   it('opens when a preset with a request fills it in', async () => {

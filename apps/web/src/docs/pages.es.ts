@@ -154,13 +154,13 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
         ordered: true,
         items: [
           '**Alias**: uno o más nombres, separados por espacios (`!hola !buenas`). Solo letras (a-z), números y `_`; sin acentos ni `ñ`.',
-          '**Permiso**: quién lo puede usar (ver [Permisos](/docs/start#roles)).',
+          '**Quién lo puede usar**: los roles que elijas (ver [Permisos](/docs/start#roles)).',
           '**Respuesta**: la plantilla de lo que dice el bot. Al escribir `{` aparecen las variables y funciones que puedes usar, también en el botón **Variables y funciones**. Los colores distinguen cada parte, y en rojo se ve lo que no se cierra.',
           '**Descripción**: lo que muestra `!help`; también ayuda a la IA a elegir el comando.',
           '**Espera**: segundos en los que, después de que alguien lo usa en el chat, nadie más lo puede usar (los mods y el broadcaster sí). Mientras dura, el bot no hace nada. No frena reacciones, eventos, timers ni otros comandos que lo llamen.',
           '**Avanzado**: cerrado hasta que el comando use algo de lo que tiene, que es lo que sigue.',
-          '**Subcomando**: si se marca, nadie lo puede escribir: solo lo llaman otros comandos, reacciones, eventos y timers ([Subcomandos](/docs/subcommands)).',
           '**Llamar a una API antes de responder**: el comando hace un request y responde con lo que recibió ([Requests](/docs/requests)).',
+          '**Subcomando**: si se marca, nadie lo puede escribir: solo lo llaman otros comandos, reacciones, eventos y timers ([Subcomandos](/docs/subcommands)).',
         ],
       },
       {
@@ -415,7 +415,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     title: 'Subcomandos',
     summary: 'Comandos que usan otros comandos: para reutilizar partes, ordenar la lógica y llamar a los comandos integrados.',
     blocks: [
-      { type: 'paragraph', text: 'Un subcomando es un comando marcado como **Subcomando**: no aparece en las listas ni en `!help`, nadie lo puede escribir en el chat y la IA no lo ofrece. Lo usan otros comandos, reacciones, eventos y timers.' },
+      { type: 'paragraph', text: 'Un subcomando es un comando marcado como **Subcomando**, en la parte **Avanzado** de su página: no aparece en las listas ni en `!help`, nadie lo puede escribir en el chat y la IA no lo ofrece. Lo usan otros comandos, reacciones, eventos y timers.' },
       {
         type: 'example',
         steps: [
@@ -450,7 +450,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     title: 'Requests a APIs',
     summary: 'Comandos que consultan una API (de Twitch o de cualquier servicio) antes de responder.',
     blocks: [
-      { type: 'paragraph', text: 'Un comando con **Request** primero llama a una URL y después responde con lo que le devolvió. En el editor, activa **Request** y completa:' },
+      { type: 'paragraph', text: 'Un comando con un request primero llama a una URL y después responde con lo que le devolvió. En la página del comando, abre **Avanzado**, marca **Llamar a una API antes de responder** y completa:' },
       { type: 'heading', id: 'fields', text: 'Los campos del request' },
       {
         type: 'table',
@@ -459,9 +459,9 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
           ['Método', '`GET`, `POST`, `PUT`, `PATCH` o `DELETE`.'],
           ['URL', 'Siempre `https://`. Puede tener argumentos y variables: `https://api.ejemplo.com/usuarios/{usuario}`.'],
           ['Headers', 'Nombre y valor. Aquí van los tokens y tus variables secretas.'],
-          ['Body', 'Opcional. Un objeto JSON; las plantillas funcionan dentro de sus textos: `{"title": "{titulo}"}`. El bot agrega `Content-Type: application/json`.'],
+          ['Body (JSON)', 'Opcional. Un objeto JSON; las plantillas funcionan dentro de sus textos: `{"title": "{titulo}"}`. El bot agrega `Content-Type: application/json`.'],
           ['Respuesta', 'La plantilla de lo que dice el bot si salió bien, con `{ENDPOINT_RESPONSE...}`.'],
-          ['Error', 'Obligatorio: lo que dice si falló, con `{ENDPOINT_ERROR.status}`.'],
+          ['Mensaje si falla el request', 'Obligatorio: lo que dice si falló, con `{ENDPOINT_ERROR.status}`.'],
         ],
       },
       { type: 'heading', id: 'response', text: 'Leer la respuesta' },
@@ -489,7 +489,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     title: 'Valores por defecto',
     summary: 'Qué usa un comando cuando no le mandan argumentos, y atajos para valores largos.',
     blocks: [
-      { type: 'paragraph', text: 'Los valores por defecto se cargan en la página de cada comando, en **Valores por defecto**, con tres datos: el **campo**, la **clave** (para qué entrada) y los **valores** (un objeto JSON).' },
+      { type: 'paragraph', text: 'Los valores por defecto se cargan en la página de cada comando que tenga argumentos o un request, en **Valores por defecto**, con tres datos: el **campo**, la **clave** (para qué entrada) y los **valores** (un objeto JSON).' },
       { type: 'heading', id: 'arguments', text: 'Cuando no mandan nada: $arguments' },
       { type: 'paragraph', text: 'Campo `$arguments`, clave `VOID_ARGUMENTS` y un valor por cada argumento obligatorio. Lo que manda la persona siempre gana.' },
       {

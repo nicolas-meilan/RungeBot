@@ -180,8 +180,8 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
-  /** Sends the command, and calls `markSaved` once it is stored. */
-  onSave: (save: CommandSave, markSaved: () => void) => void;
+  /** Sends the command, and calls `markSaved` once it is stored, or `markFailed` when it was not. */
+  onSave: (save: CommandSave, markSaved: () => void, markFailed: () => void) => void;
   /** What the form could not read (JSON), before it is sent. */
   onError: (message: string) => void;
   saving: boolean;
@@ -205,11 +205,14 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   const { field: bodyField, target: bodyTarget } = useTemplateField();
   const { field: errorField, target: errorTarget } = useTemplateField();
 
+  // The error may be of a field that is closed.
+  const showAdvanced = () => setAdvancedOpen((open) => open || usesAdvanced(form));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     try {
-      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] }, () => markSaved(form));
+      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] }, () => markSaved(form), showAdvanced);
     } catch (error) {
+      showAdvanced();
       onError(error instanceof Error ? error.message : String(error));
     }
   };
@@ -353,7 +356,7 @@ export const NewCommandPage = () => {
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         onError={showCommandError}
-        onSave={(body, markSaved) => save.mutate(body, {
+        onSave={(body, markSaved, markFailed) => save.mutate(body, {
           onSuccess: (command) => {
             markSaved();
             allowNextUnsavedNavigation();
@@ -378,7 +381,10 @@ export const NewCommandPage = () => {
               search: { search: displayName },
             });
           },
-          onError: showCommandError,
+          onError: (error) => {
+            markFailed();
+            showCommandError(error);
+          },
         })}
       />
     </>
@@ -406,7 +412,7 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
         submitLabel={t('common.save')}
         saving={save.isPending}
         onError={showSaveError}
-        onSave={(body, markSaved) => save.mutate(body, {
+        onSave={(body, markSaved, markFailed) => save.mutate(body, {
           // The address follows the command when its first alias changed.
           onSuccess: (saved) => {
             markSaved();
@@ -416,7 +422,10 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
               void navigate({ to: '/channels/$channelId/commands/$alias', params: { channelId: String(channelId), alias: saved.aliases[0] }, replace: true });
             }
           },
-          onError: showSaveError,
+          onError: (error) => {
+            markFailed();
+            showSaveError(error);
+          },
         })}
       />
       <CommandDefaults channelId={channelId} alias={alias} useful={canHaveDefaults(toCommandForm(command))} />

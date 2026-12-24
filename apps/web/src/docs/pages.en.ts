@@ -153,13 +153,13 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
         ordered: true,
         items: [
           '**Aliases**: one or more names, separated by spaces (`!hello !hi`). Only letters (a-z), numbers, and `_`; no accents or `ñ`.',
-          '**Permission**: who can use it (see [Permissions](/docs/start#roles)).',
+          '**Who can use it**: the roles you choose (see [Permissions](/docs/start#roles)).',
           '**Response**: the template of what the bot says. Typing `{` offers the variables and functions you can use, also in the **Variables and functions** button. Colors tell each part apart, and red marks what never closes.',
           '**Description**: what `!help` shows; it also helps the AI pick the command.',
           '**Wait**: seconds during which, after someone runs it in the chat, nobody else can (mods and the broadcaster can). Meanwhile the bot does nothing. It does not hold back reactions, events, timers, or other commands that call it.',
           '**Advanced**: closed until the command uses something in it, which is what follows.',
-          '**Subcommand**: when checked, nobody can type it: only other commands, reactions, events, and timers call it ([Subcommands](/docs/subcommands)).',
           '**Call an API before answering**: the command makes a request and answers with what it got ([Requests](/docs/requests)).',
+          '**Subcommand**: when checked, nobody can type it: only other commands, reactions, events, and timers call it ([Subcommands](/docs/subcommands)).',
         ],
       },
       {
@@ -414,7 +414,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     title: 'Subcommands',
     summary: 'Commands that other commands use: to reuse parts, organize the logic, and call the built-in commands.',
     blocks: [
-      { type: 'paragraph', text: 'A subcommand is a command marked as **Subcommand**: it does not show in the lists or in `!help`, nobody can type it in the chat, and the AI does not offer it. Other commands, reactions, events, and timers use it.' },
+      { type: 'paragraph', text: 'A subcommand is a command marked as **Subcommand**, in the **Advanced** part of its page: it does not show in the lists or in `!help`, nobody can type it in the chat, and the AI does not offer it. Other commands, reactions, events, and timers use it.' },
       {
         type: 'example',
         steps: [
@@ -449,7 +449,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     title: 'API requests',
     summary: 'Commands that ask an API (Twitch\'s or any service\'s) before answering.',
     blocks: [
-      { type: 'paragraph', text: 'A command with a **Request** first calls a URL and then answers with what it got back. In the editor, turn on **Request** and fill in:' },
+      { type: 'paragraph', text: 'A command with a request first calls a URL and then answers with what it got back. On the command\'s page, open **Advanced**, check **Call an API before answering**, and fill in:' },
       { type: 'heading', id: 'fields', text: 'The request fields' },
       {
         type: 'table',
@@ -458,9 +458,9 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
           ['Method', '`GET`, `POST`, `PUT`, `PATCH`, or `DELETE`.'],
           ['URL', 'Always `https://`. It can have arguments and variables: `https://api.example.com/users/{user}`.'],
           ['Headers', 'Name and value. Tokens and your secret variables go here.'],
-          ['Body', 'Optional. A JSON object; templates work inside its texts: `{"title": "{title}"}`. The bot adds `Content-Type: application/json`.'],
+          ['Body (JSON)', 'Optional. A JSON object; templates work inside its texts: `{"title": "{title}"}`. The bot adds `Content-Type: application/json`.'],
           ['Response', 'The template of what the bot says when it worked, with `{ENDPOINT_RESPONSE...}`.'],
-          ['Error', 'Required: what it says when it failed, with `{ENDPOINT_ERROR.status}`.'],
+          ['Message when the request fails', 'Required: what it says when it failed, with `{ENDPOINT_ERROR.status}`.'],
         ],
       },
       { type: 'heading', id: 'response', text: 'Reading the answer' },
@@ -488,7 +488,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     title: 'Default values',
     summary: 'What a command uses when it gets no arguments, and shortcuts for long values.',
     blocks: [
-      { type: 'paragraph', text: 'Default values are set on each command\'s page, in **Default values**, with three things: the **field**, the **key** (which input it is for), and the **values** (a JSON object).' },
+      { type: 'paragraph', text: 'Default values are set on the page of each command with arguments or a request, in **Default values**, with three things: the **field**, the **key** (which input it is for), and the **values** (a JSON object).' },
       { type: 'heading', id: 'arguments', text: 'When nothing is sent: $arguments' },
       { type: 'paragraph', text: 'Field `$arguments`, key `VOID_ARGUMENTS`, and one value per required argument. What the person sends always wins.' },
       {
