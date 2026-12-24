@@ -8,6 +8,7 @@ import {
   InfoCommand,
 } from '../configuration/builtinCommands';
 import { getCommandHelp } from '../configuration/commandDescriptions';
+import { getActiveMusicCommands, getMusicHelp } from '../services/music/musicChat';
 import { COMMANDS_SEPARATOR, splitChatMessage } from '../utils/chatMessage';
 import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
@@ -18,14 +19,16 @@ const sayCommandList = (chat: ChatPort, channel: ChannelContext, title: string, 
     .forEach((part) => chat.say(channel.name, part));
 };
 
-const showHelp: BuiltinCommandHandler = ({ chat, channel, value }) => {
-  chat.say(channel.name, getCommandHelp(value?.trim() || '', channel));
+const showHelp: BuiltinCommandHandler = async ({ chat, channel, value }) => {
+  const asked = value?.trim() || '';
+  chat.say(channel.name, await getMusicHelp(channel, asked) ?? getCommandHelp(asked, channel));
 };
 
-const listCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+const listCommands: BuiltinCommandHandler = async ({ chat, channel }) => {
   sayCommandList(chat, channel, 'Commands', [
     ...channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.BASIC),
     ...getInfoCommands(),
+    ...await getActiveMusicCommands(channel),
   ]);
 };
 

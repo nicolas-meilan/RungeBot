@@ -4,6 +4,8 @@ import { ChannelContext } from '../../domain/channel';
 import { describeAllowedRoles, isBroadcasterUser, userHasAccess } from '../../actions/userRoles';
 import { executeCommand, getCommandAllowedRoles } from '../../commandDispatcher';
 import { getBuiltinCommands } from '../../configuration/builtinCommands';
+import { isMusicCommand, MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES, parseMusicCommand } from '../../configuration/musicCommands';
+import { describeMusicCommands, getActiveMusicCommands } from '../music/musicChat';
 import { isCommandCoolingDown } from '../commandCooldowns';
 import logger from '../../utils/logger';
 import { formatKnownCommandsForChat, sanitizeChatMessageText, truncateChatText } from '../../utils/chatMessage';
@@ -14,12 +16,19 @@ import { AiCommand } from './types';
 export const formatAiResponseForChat = (message: string, channel: ChannelContext): string => (
   formatKnownCommandsForChat(message, [
     ...getBuiltinCommands(),
+    MUSIC_COMMAND,
+    ...MUSIC_SHORTCUT_NAMES.map((name) => `!${name}`),
     ...channel.repos.chatCommands.getChatCommandAliases(channel.id),
   ])
 );
 
 export const createMentionedChat = (chat: ChatPort, channel: ChannelContext, username: string): ChatPort => ({
-  say: (target, message) => chat.say(target, `@${username}, ${formatAiResponseForChat(message, channel)}`),
+  say: (target, message) => {
+    // The answers of the music name who asked too: once is enough.
+    const named = `@${username} `;
+    const text = message.toLowerCase().startsWith(named.toLowerCase()) ? message.slice(named.length) : message;
+    return chat.say(target, `@${username}, ${formatAiResponseForChat(text, channel)}`);
+  },
 });
 
 /** Says a text of the AI in one message of limited length. */
@@ -36,17 +45,23 @@ export const executeAiCommand = async (
   channel: ChannelContext,
   user: ChatUser,
   username: string,
-  { name: command, value }: AiCommand,
+  asked: AiCommand,
 ): Promise<void> => {
   const messages = getAiMessages(channel);
-  if (!getAiExecutableCommands(channel).has(command)) {
+  // The prompt names the commands of the music whole, so the model may write "!songs skip" as the name.
+  const [command, ...rest] = asked.name.split(/\s+/);
+  const value = [...rest, asked.value].join(' ').trim();
+  const isMusic = isMusicCommand(command) && (await getActiveMusicCommands(channel)).includes(command);
+  const name = isMusic ? parseMusicCommand(command, value)?.name : undefined;
+  const music = name && (await describeMusicCommands(channel)).find((info) => info.name === name);
+  if (isMusic ? !music : !getAiExecutableCommands(channel).has(command)) {
     sayAi(chat, channel, username, messages.commandError);
     return;
   }
 
-  const allowedRoles = getCommandAllowedRoles(command, channel);
+  const allowedRoles = music ? music.allowedRoles : getCommandAllowedRoles(command, channel);
   if (allowedRoles && !userHasAccess(user, allowedRoles, channel)) {
-    sayAi(chat, channel, username, messages.accessDenied(command, describeAllowedRoles(channel, allowedRoles)));
+    sayAi(chat, channel, username, messages.accessDenied(music?.command ?? command, describeAllowedRoles(channel, allowedRoles)));
     logger.info(`AI command rejected for permissions: ${command}`);
     return;
   }

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus, Sparkles } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { overlaySchema } from '@runge-bot/contracts/channels';
 import type { PanelChannel } from '@runge-bot/contracts/session';
@@ -33,7 +33,6 @@ export const useIdeaText = () => {
 /** Where to paste the overlay in OBS, once the first alert is added from here: without it, alerts never show. */
 const ObsHint = ({ channelId }: { channelId: string }) => {
   const { t } = useTranslation();
-  const id = useId();
   const overlay = useChannelQuery(channelId, 'overlay', channelPath(channelId, 'overlay'), overlaySchema);
   return (
     <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-bg/50 px-4 py-3">
@@ -41,7 +40,7 @@ const ObsHint = ({ channelId }: { channelId: string }) => {
         <p className="m-0 text-sm font-semibold text-fg">{t('ideas.obsTitle')}</p>
         <p className="m-0 text-sm text-fg-muted">{t('ideas.obsText')}</p>
       </div>
-      <BrowserSource id={id} channelId={channelId} url={overlay.data?.url} pending={overlay.isPending} onOpenChange={() => undefined} />
+      <BrowserSource channelId={channelId} url={overlay.data?.url} pending={overlay.isPending} onOpenChange={() => undefined} />
     </div>
   );
 };

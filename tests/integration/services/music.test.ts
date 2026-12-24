@@ -1,0 +1,402 @@
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import type { ChannelContext } from '@runge-bot/core/domain/channel';
+import type { ChatUser } from '@runge-bot/core/domain/chat';
+import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, query } from '../../helpers/app';
+import { CHAT_USERS, chatUser, createFakeChat, type FakeChat } from '../../helpers/chat';
+import { mockYouTube, videoId, videoLink } from '../../helpers/music';
+import { useMockNetwork } from '../../helpers/network';
+
+const network = useMockNetwork();
+let dispatcher: typeof import('@runge-bot/core/commandDispatcher');
+let chat: FakeChat;
+let channel: ChannelContext;
+
+beforeEach(async () => {
+  await bootApp();
+  dispatcher = await import('@runge-bot/core/commandDispatcher');
+  chat = createFakeChat();
+  channel = createTestChannel();
+  mockYouTube(network);
+});
+
+const music = () => channel.services.music;
+const turnOn = () => music().saveSettings(OWNER_USER_ID, { enabled: true });
+
+/** What the bot answers to a message; undefined when it says nothing. */
+const say = async (message: string, user: ChatUser = CHAT_USERS.viewer): Promise<string | undefined> => {
+  chat.clear();
+  const { command, value } = dispatcher.parseCommandMessage(message);
+  await dispatcher.executeCommand({ chat: chat.client, channel, user, command, value });
+  return chat.messages()[0];
+};
+const titles = async () => (await music().getQueue(OWNER_USER_ID)).map(({ title }) => title);
+const addCommand = (...aliases: string[]) => channel.services.commands.addCommand(OWNER_USER_ID, aliases, { response: 'Mine' }, '');
+
+describe('music commands in chat', () => {
+  it('do nothing while the music is off', async () => {
+    await expect(say('!songs')).resolves.toBeUndefined();
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBeUndefined();
+    await expect(titles()).resolves.toEqual([]);
+  });
+
+  it('request songs by link and tell how the queue goes', async () => {
+    await turnOn();
+    await expect(say('!currentsong')).resolves.toBe('No song is playing.');
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBe('@Viewer "Song 1" plays now.');
+    await expect(say(`!songs request ${videoLink(2)}`)).resolves.toBe('@Viewer "Song 2" was added at position 1.');
+    await expect(say(`!SR ${videoLink(3)}`, CHAT_USERS.vip)).resolves.toBe('@Vippy "Song 3" was added at position 2.');
+    await expect(say('!currentsong')).resolves.toBe(`Now playing: "Song 1" by Artist, requested by Viewer ${videoLink(1)}`);
+    await expect(say('!songs next')).resolves.toBe(`Next song: "Song 2" by Artist, requested by Viewer ${videoLink(2)}`);
+    await expect(say('!songs')).resolves.toBe('Waiting: 1. "Song 2" | 2. "Song 3"');
+    await expect(say('!songs list')).resolves.toBe('Waiting: 1. "Song 2" | 2. "Song 3"');
+    await expect(say('!songs dance')).resolves.toMatch(/^Usage: !songs request\|current\|/);
+  });
+
+  it('have their help, each one with who uses it, only while they are on', async () => {
+    await expect(say('!help songs')).resolves.not.toContain('request songs');
+    await turnOn();
+    await expect(say('!help')).resolves.toBeTruthy();
+    await expect(say('!help songs')).resolves.toBe('!songs: request songs and control the music; usage: '
+      + '!songs request|current|next|list|playlist|skip|delete|promote|pause|play|volume|save. See one with !help !songs skip.');
+    await expect(say('!help !songs skip')).resolves.toBe('!songs skip: skips the song that is playing; usage: !songs skip; permission: moderadores.');
+    // Without a key a name finds nothing, so only the link is said.
+    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube link> or !sr <YouTube link>; permission: todos.');
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', 'my-key');
+    await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.VIP, UserRole.MOD] });
+    await expect(say('!help songs request')).resolves.toMatch(/usage: !songs request <YouTube link or song name> .*permission: vips, moderadores\.$/i);
+    await music().saveCommand(OWNER_USER_ID, 'skip', { enabled: false, allowedRoles: [] });
+    await expect(say('!help songs skip')).resolves.toBe('!songs skip is off in this channel.');
+    await music().saveShortcut(OWNER_USER_ID, 'sr', false);
+    await expect(say('!help sr')).resolves.not.toContain('adds a song');
+  });
+
+  it('let moderators handle the player, and nobody below them', async () => {
+    await turnOn();
+    for (const song of [1, 2, 3, 4]) await say(`!sr ${videoLink(song)}`, CHAT_USERS.mod);
+    for (const command of ['skip', 'delete 1', 'promote 2', 'pause', 'play', 'volume 10', 'save']) {
+      await expect(say(`!songs ${command}`)).resolves.toMatch(/permission|allowed/i);
+    }
+    await expect(titles()).resolves.toEqual(['Song 1', 'Song 2', 'Song 3', 'Song 4']);
+
+    await expect(say('!songs promote 3', CHAT_USERS.mod)).resolves.toBe('"Song 4" plays next.');
+    await expect(say('!songs delete 2', CHAT_USERS.mod)).resolves.toBe('"Song 2" was removed.');
+    await expect(titles()).resolves.toEqual(['Song 1', 'Song 4', 'Song 3']);
+    await expect(say('!songs delete 9', CHAT_USERS.mod)).resolves.toBe('@Moddy There is no song 9 waiting.');
+    await expect(say('!songs delete', CHAT_USERS.mod)).resolves.toBe('@Moddy Write the number of the song: see !songs list.');
+    await expect(say('!songs save', CHAT_USERS.mod)).resolves.toBe('"Song 1" was saved in the playlist.');
+    await expect(say('!songs save', CHAT_USERS.mod)).resolves.toBe('@Moddy "Song 1" is already in the playlist.');
+    await expect(say('!songs playlist')).resolves.toBe('Playlist: 1. "Song 1"');
+    await expect(say('!songs skip', CHAT_USERS.mod)).resolves.toBe('"Song 1" was skipped.');
+    await expect(titles()).resolves.toEqual(['Song 4', 'Song 3']);
+
+    await expect(say('!songs pause', CHAT_USERS.mod)).resolves.toBe('Music paused.');
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ paused: true });
+    await expect(say('!songs play', CHAT_USERS.mod)).resolves.toBe('Music playing.');
+    await expect(say('!songs volume', CHAT_USERS.mod)).resolves.toBe('Volume: 50.');
+    await expect(say('!songs volume 35%', CHAT_USERS.mod)).resolves.toBe('Volume: 35.');
+    await expect(say('!songs volume 101', CHAT_USERS.mod)).resolves.toBe('@Moddy The volume goes from 0 to 100.');
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ paused: false, volume: 35 });
+  });
+
+  it('follow the roles and the switch of each command, also through its shortcut', async () => {
+    await turnOn();
+    await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.SUBSCRIPTOR] });
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toMatch(/permission|allowed/i);
+    await expect(say(`!sr ${videoLink(1)}`, CHAT_USERS.subscriber)).resolves.toContain('plays now');
+    await music().saveCommand(OWNER_USER_ID, 'request', { enabled: false, allowedRoles: [UserRole.BASIC] });
+    await expect(say(`!sr ${videoLink(2)}`)).resolves.toBeUndefined();
+    await expect(say(`!songs request ${videoLink(2)}`)).resolves.toBeUndefined();
+    await music().saveShortcut(OWNER_USER_ID, 'currentsong', false);
+    await expect(say('!currentsong')).resolves.toBeUndefined();
+    await expect(say('!songs current')).resolves.toContain('Song 1');
+  });
+
+  it('show in !commands only while the music is on', async () => {
+    await expect(say('!commands')).resolves.not.toContain('!songs');
+    await turnOn();
+    await expect(say('!commands')).resolves.toContain('!songs');
+  });
+});
+
+describe('the limits of the requests', () => {
+  it('are per person and for the whole queue, and moderators only have the second', async () => {
+    await turnOn();
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 1, queueLimit: 3 });
+    await say(`!sr ${videoLink(1)}`);
+    await say(`!sr ${videoLink(2)}`);
+    await expect(say(`!sr ${videoLink(3)}`)).resolves.toBe('@Viewer You already have 1 song waiting.');
+    await expect(say(`!sr ${videoLink(2)}`, CHAT_USERS.vip)).resolves.toBe('@Vippy "Song 2" is already in the queue.');
+    await expect(say(`!sr ${videoLink(3)}`, CHAT_USERS.mod)).resolves.toContain('position 2');
+    await expect(say(`!sr ${videoLink(4)}`, CHAT_USERS.mod)).resolves.toContain('position 3');
+    await expect(say(`!sr ${videoLink(5)}`, CHAT_USERS.mod)).resolves.toBe('@Moddy The queue is full.');
+  });
+
+  it('leave the chosen roles, and no other, out of the one per person', async () => {
+    await turnOn();
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([UserRole.MOD]);
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 1, exemptRoles: [UserRole.VIP, UserRole.SUBSCRIPTOR] });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([UserRole.SUBSCRIPTOR, UserRole.VIP]);
+    for (const song of [1, 2, 3]) await expect(say(`!sr ${videoLink(song)}`, CHAT_USERS.subscriber)).resolves.toMatch(/now|position/);
+    await say(`!sr ${videoLink(4)}`);
+    await expect(say(`!sr ${videoLink(5)}`)).resolves.toContain('already have 1 song');
+    await say(`!sr ${videoLink(5)}`, CHAT_USERS.mod);
+    await expect(say(`!sr ${videoLink(6)}`, CHAT_USERS.mod)).resolves.toContain('already have 1 song');
+    // Saving something else keeps them, and none is only the broadcaster.
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 2 });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toHaveLength(2);
+    await music().saveSettings(OWNER_USER_ID, { exemptRoles: [] });
+    expect((await music().getSettings(OWNER_USER_ID)).exemptRoles).toEqual([]);
+  });
+
+  it('take the whole playlist and nothing else when only it can be requested', async () => {
+    await turnOn();
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(7));
+    await music().saveSettings(OWNER_USER_ID, { playlistOnly: true });
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBe('@Viewer Only the songs of the playlist can be requested.');
+    await expect(say('!sr song 7')).resolves.toBe('@Viewer "Song 7" plays now.');
+  });
+
+  it.each([
+    [{ volume: 101 }], [{ volume: 1.5 }], [{ queueLimit: 0 }], [{ userLimit: 101 }], [{ maxDurationSeconds: 5 }],
+    [{ layout: { x: 0, y: 0, width: 199, height: 300 } }], [{ layout: { x: 1800, y: 0, width: 200, height: 200 } }],
+  ])('refuse settings out of their range: %j', async (changes) => {
+    await expect(music().saveSettings(OWNER_USER_ID, changes)).rejects.toMatchObject({ name: 'MusicError' });
+  });
+});
+
+describe('searching by name', () => {
+  it('needs a key; without one only links work', async () => {
+    await turnOn();
+    await expect(say('!sr never gonna give you up')).resolves.toBe('@Viewer This channel only takes YouTube links.');
+    await expect(say('!sr')).resolves.toBe('@Viewer Write a YouTube link after the command.');
+    await expect(say('!sr https://open.spotify.com/track/1')).resolves.toBe('@Viewer Only YouTube links of a video work.');
+  });
+
+  it('uses the key of the channel, which is stored encrypted', async () => {
+    await turnOn();
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', ' my-key ');
+    network.use(http.get('https://www.googleapis.com/youtube/v3/search', ({ request }) => (
+      request.headers.get('x-goog-api-key') === 'my-key' ? HttpResponse.json({ items: [{ id: { videoId: videoId(9) } }] }) : new HttpResponse(null, { status: 400 })
+    )));
+    await expect(say('!sr the ninth song')).resolves.toBe('@Viewer "Song 9" plays now.');
+    const [row] = await query<{ api_key: string }>('SELECT api_key FROM music_provider_key');
+    expect(row!.api_key).toMatch(/^v1:/);
+    expect(row!.api_key).not.toContain('my-key');
+    await expect(music().setProviderKey(OWNER_USER_ID, 'youtube', 'two words')).rejects.toThrow('That is not an API key.');
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', null);
+    await expect(music().hasProviderKey(OWNER_USER_ID, 'youtube')).resolves.toBe(false);
+  });
+
+  it('says that a video does not exist', async () => {
+    mockYouTube(network, { missing: [4] });
+    await turnOn();
+    await expect(say(`!sr ${videoLink(4)}`)).resolves.toBe('@Viewer That video does not exist.');
+  });
+});
+
+describe('importing a playlist', () => {
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => videoId(from + index));
+
+  it('adds its songs in order, and counts the ones it skips', async () => {
+    mockYouTube(network, { missing: [4, 7] });
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', [...ids(1, 12), videoId(1)])).resolves.toEqual({ added: 9, repeated: 2, unplayable: 2, noRoom: 0, failed: 0 });
+    expect((await music().getPlaylist(OWNER_USER_ID)).map(({ title }) => title)).toEqual([2, 1, 3, 5, 6, 8, 9, 10, 11, 12].map((number) => `Song ${number}`));
+    // Again, nothing changes.
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 3))).resolves.toEqual({ added: 0, repeated: 3, unplayable: 0, noRoom: 0, failed: 0 });
+  });
+
+  it('stops at the most songs a playlist has, whoever cannot be played', async () => {
+    mockYouTube(network, { missing: [498] });
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 495));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(496, 510))).resolves.toEqual({ added: 5, repeated: 0, unplayable: 1, noRoom: 9, failed: 0 });
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(500);
+    await expect(music().addToPlaylist(OWNER_USER_ID, videoLink(900))).rejects.toThrow('A playlist has at most 500 songs.');
+  });
+
+  it('gives up when YouTube stops answering, and says how many are left', async () => {
+    let asked = 0;
+    network.use(http.get('https://www.youtube.com/oembed', () => {
+      asked += 1;
+      return new HttpResponse(null, { status: 500 });
+    }));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 100))).resolves.toEqual({ added: 0, repeated: 0, unplayable: 0, noRoom: 0, failed: 100 });
+    expect(asked).toBe(8);
+  });
+
+  it('refuses what is not an ID of the provider', async () => {
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ['https://evil.test'])).rejects.toThrow('That is not a playlist.');
+  });
+
+  it('empties the queue but the song that plays, and the playlist', async () => {
+    await turnOn();
+    for (const number of [1, 2, 3]) await music().request(OWNER_USER_ID, videoLink(number), { twitchId: null, name: 'x' }, { limit: 'none' });
+    await expect(music().clearQueue(OWNER_USER_ID)).resolves.toBe(2);
+    expect((await music().getQueue(OWNER_USER_ID)).map(({ title }) => title)).toEqual(['Song 1']);
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 3));
+    await expect(music().clearPlaylist(OWNER_USER_ID)).resolves.toBe(3);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toEqual([]);
+  });
+});
+
+describe('the names of the music commands', () => {
+  it('cannot be taken by a command while they are on', async () => {
+    await turnOn();
+    for (const name of ['songs', 'sr', 'currentsong']) {
+      await expect(addCommand(name)).rejects.toThrow(`!${name} is a music command. Use another name, or turn it off in Music.`);
+    }
+    await expect(addCommand('free', 'sr')).rejects.toThrow('!sr is a music command');
+    await music().saveShortcut(OWNER_USER_ID, 'sr', false);
+    await addCommand('sr');
+    await expect(say('!sr')).resolves.toBe('Mine');
+    await music().saveSettings(OWNER_USER_ID, { enabled: false });
+    await addCommand('songs');
+    await expect(say('!songs')).resolves.toBe('Mine');
+  });
+
+  it('do not let the music be turned on while a command is called !songs', async () => {
+    await addCommand('songs');
+    expect(music().isNameTaken(OWNER_USER_ID)).toBe(true);
+    await expect(turnOn()).rejects.toThrow('A command of the channel is called !songs. Rename it to turn the music on.');
+    await channel.services.commands.removeCommand(OWNER_USER_ID, 'songs');
+    await expect(turnOn()).resolves.toMatchObject({ enabled: true });
+  });
+
+  it('leave a taken shortcut off, one by one, until the command is renamed', async () => {
+    await addCommand('sr');
+    await turnOn();
+    await expect(music().getShortcuts(OWNER_USER_ID)).resolves.toEqual([
+      { name: 'sr', enabled: false, taken: true }, { name: 'currentsong', enabled: true, taken: false },
+    ]);
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBe('Mine');
+    await expect(say(`!songs request ${videoLink(1)}`)).resolves.toContain('plays now');
+    await expect(music().saveShortcut(OWNER_USER_ID, 'sr', true)).rejects.toThrow('A command of the channel is called !sr. Rename it to turn this one on.');
+    await channel.services.commands.removeCommand(OWNER_USER_ID, 'sr');
+    await music().saveShortcut(OWNER_USER_ID, 'sr', true);
+    await expect(say(`!sr ${videoLink(2)}`)).resolves.toContain('position 1');
+  });
+});
+
+describe('the queue and the playlist', () => {
+  it('never use an ID twice, so the overlay does not take a new song for the last one', async () => {
+    const requester = { twitchId: '1', name: 'a' };
+    const ids: number[] = [];
+    for (let turn = 0; turn < 5; turn += 1) {
+      const { item } = await music().request(OWNER_USER_ID, videoLink(1), requester);
+      ids.push(item.id);
+      await music().finish(OWNER_USER_ID, item.id);
+    }
+    expect(new Set(ids).size).toBe(5);
+  });
+
+  it('only end the song that plays', async () => {
+    const requester = { twitchId: '1', name: 'a' };
+    const first = await music().request(OWNER_USER_ID, videoLink(1), requester);
+    const second = await music().request(OWNER_USER_ID, videoLink(2), requester);
+    await expect(music().finish(OWNER_USER_ID, second.item.id)).resolves.toBeUndefined();
+    await expect(music().finish(OWNER_USER_ID, first.item.id)).resolves.toMatchObject({ title: 'Song 1' });
+    await expect(titles()).resolves.toEqual(['Song 2']);
+  });
+
+  it('fill an empty queue from the playlist, without repeating the last song when there is another', async () => {
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(1));
+    await expect(music().fillFromPlaylist(OWNER_USER_ID)).resolves.toBe(false);
+    await turnOn();
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
+    for (let turn = 0; turn < 6; turn += 1) {
+      const last = { provider: 'youtube' as const, trackId: videoId(1), title: '', artist: '' };
+      await expect(music().fillFromPlaylist(OWNER_USER_ID, last)).resolves.toBe(true);
+      await expect(titles()).resolves.toEqual(['Song 2']);
+      await music().skip(OWNER_USER_ID);
+    }
+    await say(`!sr ${videoLink(3)}`);
+    await expect(music().fillFromPlaylist(OWNER_USER_ID)).resolves.toBe(false);
+  });
+
+  it('go with the account', async () => {
+    await turnOn();
+    await say(`!sr ${videoLink(1)}`, chatUser({ id: '9', username: 'nine' }));
+    await expect(music().getQueue(OWNER_USER_ID)).resolves.toMatchObject([{ requester: { twitchId: '9', name: 'nine' } }]);
+    await expect(getBootedRepos().music.getQueue(OWNER_USER_ID + 1)).resolves.toEqual([]);
+  });
+});
+
+describe('exporting and importing the music', () => {
+  const transfer = () => getBootedRepos().dataTransfer;
+  const parse = (data: unknown) => channel.services.channels.parseExportedData(JSON.parse(JSON.stringify(data)));
+
+  it('takes settings, commands, and playlist, but neither the queue nor the key', async () => {
+    await expect(transfer().exportUserData(OWNER_USER_ID)).resolves.not.toHaveProperty('music');
+    await turnOn();
+    await music().saveSettings(OWNER_USER_ID, { volume: 20, paused: true, maxDurationSeconds: 600 });
+    await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.SUBSCRIPTOR] });
+    await music().saveShortcut(OWNER_USER_ID, 'currentsong', false);
+    await music().setProviderKey(OWNER_USER_ID, 'youtube', 'my-key');
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(1));
+    await say(`!sr ${videoLink(2)}`, CHAT_USERS.subscriber);
+    const data = await transfer().exportUserData(OWNER_USER_ID);
+    expect(data.music).toMatchObject({
+      settings: { enabled: true, volume: 20, paused: false, maxDurationSeconds: 600 },
+      commands: expect.arrayContaining([{ name: 'request', enabled: true, allowedRoles: [UserRole.SUBSCRIPTOR] }]),
+      disabledShortcuts: ['currentsong'],
+      playlist: [{ provider: 'youtube', trackId: videoId(1), title: 'Song 1', artist: 'Artist' }],
+    });
+    expect(JSON.stringify(data)).not.toContain('my-key');
+
+    await bootApp();
+    channel = createTestChannel();
+    await expect(transfer().importUserData(OWNER_USER_ID, parse(data), false)).resolves.toMatchObject({ music: { added: 1, skipped: 0 } });
+    await expect(transfer().exportUserData(OWNER_USER_ID)).resolves.toEqual(data);
+  });
+
+  it('keeps the music the channel already set up, and only adds songs', async () => {
+    await turnOn();
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(1));
+    const data = await transfer().exportUserData(OWNER_USER_ID);
+    await music().saveSettings(OWNER_USER_ID, { volume: 5 });
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
+    await expect(transfer().importUserData(OWNER_USER_ID, parse(data), false)).resolves.toMatchObject({ music: { added: 0, skipped: 1 } });
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 5 });
+    await transfer().importUserData(OWNER_USER_ID, parse(data), true);
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 50 });
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(1);
+  });
+
+  it('never shares a name: a taken one stays off, and a command that wants one in use is skipped', async () => {
+    await turnOn();
+    const data = await transfer().exportUserData(OWNER_USER_ID);
+    await expect(transfer().importUserData(OWNER_USER_ID, parse({ commands: [{ aliases: ['!sr'], definition: { response: 'x' } }] }), false))
+      .resolves.toMatchObject({ commands: { added: 0, skipped: 1 } });
+
+    await bootApp();
+    channel = createTestChannel();
+    await addCommand('songs');
+    await transfer().importUserData(OWNER_USER_ID, parse(data), false);
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ enabled: false });
+  });
+
+  it.each([
+    [{ settings: { volume: 300 } }],
+    [{ settings: { unknown: 1 } }],
+    [{ settings: {}, commands: [{ name: 'dance', enabled: true, allowedRoles: [] }] }],
+    [{ settings: {}, commands: [], disabledShortcuts: ['nope'] }],
+    [{ settings: {}, commands: [], disabledShortcuts: [], playlist: [{ provider: 'youtube', trackId: 'bad id', title: 'x' }] }],
+    [{ settings: {}, commands: [], disabledShortcuts: [], playlist: [{ provider: 'other', trackId: videoId(1), title: 'x' }] }],
+  ])('refuses a file with wrong music: %j', (broken) => {
+    expect(() => parse({ music: broken })).toThrow();
+  });
+});
+
+describe('a canvas that became smaller', () => {
+  it('keeps the saved place of the video, and its export can still be imported', async () => {
+    await turnOn();
+    await channel.services.overlay.saveSettings(OWNER_USER_ID, { width: 640, height: 360 });
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ layout: { x: 1400, y: 770, width: 480, height: 270 } });
+    await expect(music().saveSettings(OWNER_USER_ID, { volume: 10 })).resolves.toMatchObject({ volume: 10 });
+    const data = await getBootedRepos().dataTransfer.exportUserData(OWNER_USER_ID);
+    const parsed = channel.services.channels.parseExportedData(JSON.parse(JSON.stringify(data)));
+    expect(parsed.music!.settings.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
+  });
+});

@@ -3,6 +3,10 @@ import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { CommandExecutedEvent } from '@runge-bot/core/domain/channel';
 import { BotEventsServer } from '../services/botEvents';
 import { EventBus } from '../services/eventBus';
+import { createAxiosHttpClient } from '../services/httpClient';
+import { MusicAnnouncer } from '../services/musicAnnouncer';
+import { MusicPlayers } from '../services/musicPlayers';
+import { createServices } from '@runge-bot/core/useCases/index';
 import type { ServerNotices } from '../services/serverNotices';
 import type { ServerTelemetry } from '../services/telemetry';
 import { createAccountTokenStore } from '@runge-bot/twitch/auth';
@@ -18,7 +22,7 @@ const RUN_COUNTERS: Record<CommandExecutedEvent['source'], UsageCounter> = {
 
 /**
  * What both the bot and the API use: the repositories, the token store, the overlay events server, the panel events
- * bus, where the notices for the user go, the telemetry, and the usage counters.
+ * bus, the music players, where the notices for the user go, the telemetry, and the usage counters.
  */
 @Global()
 @Module({})
@@ -42,19 +46,44 @@ export class SharedModule {
           }),
         },
         { provide: EventBus, useFactory: () => new EventBus() },
+        MusicAnnouncer,
+        {
+          provide: MusicPlayers,
+          useFactory: (events: EventBus, announcer: MusicAnnouncer) => {
+            const changed = (channelId: number) => events.publish({ type: 'channel.changed', channelId, resource: 'music' });
+            const { music } = createServices(repos, {
+              http: createAxiosHttpClient(),
+              onChange: (channelId) => {
+                void players.sync(channelId);
+                changed(channelId);
+              },
+            });
+            const players = new MusicPlayers(music, {
+              announce: (channelId, message) => announcer.say(channelId, message),
+              onChange: changed,
+            });
+            return players;
+          },
+          inject: [EventBus, MusicAnnouncer],
+        },
         {
           provide: BotEventsServer,
-          useFactory: (events: EventBus) => new BotEventsServer(repos.channels, repos.overlay, {
+          useFactory: (events: EventBus, players: MusicPlayers) => new BotEventsServer(repos.channels, repos.overlay, {
+            listener: players,
+            onConnectionsChange: (channelId) => {
+              events.publish({ type: 'channel.changed', channelId, resource: 'overlay-connections' });
+              events.publish({ type: 'channel.changed', channelId, resource: 'music' });
+            },
             onCommandExecuted: (channelId, { command, source, response }) => {
               usage.count(channelId, RUN_COUNTERS[source]);
               events.publish({ type: 'command.executed', channelId, command, source, response });
             },
             onOverlayAlert: (channelId) => usage.count(channelId, 'overlay_alerts'),
           }),
-          inject: [EventBus],
+          inject: [EventBus, MusicPlayers],
         },
       ],
-      exports: [REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS, ACCOUNT_TOKENS, BotEventsServer, EventBus],
+      exports: [REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS, ACCOUNT_TOKENS, BotEventsServer, EventBus, MusicPlayers, MusicAnnouncer],
     };
   }
 }

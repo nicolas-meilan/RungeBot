@@ -31,6 +31,15 @@ export interface AiHelperConfirmation extends AiHelperItem {
   status: 'pending' | 'accepted' | 'cancelled';
 }
 
+/** What the panel already has for a Twitch event (aiHelperReadyMadeSchema in the contracts). */
+export interface AiHelperReadyMade {
+  event: string;
+  /** What the bot says. */
+  action?: string;
+  /** What the overlay shows. */
+  alert?: { elements: unknown[]; cooldownSeconds?: number; queued?: boolean };
+}
+
 /** Why an answer is missing or cut; the panel says it in its language. */
 export type AiHelperErrorCode = 'context' | 'rate-limit' | 'key' | 'url' | 'timeout' | 'unavailable' | 'incomplete' | 'not-saved';
 

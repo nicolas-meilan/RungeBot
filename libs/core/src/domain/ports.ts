@@ -15,6 +15,10 @@ import type { ChatTimer } from './timers';
 import type {
   NewOverlayAsset, NewOverlayElement, OverlayAsset, OverlayFiredTrigger, OverlaySettings, OverlayTrigger, OverlayTriggerRef,
 } from './overlay';
+import type {
+  MusicCommandSettings, MusicPlaylistItem, MusicProviderId, MusicQueueItem, MusicQueueRejection, MusicRequester, MusicSettings, MusicSong,
+} from './music';
+import type { MusicCommandName, MusicShortcutName } from '../configuration/musicCommands';
 import type { AccountConsent, ChannelUsage, UsageCount } from './telemetry';
 
 /*
@@ -231,6 +235,42 @@ export interface OverlayRepository {
   listStorageKeys: () => Promise<string[]>;
 }
 
+/** The song requests of a channel: its settings, the commands it changed, its queue, and its playlist. */
+export interface MusicRepository {
+  /** The defaults when the channel never changed any. */
+  getSettings: (channelId: number) => Promise<MusicSettings>;
+  /** Saves what is given and leaves the rest as it is. */
+  saveSettings: (channelId: number, changes: Partial<MusicSettings>) => Promise<void>;
+  /** The channel's own key of a provider of songs, stored encrypted. */
+  getProviderKey: (channelId: number, provider: MusicProviderId) => Promise<string | undefined>;
+  setProviderKey: (channelId: number, provider: MusicProviderId, key: string | null) => Promise<void>;
+  /** Only the commands the channel changed. */
+  getCommands: (channelId: number) => Promise<Map<MusicCommandName, MusicCommandSettings>>;
+  saveCommand: (channelId: number, name: MusicCommandName, settings: MusicCommandSettings) => Promise<void>;
+  /** The shortcuts the channel turned off. */
+  getDisabledShortcuts: (channelId: number) => Promise<MusicShortcutName[]>;
+  saveShortcut: (channelId: number, name: MusicShortcutName, enabled: boolean) => Promise<void>;
+  /** The songs in order: the first one is playing. */
+  getQueue: (channelId: number) => Promise<MusicQueueItem[]>;
+  /** Adds a song at the end within the limits, which do not count the song that plays, and says its place (0: it plays now). */
+  addToQueue: (
+    channelId: number, song: MusicSong, requester: MusicRequester, limits: { queue?: number; user?: number },
+  ) => Promise<{ item: MusicQueueItem; position: number } | MusicQueueRejection>;
+  /** Adds a song nobody asked for, only when the queue is empty. */
+  addToEmptyQueue: (channelId: number, song: MusicSong) => Promise<boolean>;
+  /** The song that was removed. */
+  removeFromQueue: (channelId: number, itemId: number) => Promise<MusicQueueItem | undefined>;
+  /** Removes the songs that wait and leaves the one that plays. How many they were. */
+  clearQueue: (channelId: number) => Promise<number>;
+  /** Moves a waiting song right after the one that plays. False when it is not waiting. */
+  promoteInQueue: (channelId: number, itemId: number) => Promise<boolean>;
+  getPlaylist: (channelId: number) => Promise<MusicPlaylistItem[]>;
+  /** Undefined when the song is already there. */
+  addToPlaylist: (channelId: number, song: MusicSong) => Promise<MusicPlaylistItem | undefined>;
+  removeFromPlaylist: (channelId: number, itemId: number) => Promise<boolean>;
+  clearPlaylist: (channelId: number) => Promise<number>;
+}
+
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
 export interface DataTransfer {
   exportUserData: (channelId: number) => Promise<ExportedData>;
@@ -279,6 +319,7 @@ export interface Repositories {
   tokens: TokenRepository;
   panelSessions: PanelSessionRepository;
   overlay: OverlayRepository;
+  music: MusicRepository;
   dataTransfer: DataTransfer;
   telemetry: TelemetryRepository;
 }

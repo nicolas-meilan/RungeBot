@@ -1,6 +1,7 @@
 import './tailwind.css';
 import { createElementNode, type Canvas, type OverlayElement } from './elements';
 import { installErrorReporting } from './errorReports';
+import { createMusicPlayer, isMusicState } from './music';
 import { templateContext, type OverlayBotMessage } from './template';
 
 /** A saved trigger: `key` is the same string the events list in `overlayTriggers`. */
@@ -60,7 +61,10 @@ const isPreview = (value: unknown, token: string): value is PreviewMessage => {
 };
 
 const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
-  const previewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+  const params = new URLSearchParams(window.location.search);
+  const previewMode = params.get('preview') === '1';
+  /** This page is only for the music, in a source of its own (contracts/overlay.ts, overlaySourceSchema): the server sends it no alerts. */
+  const musicOnly = params.get('source') === 'music';
   const active = new Map<number, { node: HTMLElement; done: () => void }>();
   const waiting: Array<() => void> = [];
   let queueBusy = false;
@@ -70,6 +74,10 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   let reconnectDelay = 500;
   let stopped = false;
   const report = runtime.errorsUrl ? installErrorReporting(runtime.errorsUrl) : () => undefined;
+
+  const music = createMusicPlayer(document.body, () => config, (message) => {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  });
 
   const applyCanvas = ({ width, height }: Canvas): void => {
     document.documentElement.style.setProperty('--overlay-width', String(width));
@@ -83,6 +91,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     if (!isConfig(next)) throw new Error('Overlay config has an invalid shape.');
     config = next;
     applyCanvas(next);
+    music.place();
     document.body.dataset.state = 'ready';
   };
 
@@ -152,13 +161,17 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const connect = (): void => {
     if (stopped) return;
-    socket = new WebSocket(runtime.eventsUrl);
-    socket.onopen = () => { reconnectDelay = 500; };
+    socket = new WebSocket(musicOnly ? `${runtime.eventsUrl}?source=music` : runtime.eventsUrl);
+    socket.onopen = () => {
+      reconnectDelay = 500;
+      music.announce();
+    };
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string') return;
       let message: OverlayBotMessage;
       try { message = JSON.parse(event.data) as OverlayBotMessage; } catch { return; }
       if (message.type === 'OVERLAY_CONFIG_CHANGED') void loadConfig().catch(() => undefined);
+      else if (isMusicState(message)) music.apply(message);
       else if (message.type === 'RUNGE_OVERLAY_PREVIEW') {
         if (isPreview(message, runtime.token)) preview(message);
       } else if (config) run(config.triggers, config, message);
@@ -166,6 +179,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     socket.onclose = (event) => {
       if (event.code === POLICY_VIOLATION) {
         stopped = true;
+        music.stop();
         document.body.dataset.state = 'token-expired';
         return;
       }
@@ -203,7 +217,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     return;
   }
   connect();
-  const previews = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(PREVIEW_CHANNEL);
+  const previews = musicOnly || typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(PREVIEW_CHANNEL);
   previews?.addEventListener('message', (event: MessageEvent) => {
     if (isPreview(event.data, runtime.token)) preview(event.data);
   });

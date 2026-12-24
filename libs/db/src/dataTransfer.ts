@@ -2,7 +2,7 @@ import { UserRole, normalizeAllowedRoles } from '@runge-bot/core/actions/userRol
 import type { ChatEventSourceType } from '@runge-bot/core/configuration/chatEvents';
 import { parseChatCommandDefinition } from '@runge-bot/core/services/chatCommandExecutor';
 import type {
-  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedOverlay, ExportedOverlayTrigger,
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedMusic, ExportedOverlay, ExportedOverlayTrigger,
   ExportedTimer, ImportSummary,
 } from '@runge-bot/core/domain/dataTransfer';
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH, type OverlayMediaType } from '@runge-bot/core/domain/overlay';
@@ -10,6 +10,11 @@ import type { CommandPermissionRepository, DataTransfer } from '@runge-bot/core/
 import { CHAT_LIST_TIMESTAMP_FIELD } from '@runge-bot/core/domain/lists';
 import { normalizeReactionText } from '@runge-bot/core/services/reactionMatcher';
 import { fitElementToCanvas } from '@runge-bot/core/useCases/overlay';
+import { MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES } from '@runge-bot/core/configuration/musicCommands';
+import {
+  insertMusicPlaylistItem, saveMusicCommand, saveMusicSettings, saveMusicShortcut, selectDisabledMusicShortcuts, selectMusicCommands,
+  selectMusicPlaylist, selectMusicSettings,
+} from './music';
 import { insertChatReaction, selectChatReactions } from './chatReactions';
 import { createOverlayToken, ensureChannelStateRow } from './channels';
 import { CHANNEL_SETTING_COLUMNS, DEFAULT_SETTING_COLUMNS, settingsToColumns, storedSettingsFromRow } from './channelSettings';
@@ -150,6 +155,17 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     };
   };
 
+  /** Undefined while the channel never touched its music. */
+  const exportMusic = async (userId: number): Promise<ExportedMusic | undefined> => {
+    const commands = [...await selectMusicCommands(kysely, permissions, userId)].map(([name, command]) => ({ name, ...command }));
+    const disabledShortcuts = await selectDisabledMusicShortcuts(kysely, userId);
+    const playlist = (await selectMusicPlaylist(kysely, userId)).map(({ provider, trackId, title, artist }) => ({ provider, trackId, title, artist }));
+    const row = await kysely.selectFrom('music_settings').select('user_id').where('user_id', '=', userId).executeTakeFirst();
+    if (!row && !commands.length && !disabledShortcuts.length && !playlist.length) return undefined;
+    // Paused is of the moment, like the queue.
+    return { settings: { ...await selectMusicSettings(kysely, permissions, userId), paused: false }, commands, disabledShortcuts, playlist };
+  };
+
   const exportUserData = async (userId: number): Promise<ExportedData> => {
     const settingsRow = await kysely.selectFrom('chat_channel_settings')
       .select(Object.values(CHANNEL_SETTING_COLUMNS))
@@ -199,6 +215,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     }
     const settings = settingsRow ? storedSettingsFromRow(settingsRow) : {};
     const overlay = await exportOverlay(userId);
+    const music = await exportMusic(userId);
     return {
       ...(Object.keys(settings).length > 0 ? { settings } : {}),
       commands: await exportCommands(userId),
@@ -207,6 +224,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       timers,
       lists,
       ...(overlay ? { overlay } : {}),
+      ...(music ? { music } : {}),
     };
   };
 
@@ -220,6 +238,11 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     await trx.deleteFrom('overlay_trigger')
       .where('overlay_id', 'in', trx.selectFrom('overlay').select('id').where('user_id', '=', userId))
       .execute();
+    // Everything of the music but the keys of the providers, which no export has.
+    await trx.deleteFrom('music_queue_item').where('user_id', '=', userId).execute();
+    await trx.deleteFrom('music_playlist_item').where('user_id', '=', userId).execute();
+    await trx.deleteFrom('music_command').where('user_id', '=', userId).execute();
+    await trx.deleteFrom('music_settings').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_reaction').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_event').where('user_id', '=', userId).execute();
     await trx.deleteFrom('chat_timer').where('user_id', '=', userId).execute();
@@ -278,7 +301,14 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     summary: ImportSummary,
     replaceExisting: boolean,
   ) => {
+    // The names the music of the channel uses are not free, like the ones of its commands.
+    const reserved = (await selectMusicSettings(trx, permissions, userId)).enabled ? [MUSIC_COMMAND.slice(1), ...MUSIC_SHORTCUT_NAMES] : [];
+    const disabled: string[] = reserved.length ? await selectDisabledMusicShortcuts(trx, userId) : [];
     for (const command of commands) {
+      if (command.aliases.some((alias) => reserved.includes(alias) && !disabled.includes(alias))) {
+        summary.commands.skipped += 1;
+        continue;
+      }
       const existing = await trx.selectFrom('chat_command_alias')
         .select('chat_command_value_id')
         .distinct()
@@ -429,6 +459,28 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
   };
 
   /**
+   * Adds the songs the playlist lacks and, in a channel that never touched its music (or a forced import), the
+   * settings and commands. A name one of the channel's commands has stays off, as when it is turned on in the panel.
+   */
+  const importMusic = async (trx: Kysely<Tables>, userId: number, music: ExportedMusic, force: boolean, summary: ImportSummary) => {
+    const configured = await trx.selectFrom('music_settings').select('user_id').where('user_id', '=', userId).executeTakeFirst()
+      ?? await trx.selectFrom('music_command').select('user_id').where('user_id', '=', userId).executeTakeFirst();
+    let changed = false;
+    if (force || !configured) {
+      const taken = new Set((await trx.selectFrom('chat_command_alias').select('alias').where('user_id', '=', userId).execute()).map(({ alias }) => alias));
+      const enabled = music.settings.enabled && !taken.has(MUSIC_COMMAND.slice(1));
+      await saveMusicSettings(trx, permissions, userId, { ...music.settings, enabled });
+      for (const { name, ...command } of music.commands) await saveMusicCommand(trx, permissions, userId, name, command);
+      for (const name of MUSIC_SHORTCUT_NAMES) {
+        if (music.disabledShortcuts.includes(name) || taken.has(name)) await saveMusicShortcut(trx, userId, name, false);
+      }
+      changed = true;
+    }
+    for (const song of music.playlist) if (await insertMusicPlaylistItem(trx, userId, song)) changed = true;
+    summary.music[changed ? 'added' : 'skipped'] += 1;
+  };
+
+  /**
    * Imports parsed data for one user in a single transaction. By default, existing data is kept and
    * only missing data is added. `replaceCommands` updates commands with matching aliases while
    * keeping every other item. `force` replaces all data only when `replaceCommands` is false.
@@ -447,6 +499,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       timers: { added: 0, skipped: 0 },
       lists: { added: 0, skipped: 0 },
       overlay: { added: 0, skipped: 0 },
+      music: { added: 0, skipped: 0 },
     };
     await db.transaction(async (trx) => {
       // The channel rows (settings with the bot, and the overlay with its token) are never replaced.
@@ -502,6 +555,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       }
       await importLists(trx, userId, data.lists, summary);
       if (data.overlay) await importOverlay(trx, userId, data.overlay, { force: force && !replaceCommands, replaceCommands }, summary);
+      if (data.music) await importMusic(trx, userId, data.music, force && !replaceCommands, summary);
     });
     return summary;
   };

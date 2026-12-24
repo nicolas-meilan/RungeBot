@@ -11,6 +11,7 @@ import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { ExportRoot } from '@runge-bot/core/useCases/exportTree';
 import type { Services } from '@runge-bot/core/useCases/index';
 import { BotEventsServer } from '../../../services/botEvents';
+import { MusicPlayers } from '../../../services/musicPlayers';
 import { OVERLAY_ASSETS, REPOSITORIES, SERVICES } from '../../tokens';
 import { ChannelChanges } from '../channelChanges';
 import { getOverlayPageUrlFor } from '../overlayPage';
@@ -36,6 +37,7 @@ export class ChannelController {
     @Inject(BotEventsServer) private readonly overlays: BotEventsServer,
     @Inject(ChannelChanges) private readonly changes: ChannelChanges,
     @Inject(OVERLAY_ASSETS) private readonly library: OverlayAssetLibrary,
+    @Inject(MusicPlayers) private readonly players: MusicPlayers,
   ) {}
 
   @Get('overlay')
@@ -160,6 +162,7 @@ export class ChannelController {
     await this.repos.channelSettings.refreshChannelSettings();
     await this.changes.timersChanged(channel.databaseId);
     this.overlays.sendOverlayConfigChanged(channel.databaseId);
+    void this.players.sync(channel.databaseId);
     return summary;
   }
 }

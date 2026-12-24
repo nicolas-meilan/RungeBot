@@ -2,6 +2,7 @@ import { ChatPort, ChatUser } from '../../domain/chat';
 import { ChannelContext } from '../../domain/channel';
 
 import logger from '../../utils/logger';
+import { describeMusicCommands } from '../music/musicChat';
 
 import {
   AI_MAX_QUEUE_SIZE,
@@ -77,7 +78,7 @@ const askAiInternal = async (
     const content = await requestAiCompletion(
       channel,
       session.models,
-      buildConversation(session.memory, channel, username, question),
+      buildConversation(session.memory, channel, username, question, await describeMusicCommands(channel)),
       session.options,
     );
     if (!content) return;

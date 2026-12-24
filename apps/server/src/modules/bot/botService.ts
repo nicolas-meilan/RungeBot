@@ -7,6 +7,8 @@ import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { BotSupervisor } from '../../runtime/botSupervisor';
 import { BotEventsServer } from '../../services/botEvents';
 import { EventBus } from '../../services/eventBus';
+import { MusicAnnouncer } from '../../services/musicAnnouncer';
+import { MusicPlayers } from '../../services/musicPlayers';
 import type { ServerNotices } from '../../services/serverNotices';
 import type { UsageStats } from '../../services/usageStats';
 import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS } from '../tokens';
@@ -31,6 +33,8 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     @Inject(SERVER_NOTICES) private readonly notices: ServerNotices,
     @Inject(TELEMETRY) private readonly telemetry: Telemetry,
     @Inject(USAGE_STATS) private readonly usage: UsageStats,
+    @Inject(MusicPlayers) private readonly musicPlayers: MusicPlayers,
+    @Inject(MusicAnnouncer) private readonly musicAnnouncer: MusicAnnouncer,
   ) {}
 
   /** Logins of the channels the bot runs. */
@@ -44,13 +48,17 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       overlays: this.botEvents,
       tokens: this.tokens,
       onStatusChange: (channelId, status) => this.events.publish({ type: 'channel.status', channelId, status }),
-      onChannelChange: (channelId, resource) => this.events.publish({ type: 'channel.changed', channelId, resource }),
+      onChannelChange: (channelId, resource) => {
+        if (resource === 'music') void this.musicPlayers.sync(channelId);
+        this.events.publish({ type: 'channel.changed', channelId, resource });
+      },
       onChannelFailed: (channel, error) => {
         this.telemetry.captureError(error, { source: 'channel_failed' });
         this.notices({ kind: 'channel-failed', channel: channel.name });
       },
     });
     this.supervisor = supervisor;
+    this.musicAnnouncer.useVoice((channelId, message) => supervisor.say(channelId, message));
     this.stopWatchingLive = this.usage.watchLiveChannels(() => supervisor.liveChannelIds());
     // Twitch rejected an account's tokens (they were deleted): its channels stop until it logs in again.
     this.stopListening = this.tokens.onLoginExpired((account) => {
@@ -93,6 +101,7 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
   async beforeApplicationShutdown(): Promise<void> {
     const supervisor = this.supervisor;
     this.supervisor = undefined;
+    this.musicAnnouncer.useVoice(undefined);
     this.stopListening?.();
     this.stopListening = undefined;
     this.stopWatchingLive?.();

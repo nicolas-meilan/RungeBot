@@ -591,9 +591,7 @@ describe('start', () => {
   it('rejects arguments before starting anything, pointing to channel:add', async () => {
     await runStart('streamer');
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
-    expect(console.error).toHaveBeenCalledWith('Application startup failed:', new Error(
-      'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>, also while it runs.',
-    ));
+    expect(console.error).toHaveBeenCalledWith('Application startup failed:', 'Usage: yarn start. It starts every channel that is ready; add a channel with yarn channel:add <broadcaster> <bot>, also while it runs.');
     expect(app.runServer).not.toHaveBeenCalled();
   });
 

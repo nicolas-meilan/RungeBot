@@ -241,7 +241,7 @@ export type Block =
 
 /** The pages of the guide, in the order of its index. */
 export const GUIDE_PAGE_IDS = [
-  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'ai', 'builtins', 'tools', 'recipes', 'help',
+  'start', 'channel', 'commands', 'variables', 'functions', 'subcommands', 'requests', 'defaults', 'lists', 'reactions', 'events', 'timers', 'overlay', 'music', 'ai', 'builtins', 'tools', 'recipes', 'help',
 ] as const;
 
 /** The comparisons with other bots: only the public site's index lists them, for whoever is still choosing one. */

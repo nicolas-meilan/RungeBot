@@ -3,7 +3,7 @@ import { channelStatusSchema } from './channels';
 
 /** What changed in a channel through the API: the panels showing it reload that part. */
 export const channelResourceSchema = z.enum([
-  'commands', 'reactions', 'events', 'timers', 'lists', 'variables', 'settings', 'overlay', 'import', 'messages',
+  'commands', 'reactions', 'events', 'timers', 'lists', 'variables', 'settings', 'overlay', 'overlay-connections', 'music', 'import', 'messages',
 ]);
 export type ChannelResource = z.infer<typeof channelResourceSchema>;
 

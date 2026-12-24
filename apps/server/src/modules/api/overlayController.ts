@@ -1,6 +1,6 @@
-import type { ServerResponse } from 'http';
+import type { IncomingMessage, ServerResponse } from 'http';
 import {
-  Body, Controller, Get, Headers, HttpCode, Inject, InternalServerErrorException, NotFoundException, Param, Post, Res,
+  Body, Controller, Get, Headers, HttpCode, Inject, InternalServerErrorException, NotFoundException, Param, Post, Req, Res,
 } from '@nestjs/common';
 import { overlayErrorReportSchema, type OverlayErrorReport, type OverlayPublicConfig } from '@runge-bot/contracts/overlay';
 import type { Repositories } from '@runge-bot/core/domain/ports';
@@ -9,7 +9,7 @@ import type { ServerTelemetry } from '../../services/telemetry';
 import { REPOSITORIES, TELEMETRY } from '../tokens';
 import { ZodBody } from './channels/validation';
 import { toTriggerAnswer } from './channels/overlayController';
-import { renderOverlayPage } from './overlayPage';
+import { getOverlayRedirect, renderOverlayPage } from './overlayPage';
 
 /** How often one overlay may report an error. */
 export const OVERLAY_ERROR_INTERVAL_MS = 10_000;
@@ -55,6 +55,8 @@ export class OverlayController {
   async page(
     @Param('token') token: string,
     @Headers('host') host: string | undefined,
+    @Headers('sec-fetch-dest') destination: string | undefined,
+    @Req() req: IncomingMessage,
     // Only the page is HTML: errors keep Nest's JSON body and content type.
     @Res({ passthrough: true }) res: ServerResponse,
   ): Promise<string> {
@@ -66,10 +68,18 @@ export class OverlayController {
       throw new InternalServerErrorException('Error loading the overlay');
     }
     if (channelId === undefined) throw new NotFoundException('Page not found');
+    // Only the page of a source: the panel's preview is a frame that has to share the panel's origin.
+    const redirect = destination === 'document' ? getOverlayRedirect(host, req.url ?? `/overlay/${token}`) : undefined;
+    if (redirect) {
+      res.statusCode = 302;
+      res.setHeader('Location', redirect);
+      return '';
+    }
     try {
       const html = await renderOverlayPage(token, host);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Referrer-Policy', 'no-referrer');
+      // Never the path (it has the token), but YouTube's player refuses a page that does not say its origin.
+      res.setHeader('Referrer-Policy', 'origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return html;
     } catch (error) {

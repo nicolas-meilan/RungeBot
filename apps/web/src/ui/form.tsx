@@ -50,12 +50,13 @@ export const Field = ({ label, labelAction, htmlFor, hint, hintId, className, ch
 );
 
 /** A native checkbox with its text, for choices inside a form. */
-export const Checkbox = ({ children, className, ...props }: Omit<ComponentProps<'input'>, 'type'> & { children: ReactNode }) => (
-  <label className={cn('inline-flex min-h-10 cursor-pointer items-center gap-3 text-sm text-fg-soft select-none', className)}>
+export const Checkbox = ({ children, className, small = false, ...props }: Omit<ComponentProps<'input'>, 'type'> & { small?: boolean; children: ReactNode }) => (
+  <label className={cn('inline-flex cursor-pointer items-center text-fg-soft select-none', small ? 'min-h-8 gap-2 text-xs' : 'min-h-10 gap-3 text-sm', className)}>
     <input
       type="checkbox"
       className={cn(
-        'grid size-[18px] shrink-0 cursor-pointer appearance-none place-content-center rounded-[5px] border border-line-strong bg-bg transition-colors',
+        'grid shrink-0 cursor-pointer appearance-none place-content-center border border-line-strong bg-bg transition-colors',
+        small ? 'size-4 rounded-[4px]' : 'size-[18px] rounded-[5px]',
         'checked:border-accent checked:bg-accent hover:border-fg-muted/60',
         "before:size-2.5 before:scale-0 before:bg-on-accent before:transition-transform before:content-[''] before:[clip-path:polygon(14%_44%,0_65%,50%_100%,100%_16%,80%_0%,43%_62%)] checked:before:scale-100",
       )}

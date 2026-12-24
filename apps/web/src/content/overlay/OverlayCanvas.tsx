@@ -1,5 +1,5 @@
 import { MonitorPlay, Play } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlaySettings } from '@runge-bot/contracts/overlay';
 import { richTextOf, textStyleOf } from '@runge-bot/contracts/overlayText';
@@ -7,13 +7,13 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Input, Label } from '../../ui/form';
 import { cn } from '../../ui/cn';
+import { CanvasStage, fittedCanvasStyle, type StageBox } from './CanvasStage';
 import {
-  composeHtmlDocument, elementLayout, hasCanvasBox, moveLayout, resizeLayout, type ElementDraft, type Layout,
+  composeHtmlDocument, elementLayout, hasCanvasBox, type ElementDraft, type Layout,
 } from './overlayModel';
 import { RichTextPreview } from './RichTextPreview';
 
 export type CanvasTab = 'edit' | 'preview';
-type Interaction = { index: number; mode: 'move' | 'resize'; startX: number; startY: number; layout: Layout };
 
 const SIZE = /^([0-9]{1,4})x([0-9]{1,4})$/;
 const parseSize = (text: string): OverlaySettings | undefined => {
@@ -29,9 +29,6 @@ const cleanSize = (value: string) => {
   const separator = normalized.indexOf('x');
   return separator < 0 ? normalized : `${normalized.slice(0, separator)}x${normalized.slice(separator + 1).replace(/x/g, '')}`;
 };
-
-// Low enough to leave the selected element's settings in view under it.
-const CANVAS_MAX_HEIGHT = 'min(45dvh, 520px)';
 
 const tabClass = (active: boolean) => cn('rounded-md px-3 py-1.5 text-sm font-medium', active ? 'bg-active text-fg shadow-card' : 'text-fg-muted hover:text-fg');
 
@@ -95,12 +92,8 @@ export const OverlayCanvas = ({
   onTabChange: (tab: CanvasTab) => void;
 }) => {
   const { t } = useTranslation();
-  const canvas = useRef<HTMLDivElement>(null);
-  const interaction = useRef<Interaction | undefined>(undefined);
   const assetOf = (element: ElementDraft) => (element.assetId === undefined ? undefined : assets.find((asset) => asset.id === element.assetId));
-  const aspectRatio = `${Math.max(1, width)} / ${Math.max(1, height)}`;
-  // As wide as the card, but never taller than the view: any resolution fits whole, without scroll.
-  const fitted = { aspectRatio, width: `min(100%, calc(${CANVAS_MAX_HEIGHT} * ${Math.max(1, width)} / ${Math.max(1, height)}))` };
+  const indexOf = (uid: string) => elements.findIndex((element) => element.uid === uid);
   // The preview page is laid out at the canvas resolution, as in OBS, and drawn scaled down to the fitted box.
   const previewBox = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(0);
@@ -115,23 +108,7 @@ export const OverlayCanvas = ({
     return () => observer.disconnect();
   }, [width, height, tab, previewUrl]);
 
-  const begin = (event: ReactPointerEvent<HTMLElement>, index: number, mode: Interaction['mode']) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    interaction.current = { index, mode, startX: event.clientX, startY: event.clientY, layout: elementLayout(elements[index]!.config, width, height) };
-  };
-  const move = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const current = interaction.current;
-    const bounds = canvas.current?.getBoundingClientRect();
-    if (!current || !bounds || bounds.width === 0 || bounds.height === 0) return;
-    const dx = (event.clientX - current.startX) * (width / bounds.width);
-    const dy = (event.clientY - current.startY) * (height / bounds.height);
-    onLayoutChange(current.index, (current.mode === 'move' ? moveLayout : resizeLayout)(current.layout, dx, dy, width, height));
-  };
-  const end = () => { interaction.current = undefined; };
-
-  const box = (element: ElementDraft, index: number) => {
+  const box = (element: ElementDraft, index: number): StageBox => {
     const asset = assetOf(element);
     const layout = elementLayout(element.config, width, height);
     const name = element.type === 'media' ? asset?.originalName ?? '' : element.type === 'iframe' ? t('overlay.externalPage') : t(`overlay.types.${element.type}`);
@@ -158,25 +135,7 @@ export const OverlayCanvas = ({
         <track kind="captions" src="data:text/vtt,WEBVTT" srcLang="en" label="Captions" />
       </video>;
     }
-    return (
-      <div
-        key={element.uid} aria-label={name}
-        className={cn('absolute cursor-move touch-none overflow-hidden rounded-md border shadow-lg', editing === index ? 'border-accent ring-2 ring-accent/50' : highlighted === index ? 'border-white ring-2 ring-white/60' : 'border-white/70')}
-        style={{ left: `${layout.x / width * 100}%`, top: `${layout.y / height * 100}%`, width: `${layout.width / width * 100}%`, height: `${layout.height / height * 100}%`, zIndex: index + 1 }}
-        onPointerDown={(event) => {
-          if ((event.target as HTMLElement).closest('button')) return;
-          onSelectElement(index);
-          begin(event, index, 'move');
-        }}
-      >
-        {content}
-        <button
-          type="button" aria-label={t('overlay.resizeElement', { name })}
-          onPointerDown={(event) => { event.stopPropagation(); begin(event, index, 'resize'); }}
-          className="absolute right-0 bottom-0 size-4 cursor-nwse-resize border-t-2 border-l-2 border-white bg-accent"
-        />
-      </div>
-    );
+    return { key: element.uid, name, layout, content, look: editing === index ? 'selected' : highlighted === index ? 'highlighted' : undefined };
   };
   const boxes = elements.flatMap((element, index) => (hasCanvasBox(element, assetOf(element)) ? [box(element, index)] : []));
 
@@ -199,22 +158,22 @@ export const OverlayCanvas = ({
       </div>
       <div role="tabpanel" aria-label={t('overlay.layout.title')} hidden={tab !== 'edit'}>
         <div role="region" aria-label={t('overlay.layout.title')} data-testid="overlay-editing-canvas-viewport" className="flex justify-center rounded-xl">
-          <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-            {boxes}
-            {boxes.length === 0 && <p className="absolute inset-0 m-auto flex items-center justify-center text-center text-xs text-white/60">{t('overlay.layout.empty')}</p>}
-          </div>
+          <CanvasStage
+            width={width} height={height} boxes={boxes} empty={t('overlay.layout.empty')}
+            onSelect={(uid) => onSelectElement(indexOf(uid))} onLayoutChange={(uid, layout) => onLayoutChange(indexOf(uid), layout)}
+          />
         </div>
       </div>
       <div role="tabpanel" aria-label={t('overlay.previewTitle')} hidden={tab !== 'preview'} className="flex flex-col gap-3">
         <div role="region" aria-label={t('overlay.previewTitle')} data-testid="overlay-preview-canvas-viewport" className="flex justify-center rounded-xl">
           {previewUrl
-            ? <div ref={previewBox} className="relative shrink-0 overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fitted}>
+            ? <div ref={previewBox} className="relative shrink-0 overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fittedCanvasStyle(width, height)}>
               <iframe
                 key={previewUrl} ref={previewFrame} title={t('overlay.previewTitle')} src={previewUrl} allow="autoplay" className="absolute top-0 left-0 border-0 bg-transparent"
                 style={{ width: `${width}px`, height: `${height}px`, transform: `scale(${previewScale})`, transformOrigin: '0 0' }}
               />
             </div>
-            : <div className="shrink-0 rounded-xl border border-dashed border-line-strong" style={fitted} />}
+            : <div className="shrink-0 rounded-xl border border-dashed border-line-strong" style={fittedCanvasStyle(width, height)} />}
         </div>
       </div>
       <div className="flex justify-end">

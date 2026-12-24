@@ -4,7 +4,7 @@ import type { en } from '../i18n/en';
 type KnownError = keyof typeof en.errors.known;
 
 /**
- * The server's messages about commands, reactions, events, timers, lists, and Twitch logins that the panel says in the person's
+ * The server's messages about commands, reactions, events, timers, lists, music, and Twitch logins that the panel says in the person's
  * language: the named groups fill the translation. A test checks that each one is still a message of the server.
  */
 export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> = [
@@ -54,6 +54,26 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^The (?:panel login|login of \S+|login) did not grant: .+\.$/, 'loginPermissions'],
   [/^Twitch did not say which channels you moderate\. Try again\.$/, 'loginModeratedChannels'],
   [/^Twitch did not give a login code\. Try again\.$/, 'loginCodeUnavailable'],
+  [/^!(?<name>\S+) is a music command\. Use another name, or turn it off in Music\.$/, 'musicName'],
+  [/^A command of the channel is called (?<name>\S+)\. Rename it to turn (?:the music|this one) on\.$/, 'musicTaken'],
+  [/^Only YouTube links of a video work\.$/, 'musicLink'],
+  [/^Write a YouTube link after the command\.$/, 'musicLink'],
+  [/^This channel only takes YouTube links\.$/, 'musicOnlyLinks'],
+  [/^That video does not exist\.$/, 'musicNotFound'],
+  [/^That video cannot be played outside YouTube\.$/, 'musicNotEmbeddable'],
+  [/^YouTube is not answering\. Try again in a moment\.$/, 'musicUnavailable'],
+  [/^The YouTube search limit of today was reached\. Use a YouTube link\.$/, 'musicSearchLimit'],
+  [/^YouTube rejected the API key of this channel\. Use a YouTube link\.$/, 'musicKeyRejected'],
+  [/^No song was found with that name\.$/, 'musicNoResults'],
+  [/^That is not an API key\.$/, 'musicKeyInvalid'],
+  [/^The queue is full\.$/, 'musicQueueFull'],
+  [/^"(?<name>.*)" is already in the queue\.$/, 'musicQueued'],
+  [/^"(?<name>.*)" is already in the playlist\.$/, 'musicSaved'],
+  [/^A playlist has at most (?<max>\d+) songs\.$/, 'musicPlaylistFull'],
+  [/^That song is no longer (?:in the queue|waiting|in the playlist)\.$/, 'musicGone'],
+  [/^The video must be at least (?<max>\d+) x \d+\.$/, 'musicVideoSize'],
+  [/^The video must fit inside the canvas\.$/, 'musicVideoOutside'],
+  [/^The longest song goes from \d+ seconds to 24 hours\.$/, 'musicDuration'],
 ];
 
 /** The message in the person's language when it is a known one; otherwise, as the server wrote it. */

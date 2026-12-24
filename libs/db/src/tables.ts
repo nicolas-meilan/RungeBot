@@ -1,3 +1,4 @@
+import type { MusicProviderId } from '@runge-bot/core/domain/music';
 import type { Generated } from 'kysely';
 
 /**
@@ -212,6 +213,76 @@ export interface ChatListItemTable {
   created_at: number;
 }
 
+/** Song requests of a channel; without a row, music is off and everything has its default. */
+export interface MusicSettingsTable {
+  user_id: number;
+  enabled: Generated<number>;
+  video_visible: Generated<number>;
+  x: Generated<number>;
+  y: Generated<number>;
+  width: Generated<number>;
+  height: Generated<number>;
+  volume: Generated<number>;
+  paused: Generated<number>;
+  queue_limit: Generated<number>;
+  user_limit: Generated<number>;
+  max_duration_seconds: number | null;
+  playlist_enabled: Generated<number>;
+  playlist_only: Generated<number>;
+  separate_source: Generated<number>;
+}
+
+/** The roles without the limit of songs per person; none means only the broadcaster. */
+export interface MusicExemptRoleTable {
+  user_id: number;
+  role_id: number;
+}
+
+/** The channel's own API key of a provider of songs, encrypted. */
+export interface MusicProviderKeyTable {
+  user_id: number;
+  provider: MusicProviderId;
+  api_key: string;
+}
+
+/** A music command the channel changed; the rest keep their defaults. */
+export interface MusicCommandTable {
+  user_id: number;
+  command: string;
+  enabled: Generated<number>;
+}
+
+/** The roles that can run a changed music command; none means only the broadcaster. */
+export interface MusicCommandRoleTable {
+  user_id: number;
+  command: string;
+  role_id: number;
+}
+
+/** The songs of a channel in order: the first one is playing. One without a requester came from the playlist. */
+export interface MusicQueueItemTable {
+  id: number;
+  user_id: number;
+  position: number;
+  provider: MusicProviderId;
+  track_id: string;
+  title: string;
+  artist: string;
+  requester_twitch_id: string | null;
+  requester_name: string | null;
+  created_at: number;
+}
+
+export interface MusicPlaylistItemTable {
+  id: Generated<number>;
+  user_id: number;
+  position: number;
+  provider: MusicProviderId;
+  track_id: string;
+  title: string;
+  artist: string;
+}
+
 export interface OauthTokensTable {
   user_id: number;
   access_token: string;
@@ -252,6 +323,13 @@ export interface Tables {
   chat_timer: ChatTimerTable;
   chat_list: ChatListTable;
   chat_list_item: ChatListItemTable;
+  music_settings: MusicSettingsTable;
+  music_provider_key: MusicProviderKeyTable;
+  music_command: MusicCommandTable;
+  music_command_role: MusicCommandRoleTable;
+  music_exempt_role: MusicExemptRoleTable;
+  music_queue_item: MusicQueueItemTable;
+  music_playlist_item: MusicPlaylistItemTable;
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
   installation: InstallationTable;

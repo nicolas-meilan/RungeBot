@@ -16,7 +16,7 @@ import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { currentLanguage } from '../../i18n';
-import { FirstCreateCoach, firstCreateAction, firstReactionPhrases, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, firstCreateAction, firstReactionPhrases, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { TemplateField } from '../template/TemplateField';
 import { useItemForm } from '../useItemForm';
@@ -94,10 +94,10 @@ const ReactionForm = ({ channelId, reaction }: { channelId: string; reaction?: R
   const isAdding = !reaction;
   const firstCreate = useFirstCreateGuide(channelId, 'reactions');
   const [variablesOpen, setVariablesOpen] = useState(false);
-  // Closing the guide keeps the greeting it started with.
-  const [starter] = useState(() => (firstCreate.active
+  // Closing the guide keeps the greeting it started with; opened later, only the fields nobody touched take it.
+  const starter = firstCreate.opened
     ? { phrases: firstReactionPhrases(currentLanguage()), action: firstCreateAction('reactions', currentLanguage()) }
-    : { phrases: '', action: '' }));
+    : { phrases: '', action: '' };
   const { form, dirty, set, markSaved } = useItemForm({
     phrases: reaction ? joinPhrases(reaction.phrases) : starter.phrases,
     action: reaction?.action ?? starter.action,
@@ -139,7 +139,7 @@ const ReactionForm = ({ channelId, reaction }: { channelId: string; reaction?: R
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} />
-      {isAdding && <FirstCreateCoach resource="reactions" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
+      {isAdding && <FirstCreateCoach resource="reactions" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && <ReactionOrCommand channelId={channelId} />}
       {guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('reactionEditor.formLabel')}>
@@ -180,7 +180,7 @@ export const NewReactionPage = () => {
   const channel = useCurrentChannel();
   return (
     <>
-      <PageHeader back={<BackToReactions channelId={channel.id} />} title={t('reactionEditor.newTitle')} description={t('reactionEditor.newDescription')} actions={<GuideLink page="reactions" />} />
+      <PageHeader back={<BackToReactions channelId={channel.id} />} title={t('reactionEditor.newTitle')} description={t('reactionEditor.newDescription')} actions={<><GuideLink page="reactions" /><GuideHelpButton channelId={channel.id} resource="reactions" /></>} />
       <ReactionForm channelId={channel.id} />
     </>
   );

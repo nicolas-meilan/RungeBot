@@ -17,7 +17,7 @@ import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
-import { useFirstCreateGuide } from '../FirstCreateGuide';
+import { GuideHelpLabel, useFirstCreateGuide } from '../FirstCreateGuide';
 import { eventLabel, eventListSchema, eventSubLabel, eventSubWhen, type EventSource } from './events';
 
 /** A part of the page's card: the Twitch events, or the channel point rewards. */
@@ -89,6 +89,8 @@ export const EventsPage = () => {
   const find = (sourceType: EventSource, eventKey: string) => events.data?.find((event) => (
     event.sourceType === sourceType && event.eventKey === eventKey
   ));
+  // The guide configures an event: the first one that has no action.
+  const freeEvent = events.data && EVENTSUB_EVENT_KEYS.find((eventKey) => find('eventsub', eventKey) === undefined);
   const text = search.trim().toLowerCase();
   const matchingEventKeys = EVENTSUB_EVENT_KEYS.filter((eventKey) => {
     if (!text) return true;
@@ -114,6 +116,9 @@ export const EventsPage = () => {
           <>
             <GuideLink page="events" />
             <RecipeLink group="events" />
+            {freeEvent
+              ? <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/events/$sourceType/$eventKey" params={{ channelId: channel.id, sourceType: 'eventsub', eventKey: freeEvent }} onClick={firstCreate.openThere}><GuideHelpLabel /></Link>
+              : <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/events/new" params={{ channelId: channel.id }} onClick={firstCreate.openThere}><GuideHelpLabel /></Link>}
             <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/events/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
               <Plus aria-hidden />
               {t('events.newReward')}

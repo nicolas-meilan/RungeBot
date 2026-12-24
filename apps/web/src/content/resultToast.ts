@@ -10,14 +10,16 @@ export const useResultToast = () => {
     failed,
     /**
      * Waits for a write (mutateAsync) and says how it ended. A promise, not the callbacks of `mutate`,
-     * because those do not run once the component is gone, like the row of what was just deleted.
+     * because those do not run once the component is gone, like the row of what was just deleted. Whether it went well.
      */
-    report: async (write: Promise<unknown>, done: string): Promise<void> => {
+    report: async (write: Promise<unknown>, done: string): Promise<boolean> => {
       try {
         await write;
         showToast({ tone: 'success', title: done });
+        return true;
       } catch (error) {
         failed(error);
+        return false;
       }
     },
   };

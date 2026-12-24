@@ -1,0 +1,432 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MusicState } from '@runge-bot/contracts/music';
+import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
+import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { youtubePlaylistId } from '../../apps/web/src/content/music/youtubePlaylist';
+import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
+
+const CHANNEL = '00000000-0000-4000-8000-000000000001';
+const FRIEND = '00000000-0000-4000-8000-000000000007';
+const GUIDE_DONE = `runge_bot_manual_music_created:${CHANNEL}`;
+
+const song = (id: number, requestedBy: string | null = 'ana') => ({ id, provider: 'youtube' as const, trackId: `aaaaaaaaaa${id}`, title: `Song ${id}`, artist: 'Artist', requestedBy });
+
+const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?: Partial<MusicState['settings']> } = {}): MusicState => ({
+  commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['MOD'] }],
+  shortcuts: [{ name: 'sr', enabled: true, taken: false }, { name: 'currentsong', enabled: true, taken: false }],
+  nameTaken: false,
+  providers: [{ id: 'youtube', hasKey: false }],
+  queue: [],
+  playerConnected: true,
+  overlayConnected: true,
+  ...changes,
+  settings: {
+    enabled: true, videoVisible: true, separateSource: false, layout: { x: 1400, y: 770, width: 480, height: 270 }, volume: 50, paused: false, queueLimit: 20, userLimit: 3,
+    exemptRoles: ['MOD'], maxDurationSeconds: null, playlistEnabled: true, playlistOnly: false, ...changes.settings,
+  },
+});
+
+/** The API of the music with this state; records what the panel writes. */
+const mockMusic = (state: MusicState, { canvas = { width: 1920, height: 1080 }, fail, playlist = [{ ...song(8), requestedBy: undefined }] }: {
+  canvas?: { width: number; height: number }; fail?: string; playlist?: object[];
+} = {}) => {
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  network.use(
+    http.get('/api/channels/:id/music', () => HttpResponse.json(state)),
+    http.get('/api/channels/:id/music/playlist', () => HttpResponse.json(playlist)),
+    http.get('/api/channels/:id/overlay', () => HttpResponse.json({ url: 'http://localhost:6789/overlay/token' })),
+    http.get('/api/channels/:id/overlay/connections', () => HttpResponse.json({ alerts: state.overlayConnected, music: state.settings.separateSource ? state.playerConnected : null })),
+    http.get('/api/channels/:id/overlay/settings', () => HttpResponse.json(canvas)),
+    http.get('/api/channels/:id/overlay/catalog', () => HttpResponse.json([])),
+    http.get('/api/channels/:id/overlay/assets', () => HttpResponse.json([])),
+    http.all('/api/channels/:id/music/*', async ({ request }) => {
+      if (request.method === 'GET') return undefined;
+      const text = await request.text();
+      writes.push({ method: request.method, path: new URL(request.url).pathname.split('/music/')[1]!, body: text ? JSON.parse(text) : undefined });
+      return fail ? HttpResponse.json({ statusCode: 400, message: fail }, { status: 400 }) : new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return writes;
+};
+
+/** A toast while the settings are open: they are modal, so its region is out of reach. */
+const findToastBehind = (text: string) => screen.findAllByText(text);
+
+const card = (name: string) => screen.findByRole('region', { name });
+/** Opens the settings, and what few channels need in them. */
+const openSettings = async ({ more = false } = {}) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const settings = within(await screen.findByRole('dialog', { name: 'Settings' }));
+  if (more) await userEvent.click(settings.getByRole('button', { name: 'More options' }));
+  return settings;
+};
+const openPage = async (channel = CHANNEL) => {
+  const app = renderApp(`/channels/${channel}/music`);
+  await screen.findByRole('heading', { level: 1, name: 'Music' });
+  await card('Now playing');
+  return app;
+};
+
+beforeEach(() => {
+  localStorage.setItem(GUIDE_DONE, '1');
+  mockSession();
+  mockStatus();
+});
+
+describe('the music page', () => {
+  it('turns the music on', async () => {
+    const writes = mockMusic(musicState({ settings: { enabled: false } }));
+    await openPage();
+    expect(screen.getByText('The music is off')).toBeTruthy();
+    expect(screen.getByText(/Songs can have copyright/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('switch', { name: /Turn the music on/ }));
+    await findToast('Music on.');
+    expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]);
+  });
+
+  it('gives the music its own source, with its URL, and says when it is missing', async () => {
+    const writes = mockMusic(musicState());
+    const page = await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
+    expect(screen.queryByLabelText('Music URL')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click((await openSettings({ more: true })).getByRole('switch', { name: /its own source/ }));
+    await findToastBehind('The music now plays in its own source.');
+    expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { separateSource: true } }]);
+    page.unmount();
+
+    mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false }));
+    const missing = await openPage();
+    expect(screen.getByText(/Your overlay is connected, but the music source is not/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect((await dialog.findByLabelText<HTMLInputElement>('Music URL')).value).toBe('http://localhost:6789/overlay/token?source=music');
+    expect(dialog.getByLabelText<HTMLInputElement>('Overlay URL').value).toBe('http://localhost:6789/overlay/token');
+    expect(dialog.getAllByRole('status').map(({ textContent }) => textContent)).toEqual(['Connected', 'Not connected. Without this source, the music does not play.']);
+    await userEvent.click(dialog.getByRole('button', { name: 'Regenerate the overlay URL' }));
+    expect(await screen.findByText(/The one of the music changes too/)).toBeTruthy();
+    missing.unmount();
+
+    mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false, overlayConnected: false }));
+    await openPage();
+    expect(screen.getByText(/The music source is not connected\. Open your streaming program/)).toBeTruthy();
+  });
+
+  it('opens its guide again with the help button, only for the broadcaster', async () => {
+    mockMusic(musicState());
+    const page = await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Need a hand?' }));
+    expect(await screen.findByText('STEP BY STEP · 1 OF 6')).toBeTruthy();
+    page.unmount();
+    await openPage(FRIEND);
+    expect(screen.queryByRole('button', { name: 'Need a hand?' })).toBeNull();
+  });
+
+  it('says which command to rename when one is called !songs, and leads to it', async () => {
+    mockMusic(musicState({ settings: { enabled: false }, nameTaken: true }));
+    await openPage();
+    expect(screen.getByRole('switch', { name: /Turn the music on/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('The music cannot be turned on')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to my command !songs' }).getAttribute('href')).toBe(`/channels/${CHANNEL}/commands/songs`);
+  });
+
+  it('only blocks the shortcut whose name is taken', async () => {
+    const writes = mockMusic(musicState({
+      commands: ['request', 'current'].map((name) => ({ name, enabled: true, allowedRoles: ['BASIC'] })),
+      shortcuts: [{ name: 'sr', enabled: false, taken: true }, { name: 'currentsong', enabled: true, taken: false }],
+    }));
+    await openPage();
+    const settings = await openSettings();
+    expect(settings.getByText('!sr cannot be turned on')).toBeTruthy();
+    expect(settings.getByRole('link', { name: 'Go to my command !sr' })).toBeTruthy();
+    expect(settings.getByRole('switch', { name: '!sr' }).hasAttribute('disabled')).toBe(true);
+    expect(settings.getByText('Shortcut of !songs request. The same roles use it.')).toBeTruthy();
+    const shortcut = settings.getByRole('switch', { name: '!currentsong' });
+    expect(shortcut.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(shortcut);
+    await findToastBehind('Saved.');
+    expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]);
+  });
+
+  it('chooses who uses each command with the roles of the commands, saved one after the other', async () => {
+    const writes = mockMusic(musicState({ commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['MOD', 'VIP'] }] }));
+    await openPage();
+    const settings = await openSettings();
+    // Always in view, those of every command.
+    const request = within(settings.getByRole('group', { name: 'Who can use !songs request' }));
+    expect(request.getByRole('checkbox', { name: 'Everyone', checked: true })).toBeTruthy();
+    // Small screens only have an arrow, which opens them.
+    const short = settings.getByRole('button', { name: 'Who can use !songs skip: VIPs · Moderators' });
+    await userEvent.click(short);
+    expect(short.getAttribute('aria-expanded')).toBe('true');
+    const roles = within(settings.getByRole('group', { name: 'Who can use !songs skip' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
+    await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'VIP', 'SUBSCRIPTOR'] } },
+      { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'SUBSCRIPTOR'] } },
+    ]));
+  });
+
+  it('says how a song gets there while there is none', async () => {
+    mockMusic(musicState({ shortcuts: [{ name: 'sr', enabled: false, taken: false }] }), { playlist: [] });
+    await openPage();
+    expect(await screen.findByRole('heading', { name: 'Add songs' })).toBeTruthy();
+    expect(screen.getByText('!songs request YouTube link')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Requested by the chat' })).toBeNull();
+    // Nothing plays, so there is nothing to pause or skip.
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+  });
+
+  it('controls the player and the queue', async () => {
+    const writes = mockMusic(musicState({ queue: [song(1, null), song(2), song(3)] }));
+    await openPage();
+    const player = within(await card('Now playing'));
+    expect(player.getByRole('link', { name: 'Song 1' }).getAttribute('href')).toBe('https://youtu.be/aaaaaaaaaa1');
+    expect(player.getByText('Artist · from the playlist')).toBeTruthy();
+    await userEvent.click(player.getByRole('button', { name: 'Skip' }));
+    await findToast('Song skipped.');
+    await userEvent.click(player.getByRole('button', { name: 'Pause' }));
+    await findToast('Music paused.');
+    const queue = within(await card('Requested by the chat'));
+    expect(queue.queryByRole('button', { name: 'Play Song 2 next' })).toBeNull();
+    await userEvent.click(queue.getByRole('button', { name: 'Play Song 3 next' }));
+    await findToast('It plays next.');
+    const input = screen.getByLabelText('Paste a YouTube link');
+    await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
+    await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
+    await findToast('Song added to the queue.');
+    await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
+    await userEvent.click(screen.getByRole('button', { name: 'To the playlist' }));
+    await findToast('Song added to your playlist.');
+    expect(writes).toEqual([
+      { method: 'POST', path: 'player', body: { action: 'skip' } },
+      { method: 'POST', path: 'player', body: { action: 'pause' } },
+      { method: 'POST', path: 'queue/3/promote', body: undefined },
+      { method: 'POST', path: 'queue', body: { song: 'https://youtu.be/dQw4w9WgXcQ' } },
+      { method: 'POST', path: 'playlist', body: { song: 'https://youtu.be/dQw4w9WgXcQ' } },
+    ]);
+  });
+
+  it('keeps what was written when the server refuses it, and says why', async () => {
+    mockMusic(musicState(), { fail: 'That video does not exist.' });
+    await openPage();
+    const input = screen.getByLabelText<HTMLInputElement>('Paste a YouTube link');
+    await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
+    await findToast('That video does not exist.');
+    expect(input.value).toBe('https://youtu.be/dQw4w9WgXcQ');
+  });
+
+  it('empties the queue and the playlist, after asking', async () => {
+    const writes = mockMusic(musicState({ queue: [song(1), song(2), song(3)] }), { playlist: [song(8), song(9)] });
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear the queue' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs waiting?' })).getByRole('button', { name: 'Confirm' }));
+    await findToast('Queue cleared.');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear your playlist' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs of your playlist?' })).getByRole('button', { name: 'Confirm' }));
+    await findToast('Playlist cleared.');
+    expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(['DELETE queue', 'DELETE playlist']);
+  });
+
+  it('says when no overlay is connected', async () => {
+    mockMusic(musicState({ playerConnected: false }));
+    await openPage();
+    expect(screen.getByText(/The overlay is not connected\. Open your streaming program/)).toBeTruthy();
+  });
+
+  it('opens the same OBS source as the overlay', async () => {
+    mockMusic(musicState());
+    await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
+    expect(await screen.findByTestId('overlay-browser-source')).toBeTruthy();
+  });
+
+  it('saves each limit when it is left, also by closing the settings', async () => {
+    const writes = mockMusic(musicState());
+    await openPage();
+    const settings = await openSettings({ more: true });
+    const user = settings.getByLabelText('Songs per person');
+    await userEvent.clear(user);
+    await userEvent.type(user, '1{Enter}');
+    await findToastBehind('Saved.');
+    await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
+    await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
+    await userEvent.click(settings.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'settings', body: { userLimit: 1 } },
+      { method: 'PUT', path: 'settings', body: { exemptRoles: ['MOD', 'VIP'] } },
+      { method: 'PUT', path: 'settings', body: { maxDurationSeconds: 450 } },
+    ]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('explains that the key is optional and only for searching, and saves it', async () => {
+    const writes = mockMusic(musicState());
+    await openPage();
+    const settings = await openSettings({ more: true });
+    expect(settings.getByText(/Optional, and only for searching/)).toBeTruthy();
+    const key = settings.getByLabelText<HTMLInputElement>('YouTube key');
+    await userEvent.type(key, 'my-key{Enter}');
+    await findToastBehind('Key saved.');
+    expect(writes).toEqual([{ method: 'PUT', path: 'providers/youtube/key', body: { key: 'my-key' } }]);
+    expect(key.value).toBe('');
+  });
+
+  it('hides the video, and saves where it goes inside a canvas that became smaller', async () => {
+    const writes = mockMusic(musicState(), { canvas: { width: 640, height: 360 } });
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Exact position' }));
+    const x = screen.getByLabelText<HTMLInputElement>(/^Music video X/);
+    expect(x.value).toBe('160');
+    await userEvent.clear(x);
+    await userEvent.type(x, '20');
+    await findToast('Video position saved.');
+    await userEvent.click(screen.getByRole('switch', { name: 'Show the video' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'settings', body: { layout: { x: 20, y: 90, width: 480, height: 270 } } },
+      { method: 'PUT', path: 'settings', body: { videoVisible: false } },
+    ]));
+  });
+
+  it('gives moderators only the player, the queue, and the playlist', async () => {
+    mockMusic(musicState());
+    await openPage(FRIEND);
+    expect(await card('Requested by the chat')).toBeTruthy();
+    expect(await card('Playlist, if nobody asks')).toBeTruthy();
+    for (const name of ['Settings', 'Browser source', 'Exact position']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});
+
+describe('the guide of the music', () => {
+  it('starts by itself the first time, and goes through every step', async () => {
+    localStorage.removeItem(GUIDE_DONE);
+    mockMusic(musicState({ settings: { enabled: false } }));
+    await openPage();
+    const guide = () => within(screen.getByRole('dialog', { name: (name, element) => element.getAttribute('aria-labelledby') === 'first-create-title' }));
+    await screen.findByText('FIRST TIME · 1 OF 6');
+    for (let step = 1; step <= 6; step += 1) {
+      expect(guide().getByText(`FIRST TIME · ${step} OF 6`)).toBeTruthy();
+      // It opens what the step points at, and closes it after.
+      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step >= 5);
+      expect(!!screen.queryByLabelText('YouTube key')?.closest(':not([hidden])') && !screen.getByLabelText('YouTube key').closest('[hidden]')).toBe(step === 6);
+      if (step === 5) {
+        // Only the guide closes it while it shows something in it.
+        await userEvent.keyboard('{Escape}');
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+      }
+      if (step < 6) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
+    }
+    await userEvent.click(guide().getByRole('button', { name: 'Finish guide' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem(GUIDE_DONE)).toBe('1');
+  });
+});
+
+describe('the numbers of the music page', () => {
+  it('knows the link of a playlist, and that a video inside one is only a video', () => {
+    expect(youtubePlaylistId('https://www.youtube.com/playlist?list=PLabc-123')).toBe('PLabc-123');
+    expect(youtubePlaylistId(' music.youtube.com/playlist?list=PLabc&si=x ')).toBe('PLabc');
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
+      expect(youtubePlaylistId(text)).toBeUndefined();
+    }
+  });
+
+  it('writes the longest song in minutes', () => {
+    expect([secondsToMinutes(90), secondsToMinutes(null)]).toEqual(['1.5', '']);
+    expect([minutesToSeconds('1.5'), minutesToSeconds(' ')]).toEqual([90, null]);
+  });
+
+  it('names each alert the video covers once', () => {
+    const box = (key: string, name: string, x: number) => ({ key, names: [name], layout: { x, y: 0, width: 100, height: 100 } });
+    expect(coveredAlerts({ x: 50, y: 50, width: 200, height: 200 }, [box('a', 'Follow', 0), box('b', 'Follow', 100), box('c', 'Raid', 250)])).toEqual(['Follow']);
+  });
+
+  it('shows the alerts of the same place as one box with every name, so they can be read', () => {
+    const alert = (command: string, x: number) => ({
+      key: `builtin:${command}`, label: `!${command}`, trigger: { sourceType: 'builtin', command },
+      configured: { enabled: true, cooldownSeconds: 0, queued: false, elements: [{ type: 'html', durationSeconds: 5, delaySeconds: 0, position: 0, config: { html: '', css: '', js: '', layout: { x, y: 0, width: 100, height: 100 } } }] },
+    }) as unknown as OverlayCatalogItem;
+    const boxes = alertBoxes([alert('help', 0), alert('commands', 0), alert('uptime', 300)], [], 1920, 1080);
+    expect(boxes.map(({ names }) => names)).toEqual([['!help', '!commands'], ['!uptime']]);
+  });
+});
+
+describe('importing a playlist of YouTube', () => {
+  const LINK = 'https://www.youtube.com/playlist?list=PLmine';
+  const destroyed = vi.fn();
+
+  let videos: string[] = [];
+
+  /** YouTube's player with this playlist. The page loads it once, so it is the same one for every test. */
+  const mockPlayer = (playlist: string[]) => {
+    videos = playlist;
+    class Player {
+      private readonly events: { onReady: () => void; onStateChange: (event: { data: number }) => void };
+      constructor(_node: HTMLElement, options: { events: Player['events'] }) {
+        this.events = options.events;
+        window.setTimeout(() => this.events.onReady());
+      }
+      cuePlaylist({ list }: { list: string }) {
+        expect(list).toBe('PLmine');
+        this.events.onStateChange({ data: 5 });
+      }
+      getPlaylist() { return videos; }
+      destroy() { destroyed(); }
+    }
+    vi.stubGlobal('YT', { Player });
+  };
+  const mockImport = (result: object) => {
+    const bodies: unknown[] = [];
+    network.use(http.post('/api/channels/:id/music/playlist/import', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(result);
+    }));
+    return bodies;
+  };
+  const writeLink = async () => {
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Paste a YouTube link' }), LINK);
+    expect(screen.queryByRole('button', { name: 'To the queue' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Import the playlist into mine' }));
+  };
+
+  beforeEach(() => destroyed.mockClear());
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('reads it without a key and says what was added and what was not', async () => {
+    mockPlayer(['a', 'b', 'c', 'd']);
+    mockMusic(musicState());
+    const bodies = mockImport({ added: 1, repeated: 2, unplayable: 1, noRoom: 0, failed: 0 });
+    await openPage();
+    await writeLink();
+    await findToast('1 song added to your playlist. 2 were already there. 1 cannot be played outside YouTube.');
+    expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b', 'c', 'd'] }]);
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe('');
+  });
+
+  it('says that YouTube only gives the first ones of a long one', async () => {
+    mockPlayer(Array.from({ length: 200 }, (_, index) => `v${index}`));
+    mockMusic(musicState());
+    mockImport({ added: 200, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+    await openPage();
+    await writeLink();
+    await findToast('200 songs added to your playlist. YouTube only gives the first 200 of each playlist.');
+  });
+
+  it('says so when it is private or empty, and keeps the link', async () => {
+    mockPlayer([]);
+    mockMusic(musicState());
+    const bodies = mockImport({});
+    await openPage();
+    await writeLink();
+    await findToast('That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.');
+    expect(bodies).toEqual([]);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe(LINK);
+  });
+});

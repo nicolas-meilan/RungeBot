@@ -18,7 +18,7 @@ import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
-import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, firstCreateAction, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { useItemForm } from '../useItemForm';
 import { currentLanguage } from '../../i18n';
 
@@ -44,8 +44,8 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   const firstCreate = useFirstCreateGuide(String(channelId), 'events');
   const [variablesOpen, setVariablesOpen] = useState(false);
   const isAdding = !event;
-  // Closing the guide keeps the text it started with.
-  const [firstAction] = useState(() => (firstCreate.active ? firstCreateAction('events', currentLanguage()) : ''));
+  // Closing the guide keeps the text it started with; opened later, only the fields nobody touched take it.
+  const firstAction = firstCreate.opened ? firstCreateAction('events', currentLanguage()) : '';
   const { form, dirty, set, markSaved } = useItemForm({ reward: '', action: event?.action ?? firstAction, description: event?.description ?? '' });
   const { reward, action, description } = form;
   const { field: actionField, target: actionTarget } = useTemplateField();
@@ -94,7 +94,7 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} />
-      {isAdding && <FirstCreateCoach resource="events" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
+      {isAdding && <FirstCreateCoach resource="events" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && firstCreate.active && eventKey !== undefined && <p data-first-create="events-name" className="m-0 rounded-lg border border-accent/30 bg-accent-soft/10 px-3 py-2 text-sm text-fg-muted">{eventLabel(sourceType, eventKey)}</p>}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
@@ -125,7 +125,7 @@ export const NewRewardEventPage = () => {
   const channel = useCurrentChannel();
   return (
     <>
-      <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.newTitle')} description={t('eventEditor.newDescription')} actions={<GuideLink page="events" />} />
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={t('eventEditor.newTitle')} description={t('eventEditor.newDescription')} actions={<><GuideLink page="events" /><GuideHelpButton channelId={channel.id} resource="events" /></>} />
       <EventForm channelId={channel.id} sourceType="powerup" />
     </>
   );
@@ -148,7 +148,7 @@ export const EditEventPage = () => {
   const when = sourceType === 'eventsub' ? eventSubWhen(eventKey) : t('eventEditor.rewardWhen');
   return (
     <>
-      <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} actions={<GuideLink page="events" />} />
+      <PageHeader back={<BackToEvents channelId={channel.id} />} title={eventLabel(sourceType, eventKey)} description={when} actions={<><GuideLink page="events" />{events.data && !event && <GuideHelpButton channelId={channel.id} resource="events" />}</>} />
       {events.isPending && <FormSkeleton />}
       <ErrorMessage error={events.error} />
       {events.data && <EventForm key={`${channel.id}/${sourceType}/${eventKey}`} channelId={channel.id} sourceType={sourceType} eventKey={eventKey} event={event} />}

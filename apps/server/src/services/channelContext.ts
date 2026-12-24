@@ -90,7 +90,7 @@ export const loadReadyChannelContexts = async (
 ): Promise<ChannelContext[]> => {
   const accessTokens = createAccessTokens(tokens);
   const http = createAxiosHttpClient();
-  const services = createServices(repos, { onChange });
+  const services = createServices(repos, { onChange, http });
   const twitchClientId = getAppConfig().twitch.clientId;
   return (await repos.channels.getReadyChannels()).map(({ broadcaster, bot }) => ({
     id: broadcaster.id,

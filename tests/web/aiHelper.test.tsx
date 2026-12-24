@@ -330,5 +330,10 @@ describe('the AI helper chat', () => {
     await userEvent.type(input, 'A command that says hi{Enter}');
     await waitFor(() => expect(received).toHaveLength(2));
     expect(received[1]!.body).toEqual({ text: 'A command that says hi' });
+
+    network.use(http.get('/api/channels/:id/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })));
+    await userEvent.type(input, 'Thank the follows with an alert{Enter}');
+    await waitFor(() => expect(received).toHaveLength(3));
+    expect((received[2]!.body as { readyMade: unknown[] }).readyMade).toMatchObject([{ event: 'onfollow', action: 'Thanks for the follow, {DATA.user_name}! 💜', alert: { queued: true } }]);
   });
 });

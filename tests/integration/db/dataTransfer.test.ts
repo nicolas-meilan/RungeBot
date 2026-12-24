@@ -162,6 +162,7 @@ describe('import and export', () => {
       timers: { added: 1, skipped: 0 },
       lists: { added: 1, skipped: 0 },
       overlay: { added: 0, skipped: 0 },
+      music: { added: 0, skipped: 0 },
     });
 
     const exported = await transfer.exportUserData(userId);
@@ -242,6 +243,7 @@ describe('import and export', () => {
       timers: { added: 0, skipped: 1 },
       lists: { added: 0, skipped: 1 },
       overlay: { added: 0, skipped: 0 },
+      music: { added: 0, skipped: 0 },
     });
     const exported = await transfer.exportUserData(userId);
     expect(exported.settings).toEqual({ allowModAdminCommands: true });

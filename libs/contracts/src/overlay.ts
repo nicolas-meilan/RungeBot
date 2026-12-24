@@ -23,6 +23,16 @@ export const overlayTriggerKey = (ref: OverlayTriggerRef): string => {
   }
 };
 
+/** What an open page of the overlay is for: everything, or only the music (when it has a source of its own). */
+export const overlaySourceSchema = z.enum(['alerts', 'music']);
+export type OverlaySource = z.infer<typeof overlaySourceSchema>;
+/** The query parameter with the source, in the page's address and in the one of its events: /overlay/<token>?source=music */
+export const OVERLAY_SOURCE_PARAM = 'source';
+
+/** GET /overlay/connections: which pages are open now, in any program or browser. `music` is null while it has no source of its own. */
+export const overlayConnectionsSchema = z.object({ alerts: z.boolean(), music: z.boolean().nullable() });
+export type OverlayConnections = z.infer<typeof overlayConnectionsSchema>;
+
 export const overlayElementTypeSchema = z.enum(['media', 'html', 'iframe', 'text']);
 export type OverlayElementType = z.infer<typeof overlayElementTypeSchema>;
 

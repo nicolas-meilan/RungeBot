@@ -95,6 +95,7 @@ const mockOverlayEditor = () => {
   ];
   network.use(
     http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
+    http.get(`${channelApi}/connections`, () => HttpResponse.json({ alerts: false, music: null })),
     http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
     http.get(`${channelApi}/settings`, () => HttpResponse.json(canvas)),
     http.put(`${channelApi}/settings`, async ({ request }) => {
@@ -386,6 +387,20 @@ describe('settings', () => {
     });
   });
 
+  it('says, live, whether the overlay is open somewhere', async () => {
+    mockSession();
+    mockOverlayEditor();
+    let alerts = false;
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/connections', () => HttpResponse.json({ alerts, music: null })));
+    const events = mockPanelEvents();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+    expect(await screen.findByText('Overlay not connected')).toBeTruthy();
+    await waitFor(() => expect(events.clients).toHaveLength(1));
+    alerts = true;
+    events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'overlay-connections' });
+    expect(await screen.findByText('Overlay connected')).toBeTruthy();
+  });
+
   it('shows a change made somewhere else', async () => {
     mockSession();
     const settings = mockSettings();
@@ -431,7 +446,7 @@ describe('overlay', () => {
     const overlayPageFrame = screen.getByTestId('page-scroll').firstElementChild;
     expect(overlayPageFrame?.className).toContain('max-w-none');
     expect(overlayPageFrame?.className).toContain('lg:px-5');
-    expect(screen.getByRole('main').className).toContain('overflow-hidden');
+    expect(screen.getByRole('main').className).toContain('overflow-clip');
     // The overlay editor starts with the menu collapsed to its icons.
     expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');
     // The list, the canvas, and under it the elements; the layout follows the page's own width, never a forced minimum.

@@ -52,6 +52,6 @@ const sendChatText = async () => {
 };
 
 sendChatText().catch((error: unknown) => {
-  console.error('Failed to send Twitch chat message:', error);
+  console.error('Failed to send Twitch chat message:', error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

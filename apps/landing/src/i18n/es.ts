@@ -64,7 +64,7 @@ export const es: Messages = {
       web: 'Panel web',
       guide: 'Lee la guía',
       stageLabel: 'El panel de RungeBot, el chat del stream con el bot respondiendo y una alerta en el overlay de OBS',
-      panelMenu: ['Inicio', 'Comandos', 'Reacciones', 'Eventos', 'Timers', 'Listas', 'Overlay', 'Inteligencia Artificial', 'Configuración'],
+      panelMenu: ['Inicio', 'Comandos', 'Reacciones', 'Eventos', 'Timers', 'Listas', 'Overlay', 'Música', 'Inteligencia Artificial', 'Configuración'],
       running: 'Bot corriendo en #streamer',
       stream: 'Tu stream',
       live: 'EN VIVO',
@@ -100,6 +100,14 @@ export const es: Messages = {
         title: 'Colas y sorteos sin planillas',
         text: 'Las listas guardan quién juega después contigo, quién entró al sorteo o lo que necesites, y se limpian solas cuando vencen.',
         playing: 'jugando',
+      },
+      music: {
+        title: 'Tu chat elige la música',
+        text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
+        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Tu playlist de YouTube suena cuando nadie pide', 'Límites por persona y por duración de la canción'],
+        ask: '!sr youtu.be/…',
+        done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
+        playing: 'sonando',
       },
       overlay: {
         title: 'Alertas con voz, directo a OBS',
@@ -225,6 +233,7 @@ export const es: Messages = {
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: comandos, timers, sorteos, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas del overlay, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },
+        { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones de YouTube con !sr y un enlace. Suenan en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Si quieres, la música tiene su propia fuente en OBS, para que su audio vaya en otra pista. Pedir por el nombre de la canción es opcional y necesita una clave gratis de YouTube.' },
         { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas y el overlay. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
         { question: '¿Funciona con OBS?', answer: 'Sí. Copias la URL del overlay y la agregas como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },
         { question: '¿El bot tiene que llamarse RungeBot?', answer: 'No. El bot es la cuenta de Twitch que vinculas: una cuenta nueva con el nombre que quieras, o tu propia cuenta. RungeBot es la app que la maneja; en tu chat se ve tu nombre, sin pagar nada.' },
@@ -255,7 +264,7 @@ export const es: Messages = {
   privacy: {
     title: 'Política de privacidad',
     description: 'Qué guarda la app de RungeBot, qué manda y a quién, y qué junta este sitio.',
-    updated: 'Última actualización: 11 de diciembre de 2026',
+    updated: 'Última actualización: 24 de diciembre de 2026',
     intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia computadora. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu computadora. El proyecto RungeBot solo recibe estadísticas anónimas de uso y reportes de errores, que nunca incluyen tus cuentas de Twitch, tu chat ni tu configuración, y que puedes apagar.',
     sections: [
       {
@@ -265,7 +274,7 @@ export const es: Messages = {
         ],
         items: [
           'Tus cuentas de Twitch (la del canal y la del bot): ID, login y sus tokens de acceso. Los tokens van cifrados con AES-256-GCM, y la clave la protege tu sistema operativo.',
-          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes.',
+          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada).',
           'Las sesiones del panel, un archivo de log y un backup diario de la base (se guardan los últimos 7).',
         ],
       },
@@ -311,7 +320,15 @@ export const es: Messages = {
           'GitHub: al iniciar, para ver si hay una versión nueva.',
           'PostHog, en la Unión Europea: las estadísticas anónimas y los errores de arriba, salvo que los apagues.',
           'Las direcciones que pongas en tus comandos, eventos y timers, y el servidor de IA que configures, si hay uno. Reciben lo que configures, y rigen sus propias políticas.',
+          'YouTube, solo si usas los pedidos de música: mira la sección siguiente.',
           'OBS, en tu propia computadora, para mostrar el overlay.',
+        ],
+      },
+      {
+        title: 'Pedidos de música y YouTube',
+        paragraphs: [
+          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace, el panel le pide a su reproductor los videos de una playlist que importas y, si guardas una clave de YouTube, le envía el nombre de la canción para buscarla. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
+          'Qué hace YouTube con esos datos está en la Política de Privacidad de Google: https://policies.google.com/privacy. Puedes borrar tu clave en Música y revocarla en tu cuenta de Google.',
         ],
       },
       {
@@ -360,7 +377,7 @@ export const es: Messages = {
   terms: {
     title: 'Términos de uso',
     description: 'Los términos con los que se ofrece RungeBot.',
-    updated: 'Última actualización: 11 de diciembre de 2026',
+    updated: 'Última actualización: 24 de diciembre de 2026',
     intro: 'Estos términos cubren la app RungeBot y este sitio. Cada cuenta los acepta, junto con la política de privacidad, la primera vez que abre el panel; al usar RungeBot, los aceptas.',
     sections: [
       {
@@ -383,6 +400,7 @@ export const es: Messages = {
         items: [
           'Los comandos, eventos, timers, listas, overlays y mensajes que armes, y lo que manden a otros servicios.',
           'El servidor de IA que conectes y lo que responda en tu chat.',
+          'La música que suena en tu stream, y tener permiso para usarla.',
           'Cumplir los Términos de Servicio y las Normas de la Comunidad de Twitch, y las leyes que te correspondan.',
           'Cuidar tu computadora y la carpeta de datos de la app.',
         ],
@@ -397,6 +415,7 @@ export const es: Messages = {
         title: 'Otros servicios',
         paragraphs: [
           'Twitch, GitHub, los servidores de IA y cualquier dirección que llames tienen sus propios términos, que rigen cuando RungeBot los usa en tu nombre.',
+          'Si usas los pedidos de música, también aceptas los Términos del Servicio de YouTube: https://www.youtube.com/t/terms.',
         ],
       },
       {

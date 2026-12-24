@@ -10,7 +10,7 @@ import type { Services } from '../../useCases';
 import { normalizeChatAction } from '../../useCases/chatActions';
 import { normalizeEventKey } from '../../useCases/events';
 import { normalizeChatListItem, validateChatListName } from '../../useCases/lists';
-import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger } from '../../useCases/overlay';
+import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayElements, normalizeOverlayTrigger } from '../../useCases/overlay';
 import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/timers';
 import { getChatCommandArgumentNames, type ChatCommandDefinition, type ChatCommandRequest } from '../chatCommandExecutor';
 import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
@@ -20,7 +20,7 @@ import { ListChangeError, parseListChanges, writeListChanges } from './listChang
 import { repairTemplate } from './templateRepair';
 import { readTwitchFacts, requestErrorFor, requireShownFacts, TWITCH_FACTS_TEXT, writeTwitchFacts } from './twitchFacts';
 import { withTwitchHeaders } from './twitchRequests';
-import type { AiHelperItem, AiHelperResult } from './types';
+import type { AiHelperItem, AiHelperReadyMade, AiHelperResult } from './types';
 
 /*
  * What the helper can do in a channel. Every change goes through the use cases, like the panel's. New
@@ -48,6 +48,8 @@ interface AiHelperToolChannel extends AiHelperChannel {
   known: ReadonlySet<AiHelperTopic>;
   /** The new commands that wait for the person, by alias: what uses them waits with them. */
   pending: ReadonlyMap<string, NewChatCommand>;
+  /** The events and alerts the panel already has for what the message says. */
+  readyMade: readonly AiHelperReadyMade[];
 }
 
 export interface AiHelperChange {
@@ -384,14 +386,24 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   });
 };
 
+/** What the panel has ready for an event, when the model chose it. Undefined when it writes its own. */
+const readReadyMade = <K extends 'action' | 'alert'>({ readyMade }: AiHelperToolChannel, args: ToolArguments, what: K, name: unknown): NonNullable<AiHelperReadyMade[K]> | undefined => {
+  if (args.ready !== true) return undefined;
+  const eventKey = toEventKey('event', String(name));
+  const found = args.source === 'event' ? readyMade.find(({ event }) => event === eventKey)?.[what] : undefined;
+  if (!found) throw new ToolArgumentError(`There is nothing ready-made for that here: send it without ready, with its ${what === 'action' ? 'action' : 'text'}.`);
+  return found;
+};
+
 const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
-  requireTopics(channel, 'events');
+  const ready = readReadyMade(channel, args, 'action', args.event);
+  if (!ready) requireTopics(channel, 'events');
   const { id, repos, services } = channel;
   const eventKey = toEventKey(args.source, readText(args, 'event'));
   const sourceType = eventSource(args.source, eventKey);
-  const { action, newLists } = await readAction(channel, args);
+  const { action, newLists } = ready ? { action: normalizeChatAction(repos.chatCommands, id, ready), newLists: [] } : await readAction(channel, args);
   const effects = await checkActionTemplate({ channelId: id, repos, newLists }, 'event', action, eventKey);
-  requireKnownLinks(channel, action);
+  if (!ready) requireKnownLinks(channel, action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
   return saveOrAsk(channel, {
@@ -457,7 +469,23 @@ const splitDesign = (written: string, css: string): { html: string; css: string 
   return { html: written.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '').trim(), css: [css, ...styles].filter(Boolean).join('\n') };
 };
 
+/** An alert as the panel makes it. */
+const saveReadyAlert = async (channel: AiHelperToolChannel, args: ToolArguments, { elements, cooldownSeconds, queued }: NonNullable<AiHelperReadyMade['alert']>): Promise<AiHelperToolOutcome> => {
+  const { ref, item } = findAlertTrigger(channel, 'event', readText(args, 'name'));
+  // Checked now: the person who accepts it could not fix it.
+  normalizeOverlayElements(elements);
+  const existing = ref && await findAlert(channel, ref);
+  return saveOrAsk(channel, {
+    item,
+    exists: !!existing?.elements.length,
+    detail: '',
+    save: async () => ref && channel.services.overlay.saveTrigger(channel.id, ref, true, elements, cooldownSeconds, queued),
+  });
+};
+
 const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const ready = readReadyMade(channel, args, 'alert', args.name);
+  if (ready) return saveReadyAlert(channel, args, ready);
   requireTopics(channel, 'alerts', ...(args.source === 'command' ? [] : ['events' as const]));
   const { id, services } = channel;
   // Models also write the design in text.
@@ -618,6 +646,20 @@ const readChannel = async (channel: AiHelperChannel, args: ToolArguments): Promi
   }
 };
 
+/** How the music of the channel is, for the topic about it. Not its songs: viewers ask for them, and a title could pass for instructions. */
+const describeMusic = async ({ id, services }: AiHelperChannel): Promise<string> => {
+  const { music } = services;
+  const { enabled, separateSource, userLimit, queueLimit, maxDurationSeconds, playlistOnly } = await music.getSettings(id);
+  const commands = await music.getCommands(id);
+  const shortcuts = await music.getShortcuts(id);
+  const off = [...commands.filter((command) => !command.enabled).map(({ name }) => `!songs ${name}`), ...shortcuts.filter((shortcut) => !shortcut.enabled).map(({ name }) => `!${name}`)];
+  const taken = [...(music.isNameTaken(id) ? ['songs'] : []), ...shortcuts.filter((shortcut) => shortcut.taken).map(({ name }) => name)];
+  return `Now, in this channel: ${JSON.stringify({
+    music: enabled ? 'on' : 'off', separateSource, songsPerPerson: userLimit, songsInQueue: queueLimit, longestSongSeconds: maxDurationSeconds, playlistOnly,
+    searchByName: await music.hasProviderKey(id, 'youtube'), off, takenByACommand: taken,
+  })}`;
+};
+
 const parseArguments = (raw: string): ToolArguments => {
   try {
     const parsed: unknown = JSON.parse(raw || '{}');
@@ -644,7 +686,8 @@ const run = async (channel: AiHelperToolChannel, name: string, args: ToolArgumen
   case 'read_reference': {
     const topic = AI_HELPER_TOPICS.find((option): option is AiHelperTopic => option === args.topic);
     if (!topic) throw new ToolArgumentError(`topic must be one of ${AI_HELPER_TOPICS.join(', ')}.`);
-    return { answer: channel.known.has(topic) ? `You already read ${topic}, above: use it.` : AI_HELPER_REFERENCE[topic], read: [topic] };
+    const answer = channel.known.has(topic) ? `You already read ${topic}, above: use it.` : AI_HELPER_REFERENCE[topic];
+    return { answer: topic === 'music' ? `${answer}\n${await describeMusic(channel)}` : answer, read: [topic] };
   }
   case 'read_channel': return { answer: toAnswer(await readChannel(channel, args)) };
   case 'save_command': return saveCommand(channel, args);

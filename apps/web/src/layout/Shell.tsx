@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, PanelLeftClose, PanelLeftOpen, Plus, Settings,
+  ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, Music, PanelLeftClose, PanelLeftOpen, Plus, Settings,
   SquareTerminal, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +35,7 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '/settings': Settings,
   '/ai': Brain,
   '/overlay': MonitorPlay,
+  '/music': Music,
   '/data': ArrowDownUp,
 };
 
@@ -147,7 +148,8 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
 
   return (
     <DesktopUpdateProvider>
-      <div className="flex h-dvh w-full overflow-hidden bg-bg">
+      {/* The frame is clipped, not hidden: code that brings a field into view (a guide, the focus) also scrolls what is hidden, and nobody could scroll it back. */}
+      <div className="relative flex h-dvh w-full overflow-clip bg-bg">
         {menuOpen && (
           <button
             type="button"
@@ -287,14 +289,15 @@ export const Shell = ({ session, channel, children }: { session: Session; channe
             as it reaches the header: at rest the fade is as tall as the space above the content, so it covers nothing,
             and as the page scrolls (--scroll) it grows to half as tall again, so the content fades from further away.
           */}
-          <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <main className="relative flex min-h-0 flex-1 flex-col overflow-clip">
             <div ref={setHeaderSlot} className={cn('mx-auto w-full shrink-0 empty:hidden [&>header]:mb-0', frameClass, wide ? 'pt-4 lg:pt-6' : 'pt-6 lg:pt-9')} />
             <div
               data-testid="page-scroll"
               onScroll={wide ? undefined : (event) => event.currentTarget.style.setProperty('--scroll', `${event.currentTarget.scrollTop}px`)}
               className={cn(
-                'min-h-0 flex-1 overscroll-contain',
-                wide ? 'overflow-hidden' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
+                // Relative, so what is placed inside (the inputs of the switches) scrolls with it and does not make the frame taller.
+                'relative min-h-0 flex-1 overscroll-contain',
+                wide ? 'overflow-clip' : 'overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(6)_+_var(--scroll,0px)),--spacing(9)))] lg:[mask-image:linear-gradient(to_bottom,transparent,black_min(calc(--spacing(9)_+_var(--scroll,0px)),--spacing(13)))]',
               )}
             >
               <div className={cn('mx-auto w-full', frameClass, wide ? 'flex h-full min-h-0 flex-col pt-3 pb-4 lg:pb-6' : cn(fills && 'flex min-h-full flex-col', 'pt-6 pb-[calc(--spacing(6)+var(--helper-space,0px))] lg:pt-9 lg:pb-[calc(--spacing(9)+var(--helper-space,0px))]'))}>

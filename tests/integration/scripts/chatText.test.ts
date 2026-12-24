@@ -66,7 +66,7 @@ const run = async (...args: string[]) => {
   await new Promise((resolve) => setImmediate(resolve));
 };
 
-const failure = () => (vi.mocked(console.error).mock.calls[0]?.[1] as Error | undefined)?.message;
+const failure = () => vi.mocked(console.error).mock.calls[0]?.[1] as unknown;
 
 describe('chat-text script', () => {
   it('sends the message to the channel as the bot and disconnects', async () => {

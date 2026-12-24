@@ -1,7 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Copy, Eye, EyeOff, MonitorPlay, TriangleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OVERLAY_SOURCE_PARAM } from '@runge-bot/contracts/overlay';
 import { Button } from '../../ui/Button';
 import { ConfirmButton } from '../../ui/ConfirmButton';
 import { Input, Label } from '../../ui/form';
@@ -9,17 +10,22 @@ import { explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { channelPath, useChannelWrite } from '../resources';
+import { ConnectionStatus, useOverlayConnections } from './ConnectionStatus';
 
-/** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
-export const BrowserSource = ({ id, channelId, url, pending, onOpenChange }: {
-  id: string; channelId: string; url: string | undefined; pending: boolean; onOpenChange: (open: boolean) => void;
-}) => {
+/** The same page, only with the music: its token is the overlay's, so regenerating it changes both. */
+export const musicSourceUrl = (url: string): string => {
+  const target = new URL(url, window.location.href);
+  target.searchParams.set(OVERLAY_SOURCE_PARAM, 'music');
+  return target.toString();
+};
+
+/** A secret URL, hidden until shown, and whether something has it open. */
+const SourceUrl = ({ label, copyLabel, url, connected, off }: { label: string; copyLabel?: string; url: string; connected?: boolean; off: string }) => {
   const { t } = useTranslation();
+  const id = useId();
   const { showToast } = useToast();
   const [visible, setVisible] = useState(false);
-  const regenerate = useChannelWrite(channelId, 'overlay');
   const copy = async () => {
-    if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       showToast({ tone: 'success', title: t('overlay.toast.urlCopied') });
@@ -28,9 +34,37 @@ export const BrowserSource = ({ id, channelId, url, pending, onOpenChange }: {
     }
   };
   return (
-    <Dialog.Root onOpenChange={(open) => { if (!open) setVisible(false); onOpenChange(open); }}>
+    <div className="flex min-w-0 flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex min-w-0 items-center gap-2">
+        <Input id={id} className="min-w-0 flex-1 font-mono text-xs" type={visible ? 'text' : 'password'} value={url} readOnly onFocus={(event) => event.target.select()} />
+        <Button size="sm" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}{visible ? t('overlay.hide') : t('overlay.show')}</Button>
+        <Button size="sm" variant="primary" aria-label={copyLabel} onClick={() => void copy()}><Copy aria-hidden />{t('overlay.copy')}</Button>
+      </div>
+      {connected !== undefined && <ConnectionStatus connected={connected}>{connected ? t('overlay.connection.sourceOn') : off}</ConnectionStatus>}
+    </div>
+  );
+};
+
+/** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
+export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-source', subtle = false, onOpenChange }: {
+  channelId: string; url: string | undefined; pending: boolean;
+  /** Its name for the step-by-step guide of the page. */
+  guideTarget?: string;
+  /** A small button beside other things, not one of the page's main ones. */
+  subtle?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) => {
+  const { t } = useTranslation();
+  const { showToast } = useToast();
+  const connections = useOverlayConnections(channelId);
+  /** With a source of its own, the music gets its URL too. */
+  const music = connections?.music ?? undefined;
+  const regenerate = useChannelWrite(channelId, 'overlay');
+  return (
+    <Dialog.Root onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary" data-first-create="overlay-source"><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
+        <Button variant={subtle ? 'ghost' : 'secondary'} size={subtle ? 'sm' : undefined} data-first-create={guideTarget}><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
@@ -50,20 +84,14 @@ export const BrowserSource = ({ id, channelId, url, pending, onOpenChange }: {
           </div>
           {pending && <FormSkeleton fields={1} />}
           {url && <>
-            <div className="flex min-w-0 flex-col gap-2">
-              <Label htmlFor={`${id}-url`}>{t('overlay.url')}</Label>
-              <div className="flex min-w-0 items-center gap-2">
-                <Input id={`${id}-url`} className="min-w-0 flex-1 font-mono text-xs" type={visible ? 'text' : 'password'} value={url} readOnly onFocus={(event) => event.target.select()} />
-                <Button size="sm" onClick={() => setVisible(!visible)} aria-pressed={visible}>{visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}{visible ? t('overlay.hide') : t('overlay.show')}</Button>
-                <Button size="sm" variant="primary" onClick={() => void copy()}><Copy aria-hidden />{t('overlay.copy')}</Button>
-              </div>
-            </div>
+            <SourceUrl label={t('overlay.url')} url={url} connected={connections?.alerts} off={t('overlay.connection.sourceOff')} />
+            {music !== undefined && <SourceUrl label={t('overlay.musicUrl')} copyLabel={t('overlay.copyMusicUrl')} url={musicSourceUrl(url)} connected={music} off={t('overlay.connection.musicOff')} />}
             <p className="m-0 flex items-start gap-1.5 text-xs text-fg-muted">
               <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-warn" />{t('overlay.obsPermissionsWarning')}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
               <p className="m-0 min-w-0 flex-1 basis-56 text-xs text-fg-muted">{t('overlay.leaked')}</p>
-              <ConfirmButton size="sm" icon={false} label={t('overlay.regenerateLabel')} question={t('overlay.regenerateQuestion')} pending={regenerate.isPending}
+              <ConfirmButton size="sm" icon={false} label={t('overlay.regenerateLabel')} question={t(music !== undefined ? 'overlay.regenerateBothQuestion' : 'overlay.regenerateQuestion')} pending={regenerate.isPending}
                 onConfirm={() => regenerate.mutate({ path: channelPath(channelId, 'overlay', 'token'), method: 'POST' }, {
                   onSuccess: () => showToast({ tone: 'success', title: t('overlay.toast.regenerated') }),
                   onError: (error) => showToast({ tone: 'error', title: t('overlay.toast.operationError', { reason: explainError(error) }) }),

@@ -38,7 +38,8 @@ export const MAX_COOLDOWN_SECONDS = 86400;
 /** The channel's file quotas (libs/core/src/domain/overlay.ts), shown in the file library. */
 export const MAX_CHANNEL_FILES = 500;
 export const MAX_CHANNEL_BYTES = 250 * 1024 * 1024;
-const MIN_BOX = 1;
+/** The smallest side of an element's box. */
+export const MIN_BOX = 1;
 
 let lastUid = 0;
 export const newUid = (): string => `element-${++lastUid}`;
@@ -61,24 +62,24 @@ export const elementLayout = (config: Record<string, unknown>, width: number, he
   return fitLayout(layout as Layout, width, height);
 };
 
-/** Keeps the size between MIN_BOX and the canvas, then moves the box back inside it. */
-const fitLayout = (layout: Layout, width: number, height: number): Layout => {
-  const w = clamp(layout.width, MIN_BOX, width);
-  const h = clamp(layout.height, MIN_BOX, height);
+/** Keeps the size between `min` and the canvas, then moves the box back inside it. */
+export const fitLayout = (layout: Layout, width: number, height: number, min = MIN_BOX): Layout => {
+  const w = clamp(layout.width, min, width);
+  const h = clamp(layout.height, min, height);
   return { x: clamp(layout.x, 0, width - w), y: clamp(layout.y, 0, height - h), width: w, height: h };
 };
 
 /** A typed value for one field: a larger size moves the box left or up instead of being cut. */
-export const setLayoutField = (layout: Layout, key: keyof Layout, value: number, width: number, height: number): Layout => (
-  fitLayout({ ...layout, [key]: value }, width, height)
+export const setLayoutField = (layout: Layout, key: keyof Layout, value: number, width: number, height: number, min = MIN_BOX): Layout => (
+  fitLayout({ ...layout, [key]: value }, width, height, min)
 );
 
 export const moveLayout = (layout: Layout, dx: number, dy: number, width: number, height: number): Layout => ({
   ...layout, x: clamp(layout.x + dx, 0, width - layout.width), y: clamp(layout.y + dy, 0, height - layout.height),
 });
 
-export const resizeLayout = (layout: Layout, dx: number, dy: number, width: number, height: number): Layout => ({
-  ...layout, width: clamp(layout.width + dx, MIN_BOX, width - layout.x), height: clamp(layout.height + dy, MIN_BOX, height - layout.y),
+export const resizeLayout = (layout: Layout, dx: number, dy: number, width: number, height: number, min = MIN_BOX): Layout => ({
+  ...layout, width: clamp(layout.width + dx, min, width - layout.x), height: clamp(layout.height + dy, min, height - layout.y),
 });
 
 export const alignLayout = (layout: Layout, axis: 'horizontal' | 'vertical', place: 'start' | 'center' | 'end', width: number, height: number): Layout => {

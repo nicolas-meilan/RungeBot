@@ -3,7 +3,7 @@ import {
 } from '@nestjs/common';
 import {
   overlayPreviewSchema, overlayTriggerInputSchema, overlayTriggerKey, overlayTriggerRemovalSchema, overlaySettingsSchema,
-  type OverlayAsset as OverlayAssetAnswer, type OverlayCatalogItem, type OverlayElement as OverlayElementAnswer,
+  type OverlayAsset as OverlayAssetAnswer, type OverlayCatalogItem, type OverlayConnections, type OverlayElement as OverlayElementAnswer,
   type OverlayPreview, type OverlaySettings, type OverlayTrigger as OverlayTriggerAnswer, type OverlayTriggerRef,
 } from '@runge-bot/contracts/overlay';
 import { getBuiltinCommands } from '@runge-bot/core/configuration/builtinCommands';
@@ -84,6 +84,13 @@ export class OverlayPanelController {
     const saved = await runOverlayUseCase(() => this.services.overlay.saveSettings(channel.databaseId, body));
     this.overlays.sendOverlayConfigChanged(channel.databaseId);
     return saved;
+  }
+
+  @Get('connections')
+  async connections(@CurrentChannel() channel: PanelChannel): Promise<OverlayConnections> {
+    const { separateSource } = await this.services.music.getSettings(channel.databaseId);
+    const { alerts, music } = this.overlays.getConnections(channel.databaseId);
+    return { alerts, music: separateSource ? music : null };
   }
 
   /** A one-off editor preview; PanelGuard requires the panel session cookie and broadcaster access. */

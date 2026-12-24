@@ -28,4 +28,23 @@ describe('logger', () => {
     expect(log).toHaveBeenCalledTimes(3);
     expect(written.map(({ message }) => message)).toEqual(['visible info', 'visible warn', 'visible error']);
   });
+
+  it('keeps only the message, the stack, and the labels of an error: never the request inside it', async () => {
+    const { default: logger } = await import('@runge-bot/core/utils/logger');
+    const written: Array<Record<string, unknown>> = [];
+    vi.spyOn(logger.transports[0], 'log').mockImplementation((info: Record<string, unknown>, next: () => void) => {
+      written.push(info);
+      next();
+    });
+    const request = { params: { refresh_token: 'hidden value' } };
+    logger.error('It failed:', Object.assign(new Error('status 503'), { config: request, request, response: { config: request }, code: 'ERR_BAD_RESPONSE', status: 503 }));
+    logger.error(Object.assign(new Error('alone'), { config: request }));
+
+    expect(written[0]).toMatchObject({ message: 'It failed: status 503', code: 'ERR_BAD_RESPONSE', status: 503, stack: expect.stringContaining('Error: status 503') });
+    expect(written[1]).toMatchObject({ message: 'alone' });
+    for (const info of written) {
+      expect(JSON.stringify(info)).not.toContain('hidden value');
+      expect(Object.keys(info)).not.toContain('config');
+    }
+  });
 });

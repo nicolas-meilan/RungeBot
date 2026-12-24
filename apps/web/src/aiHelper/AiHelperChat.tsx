@@ -8,6 +8,7 @@ import {
 } from '@runge-bot/contracts/aiHelper';
 import { commandSchema } from '@runge-bot/contracts/channels';
 import { z } from 'zod';
+import { overlaySettingsSchema } from '@runge-bot/contracts/overlay';
 import { apiRequest } from '../api/apiClient';
 import { channelKey } from '../api/keys';
 import { channelPath } from '../content/resources';
@@ -20,6 +21,7 @@ import { helperGradientClass } from './look';
 import type { Box } from './placement';
 import { Markdown } from './Markdown';
 import { matchPresets, presetsFor } from './presetMatches';
+import { asksForAlert, matchEvents, readyMadeFor } from './readyMade';
 
 type Item = Pick<AiHelperResult, 'kind' | 'name' | 'source'>;
 
@@ -162,8 +164,11 @@ export const AiHelperChat = ({ channelId, open, box, onClose }: {
         const translate = i18n.getFixedT(language);
         return (key, values) => translate(key, { ...values });
       });
+      const events = matchEvents(message);
+      const canvas = events.length && asksForAlert(message) ? await apiRequest(channelPath(channelId, 'overlay', 'settings'), overlaySettingsSchema) : undefined;
+      const readyMade = readyMadeFor(message, events, canvas, currentLanguage());
       return apiRequest(path('messages'), aiHelperConversationSchema, {
-        method: 'POST', body: { text: message, ...(presets.length ? { presets } : {}) },
+        method: 'POST', body: { text: message, ...(presets.length ? { presets } : {}), ...(readyMade.length ? { readyMade } : {}) },
       });
     },
   });

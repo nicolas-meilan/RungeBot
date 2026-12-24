@@ -90,6 +90,7 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/overlay', undefined, true],
   ['POST', '/overlay/token', undefined, true],
   ['GET', '/overlay/settings', undefined, true],
+  ['GET', '/overlay/connections', undefined, true],
   ['POST', '/overlay/preview', {
     type: 'RUNGE_OVERLAY_PREVIEW',
     config: { width: 1920, height: 1080, triggers: [{
@@ -103,6 +104,14 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['POST', '/overlay/triggers/remove', { trigger: { sourceType: 'eventsub', eventKey: 'onfollow' } }, true],
   ['GET', '/overlay/assets', undefined, true],
   ['DELETE', '/overlay/assets/1', undefined, true],
+  ['GET', '/music'],
+  ['PUT', '/music/settings', { queueLimit: 5 }, true],
+  ['PUT', '/music/commands/skip', { enabled: false, allowedRoles: ['MOD'] }, true],
+  ['PUT', '/music/shortcuts/sr', { enabled: false }, true],
+  ['PUT', '/music/providers/youtube/key', { key: 'secreta' }, true],
+  ['DELETE', '/music/providers/youtube/key', undefined, true],
+  ['POST', '/music/player', { action: 'pause' }],
+  ['GET', '/music/playlist'],
   ['GET', '/export', undefined, true],
   ['GET', '/export/commands/saludo', undefined, true],
   ['POST', '/import', Buffer.from(JSON.stringify({ commands: [] })), true],
@@ -367,7 +376,7 @@ describe('channel API', () => {
   it('gives the overlay URL and disconnects the overlays at once when its token is regenerated', async () => {
     const { body: { url: overlayUrl } } = await as('streamer', channel('/overlay'));
     const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
-    expect(overlayUrl).toBe(`${url}/overlay/${token}`);
+    expect(overlayUrl).toBe(`${url.replace('127.0.0.1', 'localhost')}/overlay/${token}`);
 
     const overlay = new WebSocket(`${url.replace('http', 'ws')}/events/${token}`);
     await new Promise((resolve) => overlay.once('open', resolve));

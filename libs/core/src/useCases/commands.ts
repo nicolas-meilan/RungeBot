@@ -12,7 +12,8 @@ import {
   NewChatCommand,
   RemoveChatCommandResult,
 } from '../domain/commands';
-import type { ChatCommandRepository, CommandPermissionRepository } from '../domain/ports';
+import type { ChatCommandRepository, CommandPermissionRepository, MusicRepository } from '../domain/ports';
+import { musicReservedNames } from './music';
 import {
   ChatCommandDefinition,
   COMMAND_DELIMITER,
@@ -136,9 +137,10 @@ export type ChatCommandChanges = {
   isSubcommand?: boolean;
 };
 
-export const createCommandService = ({ chatCommands, permissions }: {
+export const createCommandService = ({ chatCommands, permissions, music }: {
   chatCommands: ChatCommandRepository;
   permissions: CommandPermissionRepository;
+  music: Pick<MusicRepository, 'getSettings' | 'getDisabledShortcuts'>;
 }): CommandService => {
   const requireCommand = (channelId: number, rawAlias: string): ChatCommand => {
     const command = chatCommands.getChatCommand(channelId, rawAlias);
@@ -193,13 +195,21 @@ export const createCommandService = ({ chatCommands, permissions }: {
     };
   };
 
+  /** While the music is on, its names are not free. */
+  const withFreeAliases = async (channelId: number, command: NewChatCommand): Promise<NewChatCommand> => {
+    const reserved = await musicReservedNames(music, channelId);
+    const taken = command.aliases.find((alias) => reserved.includes(alias));
+    if (taken) throw new ChatCommandError(`!${taken} is a music command. Use another name, or turn it off in Music.`);
+    return command;
+  };
+
   const addCommand: CommandService['addCommand'] = async (channelId, aliases, definition, description, allowedRoles, isSubcommand) => (
-    chatCommands.addChatCommand(channelId, normalizeCommand({ aliases, definition, description, allowedRoles, isSubcommand }))
+    chatCommands.addChatCommand(channelId, await withFreeAliases(channelId, normalizeCommand({ aliases, definition, description, allowedRoles, isSubcommand })))
   );
 
   const updateCommand: CommandService['updateCommand'] = async (channelId, rawAlias, changes) => {
     const command = requireCommand(channelId, rawAlias);
-    return chatCommands.updateChatCommand(channelId, command.id, normalizeCommand(changes));
+    return chatCommands.updateChatCommand(channelId, command.id, await withFreeAliases(channelId, normalizeCommand(changes)));
   };
 
   const updateDescription: CommandService['updateDescription'] = async (channelId, rawAlias, description) => {
