@@ -1019,7 +1019,7 @@ Both pages tell the overlay when they end, with `window.parent.postMessage({ typ
 
 ## Song requests
 
-The chat asks for songs and they play in the channel's [overlay](#obs-integration), with the same URL and OBS source as the alerts. They are off until the broadcaster turns them on in the panel's **Music** page, which also has the player, the queue, the playlist, the commands, the limits, and where the video goes on the canvas (at least 200 × 200, as YouTube requires; it can be hidden).
+The chat asks for songs and they play in the channel's [overlay](#obs-integration), with the same URL and OBS source as the alerts. They are off until the broadcaster turns them on in the panel's **Music** page, which has the player, where the video goes on the canvas (at least 200 × 200, as YouTube requires; it can be hidden), the queue, and the playlist. The commands and who uses them, the limits, and the rest are in its **Settings**.
 
 | Command | Who (by default) | Description |
 | --- | --- | --- |

@@ -20,13 +20,13 @@ export interface StageBox {
 const CANVAS_MAX_HEIGHT = 'min(45dvh, 520px)';
 
 /** As wide as its place, but never taller than the view: any resolution fits whole, without scroll. */
-export const fittedCanvasStyle = (width: number, height: number) => ({
+export const fittedCanvasStyle = (width: number, height: number, maxHeight = CANVAS_MAX_HEIGHT) => ({
   aspectRatio: `${Math.max(1, width)} / ${Math.max(1, height)}`,
-  width: `min(100%, calc(${CANVAS_MAX_HEIGHT} * ${Math.max(1, width)} / ${Math.max(1, height)}))`,
+  width: `min(100%, calc(${maxHeight} * ${Math.max(1, width)} / ${Math.max(1, height)}))`,
 });
 
 /** The canvas of the overlay scaled to fit, where the boxes move and resize. */
-export const CanvasStage = ({ width, height, boxes, empty, minSize = MIN_BOX, onSelect, onLayoutChange }: {
+export const CanvasStage = ({ width, height, boxes, empty, minSize = MIN_BOX, maxHeight, onSelect, onLayoutChange, onLayoutEnd }: {
   width: number;
   height: number;
   /** From back to front. */
@@ -34,8 +34,12 @@ export const CanvasStage = ({ width, height, boxes, empty, minSize = MIN_BOX, on
   /** What it says without boxes. */
   empty?: string;
   minSize?: number;
+  /** As CSS writes it; by default it leaves room for the settings of an element. */
+  maxHeight?: string;
   onSelect?: (key: string) => void;
   onLayoutChange: (key: string, layout: Layout) => void;
+  /** The box was dropped: the last change was where it stays. */
+  onLayoutEnd?: () => void;
 }) => {
   const { t } = useTranslation();
   const canvas = useRef<HTMLDivElement>(null);
@@ -57,10 +61,14 @@ export const CanvasStage = ({ width, height, boxes, empty, minSize = MIN_BOX, on
       ? moveLayout(current.layout, dx, dy, width, height)
       : resizeLayout(current.layout, dx, dy, width, height, minSize));
   };
-  const end = () => { interaction.current = undefined; };
+  const end = () => {
+    if (!interaction.current) return;
+    interaction.current = undefined;
+    onLayoutEnd?.();
+  };
 
   return (
-    <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fittedCanvasStyle(width, height)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+    <div ref={canvas} data-overlay-canvas className="relative shrink-0 touch-none overflow-hidden rounded-xl border border-line-strong bg-[#11141c]" style={fittedCanvasStyle(width, height, maxHeight)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
       {boxes.map((box, index) => {
         const { key, name, layout, content, look, fixed } = box;
         const style = { left: `${layout.x / width * 100}%`, top: `${layout.y / height * 100}%`, width: `${layout.width / width * 100}%`, height: `${layout.height / height * 100}%`, zIndex: index + 1 };

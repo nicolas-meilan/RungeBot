@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
-import { coveredAlerts, toLimits, toLimitsForm } from '../../apps/web/src/content/music/music';
-import { chooseOption, findToast, mockSession, mockStatus, network, renderApp } from './helpers';
+import { coveredAlerts, levelOf, minutesToSeconds, ROLE_LEVELS, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
 const FRIEND = '00000000-0000-4000-8000-000000000007';
@@ -48,8 +48,17 @@ const mockMusic = (state: MusicState, { canvas = { width: 1920, height: 1080 }, 
   return writes;
 };
 
+/** A toast while the settings are open: they are modal, so its region is out of reach. */
+const findToastBehind = (text: string) => screen.findAllByText(text);
+
 const card = (name: string) => screen.findByRole('region', { name });
-const openSettings = () => userEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+/** Opens the settings, and what few channels need in them. */
+const openSettings = async ({ more = false } = {}) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const settings = within(await screen.findByRole('dialog', { name: 'Settings' }));
+  if (more) await userEvent.click(settings.getByRole('button', { name: 'More options' }));
+  return settings;
+};
 const openPage = async (channel = CHANNEL) => {
   const app = renderApp(`/channels/${channel}/music`);
   await screen.findByRole('heading', { level: 1, name: 'Music' });
@@ -80,9 +89,8 @@ describe('the music page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
     expect(screen.queryByLabelText('Music URL')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await openSettings();
-    await userEvent.click(screen.getByRole('switch', { name: /its own source/ }));
-    await findToast('The music now plays in its own source.');
+    await userEvent.click((await openSettings({ more: true })).getByRole('switch', { name: /its own source/ }));
+    await findToastBehind('The music now plays in its own source.');
     expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { separateSource: true } }]);
     page.unmount();
 
@@ -122,13 +130,36 @@ describe('the music page', () => {
   });
 
   it('only blocks the shortcut whose name is taken', async () => {
-    mockMusic(musicState({ shortcuts: [{ name: 'sr', enabled: false, taken: true }, { name: 'currentsong', enabled: true, taken: false }] }));
+    const writes = mockMusic(musicState({
+      commands: ['request', 'current'].map((name) => ({ name, enabled: true, allowedRoles: ['BASIC'] })),
+      shortcuts: [{ name: 'sr', enabled: false, taken: true }, { name: 'currentsong', enabled: true, taken: false }],
+    }));
     await openPage();
-    await openSettings();
-    const commands = within(await card('Commands'));
-    expect(commands.getByText('!sr cannot be turned on')).toBeTruthy();
-    expect(commands.getByRole('switch', { name: /!sr/ }).hasAttribute('disabled')).toBe(true);
-    expect(commands.getByRole('switch', { name: /!currentsong/ }).hasAttribute('disabled')).toBe(false);
+    const settings = await openSettings();
+    expect(settings.getByText('!sr cannot be turned on')).toBeTruthy();
+    expect(settings.getByRole('link', { name: 'Go to my command !sr' })).toBeTruthy();
+    expect(settings.getByRole('button', { name: '!sr' }).hasAttribute('disabled')).toBe(true);
+    const shortcut = settings.getByRole('button', { name: '!currentsong' });
+    expect(shortcut.getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(shortcut);
+    await findToastBehind('Saved.');
+    expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]);
+  });
+
+  it('chooses who uses each command, and leaves a combination of roles of its own as it is', async () => {
+    const writes = mockMusic(musicState({ commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['VIP'] }] }));
+    await openPage();
+    const settings = await openSettings();
+    const who = settings.getByRole('combobox', { name: 'Who can use !songs skip' });
+    expect(who.textContent).toBe('VIPs');
+    await userEvent.click(settings.getByRole('switch', { name: '!songs skip' }));
+    await findToastBehind('Saved.');
+    await userEvent.click(settings.getByRole('combobox', { name: 'Who can use !songs request' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Subs, VIPs, and mods' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'commands/skip', body: { enabled: false, allowedRoles: ['VIP'] } },
+      { method: 'PUT', path: 'commands/request', body: { enabled: true, allowedRoles: ['VIP', 'SUBSCRIPTOR', 'MOD'] } },
+    ]));
   });
 
   it('controls the player and the queue', async () => {
@@ -141,25 +172,30 @@ describe('the music page', () => {
     await findToast('Song skipped.');
     await userEvent.click(player.getByRole('button', { name: 'Pause' }));
     await findToast('Music paused.');
-    const queue = within(await card('Queue'));
+    const queue = within(await card('Requested by the chat'));
     expect(queue.queryByRole('button', { name: 'Play Song 2 next' })).toBeNull();
     await userEvent.click(queue.getByRole('button', { name: 'Play Song 3 next' }));
     await findToast('It plays next.');
-    await userEvent.type(queue.getByLabelText('Add a song to the queue', { selector: 'input' }), 'https://youtu.be/dQw4w9WgXcQ');
-    await userEvent.click(queue.getByRole('button', { name: 'Add' }));
+    const input = screen.getByLabelText('Paste a YouTube link');
+    await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
+    await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
     await findToast('Song added to the queue.');
+    await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
+    await userEvent.click(screen.getByRole('button', { name: 'To the playlist' }));
+    await findToast('Song added to your playlist.');
     expect(writes).toEqual([
       { method: 'POST', path: 'player', body: { action: 'skip' } },
       { method: 'POST', path: 'player', body: { action: 'pause' } },
       { method: 'POST', path: 'queue/3/promote', body: undefined },
       { method: 'POST', path: 'queue', body: { song: 'https://youtu.be/dQw4w9WgXcQ' } },
+      { method: 'POST', path: 'playlist', body: { song: 'https://youtu.be/dQw4w9WgXcQ' } },
     ]);
   });
 
   it('keeps what was written when the server refuses it, and says why', async () => {
     mockMusic(musicState(), { fail: 'That video does not exist.' });
     await openPage();
-    const input = within(await card('Queue')).getByLabelText<HTMLInputElement>('Add a song to the queue', { selector: 'input' });
+    const input = screen.getByLabelText<HTMLInputElement>('Paste a YouTube link');
     await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
     await findToast('That video does not exist.');
     expect(input.value).toBe('https://youtu.be/dQw4w9WgXcQ');
@@ -178,66 +214,61 @@ describe('the music page', () => {
     expect(await screen.findByTestId('overlay-browser-source')).toBeTruthy();
   });
 
-  it('saves the limits', async () => {
+  it('saves each limit when it is left, also by closing the settings', async () => {
     const writes = mockMusic(musicState());
     await openPage();
-    await openSettings();
-    const limits = within(await card('Limits'));
-    const user = limits.getByLabelText('Songs per person in the queue');
+    const settings = await openSettings({ more: true });
+    const user = settings.getByLabelText('Songs per person');
     await userEvent.clear(user);
-    await userEvent.type(user, '1');
-    await userEvent.type(limits.getByLabelText('Longest song (minutes)'), '7.5');
-    await chooseOption('No limit per person for', 'VIPs');
-    await userEvent.click(limits.getByRole('button', { name: 'Save' }));
-    await findToast('Saved.');
-    expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { queueLimit: 20, userLimit: 1, exemptRole: 'VIP', maxDurationSeconds: 450 } }]);
+    await userEvent.type(user, '1{Enter}');
+    await findToastBehind('Saved.');
+    await userEvent.click(settings.getByLabelText('No limit per person for'));
+    await userEvent.click(await screen.findByRole('option', { name: 'VIPs' }));
+    await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
+    await userEvent.click(settings.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'settings', body: { userLimit: 1 } },
+      { method: 'PUT', path: 'settings', body: { exemptRole: 'VIP' } },
+      { method: 'PUT', path: 'settings', body: { maxDurationSeconds: 450 } },
+    ]));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('explains that the key is optional and only for searching, and saves it', async () => {
     const writes = mockMusic(musicState());
     await openPage();
-    await openSettings();
-    const search = within(await card('Search by name (optional)'));
-    expect(search.getByText('This is optional. Without a key, everything works with YouTube links.')).toBeTruthy();
-    expect(search.getByText('!sr never gonna give you up')).toBeTruthy();
-    await userEvent.type(search.getByLabelText('YouTube key'), 'my-key');
-    await userEvent.click(search.getByRole('button', { name: 'Save' }));
-    await findToast('Key saved.');
+    const settings = await openSettings({ more: true });
+    expect(settings.getByText(/Optional, and only for searching/)).toBeTruthy();
+    const key = settings.getByLabelText<HTMLInputElement>('YouTube key');
+    await userEvent.type(key, 'my-key{Enter}');
+    await findToastBehind('Key saved.');
     expect(writes).toEqual([{ method: 'PUT', path: 'providers/youtube/key', body: { key: 'my-key' } }]);
-    expect(search.getByLabelText<HTMLInputElement>('YouTube key').value).toBe('');
+    expect(key.value).toBe('');
   });
 
-  it('hides the video, and shows its box inside a canvas that became smaller', async () => {
+  it('hides the video, and saves where it goes inside a canvas that became smaller', async () => {
     const writes = mockMusic(musicState(), { canvas: { width: 640, height: 360 } });
     await openPage();
-    await openSettings();
-    const video = within(await card('Video on screen'));
-    const x = await video.findByLabelText<HTMLInputElement>(/^Music video X/);
+    await userEvent.click(await screen.findByRole('button', { name: 'Exact position' }));
+    const x = screen.getByLabelText<HTMLInputElement>(/^Music video X/);
     expect(x.value).toBe('160');
-    expect(video.getByText('We recommend leaving it visible.')).toBeTruthy();
-    await userEvent.click(video.getByRole('switch', { name: /Show the video/ }));
-    await waitFor(() => expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { videoVisible: false } }]));
-  });
-
-  it('keeps what is not saved when looking at the other tab', async () => {
-    mockMusic(musicState());
-    await openPage();
-    await openSettings();
-    await userEvent.type(screen.getByLabelText('YouTube key'), 'my-key');
-    await userEvent.click(screen.getByRole('tab', { name: 'Live' }));
-    expect(await card('Now playing')).toBeTruthy();
-    await openSettings();
-    expect(screen.getByLabelText<HTMLInputElement>('YouTube key').value).toBe('my-key');
+    await userEvent.clear(x);
+    await userEvent.type(x, '20');
+    await findToast('Video position saved.');
+    await userEvent.click(screen.getByRole('switch', { name: 'Show the video' }));
+    await waitFor(() => expect(writes).toEqual([
+      { method: 'PUT', path: 'settings', body: { layout: { x: 20, y: 90, width: 480, height: 270 } } },
+      { method: 'PUT', path: 'settings', body: { videoVisible: false } },
+    ]));
   });
 
   it('gives moderators only the player, the queue, and the playlist', async () => {
     mockMusic(musicState());
     await openPage(FRIEND);
-    expect(await card('Queue')).toBeTruthy();
-    expect(await card('Playlist')).toBeTruthy();
-    for (const name of ['Commands', 'Limits', 'Video on screen', 'Search by name (optional)']) expect(screen.queryByRole('region', { name })).toBeNull();
+    expect(await card('Requested by the chat')).toBeTruthy();
+    expect(await card('Your playlist, when nobody asks')).toBeTruthy();
+    for (const name of ['Settings', 'Browser source', 'Exact position']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByRole('tab')).toBeNull();
   });
 });
 
@@ -246,15 +277,22 @@ describe('the guide of the music', () => {
     localStorage.removeItem(GUIDE_DONE);
     mockMusic(musicState({ settings: { enabled: false } }));
     await openPage();
-    const guide = within(await screen.findByRole('dialog'));
-    for (let step = 1; step < 6; step += 1) {
-      expect(guide.getByText(`FIRST TIME · ${step} OF 6`)).toBeTruthy();
-      // The page opens the part that has what the step points at.
-      expect(screen.getByRole('tab', { name: step < 4 ? 'Live' : 'Settings' }).getAttribute('aria-selected')).toBe('true');
-      await userEvent.click(guide.getByRole('button', { name: 'Next' }));
+    const guide = () => within(screen.getByRole('dialog', { name: (name, element) => element.getAttribute('aria-labelledby') === 'first-create-title' }));
+    await screen.findByText('FIRST TIME · 1 OF 6');
+    for (let step = 1; step <= 6; step += 1) {
+      expect(guide().getByText(`FIRST TIME · ${step} OF 6`)).toBeTruthy();
+      // It opens what the step points at, and closes it after.
+      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step >= 5);
+      expect(!!screen.queryByLabelText('YouTube key')?.closest(':not([hidden])') && !screen.getByLabelText('YouTube key').closest('[hidden]')).toBe(step === 6);
+      if (step === 5) {
+        // Only the guide closes it while it shows something in it.
+        await userEvent.keyboard('{Escape}');
+        await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
+      }
+      if (step < 6) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
     }
-    expect(guide.getByText(/optional/i)).toBeTruthy();
-    await userEvent.click(guide.getByRole('button', { name: 'Finish guide' }));
+    await userEvent.click(guide().getByRole('button', { name: 'Finish guide' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(localStorage.getItem(GUIDE_DONE)).toBe('1');
   });
@@ -262,9 +300,14 @@ describe('the guide of the music', () => {
 
 describe('the numbers of the music page', () => {
   it('writes the longest song in minutes', () => {
-    const { settings } = musicState({ settings: { maxDurationSeconds: 90 } });
-    expect(toLimitsForm(settings).maxMinutes).toBe('1.5');
-    expect(toLimits({ ...toLimitsForm(settings), maxMinutes: '' }).maxDurationSeconds).toBeNull();
+    expect([secondsToMinutes(90), secondsToMinutes(null)]).toEqual(['1.5', '']);
+    expect([minutesToSeconds('1.5'), minutesToSeconds(' ')]).toEqual([90, null]);
+  });
+
+  it('knows the level of some roles in any order, and only when they are exactly those', () => {
+    expect(levelOf(['MOD', 'SUBSCRIPTOR', 'VIP'])).toBe('supporters');
+    expect(levelOf(ROLE_LEVELS.onlyYou)).toBe('onlyYou');
+    expect(levelOf(['VIP', 'MOD'])).toBeUndefined();
   });
 
   it('names each alert the video covers once', () => {

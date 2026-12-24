@@ -11,8 +11,8 @@ const rangeClass = [
   '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-accent',
 ].join(' ');
 
-/** A volume from 0 to 100 with a mute button beside it: muting sets 0, and unmuting brings back the last volume above 0 (100 if there was none). */
-export const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => {
+/** A volume from 0 to 100 with a mute button beside it: muting sets 0, and unmuting brings back the last volume above 0 (100 if there was none). `inline`: in one line, without its label written. */
+export const Volume = ({ id, label, value, inline = false, onChange }: { id: string; label: string; value: number; inline?: boolean; onChange: (value: number) => void }) => {
   const { t } = useTranslation();
   const [restore, setRestore] = useState(value > 0 ? value : 100);
   const muted = value === 0;
@@ -20,17 +20,24 @@ export const Volume = ({ id, label, value, onChange }: { id: string; label: stri
     if (next > 0) setRestore(next);
     onChange(next);
   };
+  const mute = (
+    <Button
+      size="iconSm" variant="ghost" aria-pressed={muted} aria-label={t(muted ? 'overlay.unmute' : 'overlay.mute')} title={t(muted ? 'overlay.unmute' : 'overlay.mute')}
+      className={cn(muted && 'text-warn')} onClick={() => onChange(muted ? restore : 0)}
+    >
+      {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+    </Button>
+  );
+  const range = (
+    <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
+      style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
+  );
+  if (inline) return <div className="flex items-center gap-2">{mute}{range}<span aria-hidden className="w-10 shrink-0 text-xs text-fg-muted tabular-nums">{value}%</span></div>;
   return (
     <Field label={label} htmlFor={id} className="max-w-sm">
       <div className="flex items-center gap-2">
-        <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
-          style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
-        <Button
-          size="iconSm" variant="ghost" aria-pressed={muted} aria-label={t(muted ? 'overlay.unmute' : 'overlay.mute')} title={t(muted ? 'overlay.unmute' : 'overlay.mute')}
-          className={cn(muted && 'text-warn')} onClick={() => onChange(muted ? restore : 0)}
-        >
-          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-        </Button>
+        {range}
+        {mute}
       </div>
     </Field>
   );

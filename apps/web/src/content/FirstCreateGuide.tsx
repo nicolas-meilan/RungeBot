@@ -120,7 +120,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
-  music: ['enable', 'source', 'song', 'commands', 'video', 'key'],
+  music: ['enable', 'source', 'song', 'video', 'commands', 'key'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
 
@@ -172,8 +172,8 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.music.steps.enable.title', text: 'firstCreateGuides.music.steps.enable.text' },
     { title: 'firstCreateGuides.music.steps.source.title', text: 'firstCreateGuides.music.steps.source.text' },
     { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
-    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr https://youtu.be/dQw4w9WgXcQ' },
     { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
+    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr https://youtu.be/dQw4w9WgXcQ' },
     { title: 'firstCreateGuides.music.steps.key.title', text: 'firstCreateGuides.music.steps.key.text' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
@@ -251,8 +251,15 @@ export const FirstCreateCoach = ({ resource, active, again = false, onClose, onF
       }
       update();
     });
-    const frame = requestAnimationFrame(() => {
+    /** Frames left for the page to show a part it has to open for this step. */
+    let waits = 60;
+    let frame = requestAnimationFrame(function show() {
       const target = targetOf(resourceSteps[step]);
+      if (!target && waits > 0) {
+        waits -= 1;
+        frame = requestAnimationFrame(show);
+        return;
+      }
       hidden = !!target && !target.offsetHeight;
       bringUp();
       for (const element of [target, dialog.current]) if (element) resizes.observe(element);

@@ -47,10 +47,12 @@ const SourceUrl = ({ label, copyLabel, url, connected, off }: { label: string; c
 };
 
 /** The overlay URL for OBS, in a dialog opened from the page header: hidden until shown, copied, or regenerated after confirming. */
-export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-source', onOpenChange }: {
+export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-source', subtle = false, onOpenChange }: {
   channelId: string; url: string | undefined; pending: boolean;
   /** Its name for the step-by-step guide of the page. */
   guideTarget?: string;
+  /** A small button beside other things, not one of the page's main ones. */
+  subtle?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) => {
   const { t } = useTranslation();
@@ -62,7 +64,7 @@ export const BrowserSource = ({ channelId, url, pending, guideTarget = 'overlay-
   return (
     <Dialog.Root onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <Button variant="secondary" data-first-create={guideTarget}><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
+        <Button variant={subtle ? 'ghost' : 'secondary'} size={subtle ? 'sm' : undefined} data-first-create={guideTarget}><MonitorPlay aria-hidden />{t('overlay.sourceTitle')}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />

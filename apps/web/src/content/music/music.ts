@@ -1,4 +1,3 @@
-import type { MusicSettings } from '@runge-bot/contracts/music';
 import type { OverlayAsset, OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { draftFromCatalog, elementLayout, hasCanvasBox, triggerLabel, type Layout } from '../overlay/overlayModel';
 
@@ -44,24 +43,23 @@ export const coveredAlerts = (video: Layout, boxes: readonly AlertBox[]): string
 
 export const sameLayout = (a: Layout, b: Layout): boolean => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
-/** The limits as their form edits them; the duration in minutes, empty for any. */
-export interface LimitsForm {
-  queueLimit: string;
-  userLimit: string;
-  exemptRole: string;
-  maxMinutes: string;
-}
+/** A length in the minutes a person writes, with a decimal at most; empty for any. */
+export const secondsToMinutes = (seconds: number | null): string => (seconds === null ? '' : String(Math.round(seconds / 6) / 10));
+export const minutesToSeconds = (minutes: string): number | null => (minutes.trim() === '' ? null : Math.round(Number(minutes) * 60));
 
-export const toLimitsForm = ({ queueLimit, userLimit, exemptRole, maxDurationSeconds }: MusicSettings): LimitsForm => ({
-  queueLimit: String(queueLimit),
-  userLimit: String(userLimit),
-  exemptRole: exemptRole ?? '',
-  maxMinutes: maxDurationSeconds === null ? '' : String(Math.round(maxDurationSeconds / 6) / 10),
-});
+/** Who can use a command, from the most open to the most closed. Each role counts alone, so a level names every one it lets in. */
+export const ROLE_LEVELS = {
+  everyone: ['BASIC'],
+  supporters: ['VIP', 'SUBSCRIPTOR', 'MOD'],
+  mods: ['MOD'],
+  onlyYou: [],
+} as const satisfies Record<string, readonly string[]>;
+export type RoleLevel = keyof typeof ROLE_LEVELS;
 
-export const toLimits = ({ queueLimit, userLimit, exemptRole, maxMinutes }: LimitsForm): Partial<MusicSettings> => ({
-  queueLimit: Number(queueLimit),
-  userLimit: Number(userLimit),
-  exemptRole: (exemptRole || null) as MusicSettings['exemptRole'],
-  maxDurationSeconds: maxMinutes.trim() === '' ? null : Math.round(Number(maxMinutes) * 60),
-});
+/** The level with these roles, or undefined for another combination. */
+export const levelOf = (roles: readonly string[]): RoleLevel | undefined => (
+  (Object.keys(ROLE_LEVELS) as RoleLevel[]).find((level) => {
+    const allowed: readonly string[] = ROLE_LEVELS[level];
+    return allowed.length === roles.length && allowed.every((role) => roles.includes(role));
+  })
+);
