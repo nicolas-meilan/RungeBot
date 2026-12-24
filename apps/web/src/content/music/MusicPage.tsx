@@ -56,7 +56,7 @@ export const MusicPage = () => {
           <OnOffPill
             data-first-create="music-enable" label={t('music.enabled')} on={t('music.on')} off={t('music.off')}
             checked={state.settings.enabled} disabled={pending || (state.nameTaken && !state.settings.enabled)}
-            onCheckedChange={(enabled) => void saveSettings({ enabled }, t(enabled ? 'music.toast.on' : 'music.toast.off'))}
+            onCheckedChange={(enabled) => void saveSettings({ enabled })}
           />
         )}
         actions={<>

@@ -54,7 +54,7 @@ export const MusicVideo = ({ state }: { state: MusicState }) => {
       setMoved(undefined);
     };
     if (sameLayout(layout, saved)) forget();
-    else void saveSettings({ layout }, t('music.toast.videoMoved')).then(forget);
+    else void saveSettings({ layout }).then(forget);
   };
   if (canvas.error) return <ErrorMessage error={canvas.error} />;
   if (!size) return <Skeleton className="aspect-video w-full rounded-xl" />;

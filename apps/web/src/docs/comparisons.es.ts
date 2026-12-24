@@ -243,7 +243,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         ordered: true,
         items: [
           `${DOWNLOAD} y [conecta tu canal](/docs/channel).`,
-          'Reúne las imágenes, los videos y los sonidos de tus alertas y súbelos en **Overlay**.',
+          'Reúne las imágenes, los videos y los sonidos de tus alertas y súbelos en **Alertas**.',
           'Arma cada alerta, o copia una receta: [follow](/docs/recipes/follow-alert), [suscripciones](/docs/recipes/sub-alert), [raid](/docs/recipes/raid-alert), [bits leídos en voz alta](/docs/recipes/bits-tts) o [un !tts](/docs/recipes/tts-command).',
           'Agrega la URL del overlay en OBS como [fuente de navegador](/docs/overlay#setup) y pruébala desde el panel.',
           'Oculta en OBS la fuente anterior, así no ves cada alerta dos veces.',

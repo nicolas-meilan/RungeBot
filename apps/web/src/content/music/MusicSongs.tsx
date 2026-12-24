@@ -121,7 +121,7 @@ const Queue = ({ state }: { state: MusicState }) => {
       <div className="flex min-h-6 items-center justify-between gap-3">
         <h2 id={id} className={headingClass}>{t('music.queue.title')}</h2>
         {waiting.length > 1 && <ConfirmButton modal label={t('music.queue.clear')} question={t('music.queue.clearQuestion', { count: waiting.length })} pending={pending}
-          onConfirm={() => void send('DELETE', ['queue'], undefined, t('music.toast.queueCleared'))}>{t('music.clear')}</ConfirmButton>}
+          onConfirm={() => void send('DELETE', ['queue'])}>{t('music.clear')}</ConfirmButton>}
       </div>
       {waiting.length === 0 && <p className="mt-2 mb-0 text-sm text-fg-muted">{t('music.queue.empty')}</p>}
       <ol className="m-0 list-none p-0">
@@ -130,12 +130,12 @@ const Queue = ({ state }: { state: MusicState }) => {
             <Song song={item} detail={item.requestedBy ? t('music.requestedBy', { name: item.requestedBy }) : t('music.fromPlaylist')} />
             {index > 0 && (
               <Button variant="ghost" size="iconSm" disabled={pending} aria-label={t('music.queue.promote', { title: item.title })} title={t('music.queue.promoteShort')}
-                onClick={() => void send('POST', ['queue', String(item.id), 'promote'], undefined, t('music.toast.promoted'))}>
+                onClick={() => void send('POST', ['queue', String(item.id), 'promote'])}>
                 <ArrowUpToLine aria-hidden />
               </Button>
             )}
             <ConfirmButton iconOnly modal label={t('music.queue.remove', { title: item.title })} question={t('music.queue.removeQuestion', { title: item.title })} pending={pending}
-              onConfirm={() => void send('DELETE', ['queue', String(item.id)], undefined, t('music.toast.removed'))} />
+              onConfirm={() => void send('DELETE', ['queue', String(item.id)])} />
           </SongRow>
         ))}
       </ol>
@@ -155,9 +155,9 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
       <div className="flex min-h-6 items-center justify-between gap-3">
         <h2 id={id} className={headingClass}>{t('music.playlist.title')}</h2>
         <div className="flex items-center gap-3">
-          {isBroadcaster && <Toggle aria-label={t('music.playlist.enabled')} checked={playlistEnabled} disabled={pending} onCheckedChange={(checked) => void saveSettings({ playlistEnabled: checked }, t('music.toast.saved'))} />}
+          {isBroadcaster && <Toggle aria-label={t('music.playlist.enabled')} checked={playlistEnabled} disabled={pending} onCheckedChange={(checked) => void saveSettings({ playlistEnabled: checked })} />}
           {songs > 1 && <ConfirmButton modal label={t('music.playlist.clear')} question={t('music.playlist.clearQuestion', { count: songs })} pending={pending}
-            onConfirm={() => void send('DELETE', ['playlist'], undefined, t('music.toast.playlistCleared'))}>{t('music.clear')}</ConfirmButton>}
+            onConfirm={() => void send('DELETE', ['playlist'])}>{t('music.clear')}</ConfirmButton>}
         </div>
       </div>
       {playlist.isPending && <TableSkeleton rows={2} />}
@@ -173,13 +173,13 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
                 : (
                   <button type="button" className={cn(tileClass, 'cursor-pointer border-0 transition-colors hover:bg-accent hover:text-on-accent disabled:pointer-events-none')} disabled={pending || !enabled}
                     aria-label={t('music.playlist.play', { title: song.title })} title={t('music.playlist.playShort')}
-                    onClick={() => void send('POST', ['playlist', String(song.id), 'play'], undefined, t('music.toast.chosen', { title: song.title }))}>
+                    onClick={() => void send('POST', ['playlist', String(song.id), 'play'])}>
                     <Play aria-hidden className="size-4 fill-current" />
                   </button>
                 )}
               <Song song={song} marked={plays} />
               <ConfirmButton iconOnly modal label={t('music.playlist.remove', { title: song.title })} question={t('music.playlist.removeQuestion', { title: song.title })} pending={pending}
-              onConfirm={() => void send('DELETE', ['playlist', String(song.id)], undefined, t('music.toast.removed'))} />
+              onConfirm={() => void send('DELETE', ['playlist', String(song.id)])} />
             </li>
           );
         })}

@@ -130,7 +130,7 @@ describe('the links of the AI helper', () => {
     const { queryClient } = renderApp(`/channels/${OWN}/variables`);
     const selected = () => screen.queryByTestId('overlay-trigger-column')?.querySelector('[aria-pressed="true"], [aria-current="true"], [aria-selected="true"]')?.textContent;
     for (const [at, text] of [[0, /one/], [1, /raid/i], [0, /one/]] as const) {
-      await userEvent.click((await links('Open overlay'))[at]!);
+      await userEvent.click((await links('Open alert'))[at]!);
       await waitFor(() => expect(selected()).toMatch(text));
       await settled(queryClient);
       expect(screen.queryByRole('alertdialog')).toBeNull();
