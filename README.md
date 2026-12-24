@@ -335,7 +335,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.7.4'   # the package's version
+   $version = '0.7.5'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1040,7 +1040,7 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 
 **A source of its own** (off by default, `separateSource`). `/overlay/<token>?source=music` is the same page with only the music, so the streaming program can handle its sound apart from the alerts: leave it out of Twitch's VOD track, for example ([how](https://rungebot.app/docs/music/#separate-sound)). While it is on, the overlay without that parameter never plays songs, and while it is off, the one with it stays silent. The token is the same, so regenerating it changes both URLs. The panel shows, live, whether each one is open anywhere (`GET overlay/connections`); its own preview does not count.
 
-When a channel has the page that plays open more than once, only one plays: the one that is visible. The queue is in the database, so it survives a restart; a song that was playing starts again. Every time the server starts, the music of every channel is paused until somebody presses play or writes `!songs play`.
+When a channel has the page that plays open more than once, only one plays: the one that is visible. The queue is in the database, so it survives a restart; a song that was playing starts again. Every time the server starts, the music of every channel is paused until somebody presses play or writes `!songs play`. The overlay shows no video while the music is paused.
 
 The core asks each provider (`libs/core/src/services/music/providers.ts`) for the songs, and the overlay page plays them (`apps/overlay/src/music.ts`). YouTube is the only one today; another needs its entry in `MUSIC_PROVIDER_IDS` and in the contracts, its `MusicProvider`, and something that plays it.
 
