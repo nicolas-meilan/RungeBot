@@ -178,22 +178,23 @@ describe('the music page', () => {
     await openPage();
     expect(await screen.findByRole('heading', { name: 'Add songs' })).toBeTruthy();
     expect(screen.getByText('!songs request YouTube link')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Requested by the chat' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Queue' })).toBeNull();
     // Nothing plays, so there is nothing to pause or skip.
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
 
   it('controls the player and the queue', async () => {
-    const writes = mockMusic(musicState({ queue: [song(1, null), song(2), song(3)] }));
+    const writes = mockMusic(musicState({ queue: [song(1, null), song(2, null), song(3)] }));
     await openPage();
     const player = within(await card('Now playing'));
     expect(player.getByRole('link', { name: 'Song 1' }).getAttribute('href')).toBe('https://youtu.be/aaaaaaaaaa1');
-    expect(player.getByText('Artist · from the playlist')).toBeTruthy();
+    expect(player.getByText('Artist · from your playlist')).toBeTruthy();
     await userEvent.click(player.getByRole('button', { name: 'Skip' }));
     await findToast('Song skipped.');
     await userEvent.click(player.getByRole('button', { name: 'Pause' }));
     await findToast('Music paused.');
-    const queue = within(await card('Requested by the chat'));
+    const queue = within(await card('Queue'));
+    expect(queue.getAllByText(/^Artist/).map(({ textContent }) => textContent)).toEqual(['Artist · from your playlist', 'Artist · requested by ana']);
     expect(queue.queryByRole('button', { name: 'Play Song 2 next' })).toBeNull();
     await userEvent.click(queue.getByRole('button', { name: 'Play Song 3 next' }));
     await findToast('It plays next.');
@@ -325,7 +326,7 @@ describe('the music page', () => {
   it('gives moderators only the player, the queue, and the playlist', async () => {
     mockMusic(musicState());
     await openPage(FRIEND);
-    expect(await card('Requested by the chat')).toBeTruthy();
+    expect(await card('Queue')).toBeTruthy();
     expect(await card('Playlist, if nobody asks')).toBeTruthy();
     for (const name of ['Settings', 'Browser source', 'Exact position']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();

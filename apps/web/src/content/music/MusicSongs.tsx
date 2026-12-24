@@ -127,7 +127,7 @@ const Queue = ({ state }: { state: MusicState }) => {
       <ol className="m-0 list-none p-0">
         {waiting.map((item, index) => (
           <SongRow key={item.id} tile={index + 1}>
-            <Song song={item} detail={item.requestedBy ? t('music.requestedBy', { name: item.requestedBy }) : undefined} />
+            <Song song={item} detail={item.requestedBy ? t('music.requestedBy', { name: item.requestedBy }) : t('music.fromPlaylist')} />
             {index > 0 && (
               <Button variant="ghost" size="iconSm" disabled={pending} aria-label={t('music.queue.promote', { title: item.title })} title={t('music.queue.promoteShort')}
                 onClick={() => void send('POST', ['queue', String(item.id), 'promote'], undefined, t('music.toast.promoted'))}>
