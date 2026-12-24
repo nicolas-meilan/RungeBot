@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { settingsSchema, type ChannelSettingKey, type ChannelSettings, type Settings } from '@runge-bot/contracts/channels';
 import { useCurrentChannel } from '../channel/currentChannel';
-import { FirstCreateCoach, useFirstCreateGuide } from '../content/FirstCreateGuide';
+import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../content/FirstCreateGuide';
 import { channelPath, useChannelQuery, useChannelWrite } from '../content/resources';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
@@ -227,7 +227,7 @@ const AiSetupGuide = ({ channelId, configured }: { channelId: string; configured
     checked.current = true;
     if (!configured) guide.begin();
   }, [configured, guide]);
-  return <FirstCreateCoach resource="ai" active={guide.active} onClose={guide.dismiss} onFinish={guide.complete} />;
+  return <FirstCreateCoach resource="ai" active={guide.active} again={guide.again} onClose={guide.dismiss} onFinish={guide.complete} />;
 };
 
 /** The channel's options: who can use what, and the AI. Only the broadcaster opens it. */
@@ -239,7 +239,7 @@ export const SettingsPage = () => {
   const data = settings.data;
   return (
     <>
-      <PageHeader title={isAiPage ? t('settings.aiTitle') : t('settings.title')} description={isAiPage ? t('settings.aiDescription') : t('settings.description')} actions={isAiPage ? <><GuideLink page="ai" /><RecipeLink group="basics" recipeId="groq-chat-ai" label={t('settings.aiRecipeLink')} /></> : <GuideLink page="channel" section="settings" />} />
+      <PageHeader title={isAiPage ? t('settings.aiTitle') : t('settings.title')} description={isAiPage ? t('settings.aiDescription') : t('settings.description')} actions={isAiPage ? <><GuideLink page="ai" /><RecipeLink group="basics" recipeId="groq-chat-ai" label={t('settings.aiRecipeLink')} /><GuideHelpButton channelId={channel.id} resource="ai" /></> : <GuideLink page="channel" section="settings" />} />
       {settings.isPending && <FormSkeleton fields={5} />}
       <ErrorMessage error={settings.error} />
       {data && (

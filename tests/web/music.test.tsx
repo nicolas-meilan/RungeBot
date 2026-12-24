@@ -71,6 +71,16 @@ describe('the music page', () => {
     expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]);
   });
 
+  it('opens its guide again with the help button, only for the broadcaster', async () => {
+    mockMusic(musicState());
+    const page = await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Need a hand?' }));
+    expect(await screen.findByText('STEP BY STEP · 1 OF 6')).toBeTruthy();
+    page.unmount();
+    await openPage(FRIEND);
+    expect(screen.queryByRole('button', { name: 'Need a hand?' })).toBeNull();
+  });
+
   it('says which command to rename when one is called !songs, and leads to it', async () => {
     mockMusic(musicState({ settings: { enabled: false }, nameTaken: true }));
     await openPage();

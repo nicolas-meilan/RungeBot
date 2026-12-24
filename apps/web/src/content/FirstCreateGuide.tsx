@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, LifeBuoy } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -30,32 +30,81 @@ const doneKey = (channelId: string, resource: GuidedResource) => `runge_bot_manu
 const dismissedKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide_dismissed:${channelId}`;
 const pendingKey = (channelId: string, resource: GuidedResource) => `runge_bot_manual_${resource}_guide:${channelId}`;
 
-/** Imports do not count: only a successful manual creation writes this completion marker. */
+/** What pendingKey holds: the first time, or asked for with the help button, which works even after it was finished or skipped. */
+const FIRST = '1';
+const AGAIN = 'again';
+const REOPEN_EVENT = 'runge-guide-reopen';
+
+/** "Need a hand?": opens the guide of the page again. */
+export const GuideHelpButton = ({ channelId, resource }: { channelId: string; resource: GuidedResource }) => {
+  const { t } = useTranslation();
+  return (
+    <Button variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent(REOPEN_EVENT, { detail: pendingKey(channelId, resource) }))}>
+      <LifeBuoy aria-hidden />{t('firstCreateGuides.help')}
+    </Button>
+  );
+};
+
+/** What a link to the page with the guide shows, like the button. */
+export const GuideHelpLabel = () => {
+  const { t } = useTranslation();
+  return <><LifeBuoy aria-hidden />{t('firstCreateGuides.help')}</>;
+};
+
+/**
+ * Imports do not count: only a successful manual creation writes this completion marker. The help button opens the guide
+ * in the page that is already open, whatever was stored.
+ */
 export const useFirstCreateGuide = (channelId: string, resource: GuidedResource) => {
   const done = doneKey(channelId, resource);
   const dismissed = dismissedKey(channelId, resource);
   const pending = pendingKey(channelId, resource);
-  const [active, setActive] = useState(() => {
-    try { return localStorage.getItem(done) !== '1' && localStorage.getItem(dismissed) !== '1' && sessionStorage.getItem(pending) === '1'; } catch { return false; }
+  const [open, setOpen] = useState<'first' | 'again' | undefined>(() => {
+    try {
+      if (sessionStorage.getItem(pending) === AGAIN) return 'again';
+      return localStorage.getItem(done) !== '1' && localStorage.getItem(dismissed) !== '1' && sessionStorage.getItem(pending) === FIRST ? 'first' : undefined;
+    } catch { return undefined; }
   });
+  const [opened, setOpened] = useState(open ? 1 : 0);
+  useEffect(() => {
+    // Asked for once: the next visit does not open it.
+    try { if (sessionStorage.getItem(pending) === AGAIN) sessionStorage.removeItem(pending); } catch { /* It opens again at most. */ }
+    const reopen = (event: Event) => {
+      if ((event as CustomEvent<unknown>).detail !== pending) return;
+      setOpen((current) => current ?? 'again');
+      setOpened((count) => count + 1);
+    };
+    window.addEventListener(REOPEN_EVENT, reopen);
+    return () => window.removeEventListener(REOPEN_EVENT, reopen);
+  }, [pending]);
   return {
-    active,
+    active: open !== undefined,
+    /** Opened with the help button, not by itself the first time. */
+    again: open === 'again',
+    /** How many times it was opened in this page: the text it starts with stays after it is closed. */
+    opened,
+    /** Before going to the page that has the guide: it opens there. */
+    openThere: () => {
+      try { sessionStorage.setItem(pending, AGAIN); } catch { /* The destination still works without storage. */ }
+    },
     begin: () => {
-      try { if (localStorage.getItem(done) === '1' || localStorage.getItem(dismissed) === '1') return; sessionStorage.setItem(pending, '1'); } catch { /* The destination still works without storage. */ }
+      if (open === 'again') return;
+      try { if (localStorage.getItem(done) === '1' || localStorage.getItem(dismissed) === '1') return; sessionStorage.setItem(pending, FIRST); } catch { /* The destination still works without storage. */ }
       trackPanelEvent('first_manual_create_guide_opened', { resource });
-      setActive(true);
+      setOpen('first');
+      setOpened((count) => count || 1);
     },
     complete: () => {
       let isFirst = true;
       try { isFirst = localStorage.getItem(done) !== '1'; } catch { /* Keep this page view usable without storage. */ }
       try { localStorage.setItem(done, '1'); sessionStorage.removeItem(pending); } catch { /* Completion lasts for this page view. */ }
-      if (isFirst) trackPanelEvent('first_manual_create_guide_completed', { resource });
-      setActive(false);
+      if (isFirst && open !== 'again') trackPanelEvent('first_manual_create_guide_completed', { resource });
+      setOpen(undefined);
     },
     dismiss: () => {
       try { localStorage.setItem(dismissed, '1'); sessionStorage.removeItem(pending); } catch { /* The guide can still be dismissed for this page view. */ }
-      trackPanelEvent('first_manual_create_guide_skipped', { resource });
-      setActive(false);
+      if (open !== 'again') trackPanelEvent('first_manual_create_guide_skipped', { resource });
+      setOpen(undefined);
     },
   };
 };
@@ -145,9 +194,9 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
   ],
 };
 
-/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. With `controlled`, the page decides the step from what was done, so there is no way back. */
-export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose, showVariablesPanel = false, controlled }: {
-  resource: GuidedResource; active: boolean; onClose: () => void; onFinish?: () => void; showVariablesPanel?: boolean;
+/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. With `controlled`, the page decides the step from what was done, so there is no way back. `again`: the help button opened it. */
+export const FirstCreateCoach = ({ resource, active, again = false, onClose, onFinish = onClose, showVariablesPanel = false, controlled }: {
+  resource: GuidedResource; active: boolean; again?: boolean; onClose: () => void; onFinish?: () => void; showVariablesPanel?: boolean;
   controlled?: { step: number; onNext: () => void };
 }) => {
   const { t } = useTranslation();
@@ -189,14 +238,15 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
       if (resource === 'ai') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'start' });
       // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone, and the options of the music.
-      if (resource === 'reactions' || resource === 'overlay' || resource === 'music') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
+      // Asked for with the button, from anywhere on the page, any field can be out of sight.
+      else if (again || resource === 'reactions' || resource === 'overlay' || resource === 'music') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
       for (const element of [targetOf(resourceSteps[step]), dialog.current]) if (element) resizes.observe(element);
       update();
     });
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => { cancelAnimationFrame(frame); resizes.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
-  }, [active, resource, resourceSteps, showVariablesPanel, step]);
+  }, [active, again, resource, resourceSteps, showVariablesPanel, step]);
   if (!active || typeof document === 'undefined') return null;
   const close = () => { setStep(0); onClose(); };
   const finish = () => { setStep(0); onFinish(); };
@@ -205,7 +255,7 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
   return createPortal(<>
     {rect && <svg aria-hidden className="pointer-events-none fixed inset-0 z-[60] size-full"><defs><mask id={maskId}><rect width="100%" height="100%" fill="white" /><rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="12" fill="black" /></mask></defs><rect width="100%" height="100%" fill="#090a12" fillOpacity=".76" mask={`url(#${maskId})`} /><rect x={rect.x} y={rect.y} width={rect.width} height={rect.height} rx="12" fill="none" stroke="#b8a4ff" strokeWidth="2" /></svg>}
     <section ref={dialog} role="dialog" aria-labelledby="first-create-title" aria-describedby="first-create-text" className="fixed z-[61] flex w-[min(340px,calc(100vw-24px))] flex-col gap-3 rounded-2xl border border-accent/60 bg-surface p-4 shadow-pop" style={{ left: rect?.left ?? 12, top: rect?.top ?? 12 }}>
-      <p className="m-0 text-[10px] font-bold tracking-widest text-accent uppercase">{t('firstCreateGuides.progress', { current: step + 1, total: resourceSteps.length })}</p>
+      <p className="m-0 text-[10px] font-bold tracking-widest text-accent uppercase">{t(again ? 'firstCreateGuides.progressAgain' : 'firstCreateGuides.progress', { current: step + 1, total: resourceSteps.length })}</p>
       <h2 id="first-create-title" className="m-0 text-base font-bold text-fg">{t(copy.title)}</h2>
       <p id="first-create-text" className="m-0 text-sm leading-relaxed text-fg-muted">{t(copy.text)}</p>
       {copy.example && <CodeValue key={copy.example} code={copy.example} />}

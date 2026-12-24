@@ -18,7 +18,7 @@ import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
-import { useFirstCreateGuide } from '../FirstCreateGuide';
+import { GuideHelpLabel, useFirstCreateGuide } from '../FirstCreateGuide';
 
 export const timerListSchema = z.array(timerSchema);
 
@@ -82,6 +82,9 @@ export const TimersPage = () => {
   const shown = (timers.data ?? []).filter((timer) => (
     !text || [timer.name, timer.action, timer.description].some((value) => value.toLowerCase().includes(text))
   ));
+  const help = (
+    <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.openThere}><GuideHelpLabel /></Link>
+  );
   const newTimer = (
     <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/timers/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
       <Plus aria-hidden />
@@ -90,7 +93,7 @@ export const TimersPage = () => {
   );
   return (
     <>
-      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" /><RecipeLink group="events" />{newTimer}</>} />
+      <PageHeader title={t('timers.title')} description={t('timers.description')} actions={<><GuideLink page="timers" /><RecipeLink group="events" />{help}{newTimer}</>} />
       <RecipeSpotlight group="events" topic="timers" />
       <Card aria-label={t('timers.title')}>
         <SearchBar

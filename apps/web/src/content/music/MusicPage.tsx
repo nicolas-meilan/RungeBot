@@ -9,7 +9,7 @@ import { PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Switch } from '../../ui/Switch';
-import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { BrowserSource } from '../overlay/BrowserSource';
 import { channelPath, useChannelQuery } from '../resources';
 import { MUSIC_COMMAND } from './music';
@@ -48,7 +48,7 @@ export const MusicPage = () => {
   }, [startsGuide]);
   return (
     <>
-      <PageHeader title={t('music.title')} description={t('music.description')} actions={<>{isBroadcaster && <ObsSource onOpenChange={setSourceOpen} />}<GuideLink page="music" /></>} />
+      <PageHeader title={t('music.title')} description={t('music.description')} actions={<>{isBroadcaster && <ObsSource onOpenChange={setSourceOpen} />}<GuideLink page="music" />{isBroadcaster && <GuideHelpButton channelId={channel.id} resource="music" />}</>} />
       {music.isPending && <FormSkeleton fields={4} />}
       <ErrorMessage error={music.error} />
       {state && (
@@ -80,7 +80,7 @@ export const MusicPage = () => {
           </>}
         </div>
       )}
-      <FirstCreateCoach resource="music" active={isBroadcaster && !!state && guide.active && !sourceOpen} onClose={guide.dismiss} onFinish={guide.complete} />
+      <FirstCreateCoach resource="music" active={isBroadcaster && !!state && guide.active && !sourceOpen} again={guide.again} onClose={guide.dismiss} onFinish={guide.complete} />
     </>
   );
 };

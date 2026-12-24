@@ -18,7 +18,7 @@ import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { timerListSchema } from './TimersPage';
 import { useItemForm } from '../useItemForm';
-import { FirstCreateCoach, firstCreateAction, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, firstCreateAction, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { currentLanguage } from '../../i18n';
 
 const BackToTimers = ({ channelId }: { channelId: string }) => {
@@ -41,8 +41,8 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   const isAdding = !timer;
   const firstCreate = useFirstCreateGuide(String(channelId), 'timers');
   const [variablesOpen, setVariablesOpen] = useState(false);
-  // Closing the guide keeps the text it started with.
-  const [firstAction] = useState(() => (firstCreate.active ? firstCreateAction('timers', currentLanguage()) : ''));
+  // Closing the guide keeps the text it started with; opened later, only the fields nobody touched take it.
+  const firstAction = firstCreate.opened ? firstCreateAction('timers', currentLanguage()) : '';
   const { form, dirty, set, markSaved } = useItemForm({
     name: timer?.name ?? '',
     minutes: String(timer?.intervalMinutes ?? 15),
@@ -94,7 +94,7 @@ const TimerForm = ({ channelId, timer }: { channelId: string; timer?: Timer }) =
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} />
-      {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
+      {isAdding && <FirstCreateCoach resource="timers" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('timerEditor.formLabel')}>
         {!isAdding && guide}
@@ -137,7 +137,7 @@ export const NewTimerPage = () => {
   const channel = useCurrentChannel();
   return (
     <>
-      <PageHeader back={<BackToTimers channelId={channel.id} />} title={t('timerEditor.newTitle')} description={t('timerEditor.newDescription')} actions={<GuideLink page="timers" />} />
+      <PageHeader back={<BackToTimers channelId={channel.id} />} title={t('timerEditor.newTitle')} description={t('timerEditor.newDescription')} actions={<><GuideLink page="timers" /><GuideHelpButton channelId={channel.id} resource="timers" /></>} />
       <TimerForm channelId={channel.id} />
     </>
   );

@@ -17,7 +17,7 @@ import { Select } from '../../ui/Select';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
-import { useFirstCreateGuide } from '../FirstCreateGuide';
+import { GuideHelpLabel, useFirstCreateGuide } from '../FirstCreateGuide';
 import { exportFileName, useExportArchive } from '../exportArchive';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
@@ -288,6 +288,9 @@ export const CommandsPage = () => {
   };
   const commands = useChannelQuery(channel.id, 'commands', channelPath(channel.id, 'commands'), commandListSchema);
   const shown = subcommandsLast((commands.data ?? []).filter((command) => matches(command, filters)));
+  const help = (
+    <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/commands/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.openThere}><GuideHelpLabel /></Link>
+  );
   const newCommand = (
     <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/commands/new" params={{ channelId: String(channel.id) }} onClick={firstCreate.begin}>
       <Plus aria-hidden />
@@ -300,7 +303,7 @@ export const CommandsPage = () => {
       <PageHeader
         title={t('commands.title')}
         description={t('commands.description')}
-        actions={<><GuideLink page="commands" /><RecipeLink group="basics" />{newCommand}</>}
+        actions={<><GuideLink page="commands" /><RecipeLink group="basics" />{help}{newCommand}</>}
       />
       <RecipeSpotlight group="basics" topic="commands" />
       <Card aria-label={t('commands.title')}>

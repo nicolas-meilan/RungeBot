@@ -13,7 +13,7 @@ import { TableSkeleton } from '../../ui/Skeleton';
 import { GuideLink, RecipeLink } from '../../docs/GuideLink';
 import { RecipeSpotlight } from '../../docs/RecipeSpotlight';
 import { exportFileName, useExportArchive } from '../exportArchive';
-import { useFirstCreateGuide } from '../FirstCreateGuide';
+import { GuideHelpLabel, useFirstCreateGuide } from '../FirstCreateGuide';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
@@ -88,6 +88,9 @@ export const ReactionsPage = () => {
   ));
   // Imported or created before in another browser: whoever has reactions already knows how they work.
   const begin = () => { if (reactions.data?.length === 0) firstCreate.begin(); };
+  const help = (
+    <Link className={buttonVariants({ variant: 'secondary' })} to="/channels/$channelId/reactions/new" params={{ channelId: channel.id }} onClick={firstCreate.openThere}><GuideHelpLabel /></Link>
+  );
   const newReaction = (
     <Link className={buttonVariants({ variant: 'primary' })} to="/channels/$channelId/reactions/new" params={{ channelId: channel.id }} onClick={begin}>
       <Plus aria-hidden />
@@ -96,7 +99,7 @@ export const ReactionsPage = () => {
   );
   return (
     <>
-      <PageHeader title={t('reactions.title')} description={t('reactions.description')} actions={<><GuideLink page="reactions" /><RecipeLink group="basics" />{newReaction}</>} />
+      <PageHeader title={t('reactions.title')} description={t('reactions.description')} actions={<><GuideLink page="reactions" /><RecipeLink group="basics" />{help}{newReaction}</>} />
       <RecipeSpotlight group="basics" topic="reactions" />
       <Card aria-label={t('reactions.title')}>
         <SearchBar

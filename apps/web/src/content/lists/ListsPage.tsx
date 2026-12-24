@@ -21,7 +21,7 @@ import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
 import { SearchBar, useSearchFilter } from '../searchFilter';
 import { expirationLabel, listListSchema } from './lists';
-import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 
 /** Opens or closes a list: while closed, commands cannot add items. */
 export const AvailabilityButton = ({ channelId, list }: { channelId: string; list: List }) => {
@@ -127,7 +127,7 @@ const NewList = ({ channelId, onCreated }: { channelId: string; onCreated: (name
   };
   return (
     <>
-    <FirstCreateCoach resource="lists" active={firstCreate.active} onClose={firstCreate.dismiss} />
+    <FirstCreateCoach key={firstCreate.opened} resource="lists" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} />
     <UnsavedChangesGuard dirty={!create.isSuccess && name.trim().length > 0} />
     <form className="flex flex-col gap-3" onSubmit={submit} aria-label={t('lists.createLabel')}>
       <div className="flex flex-wrap items-end gap-2.5">
@@ -159,7 +159,7 @@ export const ListsPage = () => {
   });
   return (
     <>
-      <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<><GuideLink page="lists" /><RecipeLink group="lists" /></>} />
+      <PageHeader title={t('lists.title')} description={t('lists.description')} actions={<><GuideLink page="lists" /><RecipeLink group="lists" /><GuideHelpButton channelId={channel.id} resource="lists" /></>} />
       <RecipeSpotlight group="lists" topic="lists" />
       <Card aria-label={t('lists.title')}>
         <NewList channelId={channel.id} onCreated={setSearch} />

@@ -27,7 +27,7 @@ import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery } from '../resources';
 import { useItemForm } from '../useItemForm';
 import { firstCommandInitial } from './FirstCommandCoach';
-import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
+import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { CommandDefaults } from './CommandDefaults';
 import {
   aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, toCommandBody, toCommandForm, words, type CommandForm, type Header,
@@ -319,18 +319,16 @@ export const NewCommandPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const save = useSaveCommand(channel.id);
-  // Closing the guide keeps the text it started with.
-  const [initial] = useState<CommandForm>(() => (
-    tour.active ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM
-  ));
+  // Closing the guide keeps the text it started with; opened later, only the fields nobody touched take it.
+  const initial: CommandForm = tour.opened ? { ...EMPTY_COMMAND_FORM, ...firstCommandInitial(currentLanguage()) } : EMPTY_COMMAND_FORM;
   const showCommandError = (error: unknown) => showToast({
     tone: 'error',
     title: t('toast.commandError.title', { reason: explainError(error) }),
   });
   return (
     <>
-      <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<GuideLink page="commands" />} />
-      <FirstCreateCoach resource="commands" active={tour.active} onClose={tour.dismiss} showVariablesPanel={variablesOpen} />
+      <PageHeader back={<BackToCommands channelId={channel.id} />} title={t('commandEditor.newTitle')} description={t('commandEditor.newDescription')} actions={<><GuideLink page="commands" /><GuideHelpButton channelId={channel.id} resource="commands" /></>} />
+      <FirstCreateCoach resource="commands" active={tour.active} again={tour.again} onClose={tour.dismiss} showVariablesPanel={variablesOpen} />
       <CommandFormView
         initial={initial}
         firstTime
