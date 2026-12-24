@@ -215,6 +215,28 @@ describe('the overlay that plays', () => {
     await first.plays(1);
   });
 
+  it('goes on from the same second when OBS closes the only source with its scene and opens it again', async () => {
+    await turnOn();
+    const overlay = await openOverlay();
+    await add(1);
+    await add(2);
+    await overlay.plays(1);
+    overlay.send({ type: 'MUSIC_PROGRESS', id: overlay.last().song!.id, seconds: 42 });
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    overlay.socket.close();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    const again = await openOverlay();
+    await again.plays(1);
+    expect(again.last().song).toMatchObject({ startSeconds: 42 });
+
+    again.socket.close();
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    await api('/player', { method: 'POST', body: { action: 'skip' } });
+    const later = await openOverlay();
+    await later.plays(2);
+    expect(later.last().song).toMatchObject({ startSeconds: 0 });
+  });
+
   it('is the one of the music while it has its own source, and the alerts never reach it', async () => {
     await turnOn();
     const connections = async () => (await request(url, base.replace(/music$/, 'overlay/connections'), { cookie })).body;

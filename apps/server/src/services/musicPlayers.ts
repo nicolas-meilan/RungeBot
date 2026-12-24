@@ -21,7 +21,7 @@ interface ChannelPlayers {
   players: Map<OverlayConnection, Player>;
   /** The one that plays: a channel may have the overlay open in several scenes. */
   chosen: Player | undefined;
-  /** Where the song goes, so another overlay can take it from there. */
+  /** Where the song goes, so another overlay, or the same one when OBS opens it again, takes it from there. */
   progress: { itemId: number; seconds: number } | undefined;
   lastSong: MusicQueueItem | undefined;
   failedPlaylistSongs: number;
@@ -77,7 +77,6 @@ export class MusicPlayers implements OverlayListener {
       if (channel.players.size) void this.sync(channelId);
       else this.options.onChange?.(channelId);
     }
-    if (!channel.players.size) this.channels.delete(channelId);
   }
 
   private async handle(channelId: number, connection: OverlayConnection, message: MusicOverlayMessage): Promise<void> {
