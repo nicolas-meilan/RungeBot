@@ -8,6 +8,8 @@ import type { AccountTokenStore } from '@runge-bot/twitch/auth';
 import { DeviceLoginFlow } from '@runge-bot/twitch/deviceLogin';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import { PanelLoginFlow, readModeratedChannels } from '@runge-bot/twitch/panelLogin';
+import { createAxiosHttpClient } from '../../services/httpClient';
+import { MusicPlayers } from '../../services/musicPlayers';
 import type { BotControl } from '../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
@@ -21,6 +23,7 @@ import { ChannelController } from './channels/channelController';
 import { CommandsController } from './channels/commandsController';
 import { EventsController } from './channels/eventsController';
 import { ListsController } from './channels/listsController';
+import { MusicController } from './channels/musicController';
 import { ReactionsController } from './channels/reactionsController';
 import { SettingsController } from './channels/settingsController';
 import { TimersController } from './channels/timersController';
@@ -57,7 +60,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     HealthController, AuthController, DeviceLoginController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
     CommandsController, ReactionsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
-    ChannelController, BotController, AiHelperController,
+    ChannelController, BotController, AiHelperController, MusicController,
   ],
   providers: [
     OverlayEventsGateway,
@@ -81,7 +84,15 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     },
     { provide: PanelLoginFlow, useFactory: () => new PanelLoginFlow() },
     { provide: PanelAccess, useFactory: (repos: Repositories) => new PanelAccess(repos), inject: [REPOSITORIES] },
-    { provide: SERVICES, useFactory: createServices, inject: [REPOSITORIES] },
+    {
+      provide: SERVICES,
+      // The interceptor tells the panels of every change; the overlay has to hear of the ones of the music.
+      useFactory: (repos: Repositories, players: MusicPlayers) => createServices(repos, {
+        http: createAxiosHttpClient(),
+        onChange: (channelId, change) => { if (change === 'music') void players.sync(channelId); },
+      }),
+      inject: [REPOSITORIES, MusicPlayers],
+    },
     {
       provide: LoginFlow,
       useFactory: createLoginFlow,

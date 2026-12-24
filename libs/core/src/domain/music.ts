@@ -1,0 +1,122 @@
+import type { AllowedRoles, UserRole } from '../actions/userRoles';
+import type { MusicCommandName, MusicShortcutName } from '../configuration/musicCommands';
+
+/** A user-facing music error: the chat and the panel show its message. */
+export class MusicError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MusicError';
+  }
+}
+
+/** Recognized by name, so it works across module instances (tests reset modules). */
+export const isMusicError = (error: unknown): error is MusicError => error instanceof Error && error.name === 'MusicError';
+
+/** YouTube does not allow a smaller player. */
+export const MIN_MUSIC_VIDEO_SIZE = 200;
+export const MAX_MUSIC_QUEUE = 100;
+export const MAX_MUSIC_PLAYLIST = 500;
+export const MIN_MUSIC_DURATION_SECONDS = 30;
+export const MAX_MUSIC_DURATION_SECONDS = 86_400;
+
+/** Where songs come from. A new one needs its MusicProvider (services/music/providers.ts) and something that plays it. */
+export const MUSIC_PROVIDER_IDS = ['youtube'] as const;
+export type MusicProviderId = typeof MUSIC_PROVIDER_IDS[number];
+
+export const isMusicProviderId = (value: unknown): value is MusicProviderId => (
+  (MUSIC_PROVIDER_IDS as readonly unknown[]).includes(value)
+);
+
+export interface MusicSong {
+  provider: MusicProviderId;
+  /** The song's ID in its provider: on YouTube, the video's. */
+  trackId: string;
+  title: string;
+  /** Who made it: on YouTube, the channel's name. */
+  artist: string;
+}
+
+export const isSameSong = (a: Pick<MusicSong, 'provider' | 'trackId'>, b: Pick<MusicSong, 'provider' | 'trackId'>): boolean => (
+  a.provider === b.provider && a.trackId === b.trackId
+);
+
+/** Whoever asked for a song: their Twitch ID, or null when it was added from the panel. */
+export interface MusicRequester {
+  twitchId: string | null;
+  name: string;
+}
+
+export interface MusicQueueItem extends MusicSong {
+  id: number;
+  /** Null when the song came from the playlist, because nobody asked for another. */
+  requester: MusicRequester | null;
+}
+
+export interface MusicPlaylistItem extends MusicSong {
+  id: number;
+}
+
+/** The box of the video on the canvas of the overlay. */
+export interface MusicLayout {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface MusicSettings {
+  enabled: boolean;
+  /** Off: the overlay plays the song without showing the video. */
+  videoVisible: boolean;
+  layout: MusicLayout;
+  /** 0 to 100. */
+  volume: number;
+  paused: boolean;
+  /** Songs waiting at most, without the one that plays. */
+  queueLimit: number;
+  /** Songs of one person waiting at most. */
+  userLimit: number;
+  /** The role without `userLimit`; moderators and the broadcaster never have it. */
+  exemptRole: UserRole | null;
+  /** Longer songs are skipped; null: any length. */
+  maxDurationSeconds: number | null;
+  /** Plays the playlist when no request is waiting. */
+  playlistEnabled: boolean;
+  /** Only the songs of the playlist can be requested. */
+  playlistOnly: boolean;
+}
+
+/** Like the defaults of the database (migration 031). */
+export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
+  enabled: false,
+  videoVisible: true,
+  layout: { x: 1400, y: 770, width: 480, height: 270 },
+  volume: 50,
+  paused: false,
+  queueLimit: 20,
+  userLimit: 3,
+  exemptRole: null,
+  maxDurationSeconds: null,
+  playlistEnabled: true,
+  playlistOnly: false,
+};
+
+export interface MusicCommandSettings {
+  enabled: boolean;
+  allowedRoles: AllowedRoles;
+}
+
+export interface MusicCommand extends MusicCommandSettings {
+  name: MusicCommandName;
+}
+
+/** `!sr` or `!currentsong`: whoever can use the command it runs can use it. */
+export interface MusicShortcut {
+  name: MusicShortcutName;
+  enabled: boolean;
+  /** A command of the channel has this name, so it cannot be turned on. */
+  taken: boolean;
+}
+
+/** Why a song did not enter the queue. */
+export type MusicQueueRejection = 'queue-full' | 'user-limit' | 'repeated';

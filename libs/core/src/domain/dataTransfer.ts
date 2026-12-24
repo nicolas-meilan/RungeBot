@@ -1,6 +1,8 @@
 import type { UserRole } from '../actions/userRoles';
 import type { ChatEventSourceType } from '../configuration/chatEvents';
 import type { ChatCommandDefinition } from '../services/chatCommandExecutor';
+import type { MusicShortcutName } from '../configuration/musicCommands';
+import type { MusicCommand, MusicSettings, MusicSong } from './music';
 import type { OverlayElementType, OverlayMediaType } from './overlay';
 import type { StoredChannelSettings } from './settings';
 
@@ -91,6 +93,16 @@ export type ExportedOverlay = {
   assets: ExportedOverlayAsset[];
 };
 
+/** Song requests, without the queue (it is of the moment) or the YouTube key (it is a secret). */
+export type ExportedMusic = {
+  settings: MusicSettings;
+  /** Only the commands the channel changed. */
+  commands: MusicCommand[];
+  /** `sr` and `currentsong`, when they are off. */
+  disabledShortcuts: MusicShortcutName[];
+  playlist: MusicSong[];
+};
+
 /**
  * Everything a broadcaster configured: users, permission roles, tokens, and VIPs are not included.
  * Settings hold only what the channel changed; a forced import restores the defaults of the rest.
@@ -103,6 +115,7 @@ export type ExportedData = {
   timers: ExportedTimer[];
   lists: ExportedList[];
   overlay?: ExportedOverlay;
+  music?: ExportedMusic;
 };
 
 export type ImportSummary = Record<keyof ExportedData, { added: number; skipped: number }> & {

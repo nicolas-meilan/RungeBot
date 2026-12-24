@@ -8,6 +8,8 @@ import {
   InfoCommand,
 } from '../configuration/builtinCommands';
 import { getCommandHelp } from '../configuration/commandDescriptions';
+import { isMusicCommand, MUSIC_COMMAND_USAGE } from '../configuration/musicCommands';
+import { getActiveMusicCommands } from '../services/music/musicChat';
 import { COMMANDS_SEPARATOR, splitChatMessage } from '../utils/chatMessage';
 import { BuiltinCommandHandler } from './type';
 import { UserRole } from './userRoles';
@@ -18,14 +20,20 @@ const sayCommandList = (chat: ChatPort, channel: ChannelContext, title: string, 
     .forEach((part) => chat.say(channel.name, part));
 };
 
-const showHelp: BuiltinCommandHandler = ({ chat, channel, value }) => {
+const showHelp: BuiltinCommandHandler = async ({ chat, channel, value }) => {
+  const command = `!${(value?.trim() || '').toLowerCase().replace(/^!/, '')}`;
+  if (isMusicCommand(command) && (await getActiveMusicCommands(channel)).includes(command)) {
+    chat.say(channel.name, `${command}: request songs and control the music; usage: ${MUSIC_COMMAND_USAGE}.`);
+    return;
+  }
   chat.say(channel.name, getCommandHelp(value?.trim() || '', channel));
 };
 
-const listCommands: BuiltinCommandHandler = ({ chat, channel }) => {
+const listCommands: BuiltinCommandHandler = async ({ chat, channel }) => {
   sayCommandList(chat, channel, 'Commands', [
     ...channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.BASIC),
     ...getInfoCommands(),
+    ...await getActiveMusicCommands(channel),
   ]);
 };
 

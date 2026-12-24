@@ -1,3 +1,4 @@
+import type { HttpClient } from '../domain/http';
 import type { Repositories } from '../domain/ports';
 import { createAccountService, type AccountService } from './accounts';
 import { createChannelService, type ChannelService } from './channels';
@@ -5,6 +6,7 @@ import { createChannelSettingsService, type ChannelSettingsService } from './cha
 import { createCommandService, type CommandService } from './commands';
 import { createEventService, type EventService } from './events';
 import { createListService, type ListService } from './lists';
+import { createMusicService, type MusicService } from './music';
 import { createReactionService, type ReactionService } from './reactions';
 import { createTimerService, type TimerService } from './timers';
 import { createVariableService, type VariableService } from './variables';
@@ -25,16 +27,19 @@ export interface Services {
   channels: ChannelService;
   accounts: AccountService;
   overlay: OverlayService;
+  music: MusicService;
 }
 
 /** The part of a channel a write changed, for whoever shows it live (the panel). */
-export type ChannelChange = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'settings';
+export type ChannelChange = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'settings' | 'music';
 
 /** Called after every successful write of the channel's content. It must not throw. */
 export type ChannelChangeListener = (channelId: number, change: ChannelChange) => void;
 
 export interface ServicesOptions {
   onChange?: ChannelChangeListener;
+  /** Looks up songs on YouTube; without it no song can be added. */
+  http?: HttpClient;
 }
 
 type ChannelWrite<T> = {
@@ -61,7 +66,7 @@ const notifying = <T extends object>(
   return wrapped as T;
 };
 
-export const createServices = (repos: Repositories, { onChange }: ServicesOptions = {}): Services => ({
+export const createServices = (repos: Repositories, { onChange, http }: ServicesOptions = {}): Services => ({
   commands: notifying(createCommandService(repos), 'commands', [
     'addCommand', 'updateCommand', 'updateDescription', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
   ], onChange),
@@ -78,4 +83,8 @@ export const createServices = (repos: Repositories, { onChange }: ServicesOption
   channels: createChannelService(repos),
   accounts: createAccountService(repos),
   overlay: createOverlayService({ overlay: repos.overlay, chatCommands: repos.chatCommands }),
+  music: notifying(createMusicService(repos, http), 'music', [
+    'saveSettings', 'saveCommand', 'saveShortcut', 'setProviderKey', 'request', 'remove', 'promote', 'skip', 'finish',
+    'addToPlaylist', 'saveCurrent', 'removeFromPlaylist',
+  ], onChange),
 });

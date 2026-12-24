@@ -116,6 +116,8 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           ['**IA que arma tus comandos**', '✓ [Se lo pides con tus palabras](/docs/ai#panel-helper)', '✗ No lo encontramos en su documentación'],
           ['**Agradecer follows, subs y raids**', '✓ [En el chat y en OBS](/docs/events)', '✗ No lo encontramos en su documentación'],
           ['**Colas, rankings y listas**', '✓ [Las que quieras](/docs/lists), y las comparten tus comandos', '✗ Un contador por comando (`$(count)`)'],
+          ['**Una sección para reaccionar a frases**', '✓ [Reacciones](/docs/reactions): varias formas en una (`hola / buenas / buenas noches`), con una vista previa de qué las activa', '✗'],
+          ['**Pedidos de música**', '✓ [En tu overlay de OBS](/docs/music), con video opcional', 'Limitado: suenan en una página de su panel, que hay que dejar abierta'],
           ['**Condiciones y azar**', '✓ [Funciones simples](/docs/functions): `{random=(1,100)}`', '✗ Hay que escribir JavaScript (`$(eval)`)'],
           ['**Panel y guía en español**', '✓ Sí', '✗ No los encontramos'],
           ['**Dónde queda tu configuración**', '✓ En tu computadora', '✗ En sus servidores'],
@@ -135,7 +137,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Tu canal es tuyo.** La configuración queda en tu computadora y la [exportas a un archivo](/docs/channel#data) cuando quieras.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no trae filtros de spam ni pedidos de canciones. Si los usas, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
+      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no trae filtros de spam. Sus pedidos de música son de YouTube, y pedir por nombre necesita una clave gratis tuya; Nightbot también acepta SoundCloud y busca sin clave. Si usas sus filtros, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
       { type: 'heading', id: 'migrate', text: 'Cómo pasar tus comandos de Nightbot a RungeBot' },
       { type: 'paragraph', text: 'No hay importación automática: los copias a mano o se los pides a la IA del panel.' },
       {
@@ -192,7 +194,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
       {
         type: 'list',
         items: [
-          'Documentación de Nightbot: [qué es](https://docs.nightbot.tv/), [variables](https://docs.nightbot.tv/variables), [comandos](https://docs.nightbot.tv/commands/commands), [timers](https://docs.nightbot.tv/control-panel/timers), [sorteos](https://docs.nightbot.tv/control-panel/giveaways), [filtros de spam](https://docs.nightbot.tv/control-panel/spam-protection) y [pedidos de canciones](https://docs.nightbot.tv/control-panel/song-requests).',
+          'Documentación de Nightbot: [qué es](https://docs.nightbot.tv/), [variables](https://docs.nightbot.tv/variables), [pedidos de música](https://docs.nightbot.tv/control-panel/song-requests), [comandos](https://docs.nightbot.tv/commands/commands), [timers](https://docs.nightbot.tv/control-panel/timers), [sorteos](https://docs.nightbot.tv/control-panel/giveaways), [filtros de spam](https://docs.nightbot.tv/control-panel/spam-protection) y [pedidos de canciones](https://docs.nightbot.tv/control-panel/song-requests).',
           'Foro de Nightbot: [cambiar el nombre del bot](https://community.nightdev.com/t/set-custom-name/30618).',
         ],
       },

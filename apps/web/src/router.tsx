@@ -44,6 +44,7 @@ const VariablesPage = lazyRouteComponent(() => import('./content/variables/Varia
 const SettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'SettingsPage');
 const AiSettingsPage = lazyRouteComponent(() => import('./channelAdmin/SettingsPage'), 'AiSettingsPage');
 const OverlayPage = lazyRouteComponent(() => import('./content/overlay/OverlayPage'), 'OverlayPage');
+const MusicPage = lazyRouteComponent(() => import('./content/music/MusicPage'), 'MusicPage');
 const ExportImportPage = lazyRouteComponent(() => import('./channelAdmin/ExportImportPage'), 'ExportImportPage');
 const BotPage = lazyRouteComponent(() => import('./channel/BotPage'), 'BotPage');
 // The documentation is public (no session) and loads apart from the panel.
@@ -199,6 +200,7 @@ const variablesRoute = createRoute({ getParentRoute: () => channelRoute, path: '
 const settingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/settings', component: Settings });
 const aiSettingsRoute = createRoute({ getParentRoute: () => channelRoute, path: '/ai', component: AiSettings });
 const overlayRoute = createRoute({ getParentRoute: () => channelRoute, path: '/overlay', validateSearch: overlayTrigger, component: Overlay });
+const musicRoute = createRoute({ getParentRoute: () => channelRoute, path: '/music', component: MusicPage });
 const exportImportRoute = createRoute({ getParentRoute: () => channelRoute, path: '/data', component: ExportImport });
 const botRoute = createRoute({ getParentRoute: () => channelRoute, path: '/bot', component: BotSection });
 const docsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/docs', component: DocsLayout });
@@ -219,7 +221,7 @@ const routeTree = rootRoute.addChildren([
     timersRoute, newTimerRoute, editTimerRoute,
     listsRoute, listRoute,
     variablesRoute,
-    botRoute, settingsRoute, aiSettingsRoute, overlayRoute, exportImportRoute,
+    botRoute, settingsRoute, aiSettingsRoute, overlayRoute, musicRoute, exportImportRoute,
   ]),
 ]);
 

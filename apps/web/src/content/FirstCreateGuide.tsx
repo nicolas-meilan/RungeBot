@@ -8,7 +8,7 @@ import { trackPanelEvent } from '../telemetry/telemetryClient';
 import type { Language } from '../i18n';
 import type { en } from '../i18n/en';
 
-export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'overlay' | 'ai';
+export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'overlay' | 'music' | 'ai';
 
 /** Editable starter copy for the first event, timer, or reaction action. A timer has no viewer context, so its greeting addresses chat. */
 export const firstCreateAction = (resource: 'events' | 'timers' | 'reactions', language: Language) => {
@@ -71,6 +71,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
+  music: ['enable', 'source', 'song', 'commands', 'video', 'key'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
 
@@ -117,6 +118,14 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.overlay.steps.alerts.title', text: 'firstCreateGuides.overlay.steps.alerts.text', next: 'overlay.baseAlerts.choose' },
     { title: 'firstCreateGuides.overlay.steps.source.title', text: 'firstCreateGuides.overlay.steps.source.text' },
     { title: 'firstCreateGuides.overlay.steps.test.title', text: 'firstCreateGuides.overlay.steps.test.text' },
+  ],
+  music: [
+    { title: 'firstCreateGuides.music.steps.enable.title', text: 'firstCreateGuides.music.steps.enable.text' },
+    { title: 'firstCreateGuides.music.steps.source.title', text: 'firstCreateGuides.music.steps.source.text' },
+    { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
+    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr https://youtu.be/dQw4w9WgXcQ' },
+    { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
+    { title: 'firstCreateGuides.music.steps.key.title', text: 'firstCreateGuides.music.steps.key.text' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
   ai: [
@@ -179,8 +188,8 @@ export const FirstCreateCoach = ({ resource, active, onClose, onFinish = onClose
     const frame = requestAnimationFrame(() => {
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
       if (resource === 'ai') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'start' });
-      // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone.
-      if (resource === 'reactions' || resource === 'overlay') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
+      // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone, and the options of the music.
+      if (resource === 'reactions' || resource === 'overlay' || resource === 'music') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
       for (const element of [targetOf(resourceSteps[step]), dialog.current]) if (element) resizes.observe(element);
       update();
     });

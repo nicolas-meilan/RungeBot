@@ -69,7 +69,8 @@ export class OverlayController {
     try {
       const html = await renderOverlayPage(token, host);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Referrer-Policy', 'no-referrer');
+      // Never the path (it has the token), but YouTube's player refuses a page that does not say its origin.
+      res.setHeader('Referrer-Policy', 'origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return html;
     } catch (error) {

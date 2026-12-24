@@ -14,6 +14,8 @@ const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
 const POLICY_VIOLATION = 1008;
 /** Upgrade requests under this path belong to the API, not to the overlays. */
 const API_PATH_PREFIX = '/api/';
+/** The overlays only send short notices about the music. */
+const MAX_OVERLAY_MESSAGE_BYTES = 4 * 1024;
 const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
 
 const sanitizeCommandEventText = (value: string, limit: number): string => value
@@ -104,7 +106,20 @@ const serializeCommandEvent = (event: CommandExecutedEvent, overlayTriggers: str
   return serializedPayload;
 };
 
+/** One open overlay, for what is sent to it alone. */
+export interface OverlayConnection {
+  send: (payload: string) => void;
+}
+
+/** Hears what the open overlays say. */
+export interface OverlayListener {
+  /** `message` is parsed JSON of any shape. */
+  overlayMessage: (channelId: number, connection: OverlayConnection, message: unknown) => void;
+  overlayClosed: (channelId: number, connection: OverlayConnection) => void;
+}
+
 export interface BotEventsServerOptions {
+  listener?: OverlayListener;
   /** Also told of every command that ran (redacted like the overlay events), with or without overlays. */
   onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
   /** Told when an alert reached at least one overlay of the channel. */
@@ -114,8 +129,8 @@ export interface BotEventsServerOptions {
 /**
  * WebSocket server that pushes events to the overlays, mounted on the HTTP server's upgrade requests
  * (it has no port of its own). Each overlay connects to /events/<overlay_token> and only receives
- * the events of that token's channel; a channel may have several overlays. Messages only go from
- * the server to the overlays.
+ * the events of that token's channel; a channel may have several overlays. What an overlay says
+ * (how the music goes) is for the listener.
  */
 export class BotEventsServer implements ChannelOverlays {
   /** Open overlays by channel ID, each with the token it connected with. */
@@ -134,7 +149,7 @@ export class BotEventsServer implements ChannelOverlays {
   /** Accepts overlays through the upgrade requests of an HTTP server. Call stop() before closing it. */
   public attach(httpServer: Server): void {
     if (this.server) throw new Error('The overlay events server is already attached.');
-    const wss = new WebSocketServer({ noServer: true });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_OVERLAY_MESSAGE_BYTES });
     this.server = wss;
     wss.on('connection', (ws, request: IncomingMessage) => {
       ws.on('error', (err) => {
@@ -272,8 +287,22 @@ export class BotEventsServer implements ChannelOverlays {
     overlays.set(ws, token);
     this.overlays.set(channelId, overlays);
     logger.info('Overlay connected.');
+    const { listener } = this.options;
+    const connection: OverlayConnection = {
+      send: (payload) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(payload, (error) => { if (error) logger.error('Could not send to the overlay:', error.message); });
+      },
+    };
+    ws.on('message', (data, isBinary) => {
+      // One whose token was regenerated is closing: it says nothing about the channel any more.
+      if (!listener || isBinary || ws.readyState !== WebSocket.OPEN) return;
+      let message: unknown;
+      try { message = JSON.parse(String(data)); } catch { return; }
+      listener.overlayMessage(channelId, connection, message);
+    });
     ws.on('close', () => {
       this.forget(channelId, ws);
+      listener?.overlayClosed(channelId, connection);
       logger.info('Overlay disconnected.');
     });
   }

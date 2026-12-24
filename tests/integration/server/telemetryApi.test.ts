@@ -7,7 +7,7 @@ import { createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTes
 
 const network = useMockNetwork();
 const supervisor = createSupervisorMock();
-const VERSION = '2026-12-11';
+const VERSION = '2026-12-24';
 const OVERLAY_TOKEN = 'o'.repeat(43);
 
 let application: RunningApplication | undefined;

@@ -13,7 +13,7 @@ import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Hint, Input } from '../../ui/form';
+import { Checkbox, Field, FormActions, FormRow, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -30,9 +30,10 @@ import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, ROLE_DISPLAY_ORDER, roleLabel, toCommandBody, toCommandForm, words, type CommandForm, type Header,
+  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, toCommandBody, toCommandForm, words, type CommandForm, type Header,
 } from './commandForm';
 import { callsSubcommand, fitSubcommands, isSameDefinition, type TwitchPreset } from './twitchPresets';
+import { RoleChoice } from './RoleChoice';
 import { TwitchPresetPicker } from './TwitchPresetPicker';
 
 const commandListSchema = z.array(commandSchema);
@@ -166,7 +167,6 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
     if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({ baseline, form }));
     else sessionStorage.removeItem(draftKey);
   }, [draftKey, baseline, form, dirty]);
-  const everyone = form.allowedRoles.includes('BASIC');
   const responseContexts: TemplateContext[] = form.hasRequest ? ['command', 'response'] : ['command'];
   const { field: responseField, target: responseTarget } = useTemplateField();
   const { field: urlField, target: urlTarget } = useTemplateField();
@@ -220,42 +220,7 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
         <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
           <Input id={`${id}-aliases`} data-first-create="commands-name" className="font-mono" spellCheck={false} value={form.aliases} onChange={(event) => set('aliases', event.target.value)} required />
         </Field>
-        <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={`${id}-roles-hint`}>
-          <legend className="mb-1.5 text-[13px] font-medium text-fg-soft">{t('commandEditor.role')}</legend>
-          <div className="flex flex-wrap gap-x-5">
-            {ROLE_DISPLAY_ORDER.map((role) => (role === 'BROADCASTER'
-              // The broadcaster is implicit for role access; selecting it from Everyone means broadcaster only.
-              ? <Checkbox
-                  key={role}
-                  checked={!everyone}
-                  disabled={!everyone}
-                  onChange={() => set('allowedRoles', [])}
-                >{roleLabel(role)}</Checkbox>
-              : (
-                <Checkbox
-                  key={role}
-                  checked={form.allowedRoles.includes(role)}
-                  // Everyone and individual roles are mutually exclusive.
-                  onChange={(event) => {
-                    if (role === 'BASIC') {
-                      set('allowedRoles', event.target.checked ? ['BASIC'] : []);
-                      return;
-                    }
-                    const nextRoles = event.target.checked
-                      ? [...form.allowedRoles.filter((allowed) => allowed !== 'BASIC'), role]
-                      : form.allowedRoles.filter((allowed) => allowed !== role);
-                    const everyRole = ROLE_DISPLAY_ORDER.filter((candidate) => candidate !== 'BASIC' && candidate !== 'BROADCASTER');
-                    set('allowedRoles', everyRole.every((candidate) => nextRoles.includes(candidate)) ? ['BASIC'] : nextRoles);
-                  }}
-                >
-                  {roleLabel(role)}
-                </Checkbox>
-              )))}
-          </div>
-          <Hint id={`${id}-roles-hint`}>
-            {everyone ? t('commandEditor.rolesEveryoneHint') : form.allowedRoles.length === 0 ? t('commandEditor.rolesNoneHint') : t('commandEditor.rolesHint')}
-          </Hint>
-        </fieldset>
+        <RoleChoice id={`${id}-roles`} allowedRoles={form.allowedRoles} onChange={(allowedRoles) => set('allowedRoles', allowedRoles)} />
         <Field
           label={t('commandEditor.response')}
           labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={responseContexts} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}

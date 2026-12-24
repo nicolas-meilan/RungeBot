@@ -7,11 +7,13 @@ import {
   CHAT_COMMAND_VOID_ARGUMENTS_LOOKUP,
 } from '../domain/commands';
 import type {
-  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedOverlay, ExportedOverlayAsset,
+  ExportedCommand, ExportedCommandDefault, ExportedData, ExportedEvent, ExportedList, ExportedMusic, ExportedOverlay, ExportedOverlayAsset,
   ExportedOverlayTrigger, ExportedOverlayTriggerRef, ExportedReaction, ExportedTimer,
 } from '../domain/dataTransfer';
 import { MAX_OVERLAY_CHANNEL_FILES, MAX_OVERLAY_FILE_BYTES, OVERLAY_MEDIA_TYPES, type OverlayMediaType } from '../domain/overlay';
 import { CHAT_LIST_TIMESTAMP_FIELD } from '../domain/lists';
+import { DEFAULT_MUSIC_SETTINGS, isMusicProviderId, MAX_MUSIC_PLAYLIST, type MusicCommand, type MusicSettings, type MusicSong } from '../domain/music';
+import { isMusicCommandName, isMusicShortcutName } from '../configuration/musicCommands';
 import type { CommandPermissionRepository } from '../domain/ports';
 import { isChannelSettingKey, StoredChannelSettings } from '../domain/settings';
 import {
@@ -24,6 +26,8 @@ import { normalizeChannelSetting } from './channelSettings';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayTrigger, validateOverlaySettings } from './overlay';
 import { isBuiltinChatCommandAlias, normalizeChatCommandDefaultLookup, sanitizeChatCommandDefaultText } from './commands';
 import { MAX_LIST_EXPIRATION_MINUTES, normalizeChatListItem, validateChatListName } from './lists';
+import { MUSIC_PROVIDERS } from '../services/music/providers';
+import { fitMusicLayout, validateMusicLayout, validateMusicSettings } from './music';
 import { normalizeReactionText } from '../services/reactionMatcher';
 import { DEFAULT_REACTION_COOLDOWN_SECONDS, normalizeReactionPhrases, validateReactionCooldown, validateReactionTexts } from './reactions';
 import { normalizeChatTimerName, parseChatTimerMinutes, validateChatTimerTexts } from './timers';
@@ -365,9 +369,60 @@ const parseOverlay = (raw: unknown): ExportedOverlay | undefined => {
   return { width: width as number, height: height as number, triggers, assets };
 };
 
+const parseMusicSettings = (raw: unknown, canvas: { width: number; height: number }): MusicSettings => {
+  if (!isRecord(raw)) throw new Error('The music needs its "settings".');
+  const settings = { ...DEFAULT_MUSIC_SETTINGS, ...raw } as Record<keyof MusicSettings, unknown>;
+  for (const key of Object.keys(settings) as (keyof MusicSettings)[]) {
+    if (!(key in DEFAULT_MUSIC_SETTINGS)) throw new Error(`Unknown music setting "${key}".`);
+    const expected = key === 'exemptRole' ? 'string' : key === 'maxDurationSeconds' ? 'number' : typeof DEFAULT_MUSIC_SETTINGS[key];
+    const isNullable = key === 'exemptRole' || key === 'maxDurationSeconds';
+    if (settings[key] === null ? !isNullable : typeof settings[key] !== expected) throw new Error(`The music setting "${key}" is not valid.`);
+  }
+  const { x, y, width, height } = settings.layout as MusicSettings['layout'];
+  // The canvas may be smaller than when the box was saved.
+  const parsed = { ...settings, layout: fitMusicLayout({ x, y, width, height }, canvas) } as MusicSettings;
+  validateMusicSettings(parsed);
+  validateMusicLayout(parsed.layout, canvas);
+  return parsed;
+};
+
+const parseMusic = (raw: unknown, overlay: ExportedOverlay | undefined, permissions: CommandPermissionRepository): ExportedMusic => {
+  if (!isRecord(raw)) throw new Error('"music" must be an object.');
+  const settings = parseMusicSettings(raw.settings, overlay ?? { width: 1920, height: 1080 });
+  const commands = asArray(raw.commands, 'music commands').map((entry): MusicCommand => {
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !isMusicCommandName(entry.name) || typeof entry.enabled !== 'boolean') {
+      throw new Error('Music commands need a known name and "enabled".');
+    }
+    const roles = asArray(entry.allowedRoles, 'allowedRoles').map((value) => {
+      const role = typeof value === 'string' ? permissions.parseCommandPermissionRole(value) : undefined;
+      if (!role) throw new Error(`Unknown permission "${String(value)}".`);
+      return role;
+    });
+    return { name: entry.name, enabled: entry.enabled, allowedRoles: normalizeAllowedRoles(roles) };
+  });
+  const disabledShortcuts = asArray(raw.disabledShortcuts, 'disabledShortcuts').map((name) => {
+    if (typeof name !== 'string' || !isMusicShortcutName(name)) throw new Error(`Unknown music command "${String(name)}".`);
+    return name;
+  });
+  const seen = new Set<string>();
+  const playlist = asArray(raw.playlist, 'playlist').map((entry): MusicSong => {
+    if (!isRecord(entry) || !isMusicProviderId(entry.provider) || typeof entry.trackId !== 'string'
+      || !MUSIC_PROVIDERS[entry.provider].isTrackId(entry.trackId) || typeof entry.title !== 'string') {
+      throw new Error('The songs of the playlist need a known provider, its ID there, and a title.');
+    }
+    const key = `${entry.provider}:${entry.trackId}`;
+    if (seen.has(key)) throw new Error(`The song "${entry.title}" is repeated in the playlist.`);
+    seen.add(key);
+    const text = (value: unknown) => (typeof value === 'string' ? sanitizeChatMessageText(value).trim().slice(0, 200) : '');
+    return { provider: entry.provider, trackId: entry.trackId, title: text(entry.title), artist: text(entry.artist) };
+  });
+  if (playlist.length > MAX_MUSIC_PLAYLIST) throw new Error(`A playlist has at most ${MAX_MUSIC_PLAYLIST} songs.`);
+  return { settings, commands, disabledShortcuts, playlist };
+};
+
 export const parseExportedData = (raw: unknown, permissions: CommandPermissionRepository): ExportedData => {
   if (!isRecord(raw)) throw new Error('The file must contain a JSON object.');
-  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'reactions', 'events', 'timers', 'lists', 'overlay'].includes(key));
+  const unknownSection = Object.keys(raw).find((key) => !['settings', 'commands', 'reactions', 'events', 'timers', 'lists', 'overlay', 'music'].includes(key));
   if (unknownSection) throw new Error(`Unknown section "${unknownSection}".`);
 
   const seenAliases = new Set<string>();
@@ -375,6 +430,7 @@ export const parseExportedData = (raw: unknown, permissions: CommandPermissionRe
   const seenEvents = new Set<string>();
   const seenTimers = new Set<string>();
   const seenLists = new Set<string>();
+  const overlay = parseOverlay(raw.overlay);
   return {
     settings: parseSettings(raw.settings),
     commands: asArray(raw.commands, 'commands').map((entry) => parseCommand(entry, seenAliases, permissions)),
@@ -382,6 +438,7 @@ export const parseExportedData = (raw: unknown, permissions: CommandPermissionRe
     events: asArray(raw.events, 'events').map((entry) => parseEvent(entry, seenEvents)),
     timers: asArray(raw.timers, 'timers').map((entry) => parseTimer(entry, seenTimers)),
     lists: asArray(raw.lists, 'lists').map((entry) => parseList(entry, seenLists)),
-    ...(raw.overlay === undefined ? {} : { overlay: parseOverlay(raw.overlay) }),
+    ...(raw.overlay === undefined ? {} : { overlay }),
+    ...(raw.music === undefined ? {} : { music: parseMusic(raw.music, overlay, permissions) }),
   };
 };

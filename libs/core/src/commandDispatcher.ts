@@ -56,6 +56,8 @@ import {
 import { commandOverlayTriggers } from './services/overlayTriggers';
 import { isCommandCoolingDown, startCommandCooldown } from './services/commandCooldowns';
 import { COMMAND_PREFIX } from './configuration/commandPrefix';
+import { isMusicCommand } from './configuration/musicCommands';
+import { runMusicCommand } from './services/music/musicChat';
 
 export type ExecuteCommandParams = {
   chat: ChatPort;
@@ -532,7 +534,9 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
   const { chat, channel, command } = params;
   if (!command.startsWith(COMMAND_PREFIX)) return [];
   const storedCommand = channel.repos.chatCommands.getChatCommand(channel.id, command);
-  if (!isBuiltinCommand(command) && !storedCommand) return [];
+  // No stored command has the name of a music command that is on (the use cases do not let it).
+  const isMusic = !storedCommand && isMusicCommand(command);
+  if (!isBuiltinCommand(command) && !storedCommand && !isMusic) return [];
   // During its cooldown a command does nothing, not even answer; mods and the broadcaster skip it.
   const cooldownCommand = isBuiltinCommand(command) ? undefined : storedCommand;
   const skipsCooldown = params.user.isMod || isBroadcasterUser(params.user, channel);
@@ -553,10 +557,12 @@ export const executeCommand = async (params: ExecuteCommandParams): Promise<stri
   let executed = true;
 
   try {
-    executed = await executeCommandInternal({
-      ...params,
-      chat: observedChat,
-    }, executionMetadata, output);
+    executed = isMusic
+      ? await runMusicCommand({ ...params, chat: observedChat })
+      : await executeCommandInternal({
+        ...params,
+        chat: observedChat,
+      }, executionMetadata, output);
   } finally {
     if (executed && cooldownCommand) startCommandCooldown(channel, cooldownCommand);
     if (executed) await notifyCommandExecuted(params, responses, executionMetadata, output);

@@ -1,7 +1,4 @@
-import {
-  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical,
-  FolderOpen, Image, MonitorPlay, Trash2, Volume2, VolumeX,
-} from 'lucide-react';
+import { FolderOpen, Image, MonitorPlay, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OverlayAsset, OverlayCatalogItem, OverlayElementType } from '@runge-bot/contracts/overlay';
@@ -15,10 +12,11 @@ import { Button } from '../../ui/Button';
 import { Checkbox, Field, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { cn } from '../../ui/cn';
+import { Volume } from '../../ui/Volume';
 import { AssetPicker } from './AssetPicker';
+import { LayoutFields } from './LayoutFields';
 import {
-  alignLayout, elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, setLayoutField,
-  type ElementDraft, type Layout,
+  elementLayout, hasCanvasBox, initialConfig, isAudibleAsset, MAX_SECONDS, type ElementDraft,
 } from './overlayModel';
 
 type CodeTab = 'html' | 'css' | 'js';
@@ -27,11 +25,6 @@ type CodeTab = 'html' | 'css' | 'js';
 const CodeEditor = lazy(() => import('./CodeEditor'));
 const RichTextEditor = lazy(() => import('./RichTextEditor'));
 const editorFallback = <div className="min-h-40 animate-pulse rounded-lg border border-line bg-[#11141c]" />;
-const rangeClass = [
-  'h-3 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30',
-  '[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-accent',
-  '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-accent',
-].join(' ');
 
 /** The voices of the browser that edits; OBS has its own, so the name is a preference. */
 const subscribeVoices = (notify: () => void) => {
@@ -46,61 +39,6 @@ const readVoices = () => {
   return voiceNames;
 };
 
-/** A volume from 0 to 100 with a mute button beside it: muting sets 0, and unmuting brings back the last volume above 0 (100 if there was none). */
-const Volume = ({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (value: number) => void }) => {
-  const { t } = useTranslation();
-  const [restore, setRestore] = useState(value > 0 ? value : 100);
-  const muted = value === 0;
-  const change = (next: number) => {
-    if (next > 0) setRestore(next);
-    onChange(next);
-  };
-  return (
-    <Field label={label} htmlFor={id} className="max-w-sm">
-      <div className="flex items-center gap-2">
-        <input id={id} aria-label={label} type="range" min={0} max={100} step={1} value={value} onChange={(event) => change(Number(event.target.value))} className={rangeClass}
-          style={{ background: `linear-gradient(90deg, var(--color-accent) ${value}%, var(--color-line-strong) ${value}%)` }} />
-        <Button
-          size="iconSm" variant="ghost" aria-pressed={muted} aria-label={t(muted ? 'overlay.unmute' : 'overlay.mute')} title={t(muted ? 'overlay.unmute' : 'overlay.mute')}
-          className={cn(muted && 'text-warn')} onClick={() => onChange(muted ? restore : 0)}
-        >
-          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-        </Button>
-      </div>
-    </Field>
-  );
-};
-
-const ALIGN_ICONS = {
-  horizontal: { start: AlignStartVertical, center: AlignCenterVertical, end: AlignEndVertical },
-  vertical: { start: AlignStartHorizontal, center: AlignCenterHorizontal, end: AlignEndHorizontal },
-} as const;
-
-/**
- * A number that keeps its typed text while editing (so 9 is not replaced before 900); blur or Enter shows the fitted value.
- * Its short name (X, Y, W, H) sits inside it, and the full one is its tooltip.
- */
-const LayoutNumber = ({ id, label, prefix, ariaLabel, value, min, max, onCommit }: {
-  id: string; label: string; prefix: string; ariaLabel: string; value: number; min: number; max: number; onCommit: (value: number) => void;
-}) => {
-  const [typed, setTyped] = useState<string | null>(null);
-  return (
-    <div className="relative w-24 shrink-0" title={label}>
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-xs font-semibold text-fg-muted">{prefix}</span>
-      <Input id={id} aria-label={ariaLabel} type="number" min={min} max={max} step={1}
-        className="w-full pr-2 pl-8" value={typed ?? String(value)}
-        onChange={(event) => {
-          const text = event.target.value;
-          setTyped(text);
-          const number = Number(text);
-          if (text.trim() !== '' && Number.isInteger(number)) onCommit(number);
-        }}
-        onBlur={() => setTyped(null)}
-        onKeyDown={(event) => { if (event.key === 'Enter') setTyped(null); }} />
-    </div>
-  );
-};
-
 /** Whole seconds, with the unit inside the field. */
 const SecondsInput = ({ id, value, min, onChange }: { id: string; value: number; min: number; onChange: (value: number) => void }) => {
   const { t } = useTranslation();
@@ -108,39 +46,6 @@ const SecondsInput = ({ id, value, min, onChange }: { id: string; value: number;
     <div className="relative">
       <Input id={id} className="w-full pr-6 pl-2.5" type="number" min={min} max={MAX_SECONDS} value={value} onChange={(event) => onChange(Number(event.target.value))} />
       <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-fg-muted">{t('overlay.secondsUnit')}</span>
-    </div>
-  );
-};
-
-const LayoutFields = ({ id, name, layout, width, height, onChange }: {
-  id: string; name: string; layout: Layout; width: number; height: number; onChange: (layout: Layout) => void;
-}) => {
-  const { t } = useTranslation();
-  const limits = { x: [0, width - layout.width], y: [0, height - layout.height], width: [1, width], height: [1, height] } as const;
-  return (
-    <div className="flex flex-wrap items-end gap-3" aria-label={t('overlay.positionSize', { name })}>
-      <div className="flex flex-wrap items-end gap-2">
-        {(['x', 'y', 'width', 'height'] as const).map((key) => (
-          <LayoutNumber key={key} id={`${id}-${key}`} label={t(`overlay.layout.${key}`)} prefix={t(`overlay.layout.short.${key}`)} ariaLabel={`${name} ${t(`overlay.layout.${key}`)}`}
-            value={layout[key]} min={limits[key][0]} max={limits[key][1]} onCommit={(value) => onChange(setLayoutField(layout, key, value, width, height))} />
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {(['horizontal', 'vertical'] as const).map((axis) => (
-          <div key={axis} role="group" aria-label={t(`overlay.layout.${axis}Alignment`, { name })} className="flex h-10 items-center gap-1 rounded-lg border border-line bg-bg px-1">
-            {(['start', 'center', 'end'] as const).map((place) => {
-              const Icon = ALIGN_ICONS[axis][place];
-              const label = t(`overlay.layout.${axis}.${place}`);
-              return (
-                <button key={place} type="button" aria-label={label} title={label} onClick={() => onChange(alignLayout(layout, axis, place, width, height))}
-                  className="grid size-8 place-items-center rounded-md text-fg-muted transition-colors hover:bg-active hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-                  <Icon className="size-4" aria-hidden />
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
     </div>
   );
 };

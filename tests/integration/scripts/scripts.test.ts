@@ -178,6 +178,7 @@ describe('export and import scripts', () => {
       '  timers: 1 added',
       '  lists: 1 added',
       '  overlay: 0 added',
+      '  music: 0 added',
     ]);
     expect(await query('SELECT alias FROM chat_command_alias ORDER BY alias')).toEqual([{ alias: 'extra' }, { alias: 'hola' }]);
 

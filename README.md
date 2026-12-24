@@ -11,6 +11,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 - **Twitch events** (follows, subs, gifts, raids, bits, channel-point rewards) and **timers** that run actions automatically.
 - **Lists** stored per channel, such as a queue of players.
 - An **overlay** (an OBS browser source) that shows media, text with text-to-speech, HTML, or embedded pages when commands, built-ins, Twitch events, or rewards run.
+- **Song requests** from the chat, with the same commands as Nightbot, played from YouTube in that same overlay.
 - An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
 - **Export and import** of the whole channel configuration as one ZIP file, or of one command, reaction, event, timer, list, or overlay alert with everything it needs.
 
@@ -52,15 +53,16 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 14. [Timers](#timers)
 15. [AI assistant](#ai-assistant)
 16. [OBS integration](#obs-integration)
-17. [Export and import](#export-and-import)
-18. [Panel](#panel)
-19. [Panel API](#panel-api)
-20. [Security notes](#security-notes)
-21. [Telemetry](#telemetry)
-22. [Database](#database)
-23. [Project structure](#project-structure)
-24. [License](#license)
-25. [Desktop app](#desktop-app)
+17. [Song requests](#song-requests)
+18. [Export and import](#export-and-import)
+19. [Panel](#panel)
+20. [Panel API](#panel-api)
+21. [Security notes](#security-notes)
+22. [Telemetry](#telemetry)
+23. [Database](#database)
+24. [Project structure](#project-structure)
+25. [License](#license)
+26. [Desktop app](#desktop-app)
 
 ---
 
@@ -946,7 +948,7 @@ To use any other AI instead, give it [`https://rungebot.app/docs/ai.md`](https:/
 
 Each channel has its own overlay page at `http://localhost:<PORT>/overlay/<overlay token>`. `yarn channel:add` prints it, and `yarn overlay:url <broadcaster>` prints it again. Add it to OBS as a **browser source**. The token is a random secret: anyone with the URL receives the channel's events, so do not show it on stream. If it leaks, run `yarn overlay:url <broadcaster> --regenerate` and update the browser source; a running bot closes the overlays that still use the old token when it sends their next event.
 
-The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the runs of its channel that fire one of its enabled triggers. Messages only go from the bot to the overlay. What the overlay shows is configured in the panel's **Overlay** page:
+The page connects to the bot through the WebSocket at `/events/<overlay token>`, on the same port (or under `BOT_EVENTS_URL` when it is set), and receives the runs of its channel that fire one of its enabled triggers. Messages go from the bot to the overlay, except what the page says about the [song](#song-requests) it plays. What the overlay shows is configured in the panel's **Overlay** page:
 
 - A **trigger** is what fires it: a stored command (by its ID, so renaming or adding aliases keeps it, and removing the command, from the chat or the panel, removes its trigger too), a built-in command (`!help`), a Twitch event (`onfollow`, `onraid`, ...), or a channel point reward by its title (a redemption also fires `onpowerup` and `onpowerupclaim`).
 - Each trigger runs ordered, independent **elements**, each with its own duration, delay, and position on the canvas: **media** (one image, audio, or video file from the channel's library), **text** (optionally read aloud with text-to-speech, with its volume and voice), **HTML/CSS/JS** (runs in a sandboxed frame), or an **iframe** (an `https` URL, or one that starts with a variable such as `{ENDPOINT_RESPONSE.data.0.embed_url}`). Texts and URLs can use the run's variables (`{RESPONSE}`, `{SILENT_RESPONSE}`, `{DATA.user_name}`, `{OVERLAY_HOST}`, ...); values inside a URL's query are encoded.
@@ -1015,9 +1017,48 @@ https://rungebot.app/alert/?text=💜 Thanks for the follow, {DATA.user_name}!&s
 
 Both pages tell the overlay when they end, with `window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*')`: it removes the element then, and shows the next queued alert. Any web page of an element can do the same. The page lives in [apps/landing/public/alert](apps/landing/public/alert/index.html).
 
+## Song requests
+
+The chat asks for songs and they play in the channel's [overlay](#obs-integration), with the same URL and OBS source as the alerts. They are off until the broadcaster turns them on in the panel's **Music** page, which also has the player, the queue, the playlist, the commands, the limits, and where the video goes on the canvas (at least 200 × 200, as YouTube requires; it can be hidden).
+
+| Command | Who (by default) | Description |
+| --- | --- | --- |
+| `!songs request <link or name>` | everyone | Asks for a song. |
+| `!songs current`, `!songs next` | everyone | The song that plays, and the one after it. |
+| `!songs`, `!songs list`, `!songs playlist` | everyone | The first songs that wait, or of the playlist. |
+| `!songs skip`, `!songs pause`, `!songs play`, `!songs volume [0-100]` | mods | The player. `volume` alone says the volume. |
+| `!songs delete <number>`, `!songs promote <number>` | mods | Removes a waiting song, or makes it the next one. The numbers are the ones of `!songs list`. |
+| `!songs save` | mods | Saves the song that plays in the playlist. |
+| `!sr <link or name>`, `!currentsong` | as the one they run | Shortcuts of `!songs request` and `!songs current`. |
+
+- **Names.** While the music is on, no command of the channel can be called `!songs`, nor `!sr` or `!currentsong` while those are on. The other way around, a channel with a command called `!songs` has to rename it before turning the music on, and one called `!sr` or `!currentsong` only keeps that shortcut off.
+- **Songs** come from YouTube: a link, or the ID of a video. Asking by name is optional and needs the broadcaster's own key of the YouTube Data API (free; 100 searches a day by default), stored encrypted and used only to search.
+- **Limits**: songs waiting in total and per person (moderators have no limit per person; subscribers or VIPs can be left out of it too), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
+- **Playlist**: plays at random while nobody is waiting. It can also be the only thing the chat may ask for.
+- **Copyright** is up to the streamer: a song can mute a VOD or bring a claim.
+
+When a channel has the overlay open more than once, only one page plays: the one OBS shows. The queue is in the database, so it survives a restart; a song that was playing starts again.
+
+The core asks each provider (`libs/core/src/services/music/providers.ts`) for the songs, and the overlay page plays them (`apps/overlay/src/music.ts`). YouTube is the only one today; another needs its entry in `MUSIC_PROVIDER_IDS` and in the contracts, its `MusicProvider`, and something that plays it.
+
+**Protocol.** The page sends `MUSIC_READY` (with `active`: whether OBS shows it) through the overlay's WebSocket, and from then on receives everything it has to do, whole, after every change:
+
+```json
+{
+  "type": "MUSIC_STATE",
+  "song": { "id": 7, "provider": "youtube", "trackId": "dQw4w9WgXcQ", "startSeconds": 0 },
+  "paused": false,
+  "volume": 50,
+  "visible": true,
+  "layout": { "x": 1400, "y": 770, "width": 480, "height": 270 }
+}
+```
+
+It answers with `MUSIC_STARTED` (`id`, `duration`, `live`), `MUSIC_PROGRESS` (`id`, `seconds`), `MUSIC_ENDED`, `MUSIC_ERROR` (`id`, `code`), or `MUSIC_BLOCKED` when the browser does not let it play sound without a click (OBS does).
+
 ## Export and import
 
-The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), reactions, events, timers, lists, settings, and overlay (canvas, triggers, and elements), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, and [user variables](#user-variables) are never included. VIPs given by the bot are items of the `vips` list, so they are included.
+The whole configuration of a channel can be stored in one ZIP file: `data.json` with the commands (with their default values), reactions, events, timers, lists, settings, overlay (canvas, triggers, and elements), and [song requests](#song-requests) (settings, commands, and playlist), and `overlay-assets/<sha256>` with the overlay's files. Users, roles, tokens, the overlay URL token, [user variables](#user-variables), the YouTube key, and the queue of songs are never included. VIPs given by the bot are items of the `vips` list, so they are included.
 
 ```bash
 yarn export <username> [file.zip]            # default file: backup/<username>.zip
@@ -1027,6 +1068,7 @@ yarn import:force <username> <file>          # replace the channel's data
 
 - **`import`** keeps existing data: settings the channel already changed, commands whose aliases already exist, reactions with a phrase that is already taken, events, timers, lists, and overlay triggers stay as they are. It only adds what is missing, including settings still at their default, missing defaults of existing commands, list items with new keys, and overlay triggers the channel does not have.
 - **`import:force`** replaces the channel's settings, commands, defaults, reactions, events, timers, lists (including their items), and overlay triggers with the file, so the database ends equal to the file. A command whose first alias in the file already exists keeps its ID; commands the file does not have are removed with their overlay triggers, so no trigger can end up on another command. The overlay goes back to its default canvas before loading the file. User variables, the overlay URL, and the overlay's file library are kept.
+- The music's settings and commands are imported only when the channel never changed its own (or with `import:force`), and the songs its playlist lacks are always added. An imported command never takes a name the music uses.
 - Overlay triggers point to commands by their first alias and to files by their SHA-256. The archive is validated before anything is written (each file must match its hash); its files are added to the library first, and the data is imported in one transaction: an invalid file changes nothing. A `.json` with overlay elements that use files can only be imported once those files are in the library.
 - Importing for a channel that is not in the database yet asks for a Twitch login to resolve its ID.
 - **Restart the bot after an import.**
@@ -1092,6 +1134,7 @@ File format (every section and field marked optional can be left out):
 | `reactions[].cooldownSeconds` | Optional, default 30. The wait of the [reaction](#reactions). Exports from before reactions do not have the section. |
 | `events[].sourceType` | `eventsub` for Twitch events, `powerup` for channel-point rewards by title. |
 | `lists[].expireAfterMinutes`, `lists[].onExpire` | Optional. Expiration of the list's items; `onExpire` requires `expireAfterMinutes`. |
+| `music` | Optional. The [song requests](#song-requests): `settings`, `commands` (`{ name, enabled, allowedRoles }`, the changed ones), `disabledShortcuts` (`sr`, `currentsong`), and `playlist` (`{ provider, trackId, title, artist }`). |
 | `lists[].items[].timestamp` | Optional. When the item was added, in milliseconds; items without it count as added during the import. Exports always include it, so expirations survive an export and import. |
 
 ## Panel
@@ -1108,6 +1151,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Variables** (only the broadcaster): the names of the [user variables](#user-variables); set a value (never shown) or delete one.
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
 - **Overlay** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test alert**. Each text, HTML, or URL field has **Variables**: the variables of that trigger written out (`{DATA.user_name}`, `{EVENT.key}`, the command's arguments), with a search, **Insert** (at the cursor), and links to the overlay page of the guide (`/docs/overlay`).
+- **Music**: [song requests](#song-requests), with a step-by-step guide the first time. Moderators see the player, the queue, and the playlist; the rest (turning it on, commands, limits, the YouTube key, and the place of the video, on the same canvas as the overlay) is only the broadcaster's.
 - **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
 
 Moderators do not see variables, settings, the overlay, or export/import.
@@ -1154,6 +1198,12 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /overlay/catalog` | broadcaster | Lists available triggers (built-in/channel commands, supported Twitch events, and channel rewards) together with their configured elements, if any. |
 | `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. A trigger may have a cooldown (`cooldownSeconds`, up to a day): after an alert, it sends no other for that long, whoever fires it; the command or event still runs. With `queued`, its alerts wait for the other queued ones (up to 20) instead of showing at once. |
 | `GET /overlay/assets`, `POST /overlay/assets`, `DELETE /overlay/assets/<assetId>` | broadcaster | Lists, uploads, and deletes assets. Uploads use a raw body with MIME type and `X-File-Name`; each file is limited to 50 MB, and each channel to 500 files / 250 MB total. |
+| `GET /music` | broadcaster, mods | [Song requests](#song-requests): `settings`, `commands`, `shortcuts` (`taken`: a command has its name), `nameTaken`, `providers` (`{ id, hasKey }`), `queue` (the first one plays), and `playerConnected`. |
+| `PUT /music/settings`, `PUT /music/commands/<name>`, `PUT /music/shortcuts/<name>` | broadcaster | Only the settings that change; `{ enabled, allowedRoles }`; `{ enabled }`. |
+| `PUT /music/providers/<provider>/key`, `DELETE /music/providers/<provider>/key` | broadcaster | The key to search by name (`{ key }`). It is never sent back. |
+| `POST /music/player` | broadcaster, mods | `{ action }`: `play`, `pause`, `skip`, or `volume` with its `volume`. |
+| `POST /music/queue`, `DELETE /music/queue/<id>`, `POST /music/queue/<id>/promote` | broadcaster, mods | Adds `{ song }` (a link or a name) without the limits of the chat, removes a song, or makes it the next one. |
+| `GET /music/playlist`, `POST /music/playlist`, `DELETE /music/playlist/<id>` | broadcaster, mods | The playlist. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started, stopped, paused, or resumed the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
@@ -1230,6 +1280,14 @@ erDiagram
     user ||--o| bot : chats_as
     user ||--o{ panel_session : logs_in
     user ||--o{ telemetry_counter : counts
+    user ||--o| music_settings : plays_with
+    user ||--o{ music_provider_key : searches_with
+    user ||--o{ music_command : changes
+    user ||--o{ music_queue_item : queues
+    user ||--o{ music_playlist_item : saves
+    music_command ||--o{ music_command_role : allows
+    chat_permission_role ||--o{ music_command_role : granted_in
+    chat_permission_role |o--o{ music_settings : exempt_in
     bot |o--o{ chat_channel_settings : chats_in
 
     bot {
@@ -1409,6 +1467,59 @@ erDiagram
         string name PK
         string value "encrypted"
     }
+    music_settings {
+        int user_id PK, FK
+        boolean enabled "default false"
+        boolean video_visible "default true"
+        int x "default 1400"
+        int y "default 770"
+        int width "200 or more, default 480"
+        int height "200 or more, default 270"
+        int volume "0 to 100, default 50"
+        boolean paused "default false"
+        int queue_limit "1 to 100, default 20"
+        int user_limit "1 to 100, default 3"
+        int exempt_role_id FK "nullable"
+        int max_duration_seconds "nullable: any length"
+        boolean playlist_enabled "default true"
+        boolean playlist_only "default false"
+    }
+    music_provider_key {
+        int user_id PK, FK
+        string provider PK "youtube"
+        string api_key "encrypted"
+    }
+    music_command {
+        int user_id PK, FK
+        string command PK "request, skip... or sr, currentsong"
+        boolean enabled "default true"
+    }
+    music_command_role {
+        int user_id PK, FK
+        string command PK, FK
+        int role_id PK, FK
+    }
+    music_queue_item {
+        int id PK "never used twice"
+        int user_id FK
+        int position "0 plays"
+        string provider
+        string track_id
+        string title
+        string artist
+        string requester_twitch_id "nullable"
+        string requester_name "nullable: from the playlist"
+        int created_at "milliseconds"
+    }
+    music_playlist_item {
+        int id PK
+        int user_id FK
+        int position
+        string provider
+        string track_id "unique per channel and provider"
+        string title
+        string artist
+    }
 ```
 
 - `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
@@ -1416,13 +1527,14 @@ erDiagram
 - Permission roles (`chat_permission_*`) are global and are loaded at startup from [`data/command-permissions.json`](data/command-permissions.json). `chat_command_role` lists the roles that can run each command (none: only the broadcaster).
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
+- The `music_*` tables hold the [song requests](#song-requests). A channel without rows has the music off and every default; `music_command` only has the commands and shortcuts the channel changed. A song is its `provider` plus its `track_id` there.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - A reaction (`chat_reaction`) has one or more phrases (`chat_reaction_phrase`), in the order they were written. A phrase is unique per channel, `(user_id, phrase)`, so a message never has two reactions for the same words; removing a reaction removes its phrases.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
 - Lists belong to a channel; `(user_id, name)` is unique, and removing a list removes its items. An item's `created_at` (milliseconds) is exposed to templates as its `timestamp` field.
 - A `bot` is a `user` that chats for channels. One bot can serve several channels, and each channel has one bot. A bot still assigned to a channel cannot be removed. For now the bot must be a different Twitch account than the broadcaster.
 - Every account's tokens, broadcaster or bot, are stored in `oauth_tokens`.
-- Tokens and user variables are encrypted with `ENCRYPTION_KEY` (AES-256-GCM). Each value has its own random IV and is stored as `v1:<iv>:<auth tag>:<ciphertext>`. A value that was changed, or that was encrypted with another key, fails to decrypt.
+- Tokens, user variables, and the keys of the music providers are encrypted with `ENCRYPTION_KEY` (AES-256-GCM). Each value has its own random IV and is stored as `v1:<iv>:<auth tag>:<ciphertext>`. A value that was changed, or that was encrypted with another key, fails to decrypt.
 - Removing a `user` row removes everything that channel owns (`ON DELETE CASCADE`).
 
 ## Project structure

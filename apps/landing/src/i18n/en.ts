@@ -64,7 +64,7 @@ export const en: Messages = {
       web: 'Web panel',
       guide: 'Read the guide',
       stageLabel: 'The RungeBot panel, the stream chat with the bot answering, and an alert on the OBS overlay',
-      panelMenu: ['Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists', 'Overlay', 'Artificial Intelligence', 'Settings'],
+      panelMenu: ['Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists', 'Overlay', 'Music', 'Artificial Intelligence', 'Settings'],
       running: 'Bot running in #streamer',
       stream: 'Your stream',
       live: 'LIVE',
@@ -99,6 +99,14 @@ export const en: Messages = {
       lists: {
         title: 'Queues and giveaways without spreadsheets',
         text: 'Lists keep who plays with you next, who entered a giveaway, or anything you need, and clean themselves up when entries expire.',
+        playing: 'playing',
+      },
+      music: {
+        title: 'Your chat picks the music',
+        text: 'Viewers ask for YouTube songs with !sr, and they play in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume.',
+        ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Your own playlist when nobody is asking', 'Limits per person and per song length'],
+        ask: '!sr youtu.be/…',
+        done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
         playing: 'playing',
       },
       overlay: {
@@ -225,6 +233,7 @@ export const en: Messages = {
         { question: 'Is it free?', answer: 'Yes. It is free for streamers under the PolyForm Noncommercial license. Donations help keep it going.' },
         { question: 'Is it an alternative to Nightbot, StreamElements, or Streamlabs?', answer: 'Yes. It covers what most streamers use them for: commands, timers, giveaways, follow, sub, and raid alerts in OBS, and text to speech, in one app. It also runs next to Nightbot, Moobot, Fossabot, Wizebot, or any other bot while you move your commands over. Unlike them, it runs on your computer, so it needs it on.' },
         { question: 'Can the AI create my commands?', answer: 'Yes. Connect an AI provider in the panel and write what you want, such as "create a !dice command that rolls a number from 1 to 6". It creates commands, events, timers, lists, and overlay alerts, and asks you before replacing or deleting something. It can make mistakes, so check what it made.' },
+        { question: 'Can my chat request songs?', answer: 'Yes. Turn on Music in the panel and your chat asks for YouTube songs with !sr and a link. They play in the overlay you already have in OBS, and you choose where the video goes. Asking by the name of the song is optional and needs a free YouTube key.' },
         { question: 'Do I need to know how to code?', answer: 'No. You set everything up from the panel: commands, events, timers, lists, and the overlay. Variables like {USER.displayName} are optional, and the guide has examples ready to copy.' },
         { question: 'Does it work with OBS?', answer: 'Yes. Copy your overlay URL and add it as a browser source in OBS, or in any streaming app that takes browser sources.' },
         { question: 'Does the bot have to be called RungeBot?', answer: 'No. The bot is the Twitch account you link: a new account with any name you want, or your own. RungeBot is the app that runs it; your chat sees your name, at no cost.' },
@@ -255,7 +264,7 @@ export const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
-    updated: 'Last updated: December 11, 2026',
+    updated: 'Last updated: December 24, 2026',
     intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer. The RungeBot project only receives anonymous usage statistics and error reports, which never include your Twitch accounts, your chat, or your settings, and which you can turn off.',
     sections: [
       {
@@ -265,7 +274,7 @@ export const en: Messages = {
         ],
         items: [
           'Your Twitch accounts (the broadcaster and the bot): ID, login, and their access tokens. Tokens are encrypted with AES-256-GCM, and the key is protected by your operating system.',
-          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it.',
+          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted).',
           'Panel sessions, a log file, and a daily backup of the database (the last 7 are kept).',
         ],
       },
@@ -311,7 +320,15 @@ export const en: Messages = {
           'GitHub: at startup, to check for a newer version.',
           'PostHog, in the European Union: the anonymous statistics and errors described above, unless they are turned off.',
           'The addresses you put in your commands, events, and timers, and the AI server you set up, if any. They get what you configure, and their own policies apply.',
+          'YouTube, only if you use song requests: see the next section.',
           'OBS, on your own computer, to show the overlay.',
+        ],
+      },
+      {
+        title: 'Song requests and YouTube',
+        paragraphs: [
+          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link, and, if you save a YouTube key, it sends YouTube the name of the song to search for it. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
+          'What YouTube does with that data is in the Google Privacy Policy: https://policies.google.com/privacy. You can delete your key in Music, and revoke it in your Google account.',
         ],
       },
       {
@@ -360,7 +377,7 @@ export const en: Messages = {
   terms: {
     title: 'Terms of use',
     description: 'The terms under which RungeBot is offered.',
-    updated: 'Last updated: December 11, 2026',
+    updated: 'Last updated: December 24, 2026',
     intro: 'These terms cover the RungeBot app and this website. Each account accepts them, together with the privacy policy, the first time it opens the panel; by using RungeBot, you accept them.',
     sections: [
       {
@@ -383,6 +400,7 @@ export const en: Messages = {
         items: [
           'The commands, events, timers, lists, overlays, and messages you set up, and what they send to other services.',
           'The AI server you connect and the answers it gives in your chat.',
+          'The songs that play in your stream, and having permission to use them.',
           'Following the Twitch Terms of Service and Community Guidelines, and the laws that apply to you.',
           'Keeping your computer and the app\'s data folder safe.',
         ],
@@ -397,6 +415,7 @@ export const en: Messages = {
         title: 'Other services',
         paragraphs: [
           'Twitch, GitHub, AI servers, and any address you call have their own terms, which apply when RungeBot uses them for you.',
+          'If you use song requests, you also accept the YouTube Terms of Service: https://www.youtube.com/t/terms.',
         ],
       },
       {

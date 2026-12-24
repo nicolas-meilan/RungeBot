@@ -3,7 +3,7 @@
  * it, the installer's license page is built from the texts it dates, and the panel asks every account to accept it
  * again when it changes.
  */
-export const LEGAL_VERSION = '2026-12-11';
+export const LEGAL_VERSION = '2026-12-24';
 
 /** What the About page shows about the project: one place to change it. */
 export const ABOUT = {

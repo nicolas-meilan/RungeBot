@@ -1,0 +1,258 @@
+import { normalizeAllowedRoles, UserRole } from '../actions/userRoles';
+import {
+  defaultMusicCommandRoles, MUSIC_COMMAND, MUSIC_COMMAND_NAMES, MUSIC_SHORTCUT_NAMES, type MusicCommandName, type MusicShortcutName,
+} from '../configuration/musicCommands';
+import type { HttpClient } from '../domain/http';
+import {
+  isMusicError, isSameSong, MAX_MUSIC_DURATION_SECONDS, MAX_MUSIC_QUEUE, MIN_MUSIC_DURATION_SECONDS, MIN_MUSIC_VIDEO_SIZE, MUSIC_PROVIDER_IDS, MusicError,
+  type MusicCommand, type MusicCommandSettings, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem,
+  type MusicRequester, type MusicSettings, type MusicShortcut, type MusicSong,
+} from '../domain/music';
+import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
+import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '../domain/ports';
+import { MUSIC_PROVIDERS, parseSongQuery } from '../services/music/providers';
+
+/** Roles that can be left without the limit of songs per person; the ones above never have it. */
+export const MUSIC_EXEMPT_ROLES: readonly UserRole[] = [UserRole.SUBSCRIPTOR, UserRole.VIP];
+
+const MAX_PROVIDER_KEY_LENGTH = 200;
+
+const integerBetween = (value: number, min: number, max: number, message: string): number => {
+  if (!Number.isInteger(value) || value < min || value > max) throw new MusicError(message);
+  return value;
+};
+
+/** The settings that do not depend on the overlay, checked. An import runs it too. */
+export const validateMusicSettings = (changes: Partial<MusicSettings>): void => {
+  if (changes.volume !== undefined) integerBetween(changes.volume, 0, 100, 'The volume goes from 0 to 100.');
+  if (changes.queueLimit !== undefined) integerBetween(changes.queueLimit, 1, MAX_MUSIC_QUEUE, `The queue holds between 1 and ${MAX_MUSIC_QUEUE} songs.`);
+  if (changes.userLimit !== undefined) integerBetween(changes.userLimit, 1, MAX_MUSIC_QUEUE, `The songs per person go from 1 to ${MAX_MUSIC_QUEUE}.`);
+  const { maxDurationSeconds: longest } = changes;
+  if (typeof longest === 'number' && (!Number.isInteger(longest) || longest < MIN_MUSIC_DURATION_SECONDS || longest > MAX_MUSIC_DURATION_SECONDS)) {
+    throw new MusicError(`The longest song goes from ${MIN_MUSIC_DURATION_SECONDS} seconds to 24 hours.`);
+  }
+  if (changes.exemptRole !== undefined && changes.exemptRole !== null && !MUSIC_EXEMPT_ROLES.includes(changes.exemptRole)) {
+    throw new MusicError('Only subscribers or VIPs can be left without the limit per person.');
+  }
+};
+
+/** The box of the video, whole and inside the canvas. */
+export const validateMusicLayout = (layout: MusicLayout, canvas: { width: number; height: number }): void => {
+  const { x, y, width, height } = layout;
+  if (![x, y, width, height].every(Number.isInteger) || width < MIN_MUSIC_VIDEO_SIZE || height < MIN_MUSIC_VIDEO_SIZE) {
+    throw new MusicError(`The video must be at least ${MIN_MUSIC_VIDEO_SIZE} x ${MIN_MUSIC_VIDEO_SIZE}.`);
+  }
+  if (x < 0 || y < 0 || x + width > canvas.width || y + height > canvas.height) throw new MusicError('The video must fit inside the canvas.');
+};
+
+/** The box inside a canvas that may have become smaller since it was saved: moved first, and only then reduced. */
+export const fitMusicLayout = ({ x, y, ...size }: MusicLayout, canvas: { width: number; height: number }): MusicLayout => {
+  const width = Math.min(size.width, canvas.width);
+  const height = Math.min(size.height, canvas.height);
+  return { x: Math.min(x, canvas.width - width), y: Math.min(y, canvas.height - height), width, height };
+};
+
+/** The names (without !) the music of the channel uses, so no command can have them. None while it is off. */
+export const musicReservedNames = async (
+  music: Pick<MusicRepository, 'getSettings' | 'getDisabledShortcuts'>, channelId: number,
+): Promise<string[]> => {
+  if (!(await music.getSettings(channelId)).enabled) return [];
+  const disabled = await music.getDisabledShortcuts(channelId);
+  return [MUSIC_COMMAND.slice(1), ...MUSIC_SHORTCUT_NAMES.filter((name) => !disabled.includes(name))];
+};
+
+/** Song requests: what plays, what waits, and the channel's playlist. The overlay plays what this leaves first in the queue. */
+export interface MusicService {
+  getSettings: (channelId: number) => Promise<MusicSettings>;
+  /**
+   * Turning the music on fails while a command of the channel is called !songs; the shortcuts whose name a command
+   * has are turned off instead.
+   */
+  saveSettings: (channelId: number, changes: Partial<MusicSettings>) => Promise<MusicSettings>;
+  /** Every command, with what the channel changed or its defaults. */
+  getCommands: (channelId: number) => Promise<MusicCommand[]>;
+  saveCommand: (channelId: number, name: MusicCommandName, settings: MusicCommandSettings) => Promise<MusicCommand>;
+  getShortcuts: (channelId: number) => Promise<MusicShortcut[]>;
+  /** Fails to turn it on while a command of the channel has its name. */
+  saveShortcut: (channelId: number, name: MusicShortcutName, enabled: boolean) => Promise<void>;
+  /** Whether a command of the channel is called !songs, which does not let the music be turned on. */
+  isNameTaken: (channelId: number) => boolean;
+  /** The channel's own key of a provider, needed to find songs by name. */
+  hasProviderKey: (channelId: number, provider: MusicProviderId) => Promise<boolean>;
+  /** Null removes it. */
+  setProviderKey: (channelId: number, provider: MusicProviderId, key: string | null) => Promise<void>;
+  /** The first song is playing. */
+  getQueue: (channelId: number) => Promise<MusicQueueItem[]>;
+  /** Adds a song by link, video ID, or name. Position 0 is the one that plays. `limit` says which limits apply (the user's and the queue's by default). */
+  request: (
+    channelId: number, input: string, requester: MusicRequester, options?: { limit?: 'user' | 'queue' | 'none' },
+  ) => Promise<{ item: MusicQueueItem; position: number }>;
+  remove: (channelId: number, itemId: number) => Promise<MusicQueueItem>;
+  promote: (channelId: number, itemId: number) => Promise<void>;
+  /** Ends the song that plays; undefined when there is none. */
+  skip: (channelId: number) => Promise<MusicQueueItem | undefined>;
+  /** Ends a song only while it is still the one that plays. */
+  finish: (channelId: number, itemId: number) => Promise<MusicQueueItem | undefined>;
+  /** With nothing in the queue, puts a song of the playlist, another than `last` when it can. Whether it did: whoever asked tells the change. */
+  fillFromPlaylist: (channelId: number, last?: MusicSong) => Promise<boolean>;
+  getPlaylist: (channelId: number) => Promise<MusicPlaylistItem[]>;
+  addToPlaylist: (channelId: number, input: string) => Promise<MusicPlaylistItem>;
+  /** Saves the song that plays in the playlist. */
+  saveCurrent: (channelId: number) => Promise<MusicPlaylistItem>;
+  removeFromPlaylist: (channelId: number, itemId: number) => Promise<void>;
+}
+
+export const createMusicService = (
+  { music, overlay, chatCommands }: {
+    music: MusicRepository;
+    overlay: Pick<OverlayRepository, 'getSettings'>;
+    chatCommands: Pick<ChatCommandRepository, 'getChatCommand'>;
+  },
+  http?: HttpClient,
+  random: () => number = Math.random,
+): MusicService => {
+  const isTaken = (channelId: number, name: string): boolean => chatCommands.getChatCommand(channelId, name) !== undefined;
+
+  /** The first provider the channel has a key of finds the name. */
+  const searchSong = async (http: HttpClient, channelId: number, name: string): Promise<MusicSong | undefined> => {
+    for (const provider of MUSIC_PROVIDER_IDS) {
+      const key = await music.getProviderKey(channelId, provider);
+      if (key) return MUSIC_PROVIDERS[provider].read(http, await MUSIC_PROVIDERS[provider].search(http, key, name));
+    }
+    return undefined;
+  };
+
+  const findSong = async (channelId: number, input: string): Promise<MusicSong> => {
+    if (!http) throw new Error('The music service has no HTTP client.');
+    const query = parseSongQuery(input);
+    if (query.kind === 'unsupported-link') throw new MusicError('Only YouTube links of a video work.');
+    if (query.kind === 'name') {
+      if (!query.name) throw new MusicError('Write a YouTube link after the command.');
+      const found = await searchSong(http, channelId, query.name);
+      if (!found) throw new MusicError('This channel only takes YouTube links.');
+      return found;
+    }
+    try {
+      return await MUSIC_PROVIDERS[query.provider].read(http, query.trackId);
+    } catch (error) {
+      const found = query.bare && isMusicError(error) ? await searchSong(http, channelId, query.trackId) : undefined;
+      if (!found) throw error;
+      return found;
+    }
+  };
+
+  /** A song of the playlist, by its link or by a part of its title. */
+  const findInPlaylist = async (channelId: number, input: string): Promise<MusicSong> => {
+    const query = parseSongQuery(input);
+    const playlist = await music.getPlaylist(channelId);
+    const name = input.trim().toLowerCase();
+    const found = (query.kind === 'track' ? playlist.find((song) => isSameSong(song, query)) : undefined)
+      ?? (name ? playlist.find(({ title }) => title.toLowerCase().includes(name)) : undefined);
+    if (!found) throw new MusicError('Only the songs of the playlist can be requested.');
+    return found;
+  };
+
+  const addToPlaylist = async (channelId: number, song: MusicSong): Promise<MusicPlaylistItem> => {
+    const added = await music.addToPlaylist(channelId, song);
+    if (!added) throw new MusicError(`"${song.title}" is already in the playlist.`);
+    return added;
+  };
+
+  const finish = async (channelId: number, itemId: number) => {
+    const [current] = await music.getQueue(channelId);
+    return current?.id === itemId ? music.removeFromQueue(channelId, itemId) : undefined;
+  };
+
+  const getCommands = async (channelId: number): Promise<MusicCommand[]> => {
+    const changed = await music.getCommands(channelId);
+    return MUSIC_COMMAND_NAMES.map((name) => ({
+      name, ...(changed.get(name) ?? { enabled: true, allowedRoles: defaultMusicCommandRoles(name) }),
+    }));
+  };
+
+  return {
+    getSettings: (channelId) => music.getSettings(channelId),
+    saveSettings: async (channelId, changes) => {
+      validateMusicSettings(changes);
+      if (changes.layout) {
+        const canvas = await overlay.getSettings(channelId) ?? { width: DEFAULT_OVERLAY_WIDTH, height: DEFAULT_OVERLAY_HEIGHT };
+        validateMusicLayout(changes.layout, canvas);
+      }
+      if (changes.enabled) {
+        if (isTaken(channelId, MUSIC_COMMAND)) throw new MusicError(`A command of the channel is called ${MUSIC_COMMAND}. Rename it to turn the music on.`);
+        for (const name of MUSIC_SHORTCUT_NAMES) if (isTaken(channelId, name)) await music.saveShortcut(channelId, name, false);
+      }
+      await music.saveSettings(channelId, changes);
+      return music.getSettings(channelId);
+    },
+    getCommands,
+    saveCommand: async (channelId, name, { enabled, allowedRoles }) => {
+      const command = { enabled, allowedRoles: normalizeAllowedRoles(allowedRoles) };
+      await music.saveCommand(channelId, name, command);
+      return { name, ...command };
+    },
+    getShortcuts: async (channelId) => {
+      const disabled = await music.getDisabledShortcuts(channelId);
+      return MUSIC_SHORTCUT_NAMES.map((name) => {
+        const taken = isTaken(channelId, name);
+        return { name, enabled: !taken && !disabled.includes(name), taken };
+      });
+    },
+    saveShortcut: async (channelId, name, enabled) => {
+      if (enabled && isTaken(channelId, name)) throw new MusicError(`A command of the channel is called !${name}. Rename it to turn this one on.`);
+      await music.saveShortcut(channelId, name, enabled);
+    },
+    isNameTaken: (channelId) => isTaken(channelId, MUSIC_COMMAND),
+    hasProviderKey: async (channelId, provider) => (await music.getProviderKey(channelId, provider)) !== undefined,
+    setProviderKey: async (channelId, provider, raw) => {
+      const key = raw?.trim() ?? null;
+      if (key !== null && (!/^[\x21-\x7e]+$/.test(key) || key.length > MAX_PROVIDER_KEY_LENGTH)) throw new MusicError('That is not an API key.');
+      await music.setProviderKey(channelId, provider, key);
+    },
+    getQueue: (channelId) => music.getQueue(channelId),
+    request: async (channelId, input, requester, { limit = 'user' } = {}) => {
+      const settings = await music.getSettings(channelId);
+      const song = settings.playlistOnly && limit !== 'none' ? await findInPlaylist(channelId, input) : await findSong(channelId, input);
+      const added = await music.addToQueue(channelId, song, requester, {
+        queue: limit === 'none' ? MAX_MUSIC_QUEUE : settings.queueLimit,
+        ...(limit === 'user' ? { user: settings.userLimit } : {}),
+      });
+      if (added === 'queue-full') throw new MusicError('The queue is full.');
+      if (added === 'user-limit') throw new MusicError(`You already have ${settings.userLimit} ${settings.userLimit === 1 ? 'song' : 'songs'} waiting.`);
+      if (added === 'repeated') throw new MusicError(`"${song.title}" is already in the queue.`);
+      return added;
+    },
+    remove: async (channelId, itemId) => {
+      const removed = await music.removeFromQueue(channelId, itemId);
+      if (!removed) throw new MusicError('That song is no longer in the queue.');
+      return removed;
+    },
+    promote: async (channelId, itemId) => {
+      if (!await music.promoteInQueue(channelId, itemId)) throw new MusicError('That song is no longer waiting.');
+    },
+    skip: async (channelId) => {
+      const [current] = await music.getQueue(channelId);
+      return current && finish(channelId, current.id);
+    },
+    finish,
+    fillFromPlaylist: async (channelId, last) => {
+      const { enabled, playlistEnabled } = await music.getSettings(channelId);
+      if (!enabled || !playlistEnabled || (await music.getQueue(channelId)).length) return false;
+      const playlist = await music.getPlaylist(channelId);
+      const others = playlist.filter((song) => !last || !isSameSong(song, last));
+      const songs = others.length ? others : playlist;
+      const song = songs[Math.floor(random() * songs.length)];
+      return song ? music.addToEmptyQueue(channelId, song) : false;
+    },
+    getPlaylist: (channelId) => music.getPlaylist(channelId),
+    addToPlaylist: async (channelId, input) => addToPlaylist(channelId, await findSong(channelId, input)),
+    saveCurrent: async (channelId) => {
+      const [current] = await music.getQueue(channelId);
+      if (!current) throw new MusicError('No song is playing.');
+      return addToPlaylist(channelId, current);
+    },
+    removeFromPlaylist: async (channelId, itemId) => {
+      if (!await music.removeFromPlaylist(channelId, itemId)) throw new MusicError('That song is no longer in the playlist.');
+    },
+  };
+};

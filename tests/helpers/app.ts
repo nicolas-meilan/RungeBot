@@ -22,7 +22,7 @@ let createBootedServices = createServicesAtImport;
 
 const REPOSITORY_NAMES = {
   users: true, channels: true, permissions: true, channelSettings: true, chatCommands: true, chatEvents: true,
-  chatTimers: true, chatReactions: true, chatLists: true, userVariables: true, tokens: true, panelSessions: true, overlay: true, dataTransfer: true,
+  chatTimers: true, chatReactions: true, chatLists: true, userVariables: true, tokens: true, panelSessions: true, overlay: true, music: true, dataTransfer: true,
   telemetry: true,
 } satisfies Record<keyof Repositories, true>;
 
@@ -65,7 +65,7 @@ export const createTestChannel = (overrides: Partial<ChannelContext> = {}): Chan
     twitchClientId: 'test-client-id',
     stream: { isOnline: false },
     repos: repos ?? missingRepos,
-    services: repos ? createBootedServices(repos) : missingServices,
+    services: repos ? createBootedServices(repos, { http: createAxiosHttpClient() }) : missingServices,
     accessTokens: TEST_ACCESS_TOKENS,
     chatters: { get: async () => ['Ana', 'Beto', 'Carla', 'Dani'].map((displayName) => ({ username: displayName.toLowerCase(), displayName })) },
     http: createAxiosHttpClient(),
