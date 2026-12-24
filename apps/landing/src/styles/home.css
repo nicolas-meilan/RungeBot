@@ -779,8 +779,7 @@
   .music {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 57fr) minmax(0, 11fr) minmax(0, 32fr);
     font-size: 13px;
   }
 
@@ -793,11 +792,20 @@
     box-shadow: 0 40px 100px -30px #000, 0 0 80px -30px #9146ff80;
   }
 
+  /* The stream in front of the panel, over the empty side of its lists, as in the hero. */
   .music-app {
+    grid-area: 1 / 1 / auto / span 2;
+    align-self: start;
+    margin-bottom: 60px;
     container-type: inline-size;
   }
 
   .music-live {
+    grid-area: 1 / 2 / auto / span 2;
+    align-self: end;
+    z-index: 1;
+    animation: float 7s ease-in-out infinite;
+    box-shadow: 0 30px 80px -20px #000, 0 0 70px -25px #9146ff90;
     display: flex;
     flex-direction: column;
     background: var(--color-nav);
@@ -1830,6 +1838,7 @@
 
     .hype::before,
     .stage,
+    .music-live,
     .pulse,
     .shine,
     .typing i,
@@ -1859,6 +1868,20 @@
 
     .music {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .music-app,
+    .music-live {
+      grid-area: auto;
+    }
+
+    .music-app {
+      margin: 0 4% 0 0;
+      padding-bottom: 28px;
+    }
+
+    .music-live {
+      margin: -28px 0 0 8%;
     }
 
     .feat-wide .ticks {
