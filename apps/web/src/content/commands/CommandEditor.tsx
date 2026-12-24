@@ -14,7 +14,7 @@ import { Button } from '../../ui/Button';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
 import { cn } from '../../ui/cn';
-import { Checkbox, Field, FormActions, Input } from '../../ui/form';
+import { Checkbox, Field, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -311,10 +311,9 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
         </AdvancedSection>
       </Card>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-pop backdrop-blur">
-        <FormActions className="pt-0">
-          <Button type="submit" variant="primary" disabled={saving} data-first-create="commands-save">{submitLabel}</Button>
-        </FormActions>
+      {/* Only the button floats: what is beside it can still be seen and clicked. Where the AI helper's button would cover it, it makes room for it. */}
+      <div className="pointer-events-none sticky bottom-4 z-10 flex justify-end max-[1760px]:mr-(--helper-space,0px)">
+        <Button type="submit" variant="primary" className="pointer-events-auto shadow-pop" disabled={saving} data-first-create="commands-save">{submitLabel}</Button>
       </div>
       </form>
     </div>
