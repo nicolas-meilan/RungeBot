@@ -20,6 +20,7 @@ const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?
   nameTaken: false,
   providers: [{ id: 'youtube', hasKey: false }],
   queue: [],
+  hasPrevious: false,
   playerConnected: true,
   overlayConnected: true,
   ...changes,
@@ -292,6 +293,33 @@ describe('the music page', () => {
       { method: 'PUT', path: 'settings', body: { layout: { x: 20, y: 90, width: 480, height: 270 } } },
       { method: 'PUT', path: 'settings', body: { videoVisible: false } },
     ]));
+  });
+
+  it('plays a song of the playlist now, and marks the one that plays', async () => {
+    const list = [8, 9].map((id) => ({ ...song(id), requestedBy: undefined }));
+    const writes = mockMusic(musicState({ queue: [{ ...song(1, null), trackId: list[1]!.trackId, title: 'Song 9' }, song(2)] }), { playlist: list });
+    await openPage();
+    const playlist = within(await card('Playlist, if nobody asks'));
+    const [other, playing] = await playlist.findAllByRole('listitem');
+    expect(playing!.getAttribute('aria-current')).toBe('true');
+    expect(within(playing!).getByRole('img', { name: 'Playing now' })).toBeTruthy();
+    expect(within(playing!).queryByRole('button', { name: 'Play Song 9 now' })).toBeNull();
+    expect(other!.hasAttribute('aria-current')).toBe(false);
+    await userEvent.click(within(other!).getByRole('button', { name: 'Play Song 8 now' }));
+    await findToast('Song 8 is playing.');
+    expect(writes).toEqual([{ method: 'POST', path: 'playlist/8/play', body: undefined }]);
+  });
+
+  it('goes back to the previous song only when there is one', async () => {
+    mockMusic(musicState({ queue: [song(1)] }));
+    const page = await openPage();
+    expect(screen.getByRole('button', { name: 'Previous song' }).hasAttribute('disabled')).toBe(true);
+    page.unmount();
+    const writes = mockMusic(musicState({ hasPrevious: true }));
+    await openPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous song' }));
+    await findToast('Previous song.');
+    expect(writes).toEqual([{ method: 'POST', path: 'player', body: { action: 'previous' } }]);
   });
 
   it('gives moderators only the player, the queue, and the playlist', async () => {

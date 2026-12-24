@@ -142,6 +142,7 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
   const { kysely } = db;
   /** An ID is never used twice, even after its song left: the overlay tells the songs apart by it. */
   let lastQueueItemId = 0;
+  const played = new Map<number, readonly MusicQueueItem[]>();
 
   const selectQueue = async (query: Kysely<Tables>, channelId: number): Promise<MusicQueueItem[]> => (
     (await query.selectFrom('music_queue_item').selectAll().where('user_id', '=', channelId).orderBy('position').orderBy('id').execute())
@@ -221,6 +222,17 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
       await insertQueueItem(trx, channelId, 0, song, null);
       return true;
     }),
+    playNow: (channelId, song, { keepCurrent = false } = {}) => db.transaction(async (trx) => {
+      const [current, ...waiting] = await selectQueue(trx, channelId);
+      if (current && isSameSong(current, song)) return undefined;
+      const left = keepCurrent ? undefined : current;
+      if (left) await trx.deleteFrom('music_queue_item').where('id', '=', left.id).execute();
+      const chosen = waiting.find((item) => isSameSong(item, song)) ?? await insertQueueItem(trx, channelId, 0, song, song.requester ?? null);
+      await saveOrder(trx, [chosen, ...(current && !left ? [current] : []), ...waiting.filter((item) => item !== chosen)]);
+      return left;
+    }),
+    getPlayed: (channelId) => played.get(channelId) ?? [],
+    setPlayed: (channelId, songs) => void played.set(channelId, songs),
     removeFromQueue: (channelId, itemId) => db.transaction(async (trx) => {
       const queue = await selectQueue(trx, channelId);
       const removed = queue.find(({ id }) => id === itemId);

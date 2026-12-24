@@ -70,6 +70,8 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^"(?<name>.*)" is already in the queue\.$/, 'musicQueued'],
   [/^"(?<name>.*)" is already in the playlist\.$/, 'musicSaved'],
   [/^A playlist has at most (?<max>\d+) songs\.$/, 'musicPlaylistFull'],
+  [/^The music is off\.$/, 'musicOff'],
+  [/^There is no previous song\.$/, 'musicNoPrevious'],
   [/^That song is no longer (?:in the queue|waiting|in the playlist)\.$/, 'musicGone'],
   [/^The video must be at least (?<max>\d+) x \d+\.$/, 'musicVideoSize'],
   [/^The video must fit inside the canvas\.$/, 'musicVideoOutside'],

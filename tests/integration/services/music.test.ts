@@ -315,6 +315,66 @@ describe('the queue and the playlist', () => {
     await expect(music().fillFromPlaylist(OWNER_USER_ID)).resolves.toBe(false);
   });
 
+  it('play a song of the playlist now, and the ones that wait go on after it', async () => {
+    const listed = await music().addToPlaylist(OWNER_USER_ID, videoLink(8));
+    await expect(music().playFromPlaylist(OWNER_USER_ID, listed.id)).rejects.toThrow('The music is off.');
+    await turnOn();
+    await music().playFromPlaylist(OWNER_USER_ID, listed.id);
+    await expect(titles()).resolves.toEqual(['Song 8']);
+    for (const number of [1, 2, 3]) await say(`!sr ${videoLink(number)}`, chatUser({ id: '9', username: 'nine' }));
+    await music().skip(OWNER_USER_ID);
+    await music().saveSettings(OWNER_USER_ID, { paused: true });
+    await music().playFromPlaylist(OWNER_USER_ID, listed.id);
+    await expect(titles()).resolves.toEqual(['Song 8', 'Song 2', 'Song 3']);
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ paused: false });
+    // One that somebody asked for comes from the queue, and is not there twice.
+    const waiting = await music().addToPlaylist(OWNER_USER_ID, videoLink(3));
+    await music().playFromPlaylist(OWNER_USER_ID, waiting.id);
+    await expect(titles()).resolves.toEqual(['Song 3', 'Song 2']);
+    expect((await music().getQueue(OWNER_USER_ID))[0]).toMatchObject({ requester: { name: 'nine' } });
+    const [{ id }] = await music().getQueue(OWNER_USER_ID);
+    await music().playFromPlaylist(OWNER_USER_ID, waiting.id);
+    expect((await music().getQueue(OWNER_USER_ID))[0].id).toBe(id);
+    await music().removeFromPlaylist(OWNER_USER_ID, waiting.id);
+    await expect(music().playFromPlaylist(OWNER_USER_ID, waiting.id)).rejects.toThrow('That song is no longer in the playlist.');
+  });
+
+  it('go back song by song, and the one it interrupts waits first', async () => {
+    await turnOn();
+    await expect(music().hasPrevious(OWNER_USER_ID)).resolves.toBe(false);
+    await expect(music().previous(OWNER_USER_ID)).rejects.toThrow('There is no previous song.');
+    for (const number of [1, 2, 3, 4]) await say(`!sr ${videoLink(number)}`);
+    await music().skip(OWNER_USER_ID);
+    await music().skip(OWNER_USER_ID);
+    // One that could not be played is not a song to go back to.
+    await music().finish(OWNER_USER_ID, (await music().getQueue(OWNER_USER_ID))[0].id, { failed: true });
+    await expect(titles()).resolves.toEqual(['Song 4']);
+    await music().previous(OWNER_USER_ID);
+    await expect(titles()).resolves.toEqual(['Song 2', 'Song 4']);
+    expect((await music().getQueue(OWNER_USER_ID))[0].requester).toMatchObject({ name: 'Viewer' });
+    await music().previous(OWNER_USER_ID);
+    await expect(titles()).resolves.toEqual(['Song 1', 'Song 2', 'Song 4']);
+    await expect(music().hasPrevious(OWNER_USER_ID)).resolves.toBe(false);
+    await music().skip(OWNER_USER_ID);
+    await expect(titles()).resolves.toEqual(['Song 2', 'Song 4']);
+    await music().previous(OWNER_USER_ID);
+    await expect(titles()).resolves.toEqual(['Song 1', 'Song 2', 'Song 4']);
+  });
+
+  it('do not go back to the same song that plays, but do when nothing plays', async () => {
+    await turnOn();
+    for (let turn = 0; turn < 2; turn += 1) {
+      await say(`!sr ${videoLink(1)}`);
+      await expect(music().hasPrevious(OWNER_USER_ID)).resolves.toBe(false);
+      await music().skip(OWNER_USER_ID);
+    }
+    await expect(music().hasPrevious(OWNER_USER_ID)).resolves.toBe(true);
+    await music().previous(OWNER_USER_ID);
+    await expect(titles()).resolves.toEqual(['Song 1']);
+    await music().saveSettings(OWNER_USER_ID, { enabled: false });
+    await expect(music().previous(OWNER_USER_ID)).rejects.toThrow('The music is off.');
+  });
+
   it('go with the account', async () => {
     await turnOn();
     await say(`!sr ${videoLink(1)}`, chatUser({ id: '9', username: 'nine' }));

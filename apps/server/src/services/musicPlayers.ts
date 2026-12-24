@@ -132,7 +132,7 @@ export class MusicPlayers implements OverlayListener {
 
   private async fail(channelId: number, channel: ChannelPlayers, song: MusicQueueItem, reason: string): Promise<void> {
     if (!song.requester) channel.failedPlaylistSongs += 1;
-    if (!await this.music.finish(channelId, song.id)) return;
+    if (!await this.music.finish(channelId, song.id, { failed: true })) return;
     logger.info(`Song ${song.trackId} (${song.provider}) skipped: ${reason}.`);
     if (song.requester) this.options.announce?.(channelId, `${quoteSong(song)} was skipped: ${reason}.`);
   }

@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { ArrowUpToLine, ListMusic, Music } from 'lucide-react';
+import { ArrowUpToLine, AudioLines, ListMusic, Play } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { musicImportResultSchema, musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
@@ -148,7 +148,7 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
   const { t } = useTranslation();
   const id = useId();
   const { send, saveSettings, pending } = useMusicWrite();
-  const { playlistEnabled } = state.settings;
+  const { settings: { enabled, playlistEnabled }, queue: [current] } = state;
   const songs = playlist.data?.length ?? 0;
   return (
     <section aria-labelledby={id}>
@@ -164,13 +164,25 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
       <ErrorMessage error={playlist.error} />
       {playlist.data?.length === 0 && <p className="mt-2 mb-0 text-sm text-fg-muted">{t('music.playlist.empty')}</p>}
       <ul className={cn('m-0 list-none p-0', !playlistEnabled && 'opacity-60')}>
-        {playlist.data?.map((song) => (
-          <SongRow key={song.id} tile={<Music className="size-4" />}>
-            <Song song={song} />
-            <ConfirmButton iconOnly modal label={t('music.playlist.remove', { title: song.title })} question={t('music.playlist.removeQuestion', { title: song.title })} pending={pending}
+        {playlist.data?.map((song) => {
+          const plays = !!current && current.provider === song.provider && current.trackId === song.trackId;
+          return (
+            <li key={song.id} aria-current={plays || undefined} className={cn('flex items-center gap-3 py-2', plays && '-mx-2 rounded-lg bg-accent-soft/60 px-2')}>
+              {plays
+                ? <span role="img" aria-label={t('music.playlist.playing')} title={t('music.playlist.playing')} className={cn(tileClass, 'bg-accent text-on-accent')}><AudioLines aria-hidden className="size-4" /></span>
+                : (
+                  <button type="button" className={cn(tileClass, 'cursor-pointer border-0 transition-colors hover:bg-accent hover:text-on-accent disabled:pointer-events-none')} disabled={pending || !enabled}
+                    aria-label={t('music.playlist.play', { title: song.title })} title={t('music.playlist.playShort')}
+                    onClick={() => void send('POST', ['playlist', String(song.id), 'play'], undefined, t('music.toast.chosen', { title: song.title }))}>
+                    <Play aria-hidden className="size-4 fill-current" />
+                  </button>
+                )}
+              <Song song={song} marked={plays} />
+              <ConfirmButton iconOnly modal label={t('music.playlist.remove', { title: song.title })} question={t('music.playlist.removeQuestion', { title: song.title })} pending={pending}
               onConfirm={() => void send('DELETE', ['playlist', String(song.id)], undefined, t('music.toast.removed'))} />
-          </SongRow>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -205,7 +217,7 @@ export const MusicSongs = ({ state, isBroadcaster }: { state: MusicState; isBroa
           )}
         </div>
         {!isEmpty && (
-          <div className={cn('-mr-3 flex max-h-[36rem] min-h-0 flex-col gap-6 overflow-y-auto pr-3', isBroadcaster && '@min-[820px]:max-h-none')}>
+          <div className={cn('-mx-3 flex max-h-[36rem] min-h-0 flex-col gap-6 overflow-y-auto px-3', isBroadcaster && '@min-[820px]:max-h-none')}>
             <Queue state={state} />
             <Playlist state={state} playlist={playlist} isBroadcaster={isBroadcaster} />
           </div>

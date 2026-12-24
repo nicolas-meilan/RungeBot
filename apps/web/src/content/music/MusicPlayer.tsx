@@ -1,4 +1,4 @@
-import { Pause, Play, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { overlaySchema } from '@runge-bot/contracts/channels';
@@ -49,7 +49,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
   const { t } = useTranslation();
   const id = useId();
   const { send, saveSettings, pending } = useMusicWrite();
-  const { settings, queue: [current], playerConnected, overlayConnected } = state;
+  const { settings, queue: [current], hasPrevious, playerConnected, overlayConnected } = state;
   const { enabled, paused, separateSource, videoVisible } = settings;
   // With a source of its own, the overlay can be open and the music still have nowhere to play.
   const missing = !separateSource ? 'openOverlay' : overlayConnected ? 'addSource' : 'openSource';
@@ -67,7 +67,11 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
               <p className="mt-1 mb-0 text-sm text-fg-muted">{t(!enabled ? 'music.player.offHint' : paused ? 'music.player.pausedHint' : 'music.player.nothingHint')}</p>
             </div>
           )}
-        {(current || (enabled && paused)) && <div className="flex shrink-0 items-center gap-1">
+        {(current || (enabled && (paused || hasPrevious))) && <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" className="size-11 p-0 text-fg [&_svg]:size-5 [&_svg]:fill-current" aria-label={t('music.previous')} title={t('music.previous')} disabled={!enabled || pending || !hasPrevious}
+            onClick={() => void send('POST', ['player'], { action: 'previous' }, t('music.toast.previous'))}>
+            <SkipBack aria-hidden />
+          </Button>
           <Button
             variant="primary" className="size-12 rounded-full p-0 [&_svg]:size-5 [&_svg]:fill-current" aria-label={playLabel} title={playLabel} disabled={!enabled || pending}
             onClick={() => void send('POST', ['player'], { action: paused ? 'play' : 'pause' }, t(paused ? 'music.toast.playing' : 'music.toast.paused'))}
