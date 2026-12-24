@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
-import { Globe, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { ChevronDown, Plus, SlidersHorizontal, SquareTerminal, X } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { commandSchema, type Command, type CreateCommand } from '@runge-bot/contracts/channels';
@@ -13,7 +13,8 @@ import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { allowNextUnsavedNavigation, UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
 import { Card, CardHeader } from '../../ui/Card';
-import { Checkbox, Field, FormActions, FormRow, Input } from '../../ui/form';
+import { cn } from '../../ui/cn';
+import { Checkbox, Field, FormActions, Input } from '../../ui/form';
 import { BackIcon, backLinkClass, PageHeader, Stack } from '../../ui/layout';
 import { ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -28,9 +29,10 @@ import { channelPath, useChannelQuery } from '../resources';
 import { useItemForm } from '../useItemForm';
 import { firstCommandInitial } from './FirstCommandCoach';
 import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
+import { CommandArguments } from './CommandArguments';
 import { CommandDefaults } from './CommandDefaults';
 import {
-  aliasLabel, EMPTY_COMMAND_FORM, REQUEST_METHODS, toCommandBody, toCommandForm, words, type CommandForm, type Header,
+  aliasLabel, argumentNames, EMPTY_COMMAND_FORM, REQUEST_METHODS, toCommandBody, toCommandForm, words, type CommandForm, type Header,
 } from './commandForm';
 import { callsSubcommand, fitSubcommands, isSameDefinition, type TwitchPreset } from './twitchPresets';
 import { RoleChoice } from './RoleChoice';
@@ -125,6 +127,35 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
   );
 };
 
+/** What only some commands need: whoever starts out does not have to see it. */
+const usesAdvanced = ({ hasRequest, isSubcommand }: CommandForm): boolean => hasRequest || isSubcommand;
+
+/** Default values are for a given argument, or for a request: without either there is nothing to set. */
+const canHaveDefaults = (form: CommandForm): boolean => form.hasRequest || argumentNames(form).length > 0;
+
+/** The last line of the command's card, which opens the advanced fields under it. */
+const AdvancedSection = ({ open, onOpenChange, children }: { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) => {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className="-mx-5 -mb-5 border-t border-line sm:-mx-6 sm:-mb-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        className={cn('flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-5 py-4 text-left transition-colors hover:bg-active focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:px-6', !open && 'rounded-b-2xl')}
+        onClick={() => onOpenChange(!open)}
+      >
+        <SlidersHorizontal className="size-4 shrink-0 text-fg-muted" aria-hidden />
+        <span className="text-sm font-semibold text-fg">{t('commandEditor.advanced.title')}</span>
+        {!open && <span className="min-w-0 truncate text-[13px] text-fg-muted">{t('commandEditor.advanced.summary')}</span>}
+        <ChevronDown className={cn('ml-auto size-4 shrink-0 text-fg-muted transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && <div id={id} className="flex flex-col gap-2 px-5 pb-5 sm:px-6 sm:pb-6">{children}</div>}
+    </div>
+  );
+};
+
 /**
  * The desktop app has one window, so reading the documentation leaves the editor: the changes wait as a draft.
  * The key is the command's, never the address, which changes before the page does.
@@ -149,8 +180,8 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   firstTime?: boolean;
   onVariablesOpenChange?: (open: boolean) => void;
   submitLabel: string;
-  /** Sends the command, and calls `markSaved` once it is stored. */
-  onSave: (save: CommandSave, markSaved: () => void) => void;
+  /** Sends the command, and calls `markSaved` once it is stored, or `markFailed` when it was not. */
+  onSave: (save: CommandSave, markSaved: () => void, markFailed: () => void) => void;
   /** What the form could not read (JSON), before it is sent. */
   onError: (message: string) => void;
   saving: boolean;
@@ -162,6 +193,7 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   const draftKey = draftKeyOf(channel.id, commandId);
   const [draft] = useState(() => readDraft(draftKey, initial, commandId === undefined));
   const { form, baseline, dirty, setForm, set, markSaved } = useItemForm(initial, draft);
+  const [advancedOpen, setAdvancedOpen] = useState(() => usesAdvanced(form));
   useEffect(() => {
     if (!getDesktopBridge()) return;
     if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({ baseline, form }));
@@ -173,18 +205,23 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   const { field: bodyField, target: bodyTarget } = useTemplateField();
   const { field: errorField, target: errorTarget } = useTemplateField();
 
+  // The error may be of a field that is closed.
+  const showAdvanced = () => setAdvancedOpen((open) => open || usesAdvanced(form));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     try {
-      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] }, () => markSaved(form));
+      onSave({ body: toCommandBody(form), subcommands: form.preset?.subcommands ?? [] }, () => markSaved(form), showAdvanced);
     } catch (error) {
+      showAdvanced();
       onError(error instanceof Error ? error.message : String(error));
     }
   };
 
   const applyPreset = (preset: TwitchPreset) => {
     const { command, subcommands, needsBotMod = false, needsNewLogin = false } = fitSubcommands(preset, storedCommands.data ?? []);
-    setForm({ ...toCommandForm(command), preset: { definition: command.definition, subcommands, needsBotMod, needsNewLogin } });
+    const filled = toCommandForm(command);
+    setForm({ ...filled, preset: { definition: command.definition, subcommands, needsBotMod, needsNewLogin } });
+    setAdvancedOpen(usesAdvanced(filled));
   };
   // The command that already has one of the names the preset is about to use.
   const typedAliases = words(form.aliases.toLowerCase()).map((alias) => alias.replace(/^!/, ''));
@@ -225,70 +262,53 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
           label={t('commandEditor.response')}
           labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={responseContexts} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
-          hint={t('commandEditor.responseHint')}
+          hint={t(form.hasRequest ? 'commandEditor.responseRequestHint' : 'commandEditor.responseHint')}
         >
           <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required />
         </Field>
-        <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
-          <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
-        </Field>
-        <Field label={t('commandEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t('commandEditor.cooldownHint')} className="sm:max-w-xs">
-          <Input id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={form.cooldownSeconds} onChange={(event) => set('cooldownSeconds', event.target.value)} />
-        </Field>
-      </Card>
-
-      <Card>
-        <CardHeader title={t('commandEditor.argumentsSection.title')} icon={<SlidersHorizontal aria-hidden />} description={t('commandEditor.argumentsSection.description')} />
-        <FormRow>
-          <Field label={t('commandEditor.optional')} htmlFor={`${id}-optional`} hint={t('commandEditor.optionalHint')}>
-            <Input id={`${id}-optional`} className="font-mono" spellCheck={false} value={form.optionalArguments} onChange={(event) => set('optionalArguments', event.target.value)} />
+        <CommandArguments form={form} onChange={set} />
+        <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
+          <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
+            <Input id={`${id}-description`} value={form.description} onChange={(event) => set('description', event.target.value)} />
           </Field>
-          <Field label={t('commandEditor.separator')} htmlFor={`${id}-separator`} hint={t('commandEditor.separatorHint')}>
-            <Input
-              id={`${id}-separator`}
-              className="font-mono"
-              value={form.argumentSeparator}
-              maxLength={1}
-              onChange={(event) => set('argumentSeparator', event.target.value)}
-            />
+          <Field label={t('commandEditor.cooldown')} htmlFor={`${id}-cooldown`} hint={t('commandEditor.cooldownHint')}>
+            <Input id={`${id}-cooldown`} type="number" min={0} max={86400} step={1} placeholder="0" value={form.cooldownSeconds} onChange={(event) => set('cooldownSeconds', event.target.value)} />
           </Field>
-        </FormRow>
-        <Checkbox checked={form.isSubcommand} onChange={(event) => set('isSubcommand', event.target.checked)}>
-          {t('commandEditor.subcommand')}
-        </Checkbox>
-      </Card>
-
-      <Card>
-        <CardHeader title={t('commandEditor.requestSection.title')} icon={<Globe aria-hidden />} description={t('commandEditor.requestSection.description')} />
-        <Checkbox checked={form.hasRequest} onChange={(event) => set('hasRequest', event.target.checked)}>
-          {t('commandEditor.hasRequest')}
-        </Checkbox>
-        {form.hasRequest && (
-          <fieldset className="m-0 flex flex-col gap-4 rounded-xl border border-line bg-bg/40 p-4">
-            <legend className="sr-only">{t('commandEditor.requestLegend')}</legend>
-            <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
-              <Field label={t('commandEditor.method')} htmlFor={`${id}-method`}>
-                <Select
-                  id={`${id}-method`}
-                  className="font-mono"
-                  value={form.method}
-                  onValueChange={(method) => set('method', method)}
-                  options={REQUEST_METHODS.map((method) => ({ value: method, label: method }))}
-                />
+        </div>
+        <AdvancedSection open={advancedOpen} onOpenChange={setAdvancedOpen}>
+          <Checkbox checked={form.hasRequest} onChange={(event) => set('hasRequest', event.target.checked)}>
+            {t('commandEditor.hasRequest')}
+          </Checkbox>
+          {form.hasRequest && (
+            <fieldset className="m-0 flex flex-col gap-4 rounded-xl border border-line bg-bg/40 p-4">
+              <legend className="sr-only">{t('commandEditor.requestLegend')}</legend>
+              <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+                <Field label={t('commandEditor.method')} htmlFor={`${id}-method`}>
+                  <Select
+                    id={`${id}-method`}
+                    className="font-mono"
+                    value={form.method}
+                    onValueChange={(method) => set('method', method)}
+                    options={REQUEST_METHODS.map((method) => ({ value: method, label: method }))}
+                  />
+                </Field>
+                <Field label={t('commandEditor.url')} labelAction={<TemplateHelp contexts={['request']} target={urlTarget} />} htmlFor={`${id}-url`}>
+                  <TemplateField ref={urlField} id={`${id}-url`} label={t('commandEditor.url')} contexts={['request']} singleLine placeholder="https://" value={form.url} onChange={(value) => set('url', value)} required />
+                </Field>
+              </div>
+              <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
+              <Field label={t('commandEditor.body')} labelAction={<TemplateHelp contexts={['request']} target={bodyTarget} />} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
+                <TemplateField ref={bodyField} id={`${id}-body`} label={t('commandEditor.body')} contexts={['request']} json className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(value) => set('body', value)} />
               </Field>
-              <Field label={t('commandEditor.url')} labelAction={<TemplateHelp contexts={['request']} target={urlTarget} />} htmlFor={`${id}-url`}>
-                <TemplateField ref={urlField} id={`${id}-url`} label={t('commandEditor.url')} contexts={['request']} singleLine placeholder="https://" value={form.url} onChange={(value) => set('url', value)} required />
+              <Field label={t('commandEditor.requestError')} labelAction={<TemplateHelp contexts={['command', 'error']} target={errorTarget} />} htmlFor={`${id}-error`}>
+                <TemplateField ref={errorField} id={`${id}-error`} label={t('commandEditor.requestError')} contexts={['command', 'error']} singleLine value={form.requestError} onChange={(value) => set('requestError', value)} required />
               </Field>
-            </div>
-            <HeaderRows headers={form.headers} onChange={(headers) => set('headers', headers)} />
-            <Field label={t('commandEditor.body')} labelAction={<TemplateHelp contexts={['request']} target={bodyTarget} />} htmlFor={`${id}-body`} hint={t('commandEditor.bodyHint')}>
-              <TemplateField ref={bodyField} id={`${id}-body`} label={t('commandEditor.body')} contexts={['request']} json className="min-h-36" placeholder={'{ "city": "{city}" }'} value={form.body} onChange={(value) => set('body', value)} />
-            </Field>
-            <Field label={t('commandEditor.requestError')} labelAction={<TemplateHelp contexts={['command', 'error']} target={errorTarget} />} htmlFor={`${id}-error`}>
-              <TemplateField ref={errorField} id={`${id}-error`} label={t('commandEditor.requestError')} contexts={['command', 'error']} singleLine value={form.requestError} onChange={(value) => set('requestError', value)} required />
-            </Field>
-          </fieldset>
-        )}
+            </fieldset>
+          )}
+          <Checkbox checked={form.isSubcommand} onChange={(event) => set('isSubcommand', event.target.checked)}>
+            {t('commandEditor.subcommand')}
+          </Checkbox>
+        </AdvancedSection>
       </Card>
 
       <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-pop backdrop-blur">
@@ -336,7 +356,7 @@ export const NewCommandPage = () => {
         submitLabel={t('commandEditor.create')}
         saving={save.isPending}
         onError={showCommandError}
-        onSave={(body, markSaved) => save.mutate(body, {
+        onSave={(body, markSaved, markFailed) => save.mutate(body, {
           onSuccess: (command) => {
             markSaved();
             allowNextUnsavedNavigation();
@@ -348,10 +368,12 @@ export const NewCommandPage = () => {
               title: t('toast.commandAdded.title', { name: displayName }),
               description: t('toast.commandAdded.description'),
               target: { to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias } },
-              action: {
-                label: t('toast.commandAdded.defaultsAction'),
-                target: { to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias }, hash: 'defaultvalues' },
-              },
+              ...(canHaveDefaults(toCommandForm(command)) ? {
+                action: {
+                  label: t('toast.commandAdded.defaultsAction'),
+                  target: { to: '/channels/$channelId/commands/$alias', params: { channelId: String(channel.id), alias }, hash: 'defaultvalues' },
+                },
+              } : {}),
             });
             void navigate({
               to: '/channels/$channelId/commands',
@@ -359,7 +381,10 @@ export const NewCommandPage = () => {
               search: { search: displayName },
             });
           },
-          onError: showCommandError,
+          onError: (error) => {
+            markFailed();
+            showCommandError(error);
+          },
         })}
       />
     </>
@@ -387,7 +412,7 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
         submitLabel={t('common.save')}
         saving={save.isPending}
         onError={showSaveError}
-        onSave={(body, markSaved) => save.mutate(body, {
+        onSave={(body, markSaved, markFailed) => save.mutate(body, {
           // The address follows the command when its first alias changed.
           onSuccess: (saved) => {
             markSaved();
@@ -397,10 +422,13 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
               void navigate({ to: '/channels/$channelId/commands/$alias', params: { channelId: String(channelId), alias: saved.aliases[0] }, replace: true });
             }
           },
-          onError: showSaveError,
+          onError: (error) => {
+            markFailed();
+            showSaveError(error);
+          },
         })}
       />
-      <CommandDefaults channelId={channelId} alias={alias} />
+      <CommandDefaults channelId={channelId} alias={alias} useful={canHaveDefaults(toCommandForm(command))} />
     </Stack>
   );
 };

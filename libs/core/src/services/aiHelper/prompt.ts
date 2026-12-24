@@ -55,10 +55,10 @@ html and css instead of text: your own design, with the same variables, no scrip
 You cannot add images, video, or sounds: the person does it in the panel, Alerts (Alertas in Spanish). To see alerts in OBS, they add a Browser source with the URL of Alerts > Browser source.`,
   music: `Song requests, already made: they are not written as commands. You cannot change them: tell the person where it is done in the panel, Music (Música in Spanish).
 The switch beside its title turns them on. Songs play in the overlay, the same OBS source as the alerts; without it open, nothing sounds.
-Viewers: !sr or !songs request with a YouTube link, !currentsong or !songs current, !songs next, list, playlist. Moderators: !songs skip, delete and promote (with a number of !songs list), pause, play, volume 0-100, save (keeps the one playing in the playlist).
-In Settings: who uses each command, turning each one off, songs per person and in the queue, who has no limit per person. In its More options: the longest song, the cooldown of its commands, taking only songs of the playlist, a source of its own to handle its sound apart in OBS, and the YouTube key, optional: songs are asked by name or link without it.
+Viewers: !sr or !songs request with the name of a song or a YouTube link, !currentsong or !songs current, !songs next, list, playlist. Moderators: !songs skip, delete and promote (with a number of !songs list), pause, play, volume 0-100, save (keeps the one playing in the playlist).
+In Settings: who uses each command, turning each one off, songs per person and in the queue, who has no limit per person. In its More options: the longest song, the wait between its commands, taking only songs of the playlist, and a source of its own to handle its sound apart in OBS. Asking by name needs no setup and no key: never ask for one.
 A name that a command of the channel has (songs, sr, currentsong) cannot be used until that command is renamed.
-On the page: the player (also back to the previous song; paused each time RungeBot opens), the queue, the playlist that plays when nobody asks (the link of a YouTube playlist, pasted in the field that adds songs, imports it whole, without a key; ▶ plays one now), and the video, which is placed by dragging it. Songs may have copyright.`,
+On the page: the player (also back to the previous song; paused each time RungeBot opens), the queue, the playlist that plays when nobody asks (the link of a YouTube playlist, pasted in the field that adds songs, imports it whole; ▶ plays one now), and the video, which is placed by dragging it. Songs may have copyright.`,
 };
 
 const KINDS: AiHelperKind[] = ['command', 'reaction', 'event', 'timer', 'list', 'alert'];

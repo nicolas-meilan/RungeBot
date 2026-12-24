@@ -120,7 +120,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
-  music: ['enable', 'source', 'song', 'video', 'commands', 'key'],
+  music: ['enable', 'source', 'song', 'video', 'commands'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
 
@@ -173,8 +173,7 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.music.steps.source.title', text: 'firstCreateGuides.music.steps.source.text' },
     { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
     { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
-    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr https://youtu.be/dQw4w9WgXcQ' },
-    { title: 'firstCreateGuides.music.steps.key.title', text: 'firstCreateGuides.music.steps.key.text' },
+    { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr bohemian rhapsody' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
   ai: [
@@ -237,9 +236,8 @@ export const FirstCreateCoach = ({ resource, active, again = false, onClose, onF
       const target = targetOf(resourceSteps[step]);
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
       if (resource === 'ai') target?.scrollIntoView({ block: 'start' });
-      // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone, and the options of the music.
-      // Asked for with the button, from anywhere on the page, any field can be out of sight.
-      else if (again || resource === 'reactions' || resource === 'overlay' || resource === 'music') target?.scrollIntoView({ block: 'center' });
+      // Any other form can too, on a small screen or with the guide opened from anywhere on the page: out of sight, not even its text can be reached.
+      else target?.scrollIntoView({ block: 'center' });
     };
     /** The page is still opening the part that has the field. */
     let hidden = false;
@@ -268,7 +266,7 @@ export const FirstCreateCoach = ({ resource, active, again = false, onClose, onF
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => { cancelAnimationFrame(frame); resizes.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
-  }, [active, again, resource, resourceSteps, showVariablesPanel, step]);
+  }, [active, resource, resourceSteps, showVariablesPanel, step]);
   if (!active || typeof document === 'undefined') return null;
   const close = () => { setStep(0); onClose(); };
   const finish = () => { setStep(0); onFinish(); };

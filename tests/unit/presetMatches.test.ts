@@ -37,6 +37,8 @@ describe('the presets a message may ask for', () => {
     expect(whole('un comando para cambiar el título')).toBe(true);
     expect(whole('haceme un !followage y un !hola')).toBe(false);
     expect(whole('un !followage con una alerta')).toBe(false);
+    expect(whole('un !followage con espera')).toBe(false);
+    expect(whole('a !followage with a wait')).toBe(false);
     expect(whole('un !followage pero solo para subs')).toBe(false);
     expect(whole('chat solo para seguidores')).toBe(true);
   });

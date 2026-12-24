@@ -393,7 +393,7 @@ const isValidArgumentSeparator = (value: unknown): value is string => (
   typeof value === 'string'
   && value.length === 1
   && (value === ' ' || !/[A-Za-z0-9\s]/.test(value))
-  && ![',', '=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
+  && !['=', '{', '}', '[', ']', '"', '\'', '\\'].includes(value)
 );
 
 const ARGUMENT_PLACEHOLDER_PATTERN = /\{([a-z][a-z0-9_]*)\}/g;

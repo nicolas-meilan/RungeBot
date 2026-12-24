@@ -718,7 +718,7 @@ describe('overlay', () => {
     await writeTemplate('Page URL', 'https://alerts.example/valorant');
     fireEvent.change(screen.getByLabelText('External page X'), { target: { value: '100' } });
     fireEvent.change(screen.getByLabelText('Delay'), { target: { value: '2' } });
-    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Cooldown (secs)'), { target: { value: '30' } });
+    fireEvent.change(within(screen.getByTestId('overlay-elements-editor')).getByLabelText('Wait (seconds)'), { target: { value: '30' } });
 
     await addElement('Image, audio, or video');
     expect((screen.getByRole('button', { name: 'Save elements' }) as HTMLButtonElement).disabled).toBe(true);

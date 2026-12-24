@@ -508,7 +508,7 @@ Any lowercase name in braces that is not a known variable, such as `{user}` or `
 !welcome someone / the stream
 ```
 
-With `separator="X"`, the input is split by that character instead of `/`, in the same order:
+With `separator="X"`, the input is split by that character (one symbol or a space) instead of `/`, in the same order. With a space, each argument is a single word:
 
 ```text
 !addcommand !welcome / Welcome @{user}, enjoy {place}! / separator=" "
@@ -548,7 +548,7 @@ Options go after the response and before the optional final description:
 - `!removecommand` removes one alias; the command stays while other aliases point to it.
 - Existing aliases and built-in names cannot be reused; remove the alias first to recreate a command.
 - To edit a complex command, [export](#export-and-import) the configuration, edit the command's `definition` in the file, and import it with `yarn import:force`.
-- A command can have a cooldown (`cooldownSeconds` in its `definition`, 1 to 86400, set in the panel): after it runs from the chat, it does nothing for that long, whoever writes it, except mods and the broadcaster. Reactions, events, timers, and commands that call it are not held back. Cooldowns restart with the bot.
+- A command can have a cooldown (`cooldownSeconds` in its `definition`, 1 to 86400, **Wait** in the panel): after it runs from the chat, it does nothing for that long, whoever writes it, except mods and the broadcaster. Reactions, events, timers, and commands that call it are not held back. Cooldowns restart with the bot.
 
 ### Subcommands
 
@@ -1032,8 +1032,8 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 | `!sr <link or name>`, `!currentsong` | as the one they run | Shortcuts of `!songs request` and `!songs current`. |
 
 - **Names.** While the music is on, no command of the channel can be called `!songs`, nor `!sr` or `!currentsong` while those are on. The other way around, a channel with a command called `!songs` has to rename it before turning the music on, and one called `!sr` or `!currentsong` only keeps that shortcut off.
-- **Songs** come from YouTube: a link, or the ID of a video. A name is looked for in the channel's playlist, then with the broadcaster's own key of the YouTube Data API when there is one (optional, free, 100 searches a day by default; stored encrypted and used only to search), and without a key as YouTube's own page does. That last search is not an official API and can stop working: the chat is then asked for a link.
-- **Cooldown**: each person waits 1 second between two music commands, whichever they are (`cooldownSeconds`, 0 for none); moderators and the broadcaster do not. During it the bot answers nothing.
+- **Songs** come from YouTube: a link, or the ID of a video. A name is looked for in the channel's playlist, then with the broadcaster's own key of the YouTube Data API when there is one (stored encrypted and used only to search), and without a key as YouTube's own page does. That last search is not an official API and can stop working: the chat is then asked for a link.
+- **Wait**: each person waits 1 second between two music commands, whichever they are (`cooldownSeconds`, 0 for none); moderators and the broadcaster do not. During it the bot answers nothing.
 - **Limits**: songs waiting in total and per person (the broadcaster has no limit per person, and neither do the roles chosen for it, moderators at first), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
 - **Playlist**: up to 500 songs, which play at random while nobody is waiting. It can also be the only thing the chat may ask for. The panel plays any of them at once, instead of the song that plays; the requests that wait go on after it. The link of a YouTube playlist (`youtube.com/playlist?list=...`), pasted in the panel, imports its songs without any key: YouTube's own player says which videos it has, up to 200, and the server reads the title of each one. The ones already there, and the ones that cannot be played outside YouTube, are skipped and counted. With the link of a video inside a playlist, the panel lets you choose between that video and the whole playlist (the chat always asks for the video).
 - **Previous song**: the panel goes back to the last songs that played (up to 50, while the server runs), and the one it interrupts waits first. Songs that could not be played do not count.
@@ -1147,7 +1147,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 
 - **Add your channel**: logging in to the panel already connects the account's channel (the panel login is the broadcaster login), so the panel only asks for the bot, its own account or another one (Twitch asks to log in as that account), through Twitch's authorization page and back to the panel. A channel whose broadcaster lost their tokens asks to connect it again first. Once both are logged in, the running bot starts the channel without a restart. If a login fails, the panel shows why.
 - **Home**: whether the bot runs the channel and whether the stream is live, a form to send a chat message as the bot, and the commands and events the bot runs, live while the page is open (the last 50). While the channel has no bot that can run it (no bot yet, or one whose login stopped working), the broadcaster sees **Finish setup** here, to log in the bot.
-- **Commands**: search, create, edit (aliases, response, role, subcommand, arguments, and an optional [request](#endpoint-commands) with its headers and JSON body), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one. **New command** has ready-made **Twitch presets** in English and Spanish (title, category, clips, followage, VIP, timeouts, polls, raids...): picking one fills in the form, and creating the command also creates the subcommands it calls, unless the channel already has one that does the same, under any name.
+- **Commands**: search, create, edit (aliases, response, role, and wait; the arguments its texts name show on their own, with their separator; **Advanced** has subcommand and the optional [request](#endpoint-commands) with its headers and JSON body, and opens by itself when the command uses them), and delete (every alias at once) the stored commands, and the [default values](#default-values) of each one that has arguments or a request. **New command** has ready-made **Twitch presets** in English and Spanish (title, category, clips, followage, VIP, timeouts, polls, raids...): picking one fills in the form, and creating the command also creates the subcommands it calls, unless the channel already has one that does the same, under any name.
 - **Reactions**: create, edit, and delete [reactions](#reactions). The editor shows messages that fire the phrases and messages that do not, and the first one starts with a guided greeting.
 - **Events**: the action of each [Twitch event](#twitch-events), and of each channel point reward by its title.
 - **Timers**: create, edit (not the name), and delete [timers](#timers).

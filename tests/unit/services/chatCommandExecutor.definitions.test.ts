@@ -83,7 +83,7 @@ describe('validateChatCommandDefinition', () => {
     [{ response: 'x', extra: true }, 'requires a response'],
     [{ response: 'x'.repeat(4_001) }, 'Command template is too long.'],
     [{ response: '{a} {b}', argumentSeparator: 'ab' }, 'single space or symbol'],
-    [{ response: '{a} {b}', argumentSeparator: ',' }, 'single space or symbol'],
+    [{ response: '{a} {b}', argumentSeparator: '=' }, 'single space or symbol'],
     [{ response: '{a} {b}', argumentSeparator: '1' }, 'single space or symbol'],
     [{ response: '{a}', argumentSeparator: '|' }, 'require at least two arguments'],
     [{ response: '{a}', optionalArguments: ['A'] }, 'unique lowercase argument names'],
@@ -96,6 +96,7 @@ describe('validateChatCommandDefinition', () => {
   it('accepts a space or a symbol separator with two or more arguments', () => {
     expect(() => validateChatCommandDefinition({ response: '{a} {b}', argumentSeparator: ' ' })).not.toThrow();
     expect(() => validateChatCommandDefinition({ response: '{a} {b}', argumentSeparator: '|' })).not.toThrow();
+    expect(() => validateChatCommandDefinition({ response: '{a} {b}', argumentSeparator: ',' })).not.toThrow();
   });
 
   describe('requests', () => {

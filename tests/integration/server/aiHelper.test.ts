@@ -852,12 +852,12 @@ describe('AI helper, ready-made commands', () => {
     expect(stored('titulo')).toMatchObject({ aliases: ['titulo'], allowedRoles: ['MOD'], definition: { response: '✏️ Título nuevo: {VALUE}' } });
   });
 
-  it('changes only who uses it and its cooldown, when the message speaks of that', async () => {
+  it.each(['Haceme un !uptime con 30 segundos de cooldown', 'Haceme un !uptime con espera de medio minuto', 'Make me an !uptime with a wait of half a minute'])('changes only who uses it and its cooldown, when the message speaks of that: %s', async (message) => {
     model([['save_command', { aliases: ['!uptime'], response: 'Hace mucho', cooldownSeconds: 30, allowedRoles: ['VIP'] }]], 'Listo.');
-    const answer = await sendWithPresets('Haceme un !uptime con 30 segundos de cooldown');
+    const answer = await sendWithPresets(message);
     expect(answer.results).toMatchObject([{ name: 'uptime', action: 'created' }]);
     expect(answer.confirmations).toEqual([]);
-    expect(stored('uptime')).toMatchObject({ allowedRoles: ['BASIC'], definition: { cooldownSeconds: 30, response: expect.stringContaining('En vivo desde hace') } });
+    expect(stored('uptime')).toMatchObject({ allowedRoles: ['BASIC'], definition: { cooldownSeconds: 30, response: expect.stringMatching(/En vivo desde hace|Live for/) } });
   });
 
   it('offers it when the model denies it and then writes a command with its name', async () => {

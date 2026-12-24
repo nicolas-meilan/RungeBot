@@ -122,7 +122,7 @@ describe('the music page', () => {
     mockMusic(musicState());
     const page = await openPage();
     await userEvent.click(screen.getByRole('button', { name: 'Need a hand?' }));
-    expect(await screen.findByText('STEP BY STEP · 1 OF 6')).toBeTruthy();
+    expect(await screen.findByText('STEP BY STEP · 1 OF 5')).toBeTruthy();
     page.unmount();
     await openPage(FRIEND);
     expect(screen.queryByRole('button', { name: 'Need a hand?' })).toBeNull();
@@ -268,7 +268,7 @@ describe('the music page', () => {
     await findToastBehind('Saved.');
     await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
-    const cooldown = settings.getByLabelText('Cooldown of the commands (seconds)');
+    const cooldown = settings.getByLabelText('Wait between commands (seconds)');
     await userEvent.clear(cooldown);
     await userEvent.type(cooldown, '5');
     await userEvent.click(settings.getByRole('button', { name: 'Close' }));
@@ -351,19 +351,21 @@ describe('the guide of the music', () => {
     mockMusic(musicState({ settings: { enabled: false } }));
     await openPage();
     const guide = () => within(screen.getByRole('dialog', { name: (name, element) => element.getAttribute('aria-labelledby') === 'first-create-title' }));
-    await screen.findByText('FIRST TIME · 1 OF 6');
-    for (let step = 1; step <= 6; step += 1) {
-      expect(guide().getByText(`FIRST TIME · ${step} OF 6`)).toBeTruthy();
+    await screen.findByText('FIRST TIME · 1 OF 5');
+    for (let step = 1; step <= 5; step += 1) {
+      expect(guide().getByText(`FIRST TIME · ${step} OF 5`)).toBeTruthy();
       // It opens what the step points at, and closes it after.
-      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step >= 5);
-      expect(!!screen.queryByLabelText('YouTube key (optional)')?.closest(':not([hidden])') && !screen.getByLabelText('YouTube key (optional)').closest('[hidden]')).toBe(step === 6);
+      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step === 5);
+      // The key is not needed to ask by name: the guide does not talk about it.
+      expect(guide().queryByText(/key/i)).toBeNull();
       if (step === 5) {
+        expect(guide().getByText('!sr bohemian rhapsody')).toBeTruthy();
         // Only the guide closes it while it shows something in it.
         await userEvent.keyboard('{Escape}');
         await userEvent.click(screen.getByRole('button', { name: 'Close' }));
         expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
       }
-      if (step < 6) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
+      if (step < 5) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
     }
     await userEvent.click(guide().getByRole('button', { name: 'Finish guide' }));
     expect(screen.queryByRole('dialog')).toBeNull();
