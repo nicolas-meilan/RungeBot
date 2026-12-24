@@ -134,6 +134,7 @@ export interface Messages {
         requestedBy: string;
         queueTitle: string;
         playlistTitle: string;
+        videoHere: string;
         playlist: readonly [string, string, string];
         requests: readonly [string, string, string, string];
       };

@@ -752,15 +752,55 @@
     animation-delay: 0.4s;
   }
 
-  /* Music: the panel's page, simplified, with a stream where the page has its canvas. */
+  /* Music: the panel's page, simplified, and beside it the stream with its video. The text goes above, in two columns. */
+  .feat-wide {
+    align-items: start;
+    row-gap: 36px;
+  }
+
+  .feat-wide > :first-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+
+  .feat-wide h3,
+  .feat-wide p {
+    grid-column: 1;
+  }
+
+  .feat-wide .ticks {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-content: start;
+    margin-top: 34px;
+  }
+
   .music {
-    container-type: inline-size;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 20px;
+    font-size: 13px;
+  }
+
+  .music-win {
+    min-width: 0;
     border: 1px solid var(--color-line-strong);
     border-radius: 14px;
     overflow: hidden;
     background: radial-gradient(90% 50% at 60% 0, #9146ff2e, transparent 70%), var(--color-bg);
     box-shadow: 0 40px 100px -30px #000, 0 0 80px -30px #9146ff80;
-    font-size: 13px;
+  }
+
+  .music-app {
+    container-type: inline-size;
+  }
+
+  .music-live {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-nav);
   }
 
   .music svg {
@@ -957,22 +997,41 @@
     box-shadow: 0 8px 20px -8px var(--color-accent);
   }
 
-  .music-stream {
+  .music-canvas {
+    position: relative;
     flex: 1;
-    min-height: 150px;
+    aspect-ratio: 16 / 9;
     border: 1px solid var(--color-line-strong);
     border-radius: 10px;
+    background: #10141b;
   }
 
+  .music-stream {
+    aspect-ratio: 16 / 9;
+  }
+
+  /* The same place on the canvas and on the stream. */
   .music-video {
     position: absolute;
     right: 4%;
-    bottom: 6%;
-    width: 54%;
+    bottom: 7%;
+    width: 46%;
     aspect-ratio: 16 / 9;
-    border: 1px solid #ffffff2b;
     border-radius: 7px;
+  }
+
+  .music-canvas .music-video {
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--color-accent);
+    background: var(--color-active);
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .music-stream .music-video {
     overflow: hidden;
+    border: 1px solid #ffffff2b;
     box-shadow: 0 14px 40px -12px #000, 0 0 50px -16px var(--color-accent);
   }
 
@@ -1032,6 +1091,8 @@
   }
 
   .music-chat {
+    flex: 1;
+    align-content: center;
     display: grid;
     gap: 6px;
     padding: 12px 16px;
@@ -1047,6 +1108,11 @@
     color: var(--color-accent);
   }
 
+  /* Its answers take one line or two: the page below never moves. */
+  .music-chat [data-reply] {
+    min-height: 2lh;
+  }
+
   .music-chat .waiting {
     visibility: hidden;
   }
@@ -1055,22 +1121,14 @@
     animation: pop 0.45s ease both;
   }
 
-  @container (max-width: 540px) {
+  @container (max-width: 510px) {
     .music-body {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .music-stream {
-      flex: none;
-      min-height: 0;
-      aspect-ratio: 16 / 9;
-    }
-  }
-
-  /* Its answers take one line or two: the page below never moves. */
-  @container (max-width: 420px) {
-    .music-chat [data-reply] {
-      min-height: 2lh;
+    /* The stream comes right after, with the video. */
+    .music-canvas {
+      display: none;
     }
   }
 
@@ -1797,6 +1855,16 @@
 
     .feat:nth-child(even) > .mock {
       order: 0;
+    }
+
+    .music {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .feat-wide .ticks {
+      grid-column: 1;
+      grid-row: auto;
+      margin-top: 16px;
     }
   }
 
