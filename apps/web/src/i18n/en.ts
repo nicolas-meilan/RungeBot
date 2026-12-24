@@ -700,6 +700,7 @@ export const en = {
     },
     import: {
       action: 'Import the playlist into mine',
+      whole: 'Import its whole playlist into mine',
       pending: 'Importing the playlist…',
       added_one: '{{count}} song added to your playlist.',
       added_other: '{{count}} songs added to your playlist.',

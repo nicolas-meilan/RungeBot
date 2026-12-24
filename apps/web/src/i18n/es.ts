@@ -702,6 +702,7 @@ export const es: Translation = {
     },
     import: {
       action: 'Importar la playlist a mi lista',
+      whole: 'Importar toda su playlist a mi lista',
       pending: 'Importando la playlist…',
       added_one: '{{count}} canción agregada a tu lista.',
       added_other: '{{count}} canciones agregadas a tu lista.',

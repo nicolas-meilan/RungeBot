@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
 import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
-import { youtubePlaylistId } from '../../apps/web/src/content/music/youtubePlaylist';
+import { youtubePlaylist } from '../../apps/web/src/content/music/youtubePlaylist';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
@@ -329,11 +329,15 @@ describe('the guide of the music', () => {
 });
 
 describe('the numbers of the music page', () => {
-  it('knows the link of a playlist, and that a video inside one is only a video', () => {
-    expect(youtubePlaylistId('https://www.youtube.com/playlist?list=PLabc-123')).toBe('PLabc-123');
-    expect(youtubePlaylistId(' music.youtube.com/playlist?list=PLabc&si=x ')).toBe('PLabc');
-    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
-      expect(youtubePlaylistId(text)).toBeUndefined();
+  it('knows the link of a playlist, and the one of a video inside a playlist', () => {
+    expect(youtubePlaylist('https://www.youtube.com/playlist?list=PLabc-123')).toEqual({ id: 'PLabc-123', whole: true });
+    expect(youtubePlaylist(' music.youtube.com/playlist?list=PLabc&si=x ')).toEqual({ id: 'PLabc', whole: true });
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc']) {
+      expect(youtubePlaylist(text)).toEqual({ id: 'PLabc', whole: false });
+    }
+    // The mixes of YouTube and the lists only its owner sees cannot be read.
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=RDaaaaaaaaaa1', 'https://www.youtube.com/watch?v=aaaaaaaaaa1&list=WL', 'https://www.youtube.com/watch?v=aaaaaaaaaa1', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
+      expect(youtubePlaylist(text)).toBeUndefined();
     }
   });
 
@@ -408,6 +412,23 @@ describe('importing a playlist of YouTube', () => {
     expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b', 'c', 'd'] }]);
     expect(destroyed).toHaveBeenCalledOnce();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe('');
+  });
+
+  it('lets the person choose between the video of the link and its whole playlist', async () => {
+    mockPlayer(['a', 'b']);
+    const writes = mockMusic(musicState());
+    const bodies = mockImport({ added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+    await openPage();
+    const link = 'https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLmine';
+    const field = await screen.findByRole('textbox', { name: 'Paste a YouTube link' });
+    await userEvent.type(field, link);
+    await userEvent.click(screen.getByRole('button', { name: 'Import its whole playlist into mine' }));
+    await findToast('2 songs added to your playlist.');
+    expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b'] }]);
+    expect(writes).toEqual([]);
+    await userEvent.type(field, link);
+    await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: 'queue', body: { song: link } }]));
   });
 
   it('says that YouTube only gives the first ones of a long one', async () => {
