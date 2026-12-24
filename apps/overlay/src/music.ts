@@ -98,7 +98,8 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     layer.style.top = `${(y / canvas.height) * 100}%`;
     layer.style.width = `${(width / canvas.width) * 100}%`;
     layer.style.height = `${(height / canvas.height) * 100}%`;
-    layer.style.visibility = state.visible ? 'visible' : 'hidden';
+    // Paused, YouTube would leave its still picture and buttons on the stream.
+    layer.style.visibility = state.visible && !state.paused ? 'visible' : 'hidden';
   };
 
   const stop = (): void => {

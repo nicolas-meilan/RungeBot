@@ -134,6 +134,18 @@ describe('the music player of the overlay', () => {
     expect(player.destroy).not.toHaveBeenCalled();
   });
 
+  it('shows no video while the music is paused, not even the one that waits when it starts', async () => {
+    const player = await open(state({ paused: true }));
+    expect(player.cueVideoById).toHaveBeenCalled();
+    expect(layer()!.style.visibility).toBe('hidden');
+    music.apply(state());
+    expect(layer()!.style.visibility).toBe('visible');
+    music.apply(state({ paused: true }));
+    expect(layer()!.style.visibility).toBe('hidden');
+    music.apply(state({ visible: false }));
+    expect(layer()!.style.visibility).toBe('hidden');
+  });
+
   it('keeps the whole video inside a canvas that became smaller', async () => {
     await open();
     canvas = { width: 640, height: 360 };
