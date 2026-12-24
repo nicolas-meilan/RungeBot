@@ -46,6 +46,16 @@ describe('the button that opens a guide again', () => {
     expect(screen.queryByText(/FIRST TIME/)).toBeNull();
   });
 
+  it('cannot move the frame of the panel: only the page scrolls', async () => {
+    await open('commands', 'Commands');
+    const page = screen.getByTestId('page-scroll');
+    // Where what is placed inside is measured from: otherwise it would make the frame taller than the screen.
+    expect(page.className).toContain('relative');
+    expect(page.className).toContain('overflow-y-auto');
+    // scrollIntoView and the focus scroll what is hidden too, and then the header is out of reach.
+    for (let frame = page.parentElement; frame; frame = frame.parentElement) expect(frame.className).not.toContain('overflow-hidden');
+  });
+
   it('opens it once: the next new command has no guide', async () => {
     seen('commands', 'created');
     const { history } = await open('commands', 'Commands');

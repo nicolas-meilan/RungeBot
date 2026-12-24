@@ -446,7 +446,7 @@ describe('overlay', () => {
     const overlayPageFrame = screen.getByTestId('page-scroll').firstElementChild;
     expect(overlayPageFrame?.className).toContain('max-w-none');
     expect(overlayPageFrame?.className).toContain('lg:px-5');
-    expect(screen.getByRole('main').className).toContain('overflow-hidden');
+    expect(screen.getByRole('main').className).toContain('overflow-clip');
     // The overlay editor starts with the menu collapsed to its icons.
     expect(screen.getByRole('button', { name: 'Expand the menu' }).getAttribute('aria-expanded')).toBe('false');
     // The list, the canvas, and under it the elements; the layout follows the page's own width, never a forced minimum.
