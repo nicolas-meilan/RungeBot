@@ -727,6 +727,7 @@ export const en = {
     commands: {
       viewers: 'Commands for your chat',
       handle: 'Commands to handle the music',
+      shortcuts: 'Shortcuts',
       shortcut: 'Shortcut of {{command}}. The same roles use it.',
       who: 'Who can use {{command}}',
       does: {

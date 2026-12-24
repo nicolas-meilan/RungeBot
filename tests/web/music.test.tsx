@@ -158,6 +158,10 @@ describe('the music page', () => {
     // Always in view, those of every command.
     const request = within(settings.getByRole('group', { name: 'Who can use !songs request' }));
     expect(request.getByRole('checkbox', { name: 'Everyone', checked: true })).toBeTruthy();
+    // Small screens only have an arrow, which opens them.
+    const short = settings.getByRole('button', { name: 'Who can use !songs skip: VIPs · Moderators' });
+    await userEvent.click(short);
+    expect(short.getAttribute('aria-expanded')).toBe('true');
     const roles = within(settings.getByRole('group', { name: 'Who can use !songs skip' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));

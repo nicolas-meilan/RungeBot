@@ -729,6 +729,7 @@ export const es: Translation = {
     commands: {
       viewers: 'Comandos para tu chat',
       handle: 'Comandos para manejar la música',
+      shortcuts: 'Atajos',
       shortcut: 'Atajo de {{command}}. Lo usan los mismos roles.',
       who: 'Quién puede usar {{command}}',
       does: {
