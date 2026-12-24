@@ -22,12 +22,23 @@ const LIST_DELAY_MS = 300;
 const CUED = 5;
 const HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 
-/** The playlist of a link to one. A link to a video inside a playlist is only that video, as when it is requested. */
-export const youtubePlaylistId = (text: string): string | undefined => {
+/** Watch later, liked videos, and the mixes YouTube makes for each person: nobody else can read them. */
+const PERSONAL_LIST = /^(?:WL|LL|LM|RD)/;
+
+/**
+ * The playlist of a link. `whole` when the link is to the playlist; a link to a video inside one is that video, as when it is
+ * requested, so the playlist is only offered.
+ */
+export const youtubePlaylist = (text: string): { id: string; whole: boolean } | undefined => {
   try {
     const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
-    const id = HOSTS.has(url.hostname.toLowerCase()) && url.pathname.replace(/\/$/, '') === '/playlist' ? url.searchParams.get('list') : null;
-    return id && /^[\w-]{2,100}$/.test(id) ? id : undefined;
+    const host = url.hostname.toLowerCase();
+    const path = url.pathname.replace(/\/$/, '');
+    const id = url.searchParams.get('list');
+    if (!id || !/^[\w-]{2,100}$/.test(id)) return undefined;
+    if (HOSTS.has(host) && path === '/playlist') return { id, whole: true };
+    const isVideo = host === 'youtu.be' ? path.length > 1 : HOSTS.has(host) && path === '/watch' && url.searchParams.has('v');
+    return isVideo && !PERSONAL_LIST.test(id) ? { id, whole: false } : undefined;
   } catch {
     return undefined;
   }

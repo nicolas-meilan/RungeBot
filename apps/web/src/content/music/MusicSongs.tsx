@@ -18,7 +18,7 @@ import { useResultToast } from '../resultToast';
 import { MUSIC_COMMAND } from './music';
 import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
-import { readYoutubePlaylist, YOUTUBE_PLAYLIST_LIMIT, youtubePlaylistId } from './youtubePlaylist';
+import { readYoutubePlaylist, YOUTUBE_PLAYLIST_LIMIT, youtubePlaylist } from './youtubePlaylist';
 
 /** Brings a whole YouTube playlist to the channel's: YouTube's player says its videos here, and the server reads each one. */
 const useImportPlaylist = () => {
@@ -56,43 +56,47 @@ const useImportPlaylist = () => {
   };
 };
 
-/** One field for both lists: a link, or a name when the channel has a key. Enter adds it to the queue. The link of a playlist imports it. */
+/**
+ * One field for both lists: a link, or a name when the channel has a key. Enter adds it to the queue. The link of a playlist
+ * imports it, and the link of a video inside one lets the person choose.
+ */
 const AddSong = ({ searches }: { searches: boolean }) => {
   const { t } = useTranslation();
   const { send } = useMusicWrite();
   const [song, setSong] = useState('');
   const [pending, setPending] = useState(false);
+  const [importing, setImporting] = useState(false);
   const importPlaylist = useImportPlaylist();
-  const playlistId = youtubePlaylistId(song);
+  const playlist = youtubePlaylist(song);
   const add = async (list: 'queue' | 'playlist') => {
     setPending(true);
     // What was refused stays written, to correct it.
     if (await send('POST', [list], { song: song.trim() }, t(list === 'queue' ? 'music.toast.queued' : 'music.toast.listed'))) setSong('');
     setPending(false);
   };
+  const importWhole = async (id: string) => {
+    setPending(true);
+    setImporting(true);
+    if (await importPlaylist(id)) setSong('');
+    setImporting(false);
+    setPending(false);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!playlistId) {
-      void add('queue');
-      return;
-    }
-    setPending(true);
-    void importPlaylist(playlistId).then((imported) => {
-      if (imported) setSong('');
-      setPending(false);
-    });
+    void (playlist?.whole ? importWhole(playlist.id) : add('queue'));
   };
   const label = t(searches ? 'music.songOrLink' : 'music.link');
   const disabled = pending || !song.trim();
   return (
     <form className="flex flex-wrap gap-2" data-first-create="music-song" onSubmit={submit}>
       <Input className="basis-full" maxLength={500} aria-label={label} placeholder={label} readOnly={pending} value={song} onChange={(event) => setSong(event.target.value)} />
-      {playlistId
-        ? <Button type="submit" className="flex-1" disabled={disabled}>{t(pending ? 'music.import.pending' : 'music.import.action')}</Button>
+      {playlist?.whole
+        ? <Button type="submit" className="flex-1" disabled={disabled}>{t(importing ? 'music.import.pending' : 'music.import.action')}</Button>
         : (
           <>
             <Button type="submit" className="flex-1" disabled={disabled}>{t('music.queue.add')}</Button>
             <Button className="flex-1" disabled={disabled} onClick={() => void add('playlist')}>{t('music.playlist.add')}</Button>
+            {playlist && <Button className="basis-full" disabled={disabled} onClick={() => void importWhole(playlist.id)}>{t(importing ? 'music.import.pending' : 'music.import.whole')}</Button>}
           </>
         )}
     </form>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
 import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
-import { youtubePlaylistId } from '../../apps/web/src/content/music/youtubePlaylist';
+import { youtubePlaylist } from '../../apps/web/src/content/music/youtubePlaylist';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
@@ -82,7 +82,7 @@ describe('the music page', () => {
     await openPage();
     expect(screen.getByText('The music is off')).toBeTruthy();
     expect(screen.getByText(/Songs can have copyright/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('switch', { name: /Turn the music on/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'On' }));
     await findToast('Music on.');
     expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]);
   });
@@ -100,7 +100,7 @@ describe('the music page', () => {
 
     mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false }));
     const missing = await openPage();
-    expect(screen.getByText(/Your overlay is connected, but the music source is not/)).toBeTruthy();
+    expect(screen.getByText(/Your overlay is connected, but the music has its own source/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Browser source' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect((await dialog.findByLabelText<HTMLInputElement>('Music URL')).value).toBe('http://localhost:6789/overlay/token?source=music');
@@ -112,7 +112,8 @@ describe('the music page', () => {
 
     mockMusic(musicState({ settings: { separateSource: true }, playerConnected: false, overlayConnected: false }));
     await openPage();
-    expect(screen.getByText(/The music source is not connected\. Open your streaming program/)).toBeTruthy();
+    expect(screen.getByText('Music source not connected')).toBeTruthy();
+    expect(screen.getByText(/^Open your streaming program/)).toBeTruthy();
   });
 
   it('opens its guide again with the help button, only for the broadcaster', async () => {
@@ -128,7 +129,7 @@ describe('the music page', () => {
   it('says which command to rename when one is called !songs, and leads to it', async () => {
     mockMusic(musicState({ settings: { enabled: false }, nameTaken: true }));
     await openPage();
-    expect(screen.getByRole('switch', { name: /Turn the music on/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'On' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('The music cannot be turned on')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to my command !songs' }).getAttribute('href')).toBe(`/channels/${CHANNEL}/commands/songs`);
   });
@@ -235,7 +236,8 @@ describe('the music page', () => {
   it('says when no overlay is connected', async () => {
     mockMusic(musicState({ playerConnected: false }));
     await openPage();
-    expect(screen.getByText(/The overlay is not connected\. Open your streaming program/)).toBeTruthy();
+    expect(screen.getByText('Overlay not connected')).toBeTruthy();
+    expect(screen.getByText(/^Open your streaming program/)).toBeTruthy();
   });
 
   it('opens the same OBS source as the overlay', async () => {
@@ -329,11 +331,15 @@ describe('the guide of the music', () => {
 });
 
 describe('the numbers of the music page', () => {
-  it('knows the link of a playlist, and that a video inside one is only a video', () => {
-    expect(youtubePlaylistId('https://www.youtube.com/playlist?list=PLabc-123')).toBe('PLabc-123');
-    expect(youtubePlaylistId(' music.youtube.com/playlist?list=PLabc&si=x ')).toBe('PLabc');
-    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
-      expect(youtubePlaylistId(text)).toBeUndefined();
+  it('knows the link of a playlist, and the one of a video inside a playlist', () => {
+    expect(youtubePlaylist('https://www.youtube.com/playlist?list=PLabc-123')).toEqual({ id: 'PLabc-123', whole: true });
+    expect(youtubePlaylist(' music.youtube.com/playlist?list=PLabc&si=x ')).toEqual({ id: 'PLabc', whole: true });
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc']) {
+      expect(youtubePlaylist(text)).toEqual({ id: 'PLabc', whole: false });
+    }
+    // The mixes of YouTube and the lists only its owner sees cannot be read.
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=RDaaaaaaaaaa1', 'https://www.youtube.com/watch?v=aaaaaaaaaa1&list=WL', 'https://www.youtube.com/watch?v=aaaaaaaaaa1', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
+      expect(youtubePlaylist(text)).toBeUndefined();
     }
   });
 
@@ -408,6 +414,23 @@ describe('importing a playlist of YouTube', () => {
     expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b', 'c', 'd'] }]);
     expect(destroyed).toHaveBeenCalledOnce();
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe('');
+  });
+
+  it('lets the person choose between the video of the link and its whole playlist', async () => {
+    mockPlayer(['a', 'b']);
+    const writes = mockMusic(musicState());
+    const bodies = mockImport({ added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+    await openPage();
+    const link = 'https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLmine';
+    const field = await screen.findByRole('textbox', { name: 'Paste a YouTube link' });
+    await userEvent.type(field, link);
+    await userEvent.click(screen.getByRole('button', { name: 'Import its whole playlist into mine' }));
+    await findToast('2 songs added to your playlist.');
+    expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b'] }]);
+    expect(writes).toEqual([]);
+    await userEvent.type(field, link);
+    await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
+    await waitFor(() => expect(writes).toEqual([{ method: 'POST', path: 'queue', body: { song: link } }]));
   });
 
   it('says that YouTube only gives the first ones of a long one', async () => {

@@ -7,7 +7,7 @@ import { cn } from '../../ui/cn';
 import { PageHeader } from '../../ui/layout';
 import { ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
-import { Toggle } from '../../ui/Switch';
+import { OnOffPill } from '../../ui/Switch';
 import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { MUSIC_COMMAND } from './music';
 import { MusicPlayer } from './MusicPlayer';
@@ -53,13 +53,11 @@ export const MusicPage = () => {
       <PageHeader
         title={t('music.title')}
         titleAside={state && isBroadcaster && (
-          <label data-first-create="music-enable" className="flex cursor-pointer items-center gap-3 text-[13px] text-fg-muted">
-            <Toggle
-              aria-label={t('music.enabled')} checked={state.settings.enabled} disabled={pending || (state.nameTaken && !state.settings.enabled)}
-              onCheckedChange={(enabled) => void saveSettings({ enabled }, t(enabled ? 'music.toast.on' : 'music.toast.off'))}
-            />
-            {t(state.settings.enabled ? 'music.on' : 'music.off')}
-          </label>
+          <OnOffPill
+            data-first-create="music-enable" label={t('music.enabled')} on={t('music.on')} off={t('music.off')}
+            checked={state.settings.enabled} disabled={pending || (state.nameTaken && !state.settings.enabled)}
+            onCheckedChange={(enabled) => void saveSettings({ enabled }, t(enabled ? 'music.toast.on' : 'music.toast.off'))}
+          />
         )}
         actions={<>
           {isBroadcaster && <GuideHelpButton channelId={channel.id} resource="music" />}

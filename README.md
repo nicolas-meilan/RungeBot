@@ -335,7 +335,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.7.0'   # the package's version
+   $version = '0.7.1'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1034,7 +1034,7 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 - **Names.** While the music is on, no command of the channel can be called `!songs`, nor `!sr` or `!currentsong` while those are on. The other way around, a channel with a command called `!songs` has to rename it before turning the music on, and one called `!sr` or `!currentsong` only keeps that shortcut off.
 - **Songs** come from YouTube: a link, or the ID of a video. Asking by name is optional and needs the broadcaster's own key of the YouTube Data API (free; 100 searches a day by default), stored encrypted and used only to search.
 - **Limits**: songs waiting in total and per person (the broadcaster has no limit per person, and neither do the roles chosen for it, moderators at first), and the longest song. The length is only known once a song plays, so longer ones, and live streams, are skipped then, and the bot says so.
-- **Playlist**: up to 500 songs, which play at random while nobody is waiting. It can also be the only thing the chat may ask for. The link of a YouTube playlist (`youtube.com/playlist?list=...`), pasted in the panel, imports its songs without any key: YouTube's own player says which videos it has, up to 200, and the server reads the title of each one. The ones already there, and the ones that cannot be played outside YouTube, are skipped and counted. The link of a video inside a playlist adds only that video.
+- **Playlist**: up to 500 songs, which play at random while nobody is waiting. It can also be the only thing the chat may ask for. The link of a YouTube playlist (`youtube.com/playlist?list=...`), pasted in the panel, imports its songs without any key: YouTube's own player says which videos it has, up to 200, and the server reads the title of each one. The ones already there, and the ones that cannot be played outside YouTube, are skipped and counted. With the link of a video inside a playlist, the panel lets you choose between that video and the whole playlist (the chat always asks for the video).
 - **Copyright** is up to the streamer: a song can mute a VOD or bring a claim.
 
 **A source of its own** (off by default, `separateSource`). `/overlay/<token>?source=music` is the same page with only the music, so the streaming program can handle its sound apart from the alerts: leave it out of Twitch's VOD track, for example ([how](https://rungebot.app/docs/music/#separate-sound)). While it is on, the overlay without that parameter never plays songs, and while it is off, the one with it stays silent. The token is the same, so regenerating it changes both URLs. The panel shows, live, whether each one is open anywhere (`GET overlay/connections`); its own preview does not count.

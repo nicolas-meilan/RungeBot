@@ -21,7 +21,7 @@ import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { BaseAlertsDialog, BaseAlertsNotice } from './BaseAlertsDialog';
 import { BASE_ALERT_EVENTS } from './baseAlerts';
 import { BrowserSource } from './BrowserSource';
-import { ConnectionStatus, useOverlayConnections } from './ConnectionStatus';
+import { ConnectionPill, useOverlayConnections } from './ConnectionStatus';
 import { OverlayCanvas, type CanvasTab } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
@@ -270,7 +270,7 @@ export const OverlayPage = () => {
 
   return (
     <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3">
-      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} status={connections && <ConnectionStatus connected={connections.alerts} />} actions={<>
+      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} titleAside={connections && <ConnectionPill connected={connections.alerts}>{t(connections.alerts ? 'overlay.connection.titleOn' : 'overlay.connection.titleOff')}</ConnectionPill>} actions={<>
         <BaseAlertsDialog
           open={baseAlertsOpen} onOpenChange={setBaseAlertsOpen} ready={loaded} highlighted={offersBaseAlerts}
           canvas={saved} taken={takenEvents} pending={saveTrigger.isPending} onSave={(triggers) => void saveBaseAlerts(triggers)}

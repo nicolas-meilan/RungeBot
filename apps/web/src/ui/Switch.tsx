@@ -39,3 +39,28 @@ export const Switch = ({ id, checked, onCheckedChange, disabled, label, hint }: 
     <Toggle id={id} className="mt-0.5" checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-describedby={hint ? `${id}-hint` : undefined} />
   </div>
 );
+
+/** On and Off side by side, for the switch of a whole page beside its title: both are in view, so it is not taken for a state that only informs. */
+export const OnOffPill = ({ checked, onCheckedChange, disabled, label, on, off, ...props }: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  label: string;
+  on: string;
+  off: string;
+  'data-first-create'?: string;
+}) => (
+  <div {...props} role="group" aria-label={label} className={cn('inline-flex h-8 items-center rounded-full border border-line bg-active p-0.5', disabled && 'opacity-60')}>
+    {[true, false].map((value) => (
+      <button
+        key={String(value)} type="button" aria-pressed={checked === value} disabled={disabled} onClick={() => { if (checked !== value) onCheckedChange(value); }}
+        className={cn(
+          'h-full cursor-pointer rounded-full border-0 px-3 text-[13px] font-semibold transition-colors disabled:cursor-default',
+          checked !== value ? 'bg-transparent text-fg-muted enabled:hover:text-fg' : value ? 'bg-accent text-on-accent' : 'bg-fg-muted/40 text-fg',
+        )}
+      >
+        {value ? on : off}
+      </button>
+    ))}
+  </div>
+);

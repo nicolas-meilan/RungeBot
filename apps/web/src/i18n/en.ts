@@ -662,9 +662,9 @@ export const en = {
       title: 'Now playing',
       off: 'The music is off',
       offHint: 'Turn it on and your chat can ask for songs.',
-      openOverlay: 'The overlay is not connected. Open your streaming program, or add the source with its URL, and it starts to play.',
-      addSource: 'Your overlay is connected, but the music source is not. Add it in your streaming program with its URL, in “Browser source”, or turn off “Give the music its own source”.',
-      openSource: 'The music source is not connected. Open your streaming program, or add the source with its URL, and it starts to play.',
+      openOverlay: 'Open your streaming program, or add the source with its URL, and it starts to play.',
+      addSource: 'Your overlay is connected, but the music has its own source. Add it in your streaming program with its URL, in “Browser source”, or turn off “Give the music its own source”.',
+      openSource: 'Open your streaming program, or add the source with its URL, and it starts to play.',
       nothing: 'No song is playing',
       nothingHint: 'The next one added starts by itself.',
       pausedHint: 'The music is paused.',
@@ -700,6 +700,7 @@ export const en = {
     },
     import: {
       action: 'Import the playlist into mine',
+      whole: 'Import its whole playlist into mine',
       pending: 'Importing the playlist…',
       added_one: '{{count}} song added to your playlist.',
       added_other: '{{count}} songs added to your playlist.',
@@ -750,7 +751,7 @@ export const en = {
       hint: 'It has its own sound: leave it out of your VODs, or give it another volume. Your overlay keeps the alerts.',
       next: 'Copy the URL of the music in “Browser source”, under the video, and add it in your streaming program as another browser source, with the size of your canvas.',
       connected: 'Music source connected',
-      disconnected: 'Music source not connected: until you add it, the music does not play.',
+      disconnected: 'Music source not connected',
       how: 'How to separate the sound in OBS',
     },
     limits: {
@@ -1195,6 +1196,8 @@ export const en = {
     connection: {
       on: 'Overlay connected',
       off: 'Overlay not connected',
+      titleOn: 'Connected',
+      titleOff: 'Not connected',
       sourceOn: 'Connected',
       sourceOff: 'Not connected. Open your streaming program or add the source with this URL.',
       musicOff: 'Not connected. Without this source, the music does not play.',
