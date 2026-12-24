@@ -258,6 +258,16 @@ export interface MusicRepository {
   ) => Promise<{ item: MusicQueueItem; position: number } | MusicQueueRejection>;
   /** Adds a song nobody asked for, only when the queue is empty. */
   addToEmptyQueue: (channelId: number, song: MusicSong) => Promise<boolean>;
+  /**
+   * Plays a song now; the ones that wait stay. One that was waiting comes from there, with who asked for it. The one that
+   * played leaves and is returned, or with `keepCurrent` waits first.
+   */
+  playNow: (
+    channelId: number, song: MusicSong & { requester?: MusicQueueItem['requester'] }, options?: { keepCurrent?: boolean },
+  ) => Promise<MusicQueueItem | undefined>;
+  /** The last songs that played, the newest first. Only while the process runs. */
+  getPlayed: (channelId: number) => readonly MusicQueueItem[];
+  setPlayed: (channelId: number, songs: readonly MusicQueueItem[]) => void;
   /** The song that was removed. */
   removeFromQueue: (channelId: number, itemId: number) => Promise<MusicQueueItem | undefined>;
   /** Removes the songs that wait and leaves the one that plays. How many they were. */

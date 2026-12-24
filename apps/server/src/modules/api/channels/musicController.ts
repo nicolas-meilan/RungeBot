@@ -47,10 +47,11 @@ export class MusicController {
   @Get()
   async state(@CurrentChannel() { databaseId }: PanelChannel): Promise<MusicState> {
     const { music } = this.services;
-    const [settings, commands, shortcuts, providers, queue] = await Promise.all([
+    const [settings, commands, shortcuts, providers, queue, hasPrevious] = await Promise.all([
       music.getSettings(databaseId), music.getCommands(databaseId), music.getShortcuts(databaseId),
       Promise.all(MUSIC_PROVIDER_IDS.map(async (id) => ({ id, hasKey: await music.hasProviderKey(databaseId, id) }))),
       music.getQueue(databaseId),
+      music.hasPrevious(databaseId),
     ]);
     return {
       settings: settings as MusicState['settings'],
@@ -59,6 +60,7 @@ export class MusicController {
       nameTaken: music.isNameTaken(databaseId),
       providers,
       queue: queue.map(toQueueItem),
+      hasPrevious,
       playerConnected: this.players.isConnected(databaseId),
       overlayConnected: this.overlays.getConnections(databaseId).alerts,
     };
@@ -122,6 +124,7 @@ export class MusicController {
     const { music } = this.services;
     await runUseCase(async () => {
       if (body.action === 'skip') await music.skip(databaseId);
+      else if (body.action === 'previous') await music.previous(databaseId);
       else if (body.action === 'volume') await music.saveSettings(databaseId, { volume: body.volume });
       else await music.saveSettings(databaseId, { paused: body.action === 'pause' });
     });
@@ -174,6 +177,12 @@ export class MusicController {
     @Body(new ZodBody(musicImportSchema)) { provider, trackIds }: MusicImport,
   ): Promise<MusicImportResult> {
     return runUseCase(() => this.services.music.importPlaylist(channel.databaseId, provider, trackIds));
+  }
+
+  @Post('playlist/:itemId/play')
+  @HttpCode(204)
+  async playFromPlaylist(@CurrentChannel() channel: PanelChannel, @Param('itemId') itemId: string): Promise<void> {
+    await runUseCase(() => this.services.music.playFromPlaylist(channel.databaseId, parseItemId(itemId)));
   }
 
   @Delete('playlist')

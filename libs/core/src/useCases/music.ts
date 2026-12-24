@@ -13,6 +13,8 @@ import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '
 import { MUSIC_PROVIDERS, parseSongQuery } from '../services/music/providers';
 
 const MAX_PROVIDER_KEY_LENGTH = 200;
+/** Songs that played, to go back to. */
+const MAX_PLAYED = 50;
 /** Songs of an imported playlist read at the same time. */
 const IMPORT_BATCH = 8;
 
@@ -89,11 +91,17 @@ export interface MusicService {
   promote: (channelId: number, itemId: number) => Promise<void>;
   /** Ends the song that plays; undefined when there is none. */
   skip: (channelId: number) => Promise<MusicQueueItem | undefined>;
-  /** Ends a song only while it is still the one that plays. */
-  finish: (channelId: number, itemId: number) => Promise<MusicQueueItem | undefined>;
+  /** Whether there is a song to go back to. */
+  hasPrevious: (channelId: number) => Promise<boolean>;
+  /** Goes back to the last song that played. The one that plays waits first. */
+  previous: (channelId: number) => Promise<void>;
+  /** Ends a song only while it is still the one that plays. One that `failed` is not a song to go back to. */
+  finish: (channelId: number, itemId: number, options?: { failed?: boolean }) => Promise<MusicQueueItem | undefined>;
   /** With nothing in the queue, puts a song of the playlist, another than `last` when it can. Whether it did: whoever asked tells the change. */
   fillFromPlaylist: (channelId: number, last?: MusicSong) => Promise<boolean>;
   getPlaylist: (channelId: number) => Promise<MusicPlaylistItem[]>;
+  /** Plays a song of the playlist now, instead of the one that plays. The ones that wait go on after it. */
+  playFromPlaylist: (channelId: number, itemId: number) => Promise<void>;
   addToPlaylist: (channelId: number, input: string) => Promise<MusicPlaylistItem>;
   /** Adds the songs of a playlist of the provider, in its order. The ones that cannot be added are counted, not an error. */
   importPlaylist: (channelId: number, provider: MusicProviderId, trackIds: readonly string[]) => Promise<MusicImportResult>;
@@ -188,9 +196,21 @@ export const createMusicService = (
     return result;
   };
 
-  const finish = async (channelId: number, itemId: number) => {
+  const rememberPlayed = (channelId: number, song: MusicQueueItem | undefined): void => {
+    if (song) music.setPlayed(channelId, [song, ...music.getPlayed(channelId)].slice(0, MAX_PLAYED));
+  };
+
+  /** Where the song to go back to is among the ones that played: the last one that is not the one that plays. */
+  const findPrevious = async (channelId: number): Promise<number> => {
     const [current] = await music.getQueue(channelId);
-    return current?.id === itemId ? music.removeFromQueue(channelId, itemId) : undefined;
+    return music.getPlayed(channelId).findIndex((song) => !current || !isSameSong(song, current));
+  };
+
+  const finish: MusicService['finish'] = async (channelId, itemId, { failed = false } = {}) => {
+    const [current] = await music.getQueue(channelId);
+    const finished = current?.id === itemId ? await music.removeFromQueue(channelId, itemId) : undefined;
+    if (!failed) rememberPlayed(channelId, finished);
+    return finished;
   };
 
   const getCommands = async (channelId: number): Promise<MusicCommand[]> => {
@@ -265,6 +285,15 @@ export const createMusicService = (
       const [current] = await music.getQueue(channelId);
       return current && finish(channelId, current.id);
     },
+    hasPrevious: async (channelId) => await findPrevious(channelId) >= 0,
+    previous: async (channelId) => {
+      if (!(await music.getSettings(channelId)).enabled) throw new MusicError('The music is off.');
+      const index = await findPrevious(channelId);
+      if (index < 0) throw new MusicError('There is no previous song.');
+      const played = music.getPlayed(channelId);
+      music.setPlayed(channelId, played.slice(index + 1));
+      await music.playNow(channelId, played[index], { keepCurrent: true });
+    },
     finish,
     fillFromPlaylist: async (channelId, last) => {
       const { enabled, playlistEnabled } = await music.getSettings(channelId);
@@ -276,6 +305,14 @@ export const createMusicService = (
       return song ? music.addToEmptyQueue(channelId, song) : false;
     },
     getPlaylist: (channelId) => music.getPlaylist(channelId),
+    playFromPlaylist: async (channelId, itemId) => {
+      const { enabled, paused } = await music.getSettings(channelId);
+      if (!enabled) throw new MusicError('The music is off.');
+      const song = (await music.getPlaylist(channelId)).find(({ id }) => id === itemId);
+      if (!song) throw new MusicError('That song is no longer in the playlist.');
+      rememberPlayed(channelId, await music.playNow(channelId, song));
+      if (paused) await music.saveSettings(channelId, { paused: false });
+    },
     addToPlaylist: async (channelId, input) => addToPlaylist(channelId, await findSong(channelId, input)),
     importPlaylist,
     saveCurrent: async (channelId) => {

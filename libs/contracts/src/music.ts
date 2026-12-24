@@ -72,6 +72,8 @@ export const musicStateSchema = z.object({
   providers: z.array(z.object({ id: musicProviderSchema, hasKey: z.boolean() })),
   /** The first song is playing. */
   queue: z.array(musicQueueItemSchema),
+  /** A song played before this one, to go back to. */
+  hasPrevious: z.boolean(),
   /** The overlay that plays the songs is open: the one of the alerts, or the music's own (separateSource). */
   playerConnected: z.boolean(),
   /** The overlay of the alerts is open. */
@@ -121,7 +123,7 @@ export type MusicImportResult = z.infer<typeof musicImportResultSchema>;
 
 /** POST /music/player */
 export const musicPlayerActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.enum(['play', 'pause', 'skip']) }).strict(),
+  z.object({ action: z.enum(['play', 'pause', 'skip', 'previous']) }).strict(),
   z.object({ action: z.literal('volume'), volume: z.number().int() }).strict(),
 ]);
 export type MusicPlayerAction = z.infer<typeof musicPlayerActionSchema>;

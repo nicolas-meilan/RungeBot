@@ -303,6 +303,26 @@ describe('the overlay that plays', () => {
     expect(supervisor.say).not.toHaveBeenCalled();
   });
 
+  it('changes at once to the song chosen in the panel, and goes back to the previous one', async () => {
+    const listed = await api('/playlist', { method: 'POST', body: { song: videoLink(8) } });
+    await expect(api(`/playlist/${listed.body.id}/play`, { method: 'POST' })).resolves.toMatchObject({ status: 400, body: { message: 'The music is off.' } });
+    await turnOn();
+    await add(1);
+    await add(2);
+    const overlay = await openOverlay();
+    await overlay.plays(1);
+    expect((await state()).hasPrevious).toBe(false);
+    await expect(api(`/playlist/${listed.body.id}/play`, { method: 'POST' })).resolves.toMatchObject({ status: 204 });
+    await overlay.plays(8);
+    expect(await state()).toMatchObject({ hasPrevious: true, queue: [{ title: 'Song 8', requestedBy: null }, { title: 'Song 2' }] });
+    await expect(api('/player', { method: 'POST', body: { action: 'previous' } })).resolves.toMatchObject({ status: 204 });
+    await overlay.plays(1);
+    expect((await state()).queue).toMatchObject([{ title: 'Song 1' }, { title: 'Song 8' }, { title: 'Song 2' }]);
+    overlay.send({ type: 'MUSIC_ENDED', id: overlay.last().song!.id });
+    await overlay.plays(8);
+    await expect(api('/playlist/999/play', { method: 'POST' })).resolves.toMatchObject({ status: 400 });
+  });
+
   it('stops when the music is turned off, and keeps the queue', async () => {
     await turnOn();
     const overlay = await openOverlay();
