@@ -82,7 +82,7 @@ describe('the music page', () => {
     await openPage();
     expect(screen.getByText('The music is off')).toBeTruthy();
     expect(screen.getByText(/Songs can have copyright/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('switch', { name: /Turn the music on/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'On' }));
     await findToast('Music on.');
     expect(writes).toEqual([{ method: 'PUT', path: 'settings', body: { enabled: true } }]);
   });
@@ -129,7 +129,7 @@ describe('the music page', () => {
   it('says which command to rename when one is called !songs, and leads to it', async () => {
     mockMusic(musicState({ settings: { enabled: false }, nameTaken: true }));
     await openPage();
-    expect(screen.getByRole('switch', { name: /Turn the music on/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'On' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('The music cannot be turned on')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to my command !songs' }).getAttribute('href')).toBe(`/channels/${CHANNEL}/commands/songs`);
   });

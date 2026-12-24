@@ -656,8 +656,8 @@ export const es: Translation = {
       text: 'Ya tienes un comando con ese nombre. Cámbiale el nombre y después vuelve a activarlo.',
     },
     enabled: 'Encender la música',
-    on: 'Encendida',
-    off: 'Apagada',
+    on: 'On',
+    off: 'Off',
     settings: 'Ajustes',
     more: 'Más opciones',
     player: {
