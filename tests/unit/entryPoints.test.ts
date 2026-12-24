@@ -42,6 +42,7 @@ const repos = {
     getOverlayToken: async () => OVERLAY_TOKEN,
     getChannels: async () => [{ id: 1, publicId: 'p1', twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' }],
   },
+  music: { pauseAll: async () => undefined },
   overlay: {
     findEnabledTriggers: async (_channelId: number, refs: unknown[]) => refs,
   },

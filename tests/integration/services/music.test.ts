@@ -54,6 +54,13 @@ describe('music commands in chat', () => {
     await expect(say('!songs dance')).resolves.toMatch(/^Usage: !songs request\|current\|/);
   });
 
+  it('say that a song waits for the music to go on while it is paused', async () => {
+    await turnOn();
+    await music().saveSettings(OWNER_USER_ID, { paused: true });
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBe('@Viewer "Song 1" plays when the music goes on: it is paused.');
+    await expect(say(`!sr ${videoLink(2)}`)).resolves.toBe('@Viewer "Song 2" was added at position 1.');
+  });
+
   it('have their help, each one with who uses it, only while they are on', async () => {
     await expect(say('!help songs')).resolves.not.toContain('request songs');
     await turnOn();

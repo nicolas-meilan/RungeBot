@@ -10,6 +10,7 @@ import { isServerPath } from '../../../apps/server/src/modules/api/panelPages';
 const INDEX = '<!doctype html><title>panel</title>';
 const repos = {
   chatCommands: { initializeChatCommandRuntime: vi.fn() },
+  music: { pauseAll: async () => undefined },
   channels: { getChannelIdByOverlayToken: async () => undefined },
 } as unknown as Repositories;
 

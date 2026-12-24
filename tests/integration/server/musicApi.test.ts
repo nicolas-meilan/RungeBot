@@ -323,6 +323,26 @@ describe('the overlay that plays', () => {
     await expect(api('/playlist/999/play', { method: 'POST' })).resolves.toMatchObject({ status: 400 });
   });
 
+  it('starts paused every time the server starts, with its queue, and goes on with play', async () => {
+    await turnOn();
+    await add(1);
+    expect((await state()).settings.paused).toBe(false);
+    await application?.stop();
+    ({ application, url } = await startTestServer(supervisor));
+    expect(await state()).toMatchObject({ settings: { enabled: true, paused: true }, queue: [{ title: 'Song 1' }] });
+    const overlay = await openOverlay();
+    await overlay.plays(1);
+    expect(overlay.last().paused).toBe(true);
+    await api('/player', { method: 'POST', body: { action: 'play' } });
+    await vi.waitFor(() => expect(overlay.last().paused).toBe(false));
+
+    // One that is off starts to play when it is turned on.
+    await api('/settings', { method: 'PUT', body: { enabled: false } });
+    await application?.stop();
+    ({ application, url } = await startTestServer(supervisor));
+    expect((await state()).settings).toMatchObject({ enabled: false, paused: false });
+  });
+
   it('stops when the music is turned off, and keeps the queue', async () => {
     await turnOn();
     const overlay = await openOverlay();

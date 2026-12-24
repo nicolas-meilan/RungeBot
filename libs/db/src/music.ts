@@ -188,6 +188,9 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
   return {
     getSettings: (channelId) => selectMusicSettings(kysely, permissions, channelId),
     saveSettings: (channelId, changes) => db.transaction((trx) => saveMusicSettings(trx, permissions, channelId, changes)),
+    pauseAll: async () => {
+      await kysely.updateTable('music_settings').set({ paused: 1 }).where('enabled', '=', 1).execute();
+    },
     getProviderKey: async (channelId, provider) => {
       const row = await kysely.selectFrom('music_provider_key').select('api_key').where('user_id', '=', channelId).where('provider', '=', provider).executeTakeFirst();
       return row && decrypt(row.api_key);
