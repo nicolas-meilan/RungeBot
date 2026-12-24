@@ -674,7 +674,9 @@ describe('a simple command editor', () => {
     mockSession();
     const api = mockCommands([command({ response: 'Hola' })]);
     edit('abrazo');
+    expect(await screen.findByText(/^Write \{name\} in the response/)).toBeTruthy();
     await writeTemplate('Response', '{USER.displayName} abraza a {amigo}');
+    expect(screen.queryByText(/^Write \{name\} in the response/)).toBeNull();
     expect(typed()!.textContent).toBe('Typed like this:!abrazo amigo');
     expect(screen.queryByRole('combobox', { name: 'Separator' })).toBeNull();
 
@@ -692,10 +694,10 @@ describe('a simple command editor', () => {
     mockCommands([command({ response: '{amigo}: {mensaje}' })]);
     edit('abrazo');
     await screen.findByRole('combobox', { name: 'Separator' });
-    expect(screen.queryByText(/each value is a single word/)).toBeNull();
+    expect(screen.queryByText(/Each value is a single word/)).toBeNull();
     await chooseOption('Separator', 'Space');
     expect(typed()!.textContent).toContain('!abrazo amigo mensaje');
-    expect(screen.getByText(/each value is a single word/)).toBeTruthy();
+    expect(screen.getByText(/Each value is a single word/)).toBeTruthy();
   });
 
   it('keeps the separator a command already had, and takes any other', async () => {

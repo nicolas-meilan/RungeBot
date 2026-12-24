@@ -1,17 +1,21 @@
 import { CornerDownRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '../../ui/cn';
 import { Checkbox, Hint, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
 import { aliasLabel, argumentNames, optionalNames, words, type CommandForm } from './commandForm';
 
 const OTHER = 'other';
 
+/** As tall with the select as without it, so nothing under it moves while the response is written. */
+const boxClass = 'flex min-h-[52px] flex-wrap items-center gap-x-6 gap-y-2 rounded-lg px-3.5 py-2.5';
+
 /** How a separator looks between two arguments, as people type it. */
 const between = (separator: string): string => (separator === ' ' ? ' ' : separator === ',' ? ', ' : ` ${separator} `);
 
 /**
- * How the command is typed, from the arguments its texts name: nothing to declare. The separator shows with two or
+ * How the command is typed, from the arguments its texts name: nothing to declare. Without any, it says how to ask for one. The separator shows with two or
  * more; which ones are optional, only where it changes something (a request fails without the ones it uses).
  */
 export const CommandArguments = ({ form, onChange }: {
@@ -20,7 +24,13 @@ export const CommandArguments = ({ form, onChange }: {
 }) => {
   const { t } = useTranslation();
   const names = argumentNames(form);
-  if (names.length === 0) return null;
+  if (names.length === 0) {
+    return (
+      <p className={cn(boxClass, 'm-0 bg-bg/40 text-[13px] text-fg-muted')}>
+        <span className="flex min-w-0 items-center gap-2"><CornerDownRight className="size-4 shrink-0" aria-hidden />{t('commandEditor.arguments.none')}</span>
+      </p>
+    );
+  }
   const optional = optionalNames(form);
   const typed = [...names.filter((name) => !optional.includes(name)), ...optional];
   const alias = (words(form.aliases)[0] ?? t('commandEditor.arguments.anyCommand')).replace(/^!/, '');
@@ -36,7 +46,7 @@ export const CommandArguments = ({ form, onChange }: {
   const isOther = separators.every(({ value }) => value !== argumentSeparator);
 
   return (
-    <div role="group" aria-label={t('commandEditor.arguments.label')} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg bg-accent-soft/60 px-3.5 py-2.5">
+    <div role="group" aria-label={t('commandEditor.arguments.label')} className={cn(boxClass, 'bg-accent-soft/60')}>
       <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-fg-soft">
         <CornerDownRight className="size-4 shrink-0 text-accent" aria-hidden />
         {t('commandEditor.arguments.typedAs')}
@@ -56,7 +66,8 @@ export const CommandArguments = ({ form, onChange }: {
           })}
         </code>
       </p>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      {names.length > 1 && argumentSeparator === ' ' && <Hint>{t('commandEditor.arguments.spaceHint')}</Hint>}
+      <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
         {canBeOptional.map((name) => (
           <Checkbox
             key={name}
@@ -91,7 +102,6 @@ export const CommandArguments = ({ form, onChange }: {
           </div>
         )}
       </div>
-      {names.length > 1 && argumentSeparator === ' ' && <Hint className="w-full">{t('commandEditor.arguments.spaceHint')}</Hint>}
     </div>
   );
 };
