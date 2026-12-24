@@ -120,7 +120,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
-  music: ['enable', 'source', 'song', 'video', 'commands', 'key'],
+  music: ['enable', 'source', 'song', 'video', 'commands'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
 
@@ -174,7 +174,6 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
     { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
     { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr bohemian rhapsody' },
-    { title: 'firstCreateGuides.music.steps.key.title', text: 'firstCreateGuides.music.steps.key.text' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
   ai: [

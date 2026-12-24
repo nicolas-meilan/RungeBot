@@ -16,9 +16,6 @@ import { MusicSongs } from './MusicSongs';
 import { NameTakenNotice } from './NameTakenNotice';
 import { useMusicState, useMusicWrite } from './useMusic';
 
-/** The steps of the guide that are in the settings. */
-const SETTINGS_STEPS: readonly string[] = ['commands', 'key'];
-
 /** Song requests: what plays, the queue, and the playlist, which moderators handle too, and the settings, only the broadcaster's. */
 export const MusicPage = () => {
   const { t } = useTranslation();
@@ -30,15 +27,10 @@ export const MusicPage = () => {
   const guide = useFirstCreateGuide(channel.id, 'music');
   const [sourceOpen, setSourceOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   // The guide opens what each step points at.
-  const showStep = useCallback((step: string) => {
-    setSettingsOpen(SETTINGS_STEPS.includes(step));
-    setMoreOpen(step === 'key');
-  }, []);
+  const showStep = useCallback((step: string) => setSettingsOpen(step === 'commands'), []);
   const endGuide = (end: () => void) => () => {
     setSettingsOpen(false);
-    setMoreOpen(false);
     end();
   };
   // The first visit to a music that is off starts the guide, unless it was skipped or finished before.
@@ -62,7 +54,7 @@ export const MusicPage = () => {
         actions={<>
           {isBroadcaster && <GuideHelpButton channelId={channel.id} resource="music" />}
           {isBroadcaster && state && (
-            <MusicSettings state={state} open={settingsOpen} moreOpen={moreOpen} guided={guided} onMoreOpenChange={setMoreOpen}
+            <MusicSettings state={state} open={settingsOpen} guided={guided}
               onOpenChange={(open) => { if (!guided) setSettingsOpen(open); }} />
           )}
           <GuideLink page="music" />
