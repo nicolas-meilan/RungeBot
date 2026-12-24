@@ -61,8 +61,13 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
       <div className="flex items-center gap-x-5 gap-y-3">
         {current
           ? <Song song={current} big detail={current.requestedBy ? t('music.requestedBy', { name: current.requestedBy }) : t('music.fromPlaylist')} />
-          : <p className="m-0 min-w-0 flex-1 text-base text-fg-muted">{t(enabled ? 'music.player.nothing' : 'music.player.off')}</p>}
-        <div className="flex shrink-0 items-center gap-1">
+          : (
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[22px] leading-tight font-semibold tracking-tight text-fg">{t(enabled ? 'music.player.nothing' : 'music.player.off')}</p>
+              <p className="mt-1 mb-0 text-sm text-fg-muted">{t(!enabled ? 'music.player.offHint' : paused ? 'music.player.pausedHint' : 'music.player.nothingHint')}</p>
+            </div>
+          )}
+        {(current || (enabled && paused)) && <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="primary" className="size-12 rounded-full p-0 [&_svg]:size-5 [&_svg]:fill-current" aria-label={playLabel} title={playLabel} disabled={!enabled || pending}
             onClick={() => void send('POST', ['player'], { action: paused ? 'play' : 'pause' }, t(paused ? 'music.toast.playing' : 'music.toast.paused'))}
@@ -73,7 +78,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
             onClick={() => void send('POST', ['player'], { action: 'skip' }, t('music.toast.skipped'))}>
             <SkipForward aria-hidden />
           </Button>
-        </div>
+        </div>}
       </div>
       {onSourceOpenChange && <MusicVideo state={state} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

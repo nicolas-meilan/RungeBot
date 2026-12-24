@@ -28,11 +28,13 @@ const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?
 });
 
 /** The API of the music with this state; records what the panel writes. */
-const mockMusic = (state: MusicState, { canvas = { width: 1920, height: 1080 }, fail }: { canvas?: { width: number; height: number }; fail?: string } = {}) => {
+const mockMusic = (state: MusicState, { canvas = { width: 1920, height: 1080 }, fail, playlist = [{ ...song(8), requestedBy: undefined }] }: {
+  canvas?: { width: number; height: number }; fail?: string; playlist?: object[];
+} = {}) => {
   const writes: { method: string; path: string; body: unknown }[] = [];
   network.use(
     http.get('/api/channels/:id/music', () => HttpResponse.json(state)),
-    http.get('/api/channels/:id/music/playlist', () => HttpResponse.json([{ ...song(8), requestedBy: undefined }])),
+    http.get('/api/channels/:id/music/playlist', () => HttpResponse.json(playlist)),
     http.get('/api/channels/:id/overlay', () => HttpResponse.json({ url: 'http://localhost:6789/overlay/token' })),
     http.get('/api/channels/:id/overlay/connections', () => HttpResponse.json({ alerts: state.overlayConnected, music: state.settings.separateSource ? state.playerConnected : null })),
     http.get('/api/channels/:id/overlay/settings', () => HttpResponse.json(canvas)),
@@ -76,7 +78,7 @@ describe('the music page', () => {
   it('turns the music on', async () => {
     const writes = mockMusic(musicState({ settings: { enabled: false } }));
     await openPage();
-    expect(screen.getByText('The music is off.')).toBeTruthy();
+    expect(screen.getByText('The music is off')).toBeTruthy();
     expect(screen.getByText(/Songs can have copyright/)).toBeTruthy();
     await userEvent.click(screen.getByRole('switch', { name: /Turn the music on/ }));
     await findToast('Music on.');
@@ -138,9 +140,10 @@ describe('the music page', () => {
     const settings = await openSettings();
     expect(settings.getByText('!sr cannot be turned on')).toBeTruthy();
     expect(settings.getByRole('link', { name: 'Go to my command !sr' })).toBeTruthy();
-    expect(settings.getByRole('button', { name: '!sr' }).hasAttribute('disabled')).toBe(true);
-    const shortcut = settings.getByRole('button', { name: '!currentsong' });
-    expect(shortcut.getAttribute('aria-pressed')).toBe('true');
+    expect(settings.getByRole('switch', { name: '!sr' }).hasAttribute('disabled')).toBe(true);
+    expect(settings.getByText('Shortcut of !songs request. The same roles use it.')).toBeTruthy();
+    const shortcut = settings.getByRole('switch', { name: '!currentsong' });
+    expect(shortcut.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(shortcut);
     await findToastBehind('Saved.');
     expect(writes).toEqual([{ method: 'PUT', path: 'shortcuts/currentsong', body: { enabled: false } }]);
@@ -160,6 +163,16 @@ describe('the music page', () => {
       { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'VIP', 'SUBSCRIPTOR'] } },
       { method: 'PUT', path: 'commands/skip', body: { enabled: true, allowedRoles: ['MOD', 'SUBSCRIPTOR'] } },
     ]));
+  });
+
+  it('says how a song gets there while there is none', async () => {
+    mockMusic(musicState({ shortcuts: [{ name: 'sr', enabled: false, taken: false }] }), { playlist: [] });
+    await openPage();
+    expect(await screen.findByRole('heading', { name: 'Add songs' })).toBeTruthy();
+    expect(screen.getByText('!songs request YouTube link')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Requested by the chat' })).toBeNull();
+    // Nothing plays, so there is nothing to pause or skip.
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
 
   it('controls the player and the queue', async () => {

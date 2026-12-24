@@ -1,7 +1,8 @@
-import { ArrowUpToLine, Music } from 'lucide-react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { ArrowUpToLine, ListMusic, Music } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { musicPlaylistSchema, type MusicState } from '@runge-bot/contracts/music';
+import { musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { ConfirmButton } from '../../ui/ConfirmButton';
@@ -10,6 +11,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { Toggle } from '../../ui/Switch';
 import { channelPath, useChannelQuery } from '../resources';
+import { MUSIC_COMMAND } from './music';
 import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
 
@@ -77,12 +79,10 @@ const Queue = ({ state }: { state: MusicState }) => {
 };
 
 /** The songs that play when nobody asks for one. Only the broadcaster turns that on or off. */
-const Playlist = ({ state, isBroadcaster }: { state: MusicState; isBroadcaster: boolean }) => {
+const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playlist: UseQueryResult<MusicPlaylist>; isBroadcaster: boolean }) => {
   const { t } = useTranslation();
   const id = useId();
-  const channel = useCurrentChannel();
   const { send, saveSettings, pending } = useMusicWrite();
-  const playlist = useChannelQuery(channel.id, 'music', channelPath(channel.id, 'music', 'playlist'), musicPlaylistSchema);
   const { playlistEnabled } = state.settings;
   return (
     <section aria-labelledby={id}>
@@ -106,11 +106,34 @@ const Playlist = ({ state, isBroadcaster }: { state: MusicState; isBroadcaster: 
   );
 };
 
-/** What waits and what plays when nothing does, with one field to add to either. */
-export const MusicSongs = ({ state, isBroadcaster }: { state: MusicState; isBroadcaster: boolean }) => (
-  <div className="flex min-w-0 flex-[1_1_min(100%,320px)] flex-col gap-6">
-    <AddSong searches={state.providers.some((provider) => provider.hasKey)} />
-    <Queue state={state} />
-    <Playlist state={state} isBroadcaster={isBroadcaster} />
-  </div>
-);
+/** What waits and what plays when nothing does, with one field to add to either. With nothing in them, only how a song gets there. */
+export const MusicSongs = ({ state, isBroadcaster }: { state: MusicState; isBroadcaster: boolean }) => {
+  const { t } = useTranslation();
+  const channel = useCurrentChannel();
+  const playlist = useChannelQuery(channel.id, 'music', channelPath(channel.id, 'music', 'playlist'), musicPlaylistSchema);
+  const isEmpty = state.queue.length <= 1 && playlist.data?.length === 0;
+  const request = state.shortcuts.some(({ name, enabled }) => name === 'sr' && enabled) ? '!sr' : `${MUSIC_COMMAND} request`;
+  return (
+    <div className="flex min-w-0 flex-[1_1_min(100%,320px)] flex-col gap-6">
+      {/* The same element with and without songs: the field keeps what is being written in it. */}
+      <div className={isEmpty ? 'flex flex-1 flex-col justify-center gap-5 rounded-xl border border-dashed border-line-strong px-5 py-8' : undefined}>
+        {isEmpty && (
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span aria-hidden className="mb-1 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent"><ListMusic className="size-6" /></span>
+            <h2 className="m-0 text-[15px] font-semibold text-fg">{t('music.empty.title')}</h2>
+            <p className="m-0 max-w-xs text-sm text-fg-muted">{t('music.empty.text')}</p>
+          </div>
+        )}
+        <AddSong searches={state.providers.some((provider) => provider.hasKey)} />
+        {isEmpty && (
+          <div className="flex flex-col items-center gap-2 text-center">
+            <p className="m-0 text-sm text-fg-muted">{t('music.empty.chat')}</p>
+            <code className="max-w-full rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[13px] leading-5 [overflow-wrap:anywhere] text-accent">{t('music.empty.example', { command: request })}</code>
+          </div>
+        )}
+      </div>
+      {!isEmpty && <Queue state={state} />}
+      {!isEmpty && <Playlist state={state} playlist={playlist} isBroadcaster={isBroadcaster} />}
+    </div>
+  );
+};
