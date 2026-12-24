@@ -308,7 +308,7 @@ describe('the AI helper chat', () => {
     );
     const { history } = renderApp(`/channels/${OWN}/commands`);
     await openChat();
-    await userEvent.click(await screen.findByRole('link', { name: 'Open overlay' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open alert' }));
     const list = await screen.findByTestId('overlay-trigger-column');
     await waitFor(() => expect(list.querySelector('[aria-pressed="true"], [aria-current="true"], [aria-selected="true"]')?.textContent).toContain('roll'));
     expect(history.location.href).toBe(`/channels/${OWN}/overlay`);

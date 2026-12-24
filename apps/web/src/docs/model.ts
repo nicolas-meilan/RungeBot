@@ -131,7 +131,7 @@ export interface OverlayElementStep {
   url?: string;
 }
 
-/** The elements of an overlay trigger (Overlay page): a Twitch event, a reward (by its title), or a command (an alias, without the !). */
+/** The elements of an overlay trigger (Alerts page): a Twitch event, a reward (by its title), or a command (an alias, without the !). */
 export interface OverlayStep {
   kind: 'overlay';
   trigger: { event: string } | { reward: string } | { command: string };

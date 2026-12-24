@@ -108,7 +108,7 @@ export interface Messages {
       web: string;
       guide: string;
       stageLabel: string;
-      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, overlay, music, AI, settings. */
+      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, alerts, music, AI, settings. */
       panelMenu: readonly [string, string, string, string, string, string, string, string, string, string];
       running: string;
       chat: string;

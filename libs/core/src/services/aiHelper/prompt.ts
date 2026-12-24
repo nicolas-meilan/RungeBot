@@ -51,7 +51,7 @@ text has variables but no functions: {USER.displayName}, {MESSAGE}, {VALUE} (tex
 speak: true reads it aloud; hidden: true only reads it. style: classic, tiktok, outline, box.
 The alert of a command also runs when an event calls it with {withevent=(!alias)}.
 html and css instead of text: your own design, with the same variables, no scripts and no outside files; it goes centered in a transparent box of a 1920x1080 screen, so style the content: big letters, css animations. Use them when asked for HTML, CSS, or an elaborate look.
-You cannot add images, video, or sounds: the person does it in the panel, Overlay. To see alerts in OBS, they add a Browser source with the URL of Overlay > Browser source.`,
+You cannot add images, video, or sounds: the person does it in the panel, Alerts. To see alerts in OBS, they add a Browser source with the URL of Alerts > Browser source.`,
   music: `Song requests, already made: they are not written as commands. You cannot change them: tell the person where it is done in the panel, Music.
 The switch beside its title turns them on. Songs play in the overlay, the same OBS source as the alerts; without it open, nothing sounds.
 Viewers: !sr or !songs request with a YouTube link, !currentsong or !songs current, !songs next, list, playlist. Moderators: !songs skip, delete and promote (with a number of !songs list), pause, play, volume 0-100, save (keeps the one playing in the playlist).

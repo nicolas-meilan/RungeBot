@@ -50,9 +50,9 @@ describe('navigation', () => {
     expect(within(menu).getByRole('button', { name: 'Collapse the menu' }).getAttribute('aria-expanded')).toBe('true');
 
     // The overlay editor collapses it without changing the stored choice, and it can open there.
-    await userEvent.click(within(menu).getByRole('link', { name: 'Overlay' }));
+    await userEvent.click(within(menu).getByRole('link', { name: 'Alerts' }));
     expect(await within(menu).findByRole('button', { name: 'Expand the menu' })).toBeTruthy();
-    expect(within(menu).getByRole('link', { name: 'Overlay' }).getAttribute('title')).toBe('Overlay');
+    expect(within(menu).getByRole('link', { name: 'Alerts' }).getAttribute('title')).toBe('Alerts');
     await userEvent.click(within(menu).getByRole('button', { name: 'Expand the menu' }));
     expect(within(menu).getByRole('button', { name: 'Collapse the menu' })).toBeTruthy();
     expect(localStorage.getItem('runge-bot-menu-collapsed')).toBeNull();

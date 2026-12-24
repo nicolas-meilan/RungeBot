@@ -667,7 +667,7 @@ describe('overlay', () => {
     await waitFor(() => expect((saveResolution as HTMLButtonElement).disabled).toBe(false));
     await userEvent.click(saveResolution);
     const notifications = await screen.findByRole('region', { name: 'Notifications' });
-    expect(await within(notifications).findByText('Overlay action failed: Could not save the overlay resolution.')).toBeTruthy();
+    expect(await within(notifications).findByText('The action failed: Could not save the overlay resolution.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -680,7 +680,7 @@ describe('overlay', () => {
     renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
 
     const notifications = await screen.findByRole('region', { name: 'Notifications' });
-    expect(await within(notifications).findByText('Overlay action failed: Could not load overlay triggers.')).toBeTruthy();
+    expect(await within(notifications).findByText('The action failed: Could not load overlay triggers.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -881,7 +881,7 @@ describe('overlay', () => {
     expect(within(dialog).getByRole('button', { name: 'Insert DATA.<field>' })).toBeTruthy();
     // Only variables: the overlay runs no functions.
     expect(within(dialog).queryByRole('button', { name: 'Functions' })).toBeNull();
-    expect(within(dialog).getByRole('link', { name: /Open the overlay guide/ }).getAttribute('href')).toBe('/docs/overlay');
+    expect(within(dialog).getByRole('link', { name: /Open the alerts guide/ }).getAttribute('href')).toBe('/docs/overlay');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Insert USER.displayName' }));
     expect((await richTextEditor()).getJSON().content?.[0]?.content).toEqual([
       { type: 'text', text: 'Gracias ' }, { type: 'variable', attrs: { name: 'USER.displayName' } },
@@ -979,13 +979,13 @@ describe('overlay', () => {
 
     await userEvent.upload(within(library).getByLabelText('Upload files'), new File(['png'], 'new.png', { type: 'image/png' }));
     const notifications = await screen.findByRole('region', { name: 'Notifications', hidden: true });
-    expect(await within(notifications).findByText('Overlay file uploaded.')).toBeTruthy();
+    expect(await within(notifications).findByText('File uploaded.')).toBeTruthy();
     await waitFor(() => expect(files()).toEqual(['new.png', 'pixel.png', 'alert.webm', 'alert.mp3']));
     expect(within(library).getByRole('button', { name: 'new.png' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(library).getByText('1.0 MB of 250.0 MB · 4 of 500 files')).toBeTruthy();
 
     await userEvent.upload(within(library).getByLabelText('Upload files'), new File(['png'], 'broken.png', { type: 'image/png' }));
-    expect(await within(notifications).findByText('Overlay action failed: Unsupported overlay file.')).toBeTruthy();
+    expect(await within(notifications).findByText('The action failed: Unsupported overlay file.')).toBeTruthy();
     expect(files()).toHaveLength(4);
 
     await userEvent.click(within(library).getByRole('button', { name: 'Use file' }));
