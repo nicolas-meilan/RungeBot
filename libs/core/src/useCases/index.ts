@@ -85,6 +85,6 @@ export const createServices = (repos: Repositories, { onChange, http }: Services
   overlay: createOverlayService({ overlay: repos.overlay, chatCommands: repos.chatCommands }),
   music: notifying(createMusicService(repos, http), 'music', [
     'saveSettings', 'saveCommand', 'saveShortcut', 'setProviderKey', 'request', 'remove', 'promote', 'skip', 'finish',
-    'addToPlaylist', 'saveCurrent', 'removeFromPlaylist',
+    'clearQueue', 'addToPlaylist', 'importPlaylist', 'saveCurrent', 'removeFromPlaylist', 'clearPlaylist',
   ], onChange),
 });

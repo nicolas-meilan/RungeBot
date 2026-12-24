@@ -5,7 +5,7 @@ import {
 import type { HttpClient } from '../domain/http';
 import {
   isMusicError, isSameSong, MAX_MUSIC_DURATION_SECONDS, MAX_MUSIC_QUEUE, MIN_MUSIC_DURATION_SECONDS, MIN_MUSIC_VIDEO_SIZE, MUSIC_PROVIDER_IDS, MusicError,
-  type MusicCommand, type MusicCommandSettings, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem,
+  MAX_MUSIC_PLAYLIST, type MusicCommand, type MusicCommandSettings, type MusicImportResult, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem,
   type MusicRequester, type MusicSettings, type MusicShortcut, type MusicSong,
 } from '../domain/music';
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
@@ -13,6 +13,8 @@ import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '
 import { MUSIC_PROVIDERS, parseSongQuery } from '../services/music/providers';
 
 const MAX_PROVIDER_KEY_LENGTH = 200;
+/** Songs of an imported playlist read at the same time. */
+const IMPORT_BATCH = 8;
 
 const integerBetween = (value: number, min: number, max: number, message: string): number => {
   if (!Number.isInteger(value) || value < min || value > max) throw new MusicError(message);
@@ -82,6 +84,8 @@ export interface MusicService {
     channelId: number, input: string, requester: MusicRequester, options?: { limit?: 'user' | 'queue' | 'none' },
   ) => Promise<{ item: MusicQueueItem; position: number }>;
   remove: (channelId: number, itemId: number) => Promise<MusicQueueItem>;
+  /** Removes the songs that wait; the one that plays goes on. */
+  clearQueue: (channelId: number) => Promise<number>;
   promote: (channelId: number, itemId: number) => Promise<void>;
   /** Ends the song that plays; undefined when there is none. */
   skip: (channelId: number) => Promise<MusicQueueItem | undefined>;
@@ -91,9 +95,12 @@ export interface MusicService {
   fillFromPlaylist: (channelId: number, last?: MusicSong) => Promise<boolean>;
   getPlaylist: (channelId: number) => Promise<MusicPlaylistItem[]>;
   addToPlaylist: (channelId: number, input: string) => Promise<MusicPlaylistItem>;
+  /** Adds the songs of a playlist of the provider, in its order. The ones that cannot be added are counted, not an error. */
+  importPlaylist: (channelId: number, provider: MusicProviderId, trackIds: readonly string[]) => Promise<MusicImportResult>;
   /** Saves the song that plays in the playlist. */
   saveCurrent: (channelId: number) => Promise<MusicPlaylistItem>;
   removeFromPlaylist: (channelId: number, itemId: number) => Promise<void>;
+  clearPlaylist: (channelId: number) => Promise<number>;
 }
 
 export const createMusicService = (
@@ -150,6 +157,35 @@ export const createMusicService = (
     const added = await music.addToPlaylist(channelId, song);
     if (!added) throw new MusicError(`"${song.title}" is already in the playlist.`);
     return added;
+  };
+
+  const importPlaylist = async (channelId: number, provider: MusicProviderId, trackIds: readonly string[]): Promise<MusicImportResult> => {
+    if (!http) throw new Error('The music service has no HTTP client.');
+    const songs = [...new Set(trackIds)];
+    if (songs.length > MAX_MUSIC_PLAYLIST || !songs.every(MUSIC_PROVIDERS[provider].isTrackId)) throw new MusicError('That is not a playlist.');
+    const playlist = await music.getPlaylist(channelId);
+    const missing = songs.filter((trackId) => !playlist.some((song) => isSameSong(song, { provider, trackId })));
+    const result: MusicImportResult = { added: 0, repeated: trackIds.length - missing.length, unplayable: 0, noRoom: 0, failed: 0 };
+    let room = MAX_MUSIC_PLAYLIST - playlist.length;
+    let next = 0;
+    // When the provider stops answering the rest is not tried: each song would wait for its timeout.
+    while (next < missing.length && room > 0 && result.failed < IMPORT_BATCH) {
+      const batch = missing.slice(next, next + Math.min(IMPORT_BATCH, room));
+      next += batch.length;
+      const read = await Promise.allSettled(batch.map((trackId) => MUSIC_PROVIDERS[provider].read(http, trackId)));
+      for (const song of read) {
+        if (song.status === 'fulfilled') {
+          if (await music.addToPlaylist(channelId, song.value)) {
+            result.added += 1;
+            room -= 1;
+          } else result.repeated += 1;
+        } else if (!isMusicError(song.reason)) throw song.reason;
+        else if (song.reason.temporary) result.failed += 1;
+        else result.unplayable += 1;
+      }
+    }
+    result[room > 0 ? 'failed' : 'noRoom'] += missing.length - next;
+    return result;
   };
 
   const finish = async (channelId: number, itemId: number) => {
@@ -221,6 +257,7 @@ export const createMusicService = (
       if (!removed) throw new MusicError('That song is no longer in the queue.');
       return removed;
     },
+    clearQueue: (channelId) => music.clearQueue(channelId),
     promote: async (channelId, itemId) => {
       if (!await music.promoteInQueue(channelId, itemId)) throw new MusicError('That song is no longer waiting.');
     },
@@ -240,6 +277,7 @@ export const createMusicService = (
     },
     getPlaylist: (channelId) => music.getPlaylist(channelId),
     addToPlaylist: async (channelId, input) => addToPlaylist(channelId, await findSong(channelId, input)),
+    importPlaylist,
     saveCurrent: async (channelId) => {
       const [current] = await music.getQueue(channelId);
       if (!current) throw new MusicError('No song is playing.');
@@ -248,5 +286,6 @@ export const createMusicService = (
     removeFromPlaylist: async (channelId, itemId) => {
       if (!await music.removeFromPlaylist(channelId, itemId)) throw new MusicError('That song is no longer in the playlist.');
     },
+    clearPlaylist: (channelId) => music.clearPlaylist(channelId),
   };
 };

@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowUpToLine, ListMusic, Music } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
+import { musicImportResultSchema, musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -12,17 +12,58 @@ import { Input } from '../../ui/form';
 import { ErrorMessage } from '../../ui/messages';
 import { TableSkeleton } from '../../ui/Skeleton';
 import { Toggle } from '../../ui/Switch';
-import { channelPath, useChannelQuery } from '../resources';
+import { useToast } from '../../ui/Toast';
+import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { useResultToast } from '../resultToast';
 import { MUSIC_COMMAND } from './music';
 import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
+import { readYoutubePlaylist, YOUTUBE_PLAYLIST_LIMIT, youtubePlaylistId } from './youtubePlaylist';
 
-/** One field for both lists: a link, or a name when the channel has a key. Enter adds it to the queue. */
+/** Brings a whole YouTube playlist to the channel's: YouTube's player says its videos here, and the server reads each one. */
+const useImportPlaylist = () => {
+  const { t } = useTranslation();
+  const channel = useCurrentChannel();
+  const { showToast } = useToast();
+  const { failed } = useResultToast();
+  const write = useChannelWrite(channel.id, 'music', musicImportResultSchema);
+  /** Whether it went well, so the link can go. */
+  return async (list: string): Promise<boolean> => {
+    let trackIds: string[];
+    try {
+      trackIds = await readYoutubePlaylist(list);
+    } catch {
+      showToast({ tone: 'error', title: t('music.import.unreachable') });
+      return false;
+    }
+    if (!trackIds.length) {
+      showToast({ tone: 'error', title: t('music.import.nothing') });
+      return false;
+    }
+    try {
+      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body: { provider: 'youtube', trackIds } });
+      const parts = [
+        t('music.import.added', { count: result.added }),
+        ...(['repeated', 'unplayable', 'noRoom', 'failed'] as const).flatMap((kind) => (result[kind] ? [t(`music.import.${kind}`, { count: result[kind] })] : [])),
+        ...(trackIds.length >= YOUTUBE_PLAYLIST_LIMIT ? [t('music.import.limit', { max: YOUTUBE_PLAYLIST_LIMIT })] : []),
+      ];
+      showToast({ tone: result.added || !(result.noRoom || result.failed) ? 'success' : 'error', title: parts.join(' ') });
+      return true;
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+  };
+};
+
+/** One field for both lists: a link, or a name when the channel has a key. Enter adds it to the queue. The link of a playlist imports it. */
 const AddSong = ({ searches }: { searches: boolean }) => {
   const { t } = useTranslation();
   const { send } = useMusicWrite();
   const [song, setSong] = useState('');
   const [pending, setPending] = useState(false);
+  const importPlaylist = useImportPlaylist();
+  const playlistId = youtubePlaylistId(song);
   const add = async (list: 'queue' | 'playlist') => {
     setPending(true);
     // What was refused stays written, to correct it.
@@ -31,15 +72,29 @@ const AddSong = ({ searches }: { searches: boolean }) => {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void add('queue');
+    if (!playlistId) {
+      void add('queue');
+      return;
+    }
+    setPending(true);
+    void importPlaylist(playlistId).then((imported) => {
+      if (imported) setSong('');
+      setPending(false);
+    });
   };
   const label = t(searches ? 'music.songOrLink' : 'music.link');
   const disabled = pending || !song.trim();
   return (
     <form className="flex flex-wrap gap-2" data-first-create="music-song" onSubmit={submit}>
-      <Input className="basis-full" maxLength={500} aria-label={label} placeholder={label} value={song} onChange={(event) => setSong(event.target.value)} />
-      <Button type="submit" className="flex-1" disabled={disabled}>{t('music.queue.add')}</Button>
-      <Button className="flex-1" disabled={disabled} onClick={() => void add('playlist')}>{t('music.playlist.add')}</Button>
+      <Input className="basis-full" maxLength={500} aria-label={label} placeholder={label} readOnly={pending} value={song} onChange={(event) => setSong(event.target.value)} />
+      {playlistId
+        ? <Button type="submit" className="flex-1" disabled={disabled}>{t(pending ? 'music.import.pending' : 'music.import.action')}</Button>
+        : (
+          <>
+            <Button type="submit" className="flex-1" disabled={disabled}>{t('music.queue.add')}</Button>
+            <Button className="flex-1" disabled={disabled} onClick={() => void add('playlist')}>{t('music.playlist.add')}</Button>
+          </>
+        )}
     </form>
   );
 };
@@ -59,7 +114,11 @@ const Queue = ({ state }: { state: MusicState }) => {
   const waiting = state.queue.slice(1);
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className={headingClass}>{t('music.queue.title')}</h2>
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h2 id={id} className={headingClass}>{t('music.queue.title')}</h2>
+        {waiting.length > 1 && <ConfirmButton modal label={t('music.queue.clear')} question={t('music.queue.clearQuestion', { count: waiting.length })} pending={pending}
+          onConfirm={() => void send('DELETE', ['queue'], undefined, t('music.toast.queueCleared'))}>{t('music.clear')}</ConfirmButton>}
+      </div>
       {waiting.length === 0 && <p className="mt-2 mb-0 text-sm text-fg-muted">{t('music.queue.empty')}</p>}
       <ol className="m-0 list-none p-0">
         {waiting.map((item, index) => (
@@ -86,11 +145,16 @@ const Playlist = ({ state, playlist, isBroadcaster }: { state: MusicState; playl
   const id = useId();
   const { send, saveSettings, pending } = useMusicWrite();
   const { playlistEnabled } = state.settings;
+  const songs = playlist.data?.length ?? 0;
   return (
     <section aria-labelledby={id}>
       <div className="flex min-h-6 items-center justify-between gap-3">
         <h2 id={id} className={headingClass}>{t('music.playlist.title')}</h2>
-        {isBroadcaster && <Toggle aria-label={t('music.playlist.enabled')} checked={playlistEnabled} disabled={pending} onCheckedChange={(checked) => void saveSettings({ playlistEnabled: checked }, t('music.toast.saved'))} />}
+        <div className="flex items-center gap-3">
+          {isBroadcaster && <Toggle aria-label={t('music.playlist.enabled')} checked={playlistEnabled} disabled={pending} onCheckedChange={(checked) => void saveSettings({ playlistEnabled: checked }, t('music.toast.saved'))} />}
+          {songs > 1 && <ConfirmButton modal label={t('music.playlist.clear')} question={t('music.playlist.clearQuestion', { count: songs })} pending={pending}
+            onConfirm={() => void send('DELETE', ['playlist'], undefined, t('music.toast.playlistCleared'))}>{t('music.clear')}</ConfirmButton>}
+        </div>
       </div>
       {playlist.isPending && <TableSkeleton rows={2} />}
       <ErrorMessage error={playlist.error} />

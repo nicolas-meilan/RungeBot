@@ -229,6 +229,11 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
       await saveOrder(trx, queue.filter((item) => item !== removed));
       return removed;
     }),
+    clearQueue: (channelId) => db.transaction(async (trx) => {
+      const waiting = (await selectQueue(trx, channelId)).slice(1);
+      for (const { id } of waiting) await trx.deleteFrom('music_queue_item').where('id', '=', id).execute();
+      return waiting.length;
+    }),
     promoteInQueue: (channelId, itemId) => db.transaction(async (trx) => {
       const [current, ...waiting] = await selectQueue(trx, channelId);
       const promoted = waiting.find(({ id }) => id === itemId);
@@ -244,6 +249,10 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
         .where('id', '=', itemId)
         .executeTakeFirst();
       return numDeletedRows > 0n;
+    },
+    clearPlaylist: async (channelId) => {
+      const { numDeletedRows } = await kysely.deleteFrom('music_playlist_item').where('user_id', '=', channelId).executeTakeFirst();
+      return Number(numDeletedRows);
     },
   };
 };

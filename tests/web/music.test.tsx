@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
 import { coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { youtubePlaylistId } from '../../apps/web/src/content/music/youtubePlaylist';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
@@ -214,6 +215,18 @@ describe('the music page', () => {
     expect(input.value).toBe('https://youtu.be/dQw4w9WgXcQ');
   });
 
+  it('empties the queue and the playlist, after asking', async () => {
+    const writes = mockMusic(musicState({ queue: [song(1), song(2), song(3)] }), { playlist: [song(8), song(9)] });
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear the queue' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs waiting?' })).getByRole('button', { name: 'Confirm' }));
+    await findToast('Queue cleared.');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear your playlist' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Remove the 2 songs of your playlist?' })).getByRole('button', { name: 'Confirm' }));
+    await findToast('Playlist cleared.');
+    expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual(['DELETE queue', 'DELETE playlist']);
+  });
+
   it('says when no overlay is connected', async () => {
     mockMusic(musicState({ playerConnected: false }));
     await openPage();
@@ -279,7 +292,7 @@ describe('the music page', () => {
     mockMusic(musicState());
     await openPage(FRIEND);
     expect(await card('Requested by the chat')).toBeTruthy();
-    expect(await card('Your playlist, when nobody asks')).toBeTruthy();
+    expect(await card('Playlist, if nobody asks')).toBeTruthy();
     for (const name of ['Settings', 'Browser source', 'Exact position']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
   });
@@ -312,6 +325,14 @@ describe('the guide of the music', () => {
 });
 
 describe('the numbers of the music page', () => {
+  it('knows the link of a playlist, and that a video inside one is only a video', () => {
+    expect(youtubePlaylistId('https://www.youtube.com/playlist?list=PLabc-123')).toBe('PLabc-123');
+    expect(youtubePlaylistId(' music.youtube.com/playlist?list=PLabc&si=x ')).toBe('PLabc');
+    for (const text of ['https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLabc', 'https://youtu.be/aaaaaaaaaa1?list=PLabc', 'https://evil.test/playlist?list=PLabc', 'youtube.com/playlist', 'never gonna', '']) {
+      expect(youtubePlaylistId(text)).toBeUndefined();
+    }
+  });
+
   it('writes the longest song in minutes', () => {
     expect([secondsToMinutes(90), secondsToMinutes(null)]).toEqual(['1.5', '']);
     expect([minutesToSeconds('1.5'), minutesToSeconds(' ')]).toEqual([90, null]);
@@ -320,5 +341,79 @@ describe('the numbers of the music page', () => {
   it('names each alert the video covers once', () => {
     const box = (key: string, name: string, x: number) => ({ key, name, layout: { x, y: 0, width: 100, height: 100 } });
     expect(coveredAlerts({ x: 50, y: 50, width: 200, height: 200 }, [box('a', 'Follow', 0), box('b', 'Follow', 100), box('c', 'Raid', 250)])).toEqual(['Follow']);
+  });
+});
+
+describe('importing a playlist of YouTube', () => {
+  const LINK = 'https://www.youtube.com/playlist?list=PLmine';
+  const destroyed = vi.fn();
+
+  let videos: string[] = [];
+
+  /** YouTube's player with this playlist. The page loads it once, so it is the same one for every test. */
+  const mockPlayer = (playlist: string[]) => {
+    videos = playlist;
+    class Player {
+      private readonly events: { onReady: () => void; onStateChange: (event: { data: number }) => void };
+      constructor(_node: HTMLElement, options: { events: Player['events'] }) {
+        this.events = options.events;
+        window.setTimeout(() => this.events.onReady());
+      }
+      cuePlaylist({ list }: { list: string }) {
+        expect(list).toBe('PLmine');
+        this.events.onStateChange({ data: 5 });
+      }
+      getPlaylist() { return videos; }
+      destroy() { destroyed(); }
+    }
+    vi.stubGlobal('YT', { Player });
+  };
+  const mockImport = (result: object) => {
+    const bodies: unknown[] = [];
+    network.use(http.post('/api/channels/:id/music/playlist/import', async ({ request }) => {
+      bodies.push(await request.json());
+      return HttpResponse.json(result);
+    }));
+    return bodies;
+  };
+  const writeLink = async () => {
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Paste a YouTube link' }), LINK);
+    expect(screen.queryByRole('button', { name: 'To the queue' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Import the playlist into mine' }));
+  };
+
+  beforeEach(() => destroyed.mockClear());
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('reads it without a key and says what was added and what was not', async () => {
+    mockPlayer(['a', 'b', 'c', 'd']);
+    mockMusic(musicState());
+    const bodies = mockImport({ added: 1, repeated: 2, unplayable: 1, noRoom: 0, failed: 0 });
+    await openPage();
+    await writeLink();
+    await findToast('1 song added to your playlist. 2 were already there. 1 cannot be played outside YouTube.');
+    expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b', 'c', 'd'] }]);
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe('');
+  });
+
+  it('says that YouTube only gives the first ones of a long one', async () => {
+    mockPlayer(Array.from({ length: 200 }, (_, index) => `v${index}`));
+    mockMusic(musicState());
+    mockImport({ added: 200, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
+    await openPage();
+    await writeLink();
+    await findToast('200 songs added to your playlist. YouTube only gives the first 200 of each playlist.');
+  });
+
+  it('says so when it is private or empty, and keeps the link', async () => {
+    mockPlayer([]);
+    mockMusic(musicState());
+    const bodies = mockImport({});
+    await openPage();
+    await writeLink();
+    await findToast('That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.');
+    expect(bodies).toEqual([]);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe(LINK);
   });
 });

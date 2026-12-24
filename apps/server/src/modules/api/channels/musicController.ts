@@ -2,8 +2,8 @@ import {
   BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, UseGuards,
 } from '@nestjs/common';
 import {
-  musicCommandInputSchema, musicPlayerActionSchema, musicRequestSchema, musicSettingsChangesSchema, musicShortcutInputSchema, musicProviderKeySchema,
-  type MusicCommandInput, type MusicPlayerAction, type MusicPlaylist, type MusicQueueItem as MusicQueueItemAnswer, type MusicRequest,
+  musicCommandInputSchema, musicImportSchema, musicPlayerActionSchema, musicRequestSchema, musicSettingsChangesSchema, musicShortcutInputSchema, musicProviderKeySchema,
+  type MusicCommandInput, type MusicImport, type MusicImportResult, type MusicPlayerAction, type MusicPlaylist, type MusicQueueItem as MusicQueueItemAnswer, type MusicRequest,
   type MusicSettingsChanges, type MusicShortcutInput, type MusicSong, type MusicState, type MusicProviderKey,
 } from '@runge-bot/contracts/music';
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
@@ -139,6 +139,12 @@ export class MusicController {
     return toQueueItem(item);
   }
 
+  @Delete('queue')
+  @HttpCode(204)
+  async clearQueue(@CurrentChannel() channel: PanelChannel): Promise<void> {
+    await this.services.music.clearQueue(channel.databaseId);
+  }
+
   @Delete('queue/:itemId')
   @HttpCode(204)
   async removeFromQueue(@CurrentChannel() channel: PanelChannel, @Param('itemId') itemId: string): Promise<void> {
@@ -159,6 +165,21 @@ export class MusicController {
   @Post('playlist')
   async addToPlaylist(@CurrentChannel() channel: PanelChannel, @Body(new ZodBody(musicRequestSchema)) { song }: MusicRequest): Promise<MusicSong> {
     return toSong(await runUseCase(() => this.services.music.addToPlaylist(channel.databaseId, song)));
+  }
+
+  @Post('playlist/import')
+  @HttpCode(200)
+  importPlaylist(
+    @CurrentChannel() channel: PanelChannel,
+    @Body(new ZodBody(musicImportSchema)) { provider, trackIds }: MusicImport,
+  ): Promise<MusicImportResult> {
+    return runUseCase(() => this.services.music.importPlaylist(channel.databaseId, provider, trackIds));
+  }
+
+  @Delete('playlist')
+  @HttpCode(204)
+  async clearPlaylist(@CurrentChannel() channel: PanelChannel): Promise<void> {
+    await this.services.music.clearPlaylist(channel.databaseId);
   }
 
   @Delete('playlist/:itemId')

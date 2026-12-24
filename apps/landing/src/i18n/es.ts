@@ -104,7 +104,7 @@ export const es: Messages = {
       music: {
         title: 'Tu chat elige la música',
         text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen.',
-        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Tu propia playlist cuando nadie pide', 'Límites por persona y por duración de la canción'],
+        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Tu playlist de YouTube suena cuando nadie pide', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
         done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
         playing: 'sonando',
@@ -327,7 +327,7 @@ export const es: Messages = {
       {
         title: 'Pedidos de música y YouTube',
         paragraphs: [
-          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y, si guardas una clave de YouTube, le envía el nombre de la canción para buscarla. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
+          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace, el panel le pide a su reproductor los videos de una playlist que importas y, si guardas una clave de YouTube, le envía el nombre de la canción para buscarla. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
           'Qué hace YouTube con esos datos está en la Política de Privacidad de Google: https://policies.google.com/privacy. Puedes borrar tu clave en Música y revocarla en tu cuenta de Google.',
         ],
       },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import WebSocket from 'ws';
 import type { MusicPlayerMessage } from '@runge-bot/contracts/music';
 import type { RunningApplication } from '../../../apps/server/src/index';
@@ -92,6 +93,50 @@ describe('the music of the panel', () => {
     expect(answer.body.providers).toEqual([{ id: 'youtube', hasKey: true }]);
     expect(answer.text).not.toContain('my-secret');
     await expect(api('/providers/spotify/key', { method: 'PUT', body: { key: 'x' } })).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('imports a playlist and empties each list', async () => {
+    const imported = await api('/playlist/import', { method: 'POST', body: { provider: 'youtube', trackIds: [videoId(1), videoId(2)] } });
+    expect(imported).toMatchObject({ status: 200, body: { added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 } });
+    expect((await api('/playlist')).body).toHaveLength(2);
+    await expect(api('/playlist/import', { method: 'POST', body: { provider: 'youtube', trackIds: [] } })).resolves.toMatchObject({ status: 400 });
+    await expect(api('/playlist', { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+    expect((await api('/playlist')).body).toEqual([]);
+    await turnOn();
+    await add(1);
+    await add(2);
+    await expect(api('/queue', { method: 'DELETE' })).resolves.toMatchObject({ status: 204 });
+    expect((await state()).queue).toMatchObject([{ title: 'Song 1' }]);
+  });
+
+  it('keeps the key in the server: neither the overlay, nor the panel, nor the export, nor the logs have it', async () => {
+    const key = 'AIza-my-secret-key';
+    await turnOn();
+    await api('/settings', { method: 'PUT', body: { separateSource: true } });
+    const seen: string[] = [];
+    const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
+    for (const query of ['', '?source=music']) {
+      const { socket } = await openOverlay(true, query);
+      socket.on('message', (data) => seen.push(String(data)));
+      seen.push((await request(url, `/overlay/${token}${query}`)).text);
+    }
+    let answer = 200;
+    network.use(http.get('https://www.googleapis.com/youtube/v3/search', ({ request: asked }) => {
+      expect(asked.url).not.toContain(key);
+      expect(asked.headers.get('x-goog-api-key')).toBe(key);
+      return HttpResponse.json(answer === 200 ? { items: [{ id: { videoId: videoId(9) } }] } : { error: { message: `API key not valid: ${key}` } }, { status: answer });
+    }));
+    seen.push((await api('/providers/youtube/key', { method: 'PUT', body: { key } })).text);
+    seen.push((await api('/queue', { method: 'POST', body: { song: 'the ninth song' } })).text);
+    answer = 400;
+    const refused = await api('/queue', { method: 'POST', body: { song: 'another song' } });
+    expect(refused.status).toBe(400);
+    seen.push(refused.text, (await api()).text, (await request(url, `/overlay/${token}/config`)).text);
+    seen.push((await request(url, `${base.replace('/music', '')}/export`, { cookie })).text);
+    await vi.waitFor(() => expect(seen.join()).toContain(videoId(9)));
+    const { default: logger } = await import('@runge-bot/core/utils/logger') as unknown as { default: Record<string, { mock?: { calls: unknown[] } }> };
+    seen.push(JSON.stringify(Object.values(logger).map((method) => method.mock?.calls)));
+    expect(seen.join()).not.toContain(key);
   });
 
   it('refuses what does not exist or does not fit', async () => {

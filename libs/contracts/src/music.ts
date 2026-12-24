@@ -98,6 +98,27 @@ export type MusicShortcutInput = z.infer<typeof musicShortcutInputSchema>;
 export const musicRequestSchema = z.object({ song: z.string().trim().min(1).max(500) }).strict();
 export type MusicRequest = z.infer<typeof musicRequestSchema>;
 
+/** Songs of a playlist imported at once; the same as the core's MAX_MUSIC_PLAYLIST. */
+export const MAX_MUSIC_IMPORT = 500;
+
+/** POST /music/playlist/import: the songs of a playlist, which the panel reads with the provider's own player, without any key. */
+export const musicImportSchema = z.object({
+  provider: musicProviderSchema,
+  trackIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_MUSIC_IMPORT),
+}).strict();
+export type MusicImport = z.infer<typeof musicImportSchema>;
+
+export const musicImportResultSchema = z.object({
+  added: z.number().int(),
+  repeated: z.number().int(),
+  /** Deleted, private, or not playable outside the provider. */
+  unplayable: z.number().int(),
+  noRoom: z.number().int(),
+  /** The provider stopped answering. */
+  failed: z.number().int(),
+});
+export type MusicImportResult = z.infer<typeof musicImportResultSchema>;
+
 /** POST /music/player */
 export const musicPlayerActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['play', 'pause', 'skip']) }).strict(),

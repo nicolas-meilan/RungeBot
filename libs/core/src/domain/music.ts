@@ -3,7 +3,8 @@ import type { MusicCommandName, MusicShortcutName } from '../configuration/music
 
 /** A user-facing music error: the chat and the panel show its message. */
 export class MusicError extends Error {
-  constructor(message: string) {
+  /** `temporary`: the provider did not answer, so the song may be fine. */
+  constructor(message: string, public readonly temporary = false) {
     super(message);
     this.name = 'MusicError';
   }
@@ -54,6 +55,19 @@ export interface MusicQueueItem extends MusicSong {
 
 export interface MusicPlaylistItem extends MusicSong {
   id: number;
+}
+
+/** What happened with each song of a playlist that was imported. */
+export interface MusicImportResult {
+  added: number;
+  /** Already in the channel's playlist. */
+  repeated: number;
+  /** Deleted, private, or not playable outside its provider. */
+  unplayable: number;
+  /** The channel's playlist is full. */
+  noRoom: number;
+  /** The provider stopped answering. */
+  failed: number;
 }
 
 /** The box of the video on the canvas of the overlay. */

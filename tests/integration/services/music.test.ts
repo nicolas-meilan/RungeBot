@@ -196,6 +196,51 @@ describe('searching by name', () => {
   });
 });
 
+describe('importing a playlist', () => {
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => videoId(from + index));
+
+  it('adds its songs in order, and counts the ones it skips', async () => {
+    mockYouTube(network, { missing: [4, 7] });
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', [...ids(1, 12), videoId(1)])).resolves.toEqual({ added: 9, repeated: 2, unplayable: 2, noRoom: 0, failed: 0 });
+    expect((await music().getPlaylist(OWNER_USER_ID)).map(({ title }) => title)).toEqual([2, 1, 3, 5, 6, 8, 9, 10, 11, 12].map((number) => `Song ${number}`));
+    // Again, nothing changes.
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 3))).resolves.toEqual({ added: 0, repeated: 3, unplayable: 0, noRoom: 0, failed: 0 });
+  });
+
+  it('stops at the most songs a playlist has, whoever cannot be played', async () => {
+    mockYouTube(network, { missing: [498] });
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 495));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(496, 510))).resolves.toEqual({ added: 5, repeated: 0, unplayable: 1, noRoom: 9, failed: 0 });
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(500);
+    await expect(music().addToPlaylist(OWNER_USER_ID, videoLink(900))).rejects.toThrow('A playlist has at most 500 songs.');
+  });
+
+  it('gives up when YouTube stops answering, and says how many are left', async () => {
+    let asked = 0;
+    network.use(http.get('https://www.youtube.com/oembed', () => {
+      asked += 1;
+      return new HttpResponse(null, { status: 500 });
+    }));
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 100))).resolves.toEqual({ added: 0, repeated: 0, unplayable: 0, noRoom: 0, failed: 100 });
+    expect(asked).toBe(8);
+  });
+
+  it('refuses what is not an ID of the provider', async () => {
+    await expect(music().importPlaylist(OWNER_USER_ID, 'youtube', ['https://evil.test'])).rejects.toThrow('That is not a playlist.');
+  });
+
+  it('empties the queue but the song that plays, and the playlist', async () => {
+    await turnOn();
+    for (const number of [1, 2, 3]) await music().request(OWNER_USER_ID, videoLink(number), { twitchId: null, name: 'x' }, { limit: 'none' });
+    await expect(music().clearQueue(OWNER_USER_ID)).resolves.toBe(2);
+    expect((await music().getQueue(OWNER_USER_ID)).map(({ title }) => title)).toEqual(['Song 1']);
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', ids(1, 3));
+    await expect(music().clearPlaylist(OWNER_USER_ID)).resolves.toBe(3);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toEqual([]);
+  });
+});
+
 describe('the names of the music commands', () => {
   it('cannot be taken by a command while they are on', async () => {
     await turnOn();

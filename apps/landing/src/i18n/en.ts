@@ -104,7 +104,7 @@ export const en: Messages = {
       music: {
         title: 'Your chat picks the music',
         text: 'Viewers ask for YouTube songs with !sr, and they play in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume.',
-        ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Your own playlist when nobody is asking', 'Limits per person and per song length'],
+        ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Your YouTube playlist plays when nobody is asking', 'Limits per person and per song length'],
         ask: '!sr youtu.be/…',
         done: '@lunaplays "Lofi hip hop radio" was added at position 2.',
         playing: 'playing',
@@ -327,7 +327,7 @@ export const en: Messages = {
       {
         title: 'Song requests and YouTube',
         paragraphs: [
-          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link, and, if you save a YouTube key, it sends YouTube the name of the song to search for it. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
+          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link, the panel asks its player for the videos of a playlist you import, and, if you save a YouTube key, it sends YouTube the name of the song to search for it. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
           'What YouTube does with that data is in the Google Privacy Policy: https://policies.google.com/privacy. You can delete your key in Music, and revoke it in your Google account.',
         ],
       },

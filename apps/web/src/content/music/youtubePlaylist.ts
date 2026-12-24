@@ -1,0 +1,94 @@
+/** The part of YouTube's player (IFrame API) that reads a playlist. */
+interface PlaylistPlayer {
+  cuePlaylist: (playlist: { listType: 'playlist'; list: string }) => void;
+  getPlaylist: () => string[] | null | undefined;
+  destroy: () => void;
+}
+
+interface YouTubeApi {
+  Player: new (node: HTMLElement, options: Record<string, unknown>) => PlaylistPlayer;
+}
+
+/** What the API's script leaves in the window. */
+type ApiWindow = Omit<Window, 'YT' | 'onYouTubeIframeAPIReady'> & { YT?: Partial<YouTubeApi>; onYouTubeIframeAPIReady?: () => void };
+
+/** The player gives this many videos of a playlist at most. */
+export const YOUTUBE_PLAYLIST_LIMIT = 200;
+const API_URL = 'https://www.youtube.com/iframe_api';
+/** A playlist that is private or does not exist gets no answer at all, not an error. */
+const READ_TIMEOUT_MS = 12_000;
+/** Between the playlist being ready and its list of videos. */
+const LIST_DELAY_MS = 300;
+const CUED = 5;
+const HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
+
+/** The playlist of a link to one. A link to a video inside a playlist is only that video, as when it is requested. */
+export const youtubePlaylistId = (text: string): string | undefined => {
+  try {
+    const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
+    const id = HOSTS.has(url.hostname.toLowerCase()) && url.pathname.replace(/\/$/, '') === '/playlist' ? url.searchParams.get('list') : null;
+    return id && /^[\w-]{2,100}$/.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+let api: Promise<YouTubeApi> | undefined;
+
+const loadApi = (): Promise<YouTubeApi> => {
+  api ??= new Promise<YouTubeApi>((resolve, reject) => {
+    const target = window as unknown as ApiWindow;
+    if (target.YT?.Player) {
+      resolve(target.YT as YouTubeApi);
+      return;
+    }
+    target.onYouTubeIframeAPIReady = () => resolve(target.YT as YouTubeApi);
+    const script = document.createElement('script');
+    script.src = API_URL;
+    script.onerror = () => {
+      script.remove();
+      api = undefined;
+      reject(new Error('The YouTube player could not be loaded.'));
+    };
+    document.head.append(script);
+  });
+  return api;
+};
+
+/**
+ * The videos of a playlist, in its order, read with YouTube's own player: it needs no key, and nothing plays. Empty when the
+ * playlist is private, empty, or does not exist (the player does not tell which); rejects when YouTube cannot be reached.
+ */
+export const readYoutubePlaylist = async (list: string): Promise<string[]> => {
+  const { Player } = await loadApi();
+  const box = document.createElement('div');
+  box.setAttribute('aria-hidden', 'true');
+  box.inert = true;
+  // Of the size YouTube asks for, out of sight and out of the page's flow.
+  box.style.cssText = 'position:fixed;top:0;left:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1';
+  const node = document.createElement('div');
+  box.append(node);
+  document.body.append(box);
+  let player: PlaylistPlayer | undefined;
+  let timeout: number | undefined;
+  try {
+    return await new Promise<string[]>((resolve) => {
+      const finish = () => resolve(player?.getPlaylist?.() ?? []);
+      timeout = window.setTimeout(finish, READ_TIMEOUT_MS);
+      player = new Player(node, {
+        width: 200,
+        height: 200,
+        playerVars: { origin: window.location.origin },
+        events: {
+          onReady: () => player?.cuePlaylist({ listType: 'playlist', list }),
+          onStateChange: ({ data }: { data: number }) => { if (data === CUED) window.setTimeout(finish, LIST_DELAY_MS); },
+          onError: finish,
+        },
+      });
+    });
+  } finally {
+    window.clearTimeout(timeout);
+    player?.destroy();
+    box.remove();
+  }
+};

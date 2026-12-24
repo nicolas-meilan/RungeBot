@@ -260,12 +260,15 @@ export interface MusicRepository {
   addToEmptyQueue: (channelId: number, song: MusicSong) => Promise<boolean>;
   /** The song that was removed. */
   removeFromQueue: (channelId: number, itemId: number) => Promise<MusicQueueItem | undefined>;
+  /** Removes the songs that wait and leaves the one that plays. How many they were. */
+  clearQueue: (channelId: number) => Promise<number>;
   /** Moves a waiting song right after the one that plays. False when it is not waiting. */
   promoteInQueue: (channelId: number, itemId: number) => Promise<boolean>;
   getPlaylist: (channelId: number) => Promise<MusicPlaylistItem[]>;
   /** Undefined when the song is already there. */
   addToPlaylist: (channelId: number, song: MusicSong) => Promise<MusicPlaylistItem | undefined>;
   removeFromPlaylist: (channelId: number, itemId: number) => Promise<boolean>;
+  clearPlaylist: (channelId: number) => Promise<number>;
 }
 
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */

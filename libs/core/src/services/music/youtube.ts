@@ -55,7 +55,7 @@ const get = async (http: HttpClient, url: string, headers: Record<string, string
       method: 'GET', url, headers: { Accept: 'application/json', ...headers }, timeoutMs: REQUEST_TIMEOUT_MS, maxBytes: MAX_RESPONSE_BYTES,
     });
   } catch {
-    throw new MusicError('YouTube is not answering. Try again in a moment.');
+    throw new MusicError('YouTube is not answering. Try again in a moment.', true);
   }
 };
 
@@ -70,7 +70,7 @@ const read = async (http: HttpClient, videoId: string): Promise<MusicSong> => {
   if (status === 401 || status === 403) throw new MusicError('That video cannot be played outside YouTube.');
   if (status === 400 || status === 404) throw new MusicError('That video does not exist.');
   const title = isRecord(data) ? cleanTitle(data.title) : '';
-  if (status !== 200 || !title) throw new MusicError('YouTube is not answering. Try again in a moment.');
+  if (status !== 200 || !title) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
   return { provider: 'youtube', trackId: videoId, title, artist: cleanTitle((data as Record<string, unknown>).author_name) };
 };
 
@@ -80,7 +80,7 @@ const search = async (http: HttpClient, apiKey: string, name: string): Promise<s
   const { status, data } = await get(http, `https://www.googleapis.com/youtube/v3/search?${query.toString()}`, { 'X-Goog-Api-Key': apiKey });
   if (status === 403 || status === 429) throw new MusicError('The YouTube search limit of today was reached. Use a YouTube link.');
   if (status === 400 || status === 401) throw new MusicError('YouTube rejected the API key of this channel. Use a YouTube link.');
-  if (status !== 200 || !isRecord(data)) throw new MusicError('YouTube is not answering. Try again in a moment.');
+  if (status !== 200 || !isRecord(data)) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
   const [first] = Array.isArray(data.items) ? data.items as unknown[] : [];
   const videoId = isRecord(first) && isRecord(first.id) ? first.id.videoId : undefined;
   if (typeof videoId !== 'string' || !VIDEO_ID.test(videoId)) throw new MusicError('No song was found with that name.');
