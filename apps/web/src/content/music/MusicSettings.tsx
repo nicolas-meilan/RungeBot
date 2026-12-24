@@ -10,7 +10,7 @@ import { Field, Input } from '../../ui/form';
 import { Switch } from '../../ui/Switch';
 import { MAX_QUEUE, minutesToSeconds, secondsToMinutes } from './music';
 import { MusicCommands } from './MusicCommands';
-import { RolesButton, RolesEditor } from './Roles';
+import { RolesLine } from './Roles';
 import { useMusicWrite } from './useMusic';
 
 const rowClass = 'flex items-center justify-between gap-6 border-b border-line py-2';
@@ -72,19 +72,16 @@ const MoreOptions = ({ state }: { state: MusicState }) => {
   const { saveSettings, pending } = useMusicWrite();
   const { exemptRoles, maxDurationSeconds, playlistOnly, separateSource } = state.settings;
   const exempt = t('music.limits.exempt');
-  const [exemptOpen, setExemptOpen] = useState(false);
   const save = (changes: MusicSettingsChanges, done = t('music.toast.saved')) => saveSettings(changes, done);
   return (
     <div className="flex flex-col gap-5">
       <div>
         <NumberRow label={t('music.limits.duration')} hint={t('music.limits.durationHint')} value={secondsToMinutes(maxDurationSeconds)} min={0.5} max={1440} step="any" placeholder={t('music.limits.anyDuration')}
           onSave={(minutes) => save({ maxDurationSeconds: minutesToSeconds(minutes) })} />
-        <div className="border-b border-line">
-          <div className={cn(rowClass, 'border-b-0')}>
-            <span className="text-sm text-fg">{exempt}</span>
-            <RolesButton label={exempt} roles={exemptRoles} open={exemptOpen} controls={`${id}-exempt`} onOpenChange={setExemptOpen} />
-          </div>
-          {exemptOpen && <RolesEditor id={`${id}-exempt`} legend={exempt} hint={t('music.limits.exemptHint')} roles={exemptRoles} onSave={(roles) => save({ exemptRoles: roles as MusicSettingsChanges['exemptRoles'] })} />}
+        <div className="flex flex-col gap-1.5 border-b border-line py-3">
+          <span className="text-sm text-fg">{exempt}</span>
+          <span className="text-xs text-fg-muted">{t('music.limits.exemptHint')}</span>
+          <RolesLine id={`${id}-exempt`} legend={exempt} roles={exemptRoles} onSave={(roles) => save({ exemptRoles: roles as MusicSettingsChanges['exemptRoles'] })} />
         </div>
       </div>
       <Switch id={`${id}-only`} label={t('music.playlist.only')} hint={t('music.playlist.onlyHint')} checked={playlistOnly} disabled={pending} onCheckedChange={(checked) => void save({ playlistOnly: checked })} />
@@ -138,7 +135,7 @@ export const MusicSettings = ({ state, open, moreOpen, guided, onOpenChange, onM
             // Leaving a number saves it.
             if (!guided && document.activeElement instanceof HTMLElement) document.activeElement.blur();
           }}
-          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[500px] flex-col gap-5 overflow-y-auto overscroll-contain border-l border-line bg-surface px-5 py-6 shadow-pop outline-none sm:px-7"
+          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[760px] flex-col gap-5 overflow-y-auto overscroll-contain border-l border-line bg-surface px-5 py-6 shadow-pop outline-none sm:px-7"
         >
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="m-0 text-xl font-bold text-fg">{t('music.settings')}</Dialog.Title>

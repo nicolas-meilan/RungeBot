@@ -155,9 +155,9 @@ describe('the music page', () => {
     const writes = mockMusic(musicState({ commands: [{ name: 'request', enabled: true, allowedRoles: ['BASIC'] }, { name: 'skip', enabled: true, allowedRoles: ['MOD', 'VIP'] }] }));
     await openPage();
     const settings = await openSettings();
-    expect(settings.getByRole('button', { name: 'Who can use !songs request: Everyone' })).toBeTruthy();
-    expect(settings.queryByRole('checkbox')).toBeNull();
-    await userEvent.click(settings.getByRole('button', { name: 'Who can use !songs skip: VIPs · Moderators' }));
+    // Always in view, those of every command.
+    const request = within(settings.getByRole('group', { name: 'Who can use !songs request' }));
+    expect(request.getByRole('checkbox', { name: 'Everyone', checked: true })).toBeTruthy();
     const roles = within(settings.getByRole('group', { name: 'Who can use !songs skip' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'VIPs' }));
@@ -249,7 +249,6 @@ describe('the music page', () => {
     await userEvent.clear(user);
     await userEvent.type(user, '1{Enter}');
     await findToastBehind('Saved.');
-    await userEvent.click(settings.getByRole('button', { name: 'No limit per person for: Moderators' }));
     await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
     await userEvent.click(settings.getByRole('button', { name: 'Close' }));

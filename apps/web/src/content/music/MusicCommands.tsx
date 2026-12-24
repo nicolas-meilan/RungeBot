@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MusicCommand, MusicShortcut, MusicState } from '@runge-bot/contracts/music';
 import { cn } from '../../ui/cn';
@@ -7,7 +7,7 @@ import { Toggle } from '../../ui/Switch';
 import type { en } from '../../i18n/en';
 import { MUSIC_COMMAND, MUSIC_SHORTCUT_TARGETS } from './music';
 import { NameTakenNotice } from './NameTakenNotice';
-import { RolesButton, RolesEditor } from './Roles';
+import { RolesLine } from './Roles';
 import { useMusicWrite } from './useMusic';
 
 type CommandName = keyof typeof en.music.commands.does;
@@ -17,16 +17,21 @@ const VIEWER_COMMANDS: readonly string[] = ['request', 'current', 'next', 'list'
 
 const rowClass = 'border-b border-line py-3 last:border-b-0';
 
-/** A command as in the list of commands: its name first, and what it does under it. */
-const CommandLine = ({ command, detail, off, children }: { command: string; detail: string; off: boolean; children: ReactNode }) => (
-  <div className="flex items-center gap-3">
-    <div className={cn('flex min-w-0 flex-1 flex-col items-start gap-1.5', off && 'opacity-60')}>
-      <CommandAliasBadge>{command}</CommandAliasBadge>
-      <p className="m-0 text-[13px] leading-snug text-fg-soft">{detail}</p>
+/**
+ * A command: its name, what it does, who uses it, and whether it is on. With room, the roles go beside the name, in the
+ * same columns from one command to the next; without it, under what it does.
+ */
+const CommandLine = ({ command, detail, off, roles, children }: { command: string; detail: string; off: boolean; roles?: ReactNode; children: ReactNode }) => {
+  const dimmed = off && 'opacity-60';
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:gap-x-4">
+      <div className={cn('sm:col-start-1 sm:row-start-1', dimmed)}><CommandAliasBadge>{command}</CommandAliasBadge></div>
+      <p className={cn('col-start-1 row-start-2 m-0 text-[13px] leading-snug text-fg-soft sm:col-span-2', dimmed)}>{detail}</p>
+      {roles && <div className={cn('col-span-2 row-start-3 sm:col-start-2 sm:row-start-1', dimmed)}>{roles}</div>}
+      <div className="col-start-2 row-span-2 row-start-1 flex sm:col-start-3 sm:row-span-1 sm:row-start-2">{children}</div>
     </div>
-    {children}
-  </div>
-);
+  );
+};
 
 const ShortcutRow = ({ shortcut: { name, enabled, taken }, target }: { shortcut: MusicShortcut; target: string }) => {
   const { t } = useTranslation();
@@ -48,15 +53,13 @@ const CommandRow = ({ command, guideTarget }: { command: MusicCommand; guideTarg
   const { name, enabled, allowedRoles } = command;
   const written = `${MUSIC_COMMAND} ${name}`;
   const who = t('music.commands.who', { command: written });
-  const [open, setOpen] = useState(false);
   const save = (changes: Partial<MusicCommand>) => send('PUT', ['commands', name], { enabled, allowedRoles, ...changes }, t('music.toast.saved'));
   return (
     <li className={rowClass} data-first-create={guideTarget}>
-      <CommandLine command={written} detail={t(`music.commands.does.${name as CommandName}`)} off={!enabled}>
-        <RolesButton label={who} roles={allowedRoles} open={open} controls={`${id}-who`} onOpenChange={setOpen} />
+      <CommandLine command={written} detail={t(`music.commands.does.${name as CommandName}`)} off={!enabled}
+        roles={<RolesLine id={`${id}-who`} legend={who} roles={allowedRoles} onSave={(roles) => save({ allowedRoles: roles })} />}>
         <Toggle soft aria-label={written} checked={enabled} disabled={pending} onCheckedChange={(checked) => void save({ enabled: checked })} />
       </CommandLine>
-      {open && <RolesEditor id={`${id}-who`} legend={who} roles={allowedRoles} onSave={(roles) => save({ allowedRoles: roles })} />}
     </li>
   );
 };
