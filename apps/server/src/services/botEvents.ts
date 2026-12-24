@@ -3,7 +3,7 @@ import type { Duplex } from 'stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
-import type { OverlayPreview } from '@runge-bot/contracts/overlay';
+import { OVERLAY_SOURCE_PARAM, overlaySourceSchema, type OverlayPreview, type OverlaySource } from '@runge-bot/contracts/overlay';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
 import type { ChannelRepository, OverlayRepository } from '@runge-bot/core/domain/ports';
 import { overlayTriggerKey } from '@runge-bot/contracts/overlay';
@@ -17,6 +17,12 @@ const API_PATH_PREFIX = '/api/';
 /** The overlays only send short notices about the music. */
 const MAX_OVERLAY_MESSAGE_BYTES = 4 * 1024;
 const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
+
+/** What a connection is for, from the query of its address: the alerts unless it says something else. */
+const readSource = (query: string): OverlaySource => {
+  const parsed = overlaySourceSchema.safeParse(new URLSearchParams(query).get(OVERLAY_SOURCE_PARAM));
+  return parsed.success ? parsed.data : 'alerts';
+};
 
 const sanitizeCommandEventText = (value: string, limit: number): string => value
   .split('')
@@ -108,6 +114,7 @@ const serializeCommandEvent = (event: CommandExecutedEvent, overlayTriggers: str
 
 /** One open overlay, for what is sent to it alone. */
 export interface OverlayConnection {
+  source: OverlaySource;
   send: (payload: string) => void;
 }
 
@@ -122,6 +129,8 @@ export interface BotEventsServerOptions {
   listener?: OverlayListener;
   /** Also told of every command that ran (redacted like the overlay events), with or without overlays. */
   onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
+  /** Told when a page of the overlay opens or closes. */
+  onConnectionsChange?: (channelId: number) => void;
   /** Told when an alert reached at least one overlay of the channel. */
   onOverlayAlert?: (channelId: number) => void;
 }
@@ -133,8 +142,8 @@ export interface BotEventsServerOptions {
  * (how the music goes) is for the listener.
  */
 export class BotEventsServer implements ChannelOverlays {
-  /** Open overlays by channel ID, each with the token it connected with. */
-  private readonly overlays = new Map<number, Map<WebSocket, string>>();
+  /** Open overlays by channel ID, each with the token it connected with and what it is for. */
+  private readonly overlays = new Map<number, Map<WebSocket, { token: string; source: OverlaySource }>>();
   /** When each trigger with a cooldown last sent an alert (by trigger ID). */
   private readonly lastAlerts = new Map<number, number>();
   private server: WebSocketServer | undefined;
@@ -168,6 +177,12 @@ export class BotEventsServer implements ChannelOverlays {
     httpServer.on('upgrade', onUpgrade);
     this.detach = () => httpServer.off('upgrade', onUpgrade);
     logger.info('Overlay events WebSocket ready at /events/<overlay token>.');
+  }
+
+  /** Which pages of the overlay are open. The panel's own preview never connects. */
+  public getConnections(channelId: number): Record<OverlaySource, boolean> {
+    const open = [...this.overlays.get(channelId)?.values() ?? []];
+    return { alerts: open.some(({ source }) => source === 'alerts'), music: open.some(({ source }) => source === 'music') };
   }
 
   /** Stops accepting overlays and closes every overlay connection. */
@@ -211,12 +226,12 @@ export class BotEventsServer implements ChannelOverlays {
       const payload = enabled.length ? serializeCommandEvent(event, enabled.map(overlayTriggerKey)) : undefined;
       const currentToken = await this.channels.getOverlayToken(channelId);
       let sent = 0;
-      for (const [ws, token] of overlays) {
+      for (const [ws, { token, source }] of overlays) {
         if (token !== currentToken) {
           logger.info('Closing an overlay whose token was regenerated.');
           this.forget(channelId, ws);
           ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
-        } else if (payload && ws.readyState === WebSocket.OPEN) {
+        } else if (payload && source === 'alerts' && ws.readyState === WebSocket.OPEN) {
           ws.send(payload);
           sent++;
         }
@@ -233,7 +248,7 @@ export class BotEventsServer implements ChannelOverlays {
     }
   }
 
-  /** Sends an authenticated panel preview to every currently connected overlay for this channel. */
+  /** Sends an authenticated panel preview to every currently connected overlay of the alerts of this channel. */
   public async sendPreview(channelId: number, preview: OverlayPreview): Promise<void> {
     const overlays = this.overlays.get(channelId);
     if (!overlays?.size) return;
@@ -241,11 +256,11 @@ export class BotEventsServer implements ChannelOverlays {
     if (!currentToken) return;
     const payload = JSON.stringify({ ...preview, token: currentToken });
     if (Buffer.byteLength(payload, 'utf8') > 512 * 1024) throw new Error('Overlay preview payload is too large.');
-    for (const [ws, token] of overlays) {
+    for (const [ws, { token, source }] of overlays) {
       if (token !== currentToken) {
         this.forget(channelId, ws);
         ws.close(POLICY_VIOLATION, 'Overlay token regenerated');
-      } else if (ws.readyState === WebSocket.OPEN) {
+      } else if (source === 'alerts' && ws.readyState === WebSocket.OPEN) {
         ws.send(payload);
       }
     }
@@ -271,7 +286,9 @@ export class BotEventsServer implements ChannelOverlays {
 
   /** Registers a connection under its channel when its path has a known overlay token, or closes it. */
   private async accept(wss: WebSocketServer, ws: WebSocket, request: IncomingMessage): Promise<void> {
-    const token = EVENTS_PATH.exec(request.url ?? '')?.[1];
+    const [pathname = '', query = ''] = (request.url ?? '').split('?', 2);
+    const token = EVENTS_PATH.exec(pathname)?.[1];
+    const source = readSource(query);
     const channelId = token ? await this.channels.getChannelIdByOverlayToken(token) : undefined;
     if (!token || channelId === undefined) {
       logger.error('Overlay connection with an unknown token. Disconnecting.');
@@ -283,12 +300,14 @@ export class BotEventsServer implements ChannelOverlays {
       ws.terminate();
       return;
     }
-    const overlays = this.overlays.get(channelId) ?? new Map<WebSocket, string>();
-    overlays.set(ws, token);
+    const overlays = this.overlays.get(channelId) ?? new Map<WebSocket, { token: string; source: OverlaySource }>();
+    overlays.set(ws, { token, source });
     this.overlays.set(channelId, overlays);
     logger.info('Overlay connected.');
+    this.options.onConnectionsChange?.(channelId);
     const { listener } = this.options;
     const connection: OverlayConnection = {
+      source,
       send: (payload) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(payload, (error) => { if (error) logger.error('Could not send to the overlay:', error.message); });
       },
@@ -303,6 +322,7 @@ export class BotEventsServer implements ChannelOverlays {
     ws.on('close', () => {
       this.forget(channelId, ws);
       listener?.overlayClosed(channelId, connection);
+      this.options.onConnectionsChange?.(channelId);
       logger.info('Overlay disconnected.');
     });
   }

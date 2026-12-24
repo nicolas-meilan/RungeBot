@@ -70,6 +70,10 @@ export class SharedModule {
           provide: BotEventsServer,
           useFactory: (events: EventBus, players: MusicPlayers) => new BotEventsServer(repos.channels, repos.overlay, {
             listener: players,
+            onConnectionsChange: (channelId) => {
+              events.publish({ type: 'channel.changed', channelId, resource: 'overlay-connections' });
+              events.publish({ type: 'channel.changed', channelId, resource: 'music' });
+            },
             onCommandExecuted: (channelId, { command, source, response }) => {
               usage.count(channelId, RUN_COUNTERS[source]);
               events.publish({ type: 'command.executed', channelId, command, source, response });

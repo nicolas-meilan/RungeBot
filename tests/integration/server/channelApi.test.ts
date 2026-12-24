@@ -90,6 +90,7 @@ const ROUTES: Array<[method: string, path: string, body?: unknown, broadcasterOn
   ['GET', '/overlay', undefined, true],
   ['POST', '/overlay/token', undefined, true],
   ['GET', '/overlay/settings', undefined, true],
+  ['GET', '/overlay/connections', undefined, true],
   ['POST', '/overlay/preview', {
     type: 'RUNGE_OVERLAY_PREVIEW',
     config: { width: 1920, height: 1080, triggers: [{

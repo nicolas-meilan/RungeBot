@@ -5,7 +5,7 @@ import { apiRequest, type RequestOptions } from '../api/apiClient';
 import { changedQueriesKey, channelResourceKey } from '../api/keys';
 
 /** The resources the panel reads and writes; an import changes all of them. */
-type ContentResource = Extract<ChannelResource, 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'variables' | 'settings' | 'overlay' | 'music'>;
+type ContentResource = Extract<ChannelResource, 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'variables' | 'settings' | 'overlay' | 'overlay-connections' | 'music'>;
 type WrittenResource = ContentResource | 'import';
 
 /** The path of a channel's route: /api/channels/:id/<path>. Names in it are encoded. */

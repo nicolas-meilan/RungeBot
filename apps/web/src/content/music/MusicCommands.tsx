@@ -3,7 +3,6 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MusicCommand, MusicState } from '@runge-bot/contracts/music';
 import { Button } from '../../ui/Button';
-import { Card, CardHeader } from '../../ui/Card';
 import { cn } from '../../ui/cn';
 import { CommandAliasBadge } from '../../ui/CommandAliasBadge';
 import { Switch } from '../../ui/Switch';
@@ -11,12 +10,14 @@ import { allowedRolesLabel } from '../commands/commandForm';
 import { RoleChoice } from '../commands/RoleChoice';
 import type { en } from '../../i18n/en';
 import { MUSIC_COMMAND, MUSIC_SHORTCUT_TARGETS } from './music';
+import { MusicSection } from './MusicSection';
 import { NameTakenNotice } from './NameTakenNotice';
 import { useMusicWrite } from './useMusic';
 
 type CommandName = keyof typeof en.music.commands.does;
 
-const rowClass = 'flex flex-col gap-3 rounded-xl border border-line bg-bg/40 px-4 py-3';
+const rowClass = 'flex flex-col gap-1 border-t border-line/70 py-3';
+const listClass = 'm-0 grid list-none items-start gap-x-10 p-0 lg:grid-cols-2';
 
 const CommandRow = ({ command }: { command: MusicCommand }) => {
   const { t } = useTranslation();
@@ -44,15 +45,14 @@ const CommandRow = ({ command }: { command: MusicCommand }) => {
 };
 
 /** The commands that come with the music, turned on and off one by one. */
-export const MusicCommandsCard = ({ state }: { state: MusicState }) => {
+export const MusicCommandsSection = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const { send, pending } = useMusicWrite();
   return (
-    <Card aria-labelledby="music-commands-title" className="xl:col-span-2">
-      <CardHeader id="music-commands-title" title={t('music.commands.title')} icon={<SquareTerminal aria-hidden />} description={t('music.commands.description')} />
+    <MusicSection id="music-commands-title" title={t('music.commands.title')} icon={<SquareTerminal aria-hidden />} description={t('music.commands.description')}>
       <h3 className="m-0 text-sm font-semibold text-fg">{t('music.commands.shortcuts')}</h3>
-      <ul data-first-create="music-commands" className="m-0 grid list-none items-start gap-3 p-0 lg:grid-cols-2">
+      <ul data-first-create="music-commands" className={listClass}>
         {state.shortcuts.map(({ name, enabled, taken }) => (
           <li key={name} className={rowClass}>
             <Switch
@@ -65,9 +65,9 @@ export const MusicCommandsCard = ({ state }: { state: MusicState }) => {
         ))}
       </ul>
       <h3 className="m-0 text-sm font-semibold text-fg">{t('music.commands.all')}</h3>
-      <ul className="m-0 grid list-none items-start gap-3 p-0 lg:grid-cols-2">
+      <ul className={listClass}>
         {state.commands.map((command) => <CommandRow key={command.name} command={command} />)}
       </ul>
-    </Card>
+    </MusicSection>
   );
 };

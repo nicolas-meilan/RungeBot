@@ -68,6 +68,8 @@ export interface MusicSettings {
   enabled: boolean;
   /** Off: the overlay plays the song without showing the video. */
   videoVisible: boolean;
+  /** On: the music plays in a source of its own, so the streaming program can handle its sound apart. */
+  separateSource: boolean;
   layout: MusicLayout;
   /** 0 to 100. */
   volume: number;
@@ -90,6 +92,7 @@ export interface MusicSettings {
 export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
   enabled: false,
   videoVisible: true,
+  separateSource: false,
   layout: { x: 1400, y: 770, width: 480, height: 270 },
   volume: 50,
   paused: false,

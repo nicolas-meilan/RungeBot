@@ -95,6 +95,7 @@ const mockOverlayEditor = () => {
   ];
   network.use(
     http.get(`${channelApi}`, () => HttpResponse.json({ url: OVERLAY_URL })),
+    http.get(`${channelApi}/connections`, () => HttpResponse.json({ alerts: false, music: null })),
     http.post(`${channelApi}/token`, () => HttpResponse.json({ url: NEW_OVERLAY_URL })),
     http.get(`${channelApi}/settings`, () => HttpResponse.json(canvas)),
     http.put(`${channelApi}/settings`, async ({ request }) => {
@@ -384,6 +385,20 @@ describe('settings', () => {
       await screen.findByLabelText('Server URL');
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+
+  it('says, live, whether the overlay is open somewhere', async () => {
+    mockSession();
+    mockOverlayEditor();
+    let alerts = false;
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/overlay/connections', () => HttpResponse.json({ alerts, music: null })));
+    const events = mockPanelEvents();
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/overlay');
+    expect(await screen.findByText('Overlay not connected')).toBeTruthy();
+    await waitFor(() => expect(events.clients).toHaveLength(1));
+    alerts = true;
+    events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'overlay-connections' });
+    expect(await screen.findByText('Overlay connected')).toBeTruthy();
   });
 
   it('shows a change made somewhere else', async () => {

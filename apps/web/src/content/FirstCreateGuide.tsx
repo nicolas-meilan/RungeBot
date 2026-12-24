@@ -194,9 +194,9 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
   ],
 };
 
-/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. With `controlled`, the page decides the step from what was done, so there is no way back. `again`: the help button opened it. */
-export const FirstCreateCoach = ({ resource, active, again = false, onClose, onFinish = onClose, showVariablesPanel = false, controlled }: {
-  resource: GuidedResource; active: boolean; again?: boolean; onClose: () => void; onFinish?: () => void; showVariablesPanel?: boolean;
+/** Short spotlight guide shared by the first manual create flow for each section and the first AI setup. `onFinish` (default `onClose`) runs after the last step. With `controlled`, the page decides the step from what was done, so there is no way back. `again`: the help button opened it. `onStep` hears each step, for a page that has to show where it is. */
+export const FirstCreateCoach = ({ resource, active, again = false, onClose, onFinish = onClose, onStep, showVariablesPanel = false, controlled }: {
+  resource: GuidedResource; active: boolean; again?: boolean; onClose: () => void; onFinish?: () => void; onStep?: (step: string) => void; showVariablesPanel?: boolean;
   controlled?: { step: number; onNext: () => void };
 }) => {
   const { t } = useTranslation();
@@ -206,6 +206,7 @@ export const FirstCreateCoach = ({ resource, active, again = false, onClose, onF
   const step = controlled?.step ?? ownStep;
   const [rect, setRect] = useState<{ x: number; y: number; width: number; height: number; left: number; top: number }>();
   const resourceSteps = steps[resource];
+  useEffect(() => { if (active) onStep?.(resourceSteps[step]!); }, [active, onStep, resourceSteps, step]);
   useEffect(() => {
     if (!active) return;
     const targetOf = (name?: string) => document.querySelector<HTMLElement>(`[data-first-create="${resource}-${name}"]`);
@@ -232,15 +233,29 @@ export const FirstCreateCoach = ({ resource, active, again = false, onClose, onF
             : Math.max(12, box.top - height - 14);
       setRect({ x: box.left - 8, y: box.top - 8, width: box.width + 16, height: box.height + 16, left, top });
     };
-    // The field grows with its messages, and both when the fonts load.
-    const resizes = new ResizeObserver(update);
-    const frame = requestAnimationFrame(() => {
+    const bringUp = () => {
+      const target = targetOf(resourceSteps[step]);
       // The AI's options fill more than a screen: bring the step's one up, with room for the text below it.
-      if (resource === 'ai') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'start' });
+      if (resource === 'ai') target?.scrollIntoView({ block: 'start' });
       // The form of a reaction can too: its phrases show a preview. So can the overlay's canvas on a phone, and the options of the music.
       // Asked for with the button, from anywhere on the page, any field can be out of sight.
-      else if (again || resource === 'reactions' || resource === 'overlay' || resource === 'music') targetOf(resourceSteps[step])?.scrollIntoView({ block: 'center' });
-      for (const element of [targetOf(resourceSteps[step]), dialog.current]) if (element) resizes.observe(element);
+      else if (again || resource === 'reactions' || resource === 'overlay' || resource === 'music') target?.scrollIntoView({ block: 'center' });
+    };
+    /** The page is still opening the part that has the field. */
+    let hidden = false;
+    // The field grows with its messages, and both when the fonts load.
+    const resizes = new ResizeObserver(() => {
+      if (hidden && targetOf(resourceSteps[step])?.offsetHeight) {
+        hidden = false;
+        bringUp();
+      }
+      update();
+    });
+    const frame = requestAnimationFrame(() => {
+      const target = targetOf(resourceSteps[step]);
+      hidden = !!target && !target.offsetHeight;
+      bringUp();
+      for (const element of [target, dialog.current]) if (element) resizes.observe(element);
       update();
     });
     window.addEventListener('resize', update);

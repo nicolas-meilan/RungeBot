@@ -41,9 +41,9 @@ const turnOn = () => api('/settings', { method: 'PUT', body: { enabled: true } }
 const add = (number: number) => api('/queue', { method: 'POST', body: { song: videoLink(number) } });
 
 /** An overlay page as OBS opens it: what the server told it last, and a way to answer. */
-const openOverlay = async (active = true) => {
+const openOverlay = async (active = true, query = '') => {
   const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
-  const socket = new WebSocket(`${url.replace('http', 'ws')}/events/${token}`);
+  const socket = new WebSocket(`${url.replace('http', 'ws')}/events/${token}${query}`);
   overlays.push(socket);
   const received: MusicPlayerMessage[] = [];
   socket.on('message', (data) => {
@@ -168,6 +168,47 @@ describe('the overlay that plays', () => {
     expect(second.last().song).toMatchObject({ startSeconds: 42 });
     second.socket.close();
     await first.plays(1);
+  });
+
+  it('is the one of the music while it has its own source, and the alerts never reach it', async () => {
+    await turnOn();
+    const connections = async () => (await request(url, base.replace(/music$/, 'overlay/connections'), { cookie })).body;
+    await expect(connections()).resolves.toEqual({ alerts: false, music: null });
+    const alerts = await openOverlay();
+    await add(1);
+    await alerts.plays(1);
+    alerts.send({ type: 'MUSIC_PROGRESS', id: alerts.last().song!.id, seconds: 30 });
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    // Turned on without its source: nothing plays, and the panel can say which of the two is missing.
+    await api('/settings', { method: 'PUT', body: { separateSource: true } });
+    await alerts.plays(null);
+    await expect(connections()).resolves.toEqual({ alerts: true, music: false });
+    await expect(state()).resolves.toMatchObject({ playerConnected: false, overlayConnected: true });
+
+    const music = await openOverlay(true, '?source=music');
+    const heard: string[] = [];
+    music.socket.on('message', (data) => heard.push((JSON.parse(String(data)) as { type: string }).type));
+    const shown = vi.fn();
+    alerts.socket.on('message', (data) => { if (String(data).includes('RUNGE_OVERLAY_PREVIEW')) shown(); });
+    await music.plays(1);
+    expect(music.last().song).toMatchObject({ startSeconds: 30 });
+    await expect(connections()).resolves.toEqual({ alerts: true, music: true });
+    await expect(state()).resolves.toMatchObject({ playerConnected: true, overlayConnected: true });
+    await expect(request(url, base.replace(/music$/, 'overlay/preview'), {
+      cookie, method: 'POST', body: { type: 'RUNGE_OVERLAY_PREVIEW', config: { width: 1920, height: 1080, triggers: [{ key: 'builtin:help', trigger: { sourceType: 'builtin', command: 'help' }, enabled: true, elements: [] }] }, event: { type: 'COMMAND_EXECUTED', key: null, value: { overlayTriggers: [], data: {}, response: '' } } },
+    })).resolves.toMatchObject({ status: 204 });
+    await vi.waitFor(() => expect(shown).toHaveBeenCalled());
+    expect(heard).not.toContain('RUNGE_OVERLAY_PREVIEW');
+
+    music.socket.close();
+    await vi.waitFor(async () => expect((await state()).playerConnected).toBe(false));
+    expect(alerts.last().song).toBeNull();
+    // Off again, the overlay plays, even if the other source is still open.
+    const forgotten = await openOverlay(true, '?source=music');
+    await api('/settings', { method: 'PUT', body: { separateSource: false } });
+    await alerts.plays(1);
+    await forgotten.plays(null);
+    await expect(connections()).resolves.toEqual({ alerts: true, music: null });
   });
 
   it('leaves its place when the browser does not let it play sound', async () => {

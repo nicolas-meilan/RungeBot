@@ -61,7 +61,10 @@ const isPreview = (value: unknown, token: string): value is PreviewMessage => {
 };
 
 const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
-  const previewMode = new URLSearchParams(window.location.search).get('preview') === '1';
+  const params = new URLSearchParams(window.location.search);
+  const previewMode = params.get('preview') === '1';
+  /** This page is only for the music, in a source of its own (contracts/overlay.ts, overlaySourceSchema): the server sends it no alerts. */
+  const musicOnly = params.get('source') === 'music';
   const active = new Map<number, { node: HTMLElement; done: () => void }>();
   const waiting: Array<() => void> = [];
   let queueBusy = false;
@@ -158,7 +161,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const connect = (): void => {
     if (stopped) return;
-    socket = new WebSocket(runtime.eventsUrl);
+    socket = new WebSocket(musicOnly ? `${runtime.eventsUrl}?source=music` : runtime.eventsUrl);
     socket.onopen = () => {
       reconnectDelay = 500;
       music.announce();
@@ -214,7 +217,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     return;
   }
   connect();
-  const previews = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(PREVIEW_CHANNEL);
+  const previews = musicOnly || typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(PREVIEW_CHANNEL);
   previews?.addEventListener('message', (event: MessageEvent) => {
     if (isPreview(event.data, runtime.token)) preview(event.data);
   });

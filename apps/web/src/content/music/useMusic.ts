@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { musicStateSchema, type MusicSettingsChanges } from '@runge-bot/contracts/music';
+import { changedQueriesKey } from '../../api/keys';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
@@ -13,12 +15,18 @@ export const useMusicWrite = () => {
   const channel = useCurrentChannel();
   const write = useChannelWrite(channel.id, 'music');
   const { report } = useResultToast();
+  const queryClient = useQueryClient();
   const send = (method: 'POST' | 'PUT' | 'DELETE', parts: string[], body: unknown, done: string): Promise<boolean> => (
     report(write.mutateAsync({ path: channelPath(channel.id, 'music', ...parts), method, ...(body === undefined ? {} : { body }) }), done)
   );
   return {
     pending: write.isPending,
     send,
-    saveSettings: (changes: MusicSettingsChanges, done: string) => send('PUT', ['settings'], changes, done),
+    saveSettings: async (changes: MusicSettingsChanges, done: string): Promise<boolean> => {
+      const saved = await send('PUT', ['settings'], changes, done);
+      // Which source plays the music is part of what the overlay's dialog shows.
+      if (changes.separateSource !== undefined) void queryClient.invalidateQueries({ queryKey: changedQueriesKey(channel.id, 'overlay-connections') });
+      return saved;
+    },
   };
 };

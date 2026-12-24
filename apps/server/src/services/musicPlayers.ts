@@ -3,6 +3,7 @@ import type { MusicQueueItem, MusicSettings } from '@runge-bot/core/domain/music
 import { quoteSong } from '@runge-bot/core/services/music/musicChat';
 import type { MusicService } from '@runge-bot/core/useCases/music';
 import logger from '@runge-bot/core/utils/logger';
+import type { OverlaySource } from '@runge-bot/contracts/overlay';
 import type { OverlayConnection, OverlayListener } from './botEvents';
 
 /** Playlist songs in a row that cannot be played before it stops trying (until something changes). */
@@ -31,7 +32,7 @@ interface ChannelPlayers {
 export interface MusicPlayersOptions {
   /** What the bot says when it skips a song somebody asked for. */
   announce?: (channelId: number, message: string) => void;
-  /** What the panel shows changed by itself: an overlay that can play came or went, or a song of the playlist started. */
+  /** What the panel shows changed by itself: there is an overlay to play or there is none, or a song of the playlist started. */
   onChange?: (channelId: number) => void;
 }
 
@@ -44,7 +45,7 @@ export class MusicPlayers implements OverlayListener {
 
   constructor(private readonly music: MusicService, private readonly options: MusicPlayersOptions = {}) {}
 
-  /** Whether an overlay that can play is open. */
+  /** Whether the overlay that plays is open: when the music has its own source, that one. */
   public isConnected(channelId: number): boolean {
     return this.channels.get(channelId)?.chosen !== undefined;
   }
@@ -70,7 +71,12 @@ export class MusicPlayers implements OverlayListener {
   public overlayClosed(channelId: number, connection: OverlayConnection): void {
     const channel = this.channels.get(channelId);
     if (!channel?.players.delete(connection)) return;
-    if (this.choose(channelId, channel)) void this.sync(channelId);
+    if (channel.chosen?.connection === connection) {
+      channel.chosen = undefined;
+      // Another one takes the song, or the panel says there is none.
+      if (channel.players.size) void this.sync(channelId);
+      else this.options.onChange?.(channelId);
+    }
     if (!channel.players.size) this.channels.delete(channelId);
   }
 
@@ -78,12 +84,13 @@ export class MusicPlayers implements OverlayListener {
     if (message.type === 'MUSIC_READY') {
       const channel = this.channelOf(channelId);
       const known = channel.players.get(connection);
+      if (known?.active === message.active) return;
       if (known) known.active = message.active;
       else {
         channel.failedPlaylistSongs = 0;
         channel.players.set(connection, { connection, active: message.active, blocked: false });
       }
-      if (this.choose(channelId, channel) || !known) await this.sync(channelId);
+      await this.sync(channelId);
       return;
     }
     const channel = this.channels.get(channelId);
@@ -91,7 +98,7 @@ export class MusicPlayers implements OverlayListener {
     if (!channel || !player) return;
     if (message.type === 'MUSIC_BLOCKED') {
       player.blocked = true;
-      if (this.choose(channelId, channel)) await this.sync(channelId);
+      await this.sync(channelId);
       return;
     }
     // One that no longer plays can still be telling how its last song went.
@@ -140,20 +147,20 @@ export class MusicPlayers implements OverlayListener {
     return channel;
   }
 
-  /** Keeps the overlay that plays unless it left, or OBS now shows another instead. Whether it changed. */
-  private choose(channelId: number, channel: ChannelPlayers): boolean {
-    const usable = [...channel.players.values()].filter(({ blocked }) => !blocked);
+  /** Keeps the overlay that plays unless it left, its scene went away and another shows, or the music changed of source. */
+  private choose(channelId: number, channel: ChannelPlayers, source: OverlaySource): void {
+    const usable = [...channel.players.values()].filter(({ blocked, connection }) => !blocked && connection.source === source);
     const stays = channel.chosen && usable.includes(channel.chosen) ? channel.chosen : undefined;
     const chosen = stays?.active ? stays : usable.find(({ active }) => active) ?? stays ?? usable[0];
-    if (chosen === channel.chosen) return false;
+    if (chosen === channel.chosen) return;
     const connected = !!channel.chosen;
     channel.chosen = chosen;
     if (connected !== !!chosen) this.options.onChange?.(channelId);
-    return true;
   }
 
   private async send(channelId: number, channel: ChannelPlayers): Promise<void> {
     const settings = await this.music.getSettings(channelId);
+    this.choose(channelId, channel, settings.separateSource ? 'music' : 'alerts');
     let current: MusicQueueItem | undefined;
     if (settings.enabled) {
       [current] = await this.music.getQueue(channelId);

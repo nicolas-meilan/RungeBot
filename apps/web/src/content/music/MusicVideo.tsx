@@ -5,7 +5,6 @@ import type { MusicState } from '@runge-bot/contracts/music';
 import { overlayAssetSchema, overlayCatalogSchema, overlaySettingsSchema } from '@runge-bot/contracts/overlay';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
-import { Card, CardHeader } from '../../ui/Card';
 import { FormActions } from '../../ui/form';
 import { ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
@@ -16,12 +15,13 @@ import { LayoutFields } from '../overlay/LayoutFields';
 import { fitLayout, type Layout } from '../overlay/overlayModel';
 import { channelPath, useChannelQuery } from '../resources';
 import { alertBoxes, coveredAlerts, MIN_VIDEO_SIZE, sameLayout } from './music';
+import { MusicSection } from './MusicSection';
 import { useMusicWrite } from './useMusic';
 
 const VIDEO = 'video';
 
 /** Where the video shows on the overlay's canvas, with the alerts behind it, and whether it shows. */
-export const MusicVideoCard = ({ state }: { state: MusicState }) => {
+export const MusicVideoSection = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const channel = useCurrentChannel();
@@ -40,8 +40,7 @@ export const MusicVideoCard = ({ state }: { state: MusicState }) => {
   const layout = moved ?? saved;
   const dirty = !!moved && !sameLayout(moved, saved);
   return (
-    <Card aria-labelledby="music-video-title" className="xl:col-span-2">
-      <CardHeader id="music-video-title" title={t('music.video.title')} icon={<MonitorPlay aria-hidden />} description={t('music.video.description')} />
+    <MusicSection id="music-video-title" title={t('music.video.title')} icon={<MonitorPlay aria-hidden />} description={t('music.video.description')}>
       <Switch id={`${id}-visible`} label={t('music.video.visible')} hint={t('music.video.visibleHint')} checked={videoVisible} disabled={pending}
         onCheckedChange={(checked) => void saveSettings({ videoVisible: checked }, t('music.toast.saved'))} />
       <ErrorMessage error={canvas.error} />
@@ -80,6 +79,6 @@ export const MusicVideoCard = ({ state }: { state: MusicState }) => {
           </>
         );
       })()}
-    </Card>
+    </MusicSection>
   );
 };

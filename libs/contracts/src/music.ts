@@ -29,6 +29,7 @@ export type MusicQueueItem = z.infer<typeof musicQueueItemSchema>;
 export const musicSettingsSchema = z.object({
   enabled: z.boolean(),
   videoVisible: z.boolean(),
+  separateSource: z.boolean(),
   layout: overlayElementLayoutSchema,
   volume: z.number().int(),
   paused: z.boolean(),
@@ -68,8 +69,10 @@ export const musicStateSchema = z.object({
   providers: z.array(z.object({ id: musicProviderSchema, hasKey: z.boolean() })),
   /** The first song is playing. */
   queue: z.array(musicQueueItemSchema),
-  /** An overlay is open and plays the songs. */
+  /** The overlay that plays the songs is open: the one of the alerts, or the music's own (separateSource). */
   playerConnected: z.boolean(),
+  /** The overlay of the alerts is open. */
+  overlayConnected: z.boolean(),
 });
 export type MusicState = z.infer<typeof musicStateSchema>;
 
@@ -109,7 +112,7 @@ export type MusicPlaylist = z.infer<typeof musicPlaylistSchema>;
 /** What the server sends to each open overlay: everything it has to do, whole every time. */
 export interface MusicPlayerMessage {
   type: 'MUSIC_STATE';
-  /** Null: this overlay plays nothing (the music is off, nothing waits, or another overlay of the channel plays). */
+  /** Null: this overlay plays nothing (the music is off, nothing waits, or another source of the channel plays). */
   song: { id: number; provider: MusicProviderId; trackId: string; startSeconds: number } | null;
   paused: boolean;
   volume: number;

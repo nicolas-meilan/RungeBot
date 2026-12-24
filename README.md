@@ -1037,11 +1037,13 @@ The chat asks for songs and they play in the channel's [overlay](#obs-integratio
 - **Playlist**: plays at random while nobody is waiting. It can also be the only thing the chat may ask for.
 - **Copyright** is up to the streamer: a song can mute a VOD or bring a claim.
 
-When a channel has the overlay open more than once, only one page plays: the one OBS shows. The queue is in the database, so it survives a restart; a song that was playing starts again.
+**A source of its own** (off by default, `separateSource`). `/overlay/<token>?source=music` is the same page with only the music, so the streaming program can handle its sound apart from the alerts: leave it out of Twitch's VOD track, for example ([how](https://rungebot.app/docs/music/#separate-sound)). While it is on, the overlay without that parameter never plays songs, and while it is off, the one with it stays silent. The token is the same, so regenerating it changes both URLs. The panel shows, live, whether each one is open anywhere (`GET overlay/connections`); its own preview does not count.
+
+When a channel has the page that plays open more than once, only one plays: the one that is visible. The queue is in the database, so it survives a restart; a song that was playing starts again.
 
 The core asks each provider (`libs/core/src/services/music/providers.ts`) for the songs, and the overlay page plays them (`apps/overlay/src/music.ts`). YouTube is the only one today; another needs its entry in `MUSIC_PROVIDER_IDS` and in the contracts, its `MusicProvider`, and something that plays it.
 
-**Protocol.** The page sends `MUSIC_READY` (with `active`: whether OBS shows it) through the overlay's WebSocket, and from then on receives everything it has to do, whole, after every change:
+**Protocol.** The page sends `MUSIC_READY` (with `active`: whether it is visible, as OBS or the browser says) through the overlay's WebSocket, and from then on receives everything it has to do, whole, after every change:
 
 ```json
 {
@@ -1194,6 +1196,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /variables`, `PUT /variables/<NAME>`, `DELETE /variables/<NAME>` | broadcaster | [User variables](#user-variables): only names are listed; `PUT` takes `{ value }`. |
 | `GET /settings`, `PUT /settings/<key>`, `DELETE /settings/<key>` | broadcaster | [Settings](#channel-settings): `{ settings, stored }`; `PUT` takes `{ value }` of the setting's type; `DELETE` puts the default back. The bot uses them at once. |
 | `GET /overlay`, `POST /overlay/token` | broadcaster | The [overlay URL](#obs-integration); `POST` replaces its token, and the overlays with the old one disconnect at once. |
+| `GET /overlay/connections` | broadcaster | Whether the overlay is open anywhere, and the music's source (`null` while it has none of its own). |
 | `GET /overlay/settings`, `PUT /overlay/settings` | broadcaster | Overlay canvas size; defaults to 1920×1080. |
 | `GET /overlay/catalog` | broadcaster | Lists available triggers (built-in/channel commands, supported Twitch events, and channel rewards) together with their configured elements, if any. |
 | `PUT /overlay/triggers`, `POST /overlay/triggers/remove` | broadcaster | Saves or removes a trigger configuration. A trigger has ordered, independent elements of type media, text, HTML/CSS/JS, or HTTPS iframe; each defaults to 10 seconds. A media element can use one library file. A trigger may have a cooldown (`cooldownSeconds`, up to a day): after an alert, it sends no other for that long, whoever fires it; the command or event still runs. With `queued`, its alerts wait for the other queued ones (up to 20) instead of showing at once. |
@@ -1483,6 +1486,7 @@ erDiagram
         int max_duration_seconds "nullable: any length"
         boolean playlist_enabled "default true"
         boolean playlist_only "default false"
+        boolean separate_source "default false"
     }
     music_provider_key {
         int user_id PK, FK

@@ -23,6 +23,7 @@ export const selectMusicSettings = async (query: Kysely<Tables>, permissions: Pe
   return {
     enabled: row.enabled === 1,
     videoVisible: row.video_visible === 1,
+    separateSource: row.separate_source === 1,
     layout: { x: row.x, y: row.y, width: row.width, height: row.height },
     volume: row.volume,
     paused: row.paused === 1,
@@ -41,6 +42,7 @@ const toColumns = (permissions: Permissions, changes: Partial<MusicSettings>): U
   const columns: Updateable<MusicSettingsTable> = {
     enabled: flag(changes.enabled),
     video_visible: flag(changes.videoVisible),
+    separate_source: flag(changes.separateSource),
     ...changes.layout && { x: changes.layout.x, y: changes.layout.y, width: changes.layout.width, height: changes.layout.height },
     volume: changes.volume,
     paused: flag(changes.paused),

@@ -12,6 +12,7 @@ import {
   isMusicProviderId, MUSIC_PROVIDER_IDS, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem, type MusicSettings,
 } from '@runge-bot/core/domain/music';
 import type { Services } from '@runge-bot/core/useCases/index';
+import { BotEventsServer } from '../../../services/botEvents';
 import { MusicPlayers } from '../../../services/musicPlayers';
 import { SERVICES } from '../../tokens';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
@@ -40,6 +41,7 @@ export class MusicController {
   constructor(
     @Inject(SERVICES) private readonly services: Services,
     @Inject(MusicPlayers) private readonly players: MusicPlayers,
+    @Inject(BotEventsServer) private readonly overlays: BotEventsServer,
   ) {}
 
   @Get()
@@ -58,6 +60,7 @@ export class MusicController {
       providers,
       queue: queue.map(toQueueItem),
       playerConnected: this.players.isConnected(databaseId),
+      overlayConnected: this.overlays.getConnections(databaseId).alerts,
     };
   }
 

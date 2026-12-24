@@ -21,6 +21,7 @@ import { FirstCreateCoach, useFirstCreateGuide } from '../FirstCreateGuide';
 import { BaseAlertsDialog, BaseAlertsNotice } from './BaseAlertsDialog';
 import { BASE_ALERT_EVENTS } from './baseAlerts';
 import { BrowserSource } from './BrowserSource';
+import { ConnectionStatus, useOverlayConnections } from './ConnectionStatus';
 import { OverlayCanvas, type CanvasTab } from './OverlayCanvas';
 import { TriggerEditor } from './TriggerEditor';
 import { TriggerList } from './TriggerList';
@@ -57,6 +58,7 @@ export const OverlayPage = () => {
   const id = useId();
   const basePath = channelPath(channel.id, 'overlay');
   const overlay = useChannelQuery(channel.id, 'overlay', basePath, overlaySchema);
+  const connections = useOverlayConnections(channel.id);
   const settings = useChannelQuery(channel.id, 'overlay', `${basePath}/settings`, overlaySettingsSchema);
   const catalog = useChannelQuery(channel.id, 'overlay', `${basePath}/catalog`, overlayCatalogSchema);
   const assets = useChannelQuery(channel.id, 'overlay', `${basePath}/assets`, overlayAssetSchema.array());
@@ -268,13 +270,13 @@ export const OverlayPage = () => {
 
   return (
     <div data-testid="overlay-page" className="@container flex h-full min-h-0 flex-col gap-3">
-      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} actions={<>
+      <PageHeader titleId={`${id}-title`} title={t('overlay.title')} description={t('overlay.description')} status={connections && <ConnectionStatus connected={connections.alerts} />} actions={<>
         <BaseAlertsDialog
           open={baseAlertsOpen} onOpenChange={setBaseAlertsOpen} ready={loaded} highlighted={offersBaseAlerts}
           canvas={saved} taken={takenEvents} pending={saveTrigger.isPending} onSave={(triggers) => void saveBaseAlerts(triggers)}
         />
         <BrowserSource
-          id={id} channelId={channel.id} url={url} pending={overlay.isPending}
+          channelId={channel.id} url={url} pending={overlay.isPending}
           onOpenChange={(open) => { setSourceOpen(open); if (!open && guideActive && hasAlerts) showTest(); }}
         />
         <GuideLink page="channel" section="overlay" />

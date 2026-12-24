@@ -11,6 +11,7 @@ export const musicMigration: Migration = {
       user_id INTEGER PRIMARY KEY,
       enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
       video_visible INTEGER NOT NULL DEFAULT 1 CHECK (video_visible IN (0, 1)),
+      separate_source INTEGER NOT NULL DEFAULT 0 CHECK (separate_source IN (0, 1)),
       x INTEGER NOT NULL DEFAULT 1400 CHECK (x >= 0),
       y INTEGER NOT NULL DEFAULT 770 CHECK (y >= 0),
       width INTEGER NOT NULL DEFAULT 480 CHECK (width >= 200),

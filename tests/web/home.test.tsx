@@ -41,6 +41,7 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
     http.get('/api/channels/:channelId/timers', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/lists', () => HttpResponse.json([])),
     http.get('/api/channels/:channelId/overlay/catalog', () => HttpResponse.json([])),
+    http.get('/api/channels/:channelId/overlay/connections', () => HttpResponse.json({ alerts: false, music: null })),
     http.get('/api/channels/:channelId/overlay/settings', () => HttpResponse.json({ width: 1920, height: 1080 })),
     http.get('/api/channels/:channelId/overlay', () => HttpResponse.json({ url: 'http://localhost:3000/overlay/secret-token' })),
     http.post('/api/channels/:channelId/commands', async ({ request }) => {

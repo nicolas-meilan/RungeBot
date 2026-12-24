@@ -230,6 +230,7 @@ export interface MusicSettingsTable {
   max_duration_seconds: number | null;
   playlist_enabled: Generated<number>;
   playlist_only: Generated<number>;
+  separate_source: Generated<number>;
 }
 
 /** The channel's own API key of a provider of songs, encrypted. */

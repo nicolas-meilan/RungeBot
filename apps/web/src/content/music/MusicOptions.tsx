@@ -1,20 +1,22 @@
-import { Gauge, Search } from 'lucide-react';
+import { AudioLines, Gauge, ListMusic, Search } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MusicSettingsChanges, MusicState } from '@runge-bot/contracts/music';
 import { DocsLink } from '../../docs/DocsLink';
 import { Button } from '../../ui/Button';
-import { Card, CardHeader } from '../../ui/Card';
 import { Field, FormActions, FormRow, Input } from '../../ui/form';
 import { Select } from '../../ui/Select';
+import { Switch } from '../../ui/Switch';
 import { UnsavedChangesGuard } from '../../ui/UnsavedChangesGuard';
+import { ConnectionStatus } from '../overlay/ConnectionStatus';
 import { roleLabel } from '../commands/commandForm';
 import { MAX_QUEUE, toLimits, toLimitsForm, type LimitsForm } from './music';
+import { MusicSection } from './MusicSection';
 import { useMusicWrite } from './useMusic';
 
 const NO_ROLE = 'none';
 
-export const MusicLimitsCard = ({ state }: { state: MusicState }) => {
+export const MusicLimitsSection = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const { saveSettings, pending } = useMusicWrite();
@@ -28,9 +30,8 @@ export const MusicLimitsCard = ({ state }: { state: MusicState }) => {
     void saveSettings(toLimits(form) as MusicSettingsChanges, t('music.toast.saved')).then((done) => { if (done) setChanges({}); });
   };
   return (
-    <Card aria-labelledby="music-limits-title">
+    <MusicSection id="music-limits-title" title={t('music.limits.title')} icon={<Gauge aria-hidden />} description={t('music.limits.description')}>
       <UnsavedChangesGuard dirty={dirty} />
-      <CardHeader id="music-limits-title" title={t('music.limits.title')} icon={<Gauge aria-hidden />} description={t('music.limits.description')} />
       <form className="flex flex-col gap-4" onSubmit={submit} aria-labelledby="music-limits-title">
         <FormRow>
           <Field label={t('music.limits.user')} htmlFor={`${id}-user`}>
@@ -49,12 +50,49 @@ export const MusicLimitsCard = ({ state }: { state: MusicState }) => {
         </FormRow>
         <FormActions><Button type="submit" variant="primary" disabled={!dirty || pending}>{t('common.save')}</Button></FormActions>
       </form>
-    </Card>
+    </MusicSection>
+  );
+};
+
+/** How the playlist fits with what the chat asks for; its songs are beside the queue. */
+export const MusicPlaylistSection = ({ state }: { state: MusicState }) => {
+  const { t } = useTranslation();
+  const id = useId();
+  const { saveSettings, pending } = useMusicWrite();
+  const { playlistEnabled, playlistOnly } = state.settings;
+  return (
+    <MusicSection id="music-playlist-options-title" title={t('music.playlist.optionsTitle')} icon={<ListMusic aria-hidden />} description={t('music.playlist.optionsDescription')}>
+      <Switch id={`${id}-enabled`} label={t('music.playlist.enabled')} checked={playlistEnabled} disabled={pending}
+        onCheckedChange={(checked) => void saveSettings({ playlistEnabled: checked }, t('music.toast.saved'))} />
+      <Switch id={`${id}-only`} label={t('music.playlist.only')} hint={t('music.playlist.onlyHint')} checked={playlistOnly} disabled={pending}
+        onCheckedChange={(checked) => void saveSettings({ playlistOnly: checked }, t('music.toast.saved'))} />
+    </MusicSection>
+  );
+};
+
+/** An optional second source with only the music, to handle its sound apart from the alerts'. */
+export const MusicSourceSection = ({ state }: { state: MusicState }) => {
+  const { t } = useTranslation();
+  const id = useId();
+  const { saveSettings, pending } = useMusicWrite();
+  const { separateSource } = state.settings;
+  return (
+    <MusicSection id="music-separate-title" title={t('music.separate.title')} icon={<AudioLines aria-hidden />} description={t('music.separate.description')}>
+      <Switch id={`${id}-separate`} label={t('music.separate.enabled')} hint={t('music.separate.hint')} checked={separateSource} disabled={pending}
+        onCheckedChange={(checked) => void saveSettings({ separateSource: checked }, t(checked ? 'music.toast.separate' : 'music.toast.together'))} />
+      {separateSource && (
+        <div className="flex flex-col gap-2 text-sm text-fg-soft">
+          <p className="m-0">{t('music.separate.next')}</p>
+          <ConnectionStatus connected={state.playerConnected}>{t(state.playerConnected ? 'music.separate.connected' : 'music.separate.disconnected')}</ConnectionStatus>
+        </div>
+      )}
+      <DocsLink href="/docs/music#separate-sound">{t('music.separate.how')}</DocsLink>
+    </MusicSection>
   );
 };
 
 /** The channel's own YouTube key, to request songs by name: it can be replaced or removed, never read back. */
-export const YoutubeKeyCard = ({ hasKey }: { hasKey: boolean }) => {
+export const YoutubeKeySection = ({ hasKey }: { hasKey: boolean }) => {
   const { t } = useTranslation();
   const id = useId();
   const { send, pending } = useMusicWrite();
@@ -65,8 +103,7 @@ export const YoutubeKeyCard = ({ hasKey }: { hasKey: boolean }) => {
     void send('PUT', path, { key: key.trim() }, t('music.search.saved')).then((done) => { if (done) setKey(''); });
   };
   return (
-    <Card aria-labelledby="music-search-title">
-      <CardHeader id="music-search-title" title={t('music.search.title')} icon={<Search aria-hidden />} description={t(hasKey ? 'music.search.on' : 'music.search.off')} />
+    <MusicSection id="music-search-title" title={t('music.search.title')} icon={<Search aria-hidden />} description={t(hasKey ? 'music.search.on' : 'music.search.off')}>
       <div className="flex flex-col gap-2 text-sm text-fg-soft">
         <p className="m-0">{t('music.search.only')}</p>
         <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
@@ -85,6 +122,6 @@ export const YoutubeKeyCard = ({ hasKey }: { hasKey: boolean }) => {
           {hasKey && <Button variant="ghost" disabled={pending} onClick={() => void send('DELETE', path, undefined, t('music.search.removed'))}>{t('music.search.remove')}</Button>}
         </FormActions>
       </form>
-    </Card>
+    </MusicSection>
   );
 };
