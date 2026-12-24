@@ -5,13 +5,13 @@ import type { DocsPageId } from './model';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
 import { DocsLink } from './DocsLink';
 
-/** "Guide": the documentation's page (and section) about what this screen does, in a new tab. */
+/** "Guide" (on phones, its book alone): the documentation's page (and section) about what this screen does, in a new tab. */
 export const GuideLink = ({ page, section }: { page: DocsPageId; section?: string }) => {
   const { t } = useTranslation();
   return (
-    <Button asChild variant="secondary">
+    <Button asChild variant="secondary" className="max-sm:size-10 max-sm:px-0">
       <DocsLink href={`/docs/${page}${section ? `#${section}` : ''}`}>
-        <BookOpen aria-hidden />{t('docs.guide')}<ExternalLink className="size-3!" aria-hidden />
+        <BookOpen aria-hidden /><span className="max-sm:sr-only">{t('docs.guide')}</span><ExternalLink className="size-3! max-sm:hidden" aria-hidden />
       </DocsLink>
     </Button>
   );
