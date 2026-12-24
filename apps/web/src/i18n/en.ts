@@ -511,7 +511,6 @@ export const en = {
       song: { title: 'Try a song', text: 'Write the name of a song, or paste its YouTube link, and press “To the queue”. With your overlay open, it starts to play. If the music is paused, press ▶.' },
       commands: { title: 'Tell your chat how to ask', text: 'All the commands, and who can use them, are here in Settings. The shortest are !sr, which asks for a song, and !currentsong, which says which one is playing. For example, your chat writes:' },
       video: { title: 'Choose where the video shows', text: 'Drag it on the canvas and it is saved. The dashed boxes are your alerts, so you do not cover them. We recommend leaving the video visible.' },
-      key: { title: 'Optional: your YouTube key', text: 'Your chat can already ask by name or with a link, so you do not need it. With it, RungeBot searches first with the official YouTube search. You can leave it for later.' },
     } },
     ai: { createKey: 'Create an API key on Groq', steps: {
       aiUrl: { title: 'Connect an AI provider', text: 'This is the address of the service that runs the AI. We will use Groq as the example: it has a free tier, with limits. Copy this URL, paste it in the field, and press Save.' },

@@ -41,6 +41,9 @@ const NumberRow = ({ label, hint, value, min, max, step = 1, placeholder, onSave
   );
 };
 
+/** Google's own guide: the key is not needed, so the documentation of RungeBot does not talk about it. */
+const YOUTUBE_KEY_HELP = 'https://developers.google.com/youtube/v3/getting-started';
+
 /** The channel's own YouTube key, to search songs with its official search: it can be replaced or removed, never read back. */
 const YoutubeKey = ({ hasKey }: { hasKey: boolean }) => {
   const { t } = useTranslation();
@@ -53,8 +56,8 @@ const YoutubeKey = ({ hasKey }: { hasKey: boolean }) => {
     void send('PUT', path, { key: key.trim() }, t('music.search.saved')).then((done) => { if (done) setKey(''); });
   };
   return (
-    <form className="flex flex-col gap-2.5" onSubmit={submit} aria-label={t('music.search.title')} data-first-create="music-key">
-      <Field label={t('music.search.key')} htmlFor={`${id}-key`} hint={<>{t(hasKey ? 'music.search.on' : 'music.search.off')} <DocsLink href="/docs/music#youtube-key">{t('music.search.how')}</DocsLink></>}>
+    <form className="flex flex-col gap-2.5" onSubmit={submit} aria-label={t('music.search.title')}>
+      <Field label={t('music.search.key')} htmlFor={`${id}-key`} hint={<>{t(hasKey ? 'music.search.on' : 'music.search.off')} <a href={YOUTUBE_KEY_HELP} target="_blank" rel="noreferrer">{t('music.search.how')}</a></>}>
         <Input id={`${id}-key`} type="password" autoComplete="off" maxLength={200} placeholder={t(hasKey ? 'music.search.stored' : 'music.search.placeholder')} value={key} onChange={(event) => setKey(event.target.value)} />
       </Field>
       <div className="flex gap-2">
@@ -118,18 +121,17 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => {
  * The settings of the music, in a panel at the side. Everything is saved as it is changed. While the guide shows
  * something in it (`guided`), it stays open and the rest of the page keeps answering, the guide's text among it.
  */
-export const MusicSettings = ({ state, open, moreOpen, guided, onOpenChange, onMoreOpenChange }: {
+export const MusicSettings = ({ state, open, guided, onOpenChange }: {
   state: MusicState;
   open: boolean;
-  moreOpen: boolean;
   guided: boolean;
   onOpenChange: (open: boolean) => void;
-  onMoreOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation();
   const id = useId();
   const { saveSettings } = useMusicWrite();
   const { userLimit, queueLimit } = state.settings;
+  const [moreOpen, setMoreOpen] = useState(false);
   const stay = (event: Event) => { if (guided) event.preventDefault(); };
   return (
     <Dialog.Root open={open} modal={!guided} onOpenChange={onOpenChange}>
@@ -155,7 +157,7 @@ export const MusicSettings = ({ state, open, moreOpen, guided, onOpenChange, onM
             <NumberRow label={t('music.limits.queue')} value={String(queueLimit)} min={1} max={MAX_QUEUE} onSave={(value) => saveSettings({ queueLimit: Number(value) }, t('music.toast.saved'))} />
           </Group>
           <div className="flex flex-col gap-4">
-            <button type="button" aria-expanded={moreOpen} aria-controls={`${id}-more`} onClick={() => onMoreOpenChange(!moreOpen)}
+            <button type="button" aria-expanded={moreOpen} aria-controls={`${id}-more`} onClick={() => setMoreOpen(!moreOpen)}
               className="flex cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent p-0 text-left text-sm font-medium text-fg-soft hover:text-fg">
               {t('music.more')}<ChevronDown aria-hidden className={cn('size-4 transition-transform', moreOpen && 'rotate-180')} />
             </button>

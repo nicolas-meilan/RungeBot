@@ -513,7 +513,6 @@ export const es: Translation = {
       song: { title: 'Prueba una canción', text: 'Escribe el nombre de una canción, o pega su enlace de YouTube, y presiona «A la cola». Con tu overlay abierto, empieza a sonar. Si la música está en pausa, presiona ▶.' },
       commands: { title: 'Cuéntale a tu chat cómo pedir', text: 'Aquí, en Ajustes, están todos los comandos y quién puede usarlos. Los más cortos son !sr, que pide una canción, y !currentsong, que dice cuál suena. Por ejemplo, tu chat escribe:' },
       video: { title: 'Elige dónde se ve el video', text: 'Arrástralo en el lienzo y queda guardado. Los recuadros punteados son tus alertas, para que no las tapes. Recomendamos dejar el video visible.' },
-      key: { title: 'Opcional: tu clave de YouTube', text: 'Tu chat ya puede pedir por nombre o con un enlace, así que no la necesitas. Con ella, RungeBot busca primero con la búsqueda oficial de YouTube. Puedes dejarla para después.' },
     } },
     ai: { createKey: 'Crear una API key en Groq', steps: {
       aiUrl: { title: 'Conecta un proveedor de IA', text: 'Aquí va la dirección del servicio que hace funcionar la IA. Vamos a usar Groq de ejemplo: tiene un nivel gratuito, con límites. Copia esta URL, pégala en el campo y presiona Guardar.' },
