@@ -16,7 +16,7 @@
   }
 
   .band {
-    padding-block: clamp(56px, 8vw, 112px);
+    padding-block: clamp(48px, 6vw, 80px);
   }
 
   /* A small label over a title. */
@@ -491,6 +491,40 @@
     order: -1;
   }
 
+  /* Small ones, two in a row: the text and its example below. */
+  .feats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(28px, 5vw, 80px);
+  }
+
+  .feat:not(.feat-small) {
+    grid-column: 1 / -1;
+  }
+
+  .feat-small {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 24px;
+  }
+
+  .feat.feat-small > .mock {
+    order: 0;
+  }
+
+  /* The features are the page: their titles read as such. */
+  .home .feat h3 {
+    font-size: clamp(23px, 2.2vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+    text-wrap: balance;
+  }
+
+  .home .feat-small h3 {
+    font-size: 23px;
+  }
+
   .feat p {
     color: var(--color-fg-soft);
     margin: 0;
@@ -776,14 +810,14 @@
     margin-top: 34px;
   }
 
-  .music {
+  .duo {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: minmax(0, 57fr) minmax(0, 11fr) minmax(0, 32fr);
     font-size: 13px;
   }
 
-  .music-win {
+  .duo-win {
     min-width: 0;
     border: 1px solid var(--color-line-strong);
     border-radius: 14px;
@@ -793,14 +827,14 @@
   }
 
   /* The stream in front of the panel, over the empty side of its lists, as in the hero. */
-  .music-app {
+  .duo-app {
     grid-area: 1 / 1 / auto / span 2;
     align-self: start;
     margin-bottom: 60px;
     container-type: inline-size;
   }
 
-  .music-live {
+  .duo-live {
     grid-area: 1 / 2 / auto / span 2;
     align-self: end;
     z-index: 1;
@@ -811,18 +845,18 @@
     background: var(--color-nav);
   }
 
-  .music svg {
+  .duo svg {
     flex: none;
   }
 
-  .music-head {
+  .duo-head {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 14px 16px 12px;
   }
 
-  .music-head > b {
+  .duo-head > b {
     font-size: 20px;
     line-height: 1;
     letter-spacing: -0.02em;
@@ -1098,7 +1132,7 @@
     background: var(--color-on-accent);
   }
 
-  .music-chat {
+  .duo-chat {
     flex: 1;
     align-content: center;
     display: grid;
@@ -1108,24 +1142,25 @@
     background: var(--color-nav);
   }
 
-  .music-chat b {
+  .duo-chat b {
     color: var(--sky);
   }
 
-  .music-chat [data-reply] b {
+  .duo-chat [data-bot],
+  .duo-chat [data-reply] b {
     color: var(--color-accent);
   }
 
   /* Its answers take one line or two: the page below never moves. */
-  .music-chat [data-reply] {
+  .duo-chat [data-reply] {
     min-height: 2lh;
   }
 
-  .music-chat .waiting {
+  .duo-chat .waiting {
     visibility: hidden;
   }
 
-  .music .new {
+  .duo .new {
     animation: pop 0.45s ease both;
   }
 
@@ -1138,6 +1173,130 @@
     .music-canvas {
       display: none;
     }
+  }
+
+  /* Giveaways: the panel's form and, in front, a bigger stream with the battle. It stays still: the battle already moves. */
+  .giveaway {
+    grid-template-columns: minmax(0, 48fr) minmax(0, 8fr) minmax(0, 44fr);
+  }
+
+  .giveaway .duo-live {
+    animation: none;
+  }
+
+  .giveaway-body {
+    display: grid;
+    gap: 14px;
+    /* What the stream covers stays empty. */
+    padding: 0 calc(100% * 8 / 56 + 20px) 20px 16px;
+  }
+
+  .giveaway-battles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .giveaway-battle {
+    display: grid;
+    overflow: hidden;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.35;
+    opacity: 0.75;
+  }
+
+  .giveaway-battle.on {
+    border-color: var(--color-accent);
+    opacity: 1;
+  }
+
+  .giveaway-battle img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+
+  .giveaway-battle > :not(img) {
+    padding-inline: 8px;
+  }
+
+  .giveaway-battle b {
+    padding-top: 5px;
+    font-size: 13px;
+  }
+
+  .giveaway-battle span {
+    padding-bottom: 5px;
+    color: var(--color-fg-muted);
+  }
+
+  .giveaway-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .giveaway-fields .field b {
+    font-family: inherit;
+    font-weight: 500;
+  }
+
+  .giveaway-cry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--color-fg-muted);
+  }
+
+  .giveaway-cry b {
+    display: block;
+    font-size: 13px;
+    color: var(--color-fg);
+  }
+
+  .giveaway-cry .music-toggle {
+    flex: none;
+  }
+
+  .giveaway-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* The picture of the battle, and over it the real one while it is in sight. */
+  .battle {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #0b0712;
+  }
+
+  .battle > img,
+  .battle > iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+  }
+
+  .battle > iframe {
+    pointer-events: none;
+    /* The battle page says dark: the same scheme keeps the frame transparent until it draws. */
+    color-scheme: dark;
   }
 
   /* The videos: drawn, none is real. */
@@ -1314,52 +1473,14 @@
   }
 
   /* Your data */
-  .data {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    margin-top: 36px;
-  }
-
   .data-card {
-    border-radius: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 40px;
+    margin-top: 36px;
     padding: 28px;
-    display: grid;
-    gap: 14px;
-    align-content: start;
-    background: #14141ebf;
     border: 1px solid var(--color-line-strong);
-  }
-
-  .data-card .ticks {
-    margin: 0;
-  }
-
-  .data-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: grid;
-    place-items: center;
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
-    flex: none;
-  }
-
-  .data-icon-web {
-    color: var(--sky);
-    background: #7cc4ff1a;
-  }
-
-  .available {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-ok);
-    background: var(--color-ok-soft);
-    padding: 4px 10px;
-    border-radius: 999px;
-    margin-left: auto;
-    white-space: nowrap;
+    border-radius: 20px;
+    background: #14141ebf;
   }
 
   /* Steps */
@@ -1838,7 +1959,7 @@
 
     .hype::before,
     .stage,
-    .music-live,
+    .duo-live,
     .pulse,
     .shine,
     .typing i,
@@ -1866,21 +1987,38 @@
       order: 0;
     }
 
-    .music {
+    .feats,
+    .duo {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .music-app,
-    .music-live {
+    .giveaway-body {
+      padding: 0 16px 16px;
+    }
+
+    /* The battle first. */
+    .giveaway .duo-live {
+      order: -1;
+      z-index: 1;
+      margin: 0 0 -20px;
+    }
+
+    .giveaway .duo-app {
+      margin: 0 4%;
+      padding: 28px 0 0;
+    }
+
+    .duo-app,
+    .duo-live {
       grid-area: auto;
     }
 
-    .music-app {
+    .duo-app {
       margin: 0 4% 0 0;
       padding-bottom: 28px;
     }
 
-    .music-live {
+    .duo-live {
       margin: -28px 0 0 8%;
     }
 
@@ -1901,7 +2039,7 @@
     .recipes,
     .donate-ways,
     .steps,
-    .data,
+    .data-card,
     .fields,
     .devices {
       grid-template-columns: minmax(0, 1fr);

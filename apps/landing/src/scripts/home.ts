@@ -105,6 +105,31 @@ function playLiveAlerts(): void {
   });
 }
 
+/**
+ * The real battle page (apps/giveaways, the one the overlay and the panel's preview open), silent and with made-up people, in
+ * each `[data-battle]` box: it loads when half of the box is in sight and goes away when it leaves, so it never costs anything
+ * to who does not look at it. Until then, with reduced motion, and to who saves data, its picture stays.
+ */
+function playBattles(): void {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (!('IntersectionObserver' in window) || reducedMotion() || connection?.saveData) return;
+  document.querySelectorAll<HTMLElement>('[data-battle]').forEach((box) => {
+    let frame: HTMLIFrameElement | undefined;
+    new IntersectionObserver(([entry]) => {
+      if (entry!.intersectionRatio >= 0.5 && !frame) {
+        frame = document.createElement('iframe');
+        frame.title = '';
+        frame.tabIndex = -1;
+        frame.src = box.dataset.battle!;
+        box.querySelector('img')!.after(frame);
+      } else if (!entry!.isIntersecting) {
+        frame?.remove();
+        frame = undefined;
+      }
+    }, { threshold: [0, 0.5] }).observe(box);
+  });
+}
+
 /** The bot name example: the same chat, answered by another linked account every few seconds. */
 function rotateBotName(): void {
   const box = document.querySelector<HTMLElement>('[data-bot-names]');
@@ -215,6 +240,7 @@ function openQuestionFromHash(): void {
 revealOnScroll();
 playChat();
 playLiveAlerts();
+playBattles();
 rotateBotName();
 playMusic();
 setUpCopyButtons();

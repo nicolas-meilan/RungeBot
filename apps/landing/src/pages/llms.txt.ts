@@ -16,6 +16,7 @@ ${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop 
 
 ## What it does
 
+- ${features.giveaways.title}: ${features.giveaways.text}
 - ${features.commands.title}: ${features.commands.text}
 - ${features.events.title}: ${features.events.text}
 - ${features.botName.title}: ${features.botName.text}
@@ -27,7 +28,7 @@ ${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop 
 
 ## How it compares
 
-Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and giveaways. It also has OBS alerts for events and for any chat command, as alert apps do (StreamElements, Streamlabs), and an export of the whole channel to one file. Some of them have an AI of their own: StreamElements has an AI variable for commands (in beta), and Streamlabs has Sidekick. RungeBot's AI answers in chat and builds commands and alerts from a request in plain words; it is free with Groq's free plan (with usage limits) or a local model. Like Streamer.bot, Firebot, Mix It Up, and PhantomBot, it runs on the streamer's own computer, which must be on.
+Like cloud chat bots (Nightbot, Moobot, Fossabot), it has commands, timers, and giveaways, but its giveaways are a battle on the stream: every viewer fights a boss with their Twitch avatar in the OBS overlay, and the last one standing wins. As of December 2026 we found nothing like it in the documentation of Nightbot, Moobot, Fossabot, StreamElements, Streamlabs, Streamer.bot, Firebot, Mix It Up, or PhantomBot. It also has OBS alerts for events and for any chat command, as alert apps do (StreamElements, Streamlabs), and an export of the whole channel to one file. Some of them have an AI of their own: StreamElements has an AI variable for commands (in beta), and Streamlabs has Sidekick. RungeBot's AI answers in chat and builds commands and alerts from a request in plain words; it is free with Groq's free plan (with usage limits) or a local model. Like Streamer.bot, Firebot, Mix It Up, and PhantomBot, it runs on the streamer's own computer, which must be on.
 
 ## Links
 

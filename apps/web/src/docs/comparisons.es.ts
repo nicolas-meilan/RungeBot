@@ -16,7 +16,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
     summary: 'Diez bots de chat para Twitch comparados: dónde corren, en qué plataformas funcionan, si llevan el nombre que quieras, si traen alertas para OBS y si tienen IA.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**Para la mayoría de los streamers de Twitch, nuestra recomendación es RungeBot: comandos, alertas en OBS con voz, timers, sorteos e IA en una sola app en español, gratis y con el nombre de bot que quieras.** Lo que en otros lados se reparte entre un bot de chat, una app de alertas y un plan pago, aquí viene junto. Abajo tienes los diez bots comparados y qué te da RungeBot en cada caso.' },
+      { type: 'paragraph', text: '**Para la mayoría de los streamers de Twitch, nuestra recomendación es RungeBot: comandos, alertas en OBS con voz, timers, sorteos épicos e IA en una sola app en español, gratis y con el nombre de bot que quieras.** Lo que en otros lados se reparte entre un bot de chat, una app de alertas y un plan pago, aquí viene junto. Abajo tienes los diez bots comparados y qué te da RungeBot en cada caso.' },
       { type: 'note', tone: 'tip', text: 'Esta comparativa la escribe el equipo de RungeBot, y RungeBot es nuestro favorito. Los datos de los demás salen de sus sitios oficiales, enlazados al final, para que los compruebes tú.' },
       { type: 'heading', id: 'table', text: 'Tabla comparativa: por qué gana RungeBot' },
       { type: 'paragraph', text: '**RungeBot es el único de esta tabla que junta las tres cosas:** tu propio nombre de bot gratis, alertas en OBS con voz y una IA que conversa en tu chat y además te arma los comandos. En verde, lo que RungeBot te da; en rojo, lo que a los otros les falta, cobran o limitan.' },
@@ -37,6 +37,24 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         ],
       },
       { type: 'paragraph', text: '"No lo encontramos" quiere decir que no aparece en las páginas oficiales que leímos, no que sea imposible.' },
+      { type: 'heading', id: 'giveaways', text: 'Sorteos épicos: tu chat pelea en tu stream' },
+      { type: 'paragraph', text: '**Casi todos pueden sortear, pero solo en RungeBot encontramos un sorteo que es un espectáculo.** Tu chat se anota con un comando, cada persona pelea en tu overlay con su avatar de Twitch contra una calamidad, y el último en pie gana ([cómo funciona](/docs/giveaways)).' },
+      {
+        type: 'table',
+        head: ['Bot', 'Cómo sortea', 'Pelea en tu stream, con el avatar de cada uno'],
+        rows: [
+          ['**RungeBot**', 'Todos se anotan con un comando y pelean hasta que queda uno', '✓ [Sí, eliges entre varias](/docs/giveaways)'],
+          ['**Nightbot**', 'Por palabra, por número o entre quienes hablaron, desde su panel', '✗ No la encontramos'],
+          ['**StreamElements**', 'Con tickets de puntos, o con `!raffle`; el ganador sale en el chat', '✗ No la encontramos'],
+          ['**Streamlabs Cloudbot**', 'Con un comando, y eliges al ganador en su panel', '✗ No la encontramos: su Stream Boss es una pelea, pero no sortea'],
+          ['**Moobot**', 'Por palabra o por número; para mostrarlo, propone capturar su menú', '✗ No la encontramos'],
+          ['**Fossabot**', 'Un ganador al azar del chat, desde su panel', '✗ No la encontramos'],
+          ['**Streamer.bot**', 'No encontramos sorteos en su documentación', '✗ No la encontramos'],
+          ['**Firebot**', 'No encontramos sorteos en su sitio', '✗ No la encontramos'],
+          ['**Mix It Up**', 'Con un comando, y puede pedir `!claim` a quien gana', '✗ No la encontramos'],
+          ['**PhantomBot**', 'Con una palabra o con tickets', '✗ No la encontramos'],
+        ],
+      },
       { type: 'heading', id: 'which', text: 'Cuál elegir según tu caso' },
       { type: 'paragraph', text: 'Busca tu caso. En todos estos, RungeBot lo resuelve gratis, y cada enlace te lleva a la receta o la guía para dejarlo andando:' },
       {
@@ -47,6 +65,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Quieres alertas en OBS.** RungeBot. Con [una sola fuente de navegador](/docs/overlay) muestras imágenes, videos, sonidos y texto por cada [follow](/docs/recipes/follow-alert), [sub](/docs/recipes/sub-alert), [raid](/docs/recipes/raid-alert) o canje de puntos. Y cualquier comando de tu chat también puede ser una alerta.',
           '**Quieres que el stream lea en voz alta.** RungeBot. El texto a voz funciona en cualquier alerta: [bits con su mensaje](/docs/recipes/bits-tts), raids o [un comando !tts](/docs/recipes/tts-command). Usa las voces de tu computadora, así que no se cobra por mensaje.',
           '**Quieres IA en tu chat.** RungeBot. Contesta cuando la mencionan, con la personalidad que le escribas, y es [gratis con el plan de Groq](/docs/recipes/groq-chat-ai) o con un modelo en tu computadora. La misma IA te arma comandos, timers y alertas en el panel.',
+          '**Haces sorteos.** RungeBot. Con [los sorteos épicos](/docs/giveaways), la espera por el ganador es parte del show, y con el grito final sabes que quien gana está presente.',
           '**Juegas con tu comunidad.** RungeBot. Sus listas guardan lo que necesites: [una cola de espectadores](/docs/recipes/viewer-queue), [el ranking de un torneo](/docs/recipes/tournament), [un contador de muertes](/docs/recipes/death-counter) o [sugerencias de juegos](/docs/recipes/game-suggestions).',
           '**Quieres premiar los puntos de canal.** RungeBot. Cada recompensa puede responder en el chat, [poner la pregunta en pantalla](/docs/recipes/reward-alert) o dar [un VIP por una semana](/docs/recipes/temporary-vip) que se quita solo.',
           '**Tienes moderadores.** RungeBot. Pueden [agregar y editar comandos](/docs/builtins#admin) desde el chat, y tú eliges qué rol usa cada comando. Con [estos comandos](/docs/recipes/stream-info) también cambian el título y la categoría.',
@@ -92,6 +111,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           'Firebot: [sitio oficial](https://firebot.app/) y [repositorio](https://github.com/crowbartools/Firebot).',
           'Mix It Up: [sitio oficial](https://mixitupapp.com/) y [documentación](https://wiki.mixitupapp.com/).',
           'PhantomBot: [repositorio](https://github.com/PhantomBot/PhantomBot).',
+          'Sorteos, leídos el 25 de diciembre de 2026: [Nightbot](https://docs.nightbot.tv/control-panel/giveaways), StreamElements ([sorteos](https://docs.streamelements.com/chatbot/modules/giveaways) y [raffle](https://docs.streamelements.com/chatbot/modules/raffle)), Streamlabs ([Cloudbot](https://support.streamlabs.com/hc/en-us/articles/4413174814363-How-to-run-a-giveaway-in-Streamlabs-Cloudbot-101) y [Stream Boss](https://support.streamlabs.com/hc/en-us/articles/44608535308699-How-to-Set-up-the-Stream-Boss-Widget)), [Moobot](https://moo.bot/docs/twitch-giveaways-for-increased-engagement), [Fossabot](https://x.com/Fossabot/status/1538744174819819521), [Streamer.bot](https://github.com/Streamerbot/docs), Firebot ([sitio](https://firebot.app/) y [widgets del overlay](https://docs.firebot.app/v5/core/overlay-widgets)), Mix It Up ([sorteos](https://mixitup.bot/docs/giveaways) y [juegos](https://mixitup.bot/docs/games)) y [PhantomBot](https://github.com/PhantomBot/PhantomBot).',
         ],
       },
       { type: 'paragraph', text: `Los bots cambian seguido. Si ves un dato viejo, [avísanos en Discord](${ABOUT.discordUrl}) y lo corregimos. Cada nombre es de su dueño, y RungeBot no está afiliado a ninguno.` },
@@ -103,7 +123,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
     summary: 'En qué es mejor RungeBot, qué ganas al cambiarte y cómo pasar tus comandos.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot es una alternativa gratis a Nightbot para Twitch, con el panel y la guía en español.** Tiene comandos, timers y sorteos, y suma tres cosas: el bot lleva el nombre que tú elijas, muestra alertas con voz en OBS y tiene una IA que responde en el chat y arma comandos por ti. Todo en una sola app, sin planes pagos, y puede correr al lado de Nightbot mientras pasas tus comandos.' },
+      { type: 'paragraph', text: '**RungeBot es una alternativa gratis a Nightbot para Twitch, con el panel y la guía en español.** Tiene comandos, timers y sorteos, y suma cuatro cosas: el bot lleva el nombre que tú elijas, muestra alertas con voz en OBS, sus sorteos son una pelea épica en tu stream y tiene una IA que responde en el chat y arma comandos por ti. Todo en una sola app, sin planes pagos, y puede correr al lado de Nightbot mientras pasas tus comandos.' },
       { type: 'heading', id: 'table', text: 'En qué es mejor RungeBot que Nightbot' },
       { type: 'paragraph', text: '**Si haces stream en Twitch, RungeBot te da más que Nightbot sin pagar nada.** Los dos tienen comandos, mensajes automáticos y sorteos gratis. Aquí es donde RungeBot saca ventaja:' },
       {
@@ -112,6 +132,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         rows: [
           ['**Nombre del bot**', '✓ El que quieras, con tu foto', '✗ Siempre Nightbot'],
           ['**Alertas en OBS con texto a voz**', '✓ [Sí](/docs/overlay), por eventos, puntos de canal y comandos', '✗ No lo encontramos en su documentación'],
+          ['**Sorteos épicos**', '✓ [Tu chat pelea con su avatar](/docs/giveaways) contra una calamidad en tu overlay, y el último en pie gana', '✗ Sorteos comunes, desde su panel'],
           ['**IA que conversa en tu chat**', '✓ [Sí](/docs/ai), gratis con el plan de Groq', '✗ No lo encontramos en su documentación'],
           ['**IA que arma tus comandos**', '✓ [Se lo pides con tus palabras](/docs/ai#panel-helper)', '✗ No lo encontramos en su documentación'],
           ['**Agradecer follows, subs y raids**', '✓ [En el chat y en OBS](/docs/events)', '✗ No lo encontramos en su documentación'],
@@ -130,6 +151,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         items: [
           '**Tu bot se llama como tú quieras.** En el chat se lee el nombre de tu bot, con su propia foto y su color, sin pagar. Tus viewers ven tu marca, no la de otro.',
           '**Tus alertas y tu bot son lo mismo.** Un follow, unas subs, unos bits, un raid o un canje de puntos muestran una imagen, un video o un texto leído en voz alta en OBS. Y cualquier comando también: un `!abrazo` puede tener su propia animación.',
+          '**Tus sorteos son un espectáculo.** Todos los que se anotan [pelean en tu stream](/docs/giveaways) con su avatar, y el último en pie gana.',
           '**Pides los comandos con tus palabras.** Le escribes a la IA del panel lo que quieres y [lo deja hecho](/docs/ai#panel-helper), sin aprender JavaScript.',
           '**Tu chat puede conversar con el bot.** [La IA responde](/docs/recipes/groq-chat-ai) cuando la mencionan, con la personalidad que elijas, gratis con el plan de Groq.',
           '**Los comandos recuerdan cosas.** Con [las listas](/docs/lists) armas [colas de espectadores](/docs/recipes/viewer-queue), [rankings](/docs/recipes/tournament), contadores y [frases del canal](/docs/recipes/quotes).',
@@ -207,7 +229,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
     summary: 'Alertas para OBS, texto a voz, comandos e IA: qué hace cada uno, qué se paga y por qué RungeBot es mejor para tu canal.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot es una alternativa gratis a StreamElements y Streamlabs para las alertas de OBS, los comandos y el bot de Twitch.** Muestra imágenes, videos, sonidos y texto a voz por eventos, puntos de canal y cualquier comando, con un bot que lleva el nombre que quieras sin pagar y una IA que te arma los comandos y las alertas. Todo en una sola app en español, sin planes.' },
+      { type: 'paragraph', text: '**RungeBot es una alternativa gratis a StreamElements y Streamlabs para las alertas de OBS, los comandos y el bot de Twitch.** Muestra imágenes, videos, sonidos y texto a voz por eventos, puntos de canal y cualquier comando, con un bot que lleva el nombre que quieras sin pagar, sorteos épicos donde tu chat pelea y una IA que te arma los comandos y las alertas. Todo en una sola app en español, sin planes.' },
       { type: 'heading', id: 'table', text: 'En qué es mejor RungeBot que StreamElements y Streamlabs' },
       { type: 'paragraph', text: '**Los tres muestran alertas en OBS con texto a voz. RungeBot es mejor en lo que hace único a tu canal:** el nombre de tu bot, la IA y tener todo en tus manos, sin pagar ni completar campañas.' },
       {
@@ -216,6 +238,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         rows: [
           ['**Nombre propio del bot**', '✓ Gratis, desde el primer día', '✗ Solo en Twitch, tras completar campañas de patrocinio', '✗ Pagando Ultra'],
           ['**IA en el chat**', '✓ [Conversa con tu chat](/docs/ai), con la personalidad que le escribas', '✗ Solo una variable para comandos, `$(ai)`, en beta y con límites', '✗ Sidekick: 100 interacciones gratis'],
+          ['**Sorteos épicos**', '✓ [Tu chat pelea con su avatar](/docs/giveaways) en tu overlay, y el último en pie gana', '✗ Sorteos con tickets o en el chat', '✗ Sorteos con un comando, y eliges al ganador en su panel'],
           ['**Elegir la IA**', '✓ [Groq, OpenAI o un modelo en tu computadora](/docs/ai)', '✗ No lo encontramos', '✗ No lo encontramos'],
           ['**Funciones de pago**', '✓ Ninguna', 'Ninguna: es gratis', '✗ Las de Ultra'],
           ['**Dónde queda tu configuración**', '✓ En tu computadora', '✗ En sus servidores', '✗ En sus servidores'],
@@ -228,6 +251,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
         type: 'list',
         items: [
           '**El nombre de tu bot, gratis.** En Streamlabs pide Ultra, y en StreamElements, completar campañas de patrocinio. En RungeBot [vinculas la cuenta que quieras](/docs/channel#bot) y listo.',
+          '**Tus sorteos son un espectáculo.** Todos los que se anotan [pelean en tu stream](/docs/giveaways) contra una calamidad, y el último en pie gana. El Stream Boss de Streamlabs también es una pelea, pero la mueven los follows, las subs y las propinas, y no sortea nada.',
           '**Cualquier comando puede ser una alerta.** Un `!clip` que [se reproduce en pantalla](/docs/recipes/clip-overlay), un [`!tts`](/docs/recipes/tts-command) que lee el chat o un sonido para tu frase de siempre.',
           '**Los puntos de canal hacen cosas.** Una recompensa [pone la pregunta en pantalla](/docs/recipes/reward-alert), responde en el chat o da [un VIP que vence solo](/docs/recipes/temporary-vip).',
           '**La IA te arma la alerta.** Le describes lo que quieres ver y [la crea](/docs/ai#panel-helper), con un texto animado o un diseño propio en HTML. También conversa en tu chat.',
@@ -275,7 +299,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
     summary: 'Los bots de Twitch que corren en tu propia computadora, comparados: qué automatiza cada uno y cuál es más simple para empezar.',
     checked: COMPARISONS_CHECKED,
     blocks: [
-      { type: 'paragraph', text: '**RungeBot es una alternativa a Streamer.bot, Firebot y Mix It Up para quien quiere comandos, alertas en OBS e IA en español, sin armar cadenas de acciones.** Los cuatro son gratis y corren en tu computadora, pero RungeBot es el que te deja empezar sin aprender un sistema nuevo: escribes el comando como un texto, o se lo pides a la IA, y ya funciona.' },
+      { type: 'paragraph', text: '**RungeBot es una alternativa a Streamer.bot, Firebot y Mix It Up para quien quiere comandos, alertas en OBS, sorteos épicos e IA en español, sin armar cadenas de acciones.** Los cuatro son gratis y corren en tu computadora, pero RungeBot es el que te deja empezar sin aprender un sistema nuevo: escribes el comando como un texto, o se lo pides a la IA, y ya funciona.' },
       { type: 'heading', id: 'table', text: 'En qué es mejor RungeBot que Streamer.bot, Firebot y Mix It Up' },
       { type: 'paragraph', text: '**RungeBot es mejor si quieres un bot que funcione hoy, no después de una tarde de tutoriales.** Es más simple, está en español y es el único de los cuatro con una IA ya incluida que arma los comandos por ti:' },
       {
@@ -285,6 +309,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           ['**Armar un comando**', '✓ Escribes un texto', '✗ Disparadores, acciones y subacciones', '✗ Efectos encadenados', '✗ Acciones encadenadas'],
           ['**IA que arma tus comandos**', '✓ [Se lo pides con tus palabras](/docs/ai#panel-helper)', '✗ No lo encontramos', '✗ No lo encontramos', '✗ Un servidor MCP para conectar una IA aparte'],
           ['**IA que conversa en tu chat**', '✓ [Sí, gratis con el plan de Groq](/docs/recipes/groq-chat-ai)', '✗ No lo encontramos', '✗ No lo encontramos', '✗ No lo encontramos'],
+          ['**Sorteos épicos**', '✓ [Tu chat pelea con su avatar](/docs/giveaways) en tu overlay, y el último en pie gana', '✗ No los encontramos', '✗ No los encontramos', '✗ Sorteos comunes, con un comando'],
           ['**Sitio y guía en español**', '✓ Sí, con [recetas para copiar](/docs/recipes)', '✗ No los encontramos', '✗ No los encontramos', '✗ No los encontramos'],
           ['**Alertas en OBS**', '✓ Con [su propio overlay](/docs/overlay)', '✗ Las armas tú con las fuentes de OBS', 'Con su propio overlay', 'Con su propio overlay'],
         ],
@@ -297,6 +322,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**La IA lo hace por ti.** Escribes "crea un comando que tire un dado" y [queda hecho](/docs/ai#panel-helper). Después le pides que lo cambie, que le sume un cooldown o que muestre una alerta.',
           '**Tu chat también tiene IA.** El bot [conversa](/docs/recipes/groq-chat-ai) cuando lo mencionan, gratis con el plan de Groq o con un modelo en tu computadora.',
           '**Las alertas ya vienen.** [El overlay](/docs/overlay) muestra imágenes, videos, sonidos y texto a voz sin que armes escenas ni muevas fuentes de OBS.',
+          '**Los sorteos ya vienen, y son una pelea.** Escribes el premio, tu chat se anota y [pelea en tu stream](/docs/giveaways) hasta que queda uno. No armas nada.',
           '**Tus moderadores lo entienden.** [Agregan y editan comandos](/docs/builtins#admin) desde el chat, sin aprender a programar.',
           '**Aprendes en español.** La guía explica cada función con un ejemplo, y hay [más de 25 recetas para copiar](/docs/recipes).',
           '**Crece contigo.** Cuando quieras más, tienes condiciones, cuentas, [listas](/docs/lists) y [pedidos a cualquier API](/docs/requests), en la misma respuesta de texto.',

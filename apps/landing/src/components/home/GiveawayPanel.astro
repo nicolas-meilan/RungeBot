@@ -1,0 +1,61 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import catalog from '../../../../giveaways/public/catalog.json';
+import type { Messages } from '../../i18n/types';
+import { toLocale } from '../../i18n';
+import Icon from '../Icon.astro';
+
+interface Props {
+  t: Messages['home'];
+}
+
+/** The panel's form of a new giveaway, simplified, and in front of it a stream that plays the real dragon battle (scripts/home.ts). */
+const { t } = Astro.props;
+const g = t.features.giveaways;
+const locale = toLocale(Astro.currentLocale);
+
+const thumbnails = import.meta.glob<ImageMetadata>('../../../../giveaways/public/*/thumbnail.webp', { eager: true, import: 'default' });
+const battles = catalog.battles.slice(0, 6).map(({ id, name, fighters }) => ({
+  name: name[locale], fighters: fighters[locale], thumbnail: thumbnails[`../../../../giveaways/public/${id}/thumbnail.webp`]!,
+}));
+const [dragon] = battles;
+// index.html by name: the dev server does not serve a folder's index from another app.
+const demo = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}giveaways/dragon/index.html?demo=24&lang=${locale}&volume=0`;
+---
+
+<div class="duo giveaway reveal delay-1" aria-hidden="true">
+  <div class="duo-win duo-app">
+    <div class="win-top"><i></i><i></i><i></i><span>RungeBot</span></div>
+    <div class="duo-head"><b>{g.page}</b></div>
+    <div class="giveaway-body">
+      <div class="giveaway-battles">
+        {battles.map(({ name, fighters, thumbnail }, index) => (
+          <div class:list={['giveaway-battle', { on: index === 0 }]}>
+            <Image src={thumbnail} alt="" width={200} densities={[1, 2]} loading="lazy" />
+            <b>{name}</b><span>{fighters}</span>
+          </div>
+        ))}
+      </div>
+      <div class="giveaway-fields">
+        <div class="field"><span>{g.prizeLabel}</span><b>{g.prize}</b></div>
+        <div class="field"><span>{g.commandLabel}</span><b>{g.command}</b></div>
+      </div>
+      <div class="giveaway-cry"><div><b>{g.cry}</b><span>{g.cryHint}</span></div><span class="music-toggle"></span></div>
+      <div class="giveaway-open"><Icon name="gift" size={16} />{g.open}</div>
+    </div>
+  </div>
+  <div class="duo-win duo-live">
+    <div class="win-top"><i></i><i></i><i></i><span>{t.hero.stream}</span></div>
+    <div class="battle" data-battle={demo}>
+      <Image src={dragon!.thumbnail} alt="" width={dragon!.thumbnail.width} loading="lazy" />
+      <span class="stream-live">{t.hero.live}</span>
+      <span class="stream-viewers"><Icon name="people" size={12} />128</span>
+    </div>
+    <div class="duo-chat">
+      <p><b data-bot>RungeBot</b>: {g.opened}</p>
+      <p><b>sofi.exe</b>: {g.command}</p>
+      <p><b data-bot>RungeBot</b>: {g.fight}</p>
+    </div>
+  </div>
+</div>
