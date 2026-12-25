@@ -7,6 +7,8 @@ import {
 const READY_MS = 8_000;
 /** A page that never says it is done leaves a while after its victory. */
 const VICTORY_MS = (CRY_BLOW_SECONDS + VICTORY_SECONDS + 5) * 1000;
+/** The fall of the finalist and who won, before the alerts come back over the defeat. */
+const DEFEAT_MS = 5_000;
 /** The test: the fight, the last blow, and the victory of a demo, before it begins again. */
 const TEST_MS = 45_000;
 
@@ -19,7 +21,7 @@ export const isGiveawayMessage = (value: unknown): value is GiveawayOverlayMessa
 
 /**
  * Shows the battle of the current giveaway, a page of the website, behind the alerts. `onHold` says whether the alerts
- * have to wait: from the beginning of the fight until the victory ends, and not after a defeat, which waits for the streamer.
+ * have to wait: from the beginning of the fight until the victory ends, or until a defeat was seen, which then waits for the streamer.
  */
 export const createGiveawayPlayer = (parent: HTMLElement, onHold: (held: boolean) => void) => {
   let page: { frame: HTMLIFrameElement; url: string; driver: ReturnType<typeof createBattleDriver> | undefined } | undefined;
@@ -29,6 +31,7 @@ export const createGiveawayPlayer = (parent: HTMLElement, onHold: (held: boolean
   let held = false;
   let quiet = false;
   let timer: number | undefined;
+  let release: number | undefined;
 
   const hold = (next: boolean): void => {
     if (next === held) return;
@@ -38,6 +41,7 @@ export const createGiveawayPlayer = (parent: HTMLElement, onHold: (held: boolean
 
   const close = (): void => {
     window.clearTimeout(timer);
+    window.clearTimeout(release);
     page?.frame.remove();
     page = undefined;
     hold(false);
@@ -104,6 +108,11 @@ export const createGiveawayPlayer = (parent: HTMLElement, onHold: (held: boolean
         window.clearTimeout(timer);
         timer = window.setTimeout(endRound, VICTORY_MS);
       }
+      if (next.phase === 'lost') {
+        if (changed && held) release = window.setTimeout(() => hold(false), DEFEAT_MS);
+        return;
+      }
+      window.clearTimeout(release);
       hold(next.phase === 'fight' || next.phase === 'won');
     },
     /** Lower while an alert is on the screen. */

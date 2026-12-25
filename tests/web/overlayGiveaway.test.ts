@@ -59,6 +59,10 @@ describe('the battle of a giveaway in the overlay', () => {
     show(stage({ round: '1-1', phase: 'fight' }));
     expect(holds).toEqual([true]);
     show(stage({ round: '1-1', phase: 'lost' }));
+    // The finalist falls, and it says who won, before any alert covers it.
+    vi.advanceTimersByTime(4_000);
+    expect(holds).toEqual([true]);
+    vi.advanceTimersByTime(1_000);
     expect(holds).toEqual([true, false]);
     show(stage({ round: '1-2', phase: 'fight', fallen: { name: 'Beto' } }));
     show(stage({ round: '1-2', phase: 'won', text: 'mine!' }));
@@ -70,6 +74,16 @@ describe('the battle of a giveaway in the overlay', () => {
     // The same state again, after a reconnection, does not show it twice.
     show(stage({ round: '1-2', phase: 'won', text: 'mine!' }));
     expect(frame()).toBeNull();
+  });
+
+  it('does not let the alerts go in a rematch that begins right after the defeat', () => {
+    show(stage({ round: '1-1', phase: 'fight' }));
+    ready();
+    show(stage({ round: '1-1', phase: 'lost' }));
+    vi.advanceTimersByTime(2_000);
+    show(stage({ round: '1-2', phase: 'fight', fallen: { name: 'Beto' } }));
+    vi.advanceTimersByTime(20_000);
+    expect(holds).toEqual([true]);
   });
 
   it('gets to a fight that already began, and to one that already ended', () => {

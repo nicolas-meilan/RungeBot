@@ -314,6 +314,8 @@ describe('overlay browser runtime', () => {
       vi.advanceTimersByTime(20_000);
       expect(shown()).toEqual([]);
       battle('lost');
+      expect(shown()).toEqual([]);
+      vi.advanceTimersByTime(5000);
       expect(shown()).toEqual(['command']);
       vi.advanceTimersByTime(3000);
       expect(shown()).toEqual(['follow']);
