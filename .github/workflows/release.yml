@@ -60,7 +60,7 @@ jobs:
         run: |
           npm install --global corepack && corepack enable
           yarn install --immutable
-          yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
+          yarn build && yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
