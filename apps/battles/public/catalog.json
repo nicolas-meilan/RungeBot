@@ -32,6 +32,14 @@
       "fighters": { "es": "Duendes", "en": "Elves" },
       "url": "https://rungebot.app/battles/santa/",
       "thumbnail": "https://rungebot.app/battles/santa/thumbnail.webp"
+    },
+    {
+      "id": "newyear",
+      "contract": 1,
+      "name": { "es": "Año Nuevo", "en": "New Year" },
+      "fighters": { "es": "Fiesteros", "en": "Partygoers" },
+      "url": "https://rungebot.app/battles/newyear/",
+      "thumbnail": "https://rungebot.app/battles/newyear/thumbnail.webp"
     }
   ]
 }

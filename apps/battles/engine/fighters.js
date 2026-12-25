@@ -1,7 +1,7 @@
 import { G, newCanvas, on, sin, rng, hash, rect, ell, poly, shade } from './pixels.js';
 /*
  * Who fights: a body drawn here, with the Twitch avatar of each one as its face, and their chat color on what they wear. Each battle has its own
- * kind: soldiers, pirates, elves, or ships. Without an avatar (or until it loads) the face is a drawn one.
+ * kind: soldiers, pirates, elves, partygoers, or ships. Without an avatar (or until it loads) the face is a drawn one.
  */
 export const SW = 30,
   SH = 34,
@@ -212,6 +212,68 @@ export const KINDS = {
       rect(4, 7, 17, 1, '#c5d3ea');
     },
   },
+  party: {
+    weapons: ['rocket', 'sparkler', 'rocket', 'bottle'],
+    ranged: ['rocket', 'bottle'],
+    shot: 'rocket',
+    body(o, step, hit) {
+      legs(step, '#2a2c4a', '#3a3d64', '#14142a');
+      rect(7, 19, 11, 8, '#f3f0fa');
+      rect(7, 19, 3, 8, '#3a3d64');
+      rect(15, 19, 3, 8, '#2a2c4a');
+      rect(11, 19, 4, 2, o.color);
+      rect(12, 21, 1, 1, '#2a2c4a');
+      rect(12, 24, 1, 1, '#2a2c4a');
+      const y = hit ? 20 : 22;
+      rect(16, y, 4, 2, '#3a3d64');
+      if (o.weapon === 'rocket') {
+        rect(21, y - 3, 1, 9, '#c98544');
+        if (!hit) {
+          rect(20, y - 9, 3, 7, o.color);
+          rect(20, y - 7, 3, 1, '#ffffff');
+          rect(21, y - 11, 1, 2, '#ffd75e');
+        }
+      }
+      if (o.weapon === 'sparkler') {
+        const [x, q] = hit ? [27, y] : [21, 11];
+        if (hit) rect(20, y, 6, 1, '#c3ccdf');
+        else rect(21, 12, 1, 11, '#c3ccdf');
+        rect(x - 3, q, 7, 1, '#ffd75e');
+        rect(x, q - 3, 1, 7, '#ffd75e');
+        for (const k of [-2, 2]) {
+          rect(x + k, q - 2, 1, 1, '#fff6c8');
+          rect(x + k, q + 2, 1, 1, '#fff6c8');
+        }
+        rect(x - 1, q - 1, 3, 3, '#ffffff');
+      }
+      if (o.weapon === 'bottle') {
+        rect(19, y - 2, 5, 4, '#2f7a43');
+        rect(24, y - 1, 3, 2, '#ffd75e');
+        rect(20, y - 1, 3, 2, '#f4ead2');
+        if (hit) rect(27, y - 2, 3, 3, '#ffffff');
+      }
+    },
+    over(o) {
+      if (o.r < 0.6) {
+        poly(
+          [
+            [6, 7],
+            [12, -4],
+            [19, 7],
+          ],
+          o.color,
+        );
+        rect(9, 3, 7, 1, '#ffffff');
+        rect(7, 5, 11, 1, shade(o.color, -0.35));
+        rect(11, 0, 3, 2, '#ffd75e');
+      } else {
+        rect(6, 0, 13, 5, '#2a2c4a');
+        rect(6, 3, 13, 2, o.color);
+        rect(3, 5, 19, 2, '#2a2c4a');
+        rect(6, 0, 13, 1, '#4a4e80');
+      }
+    },
+  },
   ship: {
     weapons: ['laser', 'laser', 'ram'],
     ranged: ['laser'],
@@ -289,6 +351,19 @@ export const GRAVES = {
     rect(x, y - 9 * k, 2, 9 * k, '#f7fbff');
     rect(x - 3, y - 12 * k, 3, 3, '#f7fbff');
     rect(x + 2, y - 12 * k, 3, 3, '#f7fbff');
+  },
+  party(x, y, k, gold) {
+    poly(
+      [
+        [x - 6, y],
+        [x, y - 13 * k],
+        [x + 6, y],
+      ],
+      gold ? '#ffd75e' : '#8a4de0',
+    );
+    rect(x - 3, y - 6 * k, 6, 1, gold ? '#fff2b0' : '#ff8ad8');
+    rect(x - 5, y - 2 * k, 10, 1, gold ? '#fff2b0' : '#4fe0c8');
+    rect(x - 1, y - 14 * k, 3, 3, '#fff2ae');
   },
   ship(x, y, k, gold, clock) {
     poly(

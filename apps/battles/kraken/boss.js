@@ -131,6 +131,8 @@ export const boss = {
       ],
       12,
     );
+    /* Under the head, down to the deck, behind the tentacles. */
+    ell(368, 156, 34, 22, d);
     ell(368, 74 + y, 47, 55, d);
     ell(364, 70 + y, 43, 51, c);
     ell(352, 48 + y, 25, 24, l);
@@ -209,6 +211,5 @@ export const boss = {
       12,
       true,
     );
-    for (let i = 0; i < 14; i++) ell(300 + i * 12, 166 + (i % 2) * 2 + sin(p.t * 3 + i) * 2, 8, 4, i % 2 ? '#8fd3d3' : '#4fa3a5');
   },
 };
