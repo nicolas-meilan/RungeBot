@@ -5,7 +5,8 @@ import type { DocsPage, GuidePageId } from './model';
 
 export const PAGES_ES: Record<GuidePageId, DocsPage> = {
   start: {
-    title: 'Primeros pasos',
+    title: 'Primeros pasos con tu bot de Twitch',
+    menu: 'Primeros pasos',
     summary: 'Qué puede hacer el bot, cómo se arma cada cosa y cómo leer esta guía.',
     blocks: [
       { type: 'paragraph', text: 'RungeBot responde en el chat de tu canal de Twitch. Todo lo que dice sale de lo que armas en el panel: comandos que escribe la gente, reacciones a lo que se dice en el chat, mensajes automáticos para follows, subs o raids, mensajes cada tantos minutos, sorteos épicos y listas para colas, contadores o rankings.' },
@@ -75,7 +76,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   channel: {
-    title: 'Tu canal y el bot',
+    title: 'Cómo conectar tu canal de Twitch y el bot',
+    menu: 'Tu canal y el bot',
     summary: 'Entrar al panel, elegir el bot, dejar el canal funcionando y configurarlo.',
     blocks: [
       { type: 'paragraph', text: 'Para que el bot funcione en tu canal hacen falta dos cuentas de Twitch con la sesión iniciada: **la tuya** (el broadcaster), para leer los eventos del canal y administrarlo, y **la del bot**, que es la que escribe en el chat. Pueden ser la misma.' },
@@ -87,6 +89,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
         head: ['Permiso', 'Para qué'],
         rows: [
           ['`moderator:read:followers`', 'Los follows ([eventos](/docs/events)).'],
+          ['`moderator:read:chatters`', 'Quiénes están en el chat, para [`{CHATTERS}`](/docs/variables#chatters).'],
           ['`channel:read:subscriptions`', 'Subs y subs regaladas.'],
           ['`bits:read`', 'Los bits.'],
           ['`channel:read:redemptions`', 'Los canjes de puntos de canal.'],
@@ -121,7 +124,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'heading', id: 'disconnect', text: 'Desconectar tu cuenta' },
       { type: 'paragraph', text: 'En el menú, tu cuenta abre un menú donde **Desconectar cuenta…** pregunta primero y después revoca el acceso de RungeBot a tu cuenta de Twitch y cierra tu sesión en todos los navegadores. El bot sale de tu canal, y también de cada canal donde tu cuenta es el bot. Tus comandos, eventos y ajustes quedan: al iniciar sesión de nuevo se reconecta todo. Si Twitch deja de aceptar una sesión (cambiaste la contraseña, o quitaste RungeBot de tus conexiones de Twitch), el bot también sale de esos canales hasta que la cuenta vuelva a iniciar sesión.' },
       { type: 'heading', id: 'moderators', text: 'Moderadores' },
-      { type: 'list', items: ['En **Configuración**, activa **Los moderadores pueden usar este panel**.', 'Tus moderadores entran al panel con **su** cuenta de Twitch y eligen tu canal en el selector (dice "moderador"). Si recién los hiciste moderadores, el panel puede tardar hasta una hora en verlo.', 'Manejan comandos, reacciones, eventos, timers y listas, y mandan mensajes al chat. La configuración, las variables, el overlay y exportar e importar quedan solo para ti.', 'Aparte, **Los moderadores pueden usar los comandos de administración del chat** les deja usar los [comandos de administración](/docs/builtins#admin) desde el chat.'] },
+      { type: 'list', items: ['En **Configuración**, activa **Los moderadores pueden usar este panel**.', 'Tus moderadores entran al panel con **su** cuenta de Twitch y eligen tu canal en el selector (dice "moderador"). Si recién los hiciste moderadores, el panel puede tardar hasta una hora en verlo.', 'Manejan comandos, reacciones, eventos, timers, listas, los [sorteos](/docs/giveaways) y la [música](/docs/music) (lo que suena, la cola y la lista de reproducción), y mandan mensajes al chat. La configuración (también la de la música), las variables, el overlay y exportar e importar quedan solo para ti.', 'Aparte, **Los moderadores pueden usar los comandos de administración del chat** les deja usar los [comandos de administración](/docs/builtins#admin) desde el chat.'] },
       { type: 'heading', id: 'settings', text: 'Configuración' },
       {
         type: 'table',
@@ -130,14 +133,14 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
           ['Moderadores', 'Las dos opciones de [Moderadores](#moderators).'],
           ['IA: responder en el chat', 'Puedes pausar o habilitar las respuestas a menciones sin borrar el resto de la configuración.'],
           ['IA: URL del servidor', 'Un servidor compatible con OpenAI Chat Completions, por ejemplo http://localhost:1234/v1. Vacía, la IA está apagada.'],
-          ['IA: API key', 'Solo si el servidor la pide, como OpenAI (URL `https://api.openai.com`). Se guarda encriptada, se envía como token Bearer y no se vuelve a mostrar: puedes reemplazarla o quitarla.'],
+          ['IA: API key', 'Solo si el servidor la pide, como OpenAI (URL `https://api.openai.com/v1`). Se guarda encriptada, se envía como token Bearer y no se vuelve a mostrar: puedes reemplazarla o quitarla.'],
           ['IA: idioma, modelo, memoria, espera y disparador', 'El idioma de las respuestas empieza con el del panel y se puede cambiar por separado. También puedes elegir el modelo, la memoria, la espera y el disparador.'],
         ],
       },
       { type: 'heading', id: 'overlay', text: 'Alertas en OBS' },
       { type: 'list', items: ['En **Alertas**, abre **Fuente de navegador**, haz clic en **Mostrar** y **Copiar**, y en OBS agrega una **fuente de navegador** con esa URL. Después elige qué lo dispara y qué muestra: ver [Alertas](/docs/overlay).', 'Mantenla privada: cualquiera que la tenga ve el overlay. Si se filtró, **Regenerar** crea otra y la anterior deja de funcionar: actualízala en OBS.'] },
       { type: 'heading', id: 'data', text: 'Exportar e importar' },
-      { type: 'list', items: ['**Descargar exportación** guarda un ZIP con la configuración, los comandos, reacciones, eventos, timers, listas y el overlay (con sus archivos). Las variables quedan afuera porque son secretas, y la URL del overlay también.', 'El botón de descarga de cada fila de **Comandos**, **Reacciones**, **Eventos**, **Timers** y **Listas**, y el de una alerta guardada en **Alertas**, exporta solo eso (un ZIP) con todo lo que necesita para funcionar: los comandos y listas que usa, las alertas de esos comandos, la alerta propia de un evento y los archivos del overlay. Tu amigo puede importar ese archivo para sumarlo, o reemplazar su copia si marca **Reemplazar comandos existentes**.', '**Importar** acepta un ZIP (o el JSON de exportaciones viejas) y agrega lo que todavía no existe. Si marcas **Reemplazar comandos existentes**, actualiza los comandos con alias coincidentes, y también sus alertas si el archivo las trae; los comandos, reacciones, eventos, timers, listas, triggers del overlay y ajustes ausentes del archivo se conservan.', 'Sirve para tener una copia o para pasar datos a otro canal.'] },
+      { type: 'list', items: ['**Descargar exportación** guarda un ZIP con la configuración, los comandos, reacciones, eventos, timers, listas, la música (sus ajustes y tu lista de reproducción, no la cola) y el overlay (con sus archivos). Las variables, tu clave de YouTube y la URL del overlay quedan afuera porque son secretas. Los sorteos tampoco se incluyen.', 'El botón de descarga de cada fila de **Comandos**, **Reacciones**, **Eventos**, **Timers** y **Listas**, y el de una alerta guardada en **Alertas**, exporta solo eso (un ZIP) con todo lo que necesita para funcionar: los comandos y listas que usa, las alertas de esos comandos, la alerta propia de un evento y los archivos del overlay. Tu amigo puede importar ese archivo para sumarlo, o reemplazar su copia si marca **Reemplazar comandos existentes**.', '**Importar** acepta un ZIP (o el JSON de exportaciones viejas) y agrega lo que todavía no existe. Si marcas **Reemplazar comandos existentes**, actualiza los comandos con alias coincidentes, y también sus alertas si el archivo las trae; los comandos, reacciones, eventos, timers, listas, triggers del overlay y ajustes ausentes del archivo se conservan.', 'Sirve para tener una copia o para pasar datos a otro canal.'] },
       { type: 'heading', id: 'problems', text: 'Si algo falla' },
       { type: 'list', items: ['**El login vuelve con un error**: el panel dice por qué. Lo más común es haber autorizado otra cuenta que la escrita para el bot.', '**Bot → "Tiene que volver a iniciar sesión"**: la sesión del bot dejó de funcionar (cambió la contraseña o desconectó la app en Twitch). Vuelve a iniciar sesión del bot desde **Bot**.', '**"Conecta tu canal"**: lo mismo con tu cuenta. Haz clic en **Conectar con Twitch**.', '**El bot no contesta**: fíjate en **Inicio** que diga **Bot corriendo** y que el comando exista y tenga el permiso correcto.', 'La sesión del panel dura mientras la uses (hasta 400 días sin entrar) y termina si cierras sesión o tu cuenta deja de estar conectada.'] },
       { type: 'heading', id: 'console', text: 'Desde la consola' },
@@ -145,12 +148,14 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   commands: {
-    title: 'Comandos',
+    title: 'Cómo crear comandos para Twitch',
+    menu: 'Comandos',
     summary: 'Crear comandos, usar argumentos y elegir quién puede usarlos.',
     blocks: [
       { type: 'paragraph', text: 'Un comando es un nombre (con uno o más alias) y una respuesta. La gente lo escribe en el chat con `!` adelante y el bot contesta.' },
       { type: 'heading', id: 'create', text: 'Crear un comando en el panel' },
       { type: 'note', tone: 'tip', text: '¿Quieres un comando de Twitch, como cambiar la categoría, dar VIP, `!uptime` o `!timeout`? En **Comandos → Nuevo comando**, **Ver presets** tiene muchos listos, en español e inglés: eliges uno, se completa el formulario (con su request y sus subcomandos) y solo queda crearlo.' },
+      { type: 'image', src: 'assets/command-presets.webp', width: 1200, height: 876, alt: 'Lista de presets de Twitch del panel, con !uptime, !viewers, !seguidores, !followage y !followagede', caption: 'Los presets de Twitch: eliges uno y el comando queda armado.' },
       { type: 'paragraph', text: 'En **Comandos → Nuevo comando**:' },
       {
         type: 'list',
@@ -235,7 +240,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   variables: {
-    title: 'Variables',
+    title: 'Variables para comandos de Twitch',
+    menu: 'Variables',
     summary: 'Los datos que el bot completa: quién escribió, el canal, el evento, las listas y tus secretos.',
     blocks: [
       { type: 'paragraph', text: 'Una variable es un nombre en mayúsculas entre llaves. El bot la reemplaza por su valor cada vez que corre la plantilla. No todas existen en todos lados: la tabla de abajo dice dónde se puede usar cada una, y el botón **Variables y funciones** de cada editor muestra solo las de ese lugar.' },
@@ -280,7 +286,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   functions: {
-    title: 'Funciones',
+    title: 'Funciones para comandos de Twitch',
+    menu: 'Funciones',
     summary: 'Condiciones, cuentas, azar, textos y listas: todo lo que va con nombre=(...).',
     blocks: [
       { type: 'paragraph', text: 'Una función se escribe `{nombre=(...)}`. Lo de adentro puede tener variables, argumentos y otras funciones. Todas están en la tabla del final.' },
@@ -415,7 +422,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   subcommands: {
-    title: 'Subcomandos',
+    title: 'Subcomandos: reutiliza partes de tus comandos',
+    menu: 'Subcomandos',
     summary: 'Comandos que usan otros comandos: para reutilizar partes, ordenar la lógica y llamar a los comandos integrados.',
     blocks: [
       { type: 'paragraph', text: 'Un subcomando es un comando marcado como **Subcomando**, en la parte **Avanzado** de su página: no aparece en las listas ni en `!help`, nadie lo puede escribir en el chat y la IA no lo ofrece. Lo usan otros comandos, reacciones, eventos y timers.' },
@@ -450,7 +458,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   requests: {
-    title: 'Requests a APIs',
+    title: 'Cómo conectar un comando de Twitch con una API',
+    menu: 'Requests a APIs',
     summary: 'Comandos que consultan una API (de Twitch o de cualquier servicio) antes de responder.',
     blocks: [
       { type: 'paragraph', text: 'Un comando con un request primero llama a una URL y después responde con lo que le devolvió. En la página del comando, abre **Avanzado**, marca **Llamar a una API antes de responder** y completa:' },
@@ -489,7 +498,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   defaults: {
-    title: 'Valores por defecto',
+    title: 'Valores por defecto en comandos de Twitch',
+    menu: 'Valores por defecto',
     summary: 'Qué usa un comando cuando no le mandan argumentos, y atajos para valores largos.',
     blocks: [
       { type: 'paragraph', text: 'Los valores por defecto se cargan en la página de cada comando que tenga argumentos o un request, en **Valores por defecto**, con tres datos: el **campo**, la **clave** (para qué entrada) y los **valores** (un objeto JSON).' },
@@ -529,7 +539,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   lists: {
-    title: 'Listas',
+    title: 'Cómo hacer colas, contadores y rankings en Twitch',
+    menu: 'Listas',
     summary: 'Datos que se guardan en el canal: colas, contadores, rankings, mensajes; con vencimiento si quieres.',
     blocks: [
       { type: 'paragraph', text: 'Una lista guarda **elementos**. Cada elemento es un objeto con una clave única (`key`), un valor (`value`) y los campos que quieras. Los comandos la leen con `{LIST...}` y la cambian con las funciones de listas, como `{addlistitem=(...)}`.' },
@@ -633,7 +644,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   reactions: {
-    title: 'Reacciones',
+    title: 'Cómo hacer que el bot responda a palabras del chat',
+    menu: 'Reacciones',
     summary: 'Lo que hace el bot cuando alguien escribe una palabra o frase, sin usar un comando.',
     blocks: [
       { type: 'paragraph', text: 'Una reacción mira los mensajes normales del chat. Cuando uno **empieza** con una de sus frases, el bot hace su acción: saluda, contesta una pregunta que siempre se repite o ejecuta uno de tus comandos.' },
@@ -735,7 +747,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   events: {
-    title: 'Eventos',
+    title: 'Cómo agradecer follows, subs, bits y raids en Twitch',
+    menu: 'Eventos',
     summary: 'Lo que hace el bot cuando alguien te sigue, se suscribe, regala subs, tira bits, te raidea o canjea puntos.',
     blocks: [
       { type: 'paragraph', text: 'En **Eventos** está cada evento de Twitch: edita el que quieras y escribe su **acción**. La acción es una plantilla (un mensaje), un request o la llamada a un comando. Los datos del evento están en `{DATA...}`.' },
@@ -778,7 +791,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   timers: {
-    title: 'Timers',
+    title: 'Cómo programar mensajes automáticos en Twitch',
+    menu: 'Timers',
     summary: 'Mensajes que se repiten cada tantos minutos mientras estás en vivo.',
     blocks: [
       { type: 'paragraph', text: 'Un timer corre una acción cada cierta cantidad de minutos, **solo mientras el stream está en vivo**.' },
@@ -803,7 +817,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   overlay: {
-    title: 'Alertas',
+    title: 'Cómo poner alertas de Twitch en OBS',
+    menu: 'Alertas',
     summary: 'Imágenes, sonidos, texto, texto a voz, HTML y páginas web en el stream cuando corre un comando, evento o recompensa.',
     blocks: [
       { type: 'paragraph', text: 'Las alertas se ven en el **overlay**: una página que agregas a OBS como **fuente de navegador**. No muestra nada hasta que algo corre: entonces muestra los **elementos** de ese **trigger** y los oculta cuando termina su tiempo. No controla OBS (escenas, fuentes): todo pasa dentro de esa página.' },
@@ -817,6 +832,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'heading', id: 'base-alerts', text: 'Alertas base' },
       { type: 'paragraph', text: '**Alertas base**, arriba en la página, agrega alertas listas para `onfollow`, `onsub`, `ongift`, `onbits` y `onraid`: un mensaje animado con música y, en un raid, un clip de quien te raidea.' },
       { type: 'list', items: ['Elige los eventos, el idioma y los mensajes, que pueden usar las variables del evento.', 'Quedan centradas, con un tamaño acorde a tu lienzo, también si es vertical.', 'Un evento que ya tiene una alerta empieza sin marcar. Si lo marcas, su alerta **se reemplaza**, con todos sus elementos.', 'Cada una es un elemento **Sitio web (iframe)** común: muévelo, cámbiale el tamaño o edita su URL. [Sus parámetros](/docs/tools#alert) definen el volumen y la melodía.'] },
+      { type: 'image', src: 'assets/alert-preview.webp', width: 1200, height: 844, alt: 'Vista previa de una alerta de follow en el lienzo del panel, con el mensaje de agradecimiento', caption: 'Una alerta base de follow, en la vista previa del lienzo.' },
       { type: 'heading', id: 'elements', text: 'Elementos' },
       { type: 'paragraph', text: 'Un trigger tiene una lista de elementos. Cada uno es independiente: arranca después de su **delay**, dura lo que diga su **duración** (en segundos) y, si se ve, tiene su propio lugar y tamaño en el lienzo (arrástralo o escribe su posición).' },
       { type: 'list', items: ['Agrega elementos con los botones de cada tipo, debajo de la lista del trigger.', 'Para editar uno, elígelo en la lista o haz clic en su recuadro del lienzo. Desde su tarjeta lo subes, lo bajas, lo duplicas o lo borras.', 'La resolución del lienzo se guarda debajo de él, con **Guardar resolución**. Usa la misma en la fuente de OBS.', 'Los cambios de un trigger se guardan con **Guardar**; mientras falte algo (un archivo, una URL), no se puede guardar.'] },
@@ -845,11 +861,13 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   music: {
-    title: 'Música',
+    title: 'Cómo activar los pedidos de música en Twitch',
+    menu: 'Música',
     summary: 'Tu chat pide canciones de YouTube con !sr y suenan en el overlay que ya tienes en OBS.',
     blocks: [
       { type: 'paragraph', text: 'En **Música**, tu chat pide canciones y suenan en tu [overlay](/docs/overlay), una detrás de otra. No necesitas otra fuente en OBS ni iniciar sesión en ningún lado. Los comandos son los mismos que los de Nightbot.' },
       { type: 'note', tone: 'warning', text: 'Las canciones pueden tener derechos de autor: Twitch puede silenciar tus VODs o puedes recibir reclamos. Elige música que tengas permiso para usar.' },
+      { type: 'image', src: 'assets/music-panel.webp', width: 1400, height: 969, alt: 'Página Música del panel: la canción que suena, el lugar del video, la cola con quién pidió cada una y la lista de reproducción', caption: 'La página Música: lo que suena, la cola de tu chat y tu lista.' },
       { type: 'heading', id: 'setup', text: 'Encenderla' },
       { type: 'list', ordered: true, items: ['En el panel, abre **Música** y presiona **On** al lado del título.', 'Si todavía no tienes el overlay en OBS, abre **Fuente de navegador**, copia su URL y [agrégala a OBS](/docs/overlay#setup). Si ya ves tus alertas, está listo.', 'Escribe el nombre de una canción, o pega su enlace de YouTube, y presiona **A la cola**. Con OBS abierto, empieza a sonar. Si la música está en pausa, presiona **▶**.', 'Cuéntale a tu chat: `!sr` y el nombre de la canción, o su enlace de YouTube.'] },
       { type: 'note', tone: 'tip', text: 'El sonido sale por la fuente del overlay. Con **Controlar audio vía OBS** en sus propiedades, tiene su propio control en el mezclador. Para manejar la música aparte de las alertas, [separa el sonido](/docs/music#separate-sound).' },
@@ -878,7 +896,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   builtins: {
-    title: 'Comandos integrados',
+    title: 'Comandos integrados del bot de Twitch',
+    menu: 'Comandos integrados',
     summary: 'Los comandos que trae el bot: para ver ayuda y para manejarlo desde el chat.',
     blocks: [
       { type: 'paragraph', text: 'Siempre existen, no se pueden borrar ni pisar, y sus mensajes están en inglés.' },
@@ -904,7 +923,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   tools: {
-    title: 'Herramientas extra',
+    title: 'Visor de clips y alertas de Twitch para OBS',
+    menu: 'Herramientas extra',
     summary: 'Páginas de RungeBot que funcionan solas, como el visor de clips y la alerta con mensaje.',
     blocks: [
       { type: 'paragraph', text: 'Páginas en rungebot.app que no necesitan cuenta ni configuración: solo escribes su URL. Van bien en una alerta del [overlay](/docs/overlay) o como fuente de navegador en OBS.' },
@@ -922,7 +942,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   recipes: {
-    title: 'Recetas',
+    title: 'Ejemplos de comandos y alertas para Twitch',
+    menu: 'Recetas',
     summary: 'Cosas completas para copiar: cada receta dice qué crear y muestra cómo responde el bot.',
     blocks: [
       { type: 'paragraph', text: 'Cada receta está probada de punta a punta: lo que ves en la conversación es exactamente lo que responde el bot. Copia cada campo con el botón de copiar y pégalo en el editor del panel.' },
@@ -939,10 +960,12 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   giveaways: {
-    title: 'Sorteos épicos',
+    title: 'Cómo hacer un sorteo épico en Twitch',
+    menu: 'Sorteos épicos',
     summary: 'Todos los que se anotan luchan contra una calamidad en tu overlay, y el último en pie gana.',
     blocks: [
       { type: 'paragraph', text: '**Un sorteo épico es un sorteo que tu chat pelea en tu stream.** En **Sorteos**, tu chat se anota con un comando que tú eliges. Cuando empiezas la pelea, todos van contra una calamidad en tu [overlay](/docs/overlay), cada uno con su avatar de Twitch, hasta que queda uno: el ganador. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y la pelea solo lo muestra.' },
+      { type: 'image', src: 'assets/giveaway-fight.webp', width: 1280, height: 720, alt: 'Una pelea de sorteo épico: los participantes, con sus avatares, luchan contra un dragón que escupe fuego', caption: 'La pelea en tu overlay. Cada participante lleva su avatar de Twitch.' },
       { type: 'heading', id: 'create', text: 'Hacer un sorteo' },
       { type: 'list', ordered: true, items: ['Si todavía no tienes el overlay en OBS, [agrégalo](/docs/overlay#setup). La pelea usa la misma fuente que tus alertas.', 'En el panel, abre **Sorteos** y elige una pelea. La vista previa muestra cómo es cada una.', 'Escribe qué sorteas, el comando para participar y quién puede hacerlo, y presiona **Abrir la inscripción**. El bot lo anuncia en el chat.', 'La gente escribe el comando. El bot no le responde a cada uno, así no llena el chat: aparecen en el panel y en el overlay.', 'Presiona **¡A pelear!** cuando quieras. El bot dice quién ganó.', 'Después, empieza uno nuevo, o sortea otro premio entre las mismas personas, sin que se anoten otra vez.'] },
       { type: 'note', tone: 'tip', text: 'Con **Probar en el overlay** ves en tu OBS una pelea con gente inventada, sin avisar nada en el chat.' },
@@ -951,6 +974,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'heading', id: 'battle-cry', text: 'El grito final' },
       { type: 'paragraph', text: 'Sirve para saber que quien gana está presente. El último en pie tiene 30, 45 o 60 segundos para escribir cualquier cosa en el chat, y ese mensaje da el golpe final en pantalla. En el panel también puedes darle la victoria o no esperar más.' },
       { type: 'paragraph', text: 'Si no escribe, **gana la calamidad**. Entonces puedes presionar **Revancha**: los demás vuelven con el poder de quien cayó, sin anotarse de nuevo, y se sortea otro ganador. También puedes terminar sin ganador.' },
+      { type: 'image', src: 'assets/giveaway-battle-cry.webp', width: 1280, height: 720, alt: 'El último en pie frente a un kraken, con el aviso de escribir en el chat y la cuenta regresiva', caption: 'El grito final: escribe en el chat antes de que se acabe el tiempo.' },
       { type: 'heading', id: 'overlay', text: 'En el overlay' },
       { type: 'list', items: ['Durante la inscripción el fondo es transparente, así se sigue viendo tu stream.', 'La esquina de arriba a la izquierda de cada pelea no tiene nada importante: pon ahí tu cámara, encima, en OBS.', 'Mientras dura la pelea, tus alertas y tu [música](/docs/music) esperan, y siguen cuando termina. En la inscripción, y después de una derrota, las alertas se muestran como siempre.', 'Con cientos de personas la pelea dura lo mismo, y los que quedan al final se ven bien.', 'Las peleas nuevas aparecen solas en el panel, sin actualizar RungeBot.'] },
       { type: 'heading', id: 'problems', text: 'Si algo no funciona' },
@@ -959,12 +983,13 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   ai: {
-    title: 'Inteligencia Artificial',
+    title: 'Cómo agregar IA a tu chat de Twitch',
+    menu: 'Inteligencia Artificial',
     summary: 'Conecta un proveedor compatible para que la IA responda en el chat y te ayude en el panel. Ejemplo completo con Groq.',
     blocks: [
       { type: 'paragraph', text: 'Con un servicio compatible con la API de Chat Completions de OpenAI, RungeBot responde las menciones del chat y suma un asistente al panel que crea cosas por ti. Esta guía usa Groq como ejemplo porque ofrece un nivel gratuito sujeto a límites y condiciones que pueden cambiar.' },
       { type: 'recipes' },
-      { type: 'image', src: 'assets/ai-groq-setup.svg', alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'De tu API key de Groq a las respuestas con IA en tu chat de Twitch.' },
+      { type: 'image', src: 'assets/ai-groq-setup.svg', width: 1200, height: 330, alt: 'Diagrama de los pasos para conectar Groq con RungeBot', caption: 'De tu API key de Groq a las respuestas con IA en tu chat de Twitch.' },
       { type: 'heading', id: 'groq-account', text: '1. Crea tu cuenta y una API key en Groq' },
       { type: 'list', ordered: true, items: ['Abre [GroqCloud](https://console.groq.com/) y crea una cuenta o inicia sesión.', 'En el menú de API Keys, crea una clave nueva y cópiala. Groq solo muestra la clave al crearla.', 'Guárdala en un lugar seguro. No la publiques ni la pegues en el chat de Twitch.'] },
       { type: 'note', tone: 'warning', text: 'El acceso gratuito, los modelos disponibles y sus límites dependen de las condiciones vigentes de Groq. Revisa su consola y límites antes de usarlo en directo. No compartas tu clave.' },
@@ -993,7 +1018,8 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   help: {
-    title: 'Ayuda y comunidad',
+    title: 'Ayuda y comunidad de RungeBot',
+    menu: 'Ayuda y comunidad',
     summary: 'Dónde preguntar, reportar un error o compartir una idea.',
     blocks: [
       { type: 'paragraph', text: '¿Te atascaste, encontraste un error o tienes una idea? Escríbenos por donde te quede más cómodo.' },

@@ -6,6 +6,7 @@ import { DonateButton } from '../about/PanelDialogs';
 import { ABOUT } from '../about/aboutInfo';
 import { LANGUAGE_NAMES } from '../i18n';
 import { LanguageSelect } from '../i18n/LanguageSelect';
+import { twitchPreset } from '../content/commands/twitchPresets';
 import { useSession } from '../session/session';
 import { getDesktopBridge } from '../desktop/desktopBridge';
 import { Backdrop } from '../ui/AuthLayout';
@@ -14,7 +15,7 @@ import { cn } from '../ui/cn';
 import { BackIcon, backLinkClass } from '../ui/layout';
 import { LOGO_URL } from '../ui/logo';
 import { BlockView, ChatTranscript, StepsView } from './blocks';
-import { COMPARISON_PAGE_IDS, GUIDE_PAGE_IDS, isDocsPageId, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from './model';
+import { COMPARISON_PAGE_IDS, GUIDE_PAGE_IDS, isDocsPageId, pageNameOf, RECIPE_GROUPS, type Block, type DocsLanguage, type DocsPageId } from './model';
 import { DOCS_PAGES } from './pages';
 import { findRecipe, RECIPES } from './recipes';
 import { InlineText, useDocsLanguage } from './shared';
@@ -91,7 +92,7 @@ const PageLinks = ({ pages, onNavigate }: { pages: readonly DocsPageId[]; onNavi
             activeOptions={{ includeHash: false }}
             onClick={onNavigate}
           >
-            {DOCS_PAGES[language][page].menu ?? DOCS_PAGES[language][page].title}
+            {pageNameOf(DOCS_PAGES[language][page])}
           </Link>
           {page === open && page !== 'recipes' && <SectionLinks page={page} headings={headingsOf(DOCS_PAGES[language][page].blocks)} onNavigate={onNavigate} />}
           {page === 'recipes' && open === 'recipes' && <RecipeLinks language={language} onNavigate={onNavigate} />}
@@ -365,7 +366,7 @@ const NotFoundPage = () => {
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="m-0 text-fg-soft">{t('docs.pageNotFound')}</p>
-      <Link to="/docs/$page" params={{ page: 'start' }}><BookOpen className="mr-1 inline size-4" aria-hidden />{DOCS_PAGES.en.start.title}</Link>
+      <Link to="/docs/$page" params={{ page: 'start' }}><BookOpen className="mr-1 inline size-4" aria-hidden />{pageNameOf(DOCS_PAGES.en.start)}</Link>
     </div>
   );
 };
@@ -387,14 +388,45 @@ export const DocsPageRoute = () => {
   );
 };
 
+/** On the public site, a recipe is often the first page someone sees: what it is for, before what to create. */
+const RecipeIntro = ({ site }: { site: DocsSite }) => {
+  const { t } = useTranslation();
+  return (
+    <p className="m-0 max-w-3xl text-[15px] leading-relaxed text-fg-soft">
+      {t('docs.recipeIntro')} <a href={site.homes[site.language]}>{t('docs.recipeIntroLink')}</a>
+    </p>
+  );
+};
+
+/** On the public site, the way to use the recipe: install RungeBot, and how it starts. */
+const RecipeDownload = ({ site }: { site: DocsSite }) => {
+  const { t } = useTranslation();
+  return (
+    <section aria-labelledby="recipe-download" className="flex flex-col items-start gap-3 rounded-xl border border-accent/30 bg-accent-soft/40 p-5">
+      <h2 id="recipe-download" className="m-0 text-xl font-bold tracking-tight">{t('docs.recipeDownload.title')}</h2>
+      <p className="m-0 text-[15px] leading-relaxed text-fg-soft">{t('docs.recipeDownload.text')}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="primary">
+          <a href={site.homes[site.language]}><Download aria-hidden />{t('docs.recipeDownload.button')}</a>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to="/docs/$page" params={{ page: 'start' }}><BookOpen aria-hidden />{t('docs.recipeDownload.start')}</Link>
+        </Button>
+      </div>
+    </section>
+  );
+};
+
 export const RecipeRoute = () => {
   const { t } = useTranslation();
   const { recipeId } = useParams({ strict: false });
   const language = useDocsLanguage();
+  const site = useDocsSite();
   useScrollToHash(`recipe-${recipeId}`);
   const recipe = recipeId ? findRecipe(recipeId) : undefined;
   if (!recipe) return <NotFoundPage />;
   const { title, summary, steps, conversation, notes } = recipe.content[language];
+  const presetNames = recipe.presets?.map((id) => `\`!${twitchPreset(language, id).command.aliases[0]}\``).join(', ');
   return (
     <article className="flex max-w-4xl min-w-0 flex-col gap-5">
       <PageTitle
@@ -406,8 +438,10 @@ export const RecipeRoute = () => {
           </Link>
         )}
       />
+      {site && <RecipeIntro site={site} />}
       <section aria-labelledby="recipe-steps" className="flex flex-col gap-3">
         <h2 id="recipe-steps" className="m-0 text-xl font-bold tracking-tight">{t('docs.whatToCreate')}</h2>
+        {presetNames && <BlockView block={{ type: 'note', tone: 'tip', text: t('docs.readyInPresets', { names: presetNames }) }} page="recipes" />}
         <StepsView steps={steps} />
       </section>
       <section aria-labelledby="recipe-chat" className="flex flex-col gap-3">
@@ -422,11 +456,12 @@ export const RecipeRoute = () => {
         <p className="m-0 flex flex-wrap gap-2 text-sm text-fg-muted">
           {recipe.topics.map((topic) => (
             <Link key={topic} to="/docs/$page" params={{ page: topic }} className="rounded-full border border-line px-3 py-1 no-underline hover:border-accent/50">
-              {DOCS_PAGES[language][topic].title}
+              {pageNameOf(DOCS_PAGES[language][topic])}
             </Link>
           ))}
         </p>
       </section>
+      {site && <RecipeDownload site={site} />}
     </article>
   );
 };

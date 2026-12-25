@@ -509,7 +509,7 @@ export const BlockView = ({ block, page }: { block: Block; page: DocsPageId }) =
   switch (block.type) {
   case 'heading': return <SectionHeading id={block.id} text={block.text} level={block.level} />;
   case 'paragraph': return <p className="m-0 text-[15px] leading-relaxed text-fg-soft"><InlineText text={block.text} /></p>;
-  case 'image': return <figure className="m-0 flex flex-col gap-2"><img src={site ? `${site.basepaths.en === '/' ? '' : site.basepaths.en.replace(/\/+$/, '')}/docs/${block.src.replace(/^\/+/, '')}` : `/docs/${block.src.replace(/^\/+/, '')}`} alt={block.alt} className="w-full rounded-xl border border-line" /><figcaption className="text-xs text-fg-muted">{block.caption}</figcaption></figure>;
+  case 'image': return <figure className="m-0 flex flex-col gap-2"><img src={site ? `${site.basepaths.en === '/' ? '' : site.basepaths.en.replace(/\/+$/, '')}/docs/${block.src.replace(/^\/+/, '')}` : `/docs/${block.src.replace(/^\/+/, '')}`} alt={block.alt} width={block.width} height={block.height} loading="lazy" className="h-auto w-full rounded-xl border border-line" /><figcaption className="text-xs text-fg-muted">{block.caption}</figcaption></figure>;
   case 'list': {
     const ListTag = block.ordered ? 'ol' : 'ul';
     return (

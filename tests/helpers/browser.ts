@@ -8,11 +8,11 @@ const TYPES: Record<string, string> = {
 export const BATTLES_DIST = path.resolve(process.cwd(), 'apps/giveaways/dist');
 
 /** Chrome of this computer (Edge on Windows without it), or the browser E2E_BROWSER points to. */
-export const launchBrowser = async (): Promise<Browser> => {
+export const launchBrowser = async (args: string[] = []): Promise<Browser> => {
   for (const [folder, build] of [['apps/web/dist', 'build:web'], ['apps/overlay/dist', 'build:overlay'], ['apps/giveaways/dist', 'build:giveaways']] as const) {
     if (!existsSync(path.resolve(process.cwd(), folder, folder === 'apps/giveaways/dist' ? 'catalog.json' : 'index.html'))) throw new Error(`Run yarn ${build} first.`);
   }
-  const options = { args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] };
+  const options = { args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', ...args] };
   if (process.env.E2E_BROWSER) return chromium.launch({ ...options, executablePath: process.env.E2E_BROWSER });
   return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch({ ...options, channel: 'msedge' }));
 };

@@ -103,19 +103,32 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
   await overlay.goto(`${url.replace('127.0.0.1', 'localhost')}/overlay/${await channels.getOverlayToken(OWNER_USER_ID)}`);
   await page.goto(`${url}/channels/${(await users.getUserByTwitchId('1001'))!.publicId}/giveaways`);
 
-  // The guide starts by itself, and every step is whole on the screen.
+  // The guide starts by itself, and every step is whole on the screen, with what it talks about, which its text does not cover.
   const guide = page.getByRole('dialog');
-  for (let step = 1; step <= 7; step += 1) {
-    await guide.getByText(new RegExp(`${step} (?:de|of) 7`, 'i')).waitFor();
+  const guided = ['battle', 'source', 'overlay', 'prize', 'command', 'who', 'cry', 'open'];
+  for (let step = 1; step <= 8; step += 1) {
+    const target = page.locator(`[data-first-create="giveaways-${guided[step - 1]}"]`);
+    await guide.getByText(new RegExp(`${step} (?:de|of) 8`, 'i')).waitFor();
     await vi.waitFor(async () => {
-      const box = (await guide.boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      const [box, part] = [(await guide.boundingBox())!, (await target.boundingBox())!];
+      for (const { x, y, width: wide, height: tall } of [box, part]) {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(x + wide).toBeLessThanOrEqual(width);
+        expect(y + tall).toBeLessThanOrEqual(height);
+      }
+      const apart = box.x >= part.x + part.width || part.x >= box.x + box.width || box.y >= part.y + part.height || part.y >= box.y + box.height;
+      expect(apart, `the text of step ${step} covers what it explains`).toBe(true);
     }, { timeout: 3000 });
+    if (step === 1) {
+      // Going through the battles moves the row, not what the guide points at.
+      const before = [await guide.boundingBox(), await target.boundingBox()];
+      for (let i = 0; i < 5; i += 1) await target.locator(':scope > button').last().click();
+      await target.locator('[role=radio]').nth(5).and(page.locator('[aria-checked=true]')).waitFor();
+      expect([await guide.boundingBox(), await target.boundingBox()]).toEqual(before);
+    }
     await look(`guide-${step}`);
-    await guide.getByRole('button', { name: step < 7 ? texts.next : texts.finish }).click();
+    await guide.getByRole('button', { name: step < 8 ? texts.next : texts.finish }).click();
   }
 
   await page.locator(`[role=radio] img[src*="/${battle}/"]`).click();

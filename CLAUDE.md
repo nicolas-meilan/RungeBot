@@ -20,6 +20,7 @@ yarn verify                      # lint + build + build:web + build:site + typec
 yarn test [file]                 # Vitest via scripts/run-vitest.mjs (never call vitest directly on Windows)
 yarn test:unit | test:integration | test:web | test:coverage
 yarn test:e2e                    # tests/e2e in Chrome (or Edge, or E2E_BROWSER=<path>): server, panel, overlay, and battles together; needs their builds; E2E_SHOTS=<folder> saves pictures; not in verify, CI runs it
+yarn docs:pictures                # takes the guide's pictures (apps/web/public/docs/assets/*.webp) again, es and en, with made-up data; same browser and builds as test:e2e
 yarn lint | lint:fix | build | typecheck   # build = tsc -b over every workspace but apps/web and apps/overlay
 yarn build:web | dev:web         # panel; Vite on 5173 proxies /api (WS too), /auth, /overlay to PORT
 yarn build:overlay | dev:overlay # overlay page (apps/overlay/dist)
@@ -116,6 +117,7 @@ Libraries export subpaths (`@runge-bot/core/domain/channel`); inside a workspace
 
 - Root `tests/`: Vitest projects `unit`, `integration`, `web` (happy-dom, Testing Library, MSW with `onUnhandledFrame: 'error'`). Libraries are imported as `@runge-bot/<lib>/...` (aliased to `src/`), apps by relative path. [tests/setup/env.ts](tests/setup/env.ts) sets a fake env (`PORT=7788`, never the real bot's); [globalMocks.ts](tests/setup/globalMocks.ts) gives `openDatabase()` an in-memory database and mocks the logger.
 - Helpers: [app.ts](tests/helpers/app.ts) (`bootApp()` seeds `1001`/`streamer` and bot `2002`/`botty`; `createTestChannel`, `getBootedRepos/Services`), [server.ts](tests/helpers/server.ts) (`stubServerEnv(mode)` before `bootApp()`, `startTestServer`, `mockTwitchAccounts`, `panelLogin`, `request` with raw `Host`/`Origin`), [chat.ts](tests/helpers/chat.ts), [network.ts](tests/helpers/network.ts), [web helpers](tests/web/helpers.tsx) (`renderApp`, `mockSession`, `mockPanelEvents`, `chooseOption`).
+- The guide's pictures are never edited by hand: [guide.pictures.ts](tests/pictures/guide.pictures.ts) takes them. `landing.yml` and `release.yml` take them again on every deploy and release (falling back to the ones in the repository), and CI fails when one cannot be taken: a change to a screen that one shows (presets, alerts preview, music, the dragon and kraken battles) must keep `yarn docs:pictures` working. A new picture is an `image` block plus its shot there.
 - `getAppConfig()` is cached per module instance: `vi.stubEnv`, then `vi.resetModules()` and re-import. Anything that touches files (overlay assets, backups) must stub `DATA_DIR` to a temp folder or mock the file code: the default data folder is the developer's real one.
 
 ## Style

@@ -349,7 +349,7 @@ export const es: Messages = {
       {
         title: 'Pedidos de música y YouTube',
         paragraphs: [
-          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y le envía el nombre de una canción para buscarla (con tu clave de YouTube, si guardas una), y el panel le pide a su reproductor los videos de una playlist que importas. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
+          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y le envía el nombre de una canción para buscarla (con tu clave de YouTube, si guardas una), y el panel le pide a su reproductor los videos de una playlist que importas; si el reproductor no los da, RungeBot le pide esa lista a YouTube, enviándole solo la playlist. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
           'Qué hace YouTube con esos datos está en la Política de Privacidad de Google: https://policies.google.com/privacy. Puedes borrar tu clave en Música y revocarla en tu cuenta de Google.',
         ],
       },

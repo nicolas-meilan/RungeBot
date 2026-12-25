@@ -75,7 +75,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Ya usas otro bot y no quieres perderlo.** RungeBot igual. Convive con el que tengas: deja que el otro filtre el spam y pasa a RungeBot los comandos, las alertas y la IA. Empieza por [cómo pasar tus comandos de Nightbot](/docs/nightbot-alternative#migrate).',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de instalarlo: RungeBot es para Twitch, corre en Windows 10 u 11 o en Linux mientras tu PC está encendida y no trae filtros de spam propios. Si haces stream en YouTube o Kick, o usas macOS o Linux, mira la tabla de arriba.' },
+      { type: 'note', tone: 'tip', text: 'Antes de instalarlo: RungeBot es para Twitch, corre en Windows 10 u 11 o en Linux mientras tu PC está encendida y no trae filtros de spam propios. Si haces stream en YouTube o Kick, o usas macOS, mira la tabla de arriba.' },
       { type: 'heading', id: 'cloud-or-pc', text: '¿Bot en la nube o en tu PC?' },
       { type: 'paragraph', text: 'RungeBot corre en tu PC, y para un streamer eso suele ser una ventaja: mientras estás en vivo, la computadora ya está encendida.' },
       {

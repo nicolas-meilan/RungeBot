@@ -78,7 +78,7 @@ describe('documentation on the public site', () => {
     expect(title).toBe('Funciones para comandos de Twitch: azar y más · RungeBot');
     expect(description).toBe(page.description);
     const root = loadPrerendered('/RungeBot/es/docs/functions/', html);
-    expect(root.querySelector('h1')?.textContent).toBe('Funciones');
+    expect(root.querySelector('h1')?.textContent).toBe('Funciones para comandos de Twitch');
     const links = [...root.querySelectorAll('a')].map((link) => link.getAttribute('href'));
     expect(links).toContain('/RungeBot/es/docs/lists/');
     expect(links).toContain('/RungeBot/es/docs/functions/#if');
@@ -93,6 +93,15 @@ describe('documentation on the public site', () => {
     expect(links.some((href) => href?.startsWith('/docs'))).toBe(false);
     expect(root.textContent).toContain('Descargar');
     expect(root.textContent).not.toContain('Iniciar sesión');
+  });
+
+  it('says in a recipe what RungeBot is, that the commands come ready, and where to download it', async () => {
+    const { html } = await renderDocsPage('es', SITE_BASE, docsSitePage('es', '/docs/recipes/followage/')!);
+    const article = loadPrerendered('/RungeBot/es/docs/recipes/followage/', html).querySelector('article')!;
+    expect(article.textContent).toContain('RungeBot, un bot gratis para tu chat de Twitch');
+    expect(article.textContent).toContain('busca !followage, !followagede y crea el que quieras');
+    expect(within(article).getByRole('link', { name: 'Descargar RungeBot' }).getAttribute('href')).toBe('/RungeBot/es/');
+    expect(within(article).getByRole('link', { name: 'Primeros pasos' }).getAttribute('href')).toBe('/RungeBot/es/docs/start/');
   });
 
   it('lists the comparisons with other bots in the index, each with the day its facts were checked', async () => {
@@ -130,7 +139,7 @@ describe('documentation on the public site', () => {
 
     const menu = within(root).getAllByRole('navigation', { name: 'Documentation' })[0];
     await userEvent.click(within(menu).getByRole('link', { name: 'Lists' }));
-    expect(await within(root).findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
+    expect(await within(root).findByRole('heading', { level: 1, name: 'How to make queues, counters, and rankings on Twitch' })).toBeTruthy();
     expect(router.state.location.pathname).toBe('/docs/lists/');
     expect(document.title).toBe('Queues, counters, and rankings for Twitch chat · RungeBot');
   });

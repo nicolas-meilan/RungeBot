@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { DOCS_PAGE_IDS, isDocsPageId, type DocsLanguage, type DocsPageId, type Recipe } from '../model';
+import { DOCS_PAGE_IDS, isDocsPageId, pageNameOf, type DocsLanguage, type DocsPageId, type Recipe } from '../model';
 import { DOCS_PAGES } from '../pages';
 import { findRecipe, RECIPES } from '../recipes';
 import { PAGES_SEO, RECIPES_SEO, type PageSeo } from './seo';
@@ -45,9 +45,10 @@ export const DocsSiteProvider = DocsSiteContext.Provider;
 /** The public site the documentation runs in, or null inside the panel. */
 export const useDocsSite = () => useContext(DocsSiteContext);
 
-/** A path of the site's router (without the basepath), with the title of its page and what search engines show of it. */
+/** A path of the site's router (without the basepath), with the name of its page and what search engines show of it. */
 export interface DocsSitePage {
   path: string;
+  /** Its short name, for the breadcrumbs. */
   title: string;
   /** The <title>, before the site's name. */
   seoTitle: string;
@@ -59,7 +60,7 @@ export interface DocsSitePage {
 const sitePage = (path: string, title: string, seo: PageSeo): DocsSitePage => ({ path, title, seoTitle: seo.title, description: seo.description });
 
 const pageOf = (language: DocsLanguage, page: DocsPageId): DocsSitePage => (
-  { ...sitePage(`/docs/${page}/`, DOCS_PAGES[language][page].title, PAGES_SEO[language][page]), checked: DOCS_PAGES[language][page].checked }
+  { ...sitePage(`/docs/${page}/`, pageNameOf(DOCS_PAGES[language][page]), PAGES_SEO[language][page]), checked: DOCS_PAGES[language][page].checked }
 );
 
 const recipeOf = (language: DocsLanguage, { id, content }: Recipe): DocsSitePage => (
