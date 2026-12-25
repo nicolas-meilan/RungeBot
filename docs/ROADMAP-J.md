@@ -1,13 +1,13 @@
 # Plan J: giveaways with a boss fight
 
-Viewers join with a command, everybody who joined fights a boss in the overlay, and the last one standing wins. **Design stage: nothing here is built yet.** The general roadmap is [ROADMAP.md](ROADMAP.md).
+Viewers join with a command, everybody who joined fights a boss in the overlay, and the last one standing wins. The general roadmap is [ROADMAP.md](ROADMAP.md).
 
 ## How it goes
 
-1. **Sign-up.** The streamer names the prize, picks a battle, and opens the sign-up. Viewers write `!join` (the command is chosen for each giveaway). The overlay shows a small sign at the bottom, over the game, with the last people who joined. Alerts work as always.
+1. **Sign-up.** The streamer names the prize, picks a battle, and opens the sign-up. Viewers write `!join` (the command is chosen for each giveaway). The overlay stays transparent, so the streamer and the game are seen, with a small sign at the bottom and the last people who joined. Alerts work as always.
 2. **Fight.** The battle takes the whole canvas for about half a minute, the same with 10 people as with 500. The boss takes people out in waves, and the last ones one by one.
-3. **Final cry (optional, a switch in the panel).** The last one standing has 30, 45, or 60 seconds to write anything in the chat. The message shows as their battle cry and lands the final blow. Without the option the final blow comes by itself.
-4. **Result.** Victory, or, when the finalist wrote nothing in time, **the boss wins** and there is no winner.
+3. **Final cry (optional, a switch in the panel).** The last one standing has 30, 45, or 60 seconds to write anything in the chat. The message shows as their battle cry and lands the final blow. The music gets tenser as the time runs out. Without the option the final blow comes by itself.
+4. **Result.** Victory, or, when the finalist wrote nothing in time, **the boss wins** and there is no winner. The defeat stays on the screen, with sad music, until the rematch or the end of the giveaway; alerts show again.
 5. **Rematch.** After a defeat, the streamer can repeat the giveaway without that person and without a new sign-up: "The sacrifice of X was not in vain. The true power of the chat has awakened", everybody else comes back glowing, and the fight is shorter.
 
 ## Decisions
@@ -69,7 +69,8 @@ The overlay opens the page in an iframe and they talk with `postMessage`. Names 
 | `lobby` | `title`, `command`, `count`, `players` | People are joining. Sent again, at most twice a second, when the list changes. |
 | `fight` | `title`, `count`, `players`, `seconds`, `cry`, `elapsed`, `fallen?` | `players[0]` is the finalist and the last one falls first. `seconds` until the duel; `cry` is the time to write, 0 without the option. `fallen` (a player who is not in `players`) makes it a rematch. |
 | `won` | `text?` | The finalist wrote `text`, or the streamer gave them the win. Not needed when `cry` is 0. |
-| `lost` | | Time ran out: the boss wins. |
+| `lost` | | Time ran out: the boss wins. The page stays, with its sad music, until a `fight` (the rematch) or `end`. |
+| (none) | | Only `volume` changes: the overlay lowers the page while an alert shows. |
 | `end` | | Leave the screen now (cancelled). |
 
 A player is `{ name, color, avatar? }`: the display name, the chat color, and the address of the Twitch avatar. `players` has 500 at most and always the finalist; `count` is how many there really are, and the draw is over all of them.
@@ -78,6 +79,7 @@ Rules for every page:
 
 - Transparent background in `lobby`, and only a small sign there: it can last many minutes over the game.
 - It fits any size and proportion, works without sound, and loads everything from `rungebot.app` except the avatars.
+- Its music is its own, made of notes in the page: no audio files of others and no noise. Tense while it waits for the cry, sad after a defeat.
 - Names and `text` are other people's words: written as text, never as HTML.
 - An avatar that is missing or does not load is replaced by a drawn face. Nothing waits for it.
 - It handles from 1 to 500 players in the time it is given. A crowd is drawn small, without names; the names show when about 12 are left.
@@ -88,10 +90,10 @@ The overlay sends only to the origin `https://rungebot.app` and listens only to 
 
 ## In the overlay
 
-- **Alerts wait, they are not lost.** From `fight` until the page is done, every alert goes to the queue that exists today, also those that are not marked as queued, and they show one by one afterwards. The limit stays at 20: with more, the last ones are dropped. Commands still answer in the chat. During the sign-up nothing waits.
+- **Alerts wait, they are not lost.** From `fight` until the end of the victory or the defeat of the finalist, every alert goes to the queue that exists today, also those that are not marked as queued, and they show one by one afterwards. The limit stays at 20: with more, the last ones are dropped. Commands still answer in the chat. During the sign-up and the pause after a defeat nothing waits: alerts show in front of the battle, which lowers its music. A rematch holds again those that did not show.
 - **Music pauses** by itself and goes on after the fight, in the overlay or in its own source, without touching the pause the streamer chose. Its video cannot be covered, so it hides while it is paused.
 - **It never stays stuck.** If the page is not ready in 8 s, or does not say it is done 15 s after its time, the overlay removes it and lets the alerts go. The giveaway goes on in the chat.
-- After a defeat the page leaves by itself; the rematch opens it again.
+- The defeat has no time limit: it stays until the rematch or until the giveaway ends. The channel's music stays paused until then, so two songs never play at once.
 
 ## In the panel
 

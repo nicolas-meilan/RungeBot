@@ -13,6 +13,7 @@ export const toChatUser = (tags: tmi.ChatUserstate): ChatUser => ({
   isVip: Boolean(tags.badges?.vip),
   // Twitch shows the founder badge instead of the subscriber badge, and only while the sub is active.
   isSubscriber: Boolean(tags.subscriber || tags.badges?.subscriber || tags.badges?.founder),
+  ...(/^#[0-9a-f]{6}$/i.test(tags.color ?? '') ? { color: tags.color } : {}),
 });
 
 export const toChatMessage = (

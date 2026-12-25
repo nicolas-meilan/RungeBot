@@ -43,6 +43,7 @@ const repos = {
     getChannels: async () => [{ id: 1, publicId: 'p1', twitchId: '1001', username: 'streamer', twitchUsername: 'streamer' }],
   },
   music: { pauseAll: async () => undefined },
+  giveaways: { getActiveChannels: async () => [] },
   overlay: {
     findEnabledTriggers: async (_channelId: number, refs: unknown[]) => refs,
   },

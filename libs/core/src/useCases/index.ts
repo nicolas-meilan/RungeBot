@@ -5,6 +5,7 @@ import { createChannelService, type ChannelService } from './channels';
 import { createChannelSettingsService, type ChannelSettingsService } from './channelSettings';
 import { createCommandService, type CommandService } from './commands';
 import { createEventService, type EventService } from './events';
+import { createGiveawayService, type GiveawayService } from './giveaways';
 import { createListService, type ListService } from './lists';
 import { createMusicService, type MusicService } from './music';
 import { createReactionService, type ReactionService } from './reactions';
@@ -28,10 +29,11 @@ export interface Services {
   accounts: AccountService;
   overlay: OverlayService;
   music: MusicService;
+  giveaways: GiveawayService;
 }
 
 /** The part of a channel a write changed, for whoever shows it live (the panel). */
-export type ChannelChange = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'settings' | 'music';
+export type ChannelChange = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'settings' | 'music' | 'giveaways';
 
 /** Called after every successful write of the channel's content. It must not throw. */
 export type ChannelChangeListener = (channelId: number, change: ChannelChange) => void;
@@ -86,5 +88,8 @@ export const createServices = (repos: Repositories, { onChange, http }: Services
   music: notifying(createMusicService(repos, http), 'music', [
     'saveSettings', 'saveCommand', 'saveShortcut', 'setProviderKey', 'request', 'remove', 'promote', 'skip', 'finish',
     'clearQueue', 'previous', 'playFromPlaylist', 'addToPlaylist', 'importPlaylist', 'saveCurrent', 'removeFromPlaylist', 'clearPlaylist',
+  ], onChange),
+  giveaways: notifying(createGiveawayService(repos), 'giveaways', [
+    'open', 'again', 'join', 'removePerson', 'setOpen', 'fight', 'cry', 'decide', 'finish', 'cancel',
   ], onChange),
 });

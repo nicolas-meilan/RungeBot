@@ -13,6 +13,7 @@ import { createUserVariableRepository } from './userVariables';
 import { createTokenRepository } from './tokensdb';
 import { createPanelSessionRepository } from './panelSessions';
 import { createDataTransfer } from './dataTransfer';
+import { createGiveawayRepository } from './giveaways';
 import { createMusicRepository } from './music';
 import { createOverlayRepository } from './overlays';
 import { createTelemetryRepository } from './telemetry';
@@ -42,6 +43,7 @@ export const createRepositories = (db: Database): Repositories => {
     panelSessions: createPanelSessionRepository(db),
     overlay: createOverlayRepository(db),
     music: createMusicRepository(db, { permissions }),
+    giveaways: createGiveawayRepository(db, { permissions }),
     dataTransfer: createDataTransfer(db, { permissions }),
     telemetry: createTelemetryRepository(db),
   };

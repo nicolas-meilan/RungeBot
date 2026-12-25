@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, PipeTransform } from '@nestjs/commo
 import { AccountError } from '@runge-bot/core/domain/accounts';
 import { ChatCommandError } from '@runge-bot/core/domain/commands';
 import { ChatEventError } from '@runge-bot/core/domain/events';
+import { isGiveawayError } from '@runge-bot/core/domain/giveaway';
 import { isMusicError } from '@runge-bot/core/domain/music';
 import { ChatReactionError } from '@runge-bot/core/domain/reactions';
 import { ChatTimerError } from '@runge-bot/core/domain/timers';
@@ -25,6 +26,7 @@ const isUserFacing = (error: unknown): error is Error => (
   || error instanceof ChatReactionError
   || error instanceof AccountError
   || isMusicError(error)
+  || isGiveawayError(error)
 );
 
 /**

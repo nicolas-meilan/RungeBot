@@ -1,6 +1,8 @@
 import './tailwind.css';
+import { GIVEAWAY_READY } from '@runge-bot/contracts/battle';
 import { createElementNode, type Canvas, type OverlayElement } from './elements';
 import { installErrorReporting } from './errorReports';
+import { createGiveawayPlayer, isGiveawayMessage } from './giveaway';
 import { createMusicPlayer, isMusicState } from './music';
 import { templateContext, type OverlayBotMessage } from './template';
 
@@ -67,6 +69,8 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   const musicOnly = params.get('source') === 'music';
   const active = new Map<number, { node: HTMLElement; done: () => void }>();
   const waiting: Array<() => void> = [];
+  /** The battle of a giveaway goes on: every alert, queued or not, waits for its end, and then they show one at a time. */
+  let holding = false;
   let queueBusy = false;
   let nextId = 0;
   let config: OverlayConfig | undefined;
@@ -77,6 +81,11 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const music = createMusicPlayer(document.body, () => config, (message) => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  });
+
+  const giveaway = createGiveawayPlayer(document.body, (next) => {
+    holding = next;
+    if (!next && !queueBusy) playNext();
   });
 
   const applyCanvas = ({ width, height }: Canvas): void => {
@@ -100,6 +109,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     const shown = active.get(id);
     if (!shown) return;
     active.delete(id);
+    if (!active.size) giveaway.setQuiet(false);
     shown.node.remove();
     shown.done();
   };
@@ -110,6 +120,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     const node = createElementNode(element, canvas, templateContext(message, window.location.hostname));
     node.dataset.elementId = String(id);
     active.set(id, { node, done });
+    giveaway.setQuiet(true);
     root.append(node);
     node.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => { void media.play().catch(() => undefined); });
     window.setTimeout(() => finish(id), Math.min(3600, Math.max(1, element.durationSeconds)) * 1000);
@@ -139,7 +150,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   };
 
   const playNext = (): void => {
-    const next = waiting.shift();
+    const next = holding ? undefined : waiting.shift();
     queueBusy = !!next;
     next?.();
   };
@@ -150,7 +161,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     const fired = new Set(message.value.overlayTriggers.filter((key): key is string => typeof key === 'string'));
     for (const trigger of triggers) {
       if (!trigger.enabled || !fired.has(trigger.key)) continue;
-      if (!trigger.queued || test) {
+      if (test || (!trigger.queued && !holding)) {
         play(trigger, canvas, message, () => undefined);
       } else if (trigger.elements.length && waiting.length < MAX_WAITING_ALERTS) {
         waiting.push(() => play(trigger, canvas, message, playNext));
@@ -165,6 +176,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     socket.onopen = () => {
       reconnectDelay = 500;
       music.announce();
+      if (!musicOnly) socket?.send(JSON.stringify({ type: GIVEAWAY_READY }));
     };
     socket.onmessage = (event) => {
       if (typeof event.data !== 'string') return;
@@ -172,6 +184,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
       try { message = JSON.parse(event.data) as OverlayBotMessage; } catch { return; }
       if (message.type === 'OVERLAY_CONFIG_CHANGED') void loadConfig().catch(() => undefined);
       else if (isMusicState(message)) music.apply(message);
+      else if (isGiveawayMessage(message)) giveaway.apply(message);
       else if (message.type === 'RUNGE_OVERLAY_PREVIEW') {
         if (isPreview(message, runtime.token)) preview(message);
       } else if (config) run(config.triggers, config, message);
@@ -180,6 +193,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
       if (event.code === POLICY_VIOLATION) {
         stopped = true;
         music.stop();
+        giveaway.stop();
         document.body.dataset.state = 'token-expired';
         return;
       }
@@ -195,6 +209,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
     if (previewMode) {
       root.replaceChildren();
       active.clear();
+      giveaway.setQuiet(false);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       config = previewConfig;
       applyCanvas(previewConfig);

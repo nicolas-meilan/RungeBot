@@ -284,6 +284,49 @@ export interface MusicPlaylistItemTable {
   artist: string;
 }
 
+/** A giveaway of a channel. The one without `ended_at` is the current one. */
+export interface GiveawayTable {
+  id: Generated<number>;
+  user_id: number;
+  prize: string;
+  command: string;
+  /** JSON array of role keys, as the ones of a command. */
+  allowed_roles: string;
+  language: 'es' | 'en';
+  battle_id: string | null;
+  battle_url: string | null;
+  cry_seconds: number;
+  phase: 'open' | 'closed' | 'fight' | 'cry' | 'won' | 'lost';
+  phase_at: number;
+  fought_at: Generated<number>;
+  round: Generated<number>;
+  fight_seconds: Generated<number>;
+  finalist_id: number | null;
+  fallen_id: number | null;
+  cry: string | null;
+  /** Who won and how many they were: what stays when its people are forgotten. */
+  winner_name: string | null;
+  people: Generated<number>;
+  created_at: number;
+  ended_at: number | null;
+}
+
+/** Whoever joined a giveaway. */
+export interface GiveawayEntryTable {
+  id: Generated<number>;
+  giveaway_id: number;
+  twitch_id: string;
+  name: string;
+  color: string | null;
+  /** Null until it is asked for; empty when they have none. */
+  avatar_url: string | null;
+  /** Where the draw put them; the finalist is 0. */
+  place: number | null;
+  /** Did not write as the finalist: the rematches are without them. */
+  fallen: Generated<number>;
+  joined_at: number;
+}
+
 export interface OauthTokensTable {
   user_id: number;
   access_token: string;
@@ -331,6 +374,8 @@ export interface Tables {
   music_exempt_role: MusicExemptRoleTable;
   music_queue_item: MusicQueueItemTable;
   music_playlist_item: MusicPlaylistItemTable;
+  giveaway: GiveawayTable;
+  giveaway_entry: GiveawayEntryTable;
   oauth_tokens: OauthTokensTable;
   panel_session: PanelSessionTable;
   installation: InstallationTable;

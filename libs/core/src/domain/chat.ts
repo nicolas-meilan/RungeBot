@@ -10,6 +10,8 @@ export interface ChatUser {
   isVip: boolean;
   /** Has an active subscription, founders included. */
   isSubscriber: boolean;
+  /** The color of their name in the chat, #rrggbb, when they chose one. */
+  color?: string;
 }
 
 /** Sends messages to a chat channel. The core talks to the chat only through this port. */

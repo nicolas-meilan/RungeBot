@@ -4,6 +4,7 @@ import { executeCommand, parseCommandMessage } from '@runge-bot/core/commandDisp
 import { COMMAND_PREFIX } from '@runge-bot/core/configuration/commandPrefix';
 import { AiSession, createAiSession, handleAiMention, isAiMention } from '@runge-bot/core/services/aiService/aiService';
 import { ChatReactions } from '@runge-bot/core/services/chatReactions';
+import { handleGiveawayMessage } from '@runge-bot/core/services/giveaways/giveawayChat';
 import { ChatTimerScheduler } from '@runge-bot/core/services/chatTimers';
 import { ChatListExpiration } from '@runge-bot/core/services/chatListExpiration';
 import { EventSubConnection } from '@runge-bot/twitch/events';
@@ -32,7 +33,7 @@ export class ChannelRuntime {
     channel.timers = this.timers;
   }
 
-  /** Runs a chat message of this channel: a command, an AI mention, or a phrase with a reaction. */
+  /** Runs a chat message of this channel: one for the current giveaway, a command, an AI mention, or a phrase with a reaction. */
   public readonly handleMessage = async ({ text, user, self }: ChatMessage): Promise<void> => {
     const { chat, channel } = this;
     const formattedMessage = text.trim();
@@ -40,6 +41,8 @@ export class ChannelRuntime {
     // the broadcaster typing in the chat is still the broadcaster.
     const botIsBroadcaster = channel.bot.twitchId === channel.broadcaster.twitchId;
     const isBotMessage = self || (!botIsBroadcaster && user.username.toLowerCase() === channel.bot.twitchUsername);
+
+    if (!isBotMessage && await handleGiveawayMessage({ chat, channel, user, text: formattedMessage })) return;
 
     const isCommand = formattedMessage.startsWith(COMMAND_PREFIX);
 

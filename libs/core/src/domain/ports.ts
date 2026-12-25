@@ -6,6 +6,7 @@ import type {
 } from './commands';
 import type { ExportedData, ImportSummary } from './dataTransfer';
 import type { ChatEvent } from './events';
+import type { Giveaway, GiveawayEntry, GiveawayPerson, GiveawayPhase, GiveawaySettings, PastGiveaway } from './giveaway';
 import type { ChatListDetails, ChatListExpirationChange, ChatListItem, ExpiredChatListItem } from './lists';
 import type { NewPanelSession, PanelModeration, StoredPanelSession } from './panelSessions';
 import type { BuiltinCommandPermission } from './permissions';
@@ -283,6 +284,45 @@ export interface MusicRepository {
   clearPlaylist: (channelId: number) => Promise<number>;
 }
 
+/**
+ * The giveaways of a channel: the current one, until it is finished, and what is left of the previous ones. Changes of phase
+ * only happen from the phases they say, and answer whether they did: the clock, the chat, and the panel may come together.
+ */
+export interface GiveawayRepository {
+  /** The one that is not finished. */
+  getCurrent: (channelId: number) => Promise<Giveaway | undefined>;
+  /** The channels that have a current one. */
+  getActiveChannels: () => Promise<number[]>;
+  /** The settings of the last one, finished or not. */
+  getLastSettings: (channelId: number) => Promise<GiveawaySettings | undefined>;
+  /** The finished ones, the newest first. */
+  getPast: (channelId: number, limit: number) => Promise<PastGiveaway[]>;
+  /** Opens a giveaway and forgets the people of the previous ones, except when they are `copied` to this one. */
+  create: (channelId: number, settings: GiveawaySettings, now: number, options?: { copyFrom?: number }) => Promise<Giveaway>;
+  setPhase: (giveawayId: number, from: readonly GiveawayPhase[], phase: GiveawayPhase, now: number, changes?: { cry?: string }) => Promise<boolean>;
+  /** Saves the order they fall in, the first one last, and begins the fight. In a rematch the finalist of the one before is left out. */
+  startFight: (
+    giveawayId: number, from: readonly GiveawayPhase[], fight: { order: readonly number[]; seconds: number }, now: number,
+  ) => Promise<boolean>;
+  /** Keeps it as a previous one. */
+  finish: (giveawayId: number, now: number) => Promise<void>;
+  remove: (giveawayId: number) => Promise<void>;
+  /** Only while it is open. False when they are already in. */
+  addPerson: (giveawayId: number, person: GiveawayPerson, now: number) => Promise<boolean>;
+  removePerson: (giveawayId: number, entryId: number) => Promise<boolean>;
+  /** Who can fight: without the ones who did not write. */
+  countPeople: (giveawayId: number) => Promise<number>;
+  getPeopleIds: (giveawayId: number) => Promise<number[]>;
+  /** The newest first. */
+  getLastPeople: (giveawayId: number, limit: number) => Promise<GiveawayEntry[]>;
+  /** In the order of the draw: the finalist first. */
+  getFighters: (giveawayId: number, limit: number) => Promise<GiveawayEntry[]>;
+  /** The last ones whose avatar was never asked for. */
+  getPeopleWithoutAvatar: (giveawayId: number, limit: number) => Promise<GiveawayEntry[]>;
+  /** Null: they have none, and it is not asked for again. */
+  setAvatars: (giveawayId: number, avatars: ReadonlyMap<string, string | null>) => Promise<void>;
+}
+
 /** Export and import of a channel's data. The data to import is already validated (useCases/exportFormat.ts). */
 export interface DataTransfer {
   exportUserData: (channelId: number) => Promise<ExportedData>;
@@ -332,6 +372,7 @@ export interface Repositories {
   panelSessions: PanelSessionRepository;
   overlay: OverlayRepository;
   music: MusicRepository;
+  giveaways: GiveawayRepository;
   dataTransfer: DataTransfer;
   telemetry: TelemetryRepository;
 }
