@@ -6,6 +6,8 @@ RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a
 
 Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migrations, one-port Nest server, web login, API), the web panel (C), the OBS overlay (D), the Windows desktop app (E: the server embedded in Electron, tray, NSIS installer and portable build, GitHub releases, updates at startup), the website at [rungebot.app](https://rungebot.app/) (G, with the panel's guide), channel lifecycle (manual pause, automatic pause after `CHANNEL_INACTIVITY_DAYS` without activity and resume when the channel goes live, disconnecting an account), anonymous usage and error statistics with consent (H), and song requests from YouTube in the overlay (the core is ready for other providers).
 
+In design: **Plan J**, giveaways where the chat fights a boss in the overlay ([ROADMAP-J.md](ROADMAP-J.md)).
+
 In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store.
 
 Next: macOS builds, then the server (F).
