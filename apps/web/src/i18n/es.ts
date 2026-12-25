@@ -666,6 +666,8 @@ export const es: Translation = {
     description: 'Tu chat lucha contra una calamidad y el último en pie gana.',
     battle: 'Pelea',
     preview: 'Vista previa de la pelea',
+    previousBattle: 'Pelea anterior',
+    nextBattle: 'Pelea siguiente',
     sound: 'Con sonido',
     mute: 'Sin sonido',
     test: 'Probar en el overlay',

@@ -78,6 +78,23 @@ describe('a new giveaway', () => {
     await waitFor(() => expect(writes[0]?.body).toMatchObject({ allowedRoles: ['VIP'], language: 'es', crySeconds: 0 }));
   });
 
+  it('goes through the battles with the arrows and the keyboard, around the ends', async () => {
+    mockGiveaways(state());
+    await openPage();
+    const chosen = () => screen.getAllByRole('radio', { checked: true }).map((option) => option.textContent);
+    expect(await screen.findByRole('radio', { name: /Dragon/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next battle' }));
+    expect(chosen()).toEqual(['KrakenSoldiers']);
+    await userEvent.click(screen.getByRole('button', { name: 'Next battle' }));
+    expect(chosen()).toEqual(['DragonSoldiers']);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous battle' }));
+    expect(chosen()).toEqual(['KrakenSoldiers']);
+    screen.getByRole('radio', { name: /Kraken/ }).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(chosen()).toEqual(['DragonSoldiers']);
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Dragon/ }));
+  });
+
   it('says beside the command that its name is taken, until it is changed', async () => {
     mockGiveaways(state(), { fail: '!hola is already a command of the channel. Use another name to join.' });
     await openPage();

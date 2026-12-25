@@ -664,6 +664,8 @@ export const en = {
     description: 'Your chat fights a boss, and the last one standing wins.',
     battle: 'Battle',
     preview: 'Preview of the battle',
+    previousBattle: 'Previous battle',
+    nextBattle: 'Next battle',
     sound: 'Sound on',
     mute: 'Sound off',
     test: 'Try it in the overlay',

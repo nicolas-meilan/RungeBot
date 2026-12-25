@@ -1,5 +1,5 @@
 import { Gift, Play, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BattleList, GiveawayInput, GiveawayState } from '@runge-bot/contracts/giveaway';
 import { useCurrentChannel } from '../../channel/currentChannel';
@@ -15,6 +15,7 @@ import { ConnectionPill } from '../overlay/ConnectionStatus';
 import { OverlaySource } from '../overlay/OverlaySource';
 import { useResultToast } from '../resultToast';
 import { BattlePreview } from './BattleFrame';
+import { BattlePicker } from './BattlePicker';
 import { useGiveawayWrite } from './useGiveaways';
 
 const CRY_SECONDS = [30, 45, 60];
@@ -45,12 +46,6 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
   const [sound, setSound] = useState(false);
   const [commandError, setCommandError] = useState<string>();
   const battle = battles.find(({ id }) => id === chosen) ?? battles[0];
-  const picker = useRef<HTMLDivElement>(null);
-  // In a phone the battles are a row that scrolls: it starts at the one of the last giveaway.
-  useEffect(() => {
-    const chosenButton = picker.current?.querySelector<HTMLElement>('[aria-checked="true"]');
-    if (picker.current && chosenButton) picker.current.scrollLeft = chosenButton.offsetLeft - picker.current.offsetLeft;
-  }, []);
   const command = typedCommand ?? `!${DEFAULT_COMMANDS[language]}`;
 
   const submit = async (event: FormEvent) => {
@@ -85,22 +80,7 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
             <span className="ml-auto"><ConnectionPill connected={overlayConnected} /></span>
             </div>
           </div>
-          <div ref={picker} data-first-create="giveaways-battle" role="radiogroup" aria-label={t('giveaways.battle')}
-            className="flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0">
-            {battles.map(({ id, name, fighters, thumbnail }) => (
-              <button key={id} type="button" role="radio" aria-checked={battle.id === id} onClick={() => setChosen(id)}
-                className={cn(
-                  'w-[42%] min-w-0 shrink-0 cursor-pointer snap-start overflow-hidden sm:w-auto rounded-xl border-2 bg-transparent p-0 text-left transition-colors',
-                  battle.id === id ? 'border-accent' : 'border-transparent opacity-75 hover:opacity-100',
-                )}>
-                <img className="block aspect-video w-full object-cover" src={thumbnail} alt="" referrerPolicy="no-referrer" />
-                <span className="flex flex-col px-2 py-1.5">
-                  <span className="truncate text-sm font-semibold text-fg">{name[language]}</span>
-                  <span className="truncate text-xs text-fg-muted">{fighters[language]}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <BattlePicker battles={battles} chosen={battle.id} language={language} onChoose={setChosen} />
         </div>
       )}
       <form className="flex min-w-0 flex-col gap-4" onSubmit={(event) => void submit(event)}>
