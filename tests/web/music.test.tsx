@@ -26,7 +26,7 @@ const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?
   ...changes,
   settings: {
     enabled: true, videoVisible: true, separateSource: false, layout: { x: 1400, y: 770, width: 480, height: 270 }, volume: 50, paused: false, queueLimit: 20, userLimit: 3,
-    exemptRoles: ['MOD'], maxDurationSeconds: null, playlistEnabled: true, playlistOnly: false, ...changes.settings,
+    exemptRoles: ['MOD'], maxDurationSeconds: null, playlistEnabled: true, playlistOnly: false, cooldownSeconds: 1, ...changes.settings,
   },
 });
 
@@ -122,7 +122,7 @@ describe('the music page', () => {
     mockMusic(musicState());
     const page = await openPage();
     await userEvent.click(screen.getByRole('button', { name: 'Need a hand?' }));
-    expect(await screen.findByText('STEP BY STEP · 1 OF 6')).toBeTruthy();
+    expect(await screen.findByText('STEP BY STEP · 1 OF 5')).toBeTruthy();
     page.unmount();
     await openPage(FRIEND);
     expect(screen.queryByRole('button', { name: 'Need a hand?' })).toBeNull();
@@ -177,7 +177,7 @@ describe('the music page', () => {
     mockMusic(musicState({ shortcuts: [{ name: 'sr', enabled: false, taken: false }] }), { playlist: [] });
     await openPage();
     expect(await screen.findByRole('heading', { name: 'Add songs' })).toBeTruthy();
-    expect(screen.getByText('!songs request YouTube link')).toBeTruthy();
+    expect(screen.getByText('!songs request name of the song')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Queue' })).toBeNull();
     // Nothing plays, so there is nothing to pause or skip.
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
@@ -200,7 +200,7 @@ describe('the music page', () => {
     await waitFor(() => expect(writes).toHaveLength(3));
     // What the page already shows is not said again.
     expect(toasts()).toHaveLength(0);
-    const input = screen.getByLabelText('Paste a YouTube link');
+    const input = screen.getByLabelText('Song name or link');
     await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ');
     await userEvent.click(screen.getByRole('button', { name: 'To the queue' }));
     await findToast('Song added to the queue.');
@@ -227,7 +227,7 @@ describe('the music page', () => {
   it('keeps what was written when the server refuses it, and says why', async () => {
     mockMusic(musicState(), { fail: 'That video does not exist.' });
     await openPage();
-    const input = screen.getByLabelText<HTMLInputElement>('Paste a YouTube link');
+    const input = screen.getByLabelText<HTMLInputElement>('Song name or link');
     await userEvent.type(input, 'https://youtu.be/dQw4w9WgXcQ{Enter}');
     await findToast('That video does not exist.');
     expect(input.value).toBe('https://youtu.be/dQw4w9WgXcQ');
@@ -268,21 +268,25 @@ describe('the music page', () => {
     await findToastBehind('Saved.');
     await userEvent.click(within(settings.getByRole('group', { name: 'No limit per person for' })).getByRole('checkbox', { name: 'VIPs' }));
     await userEvent.type(settings.getByLabelText('Longest song (minutes)'), '7.5');
+    const cooldown = settings.getByLabelText('Wait between commands (seconds)');
+    await userEvent.clear(cooldown);
+    await userEvent.type(cooldown, '5');
     await userEvent.click(settings.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(writes).toEqual([
       { method: 'PUT', path: 'settings', body: { userLimit: 1 } },
       { method: 'PUT', path: 'settings', body: { exemptRoles: ['MOD', 'VIP'] } },
       { method: 'PUT', path: 'settings', body: { maxDurationSeconds: 450 } },
+      { method: 'PUT', path: 'settings', body: { cooldownSeconds: 5 } },
     ]));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('explains that the key is optional and only for searching, and saves it', async () => {
+  it('explains that the key is not needed, and saves it', async () => {
     const writes = mockMusic(musicState());
     await openPage();
     const settings = await openSettings({ more: true });
-    expect(settings.getByText(/Optional, and only for searching/)).toBeTruthy();
-    const key = settings.getByLabelText<HTMLInputElement>('YouTube key');
+    expect(settings.getByText(/You do not need it: your chat can already ask by name/)).toBeTruthy();
+    const key = settings.getByLabelText<HTMLInputElement>('YouTube key (optional)');
     await userEvent.type(key, 'my-key{Enter}');
     await findToastBehind('Key saved.');
     expect(writes).toEqual([{ method: 'PUT', path: 'providers/youtube/key', body: { key: 'my-key' } }]);
@@ -347,19 +351,21 @@ describe('the guide of the music', () => {
     mockMusic(musicState({ settings: { enabled: false } }));
     await openPage();
     const guide = () => within(screen.getByRole('dialog', { name: (name, element) => element.getAttribute('aria-labelledby') === 'first-create-title' }));
-    await screen.findByText('FIRST TIME · 1 OF 6');
-    for (let step = 1; step <= 6; step += 1) {
-      expect(guide().getByText(`FIRST TIME · ${step} OF 6`)).toBeTruthy();
+    await screen.findByText('FIRST TIME · 1 OF 5');
+    for (let step = 1; step <= 5; step += 1) {
+      expect(guide().getByText(`FIRST TIME · ${step} OF 5`)).toBeTruthy();
       // It opens what the step points at, and closes it after.
-      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step >= 5);
-      expect(!!screen.queryByLabelText('YouTube key')?.closest(':not([hidden])') && !screen.getByLabelText('YouTube key').closest('[hidden]')).toBe(step === 6);
+      expect(!!screen.queryByRole('dialog', { name: 'Settings' })).toBe(step === 5);
+      // The key is not needed to ask by name: the guide does not talk about it.
+      expect(guide().queryByText(/key/i)).toBeNull();
       if (step === 5) {
+        expect(guide().getByText('!sr bohemian rhapsody')).toBeTruthy();
         // Only the guide closes it while it shows something in it.
         await userEvent.keyboard('{Escape}');
         await userEvent.click(screen.getByRole('button', { name: 'Close' }));
         expect(screen.getByRole('dialog', { name: 'Settings' })).toBeTruthy();
       }
-      if (step < 6) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
+      if (step < 5) await userEvent.click(guide().getByRole('button', { name: 'Next' }));
     }
     await userEvent.click(guide().getByRole('button', { name: 'Finish guide' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -433,7 +439,7 @@ describe('importing a playlist of YouTube', () => {
     return bodies;
   };
   const writeLink = async () => {
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Paste a YouTube link' }), LINK);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Song name or link' }), LINK);
     expect(screen.queryByRole('button', { name: 'To the queue' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Import the playlist into mine' }));
   };
@@ -450,7 +456,7 @@ describe('importing a playlist of YouTube', () => {
     await findToast('1 song added to your playlist. 2 were already there. 1 cannot be played outside YouTube.');
     expect(bodies).toEqual([{ provider: 'youtube', trackIds: ['a', 'b', 'c', 'd'] }]);
     expect(destroyed).toHaveBeenCalledOnce();
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe('');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe('');
   });
 
   it('lets the person choose between the video of the link and its whole playlist', async () => {
@@ -459,7 +465,7 @@ describe('importing a playlist of YouTube', () => {
     const bodies = mockImport({ added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
     await openPage();
     const link = 'https://www.youtube.com/watch?v=aaaaaaaaaa1&list=PLmine';
-    const field = await screen.findByRole('textbox', { name: 'Paste a YouTube link' });
+    const field = await screen.findByRole('textbox', { name: 'Song name or link' });
     await userEvent.type(field, link);
     await userEvent.click(screen.getByRole('button', { name: 'Import its whole playlist into mine' }));
     await findToast('2 songs added to your playlist.');
@@ -487,6 +493,6 @@ describe('importing a playlist of YouTube', () => {
     await writeLink();
     await findToast('That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.');
     expect(bodies).toEqual([]);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Paste a YouTube link' }).value).toBe(LINK);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe(LINK);
   });
 });

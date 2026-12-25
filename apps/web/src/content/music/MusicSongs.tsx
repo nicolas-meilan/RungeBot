@@ -57,10 +57,10 @@ const useImportPlaylist = () => {
 };
 
 /**
- * One field for both lists: a link, or a name when the channel has a key. Enter adds it to the queue. The link of a playlist
+ * One field for both lists: a name or a link. Enter adds it to the queue. The link of a playlist
  * imports it, and the link of a video inside one lets the person choose.
  */
-const AddSong = ({ searches }: { searches: boolean }) => {
+const AddSong = () => {
   const { t } = useTranslation();
   const { send } = useMusicWrite();
   const [song, setSong] = useState('');
@@ -85,7 +85,7 @@ const AddSong = ({ searches }: { searches: boolean }) => {
     event.preventDefault();
     void (playlist?.whole ? importWhole(playlist.id) : add('queue'));
   };
-  const label = t(searches ? 'music.songOrLink' : 'music.link');
+  const label = t('music.songOrLink');
   const disabled = pending || !song.trim();
   return (
     <form className="flex flex-wrap gap-2" data-first-create="music-song" onSubmit={submit}>
@@ -208,7 +208,7 @@ export const MusicSongs = ({ state, isBroadcaster }: { state: MusicState; isBroa
               <p className="m-0 max-w-xs text-sm text-fg-muted">{t('music.empty.text')}</p>
             </div>
           )}
-          <AddSong searches={state.providers.some((provider) => provider.hasKey)} />
+          <AddSong />
           {isEmpty && (
             <div className="flex flex-col items-center gap-2 text-center">
               <p className="m-0 text-sm text-fg-muted">{t('music.empty.chat')}</p>

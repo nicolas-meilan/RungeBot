@@ -1,7 +1,7 @@
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import { isMusicCommandName, isMusicShortcutName, type MusicCommandName, type MusicShortcutName } from '@runge-bot/core/configuration/musicCommands';
 import {
-  DEFAULT_MUSIC_SETTINGS, isSameSong, MAX_MUSIC_PLAYLIST, MusicError,
+  DEFAULT_MUSIC_SETTINGS, isSameSong, MAX_MUSIC_PLAYLIST, MusicError, reachedQueueLimit,
   type MusicCommandSettings, type MusicPlaylistItem, type MusicQueueItem, type MusicSettings, type MusicSong,
 } from '@runge-bot/core/domain/music';
 import type { CommandPermissionRepository, MusicRepository } from '@runge-bot/core/domain/ports';
@@ -34,6 +34,7 @@ export const selectMusicSettings = async (query: Kysely<Tables>, permissions: Pe
     maxDurationSeconds: row.max_duration_seconds,
     playlistEnabled: row.playlist_enabled === 1,
     playlistOnly: row.playlist_only === 1,
+    cooldownSeconds: row.cooldown_seconds,
   };
 };
 
@@ -52,6 +53,7 @@ const toColumns = (changes: Partial<MusicSettings>): Updateable<MusicSettingsTab
     max_duration_seconds: changes.maxDurationSeconds,
     playlist_enabled: flag(changes.playlistEnabled),
     playlist_only: flag(changes.playlistOnly),
+    cooldown_seconds: changes.cooldownSeconds,
   };
   return Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined));
 };
@@ -213,12 +215,8 @@ export const createMusicRepository = (db: Database, { permissions }: { permissio
     getQueue: (channelId) => selectQueue(kysely, channelId),
     addToQueue: (channelId, song, requester, limits) => db.transaction(async (trx) => {
       const queue = await selectQueue(trx, channelId);
-      const waiting = queue.slice(1);
       if (queue.some((item) => isSameSong(item, song))) return 'repeated';
-      if (limits.queue !== undefined && waiting.length >= limits.queue) return 'queue-full';
-      const own = waiting.filter((item) => item.requester && item.requester.twitchId === requester.twitchId).length;
-      if (limits.user !== undefined && own >= limits.user) return 'user-limit';
-      return { item: await insertQueueItem(trx, channelId, queue.length, song, requester), position: queue.length };
+      return reachedQueueLimit(queue, requester, limits) ?? { item: await insertQueueItem(trx, channelId, queue.length, song, requester), position: queue.length };
     }),
     addToEmptyQueue: (channelId, song) => db.transaction(async (trx) => {
       if ((await selectQueue(trx, channelId)).length) return false;

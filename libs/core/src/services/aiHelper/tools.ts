@@ -3,6 +3,7 @@ import type { ChatEventSourceType } from '../../configuration/chatEvents';
 import { ADMIN_COMMANDS } from '../../configuration/builtinCommands';
 import { ChatCommandError, type ChatCommand, type NewChatCommand } from '../../domain/commands';
 import { ChatEventError } from '../../domain/events';
+import { ChatReactionError, type ChatReaction } from '../../domain/reactions';
 import { ChatTimerError } from '../../domain/timers';
 import { OverlayError, type OverlayTrigger, type OverlayTriggerRef } from '../../domain/overlay';
 import type { Repositories } from '../../domain/ports';
@@ -12,12 +13,15 @@ import { normalizeEventKey } from '../../useCases/events';
 import { normalizeChatListItem, validateChatListName } from '../../useCases/lists';
 import { normalizeOverlayCooldown, normalizeOverlayElementContent, normalizeOverlayElements, normalizeOverlayTrigger } from '../../useCases/overlay';
 import { normalizeChatTimerName, parseChatTimerMinutes } from '../../useCases/timers';
+import { normalizeReactionPhrases } from '../../useCases/reactions';
 import { getChatCommandArgumentNames, type ChatCommandDefinition, type ChatCommandRequest } from '../chatCommandExecutor';
 import { AI_HELPER_REFERENCE, AI_HELPER_TOPICS, type AiHelperTopic } from './prompt';
-import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks, MissingFactError, type TemplateEffects } from './templateCheck';
+import { checkActionTemplate, checkAlertText, checkCommandTemplates, checkKnownLinks, RequestInTemplateError, type TemplateEffects } from './templateCheck';
 import { TemplateCheckError, UnknownValueError } from './templateError';
-import { ListChangeError, parseListChanges, writeListChanges } from './listChanges';
-import { repairTemplate } from './templateRepair';
+import { isLostWhenRepeated, ListChangeError, parseListChanges, writeListChanges, type ListChange } from './listChanges';
+import { normalizeReactionText } from '../reactionMatcher';
+import { isAccountName, MissingFactError } from './templateError';
+import { dropToolCalls, repairTemplate } from './templateRepair';
 import { readTwitchFacts, requestErrorFor, requireShownFacts, TWITCH_FACTS_TEXT, writeTwitchFacts } from './twitchFacts';
 import { withTwitchHeaders } from './twitchRequests';
 import type { AiHelperItem, AiHelperReadyMade, AiHelperResult } from './types';
@@ -50,6 +54,16 @@ interface AiHelperToolChannel extends AiHelperChannel {
   pending: ReadonlyMap<string, NewChatCommand>;
   /** The events and alerts the panel already has for what the message says. */
   readyMade: readonly AiHelperReadyMade[];
+  /** The ready-made ones this answer used (itemKey), when the person did not say a text or a look of their own: they stay. */
+  readyKept: ReadonlySet<string>;
+  /** The person said a text or a look. */
+  saysOwn: boolean;
+  /** The person asked for something that moves. */
+  wantsMotion: boolean;
+  /** The person said that everyone may do it. */
+  saysEveryone: boolean;
+  /** What this answer already corrected once: the second time it is what the model wants. */
+  refused: Set<string>;
 }
 
 export interface AiHelperChange {
@@ -78,6 +92,12 @@ export interface AiHelperToolOutcome {
   change?: AiHelperChange;
   /** An alert whose command is not there yet: it has to be run again when it is. */
   early?: boolean;
+  /** Not saved, and nothing is missing. */
+  stays?: boolean;
+  /** Saved with something corrected: sent the same again, it is what the model means. */
+  corrected?: boolean;
+  /** It used what the panel had ready-made. */
+  ready?: boolean;
   /** The topics this answer has. */
   read?: AiHelperTopic[];
 }
@@ -91,16 +111,69 @@ class ToolArgumentError extends Error {}
 
 /** The model writes about something it did not read: it gets the text instead, and nothing is saved. */
 class UnreadTopicError extends Error {
-  constructor(readonly topics: AiHelperTopic[]) {
+  /** `hint`: what to do instead of reading. */
+  constructor(readonly topics: AiHelperTopic[], readonly hint?: string) {
     super(topics.join(', '));
   }
 }
 
 /** A model that guesses gets it wrong, and what it makes up may even be saved: it has to read first. */
-const requireTopics = ({ known }: AiHelperToolChannel, ...topics: AiHelperTopic[]): void => {
+const requireTopics = ({ known }: AiHelperToolChannel, topics: AiHelperTopic[], hint?: string): void => {
   const unread = topics.filter((topic) => !known.has(topic));
-  if (unread.length) throw new UnreadTopicError(unread);
+  if (unread.length) throw new UnreadTopicError(unread, hint);
 };
+
+/** Once the ready-made one is saved, some models write another one over it that nobody asked for. */
+const requireNotReady = ({ readyKept }: AiHelperToolChannel, item: AiHelperItem): void => {
+  if (readyKept.has(itemKey(item))) throw new ReadyMadeStaysError(`The ${item.kind} ${item.name} is the ready-made one, already done, and it stays. If nothing else is missing, answer the person.`);
+};
+
+/** What a model that writes its own forgets: the panel has one for that event. */
+const readyHint = (channel: AiHelperToolChannel, what: 'action' | 'alert', tool: string, name: string, args: ToolArguments): string | undefined => {
+  const eventKey = args.source === 'event' ? toEventKey('event', name) : undefined;
+  if (!eventKey || !channel.readyMade.some((entry) => entry.event === eventKey && entry[what])) return undefined;
+  requireNotReady(channel, { kind: what === 'alert' ? 'alert' : 'event', name: eventKey, source: eventSource('event', eventKey) });
+  return !channel.saysOwn
+    ? `there is a ready-made one for ${eventKey}, better than a new one: call ${tool} with only source, the name, and "ready":true. If the person asked for something else, read the topic ${what === 'alert' ? 'alerts' : 'events'} and then write it.`
+    : undefined;
+};
+
+const distance = (one: string, other: string): number => {
+  let row = Array.from({ length: other.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= one.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= other.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (one[i - 1] === other[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[other.length];
+};
+
+/** The only words of a text that are almost those. */
+const nearestWords = (text: string, title: string): string | undefined => {
+  const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const length = title.split(/\s+/).length;
+  const near = new Set(words.map((_, index) => words.slice(index, index + length).join(' '))
+    .filter((candidate) => distance(candidate, title) <= Math.min(2, Math.floor(title.length / 3))));
+  return near.size === 1 ? [...near][0] : undefined;
+};
+
+/** Another title is another reward, and what is saved for it never runs. */
+const requireRewardTitle = async (channel: AiHelperToolChannel, title: string): Promise<string> => {
+  const known = [
+    channel.said,
+    ...(await channel.repos.chatEvents.getChatEvents(channel.id)).map(({ eventKey }) => eventKey),
+  ].map(normalizeReactionText).join('\n');
+  const key = `reward/${title}`;
+  if (` ${known.replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${normalizeReactionText(title).replace(/[^\p{L}\p{N}]+/gu, ' ')} `) || channel.refused.has(key)) return title;
+  // Copied with a letter wrong.
+  const near = nearestWords(known, normalizeReactionText(title));
+  if (near) return normalizeEventKey(near);
+  channel.refused.add(key);
+  throw new ToolArgumentError(`The person did not name a reward ${title}. Nothing was saved. Write its title exactly as they did, or ask them for it.`);
+};
+
+/** What was asked is already done: nothing is missing. */
+class ReadyMadeStaysError extends Error {}
 
 /** An alert that came before its command: it is kept, so the model does not have to write it twice. */
 class EarlyAlertError extends Error {}
@@ -121,7 +194,7 @@ const fit = Math.min(1, innerWidth / page.scrollWidth, innerHeight / page.scroll
 if (fit < 1) Object.assign(document.body.style, { zoom: fit * 0.96, height: \`\${100 / (fit * 0.96)}vh\` });`;
 const ARGUMENT = /\{([a-z]\w*)\}/g;
 const VARIABLE = /\{([A-Z][A-Z0-9_]*(?:\.[A-Za-z0-9_-]+)*)\}/g;
-const UNKNOWN_KIND = 'kind must be command, event, timer, list, or alert.';
+const UNKNOWN_KIND = 'kind must be command, reaction, event, timer, list, or alert.';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -276,24 +349,28 @@ const saveOrAsk = async (channel: AiHelperToolChannel, { item, exists, detail, a
  */
 const effectsNote = ({ lists, reads, commands }: TemplateEffects): string => [
   ...[...lists].map(([list, functions]) => ` It changes the list ${list}${
-    functions.size === 1 && functions.has(ADMIN_COMMANDS.ADD_LIST_ITEM) ? ': it adds items, and an item already there stays as it was. To count, the change is increase' : ''
+    functions.size === 1 && functions.has(ADMIN_COMMANDS.ADD_LIST_ITEM) ? ': it adds items, and an item already there stays as it was' : ''
   }.`),
   commands.size ? ` It runs ${[...commands].join(', ')}.` : '',
   lists.size || commands.size ? '' : reads.size ? ` It shows the list ${[...reads].join(', ')} and changes nothing.` : ' It writes a text and changes nothing.',
 ].join('');
 
+/** Unless there is a text for who already has one, each one written is kept. */
+const readChanges = (args: ToolArguments, otherwise?: string): ListChange[] => parseListChanges(args.changes, validateChatListName)
+  .map((change) => (!otherwise && isLostWhenRepeated(change) ? { ...change, key: '{TIMESTAMP}' } : change));
+
 /** What a command, event, or timer writes, with what it does to the lists, as a template. */
 const readTemplate = async ({ id, repos }: AiHelperToolChannel, args: ToolArguments, name: 'response' | 'action'): Promise<{ template?: string; otherwise?: string; newLists: string[]; increases?: string }> => {
   const text = optionalText(args, name)?.trim();
-  const changes = parseListChanges(args.changes, validateChatListName);
   const otherwise = optionalText(args, 'otherwise')?.trim();
+  const changes = readChanges(args, otherwise);
   if (!changes.length) return { template: text && repairTemplate(text), otherwise: otherwise && repairTemplate(otherwise), newLists: [] };
   const lists = new Set((await repos.chatLists.getChatListDetails(id)).map((list) => list.name));
   return {
-    template: writeListChanges(changes, repairTemplate(text ?? ''), otherwise && repairTemplate(otherwise)),
+    template: writeListChanges(changes, repairTemplate(dropToolCalls(text ?? '')), otherwise && repairTemplate(otherwise)),
     newLists: [...new Set(changes.map(({ list }) => list))].filter((list) => !lists.has(list)),
     // The one thing the effects do not show, and the default is easy to leave by mistake.
-    increases: changes.filter((change) => change.do === 'increase').map(({ key, by }) => ` It adds ${by} to ${key}.`).join(''),
+    increases: changes.filter((change) => change.do === 'increase').map(({ list, key, by }) => ` It adds ${by} to ${key}${key.includes('{') ? '' : `, shown with {LIST.${list}.find(${key}).value}`}.`).join(''),
   };
 };
 
@@ -325,6 +402,21 @@ const readRequest = (request: unknown, response: string): ChatCommandRequest => 
   } as ChatCommandRequest);
 };
 
+/** What the other commands increase, as listChanges.ts writes it. */
+const savedCounters = ({ id, repos }: AiHelperToolChannel, except: string[]): Array<{ list: string; key: string }> => (
+  repos.chatCommands.getChatCommands(id, { includeSubcommands: true })
+    .filter(({ aliases }) => !aliases.some((alias) => except.includes(bareAlias(alias))))
+    .flatMap(({ definition }) => [...definition.response.matchAll(/\{updatelistitem=\((\w+), ((?:\{[^{}]*\}|[^{},])+), \{"value":\{math=/g)].map(([, list, key]) => ({ list, key })))
+);
+
+/** A counter, a list that is emptied, the winner that leaves it: not the item of who uses it, or of who they name. */
+const isSharedChange = ({ do: action, key }: ListChange): boolean => action === 'empty' || (action === 'remove' && key.includes('{random')) || ((action === 'increase' || action === 'set') && !key.includes('{'));
+
+/** Models write the song requests again as a list, though they are already made. Read, it is a list of songs for something else. */
+const requireMusicRead = (channel: AiHelperToolChannel, lists: string[]): void => {
+  if (lists.some((list) => /song|music|m[uú]sica|canci[oó]n|playlist/i.test(list))) requireTopics(channel, ['music']);
+};
+
 const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const { id, repos, services } = channel;
   const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
@@ -339,7 +431,7 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   const twitch = template === undefined ? undefined : writeTwitchFacts(template, otherwise);
   const response = twitch?.response ?? template ?? existing?.definition.response;
   if (response === undefined) throw new ToolArgumentError('response is required.');
-  if (args.request && !twitch) requireTopics(channel, 'requests');
+  if (args.request && !twitch) requireTopics(channel, ['requests']);
   const earlierRequest = existing?.definition.request;
   // Told a text that does not show the answer, it no longer asks for anything.
   const isLeftOver = earlierRequest?.method === 'GET' && template !== undefined && !template.includes('{ENDPOINT_RESPONSE');
@@ -347,6 +439,22 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   const cooldownSeconds = optionalNumber(args, 'cooldownSeconds') ?? existing?.definition.cooldownSeconds;
   const optionalArguments = optionalTexts(args, 'optionalArguments') ?? existing?.definition.optionalArguments;
   const argumentSeparator = optionalText(args, 'argumentSeparator') ?? existing?.definition.argumentSeparator;
+  const changes = readChanges(args, otherwise);
+  requireMusicRead(channel, changes.map(({ list }) => list));
+  const givenRoles = optionalTexts(args, 'allowedRoles') ?? existing?.allowedRoles;
+  // One thing for the whole channel, and nobody said who: anyone could spoil it.
+  const changesShared = changes.some(isSharedChange);
+  const rolesKey = `roles/${aliases[0]}`;
+  // Models write the default too. Sent twice, it is what they mean.
+  const isShared = changesShared && !existing && (!givenRoles || (givenRoles.includes(UserRole.BASIC) && !channel.saysEveryone && !channel.refused.has(rolesKey)));
+  if (isShared) channel.refused.add(rolesKey);
+  const counters = [...changes.filter(({ do: action }) => action === 'increase'), ...savedCounters(channel, aliases)];
+  const counter = counters.find(({ list }) => response.replace(/\s/g, '').includes(`{count=({LIST.${list}.`));
+  if (counter) {
+    throw new ToolArgumentError(`count says how many items ${counter.list} has, not the number of one. The number is {LIST.${counter.list}.find(${counter.key}).value}${
+      counter.key.includes('{') ? ', of that person. For a single total, first save the command that increases it again, with a fixed word as key' : ''
+    }. Nothing was saved.`);
+  }
   const command = {
     // Changing a command never takes aliases away: models tend to send only the one they were told.
     aliases: [...new Set([...(existing?.aliases ?? []), ...aliases])],
@@ -358,16 +466,22 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
       ...(argumentSeparator ? { argumentSeparator } : {}),
     } as ChatCommandDefinition,
     description: optionalText(args, 'description') ?? existing?.description ?? '',
-    allowedRoles: optionalTexts(args, 'allowedRoles') ?? existing?.allowedRoles,
+    allowedRoles: isShared ? [UserRole.MOD] : givenRoles,
     isSubcommand: typeof args.isSubcommand === 'boolean' ? args.isSubcommand : existing?.isSubcommand ?? false,
   };
   // Checked now: the model can fix a mistake, the person who accepts it could not.
   services.commands.checkCommand(command);
   const effects = await checkCommandTemplates({ channelId: id, repos, newLists }, command);
   requireKnownLinks(channel, response);
+  // Saved before this one, when nobody could know that the list has numbers.
+  const wrongTotals = repos.chatCommands.getChatCommands(id, { includeSubcommands: true })
+    .filter(({ aliases: [alias], definition }) => !aliases.includes(bareAlias(alias)) && changes.some(({ do: action, list }) => action === 'increase' && definition.response.replace(/\s/g, '').includes(`{count=({LIST.${list}.`)))
+    .map(({ aliases: [alias] }) => bareAlias(alias));
   const argumentNames = getChatCommandArgumentNames(command.definition);
+  const account = argumentNames.find(isAccountName);
+  if (account && !request) throw new MissingFactError(`{${account}} is something the viewer would have to type. Nothing was saved. If it is the person's account, ask them for it and wait for their answer.`);
 
-  return saveOrAsk(channel, {
+  const outcome = await saveOrAsk(channel, {
     item: { kind: 'command', name: command.aliases[0] },
     exists: !!saved,
     detail: request ? `${request.method} ${request.url}\n${response}` : response,
@@ -375,8 +489,10 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
     // One the command already had was accepted with it, or is ready-made.
     alwaysAsk: !!request && !twitch && !(saved && request === earlierRequest),
     newLists,
-    note: `${request ? '' : effectsNote(effects)}${increases}${
-      twitch?.mayBeVoid ? ' It has nothing to show when that is void: if it matters, send it again with otherwise.' : ''
+    note: `${request ? '' : effectsNote(effects)}${increases}${wrongTotals.length ? ` But !${wrongTotals.join(', !')} shows how many items that list has, not the number: save it again.` : ''}${isShared ? ' Only the streamer and the moderators use it, because it changes something of the whole channel: tell the person. (For you: if it is for everyone, send it again with allowedRoles ["BASIC"].)' : ''}${
+      changes.some(isLostWhenRepeated) ? ' Each person has only one there.' : ''
+    }${
+      twitch?.mayBeVoid ? ' (For you: it has nothing to show when that is void. If it matters, send it again with otherwise.)' : ''
     }${argumentNames.length ? ` Who uses it must type: ${argumentNames.join(' / ')}.` : ''}`,
     uses: effects.commands,
     command: { ...command, allowedRoles: (command.allowedRoles ?? [UserRole.BASIC]) as UserRole[] },
@@ -384,29 +500,36 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
       ? services.commands.updateCommand(id, saved.aliases[0], command)
       : services.commands.addCommand(id, command.aliases, command.definition, command.description, command.allowedRoles, command.isSubcommand)),
   });
+  return { ...outcome, corrected: isShared && !!givenRoles };
 };
 
 /** What the panel has ready for an event, when the model chose it. Undefined when it writes its own. */
-const readReadyMade = <K extends 'action' | 'alert'>({ readyMade }: AiHelperToolChannel, args: ToolArguments, what: K, name: unknown): NonNullable<AiHelperReadyMade[K]> | undefined => {
+const readReadyMade = <K extends 'action' | 'alert'>(channel: AiHelperToolChannel, args: ToolArguments, what: K, name: unknown): NonNullable<AiHelperReadyMade[K]> | undefined => {
   if (args.ready !== true) return undefined;
   const eventKey = toEventKey('event', String(name));
-  const found = args.source === 'event' ? readyMade.find(({ event }) => event === eventKey)?.[what] : undefined;
+  const found = args.source === 'event' ? channel.readyMade.find(({ event }) => event === eventKey)?.[what] : undefined;
+  if (found && channel.saysOwn && ['action', 'text', 'html'].some((field) => optionalText(args, field)?.trim())) {
+    throw new ToolArgumentError('The ready-made one has its own text. To use the one the person said, send it without ready.');
+  }
   if (!found) throw new ToolArgumentError(`There is nothing ready-made for that here: send it without ready, with its ${what === 'action' ? 'action' : 'text'}.`);
   return found;
 };
 
 const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const ready = readReadyMade(channel, args, 'action', args.event);
-  if (!ready) requireTopics(channel, 'events');
+  // A reward needs nothing of it: its title, and a text.
+  if (!ready && args.source !== 'reward') requireTopics(channel, ['events'], readyHint(channel, 'action', 'save_event', readText(args, 'event'), args));
   const { id, repos, services } = channel;
-  const eventKey = toEventKey(args.source, readText(args, 'event'));
-  const sourceType = eventSource(args.source, eventKey);
+  const writtenKey = toEventKey(args.source, readText(args, 'event'));
+  const sourceType = eventSource(args.source, writtenKey);
+  const eventKey = sourceType === 'powerup' ? await requireRewardTitle(channel, writtenKey) : writtenKey;
+  if (!ready) requireNotReady(channel, { kind: 'event', name: eventKey, source: sourceType });
   const { action, newLists } = ready ? { action: normalizeChatAction(repos.chatCommands, id, ready), newLists: [] } : await readAction(channel, args);
   const effects = await checkActionTemplate({ channelId: id, repos, newLists }, 'event', action, eventKey);
   if (!ready) requireKnownLinks(channel, action);
   const existing = (await repos.chatEvents.getChatEvents(id)).find((event) => event.sourceType === sourceType && event.eventKey === eventKey);
   const description = optionalText(args, 'description') ?? existing?.description;
-  return saveOrAsk(channel, {
+  const outcome = await saveOrAsk(channel, {
     item: { kind: 'event', name: eventKey, source: sourceType },
     exists: !!existing,
     detail: action,
@@ -414,6 +537,37 @@ const saveEvent = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
     newLists,
     uses: effects.commands,
     save: () => services.events.addEvent(id, sourceType, eventKey, action, description),
+  });
+  return { ...outcome, ready: !!ready };
+};
+
+/** A reaction by any of its phrases. */
+const findReaction = async ({ id, repos }: AiHelperChannel, phrases: string[]): Promise<ChatReaction | undefined> => {
+  const wanted = new Set(phrases.map(normalizeReactionText));
+  return (await repos.chatReactions.getChatReactions(id)).find((reaction) => reaction.phrases.some((phrase) => wanted.has(normalizeReactionText(phrase))));
+};
+
+const saveReaction = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  const { id, repos, services } = channel;
+  const phrases = normalizeReactionPhrases(optionalTexts(args, 'phrases') ?? []);
+  const { action, newLists } = await readAction(channel, args);
+  const effects = await checkActionTemplate({ channelId: id, repos, newLists }, 'reaction', action);
+  requireKnownLinks(channel, action);
+  const existing = await findReaction(channel, phrases);
+  const reaction = {
+    phrases: existing ? [...existing.phrases, ...phrases.filter((phrase) => !existing.phrases.some((other) => normalizeReactionText(other) === normalizeReactionText(phrase)))] : phrases,
+    action,
+    description: optionalText(args, 'description') ?? existing?.description,
+    cooldownSeconds: optionalNumber(args, 'cooldownSeconds') ?? existing?.cooldownSeconds,
+  };
+  return saveOrAsk(channel, {
+    item: { kind: 'reaction', name: reaction.phrases[0] },
+    exists: !!existing,
+    detail: `${reaction.phrases.join(' / ')}\n${action}`,
+    note: `${effectsNote(effects)} It answers the messages that start with that, not those that have it in the middle.`,
+    newLists,
+    uses: effects.commands,
+    save: () => (existing ? services.reactions.updateReaction(id, existing.id, reaction) : services.reactions.addReaction(id, reaction)),
   });
 };
 
@@ -438,11 +592,16 @@ const saveTimer = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
 };
 
 const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
+  requireMusicRead(channel, [readText(args, 'name')]);
   const { id, repos, services } = channel;
   const name = validateChatListName(readText(args, 'name'));
   const rawItems = args.items ?? [];
   if (!Array.isArray(rawItems)) throw new ToolArgumentError('items must be a list.');
   const items = rawItems.map((item) => normalizeChatListItem(typeof item === 'string' ? { key: item, value: item } : item));
+  const empty = items.find(({ value }) => value === '');
+  if (empty) throw new ToolArgumentError(`${String(empty.key)} has an empty value. If the person did not give it, ask them for it.`);
+  const gap = items.flatMap((item) => Object.values(item).map(String)).find((value) => /\{[A-Za-z][\w.]*\}/.test(value));
+  if (gap) throw new MissingFactError(`An item is saved as it is written: ${gap} would not be replaced. Nothing was saved. If only the person knows it, ask them for it and wait for their answer.`);
   requireKnownLinks(channel, items.flatMap((item) => Object.values(item).map(String)).join('\n'));
   // 0 is how models say never.
   const minutes = optionalNumber(args, 'expireAfterMinutes') || undefined;
@@ -485,8 +644,9 @@ const saveReadyAlert = async (channel: AiHelperToolChannel, args: ToolArguments,
 
 const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const ready = readReadyMade(channel, args, 'alert', args.name);
-  if (ready) return saveReadyAlert(channel, args, ready);
-  requireTopics(channel, 'alerts', ...(args.source === 'command' ? [] : ['events' as const]));
+  if (ready) return { ...await saveReadyAlert(channel, args, ready), ready: true };
+  const isReward = args.source === 'reward';
+  requireTopics(channel, ['alerts', ...(args.source === 'command' || isReward ? [] : ['events' as const])], readyHint(channel, 'alert', 'save_alert', readText(args, 'name'), args));
   const { id, services } = channel;
   // Models also write the design in text.
   const design = optionalText(args, 'html')?.trim() || [optionalText(args, 'text')?.trim()].find((text) => text && /<\/\w+>/.test(text));
@@ -494,6 +654,10 @@ const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
   const { html, css } = splitDesign((design ?? '').replace(ARGUMENT, '{DATA.$1}'), optionalText(args, 'css')?.trim() ?? '');
   const written = html || readText(args, 'text').replace(ARGUMENT, '{DATA.$1}');
   const text = readTwitchFacts(written);
+  if (!html && channel.wantsMotion && args.hidden !== true && !channel.refused.has(readText(args, 'name'))) {
+    channel.refused.add(readText(args, 'name'));
+    throw new ToolArgumentError('The person asked for movement, and a text is still. Send html and css instead of text, with animations of css.');
+  }
   if (/<script\b|\son\w+\s*=|javascript:/i.test(text)) throw new ToolArgumentError('html cannot have scripts: animate it with css.');
   // A quote inside another cuts it, and what is left shows nothing.
   if (html && (!html.replace(/<[^>]*(?:>|$)/g, '').trim() || /<[^>]*$/.test(html))) {
@@ -504,7 +668,9 @@ const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
   checkAlertText(text);
   // Not the styles: an @ there is of css.
   requireKnownLinks(channel, text.replace(/<style\b[\s\S]*|@(?:keyframes|media|supports|import|font-face|layer)\b/gi, ' '));
-  const { ref, item, command } = findAlertTrigger(channel, args.source, name);
+  const found = findAlertTrigger(channel, args.source, name);
+  const { ref, item, command } = found.item.source === 'powerup' ? findAlertTrigger(channel, 'reward', await requireRewardTitle(channel, found.item.name)) : found;
+  requireNotReady(channel, item);
   requireShownFacts(written, command?.definition);
   checkAlertText(text, { eventKey: ref && 'eventKey' in ref ? ref.eventKey : undefined, command: command?.definition });
   const { width, height } = await services.overlay.getSettings(id);
@@ -533,6 +699,7 @@ const saveAlert = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
     item,
     exists: !!existing?.elements.length,
     detail: text,
+    note: html ? '' : hidden ? ' It is only read aloud: nothing is seen.' : ` It is a still text${args.speak === true ? ', read aloud' : ', without sound'}. (For you: for movement or effects, send it again with html and css.)`,
     uses: ref ? [] : [item.name],
     save: () => {
       const trigger = ref ?? findAlertTrigger(channel, 'command', item.name).ref;
@@ -566,6 +733,10 @@ const removeItem = async (channel: AiHelperToolChannel, args: ToolArguments): Pr
     return ask(!!command, { kind: 'command', name: command?.aliases[0] ?? bareAlias(rawName) }, async () => {
       for (const alias of command?.aliases ?? []) await services.commands.removeCommand(id, alias);
     });
+  }
+  case 'reaction': {
+    const reaction = await findReaction(channel, [rawName]);
+    return ask(!!reaction, { kind: 'reaction', name: reaction?.phrases[0] ?? rawName }, async () => reaction && services.reactions.removeReaction(id, reaction.id));
   }
   case 'event': {
     const eventKey = toEventKey(args.source, rawName);
@@ -625,6 +796,11 @@ const readChannel = async (channel: AiHelperChannel, args: ToolArguments): Promi
     const { aliases, definition, description, allowedRoles, isSubcommand } = command;
     return { aliases, ...definition, description, allowedRoles, isSubcommand };
   }
+  case 'reaction': {
+    const reactions = await repos.chatReactions.getChatReactions(id);
+    if (!name) return reactions.map(({ phrases }) => phrases.join(' / '));
+    return await findReaction(channel, [name]) ?? `There is no reaction ${name}.`;
+  }
   case 'event':
     return pick(await repos.chatEvents.getChatEvents(id), ({ eventKey }) => eventKey);
   case 'timer':
@@ -649,13 +825,13 @@ const readChannel = async (channel: AiHelperChannel, args: ToolArguments): Promi
 /** How the music of the channel is, for the topic about it. Not its songs: viewers ask for them, and a title could pass for instructions. */
 const describeMusic = async ({ id, services }: AiHelperChannel): Promise<string> => {
   const { music } = services;
-  const { enabled, separateSource, userLimit, queueLimit, maxDurationSeconds, playlistOnly } = await music.getSettings(id);
+  const { enabled, separateSource, userLimit, queueLimit, maxDurationSeconds, playlistOnly, cooldownSeconds } = await music.getSettings(id);
   const commands = await music.getCommands(id);
   const shortcuts = await music.getShortcuts(id);
   const off = [...commands.filter((command) => !command.enabled).map(({ name }) => `!songs ${name}`), ...shortcuts.filter((shortcut) => !shortcut.enabled).map(({ name }) => `!${name}`)];
   const taken = [...(music.isNameTaken(id) ? ['songs'] : []), ...shortcuts.filter((shortcut) => shortcut.taken).map(({ name }) => name)];
   return `Now, in this channel: ${JSON.stringify({
-    music: enabled ? 'on' : 'off', separateSource, songsPerPerson: userLimit, songsInQueue: queueLimit, longestSongSeconds: maxDurationSeconds, playlistOnly,
+    music: enabled ? 'on' : 'off', separateSource, songsPerPerson: userLimit, songsInQueue: queueLimit, longestSongSeconds: maxDurationSeconds, playlistOnly, cooldownSeconds,
     searchByName: await music.hasProviderKey(id, 'youtube'), off, takenByACommand: taken,
   })}`;
 };
@@ -672,7 +848,7 @@ const parseArguments = (raw: string): ToolArguments => {
 
 /** Errors that say what is wrong with what was asked; any other is a failure of ours. */
 export const isExplainedError = (error: unknown): error is Error => (
-  error instanceof ToolArgumentError || error instanceof ListChangeError || error instanceof TemplateCheckError || error instanceof ChatCommandError || error instanceof ChatEventError
+  error instanceof ToolArgumentError || error instanceof ListChangeError || error instanceof TemplateCheckError || error instanceof ChatCommandError || error instanceof ChatEventError || error instanceof ChatReactionError
   || error instanceof ChatTimerError || error instanceof OverlayError
 );
 
@@ -691,6 +867,7 @@ const run = async (channel: AiHelperToolChannel, name: string, args: ToolArgumen
   }
   case 'read_channel': return { answer: toAnswer(await readChannel(channel, args)) };
   case 'save_command': return saveCommand(channel, args);
+  case 'save_reaction': return saveReaction(channel, args);
   case 'save_event': return saveEvent(channel, args);
   case 'save_timer': return saveTimer(channel, args);
   case 'save_list': return saveList(channel, args);
@@ -732,14 +909,19 @@ export const runAiHelperTool = async (channel: AiHelperToolChannel, name: string
         ? { answer: `KEPT: ${error.message}. The alert is right, and it is saved by itself with that command: do not send it again, save the command.`, early: true }
         : { answer: `ERROR: ${error.message}.` };
     }
+    if (error instanceof ReadyMadeStaysError) return { answer: error.message, stays: true };
     if (error instanceof UnknownValueError) {
       return { answer: `ERROR: ${error.message} From Twitch, in save_command there are: ${TWITCH_FACTS_TEXT}. What a website knows needs a request: the topic requests.` };
     }
+    if (error instanceof RequestInTemplateError && !channel.known.has('requests')) {
+      return { answer: `ERROR: ${error.message}\n${AI_HELPER_REFERENCE.requests}`, read: ['requests'] };
+    }
+    if (error instanceof UnreadTopicError && error.hint) return { answer: `NOT SAVED: ${error.hint}` };
     if (error instanceof UnreadTopicError) {
       const reference = error.topics.map((topic) => AI_HELPER_REFERENCE[topic]).join('\n\n');
       return { answer: `NOT SAVED: you had not read how this works. Read it and send it again, written with what it says.\n${reference}`, read: error.topics };
     }
-    if (isExplainedError(error)) return { answer: `ERROR: ${error.message}`, asks: error instanceof MissingFactError };
+    if (isExplainedError(error)) return { answer: `ERROR: ${error.message}${/^Command !\S+ not found/.test(error.message) ? ' The bot needs no command to speak: write the text itself.' : ''}`, asks: error instanceof MissingFactError };
     throw error;
   }
 };

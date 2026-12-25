@@ -7,7 +7,9 @@ import {
 } from '../aiService/aiClient';
 import { getAiSettings, type AiOptions } from '../aiService/aiConfig';
 import { changeOfPreset, choosePreset, findTwin, presetChanges, writesPreset, type AiHelperPreset } from './presets';
-import { AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
+import { languageOf } from './language';
+import { AI_HELPER_REFERENCE, AI_HELPER_TOOLS, getAiHelperPrompt, type AiHelperTopic } from './prompt';
+import { hasLink, linksOf } from './templateCheck';
 import { isExplainedError, itemKey, runAiHelperTool, type AiHelperChange, type AiHelperChannel, type AiHelperToolOutcome } from './tools';
 import {
   AiHelperRequestError, type AiHelperConfirmation, type AiHelperErrorCode, type AiHelperItem, type AiHelperKind, type AiHelperMessage, type AiHelperReadyMade, type AiHelperResult,
@@ -24,13 +26,21 @@ const MAX_STEPS = 12;
 const MIN_TIMEOUT_MS = 120_000;
 /** The same mistake this many times: it is not going to fix it, and each try costs. */
 const MAX_SAME_MISTAKE = 3;
+/** The same answer to what it writes, however it writes it. */
+const MAX_SAME_ERROR = 4;
 /** Goes with what the person just wrote, where small models still notice it. */
-const REMINDER = '(If this asks to make, change, or remove something, call the tools now: announcing it or saying it is done does nothing. Write everything in the language of this message.)';
+const reminder = (language: string): string => `(If this asks to make, change, or remove something, call the tools now: announcing it or saying it is done does nothing. If it is not about RungeBot or the stream, only say that you cannot help with it. Write everything in ${language}.)`;
 /** Free plans allow so few tokens per minute that one answer may spend them: it goes on when there are more. */
 /** Times it is told that something is missing, when it says that it finished. */
 const MAX_REMINDERS = 2;
 /** What people call the alerts, in the languages of the panel. */
 const ASKS_FOR_ALERT = /\b(?:overlay|html|css|obs|alerta|alert|pantalla|on (?:the )?screen)\b/i;
+const ASKS_FOR_MUSIC = /\b(?:canci[oó]n(?:es)?|temas? musical(?:es)?|m[uú]sica|songs?|music|playlist)\b/i;
+/** The person says the text or the look: what the panel has ready-made may not be it. */
+const SAYS_OWN = /["“«:#]|\b(?:dig[ao]\w*|says?|saying|text\w*|color\w*|html|css|estilo|style)\b/i;
+const SAYS_EVERYONE = /\b(?:tod[oa]s|cualquiera|la gente|los viewers|(?:los )?espectadores|every(?:one|body)|any(?:one|body)|viewers|people)\b/i;
+/** What the text styles do not do. */
+const WANTS_MOTION = /anima|movimiento|que se mueva|parpade|\bmov(?:es|ing|ement)\b|flash|blink|bounc/i;
 /** Commands named in a message. */
 const NAMED_COMMAND = /(?<![\p{L}\p{N}_!])!([a-z0-9_]+)/giu;
 const MAX_RATE_LIMIT_WAITS = 4;
@@ -39,6 +49,9 @@ const MAX_WAIT_MS = 60_000;
 const DEFAULT_WAIT_MS = 15_000;
 /** Things done that the model is reminded of. */
 const MAX_DONE = 30;
+
+/** Goes with what was saved. Quoting the message here makes some models repeat it. */
+const answerNote = (language: string): string => `\n(If nothing is missing, now tell the person what you did: short, without {...}, in ${language}.)`;
 
 /** The channel the helper works on: the bot does not need to run it. */
 export interface AiHelperTarget extends AiHelperChannel {
@@ -85,7 +98,8 @@ const errorCodeOf = (error: unknown): AiHelperErrorCode => {
   if (error instanceof AiHttpError) {
     if (error.status === 404) return 'url';
     if (error.status === 429) return 'rate-limit';
-    if (error.status === 413) return 'context';
+    // Groq says 413 when one request is over its tokens per minute, whatever the context of the model is; others, 400.
+    if (error.status === 413 || (error.status === 400 && /context (?:length|size|window)|too large/i.test(JSON.stringify(error.data) ?? ''))) return 'context';
     return error.status === 401 || error.status === 403 ? 'key' : 'unavailable';
   }
   return isHttpRequestError(error) && error.timedOut ? 'timeout' : 'unavailable';
@@ -121,10 +135,17 @@ const newMessage = (role: AiHelperMessage['role'], text: string): AiHelperMessag
 /** The ready-made events and alerts, for the model. Only with a message that speaks of them: the rest spends nothing. */
 const describeReadyMade = (readyMade: AiHelperReadyMade[]): string => (readyMade.length ? `(Ready-made, only if this asks for them and does not say the text or the look:
 ${readyMade.flatMap(({ event, action, alert }) => [
-    ...(action ? [`- save_event {"source":"event","event":"${event}","ready":true}: the bot says ${action}`] : []),
-    ...(alert ? [`- save_alert {"source":"event","name":"${event}","ready":true}: an animated alert with sound that thanks them`] : []),
+    ...(action ? [`- save_event {"source":"event","event":"${event}","ready":true}: the bot writes in the chat ${action}`] : []),
+    ...(alert ? [`- save_alert {"source":"event","name":"${event}","ready":true}: an animated alert on the screen, with sound, that thanks them`] : []),
   ]).join('\n')}
-They need no topic. Use only the ones asked for.)\n` : '');
+They need no topic. In the chat, on the screen, or both: only what this asks for.)\n` : '');
+
+/** What the message is about is there from the start: asking for it would spend a whole request, which free plans count by the minute. */
+const topicsOf = (text: string, readyMade: AiHelperReadyMade[]): AiHelperTopic[] => {
+  const music: AiHelperTopic[] = ASKS_FOR_MUSIC.test(text) ? ['music'] : [];
+  if (!ASKS_FOR_ALERT.test(text) || (readyMade.some(({ alert }) => alert) && !SAYS_OWN.test(text))) return music;
+  return [...music, 'alerts', ...(readyMade.length ? ['events' as const] : [])];
+};
 
 /** The new commands that wait for the person, by alias. */
 const pendingCommands = ({ changes }: Conversation): Map<string, NewChatCommand> => new Map(
@@ -276,7 +297,10 @@ export class AiHelper {
     const readyNote = ready.length ? `(Already ${answer.confirmations.length ? 'done, or waiting for the person to accept it in the panel' : 'saved'}, complete and right:
 ${ready.map(({ command }) => `- command !${command.aliases[0]}: ${command.description ?? ''}`).join('\n')}
 Do not write them again: do only the rest of what is asked, each thing in its own command. An alert of one of them shows {RESPONSE}, what the bot says.)\n` : '';
-    asked.content = `${done}${readyNote}${describeReadyMade(readyMade)}${REMINDER}\n\n${asked.content}`;
+    const language = languageOf(conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text));
+    const topics = topicsOf(conversation.messages[conversation.messages.length - 1].text, readyMade);
+    const reference = topics.map((topic) => `(${AI_HELPER_REFERENCE[topic]})\n`).join('');
+    asked.content = `${done}${readyNote}${describeReadyMade(readyMade)}${reference}${reminder(language)}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
     const failed = new Set<string>();
     // What a ready-made command writes stays; who uses it, or how often, may be part of what was asked.
@@ -289,14 +313,19 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
     // A ready-made command turned out to be all that was asked: the model would go on with a copy of it.
     let isDone = false;
     let reminders = 0;
-    let known = new Set<AiHelperTopic>();
+    let known = new Set<AiHelperTopic>(topics);
     let saved = new Set<string>();
     const ai = this.aiOptions();
+    const readyKept = new Set<string>();
+    const refused = new Set<string>();
+    let sentArguments = '';
+    // Only with the last thing saved: once is enough.
+    let noted: { message: AiToolMessage; content: string } | undefined;
     const { text } = conversation.messages[conversation.messages.length - 1];
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
-    const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, readyMade, pending: pendingCommands(conversation) }, name, args);
+    const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, readyMade, readyKept, saysOwn: SAYS_OWN.test(text), wantsMotion: WANTS_MOTION.test(text), saysEveryone: SAYS_EVERYONE.test(text), refused, pending: pendingCommands(conversation) }, name, args);
     const keep = async (name: string, outcome: AiHelperToolOutcome) => {
-      if (outcome.result || outcome.change || outcome.asks) failed.delete(name);
+      if (outcome.result || outcome.change || outcome.asks || outcome.stays) failed.delete(name);
       else if (name.startsWith('save_')) failed.add(name);
       for (const result of outcome.also ?? []) {
         created.add(itemKey(result));
@@ -307,9 +336,16 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         await this.record(channel.id, conversation, answer, outcome.result);
       }
       if (outcome.change) this.ask(conversation, answer, outcome.change);
+      const item = outcome.result ?? outcome.change?.item;
+      if (outcome.ready && item && !SAYS_OWN.test(text)) readyKept.add(itemKey(item));
     };
     for (let step = 0; step < MAX_STEPS && !stuck; step += 1) {
-      const { content, toolCalls } = await askPatiently(() => requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai));
+      const ask = () => askPatiently(() => requestAiToolCompletion(channel, conversation.models, messages, AI_HELPER_TOOLS, ai));
+      const { content, toolCalls } = await ask().catch((error: unknown) => {
+        // It does not fit: what was said before goes, and what was done stays with the message.
+        if (errorCodeOf(error) !== 'context' || !messages.splice(1, messages.indexOf(asked) - 1).length) throw error;
+        return ask();
+      });
       const saves = [...answer.results, ...answer.confirmations, ...answer.confirmations.flatMap(({ also = [] }) => also)];
       if (!toolCalls.length && early.size) {
         // Some models give the alert another name than its command: with a single new one, there is no doubt.
@@ -321,6 +357,8 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
       }
       // Small models stop halfway and say that it is all done.
       const missing = new Set([...failed].map((name) => name.replace('save_', '')));
+      // What the person gave is lost when the model writes a variable where it went.
+      if (saves.length) for (const link of linksOf(text)) if (!hasLink(sentArguments, link)) missing.add(`${link}, which goes written as it is`);
       // An answer or a question stays as it is; an announcement does not.
       if (saves.length || !`${text}${content}`.includes('?')) {
         const pending = pendingCommands(conversation);
@@ -337,7 +375,8 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         });
         continue;
       }
-      if (!toolCalls.length && !step && !content.includes('?')) {
+      // How to have songs asked for is a question, and there is nothing to make.
+      if (!toolCalls.length && !step && !content.includes('?') && !topics.includes('music')) {
         // It may only say that it did it. An answer to a question stays as it is.
         answer.text = content;
         messages.push({ role: 'assistant', content: content || '...' }, {
@@ -357,9 +396,16 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
       messages.push({ role: 'assistant', content: content || null, tool_calls: toolCalls });
       // One at a time and in order: a timer may call the command saved just before it.
       const read = new Set(known);
+      // Something only the person knows is missing: what came with it was written without that too.
+      let asks = false;
       for (const call of toolCalls) {
+        if (asks && call.function.name.startsWith('save_')) {
+          messages.push({ role: 'tool', tool_call_id: call.id, content: 'NOT SAVED: first ask the person for what is missing. If this one does not need it, send it again.' });
+          continue;
+        }
         // A small model may send the same until the steps run out.
         const sent = `${call.function.name} ${call.function.arguments}`;
+        sentArguments += call.function.arguments;
         if (saved.has(sent)) {
           messages.push({ role: 'tool', tool_call_id: call.id, content: 'It is already saved exactly like this. If nothing else is missing, answer the person.' });
           continue;
@@ -384,12 +430,15 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         }
         const outcome = await run(call.function.name, args);
         outcome.read?.forEach((topic) => read.add(topic));
+        asks ||= !!outcome.asks;
         const answered: AiToolMessage = { role: 'tool', tool_call_id: call.id, content: outcome.answer };
         messages.push(answered);
         if (outcome.answer.startsWith('ERROR')) {
           const times = (mistakes.get(sent) ?? 0) + 1;
           mistakes.set(sent, times);
-          stuck = times >= MAX_SAME_MISTAKE;
+          const errors = (mistakes.get(outcome.answer) ?? 0) + 1;
+          mistakes.set(outcome.answer, errors);
+          stuck = times >= MAX_SAME_MISTAKE || errors >= MAX_SAME_ERROR;
           // It copies what it wrote before: without those tries it has to write it again.
           if (times > 1) {
             for (const earlier of wrong.splice(0)) {
@@ -403,7 +452,10 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         }
         await keep(call.function.name, outcome);
         // Another version of something may go back to an earlier one.
-        if (outcome.result || outcome.change) saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `))).add(sent);
+        if (outcome.result || outcome.change) {
+          saved = new Set([...saved].filter((earlier) => !earlier.startsWith(`${call.function.name} `)));
+          if (!outcome.corrected) saved.add(sent);
+        }
         if (outcome.early) early.add(call.function.arguments);
         if (call.function.name !== 'save_command' || (!outcome.result && !outcome.change)) continue;
         for (const alert of early) {
@@ -415,6 +467,12 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         }
       }
       if (isDone) return;
+      const last = messages[messages.length - 1];
+      if (last.content && /^(?:Saved|WAITING):/.test(last.content)) {
+        if (noted) noted.message.content = noted.content;
+        noted = { message: last, content: last.content };
+        last.content += answerNote(language);
+      }
       known = read;
     }
     if (stuck) {

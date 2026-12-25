@@ -109,5 +109,6 @@ export const loadReadyChannelContexts = async (
       ? IDLE_CHANNEL_OVERLAY
       : withoutSecrets(overlays.forChannel(broadcaster.id), () => channelSecrets(repos, broadcaster.id, [broadcaster, bot])),
     commandCooldowns: new Map(),
+    musicCooldowns: new Map(),
   }));
 };

@@ -230,6 +230,7 @@ export interface MusicSettingsTable {
   playlist_enabled: Generated<number>;
   playlist_only: Generated<number>;
   separate_source: Generated<number>;
+  cooldown_seconds: Generated<number>;
 }
 
 /** The roles without the limit of songs per person; none means only the broadcaster. */

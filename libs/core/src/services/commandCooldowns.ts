@@ -18,3 +18,23 @@ export const isCommandCoolingDown = (channel: Pick<ChannelContext, 'commandCoold
 export const startCommandCooldown = (channel: Pick<ChannelContext, 'commandCooldowns'>, command: CooldownCommand, now = Date.now()): void => {
   if (command.definition.cooldownSeconds) channel.commandCooldowns.set(command.id, now);
 };
+
+type MusicChannel = Pick<ChannelContext, 'musicCooldowns'>;
+
+/** Whether the person used a music command less than its cooldown ago. */
+export const isMusicCoolingDown = ({ musicCooldowns }: MusicChannel, userId: string, seconds: number, now = Date.now()): boolean => {
+  const last = musicCooldowns.get(userId);
+  return last !== undefined && now - last < seconds * 1000;
+};
+
+/**
+ * Starts the wait of a person between two music commands, whichever they are. False while they still wait for the one before:
+ * it goes on from there, so writing again does not make it longer.
+ */
+export const startMusicCooldown = (channel: MusicChannel, userId: string, seconds: number, now = Date.now()): boolean => {
+  const { musicCooldowns } = channel;
+  for (const id of [...musicCooldowns.keys()]) if (!isMusicCoolingDown(channel, id, seconds, now)) musicCooldowns.delete(id);
+  if (musicCooldowns.has(userId)) return false;
+  if (seconds > 0) musicCooldowns.set(userId, now);
+  return true;
+};

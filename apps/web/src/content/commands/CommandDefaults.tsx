@@ -71,12 +71,16 @@ const AddDefault = ({ channelId, alias }: { channelId: string; alias: string }) 
   );
 };
 
-/** The default values of a command: what it answers, or the arguments it uses, for a given lookup key. */
-export const CommandDefaults = ({ channelId, alias }: { channelId: string; alias: string }) => {
+/**
+ * The default values of a command: what it answers, or the arguments it uses, for a given lookup key. Hidden while they
+ * are not `useful` to it, unless it has some.
+ */
+export const CommandDefaults = ({ channelId, alias, useful }: { channelId: string; alias: string; useful: boolean }) => {
   const { t } = useTranslation();
   const defaults = useChannelQuery(channelId, 'commands', channelPath(channelId, 'commands', alias, 'defaults'), commandDefaultsSchema);
   const remove = useChannelWrite(channelId, 'commands');
   const { report } = useResultToast();
+  if (!useful && !defaults.data?.length) return null;
   return (
     <Card id="defaultvalues" aria-labelledby="defaults-title">
       <CardHeader

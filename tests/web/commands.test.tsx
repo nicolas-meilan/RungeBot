@@ -282,6 +282,21 @@ describe('commands', () => {
     expect(screen.queryByText(/4 OF 5/)).toBeNull();
   });
 
+  it('brings each step of the first-create guide into view, for the screens where the form does not fit', async () => {
+    mockSession();
+    mockPanelEvents();
+    mockCommands([]);
+    const scrolled: Array<string | undefined> = [];
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) { scrolled.push(this.dataset.firstCreate); });
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands');
+    await userEvent.click(await screen.findByRole('link', { name: 'New command' }));
+    await waitFor(() => expect(scrolled.at(-1)).toBe('commands-name'));
+    for (const step of ['reply', 'variables', 'save']) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+      await waitFor(() => expect(scrolled.at(-1)).toBe(`commands-${step}`));
+    }
+  });
+
   it('does not show the first-create guide again after skipping it', async () => {
     mockSession();
     mockCommands([]);
@@ -345,7 +360,8 @@ describe('commands', () => {
     await userEvent.click(everyone);
     await userEvent.click(roles.getByRole('checkbox', { name: 'Subscribers' }));
     await userEvent.click(roles.getByRole('checkbox', { name: 'Moderators' }));
-    await userEvent.type(screen.getByLabelText('Cooldown (secs)'), '30');
+    await userEvent.type(screen.getByLabelText('Wait (seconds)'), '30');
+    await userEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
     await userEvent.click(screen.getByLabelText('Call an API before answering'));
     await chooseOption('Method', 'POST');
     await writeTemplate('URL', 'https://api.test/clima');
@@ -374,7 +390,6 @@ describe('commands', () => {
         isSubcommand: false,
         definition: {
           response: 'Hace {result.temp}',
-          argumentSeparator: '/',
           cooldownSeconds: 30,
           request: { method: 'POST', url: 'https://api.test/clima', headers: { 'Client-Id': '{TWITCH_APP_CLIENT_ID}' }, body: { city: '{args}' }, error: 'Sin clima' },
         },
@@ -399,7 +414,7 @@ describe('commands', () => {
     await screen.findByRole('heading', { level: 1, name: 'New command' });
 
     await userEvent.type(screen.getByLabelText('Aliases'), '!clima');
-    await writeTemplate('Response', 'Soleado');
+    await writeTemplate('Response', 'Soleado en {ciudad}');
     await userEvent.click(screen.getByRole('button', { name: 'Create command' }));
     await waitFor(() => expect(history.location.pathname).toBe('/channels/00000000-0000-4000-8000-000000000001/commands'));
 
@@ -622,6 +637,138 @@ describe('commands', () => {
     api.set([HOLA]);
     events.send({ type: 'channel.changed', channelId: '00000000-0000-4000-8000-000000000001', resource: 'commands' });
     await waitFor(() => expect(rows()).toEqual(['!hola, !hi']));
+  });
+});
+
+describe('a simple command editor', () => {
+  const NEW = '/channels/00000000-0000-4000-8000-000000000001/commands/new';
+  const edit = (alias: string) => renderApp(`/channels/00000000-0000-4000-8000-000000000001/commands/${alias}`);
+  const advanced = () => screen.findByRole('button', { name: /^Advanced/ });
+  const typed = () => screen.queryByRole('group', { name: 'How it is typed in the chat' });
+  const command = (definition: Command['definition']): Command => ({ ...HOLA, aliases: ['abrazo'], definition });
+
+  it('keeps the request and the subcommand closed until asked for, and the wait always in view', async () => {
+    mockSession();
+    mockCommands();
+    renderApp(NEW);
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByLabelText('Wait (seconds)')).toBeTruthy();
+    expect(screen.queryByLabelText('Call an API before answering')).toBeNull();
+    expect(screen.queryByLabelText(/^Subcommand/)).toBeNull();
+    expect(typed()).toBeNull();
+
+    await userEvent.click(await advanced());
+    expect(screen.getByLabelText('Call an API before answering')).toBeTruthy();
+    expect(screen.getByLabelText(/^Subcommand/)).toBeTruthy();
+    await userEvent.click(await advanced());
+    expect(screen.queryByLabelText('Call an API before answering')).toBeNull();
+  });
+
+  it.each([
+    ['a request', { ...RANGO, isSubcommand: false }],
+    ['a subcommand', { ...HOLA, aliases: ['rango'], isSubcommand: true }],
+  ])('opens at once for %s', async (_case, stored) => {
+    mockSession();
+    mockCommands([stored]);
+    edit('rango');
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it.each([
+    ['the server rejects', 'Response', '{broken'],
+    ['has a body that is not JSON', 'Body (JSON)', '{ nope'],
+  ])('opens again when saving fails with a request closed: %s', async (_case, field, text) => {
+    mockSession();
+    mockCommands();
+    edit('rango');
+    await writeTemplate(field, text);
+    await userEvent.click(await advanced());
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await advanced()).getAttribute('aria-expanded')).toBe('true'));
+  });
+
+  it('opens when a preset with a request fills it in', async () => {
+    mockSession();
+    mockCommands();
+    renderApp(NEW);
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: /Use a Twitch preset/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Twitch presets' })).getByRole('button', { name: /^!title/ }));
+    expect((await advanced()).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText('Call an API before answering')).toBeTruthy();
+  });
+
+  it('shows how the command is typed from the arguments of its response', async () => {
+    mockSession();
+    const api = mockCommands([command({ response: 'Hola' })]);
+    edit('abrazo');
+    expect(await screen.findByText(/^Write \{name\} in the response/)).toBeTruthy();
+    await writeTemplate('Response', '{USER.displayName} abraza a {amigo}');
+    expect(screen.queryByText(/^Write \{name\} in the response/)).toBeNull();
+    expect(typed()!.textContent).toBe('Typed like this:!abrazo amigo');
+    expect(screen.queryByRole('combobox', { name: 'Separator' })).toBeNull();
+
+    await writeTemplate('Response', '{USER.displayName} abraza a {amigo}: {mensaje}');
+    expect(typed()!.textContent).toContain('!abrazo amigo / mensaje');
+    await chooseOption('Separator', 'Comma ,');
+    expect(typed()!.textContent).toContain('!abrazo amigo, mensaje');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.received).toHaveLength(1));
+    expect(api.received[0]!.body).toMatchObject({ definition: { response: '{USER.displayName} abraza a {amigo}: {mensaje}', argumentSeparator: ',' } });
+  });
+
+  it('says that with a space each argument is a single word', async () => {
+    mockSession();
+    mockCommands([command({ response: '{amigo}: {mensaje}' })]);
+    edit('abrazo');
+    await screen.findByRole('combobox', { name: 'Separator' });
+    expect(screen.queryByText(/Each value is a single word/)).toBeNull();
+    await chooseOption('Separator', 'Space');
+    expect(typed()!.textContent).toContain('!abrazo amigo mensaje');
+    expect(screen.getByText(/Each value is a single word/)).toBeTruthy();
+  });
+
+  it('keeps the separator a command already had, and takes any other', async () => {
+    mockSession();
+    const api = mockCommands([command({ response: '{amigo}: {mensaje}', argumentSeparator: '#' })]);
+    edit('abrazo');
+    const other = await screen.findByLabelText('Other separator') as HTMLInputElement;
+    expect([other.value, other.required]).toEqual(['#', true]);
+    expect(typed()!.textContent).toContain('!abrazo amigo # mensaje');
+    await userEvent.clear(other);
+    await userEvent.type(other, '>');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.received).toHaveLength(1));
+    expect(api.received[0]!.body).toMatchObject({ definition: { argumentSeparator: '>' } });
+  });
+
+  it('offers as optional what the request can do without, never what its URL needs', async () => {
+    mockSession();
+    const request = { method: 'POST', url: 'https://api.test/{ciudad}', headers: {}, body: { note: '{nota}' }, error: 'No' };
+    const api = mockCommands([command({ response: 'Listo', request })]);
+    edit('abrazo');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'nota is optional' }));
+    expect(screen.queryByRole('checkbox', { name: 'ciudad is optional' })).toBeNull();
+    expect(typed()!.textContent).toContain('!abrazo ciudad [/ nota]');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.received).toHaveLength(1));
+    expect(api.received[0]!.body).toMatchObject({ definition: { optionalArguments: ['nota'] } });
+  });
+
+  it('shows the default values only where they are of use, or already there', async () => {
+    mockSession();
+    mockCommands([command({ response: 'Hola' })]);
+    edit('abrazo');
+    await screen.findByLabelText('Response');
+    expect(screen.queryByRole('region', { name: 'Default values' })).toBeNull();
+
+    cleanup();
+    network.use(http.get('/api/channels/00000000-0000-4000-8000-000000000001/commands/abrazo/defaults', () => HttpResponse.json([
+      { targetField: '$result', lookupValue: 'pepe', values: { $result: 'Oro' } },
+    ])));
+    edit('abrazo');
+    expect(await screen.findByRole('region', { name: 'Default values' })).toBeTruthy();
   });
 });
 

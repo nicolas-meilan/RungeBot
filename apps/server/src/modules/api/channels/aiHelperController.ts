@@ -20,7 +20,7 @@ import { ZodBody } from './validation';
 
 /** The part of the channel each kind of change belongs to, for the open panels. */
 const RESOURCES: Record<AiHelperKind, ChannelResource> = {
-  command: 'commands', event: 'events', timer: 'timers', list: 'lists', alert: 'overlay',
+  command: 'commands', reaction: 'reactions', event: 'events', timer: 'timers', list: 'lists', alert: 'overlay',
 };
 
 /** The panel's AI helper: a conversation, in this process' memory, that sets up the channel. Broadcaster only: it spends their AI account. */

@@ -137,7 +137,7 @@ export const COMPARISONS_EN: Record<ComparisonPageId, DocsPage> = {
           '**Your channel is yours.** Your setup stays on your computer, and you [export it to a file](/docs/channel#data) whenever you want.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Before you switch: RungeBot runs on Windows or Linux while your PC is on, is for Twitch, and has no spam filters. Its song requests are from YouTube, and asking by name needs a free key of your own; Nightbot also takes SoundCloud and searches without one. If you use its filters, do not choose: let Nightbot moderate and RungeBot take care of commands, alerts, and AI. Delete from Nightbot the commands you move, so they do not both answer.' },
+      { type: 'note', tone: 'tip', text: 'Before you switch: RungeBot runs on Windows or Linux while your PC is on, is for Twitch, and has no spam filters. Its song requests are from YouTube; Nightbot also takes SoundCloud. If you use its filters, do not choose: let Nightbot moderate and RungeBot take care of commands, alerts, and AI. Delete from Nightbot the commands you move, so they do not both answer.' },
       { type: 'heading', id: 'migrate', text: 'How to move your commands from Nightbot to RungeBot' },
       { type: 'paragraph', text: 'There is no automatic import: copy them by hand or ask the panel\'s AI.' },
       {

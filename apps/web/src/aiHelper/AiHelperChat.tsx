@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ArrowUp, Brain, Clock, ListChecks, MonitorPlay, Plus, SquareTerminal, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowRight, ArrowUp, Brain, Clock, ListChecks, MessageCircle, MonitorPlay, Plus, SquareTerminal, X, Zap, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,7 +26,7 @@ import { asksForAlert, matchEvents, readyMadeFor } from './readyMade';
 type Item = Pick<AiHelperResult, 'kind' | 'name' | 'source'>;
 
 const KIND_ICONS: Record<AiHelperResult['kind'], LucideIcon> = {
-  command: SquareTerminal, event: Zap, timer: Clock, list: ListChecks, alert: MonitorPlay,
+  command: SquareTerminal, reaction: MessageCircle, event: Zap, timer: Clock, list: ListChecks, alert: MonitorPlay,
 };
 
 const SUGGESTIONS = ['socials', 'subscriptions', 'raidAlert', 'giveaway'] as const;
@@ -39,6 +39,7 @@ const itemName = ({ kind, name, source }: Item): string => (
 const itemTarget = (channelId: string, { kind, name, source }: Item): LinkTarget => {
   switch (kind) {
   case 'command': return { to: '/channels/$channelId/commands/$alias', params: { channelId, alias: name } };
+  case 'reaction': return { to: '/channels/$channelId/reactions', params: { channelId }, search: { search: name } };
   case 'event': return { to: '/channels/$channelId/events/$sourceType/$eventKey', params: { channelId, sourceType: source ?? 'eventsub', eventKey: name } };
   case 'timer': return { to: '/channels/$channelId/timers/$name', params: { channelId, name } };
   case 'list': return { to: '/channels/$channelId/lists/$name', params: { channelId, name } };

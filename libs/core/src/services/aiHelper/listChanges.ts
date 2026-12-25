@@ -21,6 +21,9 @@ const textOr = (value: unknown, fallback: string): string => (
   typeof value === 'string' && value.trim() ? value.trim() : typeof value === 'number' ? String(value) : fallback
 );
 
+/** Something people write, saved under the name of who writes it: the second one of each would be lost. */
+export const isLostWhenRepeated = ({ do: action, key, value }: ListChange): boolean => action === 'add' && /^\{USER\.\w+\}$/.test(key) && /\{(?:VALUE|[a-z]\w*)\}/.test(value);
+
 /** The `changes` a tool got; `nameOf` validates the name of a list. */
 export const parseListChanges = (raw: unknown, nameOf: (name: string) => string): ListChange[] => {
   if (raw === undefined || raw === null) return [];
@@ -30,9 +33,11 @@ export const parseListChanges = (raw: unknown, nameOf: (name: string) => string)
     const action = ACTIONS.find((option) => option === change.do);
     if (!action) throw new ListChangeError(`do must be ${ACTIONS.join(', ')}.`);
     if (typeof change.list !== 'string') throw new ListChangeError('Each change needs its list.');
-    const by = change.by === undefined || change.by === null ? 1 : Number(change.by);
+    // Adding the item "1" for somebody is how some models give a point.
+    const amount = action === 'add' && change.key !== undefined && /^\s*[-+]?\d+\s*$/.test(String(change.value)) ? Number(change.value) : 0;
+    const by = amount || (change.by === undefined || change.by === null ? 1 : Number(change.by));
     if (!Number.isFinite(by)) throw new ListChangeError('by must be a number.');
-    return { do: action, list: nameOf(change.list), key: textOr(change.key, '{USER.username}'), value: textOr(change.value, '{USER.displayName}'), by };
+    return { do: amount ? 'increase' : action, list: nameOf(change.list), key: textOr(change.key, '{USER.username}'), value: textOr(change.value, '{USER.displayName}'), by };
   });
 };
 
@@ -63,6 +68,10 @@ const write = (change: ListChange): string => {
  * so there it is left out.
  */
 export const writeListChanges = (changes: ListChange[], response: string, otherwise?: string): string => {
+  const picked = /\{random=\(\s*\{?LIST\./i;
+  if (changes.some((change) => change.do === 'remove' && picked.test(change.key))) {
+    throw new ListChangeError('Each random picks again: that would remove another item, not the one the response shows. Leave that change out. Nothing was saved.');
+  }
   const added = changes.find(({ do: action, list, key }) => {
     const item = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return action !== 'remove' && action !== 'empty'

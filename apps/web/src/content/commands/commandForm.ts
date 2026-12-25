@@ -58,13 +58,16 @@ export interface CommandForm {
   preset?: { definition: CreateCommand['definition']; subcommands: CreateCommand[]; needsBotMod: boolean; needsNewLogin: boolean };
 }
 
+/** What separates the arguments when a command says nothing. */
+export const DEFAULT_SEPARATOR = '/';
+
 export const EMPTY_COMMAND_FORM: CommandForm = {
   aliases: '',
   response: '',
   description: '',
   allowedRoles: ['BASIC'],
   isSubcommand: false,
-  argumentSeparator: '/',
+  argumentSeparator: DEFAULT_SEPARATOR,
   optionalArguments: '',
   cooldownSeconds: '',
   hasRequest: false,
@@ -76,6 +79,21 @@ export const EMPTY_COMMAND_FORM: CommandForm = {
 };
 
 export const words = (text: string): string[] => text.split(/[\s,]+/).filter(Boolean);
+
+/**
+ * The arguments of the command: the lowercase {names} of its texts, in the order the engine reads them (a test keeps
+ * both equal). Writing one is all it takes to have it.
+ */
+export const argumentNames = ({ hasRequest, url, body, response, requestError }: CommandForm): string[] => {
+  const texts = hasRequest ? [url, body, response, requestError] : [response];
+  return [...new Set(texts.flatMap((text) => [...text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((match) => match[1]!)))];
+};
+
+/** The optional ones the command still has; a name left behind by an edit is not one. */
+export const optionalNames = (form: CommandForm): string[] => {
+  const names = argumentNames(form);
+  return words(form.optionalArguments).filter((name) => names.includes(name));
+};
 
 export const aliasLabel = (alias: string): string => `!${alias}`;
 
@@ -101,7 +119,7 @@ export const toCommandForm = (command: Command | CreateCommand): CommandForm => 
     description,
     allowedRoles,
     isSubcommand,
-    argumentSeparator: definition.argumentSeparator ?? '',
+    argumentSeparator: definition.argumentSeparator ?? DEFAULT_SEPARATOR,
     optionalArguments: (definition.optionalArguments ?? []).join(' '),
     cooldownSeconds: definition.cooldownSeconds ? String(definition.cooldownSeconds) : '',
     hasRequest: request !== undefined,
@@ -130,7 +148,9 @@ export const parseJsonObject = (text: string, field: string): Record<string, unk
  * read (JSON); the rules of the command are the server's, which answers with the chat's message.
  */
 export const toCommandBody = (form: CommandForm): CreateCommand => {
-  const optionalArguments = words(form.optionalArguments);
+  const optionalArguments = optionalNames(form);
+  // One argument alone needs no separator, and the server rejects it.
+  const argumentSeparator = argumentNames(form).length > 1 && form.argumentSeparator !== DEFAULT_SEPARATOR ? form.argumentSeparator : '';
   const headers = form.headers.filter(({ name }) => name.trim());
   return {
     aliases: words(form.aliases),
@@ -139,7 +159,7 @@ export const toCommandBody = (form: CommandForm): CreateCommand => {
     isSubcommand: form.isSubcommand,
     definition: {
       response: form.response,
-      ...(form.argumentSeparator ? { argumentSeparator: form.argumentSeparator } : {}),
+      ...(argumentSeparator ? { argumentSeparator } : {}),
       ...(optionalArguments.length ? { optionalArguments } : {}),
       ...(form.cooldownSeconds.trim() && Number(form.cooldownSeconds) !== 0 ? { cooldownSeconds: Number(form.cooldownSeconds) } : {}),
       ...(form.hasRequest ? {

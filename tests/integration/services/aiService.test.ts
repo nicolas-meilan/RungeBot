@@ -418,13 +418,13 @@ describe('commands chosen by the AI', () => {
     await mention('@botty hola');
     const prompt = completions[1].messages[0].content;
     expect(prompt).toContain('- (!songs skip): skips the song that is playing; usage: !songs skip; permission: moderadores');
-    expect(prompt).toContain('!sr <YouTube link>');
+    expect(prompt).toContain('!sr <YouTube link or song name>');
     expect(prompt).not.toContain('!songs save');
   });
 
   it('runs the commands of the music for whoever can use them, however the model writes them', async () => {
     mockYouTube(network);
-    await channel.services.music.saveSettings(OWNER_USER_ID, { enabled: true });
+    await channel.services.music.saveSettings(OWNER_USER_ID, { enabled: true, cooldownSeconds: 0 });
     aiServer([
       answer('', { name: '!songs request', value: videoLink(1) }), answer('', { name: '!sr', value: videoLink(2) }),
       answer('', { name: '!songs skip', value: '' }), answer('', { name: '!songs', value: 'skip' }), answer('', { name: '!songs dance', value: '' }),
@@ -439,6 +439,15 @@ describe('commands chosen by the AI', () => {
     expect(chat.messages().at(-1)).toBe('@moddy, "Song 1" was skipped.');
     await mention('@botty bailá');
     expect(chat.messages().at(-1)).toContain('No pude ejecutar esa acción');
+  });
+
+  it('says that a music command is in its cooldown instead of announcing it', async () => {
+    await channel.services.music.saveSettings(OWNER_USER_ID, { enabled: true, cooldownSeconds: 60 });
+    aiServer([answer('', { name: '!currentsong', value: '' }), answer('', { name: '!songs next', value: '' })]);
+    await mention('@botty qué suena');
+    expect(chat.messages().at(-1)).toBe('@viewer, No song is playing.');
+    await mention('@botty y después');
+    expect(chat.messages().at(-1)).toBe('@viewer, (!songs) está en cooldown. Probá de nuevo en un momento.');
   });
 
   it('refuses the commands of the music while it is off', async () => {

@@ -137,7 +137,7 @@ export const COMPARISONS_ES: Record<ComparisonPageId, DocsPage> = {
           '**Tu canal es tuyo.** La configuración queda en tu computadora y la [exportas a un archivo](/docs/channel#data) cuando quieras.',
         ],
       },
-      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no trae filtros de spam. Sus pedidos de música son de YouTube, y pedir por nombre necesita una clave gratis tuya; Nightbot también acepta SoundCloud y busca sin clave. Si usas sus filtros, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
+      { type: 'note', tone: 'tip', text: 'Antes de cambiarte: RungeBot corre en Windows o Linux mientras tu PC está encendida, es para Twitch y no trae filtros de spam. Sus pedidos de música son de YouTube; Nightbot también acepta SoundCloud. Si usas sus filtros, no elijas: deja que Nightbot modere y que RungeBot se ocupe de los comandos, las alertas y la IA. Borra de Nightbot los comandos que pases, así no responden los dos.' },
       { type: 'heading', id: 'migrate', text: 'Cómo pasar tus comandos de Nightbot a RungeBot' },
       { type: 'paragraph', text: 'No hay importación automática: los copias a mano o se los pides a la IA del panel.' },
       {

@@ -20,8 +20,8 @@ export interface MusicProvider {
   isTrackId: (value: string) => boolean;
   /** The title and artist of a song. Throws the MusicError the chat reads when it cannot be played. */
   read: (http: HttpClient, trackId: string) => Promise<MusicSong>;
-  /** The best song for a name, with the channel's own key. */
-  search: (http: HttpClient, apiKey: string, name: string) => Promise<string>;
+  /** The songs it finds for a name, best first; none when there is not one. With the channel's own key, or without it as its page does. */
+  search: (http: HttpClient, name: string, apiKey?: string) => Promise<string[]>;
   /** The address of the song, for the chat. */
   url: (trackId: string) => string;
 }

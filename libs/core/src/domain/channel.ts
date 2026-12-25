@@ -118,4 +118,6 @@ export interface ChannelContext {
   overlay: ChannelOverlay;
   /** When each command with a cooldown last ran from this channel's chat, by command ID (in memory). */
   commandCooldowns: Map<number, number>;
+  /** When each person last used a music command, by their Twitch ID (in memory). */
+  musicCooldowns: Map<string, number>;
 }

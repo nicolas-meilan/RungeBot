@@ -100,9 +100,11 @@ export interface MusicSettings {
   playlistEnabled: boolean;
   /** Only the songs of the playlist can be requested. */
   playlistOnly: boolean;
+  /** What each person waits between two music commands, whichever they are; 0: nothing. Moderators and the broadcaster never wait. */
+  cooldownSeconds: number;
 }
 
-/** Like the defaults of the database (migration 031). */
+/** Like the defaults of the database (migrations 031 and 032). */
 export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
   enabled: false,
   videoVisible: true,
@@ -116,6 +118,7 @@ export const DEFAULT_MUSIC_SETTINGS: MusicSettings = {
   maxDurationSeconds: null,
   playlistEnabled: true,
   playlistOnly: false,
+  cooldownSeconds: 1,
 };
 
 export interface MusicCommandSettings {
@@ -136,4 +139,16 @@ export interface MusicShortcut {
 }
 
 /** Why a song did not enter the queue. */
-export type MusicQueueRejection = 'queue-full' | 'user-limit' | 'repeated';
+export type MusicQueueRejection = MusicQueueLimit | 'repeated';
+
+export type MusicQueueLimit = 'queue-full' | 'user-limit';
+
+/** The limit someone reached in a queue, in its order: the song that plays does not count. */
+export const reachedQueueLimit = (
+  queue: readonly MusicQueueItem[], requester: MusicRequester, limits: { queue?: number; user?: number },
+): MusicQueueLimit | undefined => {
+  const waiting = queue.slice(1);
+  if (limits.queue !== undefined && waiting.length >= limits.queue) return 'queue-full';
+  const own = waiting.filter((item) => item.requester && item.requester.twitchId === requester.twitchId).length;
+  return limits.user !== undefined && own >= limits.user ? 'user-limit' : undefined;
+};

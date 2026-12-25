@@ -42,6 +42,8 @@ export const musicSettingsSchema = z.object({
   maxDurationSeconds: z.number().int().nullable(),
   playlistEnabled: z.boolean(),
   playlistOnly: z.boolean(),
+  /** What each person waits between two music commands; 0: nothing. */
+  cooldownSeconds: z.number().int(),
 });
 export type MusicSettings = z.infer<typeof musicSettingsSchema>;
 

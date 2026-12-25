@@ -86,7 +86,7 @@ const ends = (type: 'MUSIC_ENDED' | 'MUSIC_ERROR') => socket!.send(JSON.stringif
 it('keeps the chat, the panel, and the overlay on the same songs', async () => {
   // Off, the chat has no music commands.
   await expect(say(`!sr ${videoLink(1)}`)).resolves.toBeUndefined();
-  await api('/settings', { method: 'PUT', body: { enabled: true, userLimit: 2, queueLimit: 4 } });
+  await api('/settings', { method: 'PUT', body: { enabled: true, userLimit: 2, queueLimit: 4, cooldownSeconds: 0 } });
   await openOverlay();
   await everywhere();
 
@@ -155,7 +155,7 @@ it('keeps the chat, the panel, and the overlay on the same songs', async () => {
 });
 
 it('goes on after a restart with the songs that waited, and their playlist', async () => {
-  await api('/settings', { method: 'PUT', body: { enabled: true } });
+  await api('/settings', { method: 'PUT', body: { enabled: true, cooldownSeconds: 0 } });
   for (const number of [1, 2, 3]) await post('/queue', { song: videoLink(number) });
   await post('/playlist', { song: videoLink(8) });
   await openOverlay();
