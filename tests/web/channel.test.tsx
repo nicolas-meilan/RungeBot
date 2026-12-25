@@ -35,12 +35,12 @@ describe('channel layout', () => {
     await screen.findByRole('heading', { level: 1, name: 'streamer' });
     expect(sections()).toEqual([
       'Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists',
-      'Alerts', 'Music', 'Artificial Intelligence', 'Bot', 'Variables', 'Settings', 'Export & import',
+      'Alerts', 'Music', 'Giveaways', 'Artificial Intelligence', 'Bot', 'Variables', 'Settings', 'Export & import',
     ]);
 
     await chooseOption('Channel', 'friend (moderator)');
     expect(await screen.findByRole('heading', { level: 1, name: 'friend' })).toBeTruthy();
-    expect(sections()).toEqual(['Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists', 'Music']);
+    expect(sections()).toEqual(['Home', 'Commands', 'Reactions', 'Events', 'Timers', 'Lists', 'Music', 'Giveaways']);
     expect(screen.getByLabelText('Channel').textContent).toBe('friend (moderator)');
   });
 
