@@ -8,7 +8,7 @@ import type { AiHelperKind } from './types';
  * (read_reference). tests/integration/services/aiHelper.test.ts caps the size.
  */
 
-export const AI_HELPER_TOPICS = ['templates', 'events', 'requests', 'alerts', 'music'] as const;
+export const AI_HELPER_TOPICS = ['templates', 'events', 'requests', 'alerts', 'music', 'giveaways'] as const;
 export type AiHelperTopic = typeof AI_HELPER_TOPICS[number];
 
 export const AI_HELPER_REFERENCE: Record<AiHelperTopic, string> = {
@@ -59,6 +59,9 @@ Viewers: !sr or !songs request with the name of a song or a YouTube link, !curre
 In Settings: who uses each command, turning each one off, songs per person and in the queue, who has no limit per person. In its More options: the longest song, the wait between its commands, taking only songs of the playlist, and a source of its own to handle its sound apart in OBS. Asking by name needs no setup and no key: never ask for one.
 A name that a command of the channel has (songs, sr, currentsong) cannot be used until that command is renamed.
 On the page: the player (also back to the previous song; paused each time RungeBot opens), the queue, the playlist that plays when nobody asks (the link of a YouTube playlist, pasted in the field that adds songs, imports it whole; ▶ plays one now), and the video, which is placed by dragging it. Songs may have copyright.`,
+  giveaways: `Giveaways (raffles), already made: never write commands, lists, timers, or alerts for one, and call no tool. Tell the person, in one or two sentences, to open Giveaways (Sorteos in Spanish) in the panel: a button to it shows under your answer.
+There they choose a battle, write the prize and the command to join, and choose who can join, the language, and whether the last one standing has to write in the chat to win (the battle cry). They open the sign-up and the bot announces it; people join, and with Fight! they all fight a boss ("una calamidad" in Spanish) in the overlay, the same OBS source as the alerts, until one is left: the winner, drawn at random. Who does not write in time loses to the boss, and there can be a rematch without them. The streamer's moderators can do it too.
+Only what the channel already had for one, made with commands or lists, is changed with the tools.`,
 };
 
 const KINDS: AiHelperKind[] = ['command', 'reaction', 'event', 'timer', 'list', 'alert'];
@@ -98,7 +101,7 @@ const CHANGES = {
 
 /** The tools, as the Chat Completions API takes them. tools.ts runs them. */
 export const AI_HELPER_TOOLS: readonly object[] = [
-  tool('read_reference', 'Syntax of what is not in your instructions: events and their data, alerts, API requests, more functions, the music (song requests). Read it before using or explaining them.', {
+  tool('read_reference', 'Syntax of what is not in your instructions: events and their data, alerts, API requests, more functions, the music (song requests), giveaways. Read it before using them.', {
     topic: { type: 'string', enum: AI_HELPER_TOPICS },
   }, ['topic']),
   tool('read_channel', 'What the channel has. Without name, the names; with name, the whole item.', { kind: KIND, name: TEXT }, ['kind']),
@@ -154,7 +157,7 @@ export const getAiHelperPrompt = (broadcaster: string): string => [
 - A command is what viewers type, with !, and the response the bot gives. A reaction answers a message that starts with some words, without !. An event of Twitch or a reward of its points, and a timer (every some minutes while live), have an action. A list stores items between messages. An alert is seen on the screen; the others write in the chat: make what was asked for, one or both.
 - Responses and actions are templates: the bot writes their text, with each {...} replaced by its value. Text does nothing: a text that says something happened is false unless its changes do it.
 - What a website or another service knows is in no variable, and neither do you know it, so never write it yourself: the command asks for it with a request, each time it runs. Read the topic requests.
-- Song requests are already made: never write commands or lists for songs, read the topic music.
+- Song requests and giveaways are already made: never write commands or lists for them, read their topic.
 - So, for each request, work out what must be remembered, what changes it, and what shows it. Save first what the others use.`,
   `TEMPLATES
 Variables: {USER.displayName} {USER.username} {USER.isMod} {USER.isVip} {USER.isSub} (who uses it), {VALUE} (all the text typed after the command), {BROADCASTER}. From Twitch, only in save_command and without a request: ${TWITCH_FACTS_TEXT}.

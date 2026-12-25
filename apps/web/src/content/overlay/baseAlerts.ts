@@ -5,7 +5,7 @@ import { centeredLayout } from './overlayModel';
 
 /*
  * The base alerts: ready-made ones for the most common events. Each is a web page of the public site
- * (apps/landing/public/alert, and clipviewer for the clip of a raid) with its message in the URL.
+ * (apps/alerts/alert, and clipviewer for the clip of a raid) with its message in the URL.
  */
 
 export const BASE_ALERT_EVENTS = ['onfollow', 'onsub', 'ongift', 'onbits', 'onraid'] as const;

@@ -4,12 +4,15 @@ import type { CommandExecutedEvent } from '@runge-bot/core/domain/channel';
 import { BotEventsServer } from '../services/botEvents';
 import { EventBus } from '../services/eventBus';
 import { createAxiosHttpClient } from '../services/httpClient';
-import { MusicAnnouncer } from '../services/musicAnnouncer';
+import { BattleCatalog } from '../services/battleCatalog';
+import { GiveawayStage } from '../services/giveawayStage';
+import { ChatAnnouncer } from '../services/chatAnnouncer';
 import { MusicPlayers } from '../services/musicPlayers';
 import { createServices } from '@runge-bot/core/useCases/index';
 import type { ServerNotices } from '../services/serverNotices';
 import type { ServerTelemetry } from '../services/telemetry';
-import { createAccountTokenStore } from '@runge-bot/twitch/auth';
+import { createAccountTokenStore, type AccountTokenStore } from '@runge-bot/twitch/auth';
+import { fetchAvatars } from '@runge-bot/twitch/avatars';
 import type { UsageStats, UsageCounter } from '../services/usageStats';
 import { ACCOUNT_TOKENS, REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS } from './tokens';
 
@@ -22,7 +25,7 @@ const RUN_COUNTERS: Record<CommandExecutedEvent['source'], UsageCounter> = {
 
 /**
  * What both the bot and the API use: the repositories, the token store, the overlay events server, the panel events
- * bus, the music players, where the notices for the user go, the telemetry, and the usage counters.
+ * bus, the music players, the giveaways, where the notices for the user go, the telemetry, and the usage counters.
  */
 @Global()
 @Module({})
@@ -46,10 +49,10 @@ export class SharedModule {
           }),
         },
         { provide: EventBus, useFactory: () => new EventBus() },
-        MusicAnnouncer,
+        ChatAnnouncer,
         {
           provide: MusicPlayers,
-          useFactory: (events: EventBus, announcer: MusicAnnouncer) => {
+          useFactory: (events: EventBus, announcer: ChatAnnouncer) => {
             const changed = (channelId: number) => events.publish({ type: 'channel.changed', channelId, resource: 'music' });
             const { music } = createServices(repos, {
               http: createAxiosHttpClient(),
@@ -64,15 +67,33 @@ export class SharedModule {
             });
             return players;
           },
-          inject: [EventBus, MusicAnnouncer],
+          inject: [EventBus, ChatAnnouncer],
+        },
+        BattleCatalog,
+        {
+          provide: GiveawayStage,
+          useFactory: (events: EventBus, announcer: ChatAnnouncer, players: MusicPlayers, tokens: AccountTokenStore) => (
+            new GiveawayStage(createServices(repos).giveaways, repos.giveaways, {
+              announce: (channelId, message) => announcer.say(channelId, message),
+              onChange: (channelId) => events.publish({ type: 'channel.changed', channelId, resource: 'giveaways' }),
+              holdMusic: (channelId, hold) => players.hold(channelId, hold),
+              fetchAvatars: async (channelId, twitchIds) => {
+                const channel = (await repos.channels.getReadyChannels()).find(({ broadcaster }) => broadcaster.id === channelId);
+                const accessToken = channel && (await tokens.get(channel.bot))?.access_token;
+                return accessToken ? fetchAvatars(twitchIds, accessToken) : undefined;
+              },
+            })
+          ),
+          inject: [EventBus, ChatAnnouncer, MusicPlayers, ACCOUNT_TOKENS],
         },
         {
           provide: BotEventsServer,
-          useFactory: (events: EventBus, players: MusicPlayers) => new BotEventsServer(repos.channels, repos.overlay, {
-            listener: players,
+          useFactory: (events: EventBus, players: MusicPlayers, stage: GiveawayStage) => new BotEventsServer(repos.channels, repos.overlay, {
+            listeners: [players, stage],
             onConnectionsChange: (channelId) => {
               events.publish({ type: 'channel.changed', channelId, resource: 'overlay-connections' });
               events.publish({ type: 'channel.changed', channelId, resource: 'music' });
+              events.publish({ type: 'channel.changed', channelId, resource: 'giveaways' });
             },
             onCommandExecuted: (channelId, { command, source, response }) => {
               usage.count(channelId, RUN_COUNTERS[source]);
@@ -80,10 +101,10 @@ export class SharedModule {
             },
             onOverlayAlert: (channelId) => usage.count(channelId, 'overlay_alerts'),
           }),
-          inject: [EventBus, MusicPlayers],
+          inject: [EventBus, MusicPlayers, GiveawayStage],
         },
       ],
-      exports: [REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS, ACCOUNT_TOKENS, BotEventsServer, EventBus, MusicPlayers, MusicAnnouncer],
+      exports: [REPOSITORIES, SERVER_NOTICES, TELEMETRY, USAGE_STATS, ACCOUNT_TOKENS, BotEventsServer, EventBus, MusicPlayers, ChatAnnouncer, GiveawayStage, BattleCatalog],
     };
   }
 }

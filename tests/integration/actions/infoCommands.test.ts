@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bootApp, createTestChannel } from '../../helpers/app';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import { bootApp, createTestChannel, getBootedServices, OWNER_USER_ID } from '../../helpers/app';
 import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import { createFakeChat, FakeChat, CHAT_USERS } from '../../helpers/chat';
 
@@ -40,6 +41,15 @@ describe('command lists', () => {
     await expect(send('!commands')).resolves.toEqual([
       'Commands: 💻 !admincommands 💻 !alfa 💻 !commands 💻 !help 💻 !hiddencommands 💻 !modcommands 💻 !vipcommands 💻 !zeta',
     ]);
+  });
+
+  it('!commands has the one to join a giveaway while people can join', async () => {
+    const { giveaways } = getBootedServices();
+    await giveaways.open(OWNER_USER_ID, { prize: 'Key', command: 'boss', allowedRoles: [UserRole.BASIC], language: 'en', battle: null, crySeconds: 0 });
+    expect((await send('!commands'))[0]).toContain('💻 !alfa 💻 !boss 💻 !commands');
+    chat.clear();
+    await giveaways.setOpen(OWNER_USER_ID, false);
+    expect((await send('!commands'))[0]).not.toContain('!boss');
   });
 
   it('!vipcommands lists the commands a VIP can run: their own and everyone\'s', async () => {

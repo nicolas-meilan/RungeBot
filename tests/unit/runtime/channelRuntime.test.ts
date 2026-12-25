@@ -52,11 +52,12 @@ beforeEach(() => {
   reactions.handle.mockClear();
 });
 
-/** Repositories with only the channel settings, with an AI server unless overridden. */
+/** Repositories with only the channel settings, without a giveaway, and with an AI server unless overridden. */
 const settingsRepos = (settings: Partial<ChannelSettings> = {}) => ({
   channelSettings: {
     getChannelSettings: () => ({ ...DEFAULT_CHANNEL_SETTINGS, aiUrl: 'https://ai.test', ...settings }),
   },
+  giveaways: { getCurrent: async () => undefined },
 }) as unknown as Repositories;
 
 const message = (text: string, user = CHAT_USERS.viewer, self = false) => ({ channel: 'streamer', user, text, self });
@@ -82,7 +83,7 @@ describe('ChannelRuntime', () => {
   });
 
   it('starts the timers, the list expiration, and the EventSub connection in order, and stops them', async () => {
-    const runtime = new ChannelRuntime(createTestChannel(), chat);
+    const runtime = new ChannelRuntime(createTestChannel({ repos: settingsRepos() }), chat);
     await runtime.start();
     runtime.stop();
     expect(parts.calls).toEqual([

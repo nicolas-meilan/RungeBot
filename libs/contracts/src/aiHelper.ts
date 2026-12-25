@@ -40,6 +40,8 @@ export const aiHelperMessageSchema = z.object({
   text: z.string(),
   results: z.array(aiHelperResultSchema),
   confirmations: z.array(aiHelperConfirmationSchema),
+  /** The page of the panel where what they asked for is done. */
+  page: z.enum(['giveaways']).optional(),
   /** Why the answer is missing or cut. What `results` says was done, was done. */
   error: z.enum(['context', 'rate-limit', 'key', 'url', 'timeout', 'unavailable', 'incomplete', 'not-saved']).optional(),
 });

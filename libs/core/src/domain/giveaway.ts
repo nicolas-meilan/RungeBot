@@ -1,0 +1,89 @@
+import type { UserRole } from '../actions/userRoles';
+
+/** A user-facing error about giveaways: the panel shows its message. */
+export class GiveawayError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GiveawayError';
+  }
+}
+
+/** Recognized by name, so it works across module instances (tests reset modules). */
+export const isGiveawayError = (error: unknown): error is GiveawayError => error instanceof Error && error.name === 'GiveawayError';
+
+export type GiveawayLanguage = 'es' | 'en';
+
+/**
+ * `open` and `closed` are the sign-up; `fight` ends in `cry` (the finalist has to write) or in `won`; `lost` waits for a
+ * rematch or for its end.
+ */
+export type GiveawayPhase = 'open' | 'closed' | 'fight' | 'cry' | 'won' | 'lost';
+
+export const MAX_GIVEAWAY_PRIZE_LENGTH = 100;
+export const MAX_GIVEAWAY_COMMAND_LENGTH = 25;
+export const MAX_GIVEAWAY_CRY_LENGTH = 200;
+/** Enough for any chat, and it keeps the draw quick. */
+export const MAX_GIVEAWAY_PEOPLE = 20_000;
+/** The times the finalist may have to write; 0: they do not have to. */
+export const GIVEAWAY_CRY_SECONDS: readonly number[] = [0, 30, 45, 60];
+
+/** Whoever joined, as Twitch identifies them. */
+export interface GiveawayPerson {
+  twitchId: string;
+  name: string;
+  /** The chat color, #rrggbb. */
+  color: string | null;
+}
+
+export interface GiveawayEntry extends GiveawayPerson {
+  id: number;
+  avatarUrl: string | null;
+}
+
+export interface GiveawayBattle {
+  id: string;
+  url: string;
+}
+
+export interface GiveawaySettings {
+  prize: string;
+  /** What people write to join, without ! */
+  command: string;
+  /** As the ones of a command. */
+  allowedRoles: UserRole[];
+  language: GiveawayLanguage;
+  /** Null: it goes only in the chat. */
+  battle: GiveawayBattle | null;
+  crySeconds: number;
+}
+
+export interface Giveaway extends GiveawaySettings {
+  /** Another one may get it once this one is deleted: with `createdAt` it is told apart. */
+  id: number;
+  createdAt: number;
+  phase: GiveawayPhase;
+  /** When the phase began (ms). */
+  phaseAt: number;
+  /** When the last fight began (ms); 0 before the first. */
+  foughtAt: number;
+  /** The fights so far: more than one means a rematch. */
+  round: number;
+  /** How long the fight lasts until one is left. */
+  fightSeconds: number;
+  /** Drawn when the fight begins, so nobody should be told before it is over. */
+  finalist: GiveawayEntry | null;
+  /** Who did not write in the fight before this one. */
+  fallen: GiveawayEntry | null;
+  cry: string | null;
+}
+
+export interface PastGiveaway {
+  id: number;
+  prize: string;
+  /** Null when the boss won, or when it was cancelled. */
+  winner: string | null;
+  /** Cancelled after the draw. */
+  cancelled: boolean;
+  people: number;
+  endedAt: number;
+}

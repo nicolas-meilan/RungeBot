@@ -42,12 +42,22 @@ export interface MusicPlayersOptions {
  */
 export class MusicPlayers implements OverlayListener {
   private readonly channels = new Map<number, ChannelPlayers>();
+  /** The channels whose overlay shows something with music of its own. */
+  private readonly held = new Set<number>();
 
   constructor(private readonly music: MusicService, private readonly options: MusicPlayersOptions = {}) {}
 
   /** Whether the overlay that plays is open: when the music has its own source, that one. */
   public isConnected(channelId: number): boolean {
     return this.channels.get(channelId)?.chosen !== undefined;
+  }
+
+  /** Stops the music while something else sounds, without touching the pause of the channel. */
+  public hold(channelId: number, held: boolean): void {
+    if (this.held.has(channelId) === held) return;
+    if (held) this.held.add(channelId);
+    else this.held.delete(channelId);
+    void this.sync(channelId);
   }
 
   /** Tells the overlays of the channel what to play now. Never rejects. */
@@ -175,7 +185,7 @@ export class MusicPlayers implements OverlayListener {
     }
     if (channel.progress?.itemId !== current?.id) channel.progress = undefined;
     for (const player of channel.players.values()) {
-      player.connection.send(JSON.stringify(this.message(settings, player === channel.chosen ? current : undefined, channel.progress?.seconds ?? 0)));
+      player.connection.send(JSON.stringify(this.message(this.held.has(channelId) ? { ...settings, paused: true } : settings, player === channel.chosen ? current : undefined, channel.progress?.seconds ?? 0)));
     }
   }
 

@@ -14,7 +14,7 @@ const MAX_COMMAND_EVENT_TEXT_LENGTH = 2_000;
 const POLICY_VIOLATION = 1008;
 /** Upgrade requests under this path belong to the API, not to the overlays. */
 const API_PATH_PREFIX = '/api/';
-/** The overlays only send short notices about the music. */
+/** The overlays only send short notices. */
 const MAX_OVERLAY_MESSAGE_BYTES = 4 * 1024;
 const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
 
@@ -126,7 +126,7 @@ export interface OverlayListener {
 }
 
 export interface BotEventsServerOptions {
-  listener?: OverlayListener;
+  listeners?: readonly OverlayListener[];
   /** Also told of every command that ran (redacted like the overlay events), with or without overlays. */
   onCommandExecuted?: (channelId: number, event: { command: string | null; source: CommandExecutedEvent['source']; response: string }) => void;
   /** Told when a page of the overlay opens or closes. */
@@ -139,7 +139,7 @@ export interface BotEventsServerOptions {
  * WebSocket server that pushes events to the overlays, mounted on the HTTP server's upgrade requests
  * (it has no port of its own). Each overlay connects to /events/<overlay_token> and only receives
  * the events of that token's channel; a channel may have several overlays. What an overlay says
- * (how the music goes) is for the listener.
+ * (how the music goes) is for the listeners.
  */
 export class BotEventsServer implements ChannelOverlays {
   /** Open overlays by channel ID, each with the token it connected with and what it is for. */
@@ -305,7 +305,7 @@ export class BotEventsServer implements ChannelOverlays {
     this.overlays.set(channelId, overlays);
     logger.info('Overlay connected.');
     this.options.onConnectionsChange?.(channelId);
-    const { listener } = this.options;
+    const { listeners = [] } = this.options;
     const connection: OverlayConnection = {
       source,
       send: (payload) => {
@@ -314,14 +314,14 @@ export class BotEventsServer implements ChannelOverlays {
     };
     ws.on('message', (data, isBinary) => {
       // One whose token was regenerated is closing: it says nothing about the channel any more.
-      if (!listener || isBinary || ws.readyState !== WebSocket.OPEN) return;
+      if (!listeners.length || isBinary || ws.readyState !== WebSocket.OPEN) return;
       let message: unknown;
       try { message = JSON.parse(String(data)); } catch { return; }
-      listener.overlayMessage(channelId, connection, message);
+      for (const listener of listeners) listener.overlayMessage(channelId, connection, message);
     });
     ws.on('close', () => {
       this.forget(channelId, ws);
-      listener?.overlayClosed(channelId, connection);
+      for (const listener of listeners) listener.overlayClosed(channelId, connection);
       this.options.onConnectionsChange?.(channelId);
       logger.info('Overlay disconnected.');
     });

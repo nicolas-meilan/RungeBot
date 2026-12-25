@@ -46,7 +46,7 @@ function playChat(): void {
 const ALERT_FALLBACK_MS = 9000;
 
 /**
- * The real alert page (public/alert, the one the panel's base alerts use), silent, in each `[data-live-alert]` box: it
+ * The real alert page (apps/alerts/alert, the one the panel's base alerts use), silent, in each `[data-live-alert]` box: it
  * starts when the box scrolls into view and plays once per name, the next when the page posts RUNGE_PAGE_DONE. A hidden
  * tab drops the frame; with reduced motion it plays once.
  */

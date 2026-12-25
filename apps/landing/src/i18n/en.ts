@@ -270,7 +270,7 @@ export const en: Messages = {
   privacy: {
     title: 'Privacy policy',
     description: 'What the RungeBot app stores, what it sends and to whom, and what this website collects.',
-    updated: 'Last updated: December 25, 2026',
+    updated: 'Last updated: December 26, 2026',
     intro: 'RungeBot is a chat bot and OBS overlay that you run on your own computer. This page explains what the desktop app stores, who it connects to, and what this website collects. In short: your data stays on your computer. The RungeBot project only receives anonymous usage statistics and error reports, which never include your Twitch accounts, your chat, or your settings, and which you can turn off.',
     sections: [
       {
@@ -280,7 +280,7 @@ export const en: Messages = {
         ],
         items: [
           'Your Twitch accounts (the broadcaster and the bot): ID, login, and their access tokens. Tokens are encrypted with AES-256-GCM, and the key is protected by your operating system.',
-          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted).',
+          'What you set up: commands, events, timers, lists, variables (encrypted too), the overlay, and the files you upload to it. If you turn on song requests, also the queue, with who asked for each song, your playlist, and your YouTube key (encrypted). Of your giveaways: the prize, the winner, and how many people took part in the last 50, and of the last one, who took part (Twitch name, ID, and avatar).',
           'Panel sessions, a log file, and a daily backup of the database (the last 7 are kept).',
         ],
       },
@@ -327,6 +327,7 @@ export const en: Messages = {
           'PostHog, in the European Union: the anonymous statistics and errors described above, unless they are turned off.',
           'The addresses you put in your commands, events, and timers, and the AI server you set up, if any. They get what you configure, and their own policies apply.',
           'YouTube, only if you use song requests: see the next section.',
+          'This site, rungebot.app: the list of the giveaway battles comes from here, and so do the pages that show the battles and the ready-made alerts. The battles open in the overlay on your computer, which gives them the names, the avatars, and the prize right there, and they send them to nobody. The avatars and the clips come from Twitch.',
           'OBS, on your own computer, to show the overlay.',
         ],
       },
@@ -340,7 +341,7 @@ export const en: Messages = {
       {
         title: 'Twitch data the app uses',
         paragraphs: [
-          'The IDs and logins of the broadcaster and the bot; chat messages and who sent them, to run commands; the channel events you turn on (follows, subscriptions, cheers, raids, channel point redemptions, and the like); and the stream status. The app uses them only for what you set up, and stores them only when you ask it to (for example, adding a viewer to a list).',
+          'The IDs and logins of the broadcaster and the bot; chat messages and who sent them, to run commands; the channel events you turn on (follows, subscriptions, cheers, raids, channel point redemptions, and the like); and the stream status. The app uses them only for what you set up, and stores them only when you ask it to (for example, adding a viewer to a list or doing a giveaway).',
         ],
       },
       {
@@ -383,7 +384,7 @@ export const en: Messages = {
   terms: {
     title: 'Terms of use',
     description: 'The terms under which RungeBot is offered.',
-    updated: 'Last updated: December 25, 2026',
+    updated: 'Last updated: December 26, 2026',
     intro: 'These terms cover the RungeBot app and this website. Each account accepts them, together with the privacy policy, the first time it opens the panel; by using RungeBot, you accept them.',
     sections: [
       {

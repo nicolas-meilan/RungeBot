@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALERT_SOUNDS } from '../../../apps/web/src/content/overlay/baseAlerts';
 
 const read = (file: string) => readFileSync(path.resolve(process.cwd(), file), 'utf8').replace(/\r\n/g, '\n');
-const htmlOf = (page: string) => read(`apps/landing/public/${page}/index.html`);
+const htmlOf = (page: string) => read(`apps/alerts/${page}/index.html`);
 
 /** A node of the page's Web Audio graph: it connects to others, and its parameters can be set. */
 const audioNode = () => {

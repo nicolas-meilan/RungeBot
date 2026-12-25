@@ -36,6 +36,8 @@ const MAX_REMINDERS = 2;
 /** What people call the alerts, in the languages of the panel. */
 const ASKS_FOR_ALERT = /\b(?:overlay|html|css|obs|alerta|alert|pantalla|on (?:the )?screen)\b/i;
 const ASKS_FOR_MUSIC = /\b(?:canci[oó]n(?:es)?|temas? musical(?:es)?|m[uú]sica|songs?|music|playlist)\b/i;
+/** What is done in Giveaways and not with commands. */
+const ASKS_FOR_GIVEAWAY = /\b(?:sorte(?:o|os|ar|a|as|en|amos|emos)|rifas?|rifar|giveaways?|raffles?)\b/i;
 /** The person says the text or the look: what the panel has ready-made may not be it. */
 const SAYS_OWN = /["“«:#]|\b(?:dig[ao]\w*|says?|saying|text\w*|color\w*|html|css|estilo|style)\b/i;
 const SAYS_EVERYONE = /\b(?:tod[oa]s|cualquiera|la gente|los viewers|(?:los )?espectadores|every(?:one|body)|any(?:one|body)|viewers|people)\b/i;
@@ -143,6 +145,8 @@ They need no topic. In the chat, on the screen, or both: only what this asks for
 /** What the message is about is there from the start: asking for it would spend a whole request, which free plans count by the minute. */
 const topicsOf = (text: string, readyMade: AiHelperReadyMade[]): AiHelperTopic[] => {
   const music: AiHelperTopic[] = ASKS_FOR_MUSIC.test(text) ? ['music'] : [];
+  // Its battle shows in the overlay: that asks for no alert.
+  if (ASKS_FOR_GIVEAWAY.test(text)) return [...music, 'giveaways'];
   if (!ASKS_FOR_ALERT.test(text) || (readyMade.some(({ alert }) => alert) && !SAYS_OWN.test(text))) return music;
   return [...music, 'alerts', ...(readyMade.length ? ['events' as const] : [])];
 };
@@ -299,6 +303,7 @@ ${ready.map(({ command }) => `- command !${command.aliases[0]}: ${command.descri
 Do not write them again: do only the rest of what is asked, each thing in its own command. An alert of one of them shows {RESPONSE}, what the bot says.)\n` : '';
     const language = languageOf(conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text));
     const topics = topicsOf(conversation.messages[conversation.messages.length - 1].text, readyMade);
+    if (topics.includes('giveaways')) answer.page = 'giveaways';
     const reference = topics.map((topic) => `(${AI_HELPER_REFERENCE[topic]})\n`).join('');
     asked.content = `${done}${readyNote}${describeReadyMade(readyMade)}${reference}${reminder(language)}\n\n${asked.content}`;
     // What was asked to be saved and is still wrong: the model may say it is done.
@@ -325,6 +330,7 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
     const said = conversation.messages.filter(({ role }) => role === 'user').map(({ text }) => text).join('\n');
     const run = (name: string, args: string) => runAiHelperTool({ ...channel, said, created, known, readyMade, readyKept, saysOwn: SAYS_OWN.test(text), wantsMotion: WANTS_MOTION.test(text), saysEveryone: SAYS_EVERYONE.test(text), refused, pending: pendingCommands(conversation) }, name, args);
     const keep = async (name: string, outcome: AiHelperToolOutcome) => {
+      if (outcome.page) answer.page = outcome.page;
       if (outcome.result || outcome.change || outcome.asks || outcome.stays) failed.delete(name);
       else if (name.startsWith('save_')) failed.add(name);
       for (const result of outcome.also ?? []) {
@@ -365,7 +371,7 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         for (const [, alias] of text.matchAll(NAMED_COMMAND)) {
           if (!pending.has(alias.toLowerCase()) && !channel.services.commands.getCommand(channel.id, alias.toLowerCase())) missing.add(`command !${alias}`);
         }
-        if (ASKS_FOR_ALERT.test(text) && !answer.results.some(({ kind }) => kind === 'alert') && !answer.confirmations.some(({ kind, also = [] }) => kind === 'alert' || also.some((item) => item.kind === 'alert'))) missing.add('alert');
+        if (ASKS_FOR_ALERT.test(text) && !topics.includes('giveaways') && !answer.results.some(({ kind }) => kind === 'alert') && !answer.confirmations.some(({ kind, also = [] }) => kind === 'alert' || also.some((item) => item.kind === 'alert'))) missing.add('alert');
       }
       if (!toolCalls.length && missing.size && reminders < MAX_REMINDERS) {
         // It says it is done, or gives up, and something was not saved.
@@ -375,8 +381,8 @@ Do not write them again: do only the rest of what is asked, each thing in its ow
         });
         continue;
       }
-      // How to have songs asked for is a question, and there is nothing to make.
-      if (!toolCalls.length && !step && !content.includes('?') && !topics.includes('music')) {
+      // Songs and giveaways are already made: there may be nothing to do.
+      if (!toolCalls.length && !step && !content.includes('?') && !topics.includes('music') && !topics.includes('giveaways')) {
         // It may only say that it did it. An answer to a question stays as it is.
         answer.text = content;
         messages.push({ role: 'assistant', content: content || '...' }, {

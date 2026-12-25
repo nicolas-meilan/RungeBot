@@ -1,16 +1,20 @@
 name: Landing
 
-# Builds apps/landing, with the panel's documentation prerendered into it (scripts/build-docs-site.mjs), and publishes
-# it to GitHub Pages. The site reads the panel's theme, About data, and documentation (its pages and components, with
+# Builds apps/landing, with the panel's documentation prerendered into it (scripts/build-docs-site.mjs), adds the pages
+# that open inside the overlay (scripts/join-site.mjs), and publishes it all to GitHub Pages at once: each deploy replaces
+# the whole site. The site reads the panel's theme, About data, and documentation (its pages and components, with
 # the contracts they use), so a change to any of them publishes it again.
 on:
   push:
     branches: [main]
     paths:
       - apps/landing/**
+      - apps/alerts/**
+      - apps/giveaways/**
       - apps/web/**
       - libs/contracts/**
       - scripts/build-docs-site.mjs
+      - scripts/join-site.mjs
       - .github/workflows/landing.yml
   workflow_dispatch:
 
@@ -39,7 +43,7 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       # The Pages URL decides where the site lives: the custom domain (rungebot.app) at its root.
-      - run: yarn build:landing
+      - run: yarn build:site
         env:
           LANDING_SITE: ${{ steps.pages.outputs.origin }}
           LANDING_BASE: ${{ steps.pages.outputs.base_path || '/' }}

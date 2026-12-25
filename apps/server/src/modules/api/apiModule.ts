@@ -9,6 +9,7 @@ import { DeviceLoginFlow } from '@runge-bot/twitch/deviceLogin';
 import { LoginFlow } from '@runge-bot/twitch/loginFlow';
 import { PanelLoginFlow, readModeratedChannels } from '@runge-bot/twitch/panelLogin';
 import { createAxiosHttpClient } from '../../services/httpClient';
+import { GiveawayStage } from '../../services/giveawayStage';
 import { MusicPlayers } from '../../services/musicPlayers';
 import type { BotControl } from '../bot/botControl';
 import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES } from '../tokens';
@@ -22,6 +23,7 @@ import { BotController } from './channels/botController';
 import { ChannelController } from './channels/channelController';
 import { CommandsController } from './channels/commandsController';
 import { EventsController } from './channels/eventsController';
+import { GiveawaysController } from './channels/giveawaysController';
 import { ListsController } from './channels/listsController';
 import { MusicController } from './channels/musicController';
 import { ReactionsController } from './channels/reactionsController';
@@ -60,7 +62,7 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     HealthController, AuthController, DeviceLoginController, SessionController, OverlayController, OverlayAssetController,
     OverlayPanelController,
     CommandsController, ReactionsController, EventsController, TimersController, ListsController, VariablesController, SettingsController,
-    ChannelController, BotController, AiHelperController, MusicController,
+    ChannelController, BotController, AiHelperController, MusicController, GiveawaysController,
   ],
   providers: [
     OverlayEventsGateway,
@@ -86,12 +88,15 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     { provide: PanelAccess, useFactory: (repos: Repositories) => new PanelAccess(repos), inject: [REPOSITORIES] },
     {
       provide: SERVICES,
-      // The interceptor tells the panels of every change; the overlay has to hear of the ones of the music.
-      useFactory: (repos: Repositories, players: MusicPlayers) => createServices(repos, {
+      // The interceptor tells the panels of every change; the overlay has to hear of the ones of the music and the giveaways.
+      useFactory: (repos: Repositories, players: MusicPlayers, giveaways: GiveawayStage) => createServices(repos, {
         http: createAxiosHttpClient(),
-        onChange: (channelId, change) => { if (change === 'music') void players.sync(channelId); },
+        onChange: (channelId, change) => {
+          if (change === 'music') void players.sync(channelId);
+          else if (change === 'giveaways') giveaways.sync(channelId);
+        },
       }),
-      inject: [REPOSITORIES, MusicPlayers],
+      inject: [REPOSITORIES, MusicPlayers, GiveawayStage],
     },
     {
       provide: LoginFlow,

@@ -11,6 +11,7 @@ const getChannelIdByOverlayToken = vi.fn();
 const repos = {
   chatCommands: { initializeChatCommandRuntime: vi.fn() },
   music: { pauseAll: async () => undefined },
+  giveaways: { getActiveChannels: async () => [] },
   channels: { getChannelIdByOverlayToken, getOverlayToken: async () => TOKEN },
 } as unknown as Repositories;
 

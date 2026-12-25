@@ -12,7 +12,7 @@ import {
   NewChatCommand,
   RemoveChatCommandResult,
 } from '../domain/commands';
-import type { ChatCommandRepository, CommandPermissionRepository, MusicRepository } from '../domain/ports';
+import type { ChatCommandRepository, CommandPermissionRepository, GiveawayRepository, MusicRepository } from '../domain/ports';
 import { musicReservedNames } from './music';
 import {
   ChatCommandDefinition,
@@ -137,10 +137,11 @@ export type ChatCommandChanges = {
   isSubcommand?: boolean;
 };
 
-export const createCommandService = ({ chatCommands, permissions, music }: {
+export const createCommandService = ({ chatCommands, permissions, music, giveaways }: {
   chatCommands: ChatCommandRepository;
   permissions: CommandPermissionRepository;
   music: Pick<MusicRepository, 'getSettings' | 'getDisabledShortcuts'>;
+  giveaways: Pick<GiveawayRepository, 'getCurrent'>;
 }): CommandService => {
   const requireCommand = (channelId: number, rawAlias: string): ChatCommand => {
     const command = chatCommands.getChatCommand(channelId, rawAlias);
@@ -195,11 +196,15 @@ export const createCommandService = ({ chatCommands, permissions, music }: {
     };
   };
 
-  /** While the music is on, its names are not free. */
+  /** While the music is on its names are not free, nor is the one people write to join a giveaway that goes on. */
   const withFreeAliases = async (channelId: number, command: NewChatCommand): Promise<NewChatCommand> => {
     const reserved = await musicReservedNames(music, channelId);
     const taken = command.aliases.find((alias) => reserved.includes(alias));
     if (taken) throw new ChatCommandError(`!${taken} is a music command. Use another name, or turn it off in Music.`);
+    const joins = (await giveaways.getCurrent(channelId))?.command;
+    if (joins !== undefined && command.aliases.includes(joins)) {
+      throw new ChatCommandError(`!${joins} is the command to join the current giveaway. Use another name, or finish the giveaway first.`);
+    }
     return command;
   };
 

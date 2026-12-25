@@ -25,10 +25,12 @@ const showHelp: BuiltinCommandHandler = async ({ chat, channel, value }) => {
 };
 
 const listCommands: BuiltinCommandHandler = async ({ chat, channel }) => {
+  const giveaway = await channel.repos.giveaways.getCurrent(channel.id);
   sayCommandList(chat, channel, 'Commands', [
     ...channel.repos.chatCommands.getChatCommandAliases(channel.id, UserRole.BASIC),
     ...getInfoCommands(),
     ...await getActiveMusicCommands(channel),
+    ...(giveaway?.phase === 'open' ? [`!${giveaway.command}`] : []),
   ]);
 };
 

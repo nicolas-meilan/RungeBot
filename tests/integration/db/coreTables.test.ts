@@ -27,6 +27,8 @@ describe('schema', () => {
       'chat_reaction',
       'chat_reaction_phrase',
       'chat_timer',
+      'giveaway',
+      'giveaway_entry',
       'installation',
       'music_command',
       'music_command_role',

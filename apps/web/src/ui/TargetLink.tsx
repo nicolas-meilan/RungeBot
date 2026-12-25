@@ -10,6 +10,7 @@ export type LinkTarget =
   | { to: '/channels/$channelId/reactions/$reactionId'; params: { channelId: string; reactionId: string }; hash?: string }
   /** The reactions a search finds: whoever links to one may only know its phrase. */
   | { to: '/channels/$channelId/reactions'; params: { channelId: string }; search: { search: string }; hash?: string }
+  | { to: '/channels/$channelId/giveaways'; params: { channelId: string }; hash?: string }
   /** The overlay editor with a trigger selected: `command:<alias>`, `eventsub:<event>`, or `powerup:<reward>`. */
   | { to: '/channels/$channelId/overlay'; params: { channelId: string }; search: { trigger: string }; hash?: string };
 
@@ -29,6 +30,8 @@ export const TargetLink = ({ target, className, onClick, children }: {
   case '/channels/$channelId/timers/$name':
     return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
   case '/channels/$channelId/reactions/$reactionId':
+    return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
+  case '/channels/$channelId/giveaways':
     return <Link to={target.to} params={target.params} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;
   case '/channels/$channelId/reactions':
     return <Link to={target.to} params={target.params} search={target.search} hash={target.hash} className={className} onClick={onClick}>{children}</Link>;

@@ -11,6 +11,7 @@ const INDEX = '<!doctype html><title>panel</title>';
 const repos = {
   chatCommands: { initializeChatCommandRuntime: vi.fn() },
   music: { pauseAll: async () => undefined },
+  giveaways: { getActiveChannels: async () => [] },
   channels: { getChannelIdByOverlayToken: async () => undefined },
 } as unknown as Repositories;
 

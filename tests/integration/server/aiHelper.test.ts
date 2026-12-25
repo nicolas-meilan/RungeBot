@@ -441,6 +441,23 @@ describe('AI helper', () => {
     expect(asked[1]!.messages.at(-1)!.content).toMatch(/^NOT SAVED[\s\S]*Song requests, already made/);
   });
 
+  it('sends whoever asks for a giveaway to its page, and writes no list or command for it', async () => {
+    model('Abre Sorteos en el panel.');
+    expect((await send('Armame un sorteo que se vea en pantalla')).at(-1)).toMatchObject({ text: 'Abre Sorteos en el panel.', page: 'giveaways', results: [] });
+    expect(asked[0]!.messages.at(-1)!.content).toContain('Giveaways (raffles), already made');
+    expect(asked).toHaveLength(1);
+    // Even when the model insists, or the message does not say the word.
+    model([['save_list', { name: 'sorteo' }], ['save_command', { aliases: ['participar'], response: 'Listo', changes: [{ do: 'add', list: 'giveaway' }] }]], 'Abre Sorteos en el panel.');
+    expect((await send('Que se anoten y elegir uno')).at(-1)).toMatchObject({ page: 'giveaways', results: [], confirmations: [] });
+    expect(await getBootedRepos().chatLists.getChatListDetails(OWNER_USER_ID)).toEqual([]);
+  });
+
+  it('still changes the list the channel already had for a giveaway', async () => {
+    await getBootedServices().lists.saveList(OWNER_USER_ID, 'sorteo');
+    model([['save_list', { name: 'sorteo', items: [{ key: 'ana', value: 'Ana' }] }]], 'Listo.');
+    expect((await send('Agregá a Ana a mi lista')).at(-1)).toMatchObject({ confirmations: [{ kind: 'list', name: 'sorteo' }] });
+  });
+
   it('saves nothing else of the step when something only the person knows is missing', async () => {
     const gaps: ToolCall[] = [['save_list', { name: 'redes', items: [{ key: 'ig', value: '{INSTAGRAM.handle}' }] }], ['save_command', { aliases: ['redes'], response: 'Mis redes' }]];
     model(gaps, '¿Cuáles son?');
@@ -672,7 +689,7 @@ describe('AI helper', () => {
     expect(JSON.stringify(asked[0]).length / 4).toBeLessThan(2800);
     // Rules, not samples of what people ask and what to answer: small models copy them.
     expect(JSON.stringify(asked[0])).not.toMatch(/for example|e\.g\.|such as/i);
-    const topics = ['templates', 'events', 'requests', 'alerts', 'music'];
+    const topics = ['templates', 'events', 'requests', 'alerts', 'music', 'giveaways'];
     model(topics.map((topic): ToolCall => ['read_reference', { topic }]), 'Ya sé.');
     await send('Aprendé');
     const answers = asked.at(-1)!.messages.filter(({ role }) => role === 'tool').map(({ content }) => content!);

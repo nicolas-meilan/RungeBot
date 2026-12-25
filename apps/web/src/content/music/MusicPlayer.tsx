@@ -1,16 +1,13 @@
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { overlaySchema } from '@runge-bot/contracts/channels';
 import type { MusicState } from '@runge-bot/contracts/music';
-import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Toggle } from '../../ui/Switch';
 import { Volume } from '../../ui/Volume';
-import { BrowserSource } from '../overlay/BrowserSource';
+import { OverlaySource } from '../overlay/OverlaySource';
 import { ConnectionPill } from '../overlay/ConnectionStatus';
-import { channelPath, useChannelQuery } from '../resources';
 import { MusicVideo } from './MusicVideo';
 import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
@@ -35,13 +32,6 @@ const VolumeControl = ({ volume }: { volume: number }) => {
     }, VOLUME_DELAY_MS);
   };
   return <Volume inline id={id} label={t('music.volume', { volume: value })} value={value} onChange={change} />;
-};
-
-/** The source is the overlay's, so it is the same dialog. */
-const MusicSource = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => {
-  const channel = useCurrentChannel();
-  const overlay = useChannelQuery(channel.id, 'overlay', channelPath(channel.id, 'overlay'), overlaySchema);
-  return <BrowserSource subtle channelId={channel.id} url={overlay.data?.url} pending={overlay.isPending} guideTarget="music-source" onOpenChange={onOpenChange} />;
 };
 
 /** What plays and its controls and, for the broadcaster, where its video shows. `onSourceOpenChange` is for the guide, which gives way to that dialog. */
@@ -98,7 +88,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
       {onSourceOpenChange && !videoVisible && <p id={`${id}-visible-hint`} className="-mt-3 mb-0 text-right text-xs text-fg-muted">{t('music.video.visibleHint')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-3.5">
         <ConnectionPill connected={playerConnected}>{source}</ConnectionPill>
-        {onSourceOpenChange && <MusicSource onOpenChange={onSourceOpenChange} />}
+        {onSourceOpenChange && <OverlaySource guideTarget="music-source" onOpenChange={onSourceOpenChange} />}
         {enabled && !playerConnected && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
       </div>
     </Card>

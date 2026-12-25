@@ -4,7 +4,7 @@ import type { en } from '../i18n/en';
 type KnownError = keyof typeof en.errors.known;
 
 /**
- * The server's messages about commands, reactions, events, timers, lists, music, and Twitch logins that the panel says in the person's
+ * The server's messages about commands, reactions, events, timers, lists, music, giveaways, and Twitch logins that the panel says in the person's
  * language: the named groups fill the translation. A test checks that each one is still a message of the server.
  */
 export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> = [
@@ -74,6 +74,20 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^That song is no longer (?:in the queue|waiting|in the playlist)\.$/, 'musicGone'],
   [/^The video must be at least (?<max>\d+) x \d+\.$/, 'musicVideoSize'],
   [/^The video must fit inside the canvas\.$/, 'musicVideoOutside'],
+  [/^!(?<name>\S+) is the command to join the current giveaway\. Use another name, or finish the giveaway first\.$/, 'giveawayName'],
+  [/^!(?<name>\S+) is already a command of the channel\. Use another name to join\.$/, 'giveawayCommandTaken'],
+  [/^!(?<name>\S+) is a command of the bot\. Use another name to join\.$/, 'giveawayCommandBuiltin'],
+  [/^!(?<name>\S+) is a music command\. Use another name to join\.$/, 'giveawayCommandMusic'],
+  [/^The command to join only has letters without accents, numbers, and underscores\.$/, 'giveawayCommandInvalid'],
+  [/^The command to join has at most (?<max>\d+) characters\.$/, 'giveawayCommandLength'],
+  [/^Write what the giveaway is for\.$/, 'giveawayPrize'],
+  [/^The prize has at most (?<max>\d+) characters\.$/, 'giveawayPrizeLength'],
+  [/^Another giveaway goes on\. Finish it first\.$/, 'giveawayAnother'],
+  [/^(?:The giveaway already moved on|There is no giveaway)\.$/, 'giveawayMoved'],
+  [/^Nobody joined yet\.$/, 'giveawayNobody'],
+  [/^Nobody is left for a rematch\.$/, 'giveawayNobodyLeft'],
+  [/^That person is no longer in the giveaway\.$/, 'giveawayPersonGone'],
+  [/^That battle is no longer available\. Choose another\.$/, 'giveawayBattleGone'],
   [/^The longest song goes from \d+ seconds to 24 hours\.$/, 'musicDuration'],
 ];
 

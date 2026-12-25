@@ -23,13 +23,13 @@ let createBootedServices = createServicesAtImport;
 const REPOSITORY_NAMES = {
   users: true, channels: true, permissions: true, channelSettings: true, chatCommands: true, chatEvents: true,
   chatTimers: true, chatReactions: true, chatLists: true, userVariables: true, tokens: true, panelSessions: true, overlay: true, music: true, dataTransfer: true,
-  telemetry: true,
+  giveaways: true, telemetry: true,
 } satisfies Record<keyof Repositories, true>;
 
 // Only the repositories and services throw, so matchers can still inspect and compare the object.
 const missingServices = new Proxy({} as Services, {
   get: (_target, property) => {
-    if (typeof property === 'string' && ['commands', 'reactions', 'events', 'timers', 'lists', 'variables', 'channelSettings', 'channels'].includes(property)) {
+    if (typeof property === 'string' && ['commands', 'reactions', 'events', 'timers', 'lists', 'variables', 'channelSettings', 'channels', 'giveaways'].includes(property)) {
       throw new Error(`The test channel has no services (services.${property}): boot the app or pass repos.`);
     }
     return undefined;
