@@ -49,7 +49,7 @@ jobs:
       - name: Take the pictures of the guide
         continue-on-error: true
         timeout-minutes: 10
-        run: yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
+        run: yarn build && yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
       # The Pages URL decides where the site lives: the custom domain (rungebot.app) at its root.
       - run: yarn build:site
         env:
