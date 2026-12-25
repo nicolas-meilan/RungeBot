@@ -270,7 +270,7 @@ export const es: Messages = {
   privacy: {
     title: 'Política de privacidad',
     description: 'Qué guarda la app de RungeBot, qué manda y a quién, y qué junta este sitio.',
-    updated: 'Última actualización: 25 de diciembre de 2026',
+    updated: 'Última actualización: 26 de diciembre de 2026',
     intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia computadora. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu computadora. El proyecto RungeBot solo recibe estadísticas anónimas de uso y reportes de errores, que nunca incluyen tus cuentas de Twitch, tu chat ni tu configuración, y que puedes apagar.',
     sections: [
       {
@@ -280,7 +280,7 @@ export const es: Messages = {
         ],
         items: [
           'Tus cuentas de Twitch (la del canal y la del bot): ID, login y sus tokens de acceso. Los tokens van cifrados con AES-256-GCM, y la clave la protege tu sistema operativo.',
-          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada).',
+          'Lo que configuras: comandos, eventos, timers, listas, variables (también cifradas), el overlay y los archivos que le subes. Si activas los pedidos de música, también la cola, con quién pidió cada canción, tu playlist y tu clave de YouTube (cifrada). De tus sorteos: el premio, el ganador y cuánta gente participó en los últimos 50, y del último, quién participó (nombre, ID y avatar de Twitch).',
           'Las sesiones del panel, un archivo de log y un backup diario de la base (se guardan los últimos 7).',
         ],
       },
@@ -327,6 +327,7 @@ export const es: Messages = {
           'PostHog, en la Unión Europea: las estadísticas anónimas y los errores de arriba, salvo que los apagues.',
           'Las direcciones que pongas en tus comandos, eventos y timers, y el servidor de IA que configures, si hay uno. Reciben lo que configures, y rigen sus propias políticas.',
           'YouTube, solo si usas los pedidos de música: mira la sección siguiente.',
+          'Este sitio, rungebot.app: de aquí salen la lista de peleas de los sorteos y las páginas que muestran las peleas y las alertas ya hechas. Las peleas se abren en el overlay de tu computadora, que les da ahí mismo los nombres, los avatares y el premio, y no se los mandan a nadie. Los avatares y los clips vienen de Twitch.',
           'OBS, en tu propia computadora, para mostrar el overlay.',
         ],
       },
@@ -340,7 +341,7 @@ export const es: Messages = {
       {
         title: 'Qué datos de Twitch usa la app',
         paragraphs: [
-          'Los ID y logins del canal y del bot; los mensajes del chat y quién los manda, para correr comandos; los eventos del canal que actives (follows, suscripciones, bits, raids, canjes de puntos del canal y similares), y el estado del stream. La app los usa solo para lo que configuraste, y los guarda solo cuando se lo pides (por ejemplo, al sumar a alguien a una lista).',
+          'Los ID y logins del canal y del bot; los mensajes del chat y quién los manda, para correr comandos; los eventos del canal que actives (follows, suscripciones, bits, raids, canjes de puntos del canal y similares), y el estado del stream. La app los usa solo para lo que configuraste, y los guarda solo cuando se lo pides (por ejemplo, al sumar a alguien a una lista o al hacer un sorteo).',
         ],
       },
       {
@@ -383,7 +384,7 @@ export const es: Messages = {
   terms: {
     title: 'Términos de uso',
     description: 'Los términos con los que se ofrece RungeBot.',
-    updated: 'Última actualización: 25 de diciembre de 2026',
+    updated: 'Última actualización: 26 de diciembre de 2026',
     intro: 'Estos términos cubren la app RungeBot y este sitio. Cada cuenta los acepta, junto con la política de privacidad, la primera vez que abre el panel; al usar RungeBot, los aceptas.',
     sections: [
       {

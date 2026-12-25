@@ -52,7 +52,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('tells the chat when a giveaway is cancelled, and clears the overlay', async () => {
+it('says nothing of one cancelled during the sign-up', async () => {
+  const stage = start();
+  await open();
+  stage.cancelled(OWNER_USER_ID, await giveaways.cancel(OWNER_USER_ID));
+  await pass(1000);
+  expect(announce).not.toHaveBeenCalled();
+});
+
+it('tells the chat who was removed, the ones removed one after the other together', async () => {
+  const stage = start();
+  await open({ language: 'es', prize: 'un teclado' });
+  await join(14);
+  const people = (await giveaways.getLastPeople((await giveaways.getCurrent(OWNER_USER_ID))!, 100)).reverse();
+  const remove = async (from: number, to: number) => {
+    for (const { id } of people.slice(from, to)) {
+      const { giveaway, name } = await giveaways.removePerson(OWNER_USER_ID, id);
+      stage.removed(OWNER_USER_ID, giveaway, name);
+      await pass(2000);
+    }
+    await pass(5000);
+  };
+  await remove(0, 1);
+  await remove(1, 3);
+  await remove(3, 13);
+  expect(said()).toEqual([
+    '⚠️ User0 quedó fuera del sorteo de un teclado.',
+    '⚠️ User1 y User2 quedaron fuera del sorteo de un teclado.',
+    '⚠️ User3, User4, User5, User6, User7, User8, User9, User10 y 2 más quedaron fuera del sorteo de un teclado.',
+  ]);
+});
+
+it('tells the chat when a giveaway is cancelled after the draw, and clears the overlay', async () => {
   const stage = start();
   const overlay = openOverlay(stage);
   await open({ language: 'es', prize: 'un teclado' });
@@ -63,7 +94,7 @@ it('tells the chat when a giveaway is cancelled, and clears the overlay', async 
   stage.cancelled(OWNER_USER_ID, await giveaways.cancel(OWNER_USER_ID));
   stage.sync(OWNER_USER_ID);
   await pass(1000);
-  expect(said().at(-1)).toBe('🚫 Se canceló el sorteo de un teclado.');
+  expect(said().at(-1)).toBe('⚠️ Se canceló el sorteo de un teclado con la pelea ya empezada. No hay ganador.');
   expect(overlay.last()).toBeNull();
 });
 

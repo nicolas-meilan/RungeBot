@@ -149,12 +149,11 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
         .executeTakeFirst();
       return (numInsertedOrUpdatedRows ?? 0n) > 0n;
     }),
-    removePerson: async (giveawayId, entryId) => {
-      const { numDeletedRows } = await kysely.deleteFrom('giveaway_entry').where('id', '=', entryId)
+    removePerson: async (giveawayId, entryId) => (
+      await kysely.deleteFrom('giveaway_entry').where('id', '=', entryId)
         .where('giveaway_id', 'in', kysely.selectFrom('giveaway').select('id').where('id', '=', giveawayId).where('phase', 'in', ['open', 'closed']))
-        .executeTakeFirst();
-      return numDeletedRows > 0n;
-    },
+        .returning('name').executeTakeFirst()
+    )?.name,
     countPeople: (giveawayId) => countPeople(kysely, giveawayId),
     getLastPeople: async (giveawayId, limit) => (await fighters(kysely, giveawayId).selectAll().orderBy('id', 'desc').limit(limit).execute()).map(toEntry),
     getFighters: async (giveawayId, limit) => (

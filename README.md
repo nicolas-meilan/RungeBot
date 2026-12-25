@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.7.6'   # the package's version
+   $version = '0.8.0'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1075,6 +1075,7 @@ In the panel's **Giveaways** page, the broadcaster (or a moderator) says what th
 - **Battle cry** (optional): the last one standing has 30, 45, or 60 seconds to write anything, which lands the final blow. If they do not, the boss wins and there is no winner: a **rematch** draws again among the others, who come back stronger, without a new sign-up. The panel can also give the win, or not wait.
 - **Alerts and music** wait only while the fight goes on (the battle cry included). During the sign-up, whose background is transparent, and after a defeat, alerts show as always.
 - **One at a time** per channel. It is in the database, so it survives a restart: a battle cry that was waiting starts its time again.
+- **In the open**: the bot says in the chat who the panel removes from the sign-up (together, when they are several) and that a giveaway was cancelled after the fight began, which also stays as cancelled among the previous ones.
 - What the bot says about it is in the language of the giveaway, Spanish or English.
 
 ### Battle pages
@@ -1237,7 +1238,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /giveaways` | broadcaster, mods | [Giveaways](#giveaways): `current` (its settings, `phase`, `count`, the last people, the finalist, `secondsLeft`, and the `stage` the overlay shows), `last` (the settings of the last one), `past`, and `overlayConnected`. |
 | `GET /giveaways/battles` | broadcaster, mods | The battles of the [catalog](#battle-pages), and `failed` when it could not be read. |
 | `POST /giveaways` | broadcaster, mods | Opens one: `{ prize, command, allowedRoles, language, battleId, crySeconds }`. `battleId: null` does it only in the chat; `crySeconds: 0` is without the battle cry. |
-| `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel` (the bot says it in the chat; after the draw it stays in `past`, with `cancelled`), or `again` with its new `prize`. |
+| `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel` (after the draw the bot says it in the chat, and it stays in `past` with `cancelled`), or `again` with its new `prize`. |
 | `DELETE /giveaways/current/people/<id>` | broadcaster, mods | Removes somebody during the sign-up. |
 | `POST /giveaways/test` | broadcaster, mods | Plays a battle of made-up people in the open overlays: `{ battleId, language }`. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |

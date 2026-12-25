@@ -82,7 +82,8 @@ export class GiveawaysController {
   async removePerson(@CurrentChannel() { databaseId }: PanelChannel, @Param('entryId') entryId: string): Promise<void> {
     const id = Number(entryId);
     if (!Number.isSafeInteger(id) || id < 1) throw new BadRequestException('Invalid person ID.');
-    await runUseCase(() => this.services.giveaways.removePerson(databaseId, id));
+    const { giveaway, name } = await runUseCase(() => this.services.giveaways.removePerson(databaseId, id));
+    this.stage.removed(databaseId, giveaway, name);
   }
 
   @Post('test')

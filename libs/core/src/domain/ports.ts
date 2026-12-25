@@ -313,8 +313,8 @@ export interface GiveawayRepository {
   remove: (giveawayId: number, from: readonly GiveawayPhase[]) => Promise<boolean>;
   /** Only while it is open. False when they are already in. */
   addPerson: (giveawayId: number, person: GiveawayPerson, now: number) => Promise<boolean>;
-  /** Only before the fight. False when they are no longer in. */
-  removePerson: (giveawayId: number, entryId: number) => Promise<boolean>;
+  /** Only before the fight. The name of who was removed; undefined when they are no longer in. */
+  removePerson: (giveawayId: number, entryId: number) => Promise<string | undefined>;
   /** Who can fight: without the ones who did not write. */
   countPeople: (giveawayId: number) => Promise<number>;
   /** The newest first. */

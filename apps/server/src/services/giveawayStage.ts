@@ -1,13 +1,15 @@
 import { CRY_BLOW_SECONDS, GIVEAWAY_READY, MAX_BATTLE_PLAYERS, MAX_LOBBY_PLAYERS, VICTORY_SECONDS, type BattlePlayer, type BattleStage, type GiveawayOverlayMessage } from '@runge-bot/contracts/battle';
 import type { Giveaway, GiveawayEntry } from '@runge-bot/core/domain/giveaway';
 import type { GiveawayRepository } from '@runge-bot/core/domain/ports';
-import { describeGiveawayCancelled, describeGiveawayPhase } from '@runge-bot/core/services/giveaways/giveawayChat';
+import { describeGiveawayCancelled, describeGiveawayPhase, describeGiveawayRemoved } from '@runge-bot/core/services/giveaways/giveawayChat';
 import { giveawayPhaseEnd, type GiveawayService } from '@runge-bot/core/useCases/giveaways';
 import logger from '@runge-bot/core/utils/logger';
 import type { OverlayConnection, OverlayListener } from './botEvents';
 
 /** The changes that come together, when many people join, are shown together. */
 const SYNC_WAIT_MS = 500;
+/** People removed within this time of each other are told in one message. */
+const REMOVED_WAIT_MS = 5000;
 const AVATARS_AT_ONCE = 100;
 /** When Twitch does not answer, the drawn faces stay a while. */
 const AVATARS_RETRY_MS = 30_000;
@@ -26,6 +28,9 @@ interface ChannelStage {
   clock: ReturnType<typeof setTimeout> | undefined;
   /** Says who won when the battle shows it. */
   voice: ReturnType<typeof setTimeout> | undefined;
+  /** Who was removed and the chat was not told yet. */
+  removed: string[];
+  removing: ReturnType<typeof setTimeout> | undefined;
   /** The last phase the chat heard of. */
   told: string | undefined;
   /** What the overlays have. */
@@ -80,10 +85,11 @@ export class GiveawayStage implements OverlayListener {
   /** Nest calls it when the server stops. */
   beforeApplicationShutdown(): void {
     this.stopped = true;
-    for (const { waiting, clock, voice } of this.channels.values()) {
+    for (const { waiting, clock, voice, removing } of this.channels.values()) {
       clearTimeout(waiting);
       clearTimeout(clock);
       clearTimeout(voice);
+      clearTimeout(removing);
     }
   }
 
@@ -103,9 +109,19 @@ export class GiveawayStage implements OverlayListener {
     this.send(this.channelOf(channelId).overlays, { type: 'GIVEAWAY_TEST', url, lang });
   }
 
-  /** Tells the chat, which was waiting for a winner. */
+  /** Tells the chat, when it was already waiting for a winner. */
   cancelled(channelId: number, giveaway: Giveaway): void {
-    this.options.announce?.(channelId, describeGiveawayCancelled(giveaway));
+    if (giveaway.phase === 'fight' || giveaway.phase === 'cry') this.options.announce?.(channelId, describeGiveawayCancelled(giveaway));
+  }
+
+  /** Tells the chat who the panel took out: the ones removed one after the other, together. */
+  removed(channelId: number, giveaway: Giveaway, name: string): void {
+    const channel = this.channelOf(channelId);
+    channel.removed.push(name);
+    clearTimeout(channel.removing);
+    channel.removing = setTimeout(() => {
+      this.options.announce?.(channelId, describeGiveawayRemoved(giveaway, channel.removed.splice(0)));
+    }, REMOVED_WAIT_MS);
   }
 
   /** What a page has to show now; null when there is nothing. */
@@ -155,7 +171,7 @@ export class GiveawayStage implements OverlayListener {
     let channel = this.channels.get(channelId);
     if (!channel) {
       channel = {
-        overlays: new Set(), pending: Promise.resolve(), waiting: undefined, syncedAt: 0, clock: undefined, voice: undefined, told: undefined, shown: undefined,
+        overlays: new Set(), pending: Promise.resolve(), waiting: undefined, syncedAt: 0, clock: undefined, voice: undefined, removed: [], removing: undefined, told: undefined, shown: undefined,
         avatarsAt: 0, askingAvatars: false,
       };
       this.channels.set(channelId, channel);

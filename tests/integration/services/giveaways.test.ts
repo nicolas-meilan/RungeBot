@@ -299,7 +299,7 @@ describe('nobody moves the draw unseen', () => {
     const repo = getBootedRepos().giveaways;
     const { id } = await current();
     await giveaways.fight(OWNER_USER_ID);
-    await expect(repo.removePerson(id, person.id)).resolves.toBe(false);
+    await expect(repo.removePerson(id, person.id)).resolves.toBeUndefined();
     await expect(giveaways.countPeople(await current())).resolves.toBe(3);
   });
 });

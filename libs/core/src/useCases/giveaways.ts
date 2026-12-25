@@ -52,7 +52,8 @@ export interface GiveawayService {
   again: (channelId: number, prize: string) => Promise<Giveaway>;
   /** False when they cannot join: they are in, or it is not open. */
   join: (channelId: number, person: GiveawayPerson) => Promise<boolean>;
-  removePerson: (channelId: number, entryId: number) => Promise<void>;
+  /** Gives the giveaway and the name of who is no longer in it. */
+  removePerson: (channelId: number, entryId: number) => Promise<{ giveaway: Giveaway; name: string }>;
   setOpen: (channelId: number, open: boolean) => Promise<void>;
   /** Draws, and begins the fight. After a defeat it is the rematch, without the one who did not write. */
   fight: (channelId: number) => Promise<void>;
@@ -145,8 +146,10 @@ export const createGiveawayService = (
       return giveaways.addPerson(current.id, person, now());
     },
     removePerson: async (channelId, entryId) => {
-      const { id } = await requireCurrent(channelId, JOINING);
-      if (!await giveaways.removePerson(id, entryId)) throw new GiveawayError('That person is no longer in the giveaway.');
+      const giveaway = await requireCurrent(channelId, JOINING);
+      const name = await giveaways.removePerson(giveaway.id, entryId);
+      if (name === undefined) throw new GiveawayError('That person is no longer in the giveaway.');
+      return { giveaway, name };
     },
     setOpen: async (channelId, open) => {
       const { id } = await requireCurrent(channelId, JOINING);

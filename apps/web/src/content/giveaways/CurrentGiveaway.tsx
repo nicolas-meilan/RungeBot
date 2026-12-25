@@ -32,10 +32,10 @@ const Finalist = ({ person, detail }: { person: GiveawayPerson | null; detail: s
   </div>
 );
 
-const Cancel = ({ actions }: { actions: Actions }) => {
+const Cancel = ({ actions, drawn = false }: { actions: Actions; drawn?: boolean }) => {
   const { t } = useTranslation();
   return (
-    <ConfirmButton modal label={t('giveaways.cancel')} question={t('giveaways.cancelQuestion')} pending={actions.pending} onConfirm={() => void actions.act({ action: 'cancel' })}>
+    <ConfirmButton modal label={t('giveaways.cancel')} question={t(drawn ? 'giveaways.cancelDrawnQuestion' : 'giveaways.cancelQuestion')} pending={actions.pending} onConfirm={() => void actions.act({ action: 'cancel' })}>
       {t('giveaways.cancelShort')}
     </ConfirmButton>
   );
@@ -80,7 +80,7 @@ const Fight = ({ giveaway: { count, prize }, actions }: { giveaway: Giveaway; ac
         <p role="status" className="m-0 text-2xl font-bold text-fg">{t('giveaways.fighting')}</p>
         <p className="mt-1.5 mb-0 text-sm text-fg-muted">{t('giveaways.fightingText', { count, prize })}</p>
       </div>
-      <div className="mt-auto"><Cancel actions={actions} /></div>
+      <div className="mt-auto"><Cancel actions={actions} drawn /></div>
     </>
   );
 };

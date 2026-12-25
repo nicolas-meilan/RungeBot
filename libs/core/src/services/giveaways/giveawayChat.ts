@@ -50,10 +50,25 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
   }
 };
 
-/** What the bot says when a giveaway is cancelled, so nobody waits for it and nobody draws again unseen. */
+/** What the bot says when a giveaway is cancelled after the draw, so nobody draws again unseen. */
 export const describeGiveawayCancelled = ({ prize, language }: Giveaway): string => (
-  language === 'es' ? `🚫 Se canceló el sorteo de ${prize}.` : `🚫 The giveaway of ${prize} was cancelled.`
+  language === 'es'
+    ? `⚠️ Se canceló el sorteo de ${prize} con la pelea ya empezada. No hay ganador.`
+    : `⚠️ The giveaway of ${prize} was cancelled after the fight began. There is no winner.`
 );
+
+/** More would not fit in a message. */
+const MAX_REMOVED_NAMES = 8;
+
+/** What the bot says when the panel takes people out of the sign-up. */
+export const describeGiveawayRemoved = ({ prize, language }: Giveaway, names: readonly string[]): string => {
+  const spanish = language === 'es';
+  const rest = names.length - MAX_REMOVED_NAMES;
+  const listed = rest > 0 ? [...names.slice(0, MAX_REMOVED_NAMES), spanish ? `${rest} más` : `${rest} more`] : [...names];
+  const who = joined(listed, spanish ? 'y' : 'and');
+  if (spanish) return `⚠️ ${who} ${names.length === 1 ? 'quedó' : 'quedaron'} fuera del sorteo de ${prize}.`;
+  return `⚠️ ${who} ${names.length === 1 ? 'was' : 'were'} removed from the giveaway of ${prize}.`;
+};
 
 /** The answers to people who cannot join, by channel: one every so often, or a crowd would fill the chat. */
 const REFUSAL_WAIT_MS = 10_000;
