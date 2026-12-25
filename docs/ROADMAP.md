@@ -4,9 +4,7 @@ RungeBot aims to be a **multi-channel** chat bot whose single codebase runs as a
 
 ## Where it stands
 
-Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migrations, one-port Nest server, web login, API), the web panel (C), the OBS overlay (D), the Windows desktop app (E: the server embedded in Electron, tray, NSIS installer and portable build, GitHub releases, updates at startup), the website at [rungebot.app](https://rungebot.app/) (G, with the panel's guide), channel lifecycle (manual pause, automatic pause after `CHANNEL_INACTIVITY_DAYS` without activity and resume when the channel goes live, disconnecting an account), anonymous usage and error statistics with consent (H), and song requests from YouTube in the overlay (the core is ready for other providers).
-
-In design: **Plan J**, giveaways where the chat fights a boss in the overlay ([ROADMAP-J.md](ROADMAP-J.md)).
+Done: the bot (A), a backend ready to be packaged (B: monorepo, Kysely, migrations, one-port Nest server, web login, API), the web panel (C), the OBS overlay (D), the Windows desktop app (E: the server embedded in Electron, tray, NSIS installer and portable build, GitHub releases, updates at startup), the website at [rungebot.app](https://rungebot.app/) (G, with the panel's guide), channel lifecycle (manual pause, automatic pause after `CHANNEL_INACTIVITY_DAYS` without activity and resume when the channel goes live, disconnecting an account), anonymous usage and error statistics with consent (H), song requests from YouTube in the overlay (the core is ready for other providers), and giveaways where the chat fights a boss in the overlay (J).
 
 In progress: **Plan I**, Windows installs without SmartScreen warnings through the Microsoft Store.
 
@@ -63,9 +61,9 @@ An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utility
 
 `apps/landing`, Astro + Tailwind on GitHub Pages at `rungebot.app` (`rungebot.com` redirects): features, getting started, questions, donations, privacy policy and terms, a download button for the visitor's system from the latest release, links from the app's About page and Help menu, and the panel's guide prerendered under `/docs/`. English and Spanish. The step-by-step plan is in the git history (`docs/ROADMAP-G.md`).
 
-## Plan J: giveaways with a boss fight (in progress)
+## Plan J: giveaways with a boss fight (done)
 
-Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes, the contract with the battle pages, and what is left are in [ROADMAP-J.md](ROADMAP-J.md).
+Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes and the contract with the battle pages are in [ROADMAP-J.md](ROADMAP-J.md).
 
 ## Plan H: usage and error statistics (done)
 

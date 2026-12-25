@@ -8,7 +8,6 @@ Is something missing? [Open an issue](https://github.com/nicolas-meilan/RungeBot
 
 - **Song requests**: viewers ask for YouTube songs from the chat with `!sr`, and they play in the same OBS overlay as your alerts, with or without the video.
 - **Step-by-step help, whenever you want it**: a "Need a hand?" button opens the guide of each section again, not only the first time.
-- **Giveaways in one click**: viewers join with a command and you draw the winner, without writing the commands yourself.
 - **Import your Nightbot commands**: bring them to RungeBot without copying them one by one.
 
 ## Later

@@ -124,7 +124,7 @@ A new section, **Giveaways**, below Music, for the broadcaster and the moderator
 
 ## Steps
 
-J1 to J5 are built. J6 is left: the trial with a real chat and OBS, and publishing the website before the app.
+Done, in version 0.8.0.
 
 1. **J1. Battle pages**: the engine, dragon, kraken, and titan, the catalog, and a test that every entry of the catalog is valid and its page answers the contract. They are published with the website and nothing uses them yet.
 2. **J2. Giveaway without pictures**: tables, rules, the join command, the draw, the final cry, the defeat, the rematch, and the chat messages. Tested without OBS.
