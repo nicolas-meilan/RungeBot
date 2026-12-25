@@ -34,8 +34,8 @@ const VARIANTS = [
   {
     name: 'on a phone, in Spanish', locale: 'es-AR', width: 360, height: 640, battle: 'kraken',
     texts: {
-      next: 'Siguiente', finish: 'Terminar guía', open: 'Abrir la inscripción', people: '14 participantes', fight: '¡A pelear!', absent: 'No está, gana el boss', rematch: /^Revancha sin/, fresh: 'Nuevo sorteo',
-      said: [/Escribe !boss para participar/, /Empieza la pelea/, /eres el último en pie/, /Gana el boss/, /El sacrificio de .+ no fue en vano/, /eres el último en pie/, /gana Teclado/],
+      next: 'Siguiente', finish: 'Terminar guía', open: 'Abrir la inscripción', people: '14 participantes', fight: '¡A pelear!', absent: 'No está, gana la calamidad', rematch: /^Revancha sin/, fresh: 'Nuevo sorteo',
+      said: [/Escribe !boss para participar/, /Empieza la pelea/, /eres el último en pie/, /Gana la calamidad/, /El sacrificio de .+ no fue en vano/, /eres el último en pie/, /gana Teclado/],
     },
   },
   {

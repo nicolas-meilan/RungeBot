@@ -194,7 +194,7 @@ describe('the end', () => {
     page.pass(32);
     page.send({ phase: 'lost' });
     page.pass(4);
-    expect(page.shows('GANA EL BOSS')).toBe(true);
+    expect(page.shows('GANA LA CALAMIDAD')).toBe(true);
     const [fallen, ...rest] = people(14);
     page.send({ phase: 'fight', title: 'Teclado', count: 13, players: rest, fallen, seconds: 24, cry: 45 });
     page.pass(7);

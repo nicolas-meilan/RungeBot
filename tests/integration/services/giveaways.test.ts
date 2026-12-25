@@ -245,7 +245,7 @@ it('says each phase in the language of the giveaway', async () => {
   await fightUntilCry();
   expect(describePhase(await current())).toBe('📣 @User0, ¡eres el último en pie! Escribe lo que quieras en el chat en 45 segundos para ganar.');
   await giveaways.decide(OWNER_USER_ID, false);
-  expect(describePhase(await current())).toBe('💀 @User0 no escribió a tiempo. Gana el boss.');
+  expect(describePhase(await current())).toBe('💀 @User0 no escribió a tiempo. Gana la calamidad.');
   await giveaways.fight(OWNER_USER_ID);
   expect(describePhase(await current())).toContain('El sacrificio de User0 no fue en vano');
   await giveaways.cancel(OWNER_USER_ID);

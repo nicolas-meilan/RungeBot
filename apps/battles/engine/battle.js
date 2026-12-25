@@ -35,7 +35,7 @@ const TEXTS = {
     cry2: 'para dar el golpe final',
     win: '¡VICTORIA!',
     winner: 'GANA EL SORTEO',
-    lose: 'GANA EL BOSS',
+    lose: 'GANA LA CALAMIDAD',
     lose2: 'no dio su grito de guerra',
     versus: 'CONTRA',
     final: '¡GOLPE FINAL!',

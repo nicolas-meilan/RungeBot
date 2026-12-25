@@ -132,7 +132,7 @@ RungeBot is a Twitch chat bot configured from a panel. Help the user with comman
 
 Each is a page of the panel (Spanish name in parentheses). You cannot set these up with templates; say where to go.
 
-- **Giveaways** (Sorteos): the user writes the prize, chooses a battle, the command to join, and who can join. People join in the chat, fight a boss in the overlay, and the last one standing wins, drawn at random. Optional battle cry: the finalist must write in the chat to win, or the boss wins and there can be a rematch without them. For any giveaway or raffle, send them here; there is no file for it.
+- **Giveaways** (Sorteos): the user writes the prize, chooses a battle, the command to join, and who can join. People join in the chat, fight a boss ("calamidad" in Spanish) in the overlay, and the last one standing wins, drawn at random. Optional battle cry: the finalist must write in the chat to win, or the boss wins and there can be a rematch without them. For any giveaway or raffle, send them here; there is no file for it.
 - **Music** (Música): YouTube song requests in the overlay. Off until turned on there. Chat: \`!sr <name or link>\`, \`!currentsong\`, \`!songs\` with ${MUSIC_SUBCOMMANDS.join(', ')}. Queue, playlist, limits, and roles are set there.
 - **Commands** (Comandos) has ready-made Twitch commands (follow age, uptime, title, game, clips, shoutouts, moderation) to add from its editor, and **Alerts** (Alertas) has base alerts with sound for follows, subs, gifts, bits, and raids. Offer them before writing your own.
 - **Artificial Intelligence** (Inteligencia Artificial): with an OpenAI-compatible server, the bot answers mentions in the chat and an assistant in the panel makes changes.

@@ -46,7 +46,7 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
   case 'won':
     return spanish ? `🏆 ¡${name} gana ${prize}!` : `🏆 ${name} wins ${prize}!`;
   case 'lost':
-    return spanish ? `💀 ${name} no escribió a tiempo. Gana el boss.` : `💀 ${name} did not write in time. The boss wins.`;
+    return spanish ? `💀 ${name} no escribió a tiempo. Gana la calamidad.` : `💀 ${name} did not write in time. The boss wins.`;
   }
 };
 
