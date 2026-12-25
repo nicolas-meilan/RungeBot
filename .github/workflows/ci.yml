@@ -29,6 +29,8 @@ jobs:
       - run: yarn build:overlay
       # A whole giveaway in the Chrome of the runner.
       - run: yarn test:e2e
+      # Fails when something the guide's pictures show is no longer there.
+      - run: yarn docs:pictures
 
   bundle:
     # The desktop app runs the bundled server on the Node that Electron ships (Electron 45: Node 24). The app's own
