@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Battle, Giveaway, GiveawayState } from '@runge-bot/contracts/giveaway';
 import { chooseOption, findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
@@ -93,6 +93,18 @@ describe('a new giveaway', () => {
     await userEvent.keyboard('{ArrowLeft}');
     expect(chosen()).toEqual(['DragonSoldiers']);
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Dragon/ }));
+  });
+
+  it('takes the battle out of the page while the window is hidden', async () => {
+    mockGiveaways(state());
+    await openPage();
+    expect(await screen.findByTitle('Preview of the battle')).toBeTruthy();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    fireEvent(document, new Event('visibilitychange'));
+    expect(screen.queryByTitle('Preview of the battle')).toBeNull();
+    hidden.mockRestore();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(screen.getByTitle('Preview of the battle')).toBeTruthy();
   });
 
   it('says beside the command that its name is taken, until it is changed', async () => {
