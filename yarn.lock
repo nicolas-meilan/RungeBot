@@ -3413,6 +3413,12 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@runge-bot/alerts@workspace:apps/alerts":
+  version: 0.0.0-use.local
+  resolution: "@runge-bot/alerts@workspace:apps/alerts"
+  languageName: unknown
+  linkType: soft
+
 "@runge-bot/battles@workspace:apps/battles":
   version: 0.0.0-use.local
   resolution: "@runge-bot/battles@workspace:apps/battles"

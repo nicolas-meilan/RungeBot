@@ -19,8 +19,10 @@ import { Sound } from './sound.js';
 const params = new URLSearchParams(location.search);
 /**
  * The battle: the boss.js of its folder. `background()` and `weather(t)` paint the place, `draw(p)` the boss: p has the clock `t`, the wind-up
- * of an attack `wind`, and the attack itself `hit` (0 to 1). `mouth(p)` is where its shots leave from, `core` where it is hit, `close` the height
- * the camera looks at in the duel, `music` the root note of its song, `fighters` one of KINDS, and `shot` one of SHOT.
+ * of an attack `wind`, and the attack itself `hit` (0 to 1), its `life` (0 to 1), and `off`, the seconds since the last blow (-1 before it).
+ * `mouth(p)` is where its shots leave from, `core` where it is hit (or `core(p)`, for one that moves), `close` the height the camera looks at in
+ * the duel, `music` the root note of its song, `fighters` one of KINDS, and `shot` one of SHOT. With `stays`, the last blow does not break it to
+ * pieces: it draws its own end, with `off`. `weather` gets the same p.
  */
 let B;
 const TEXTS = {
@@ -103,6 +105,7 @@ const reset = () => {
     shake: 0,
     flash: 0,
     gone: false,
+    off: -1,
     length: 30,
     size: 1,
     from: 1,
@@ -114,6 +117,10 @@ const reset = () => {
   };
 };
 reset();
+
+/** What the boss is doing now, for its drawing. */
+const state = (more) => ({ t: S.clock, wind: S.wind, hit: S.hit, life: S.shown, off: S.off, ...more });
+const core = () => (typeof B.core === 'function' ? B.core(state()) : B.core);
 
 const halton = (i, b) => {
   let f = 1,
@@ -182,7 +189,7 @@ const addFighter = (p) => {
     state: 'idle',
     at: 0,
     seed: h() * 10,
-    next: 1 + h() * 3,
+    next: h() * 2.4,
     face: 1,
   };
   dress(f, p);
@@ -251,6 +258,7 @@ const SHOT = {
   fire: ['#fff2ae', '#ffb347', '#ff7a2f', '#c2371f'],
   ink: ['#cf95e4', '#7a3fa0', '#3a1c5a', '#37d3c4'],
   plasma: ['#ffffff', '#ffb3c8', '#ff3d6e', '#8f1238'],
+  bolt: ['#ffffff', '#fff6b0', '#7fe0ff', '#4a7dff'],
   ice: ['#ffffff', '#cfeaff', '#7fbcf5', '#3f6fc0'],
 };
 const say = (text) => {
@@ -284,6 +292,7 @@ const go = (phase) => {
 const tick = (dt) => {
   S.t += dt;
   S.clock += dt;
+  if (S.off >= 0) S.off += dt;
   const r = Math.random,
     live = alive(),
     champ = S.fighters[0];
@@ -313,7 +322,7 @@ const tick = (dt) => {
         w.done = true;
         Sound.roar();
         S.shake = 5;
-        const [mx, my] = B.mouth({ t: S.clock, wind: 0, hit: 1 });
+        const [mx, my] = B.mouth(state({ wind: 0, hit: 1 }));
         w.who.forEach((f, i) => {
           f.doomed = true;
           const delay = w.who.length > 12 ? clamp((262 - f.x) / 250) * 1.5 + r() * 0.15 : w.who.length > 1 ? r() * 0.6 : 0;
@@ -322,7 +331,6 @@ const tick = (dt) => {
         for (const f of live) if (!f.doomed && f.state === 'idle' && r() < 0.75) f.jump = 0.25 + r() * 0.5;
       }
     }
-    S.hp = lerp(S.from, 0.05, ease(S.t / S.length) ** 0.9);
     if (S.t >= S.length) {
       for (const f of S.fighters.slice(1)) if (f.state !== 'dead') kill(f);
       go('duel');
@@ -415,7 +423,7 @@ const tick = (dt) => {
     hit = S.t >= 0.8 && S.t < 2 ? 1 : 0;
     if (S.t > 0.8 && S.t - dt <= 0.8) {
       Sound.roar();
-      const [mx, my] = B.mouth({ t: S.clock, wind: 0, hit: 1 });
+      const [mx, my] = B.mouth(state({ wind: 0, hit: 1 }));
       S.shots.push({ x: mx, y: my, sx: mx, sy: my, f: champ, age: 0, dur: 0.45, big: true, sound: true });
       champ.doomed = true;
     }
@@ -490,8 +498,10 @@ const tick = (dt) => {
             f.state = 'cast';
           } else {
             f.state = 'lunge';
-            f.tx = B.core[0] - 62 + r() * 30;
-            f.ty = B.flying ? B.core[1] + 20 + r() * 50 : 196 + r() * 14;
+            f.tx = core()[0] - 62 + r() * 30;
+            f.ty = B.flying ? core()[1] + 20 + r() * 50 : 196 + r() * 14;
+            /* How high it jumps: up to a boss that hangs in the air, too. */
+            f.leap = typeof B.core === 'function' ? Math.max(46, f.ty - core()[1] - 14) : 46;
           }
         }
       }
@@ -504,8 +514,8 @@ const tick = (dt) => {
           y: f.y - 11,
           sx: f.x + 8,
           sy: f.y - 11,
-          tx: B.core[0] - 14 + (r() - 0.5) * 50,
-          ty: B.core[1] + (r() - 0.5) * 50,
+          tx: core()[0] - 14 + (r() - 0.5) * 50,
+          ty: core()[1] + (r() - 0.5) * 50,
           age: 0,
           dur: 0.38,
           kind: f.look.shot,
@@ -522,16 +532,16 @@ const tick = (dt) => {
         const u = k / 0.45;
         f.lx = lerp(f.x, f.tx, u);
         f.ly = lerp(f.y, f.ty, u);
-        f.lz = sin(u * PI * 0.8) * 46;
+        f.lz = f.leap > 46 ? sin((u * PI) / 2) * f.leap : sin(u * PI * 0.8) * 46;
       } else if (!f.struck) {
         f.struck = true;
-        damage(f.tx + 12, f.ty - (B.flying ? 10 : 40) - r() * 30, 1);
+        damage(f.tx + 12, f.ty - (B.flying ? 10 : f.leap > 46 ? f.leap : 40) - r() * 30);
       }
       if (k >= 0.45) {
         const u = clamp((k - 0.5) / 0.5);
         f.lx = lerp(f.tx, f.x, u);
         f.ly = lerp(f.ty, f.y, u);
-        f.lz = sin((1 - u) * PI * 0.9) * 30;
+        f.lz = f.leap > 46 ? f.leap * (1 - u * u) : sin((1 - u) * PI * 0.9) * 30;
       }
       if (k >= 1) {
         f.state = 'idle';
@@ -576,7 +586,10 @@ const tick = (dt) => {
           burst(tx, ty, 40, SHOT[B.shot], 110, 0.8, 4);
           S.shake = 6;
         }
-      } else damage(q.tx, q.ty, 1);
+      } else {
+        if (q.kind === 'rocket') burst(tx, ty, 10, [q.c, '#ffffff', q.c], 90, 0.6, 2, 40);
+        damage(q.tx, q.ty);
+      }
     }
   }
   S.shots = S.shots.filter((q) => !q.end);
@@ -594,11 +607,24 @@ const tick = (dt) => {
   S.parts = S.parts.filter((p) => p.age < p.life && p.y < H + 8);
   S.nums = S.nums.filter((q) => (q.age += dt) < 0.8);
 };
+/** The least life a blow takes, and the points of a full bar. */
+const BLOW = 0.022,
+  LIFE = 9999;
+/**
+ * A blow that lands. Only blows take life from the boss, never the clock: `due` is the life it should have left by now, and the blow that finds
+ * at least BLOW over it takes it all at once, with its number. The ones in between only make sparks, or a crowd would drain it like a clock.
+ */
 const damage = (x, y) => {
-  S.hurt = Math.min(1, S.hurt + 0.4);
   burst(x, y, 6, ['#fff', '#ffe08a', '#ffb347'], 60, 0.35, 2);
-  if (S.nums.length < 9) S.nums.push({ x, y, age: 0, v: 10 + ((Math.random() * 90) | 0) });
   Sound.hit();
+  S.hurt = Math.min(1, S.hurt + 0.15);
+  if (S.phase !== 'fight') return;
+  const due = lerp(S.from, 0.05, clamp(S.t / S.length)),
+    lost = S.hp - due;
+  if (lost < BLOW) return;
+  S.hp = due;
+  S.hurt = 1;
+  S.nums.push({ x, y, age: 0, v: R(lost * LIFE), strong: lost > BLOW * 1.6 });
 };
 const finish = (text) => {
   S.text = text;
@@ -609,13 +635,16 @@ const finish = (text) => {
 };
 /** The boss breaks into the pixels it is made of. */
 const explode = () => {
+  S.off = 0;
+  if (B.stays) return;
+  const [cx, cy] = core();
   paintBoss();
   const px = layer.getImageData(0, 0, W, H).data;
   for (let y = 0; y < H; y += 5)
     for (let x = 0; x < W; x += 5) {
       const i = (y * W + x) * 4;
       if (px[i + 3] < 200) continue;
-      const a = Math.atan2(y - B.core[1], x - B.core[0]),
+      const a = Math.atan2(y - cy, x - cx),
         v = 40 + Math.random() * 150;
       S.parts.push({
         x,
@@ -635,7 +664,7 @@ const explode = () => {
 
 const paintBoss = () => {
   layer.clearRect(0, 0, W, H);
-  on(layer, () => B.draw({ t: S.clock, wind: S.wind, hit: S.hit }));
+  on(layer, () => B.draw(state()));
 };
 const paintWorld = () => {
   const g = world;
@@ -646,7 +675,7 @@ const paintWorld = () => {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(back.canvas, 0, 0);
   on(g, () => {
-    B.weather(S.clock);
+    B.weather(S.clock, state());
     if (!S.gone) {
       paintBoss();
       const enter = S.phase === 'intro' ? ease(S.t / 1.4) : 1;
@@ -680,7 +709,11 @@ const paintWorld = () => {
           rect(q.x - 5, q.y, 8, 1, '#f4ead2');
           rect(q.x + 3, q.y - 1, 2, 3, '#fff');
         } else {
-          if (q.kind === 'laser') {
+          if (q.kind === 'rocket') {
+            rect(q.x - 4, q.y, 6, 2, q.c);
+            rect(q.x + 2, q.y, 2, 2, '#ffffff');
+            for (let i = 0; i < 4; i++) rect(q.x - 6 - i * 3, q.y + ((i + R(S.clock * 30)) % 2), 2, 1, ['#fff6c8', '#ffd75e', '#ff9a3f', '#ff5a3f'][i]);
+          } else if (q.kind === 'laser') {
             rect(q.x - 7, q.y, 14, 2, q.c);
             rect(q.x - 3, q.y, 8, 1, '#fff');
           } else {
@@ -691,6 +724,23 @@ const paintWorld = () => {
       } else {
         const z = q.big ? 1.7 : 1,
           c = SHOT[B.shot];
+        /* Lightning: a new zigzag in each frame, only for some, or a crowd would be all lines. */
+        if (B.shot === 'bolt' && q.sound)
+          for (const [k, width] of [
+            [2, q.big ? 5 : 3],
+            [0, q.big ? 2 : 1],
+          ]) {
+            const zigzag = rng(R(S.clock * 24) * 31 + R(q.sx + q.f.x * 7));
+            let [x0, y0] = [q.sx, q.sy];
+            for (let i = 1; i <= 8; i++) {
+              const jag = i < 8 ? 18 : 0,
+                x1 = lerp(q.sx, q.x, i / 8) + (zigzag() - 0.5) * jag,
+                y1 = lerp(q.sy, q.y, i / 8) + (zigzag() - 0.5) * jag,
+                steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1));
+              for (let j = 0; j <= steps; j++) rect(lerp(x0, x1, j / steps) - width / 2, lerp(y0, y1, j / steps) - width / 2, width, width, c[k]);
+              [x0, y0] = [x1, y1];
+            }
+          }
         ell(q.x, q.y, 6 * z, 6 * z, c[2]);
         ell(q.x, q.y, 4 * z, 4 * z, c[1]);
         ell(q.x, q.y, 2 * z, 2 * z, c[0]);
@@ -812,7 +862,7 @@ const wrap = (value, max, size, lines = 3) => {
   return out;
 };
 const bar = () => {
-  if (!['fight', 'duel', 'finish', 'intro', 'lose', 'rematch'].includes(S.phase) || S.gone) return;
+  if (!['fight', 'duel', 'finish', 'intro', 'lose', 'rematch'].includes(S.phase) || S.off >= 0) return;
   const a = S.phase === 'intro' ? ease((S.t - 2.2) / 0.8) : 1;
   if (a <= 0) return;
   view.globalAlpha = a;
@@ -897,7 +947,7 @@ const draw = () => {
   bar();
   for (const q of S.nums) {
     const [x, y] = at(q.x, q.y - q.age * 26);
-    text(String(q.v), x, y, 9, q.v > 80 ? '#ffd75e' : '#fff');
+    text(String(q.v), x, y, q.strong ? 13 : 11, q.strong ? '#ffd75e' : '#fff');
   }
 
   if (S.phase === 'intro' && S.t > 1.9) {
