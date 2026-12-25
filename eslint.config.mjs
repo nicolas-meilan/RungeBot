@@ -91,13 +91,23 @@ export default [
     files: ["apps/overlay/src/**/*.ts"],
     languageOptions: { globals: globals.browser },
     rules: {
-      // The overlay page stays small: of our workspaces it only uses the Zod-free text drawing of the contracts.
+      // The overlay page stays small: of our workspaces it only uses the Zod-free modules of the contracts.
       "no-restricted-imports": ["error", {
         patterns: [{
-          group: ["@runge-bot/*", "!@runge-bot/contracts", "@runge-bot/contracts/*", "!@runge-bot/contracts/overlayText", "**/libs/**", "**/apps/**"],
-          message: "The overlay page imports only @runge-bot/contracts/overlayText of our workspaces.",
+          group: ["@runge-bot/*", "!@runge-bot/contracts", "@runge-bot/contracts/*", "!@runge-bot/contracts/overlayText", "!@runge-bot/contracts/battle", "**/libs/**", "**/apps/**"],
+          message: "The overlay page imports only @runge-bot/contracts/overlayText and battle of our workspaces.",
         }],
       }],
+    },
+  },
+  {
+    // The battles of the giveaways, which open inside the overlay: plain browser modules, without our workspaces.
+    files: ["apps/battles/**/*.js"],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      // Drawing code, laid out by Prettier: it breaks long expressions its own way.
+      "indent": "off",
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@runge-bot/*", "**/libs/**", "**/apps/**"], message: "The battles import nothing of our workspaces." }] }],
     },
   },
   {

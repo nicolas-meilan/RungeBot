@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "battles": [
+    {
+      "id": "dragon",
+      "contract": 1,
+      "name": { "es": "Dragón", "en": "Dragon" },
+      "fighters": { "es": "Soldados", "en": "Soldiers" },
+      "url": "https://rungebot.app/battles/dragon/",
+      "thumbnail": "https://rungebot.app/battles/dragon/thumbnail.webp"
+    },
+    {
+      "id": "kraken",
+      "contract": 1,
+      "name": { "es": "Kraken", "en": "Kraken" },
+      "fighters": { "es": "Piratas", "en": "Pirates" },
+      "url": "https://rungebot.app/battles/kraken/",
+      "thumbnail": "https://rungebot.app/battles/kraken/thumbnail.webp"
+    },
+    {
+      "id": "titan",
+      "contract": 1,
+      "name": { "es": "Titán", "en": "Titan" },
+      "fighters": { "es": "Naves", "en": "Ships" },
+      "url": "https://rungebot.app/battles/titan/",
+      "thumbnail": "https://rungebot.app/battles/titan/thumbnail.webp"
+    },
+    {
+      "id": "santa",
+      "contract": 1,
+      "name": { "es": "Navidad", "en": "Christmas" },
+      "fighters": { "es": "Duendes", "en": "Elves" },
+      "url": "https://rungebot.app/battles/santa/",
+      "thumbnail": "https://rungebot.app/battles/santa/thumbnail.webp"
+    }
+  ]
+}

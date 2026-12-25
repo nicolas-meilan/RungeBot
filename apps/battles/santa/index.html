@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Same color scheme as the overlay that embeds it: otherwise the browser paints an opaque background. -->
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Evil Santa · RungeBot battles</title>
+<link rel="stylesheet" href="../engine/battle.css">
+</head>
+<body>
+<canvas id="battle"></canvas>
+<script type="module">
+import { startBattle } from '../engine/battle.js';
+import { boss } from './boss.js';
+
+startBattle(boss);
+</script>
+</body>
+</html>
