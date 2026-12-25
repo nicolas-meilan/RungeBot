@@ -12,6 +12,7 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 - **Lists** stored per channel, such as a queue of players.
 - An **overlay** (an OBS browser source) that shows media, text with text-to-speech, HTML, or embedded pages when commands, built-ins, Twitch events, or rewards run.
 - **Song requests** from the chat, with the same commands as Nightbot, played from YouTube in that same overlay.
+- **Giveaways** where everybody who joins from the chat fights a boss in the overlay, with their Twitch avatar as their face, and the last one standing wins.
 - An optional **AI assistant** (any OpenAI-compatible server) that answers chat mentions or runs the right command.
 - **Export and import** of the whole channel configuration as one ZIP file, or of one command, reaction, event, timer, list, or overlay alert with everything it needs.
 
@@ -54,15 +55,16 @@ A chat bot written in TypeScript, for Twitch today and other platforms later. It
 15. [AI assistant](#ai-assistant)
 16. [OBS integration](#obs-integration)
 17. [Song requests](#song-requests)
-18. [Export and import](#export-and-import)
-19. [Panel](#panel)
-20. [Panel API](#panel-api)
-21. [Security notes](#security-notes)
-22. [Telemetry](#telemetry)
-23. [Database](#database)
-24. [Project structure](#project-structure)
-25. [License](#license)
-26. [Desktop app](#desktop-app)
+18. [Giveaways](#giveaways)
+19. [Export and import](#export-and-import)
+20. [Panel](#panel)
+21. [Panel API](#panel-api)
+22. [Security notes](#security-notes)
+23. [Telemetry](#telemetry)
+24. [Database](#database)
+25. [Project structure](#project-structure)
+26. [License](#license)
+27. [Desktop app](#desktop-app)
 
 ---
 
@@ -219,7 +221,10 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
-| `yarn build:landing` | Build the public site into `apps/landing/dist/`. It is published to GitHub Pages on every push to `main` that changes it. With `CLOUDFLARE_ANALYTICS_TOKEN` (the workflow takes it from the repository variable of that name), every page counts visits with Cloudflare Web Analytics; without it, none does. |
+| `yarn dev:battles` | Serve the [battle pages](#battle-pages) of the giveaways from `apps/battles` with hot reload (Vite). `?demo=24&lang=en` plays one by itself. |
+| `yarn build:battles` | Build the battle pages into `apps/battles/dist/`. |
+| `yarn build:site` | Build everything that is published at `rungebot.app` into `apps/landing/dist/`: the landing, the pages for alerts (`apps/alerts`, plain files), and the battles. |
+| `yarn build:landing` | Build the public site alone into `apps/landing/dist/`. The workflow publishes `yarn build:site` to GitHub Pages on every push to `main` that changes any of its parts. With `CLOUDFLARE_ANALYTICS_TOKEN` (the workflow takes it from the repository variable of that name), every page counts visits with Cloudflare Web Analytics; without it, none does. |
 | `yarn indexnow <text>... \| --all` | Tell Bing and the other search engines of IndexNow which published pages are new or changed (Google does not take part). Run it after the site is published. |
 | `yarn downloads [--repo owner/name] [--json]` | List how many times each file of each GitHub release was downloaded, with totals by kind (Windows installer, portable, other systems, and `latest.yml`, which every installed app reads at start). GitHub keeps only running totals: compare two runs to see a period. |
 | `yarn run chat-text <username> "message"` | Send one message to the channel as the bot, without stopping a running bot. |
@@ -234,6 +239,7 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 | `yarn typecheck` | Type-check the source and the tests. |
 | `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:web`, `yarn test:watch`, and `yarn test:coverage`. |
+| `yarn test:e2e` | Run a whole giveaway in a real browser, on a phone and on a computer: the server, the panel, the overlay, and the battles, with only Twitch made up. It uses Chrome or Edge of this computer (or `E2E_BROWSER=<path>`), after `yarn build:web`, `yarn build:overlay`, and `yarn build:battles`. `E2E_SHOTS=<folder>` saves a picture of each moment. |
 | `yarn verify` | Run lint, build (the panel too), typecheck, and tests. |
 
 ### Channel settings
@@ -434,7 +440,7 @@ Anyone can use them.
 | Command | Description |
 | --- | --- |
 | `!help !command` | Shows a command's description, usage, and required permission. |
-| `!commands` | Lists the commands available to every user. |
+| `!commands` | Lists the commands available to every user, and the one to join the [giveaway](#giveaways) that goes on. |
 | `!vipcommands` | Lists the commands available to VIPs. |
 | `!modcommands` | Lists the commands available to moderators. |
 | `!hiddencommands` | Lists the hidden commands that other commands, events, and timers call. |
@@ -1015,7 +1021,7 @@ https://rungebot.app/alert/?text=💜 Thanks for the follow, {DATA.user_name}!&s
 | `dur` | Seconds the element lasts (4 or more): the page leaves just before | `8` |
 | `gifted` | `true` shows nothing. `gifted={DATA.is_gift}` skips the gifted subscriptions on `onsub` | off |
 
-Both pages tell the overlay when they end, with `window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*')`: it removes the element then, and shows the next queued alert. Any web page of an element can do the same. The page lives in [apps/landing/public/alert](apps/landing/public/alert/index.html).
+Both pages tell the overlay when they end, with `window.parent.postMessage({ type: 'RUNGE_PAGE_DONE' }, '*')`: it removes the element then, and shows the next queued alert. Any web page of an element can do the same. The page lives in [apps/alerts/alert](apps/alerts/alert/index.html).
 
 ## Song requests
 
@@ -1059,6 +1065,23 @@ The core asks each provider (`libs/core/src/services/music/providers.ts`) for th
 ```
 
 It answers with `MUSIC_STARTED` (`id`, `duration`, `live`), `MUSIC_PROGRESS` (`id`, `seconds`), `MUSIC_ENDED`, `MUSIC_ERROR` (`id`, `code`), or `MUSIC_BLOCKED` when the browser does not let it play sound without a click (OBS does).
+
+## Giveaways
+
+In the panel's **Giveaways** page, the broadcaster (or a moderator) says what they give away, chooses a battle, the command to join, who can join, and the language, and opens the sign-up. Everybody who writes the command is in. When the fight starts, all of them go against a boss in the channel's [overlay](#obs-integration), in the same OBS source as the alerts, each one with their Twitch avatar as their face, until one is left.
+
+- **The draw** is the server's: when the fight starts it draws the whole order with `crypto.randomInt`, once, and the battle only shows it. A page that closes or fails changes nothing, and without a battle the giveaway goes on only in the chat.
+- **The command to join** follows the rules of a command's alias and works with the same roles. It cannot be one in use (a command of the channel, a built-in, or the music's), and while the giveaway goes on no command can take it. `!commands` includes it during the sign-up. The bot does not answer each person who joins.
+- **Battle cry** (optional): the last one standing has 30, 45, or 60 seconds to write anything, which lands the final blow. If they do not, the boss wins and there is no winner: a **rematch** draws again among the others, who come back stronger, without a new sign-up. The panel can also give the win, or not wait.
+- **Alerts and music** wait only while the fight goes on (the battle cry included). During the sign-up, whose background is transparent, and after a defeat, alerts show as always.
+- **One at a time** per channel. It is in the database, so it survives a restart: a battle cry that was waiting starts its time again.
+- What the bot says about it is in the language of the giveaway, Spanish or English.
+
+### Battle pages
+
+The battles are web pages of [apps/battles](apps/battles), published at `https://rungebot.app/battles/`. The server reads their catalog (`https://rungebot.app/battles/catalog.json`), so a new one shows up in the panel without updating RungeBot. They share a contract, [battle.ts](libs/contracts/src/battle.ts): the overlay opens the page in an iframe and tells it each phase with `postMessage`. [docs/ROADMAP-J.md](docs/ROADMAP-J.md) has it whole, with the rules every battle follows. Each one keeps its top left corner free of anything important, for the streamer's camera.
+
+To add one: a folder in `apps/battles` with its `index.html` and its boss, its entry in [catalog.json](apps/battles/public/catalog.json), and its thumbnail. The battles must be published before a release of the app that needs them.
 
 ## Export and import
 
@@ -1156,6 +1179,7 @@ The panel is a web page to manage the bot, served by the server at `http://local
 - **Settings** (only the broadcaster): the [channel settings](#channel-settings). The moderator options save as soon as they change; each AI option (server URL, model, messages it remembers, trigger) saves with its button and, once changed, can go back to its default.
 - **Alerts** (only the broadcaster): the [overlay URL](#obs-integration), hidden until **Show**, with **Copy**, and **Regenerate** (after confirming), which gives it a new token and disconnects the overlays that use the old one: update it in OBS. Below it, the canvas size, the file library, and the triggers: pick one, add its elements, place them on the canvas, save, and **Test alert**. Each text, HTML, or URL field has **Variables**: the variables of that trigger written out (`{DATA.user_name}`, `{EVENT.key}`, the command's arguments), with a search, **Insert** (at the cursor), and links to the overlay page of the guide (`/docs/overlay`).
 - **Music**: [song requests](#song-requests), with a step-by-step guide. Moderators see the player, the queue, and the playlist; the rest (turning it on, commands, limits, the YouTube key, and the place of the video, on the same canvas as the overlay) is only the broadcaster's.
+- **Giveaways**: [giveaways](#giveaways) with a boss fight, with a step-by-step guide: a preview of each battle, the sign-up, the battle live, the battle cry, the rematch, and the winners before.
 - **Export & import** (only the broadcaster): **Download export** saves the channel's [export file](#export-and-import) as `<broadcaster>.zip`, the same one `yarn export` writes. The **Commands** page also downloads one command at a time. **Import** (a `.zip` or `.json`) adds missing data; **Replace existing commands** updates commands with matching aliases. The panel import keeps channel data missing from the file and reports added, replaced, and skipped items.
 
 Moderators do not see variables, settings, the overlay, or export/import.
@@ -1210,6 +1234,12 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `POST /music/queue`, `DELETE /music/queue/<id>`, `POST /music/queue/<id>/promote`, `DELETE /music/queue` | broadcaster, mods | Adds `{ song }` (a link or a name) without the limits of the chat, removes a song, makes it the next one, or removes every song that waits. |
 | `GET /music/playlist`, `POST /music/playlist`, `DELETE /music/playlist/<id>`, `DELETE /music/playlist` | broadcaster, mods | The playlist; the last one empties it. |
 | `POST /music/playlist/import` | broadcaster, mods | Adds many songs by ID, `{ provider, trackIds }` (up to 500), and answers how many were `added`, `repeated`, `unplayable`, `noRoom`, and `failed` (YouTube stopped answering). |
+| `GET /giveaways` | broadcaster, mods | [Giveaways](#giveaways): `current` (its settings, `phase`, `count`, the last people, the finalist, `secondsLeft`, and the `stage` the overlay shows), `last` (the settings of the last one), `past`, and `overlayConnected`. |
+| `GET /giveaways/battles` | broadcaster, mods | The battles of the [catalog](#battle-pages), and `failed` when it could not be read. |
+| `POST /giveaways` | broadcaster, mods | Opens one: `{ prize, command, allowedRoles, language, battleId, crySeconds }`. `battleId: null` does it only in the chat; `crySeconds: 0` is without the battle cry. |
+| `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel`, or `again` with its new `prize`. |
+| `DELETE /giveaways/current/people/<id>` | broadcaster, mods | Removes somebody during the sign-up. |
+| `POST /giveaways/test` | broadcaster, mods | Plays a battle of made-up people in the open overlays: `{ battleId, language }`. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |
 
 **Live events.** A WebSocket at `/api/events`, with the session cookie, receives JSON messages about the channels the session can manage: `channel.changed` (`resource`: what changed, through the API or, for commands, events, timers, lists, and settings, from the chat or by an expired list item), `channel.status` (the bot started, stopped, paused, or resumed the channel), and `command.executed` (a command or event action ran, with secrets redacted as in the overlay).
@@ -1291,6 +1321,8 @@ erDiagram
     user ||--o{ music_command : changes
     user ||--o{ music_queue_item : queues
     user ||--o{ music_playlist_item : saves
+    user ||--o{ giveaway : gives
+    giveaway ||--o{ giveaway_entry : joined_by
     music_command ||--o{ music_command_role : allows
     chat_permission_role ||--o{ music_command_role : granted_in
     music_settings ||--o{ music_exempt_role : exempts
@@ -1532,6 +1564,40 @@ erDiagram
         string title
         string artist
     }
+    giveaway {
+        int id PK
+        int user_id FK "one not finished per channel"
+        string prize
+        string command "without !"
+        string allowed_roles "JSON"
+        string language "es or en"
+        string battle_id "nullable: only in the chat"
+        string battle_url "nullable"
+        int cry_seconds "0 to 600; 0: without the battle cry"
+        string phase "open, closed, fight, cry, won, or lost"
+        int phase_at "milliseconds"
+        int fought_at "milliseconds"
+        int round "0, then one more per rematch"
+        int fight_seconds
+        int finalist_id "nullable"
+        int fallen_id "nullable: who did not write"
+        string cry "nullable: what the finalist wrote"
+        string winner_name "nullable"
+        int people
+        int created_at "milliseconds"
+        int ended_at "nullable, milliseconds"
+    }
+    giveaway_entry {
+        int id PK
+        int giveaway_id FK
+        string twitch_id "unique per giveaway"
+        string name
+        string color "nullable: in the chat"
+        string avatar_url "nullable"
+        int place "nullable; drawn when the fight starts"
+        boolean fallen "out of the rematches"
+        int joined_at "milliseconds"
+    }
 ```
 
 - `user` stores the Twitch accounts: broadcasters and bots. Every per-channel table points to `user.id` (the internal id), not to the Twitch id. `username` is the account name in the bot and `twitch_username` the Twitch login linked to it; both hold the same value for now. Usernames are compared without case.
@@ -1540,6 +1606,7 @@ erDiagram
 - `chat_channel_settings` has one row per channel, created when the broadcaster logs in. `bot_id` is the bot that chats in the channel (empty until the bot logs in). The other columns are the [channel settings](#channel-settings), changed from the chat (`!allowmodsadmincommands`) or with `yarn channel:config`; they are empty until changed, and empty means the default.
 - `overlay` has at most one row per broadcaster user and owns the random URL token and canvas dimensions. Each `overlay_trigger` identifies a command (by `chat_command_value_id`, `ON DELETE CASCADE`: removing the command removes its trigger, and a reused ID inherits nothing), a built-in command, a Twitch event, or a channel reward, and owns ordered `overlay_element` rows. Each element is independent; a media element may reference one library file through `asset_id`, while type-specific settings such as layout, volume, rich text (`content` lines of text and variable pieces, plus a `style`), and HTML/CSS/JS live in `config_json`. Files are stored under `DATA_DIR/overlay-assets` with their metadata in SQLite, deduplicated by SHA-256 per channel.
 - The `music_*` tables hold the [song requests](#song-requests). A channel without rows has the music off and every default; `music_command` only has the commands and shortcuts the channel changed. A song is its `provider` plus its `track_id` there.
+- `giveaway` has the [giveaways](#giveaways) of each channel, with one that is not finished at most. The people of a finished one (`giveaway_entry`) are removed when the next opens; the winner's name stays in its row. They are not part of the export.
 - `user_variable` stores each channel's user variables: uppercase names and values encrypted with `ENCRYPTION_KEY`.
 - A reaction (`chat_reaction`) has one or more phrases (`chat_reaction_phrase`), in the order they were written. A phrase is unique per channel, `(user_id, phrase)`, so a message never has two reactions for the same words; removing a reaction removes its phrases.
 - Events are unique per `(user_id, source_type, event_key)` and timers per `(user_id, name)`.
@@ -1574,7 +1641,9 @@ apps/                           Programs that wire the libraries together
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, reactions, events, timers, lists, variables), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
+  battles/                      The battle pages of the giveaways (plain JavaScript and Canvas, Vite): engine/ (what all share), a folder per battle, and public/ (the catalog and the thumbnails). Published at rungebot.app/battles/
+  alerts/                       The pages for alerts, plain files: alert/ and clipviewer/. Published at rungebot.app/alert/ and rungebot.app/clipviewer/
+  web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, reactions, events, timers, lists, variables, music, giveaways), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/
   unit/                         Unit tests
   integration/                  Integration tests (database, services, commands)

@@ -27,6 +27,8 @@ jobs:
       - run: yarn install --immutable
       - run: yarn verify
       - run: yarn build:overlay
+      # A whole giveaway in the Chrome of the runner.
+      - run: yarn test:e2e
 
   bundle:
     # The desktop app runs the bundled server on the Node that Electron ships (Electron 45: Node 24). The app's own

@@ -152,6 +152,8 @@ describe('the giveaway that goes on', () => {
       { method: 'POST', path: '/current', body: { action: 'close' } },
       { method: 'POST', path: '/current', body: { action: 'fight' } },
     ]));
+    // The page shows it: nothing says that it went well.
+    expect(document.querySelector('[data-tone]')).toBeNull();
   });
 
   it('cannot fight without people, and asks before it cancels', async () => {

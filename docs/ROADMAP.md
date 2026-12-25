@@ -63,6 +63,10 @@ An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utility
 
 `apps/landing`, Astro + Tailwind on GitHub Pages at `rungebot.app` (`rungebot.com` redirects): features, getting started, questions, donations, privacy policy and terms, a download button for the visitor's system from the latest release, links from the app's About page and Help menu, and the panel's guide prerendered under `/docs/`. English and Spanish. The step-by-step plan is in the git history (`docs/ROADMAP-G.md`).
 
+## Plan J: giveaways with a boss fight (in progress)
+
+Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes, the contract with the battle pages, and what is left are in [ROADMAP-J.md](ROADMAP-J.md).
+
 ## Plan H: usage and error statistics (done)
 
 PostHog Cloud (EU) behind a `Telemetry` port of the core, the same in the desktop app, the web version, the server, and the website. Anonymous (random installation and channel IDs, no Twitch data, no IP addresses), with counters added up in a daily heartbeat. Opt-out in every mode (`TELEMETRY`, on by default), nothing sent until an account accepts the terms in the panel, with a switch per account and one per installation. The website counts visits with Cloudflare Web Analytics and downloads with GitHub's counters. The step-by-step plan is in the git history (`docs/ROADMAP-H.md`).

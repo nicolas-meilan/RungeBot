@@ -289,6 +289,39 @@ describe('overlay browser runtime', () => {
     const fire = (...keys: string[]) => MockWebSocket.instance!.onmessage?.(fired(keys));
     const pageDone = (source: Window) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'RUNGE_PAGE_DONE' }, source }));
 
+    it('keeps every alert until the battle of a giveaway ends, and then shows them one at a time', async () => {
+      await startQueue();
+      const battle = (phase: string) => MockWebSocket.instance!.onmessage?.({ data: JSON.stringify({ type: 'GIVEAWAY_STATE', stage: {
+        round: '1-1', url: 'https://rungebot.app/battles/dragon/', lang: 'es', phase, title: 'Key', command: '!join', count: 2, players: [{ name: 'Ana' }], seconds: 24, cry: 45, elapsed: 0,
+      } }) } as MessageEvent);
+      // The page of the battle opened: without it, the alerts would go on.
+      const ready = () => pageDoneAs('RUNGE_BATTLE_READY');
+      const pageDoneAs = (type: string) => {
+        const frame = document.querySelector<HTMLIFrameElement>('#battle')!;
+        if (!frame.contentWindow) Object.defineProperty(frame, 'contentWindow', { value: { postMessage: vi.fn() } });
+        window.dispatchEvent(Object.assign(new MessageEvent('message', { data: { type } }), { source: frame.contentWindow }));
+      };
+      battle('lobby');
+      ready();
+      fire('command:7');
+      expect(shown()).toEqual(['command']);
+      vi.advanceTimersByTime(3000);
+
+      battle('fight');
+      fire('command:7');
+      fire('eventsub:onfollow');
+      expect(shown()).toEqual([]);
+      vi.advanceTimersByTime(20_000);
+      expect(shown()).toEqual([]);
+      battle('lost');
+      expect(shown()).toEqual(['command']);
+      vi.advanceTimersByTime(3000);
+      expect(shown()).toEqual(['follow']);
+      // After the defeat they show as always.
+      fire('command:7');
+      expect(shown()).toEqual(['follow', 'command']);
+    });
+
     it('shows queued alerts one at a time, whatever fired them, and the others at once', async () => {
       await startQueue();
       fire('eventsub:onfollow');

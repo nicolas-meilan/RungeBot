@@ -17,7 +17,7 @@ Viewers join with a command, everybody who joined fights a boss in the overlay, 
 | Who draws | The server, before the fight, with `crypto.randomInt` over the whole list (the full order, not only the winner). The page only shows it. | A page that fails, closes, or reloads cannot change or lose the result. The giveaway works without OBS open. |
 | Who keeps the time | The server: it says how long the fight lasts and when the cry starts and ends. | Two open overlays show the same, and one that opens late catches up (`elapsed`). |
 | Where people are kept | Tables of their own (`giveaway`, `giveaway_entry`), not a list with a reserved name. | A hidden list would have to be filtered out of `{LIST}`, the list commands, the Lists page, the export, and the AI helper, and items do not have the Twitch ID that recognizes the finalist after a rename. |
-| Names | The prize is free text. The command follows the rule of command aliases and cannot be one already in use, and no command can take it while the sign-up is open. | The same rule as the music's names. |
+| Names | The prize is free text. The command follows the rule of command aliases, with the same roles as any command, and cannot be one already in use; no command can take it while the giveaway goes on. | The same rule as the music's names. |
 | How many at once | One giveaway per channel. The previous ones stay in a list with their winner. | One stage in the overlay and one command in the chat. |
 | Answers in the chat | One message when it opens, one when it closes, one that calls the finalist by name, and one with the result. No answer to each person who joins: they see themselves on the sign. | Fifty answers in a row hit Twitch's message limits and bury the chat. |
 | Language | Spanish or English, chosen for each giveaway: the battle and the bot's messages of that giveaway. | The panel may be in another language than the stream. |
@@ -78,6 +78,8 @@ A player is `{ name, color, avatar? }`: the display name, the chat color, and th
 Rules for every page:
 
 - Transparent background in `lobby`, and only a small sign there: it can last many minutes over the game.
+- The top left corner has the normal background and nothing important: the streamer's camera goes on top of it.
+- The boss loses life only when somebody hits it.
 - It fits any size and proportion, works without sound, and loads everything from `rungebot.app` except the avatars.
 - Its music is its own, made of notes in the page: no audio files of others and no noise. Tense while it waits for the cry, sad after a defeat.
 - Names and `text` are other people's words: written as text, never as HTML.
@@ -110,18 +112,19 @@ A new section, **Giveaways**, below Music, for the broadcaster and the moderator
 | Where | Change |
 |---|---|
 | `libs/contracts` | New `giveaway.ts` (panel API, `GIVEAWAY_STATE` for the overlay, catalog, battle messages). `events.ts`: `giveaways` as a resource that changes. |
-| `libs/core` | New `domain/giveaway.ts`, `useCases/giveaways.ts` (rules, draw, phases, rematch), and `services/giveaways/` (chat messages in both languages). `commandDispatcher.ts`: the join command, before the stored ones. The finalist's message is read before commands, reactions, and the AI. `useCases/commands.ts`: names in use. `domain/chat.ts`: the chat color. `domain/ports.ts`: the repository and an avatar port. `infoCommands.ts`: the join command in `!help` while it is open. |
+| `libs/core` | New `domain/giveaway.ts`, `useCases/giveaways.ts` (rules, draw, phases, rematch), and `services/giveaways/` (chat messages in both languages). `commandDispatcher.ts`: the join command, before the stored ones. The finalist's message is read before commands, reactions, and the AI. `useCases/commands.ts`: names in use. `domain/chat.ts`: the chat color. `domain/ports.ts`: the repository and an avatar port. `infoCommands.ts`: the join command in `!commands` while it is open. |
 | `libs/db` | Migration `033_giveaways` (two tables), `tables.ts`, `giveaways.ts`, `repositories.ts`. Not part of the export: it is history with other people's names. |
 | `libs/twitch` | `chatMapper.ts`: the color. New `avatars.ts`: Helix Get Users in batches of up to 100, a cache, and empty on any error. |
 | `apps/server` | New `services/giveawayStage.ts` (like `musicPlayers.ts`: state to every overlay, the clock, what to do after a restart), `services/battleCatalog.ts`, and `channels/giveawaysController.ts`. `musicPlayers.ts`: the hold. `botEvents.ts`: more than one listener. `index.ts`, `sharedModule.ts`, `apiModule.ts`: the wiring. |
 | `apps/overlay` | New `giveaway.ts` (the iframe, the messages, the time limits). `main.ts`: hold the alerts. |
 | `apps/web` | New `content/giveaways/`, the route, the section, `resources.ts`, texts in both languages, and the guide. The recipe that builds a giveaway with a list and two commands points to it. |
-| `apps/landing` | `public/battles/`: the catalog, a shared engine, and a folder for each battle. The home page and the comparisons when it ships. |
+| `apps/battles`, `apps/alerts` | Two workspaces: the battles (the catalog, a shared engine, and a folder for each one) and the pages for alerts, which were in the landing. `yarn build:site` joins them with the landing at the same addresses. |
+| `apps/landing` | The home page and the comparisons when it ships. |
 | Docs | README (ER diagram, commands), CLAUDE.md, IMPROVEMENTS.md. |
 
 ## Steps
 
-Each one is a small change that leaves everything working, with `yarn verify` passing.
+J1 to J5 are built. J6 is left: the trial with a real chat and OBS, and publishing the website before the app.
 
 1. **J1. Battle pages**: the engine, dragon, kraken, and titan, the catalog, and a test that every entry of the catalog is valid and its page answers the contract. They are published with the website and nothing uses them yet.
 2. **J2. Giveaway without pictures**: tables, rules, the join command, the draw, the final cry, the defeat, the rematch, and the chat messages. Tested without OBS.

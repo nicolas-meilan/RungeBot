@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BattleStage } from '@runge-bot/contracts/battle';
+import { UserRole } from '@runge-bot/core/actions/userRoles';
+import type { GiveawaySettings } from '@runge-bot/core/domain/giveaway';
+import type { GiveawayService } from '@runge-bot/core/useCases/giveaways';
+import type { OverlayConnection } from '../../../apps/server/src/services/botEvents';
+import type { GiveawayStage as Stage, GiveawayStageOptions } from '../../../apps/server/src/services/giveawayStage';
+import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
+
+// The clock, the chat, the faces, and the music of the giveaway that goes on, over the real database.
+
+let giveaways: GiveawayService;
+let GiveawayStage: typeof Stage;
+let stages: Stage[];
+const announce = vi.fn<(channelId: number, message: string) => void>();
+const holdMusic = vi.fn<(channelId: number, hold: boolean) => void>();
+const fetchAvatars = vi.fn<NonNullable<GiveawayStageOptions['fetchAvatars']>>();
+
+const start = () => {
+  const stage = new GiveawayStage(giveaways, getBootedRepos().giveaways, { announce, holdMusic, fetchAvatars });
+  stages.push(stage);
+  return stage;
+};
+/** An overlay that opened: what it received. */
+const openOverlay = (stage: Stage, source: OverlayConnection['source'] = 'alerts') => {
+  const received: (BattleStage | null)[] = [];
+  const connection = { source, send: (payload: string) => received.push((JSON.parse(payload) as { stage: BattleStage | null }).stage) } as unknown as OverlayConnection;
+  stage.overlayMessage(OWNER_USER_ID, connection, { type: 'GIVEAWAY_READY' });
+  return { received, close: () => stage.overlayClosed(OWNER_USER_ID, connection), last: () => received.at(-1) };
+};
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const open = (changes: Partial<GiveawaySettings> = {}) => giveaways.open(OWNER_USER_ID, {
+  prize: 'Key', command: 'join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: 'dragon', url: 'https://rungebot.app/battles/dragon/' }, crySeconds: 45, ...changes,
+});
+const join = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await giveaways.join(OWNER_USER_ID, { twitchId: `9${i}`, name: `User${i}`, color: null });
+};
+const said = () => announce.mock.calls.map(([, message]) => message);
+
+beforeEach(async () => {
+  await bootApp();
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  const { createGiveawayService } = await import('@runge-bot/core/useCases/giveaways');
+  ({ GiveawayStage } = await import('../../../apps/server/src/services/giveawayStage'));
+  giveaways = createGiveawayService(getBootedRepos());
+  stages = [];
+  for (const mock of [announce, holdMusic, fetchAvatars]) mock.mockReset();
+  fetchAvatars.mockImplementation(async (_channel, ids) => new Map(ids.map((id) => [id, `https://static-cdn.jtvnw.net/${id}-300x300.png`])));
+});
+afterEach(() => {
+  stages.forEach((stage) => stage.beforeApplicationShutdown());
+  vi.useRealTimers();
+});
+
+describe('the clock of a giveaway', () => {
+  it('goes by itself from the fight to the cry and to the defeat, and tells the chat each one once', async () => {
+    const stage = start();
+    const overlay = openOverlay(stage);
+    await open();
+    await join(3);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    const { fightSeconds, finalist } = (await giveaways.getCurrent(OWNER_USER_ID))!;
+    expect(overlay.last()).toMatchObject({ phase: 'fight', seconds: fightSeconds, cry: 45, players: [{ name: finalist!.name }, {}, {}] });
+
+    await pass(fightSeconds * 1000);
+    expect((await giveaways.getCurrent(OWNER_USER_ID))!.phase).toBe('cry');
+    // The page of the battle keeps the time: it is not told again.
+    const heard = overlay.received.length;
+    await pass(30_000);
+    expect(overlay.received).toHaveLength(heard);
+    expect((await giveaways.getCurrent(OWNER_USER_ID))!.phase).toBe('cry');
+    await pass(20_000);
+    expect(overlay.last()).toMatchObject({ phase: 'lost' });
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    expect(said()).toEqual([
+      expect.stringContaining('!join'), expect.stringContaining('fight begins'), expect.stringContaining(`@${finalist!.name}, you are the last one`), expect.stringContaining('The boss wins'),
+    ]);
+  });
+
+  it('goes on after a restart: it does not repeat what the chat heard, and gives the time to write again', async () => {
+    const before = start();
+    await open();
+    await join(2);
+    await giveaways.fight(OWNER_USER_ID);
+    before.sync(OWNER_USER_ID);
+    await pass(60_000);
+    expect((await giveaways.getCurrent(OWNER_USER_ID))!.phase).toBe('cry');
+    before.beforeApplicationShutdown();
+    announce.mockClear();
+    await pass(10 * 60_000);
+
+    const after = start();
+    await after.onApplicationBootstrap();
+    await pass(40_000);
+    expect((await giveaways.getCurrent(OWNER_USER_ID))!.phase).toBe('cry');
+    expect(said()).toEqual([]);
+    await pass(10_000);
+    expect(said()).toEqual([expect.stringContaining('The boss wins')]);
+  });
+
+  it('says who won when the battle shows it, or at once when there is no battle', async () => {
+    const stage = start();
+    for (const [battle, wait] of [[{ id: 'dragon', url: 'https://rungebot.app/battles/dragon/' }, 5000], [null, 0]] as const) {
+      await open({ battle });
+      await join(1);
+      await giveaways.fight(OWNER_USER_ID);
+      await getBootedRepos().giveaways.setPhase((await giveaways.getCurrent(OWNER_USER_ID))!.id, ['fight'], 'cry', Date.now());
+      await giveaways.decide(OWNER_USER_ID, true);
+      stage.sync(OWNER_USER_ID);
+      await pass(600);
+      if (wait) {
+        expect(said()).toEqual([]);
+        await pass(wait);
+      }
+      expect(said()).toEqual(['🏆 @User0 wins Key!']);
+      announce.mockClear();
+    }
+  });
+});
+
+describe('what the overlays of a giveaway receive', () => {
+  it('shows the last who joined, only in the source of the alerts, and nothing of a victory that ended', async () => {
+    const stage = start();
+    await open();
+    await join(30);
+    const music = openOverlay(stage, 'music');
+    const overlay = openOverlay(stage);
+    await pass(0);
+    expect(music.received).toEqual([]);
+    expect(overlay.last()).toMatchObject({ phase: 'lobby', count: 30, command: '!join' });
+    expect(overlay.last()!.players.map(({ name }) => name)).toEqual(Array.from({ length: 24 }, (_, i) => `User${i + 6}`));
+
+    await giveaways.fight(OWNER_USER_ID);
+    await getBootedRepos().giveaways.setPhase((await giveaways.getCurrent(OWNER_USER_ID))!.id, ['fight'], 'won', Date.now());
+    const late = openOverlay(stage);
+    await pass(0);
+    expect(late.last()).toMatchObject({ phase: 'won' });
+    await pass(60_000);
+    const tooLate = openOverlay(stage);
+    await pass(0);
+    expect(tooLate.received).toEqual([null]);
+  });
+
+  it('holds the music during the battle, and gives it back when it ends or when no overlay is left', async () => {
+    const stage = start();
+    const overlay = openOverlay(stage);
+    await open();
+    await join(2);
+    stage.sync(OWNER_USER_ID);
+    await pass(600);
+    expect(holdMusic).toHaveBeenLastCalledWith(OWNER_USER_ID, false);
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(600);
+    expect(holdMusic).toHaveBeenLastCalledWith(OWNER_USER_ID, true);
+    overlay.close();
+    expect(holdMusic).toHaveBeenLastCalledWith(OWNER_USER_ID, false);
+
+    openOverlay(stage);
+    await getBootedRepos().giveaways.setPhase((await giveaways.getCurrent(OWNER_USER_ID))!.id, ['fight'], 'won', Date.now());
+    stage.sync(OWNER_USER_ID);
+    await pass(600);
+    expect(holdMusic).toHaveBeenLastCalledWith(OWNER_USER_ID, true);
+    await pass(20_000);
+    expect(holdMusic).toHaveBeenLastCalledWith(OWNER_USER_ID, false);
+  });
+});
+
+describe('the faces of who joined', () => {
+  it('asks a hundred at a time, once each, and gives a crowd the small ones', async () => {
+    const stage = start();
+    const overlay = openOverlay(stage);
+    await open();
+    await join(130);
+    stage.sync(OWNER_USER_ID);
+    await pass(3000);
+    expect(fetchAvatars.mock.calls.map(([, ids]) => ids.length)).toEqual([100, 30]);
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    const [finalist, second] = overlay.last()!.players;
+    expect(finalist!.avatar).toMatch(/-300x300\.png$/);
+    expect(second!.avatar).toMatch(/-70x70\.png$/);
+  });
+
+  it('leaves Twitch alone for a while when it does not answer, and the giveaway goes on', async () => {
+    fetchAvatars.mockResolvedValue(undefined);
+    const stage = start();
+    const overlay = openOverlay(stage);
+    await open();
+    await join(1);
+    for (let i = 0; i < 5; i += 1) {
+      stage.sync(OWNER_USER_ID);
+      await pass(1000);
+    }
+    expect(fetchAvatars).toHaveBeenCalledTimes(1);
+    expect(overlay.last()!.players).toEqual([{ name: 'User0' }]);
+    await pass(30_000);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    expect(fetchAvatars).toHaveBeenCalledTimes(2);
+  });
+});
