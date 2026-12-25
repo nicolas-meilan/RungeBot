@@ -128,7 +128,6 @@ export const createGiveawayService = (
       const prize = normalizePrize(settings.prize);
       const command = normalizeCommand(channelId, settings.command);
       const allowedRoles = normalizeAllowedRoles(settings.allowedRoles);
-      if (!allowedRoles.length) throw new GiveawayError('Choose who can join.');
       if (!GIVEAWAY_CRY_SECONDS.includes(settings.crySeconds)) throw new GiveawayError('That time to write is not valid.');
       if (current) await giveaways.finish(current.id, now());
       return giveaways.create(channelId, { ...settings, prize, command, allowedRoles }, now());
@@ -156,7 +155,8 @@ export const createGiveawayService = (
       const current = await requireCurrent(channelId, [...JOINING, 'lost']);
       const { id, phase, finalist, battle } = current;
       const people = (await giveaways.getPeopleIds(id)).filter((person) => phase !== 'lost' || person !== finalist?.id);
-      if (!people.length) throw new GiveawayError(phase === 'lost' ? 'Nobody is left for a rematch.' : 'Nobody joined yet.');
+      if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
+      if (!people.length) throw new GiveawayError('Nobody joined yet.');
       const seconds = battle ? (phase === 'lost' || people.length < FEW_PEOPLE ? SHORT_FIGHT_SECONDS : FIGHT_SECONDS) : CHAT_FIGHT_SECONDS;
       requireChange(await giveaways.startFight(id, [phase], { order: shuffle(people), seconds }, now()));
     },

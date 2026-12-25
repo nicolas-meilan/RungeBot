@@ -83,6 +83,8 @@ export interface AiHelperChange {
 export interface AiHelperToolOutcome {
   /** For the model. */
   answer: string;
+  /** The page of the panel where it is done instead. */
+  page?: 'giveaways';
   result?: AiHelperResult;
   /** What had to be created for it. */
   also?: AiHelperResult[];
@@ -417,6 +419,17 @@ const requireMusicRead = (channel: AiHelperToolChannel, lists: string[]): void =
   if (lists.some((list) => /song|music|m[uú]sica|canci[oó]n|playlist/i.test(list))) requireTopics(channel, ['music']);
 };
 
+/** A new list for a giveaway: they are done in the panel, even when the model insists. The ones the channel has can still be changed. */
+const isNewGiveawayList = async ({ id, repos }: AiHelperToolChannel, lists: string[]): Promise<boolean> => {
+  const own = lists.filter((list) => /sorte|rifa|giveaway|raffle/i.test(list));
+  if (!own.length) return false;
+  const saved = new Set((await repos.chatLists.getChatListDetails(id)).map(({ name }) => name));
+  return own.some((list) => !saved.has(list));
+};
+const GIVEAWAY_ANSWER: AiHelperToolOutcome = {
+  answer: `NOT SAVED, and nothing else is needed: giveaways are not written with commands or lists. ${AI_HELPER_REFERENCE.giveaways}`, read: ['giveaways'], stays: true, page: 'giveaways',
+};
+
 const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   const { id, repos, services } = channel;
   const aliases = [...new Set((optionalTexts(args, 'aliases') ?? []).map(bareAlias))];
@@ -441,6 +454,7 @@ const saveCommand = async (channel: AiHelperToolChannel, args: ToolArguments): P
   const argumentSeparator = optionalText(args, 'argumentSeparator') ?? existing?.definition.argumentSeparator;
   const changes = readChanges(args, otherwise);
   requireMusicRead(channel, changes.map(({ list }) => list));
+  if (await isNewGiveawayList(channel, changes.map(({ list }) => list))) return GIVEAWAY_ANSWER;
   const givenRoles = optionalTexts(args, 'allowedRoles') ?? existing?.allowedRoles;
   // One thing for the whole channel, and nobody said who: anyone could spoil it.
   const changesShared = changes.some(isSharedChange);
@@ -593,6 +607,7 @@ const saveTimer = async (channel: AiHelperToolChannel, args: ToolArguments): Pro
 
 const saveList = async (channel: AiHelperToolChannel, args: ToolArguments): Promise<AiHelperToolOutcome> => {
   requireMusicRead(channel, [readText(args, 'name')]);
+  if (await isNewGiveawayList(channel, [readText(args, 'name')])) return GIVEAWAY_ANSWER;
   const { id, repos, services } = channel;
   const name = validateChatListName(readText(args, 'name'));
   const rawItems = args.items ?? [];

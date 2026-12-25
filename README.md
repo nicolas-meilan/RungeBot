@@ -942,7 +942,7 @@ With an `aiUrl` and `aiHelperEnabled` on (the default), the broadcaster sees a f
 - The conversation lives in the server's memory, one per channel: the last 20 messages, cleared after 2 hours without use, on restart, or with **New conversation**. A message can take up to 12 requests to the AI server, each with at least 2 minutes to answer (more if `AI_TIMEOUT_MS` is longer). The same mistake three times ends it. When the model says it finished and a command the person named, or the alert, is missing, it is reminded (twice at most). When the provider's limit per minute runs out, it waits as long as the provider says (up to a minute, 4 times in a row) and goes on. The instructions and tools stay identical in every request, so providers with a prompt cache do not charge them in full; Groq does not count them in the limit either.
 - The AI server receives the conversation and the channel's configuration it asks for. It never receives tokens, API keys, values of user variables, or the items of lists (viewers can write them).
 
-To use any other AI instead, give it [`https://rungebot.app/docs/ai.md`](https://rungebot.app/docs/ai.md): the template language and the import format in under 4,000 tokens, generated from the documentation's reference by `yarn build:landing`. Ask it for a `.json` and [import it](#export-and-import).
+To use any other AI instead, give it [`https://rungebot.app/docs/ai.md`](https://rungebot.app/docs/ai.md): the template language and the import format in under 4,700 tokens, generated from the documentation's reference by `yarn build:landing`. Ask it for a `.json` and [import it](#export-and-import).
 
 ## OBS integration
 

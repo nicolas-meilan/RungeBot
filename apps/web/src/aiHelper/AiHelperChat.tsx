@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, ArrowUp, Brain, Clock, ListChecks, MessageCircle, MonitorPlay, Plus, SquareTerminal, X, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowRight, ArrowUp, Brain, Clock, ListChecks, MessageCircle, MonitorPlay, Plus, SquareTerminal, Swords, X, Zap, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -237,6 +237,15 @@ export const AiHelperChat = ({ channelId, open, box, onClose }: {
         message.role === 'user' ? <Bubble mine>{message.text}</Bubble> : <Bubble><Markdown text={message.text} /></Bubble>
       )}
       {message.results.map((result, index) => <ResultCard key={index} channelId={channelId} result={result} onOpen={onOpenResult} />)}
+      {message.page && (
+        <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-bg px-3 py-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden><Swords className="size-4.5" /></span>
+          <b className="min-w-0 flex-1 text-[13px] text-fg">{t(`sections.${message.page}`)}</b>
+          <TargetLink target={{ to: '/channels/$channelId/giveaways', params: { channelId } }} onClick={onOpenResult} className="inline-flex shrink-0 items-center gap-1 rounded text-[13px] font-semibold no-underline">
+            {t('aiHelper.openPage')}<ArrowRight className="size-3.5" aria-hidden />
+          </TargetLink>
+        </div>
+      )}
       {message.confirmations.map((confirmation) => (
         <ConfirmationCard
           key={confirmation.id}

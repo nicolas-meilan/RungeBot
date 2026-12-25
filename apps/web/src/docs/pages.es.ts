@@ -574,6 +574,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
         ],
       },
       { type: 'list', items: ['Lo que empieza con `{` y termina con `}` es un elemento JSON; cualquier otra cosa es texto. Un JSON mal escrito responde `false`.', 'Cada argumento puede tener variables y otras funciones. Si un texto lleva una coma, ponlo entre comillas: `{addlistitem=(frases, "Hola, chat")}`.', 'Un argumento llega entero aunque tenga `/`: `{addlistitem=(juegos, {VALUE})}` guarda `Half-Life 2 / Episode One` tal cual.', 'Tienen el permiso de quien armó el comando, no de quien lo escribe: un comando para todos puede anotar gente en una lista.', '`{command=(!addlistitem lista / ...)}` sigue funcionando igual, con las partes separadas por `/`.'] },
+      { type: 'note', tone: 'tip', text: 'Para un sorteo con una pelea en el overlay, sin armar nada, usa [Sorteos](/docs/giveaways). Así se arma uno propio.' },
       {
         type: 'example',
         steps: [
@@ -932,6 +933,26 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
       { type: 'recipes', group: 'overlay' },
       { type: 'heading', id: 'apis', text: 'Con APIs' },
       { type: 'recipes', group: 'apis' },
+    ],
+  },
+  giveaways: {
+    title: 'Sorteos',
+    summary: 'Todos los que se anotan pelean contra un boss en tu overlay, y el último en pie gana.',
+    blocks: [
+      { type: 'paragraph', text: 'En **Sorteos**, tu chat se anota con un comando que tú eliges. Cuando empiezas la pelea, todos van contra un boss en tu [overlay](/docs/overlay), cada uno con su avatar de Twitch, hasta que queda uno: el ganador. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y la pelea solo lo muestra.' },
+      { type: 'heading', id: 'create', text: 'Hacer un sorteo' },
+      { type: 'list', ordered: true, items: ['Si todavía no tienes el overlay en OBS, [agrégalo](/docs/overlay#setup). La pelea usa la misma fuente que tus alertas.', 'En el panel, abre **Sorteos** y elige una pelea. La vista previa muestra cómo es cada una.', 'Escribe qué sorteas, el comando para participar y quién puede hacerlo, y presiona **Abrir la inscripción**. El bot lo anuncia en el chat.', 'La gente escribe el comando. El bot no le responde a cada uno, así no llena el chat: aparecen en el panel y en el overlay.', 'Presiona **¡A pelear!** cuando quieras. El bot dice quién ganó.'] },
+      { type: 'note', tone: 'tip', text: 'Con **Probar en el overlay** ves en tu OBS una pelea con gente inventada, sin avisar nada en el chat.' },
+      { type: 'heading', id: 'settings', text: 'Qué eliges' },
+      { type: 'list', items: ['**Comando para participar**: cualquier nombre que esté libre. Si ya lo tiene un comando tuyo, el bot o la música, el panel te avisa. Mientras dura el sorteo, ningún comando nuevo puede usar ese nombre.', '**Quién puede participar**: los mismos roles que en [un comando](/docs/commands). A quien no tiene el rol, el bot le dice que no puede.', '**Idioma**: el de la pelea y el de lo que dice el bot sobre el sorteo.', '**Grito final**: está explicado abajo.'] },
+      { type: 'heading', id: 'battle-cry', text: 'El grito final' },
+      { type: 'paragraph', text: 'Sirve para saber que quien gana está presente. El último en pie tiene 30, 45 o 60 segundos para escribir cualquier cosa en el chat, y ese mensaje da el golpe final en pantalla. En el panel también puedes darle la victoria o no esperar más.' },
+      { type: 'paragraph', text: 'Si no escribe, **gana el boss**. Entonces puedes presionar **Revancha**: los demás vuelven con el poder de quien cayó, sin anotarse de nuevo, y se sortea otro ganador. También puedes terminar sin ganador.' },
+      { type: 'heading', id: 'overlay', text: 'En el overlay' },
+      { type: 'list', items: ['Durante la inscripción el fondo es transparente, así se sigue viendo tu stream.', 'La esquina de arriba a la izquierda de cada pelea no tiene nada importante: pon ahí tu cámara, encima, en OBS.', 'Mientras dura la pelea, tus alertas y tu [música](/docs/music) esperan, y siguen cuando termina. En la inscripción, y después de una derrota, las alertas se muestran como siempre.', 'Con cientos de personas la pelea dura lo mismo, y los que quedan al final se ven bien.', 'Las peleas nuevas aparecen solas en el panel, sin actualizar RungeBot.'] },
+      { type: 'heading', id: 'problems', text: 'Si algo no funciona' },
+      { type: 'list', items: ['**La pelea no se ve en OBS**: revisa si el panel dice que el overlay está conectado. El sorteo sigue igual en el chat.', '**Las peleas no cargan**: vienen de rungebot.app, así que la computadora con OBS necesita internet. Mientras tanto, el sorteo se puede hacer solo en el chat.', '**Cerraste RungeBot en el medio**: vuelve a abrirlo. El sorteo y su gente siguen ahí, y si alguien tenía que escribir, su tiempo empieza de nuevo.', '**Alguien no tendría que estar**: quítalo de la lista del panel antes de la pelea.'] },
+      { type: 'paragraph', text: 'Tus moderadores también pueden manejar los sorteos, si les das acceso al panel. Para armar uno propio con comandos, usa [una lista](/docs/lists).' },
     ],
   },
   ai: {

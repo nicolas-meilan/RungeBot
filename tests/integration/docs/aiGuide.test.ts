@@ -5,6 +5,7 @@ import { MAX_CHAT_ACTION_LENGTH } from '@runge-bot/core/useCases/events';
 import { MAX_OVERLAY_SECONDS } from '@runge-bot/core/useCases/overlay';
 import { MAX_COMMAND_COOLDOWN_SECONDS } from '@runge-bot/core/services/commandCooldowns';
 import { COMMAND_ROLE_ORDER } from '@runge-bot/core/actions/userRoles';
+import { MUSIC_COMMAND, MUSIC_COMMAND_NAMES, MUSIC_SHORTCUT_NAMES } from '@runge-bot/core/configuration/musicCommands';
 import { aiGuide, AI_GUIDE_EXAMPLE } from '../../../apps/web/src/docs/aiGuide';
 import { EVENTS, FUNCTIONS, OVERLAY_VARIABLES, REQUEST_VARIABLES, VARIABLES } from '../../../apps/web/src/docs/reference';
 import { MAX_REACTION_COOLDOWN_SECONDS, MIN_REACTION_COOLDOWN_SECONDS } from '@runge-bot/core/useCases/reactions';
@@ -20,7 +21,7 @@ beforeEach(async () => {
 describe('AI guide', () => {
   it('stays small: agents pay for every token', () => {
     // About 4 characters per token.
-    expect(Math.ceil(aiGuide().length / 4)).toBeLessThanOrEqual(4000);
+    expect(Math.ceil(aiGuide().length / 4)).toBeLessThanOrEqual(4700);
   });
 
   it('names every variable, function, and event', () => {
@@ -39,6 +40,17 @@ describe('AI guide', () => {
     expect(guide).toContain(`\`durationSeconds\` 1-${MAX_OVERLAY_SECONDS}`);
     expect(guide).toContain(`up to ${MAX_CHAT_ACTION_LENGTH} characters`);
     expect(guide).toContain(COMMAND_ROLE_ORDER.join(', '));
+    expect(guide).toContain([MUSIC_COMMAND.slice(1), ...MUSIC_SHORTCUT_NAMES].join(', '));
+    expect(guide).toContain(`\`!songs\` with ${MUSIC_COMMAND_NAMES.join(', ')}`);
+  });
+
+  it('knows what the panel does by itself, and the pages it gives for alerts', () => {
+    const guide = aiGuide();
+    for (const page of ['Giveaways', 'Music', 'Commands', 'Alerts', 'Artificial Intelligence', 'Variables', 'Settings']) expect(guide).toContain(`**${page}`);
+    for (const path of ['alert', 'clipviewer']) expect(guide).toContain(`https://rungebot.app/${path}/?`);
+    // The music it describes, as a file.
+    const music = JSON.parse(/`(\{"settings".+?\})`/.exec(guide)![1]!.replace('<video ID>', 'aaaaaaaaaaa')) as object;
+    expect(getBootedServices().channels.parseExportedData({ music }).music?.playlist).toHaveLength(1);
   });
 
   it('shows a file that imports and works', async () => {

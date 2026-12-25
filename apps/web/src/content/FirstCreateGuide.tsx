@@ -8,7 +8,7 @@ import { trackPanelEvent } from '../telemetry/telemetryClient';
 import type { Language } from '../i18n';
 import type { en } from '../i18n/en';
 
-export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'overlay' | 'music' | 'ai';
+export type GuidedResource = 'commands' | 'reactions' | 'events' | 'timers' | 'lists' | 'overlay' | 'music' | 'giveaways' | 'ai';
 
 /** Editable starter copy for the first event, timer, or reaction action. A timer has no viewer context, so its greeting addresses chat. */
 export const firstCreateAction = (resource: 'events' | 'timers' | 'reactions', language: Language) => {
@@ -120,6 +120,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
+  giveaways: ['battle', 'overlay', 'prize', 'command', 'who', 'cry', 'open'],
   music: ['enable', 'source', 'song', 'video', 'commands'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
@@ -174,6 +175,15 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
     { title: 'firstCreateGuides.music.steps.song.title', text: 'firstCreateGuides.music.steps.song.text' },
     { title: 'firstCreateGuides.music.steps.video.title', text: 'firstCreateGuides.music.steps.video.text' },
     { title: 'firstCreateGuides.music.steps.commands.title', text: 'firstCreateGuides.music.steps.commands.text', example: '!sr bohemian rhapsody' },
+  ],
+  giveaways: [
+    { title: 'firstCreateGuides.giveaways.steps.battle.title', text: 'firstCreateGuides.giveaways.steps.battle.text' },
+    { title: 'firstCreateGuides.giveaways.steps.overlay.title', text: 'firstCreateGuides.giveaways.steps.overlay.text' },
+    { title: 'firstCreateGuides.giveaways.steps.prize.title', text: 'firstCreateGuides.giveaways.steps.prize.text' },
+    { title: 'firstCreateGuides.giveaways.steps.command.title', text: 'firstCreateGuides.giveaways.steps.command.text' },
+    { title: 'firstCreateGuides.giveaways.steps.who.title', text: 'firstCreateGuides.giveaways.steps.who.text' },
+    { title: 'firstCreateGuides.giveaways.steps.cry.title', text: 'firstCreateGuides.giveaways.steps.cry.text' },
+    { title: 'firstCreateGuides.giveaways.steps.open.title', text: 'firstCreateGuides.giveaways.steps.open.text' },
   ],
   // Groq is the example provider, like in the documentation's AI page.
   ai: [

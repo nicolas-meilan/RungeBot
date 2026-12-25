@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   ArrowDownUp, BookOpen, Bot, Brain, Clock, ExternalLink, House, KeyRound, ListChecks, Menu, MessageCircle, MonitorPlay, Music, PanelLeftClose, PanelLeftOpen, Plus, Settings,
-  SquareTerminal, X, Zap,
+  SquareTerminal, Swords, X, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -36,6 +36,7 @@ const SECTION_ICONS: Record<SectionPath, LucideIcon> = {
   '/ai': Brain,
   '/overlay': MonitorPlay,
   '/music': Music,
+  '/giveaways': Swords,
   '/data': ArrowDownUp,
 };
 

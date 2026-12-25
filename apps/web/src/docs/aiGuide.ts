@@ -71,6 +71,10 @@ export const AI_GUIDE_EXAMPLE = {
   },
 };
 
+/** The names the music takes, and what `!songs` does: the test keeps them equal to the core's. */
+const MUSIC_NAMES = ['songs', 'sr', 'currentsong'];
+const MUSIC_SUBCOMMANDS = ['request', 'current', 'next', 'list', 'playlist', 'skip', 'delete', 'promote', 'pause', 'play', 'volume', 'save'];
+
 const CONTEXT_NAMES: Record<TemplateContext, string> = {
   command: 'command', request: 'request', response: 'response', error: 'error', reaction: 'reaction', event: 'event', timer: 'timer', expiration: 'list expiration',
 };
@@ -113,15 +117,26 @@ const builtins = (): string => [...INFO_BUILTINS, ...ADMIN_BUILTINS].map(({ comm
 /** The whole guide, in Markdown. */
 export const aiGuide = (): string => `# RungeBot guide for AI agents
 
-RungeBot is a Twitch chat bot configured from a panel. Help the user with commands, reactions, events, timers, lists, and OBS overlay alerts. This file is complete: do not open other pages.
+RungeBot is a Twitch chat bot configured from a panel. Help the user with commands, reactions, events, timers, lists, and OBS overlay alerts, and tell them where the panel already does the rest. This file is complete: do not open other pages.
 
 ## Rules
 
+- First look at What the panel already does: do not rebuild it with commands and lists.
 - Use only the syntax below. If something is not here, say RungeBot cannot do it; do not invent variables, functions, or fields.
 - Ask only what you cannot assume. Write bot messages in the user's language.
 - Deliver one valid \`.json\` file (see Import file) with only what was asked, no comments. The user loads it in the panel: **Export and import**. For one small item you may give the fields to type instead.
 - You cannot see or change their channel: never say something is saved or tested.
 - Never ask for API keys or tokens. The user stores them in the panel, **Variables**, as \`MY_KEY\`.
+
+## What the panel already does
+
+Each is a page of the panel (Spanish name in parentheses). You cannot set these up with templates; say where to go.
+
+- **Giveaways** (Sorteos): the user writes the prize, chooses a battle, the command to join, and who can join. People join in the chat, fight a boss in the overlay, and the last one standing wins, drawn at random. Optional battle cry: the finalist must write in the chat to win, or the boss wins and there can be a rematch without them. For any giveaway or raffle, send them here; there is no file for it.
+- **Music** (Música): YouTube song requests in the overlay. Off until turned on there. Chat: \`!sr <name or link>\`, \`!currentsong\`, \`!songs\` with ${MUSIC_SUBCOMMANDS.join(', ')}. Queue, playlist, limits, and roles are set there.
+- **Commands** (Comandos) has ready-made Twitch commands (follow age, uptime, title, game, clips, shoutouts, moderation) to add from its editor, and **Alerts** (Alertas) has base alerts with sound for follows, subs, gifts, bits, and raids. Offer them before writing your own.
+- **Artificial Intelligence** (Inteligencia Artificial): with an OpenAI-compatible server, the bot answers mentions in the chat and an assistant in the panel makes changes.
+- **Variables**: secrets. **Settings** (Ajustes): what moderators can do. **Alerts > Browser source** has the URL to add in OBS; alerts, music, and giveaways show in that one source.
 
 ## Templates
 
@@ -152,18 +167,20 @@ ${eventLines()}
 
 ## Import file
 
-A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace commands with the same alias. "Replace everything" deletes the rest of the channel: warn about it.
+A JSON object; every section is optional: \`commands\`, \`reactions\`, \`events\`, \`timers\`, \`lists\`, \`overlay\`, \`music\`, \`settings\` (leave it out). By default an import only adds what is missing; the panel can also replace commands with the same alias. "Replace everything" deletes the rest of the channel: warn about it.
 
-- Names (aliases, lists, timers): a-z, 0-9, _. Aliases go without \`!\` and cannot be built-in: ${builtins()}.
+- Names (aliases, lists, timers): a-z, 0-9, _. Aliases go without \`!\` and cannot be built-in: ${builtins()}; nor, while Music is on, ${MUSIC_NAMES.join(', ')}; nor the command to join a giveaway that goes on. Every item but lists takes an optional \`description\`.
 - commands: \`allowedRoles\` any of ${COMMAND_ROLES.join(', ')} (BASIC = everyone, the default; [] = only the broadcaster; each role counts alone, so list VIP and MOD for both). \`isSubcommand\`: true if only other actions call it. \`response\` up to 4000 characters, \`cooldownSeconds\` 1-86400. Values for when nothing is typed: \`"defaults":[{"targetField":"$arguments","lookupValues":["VOID_ARGUMENTS"],"values":{"<argument>":"..."}}]\` with every required argument.
 - definition.request: method GET, POST, PUT, PATCH, or DELETE; url https, without variables in the host; \`headers\` and \`error\` required; \`body\` an object. \`Authorization\` must hold a secret variable (Twitch: after \`Bearer \`).
 - reactions: run when a normal message starts with one of \`phrases\` (no \`!\` or \`/\`), then wait \`cooldownSeconds\` (5-86400). For when nobody asks the bot.
 - reactions, events, and timers: \`action\` is a template, up to 4000 characters. To use a request, call a subcommand that has it. Timers run only while live, every 1-1440 minutes.
-- lists: items need unique \`key\` and \`value\`, plus any fields. Optional \`expireAfterMinutes\` (up to 527040) and \`onExpire\` (an action).
-- overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, or command with \`command\` (an alias). Optional \`cooldownSeconds\`, \`queued\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:
+- lists: items need unique \`key\` and \`value\`, plus any fields. Optional \`expireAfterMinutes\` (up to 527040) and \`onExpire\` (an action, only with it).
+- music: only a playlist, for songs whose YouTube IDs the user gave: \`{"settings":{"enabled":true},"playlist":[{"provider":"youtube","trackId":"<video ID>","title":"...","artist":"..."}]}\`. The settings count only in a channel that never used Music.
+- overlay triggers: \`sourceType\` eventsub or powerup with \`eventKey\`, command with \`command\` (an alias), or builtin with a built-in \`command\`. Optional \`cooldownSeconds\`, \`queued\`. Elements have \`durationSeconds\` 1-3600 and optional \`delaySeconds\`:
   - text: \`content\` is a list of lines, each a list of \`{"text"}\` or \`{"variable"}\` with optional bold, italic, underline, strike (true), color, background (#rrggbb). All \`style\` fields are required: preset ${TEXT_PRESETS.join('|')}, font ${Object.keys(TEXT_FONTS).join('|')}, align ${TEXT_ALIGNS.join('|')}, size 8-300. \`tts\` reads it aloud.
   - html: \`html\`, \`css\`, \`js\` (all required; js reads \`window.RUNGE_EVENT\`). iframe: \`url\` https.
   - media (image, audio, video): needs a \`.zip\` holding \`data.json\` and \`overlay-assets/<sha256>\`, with \`asset: "<sha256>"\` in the element and \`{sha256, originalName, mediaType, sizeBytes}\` in \`overlay.assets\`. If you cannot build it, let the user add the file in the panel.
+  - Pages made for an iframe element, with a transparent background and the message in \`text\` (up to 140 characters; write %26 for & and %23 for #): \`https://rungebot.app/alert/?text=...&sound=chime|party|musicbox|arcade|fanfare&vol=0.2&dur=8\` shows it with a tune, 3:1; \`https://rungebot.app/clipviewer/?channel=<login>&text=...&vol=0.2&dur=70\` plays a random clip of a channel (\`&lastclip\` the newest; \`clip=<id>\` instead of \`channel\`, that one). \`dur\` equals the element's \`durationSeconds\`.
   - Overlay variables (no functions): ${overlayVariables()}. DATA fields are the event's, or the command's arguments.
 
 Example:

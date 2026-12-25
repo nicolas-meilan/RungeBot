@@ -22,7 +22,9 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
   const name = `@${finalist?.name ?? ''}`;
   switch (phase) {
   case 'open': {
-    const roles = joined(allowedRoles.map((role) => ROLE_NAMES[language][role]).filter((role): role is string => !!role), spanish ? 'y' : 'and');
+    const roles = allowedRoles.length
+      ? joined(allowedRoles.map((role) => ROLE_NAMES[language][role]).filter((role): role is string => !!role), spanish ? 'y' : 'and')
+      : spanish ? 'el streamer' : 'the streamer';
     return spanish
       ? `🎁 ¡Sorteo de ${prize}! Escribe ${join} para participar${roles ? ` (solo ${roles})` : ''}.`
       : `🎁 Giveaway: ${prize}! Type ${join} to join${roles ? ` (${roles} only)` : ''}.`;

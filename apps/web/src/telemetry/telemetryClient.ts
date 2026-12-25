@@ -155,7 +155,7 @@ export const capturePanelError = (error: unknown, properties: PanelEventProperti
 /** The words of the API's paths that say what was done; anything else (names, aliases, IDs) goes as `:id`. */
 const ACTION_WORDS = new Set([
   'commands', 'defaults', 'reactions', 'events', 'eventsub', 'powerup', 'timers', 'lists', 'items', 'clean', 'availability', 'variables',
-  'settings', 'overlay', 'triggers', 'remove', 'assets', 'token', 'status', 'pause', 'resume', 'messages', 'import', 'export', 'music', 'player', 'queue', 'promote', 'playlist', 'shortcuts', 'providers', 'key',
+  'settings', 'overlay', 'triggers', 'remove', 'assets', 'token', 'status', 'pause', 'resume', 'messages', 'import', 'export', 'music', 'player', 'queue', 'promote', 'playlist', 'shortcuts', 'providers', 'key', 'giveaways', 'current', 'people', 'test',
   'ai-helper', 'confirmations',
 ]);
 

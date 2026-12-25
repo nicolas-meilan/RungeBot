@@ -573,6 +573,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
         ],
       },
       { type: 'list', items: ['What starts with `{` and ends with `}` is a JSON item; anything else is a text. A JSON with a mistake answers `false`.', 'Each argument can hold variables and other functions. If a text has a comma, put it in quotes: `{addlistitem=(quotes, "Hello, chat")}`.', 'An argument arrives whole even with a `/`: `{addlistitem=(games, {VALUE})}` stores `Half-Life 2 / Episode One` as it is.', 'They have the permission of whoever set up the command, not of whoever types it: a command for everyone can add people to a list.', '`{command=(!addlistitem list / ...)}` still works the same, with the parts separated by `/`.'] },
+      { type: 'note', tone: 'tip', text: 'For a giveaway with a battle in the overlay, without setting anything up, use [Giveaways](/docs/giveaways). This is how to make your own.' },
       {
         type: 'example',
         steps: [
@@ -931,6 +932,26 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
       { type: 'recipes', group: 'overlay' },
       { type: 'heading', id: 'apis', text: 'With APIs' },
       { type: 'recipes', group: 'apis' },
+    ],
+  },
+  giveaways: {
+    title: 'Giveaways',
+    summary: 'Everybody who joins fights a boss in your overlay, and the last one standing wins.',
+    blocks: [
+      { type: 'paragraph', text: 'In **Giveaways**, your chat joins with a command that you choose. When you start the fight, everybody goes against a boss in your [overlay](/docs/overlay), each one with their Twitch avatar, until one is left: the winner. RungeBot draws the winner at random when the fight begins, with the same chance for everybody, and the battle only shows it.' },
+      { type: 'heading', id: 'create', text: 'Do a giveaway' },
+      { type: 'list', ordered: true, items: ['If you do not have the overlay in OBS yet, [add it](/docs/overlay#setup). The battle uses the same source as your alerts.', 'In the panel, open **Giveaways** and choose a battle. The preview shows how each one is.', 'Write what you are giving away, the command to join, and who can join, and press **Open the sign-up**. The bot announces it in the chat.', 'People write the command. The bot does not answer each one, so it does not flood the chat: they appear in the panel and in the overlay.', 'Press **Fight!** when you want. The bot says who won.'] },
+      { type: 'note', tone: 'tip', text: 'With **Try it in the overlay** you see a battle of made-up people in your OBS, without telling the chat anything.' },
+      { type: 'heading', id: 'settings', text: 'What you choose' },
+      { type: 'list', items: ['**Command to join**: any name that is free. If one of your commands, the bot, or the music has it, the panel tells you. While the giveaway goes on, no new command can take that name.', '**Who can join**: the same roles as in [a command](/docs/commands). To somebody without the role, the bot says that they cannot.', '**Language**: the one of the battle and of what the bot says about the giveaway.', '**Battle cry**: see below.'] },
+      { type: 'heading', id: 'battle-cry', text: 'The battle cry' },
+      { type: 'paragraph', text: 'It proves that the winner is there. The last one standing has 30, 45, or 60 seconds to write anything in the chat, and that message lands the final blow on the screen. In the panel you can also give them the win, or not wait any longer.' },
+      { type: 'paragraph', text: 'If they do not write, **the boss wins**. Then you can press **Rematch**: the others come back with the power of the one who fell, without joining again, and another winner is drawn. You can also finish without a winner.' },
+      { type: 'heading', id: 'overlay', text: 'In the overlay' },
+      { type: 'list', items: ['During the sign-up the background is transparent, so people keep seeing your stream.', 'The top left corner of every battle has nothing important: put your camera on top of it in OBS.', 'While the fight goes on, your alerts and your [music](/docs/music) wait, and they go on when it ends. During the sign-up, and after a defeat, alerts show as always.', 'With hundreds of people the battle takes the same time, and the ones who are left at the end are seen well.', 'New battles appear in the panel by themselves, without updating RungeBot.'] },
+      { type: 'heading', id: 'problems', text: 'If something does not work' },
+      { type: 'list', items: ['**The battle is not seen in OBS**: look at whether the panel says that the overlay is connected. The giveaway goes on in the chat anyway.', '**The battles do not load**: they come from rungebot.app, so the computer with OBS needs internet. Meanwhile, the giveaway can be done only in the chat.', '**You closed RungeBot in the middle**: open it again. The giveaway and its people are still there, and if somebody had to write, their time starts again.', '**Somebody should not be in**: remove them from the list in the panel before the fight.'] },
+      { type: 'paragraph', text: 'Your moderators can handle giveaways too, if you let them in the panel. To make one of your own with commands, use [a list](/docs/lists).' },
     ],
   },
   ai: {

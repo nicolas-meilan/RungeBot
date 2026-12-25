@@ -49,6 +49,8 @@ export interface AiHelperMessage {
   text: string;
   results: AiHelperResult[];
   confirmations: AiHelperConfirmation[];
+  /** The page of the panel where what they asked for is done; the panel links to it. */
+  page?: 'giveaways';
   error?: AiHelperErrorCode;
 }
 
