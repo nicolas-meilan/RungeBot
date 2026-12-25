@@ -24,10 +24,10 @@ const last = waiting[waiting.length - 1]!;
 const requestedBy = (name: string) => m.requestedBy.replace('{name}', name);
 ---
 
-<div class="music reveal delay-1" aria-hidden="true" data-music={JSON.stringify(requests)} data-requested-by={m.requestedBy}>
-  <div class="music-win music-app">
+<div class="duo reveal delay-1" aria-hidden="true" data-music={JSON.stringify(requests)} data-requested-by={m.requestedBy}>
+  <div class="duo-win duo-app">
     <div class="win-top"><i></i><i></i><i></i><span>RungeBot</span></div>
-    <div class="music-head"><b>{m.page}</b><span class="music-switch"><i>On</i><span>Off</span></span></div>
+    <div class="duo-head"><b>{m.page}</b><span class="music-switch"><i>On</i><span>Off</span></span></div>
     <div class="music-body">
       <div class="music-card music-player">
         <div class="music-now">
@@ -58,14 +58,14 @@ const requestedBy = (name: string) => m.requestedBy.replace('{name}', name);
       </div>
     </div>
   </div>
-  <div class="music-win music-live">
+  <div class="duo-win duo-live">
     <div class="win-top"><i></i><i></i><i></i><span>{t.hero.stream}</span></div>
     <div class="music-stream stream-scene">
       <span class="stream-live">{t.hero.live}</span>
       <span class="stream-viewers"><Icon name="people" size={12} />128</span>
       <div class="music-video"><div class="art art-road" data-art></div></div>
     </div>
-    <div class="music-chat">
+    <div class="duo-chat">
       <p data-ask><b>{last.by}</b>: {m.ask}</p>
       <p data-reply><b>RungeBot</b>: <span>@{last.by} "{last.title}" was added at position {waiting.length}.</span></p>
     </div>

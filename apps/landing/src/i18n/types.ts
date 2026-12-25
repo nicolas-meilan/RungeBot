@@ -108,8 +108,8 @@ export interface Messages {
       web: string;
       guide: string;
       stageLabel: string;
-      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, alerts, music, AI, settings. */
-      panelMenu: readonly [string, string, string, string, string, string, string, string, string, string];
+      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, alerts, music, giveaways, AI, settings. */
+      panelMenu: readonly [string, string, string, string, string, string, string, string, string, string, string];
       running: string;
       chat: string;
       /** The panel's base follow alert (a test keeps it equal), shown by the real alert page. */
@@ -125,6 +125,19 @@ export interface Messages {
       events: Feature & { follow: string; sub: string; raid: string };
       botName: Feature & { weather: string; join: string; joined: string; caption: string };
       lists: Feature & { playing: string };
+      /** The panel's form of a new giveaway and what the bot says in chat, word for word (a test keeps them equal). */
+      giveaways: Feature & {
+        page: string;
+        prizeLabel: string;
+        prize: string;
+        commandLabel: string;
+        command: string;
+        cry: string;
+        cryHint: string;
+        open: string;
+        opened: string;
+        fight: string;
+      };
       /** What someone types in chat, and the panel's Music page with its words (a test keeps them equal) and songs that do not exist. */
       music: Feature & {
         ask: string;
@@ -182,11 +195,7 @@ export interface Messages {
     data: {
       title: string;
       lead: string;
-      desktop: string;
-      available: string;
-      desktopPoints: readonly Point[];
-      web: string;
-      webPoints: readonly Point[];
+      points: readonly Point[];
     };
     steps: {
       title: string;

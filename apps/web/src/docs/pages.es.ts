@@ -8,7 +8,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     title: 'Primeros pasos',
     summary: 'Qué puede hacer el bot, cómo se arma cada cosa y cómo leer esta guía.',
     blocks: [
-      { type: 'paragraph', text: 'RungeBot responde en el chat de tu canal de Twitch. Todo lo que dice sale de lo que armas en el panel: comandos que escribe la gente, reacciones a lo que se dice en el chat, mensajes automáticos para follows, subs o raids, mensajes cada tantos minutos y listas para colas, sorteos o rankings.' },
+      { type: 'paragraph', text: 'RungeBot responde en el chat de tu canal de Twitch. Todo lo que dice sale de lo que armas en el panel: comandos que escribe la gente, reacciones a lo que se dice en el chat, mensajes automáticos para follows, subs o raids, mensajes cada tantos minutos, sorteos épicos y listas para colas, contadores o rankings.' },
       { type: 'heading', id: 'pieces', text: 'Las piezas' },
       {
         type: 'table',
@@ -23,7 +23,7 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
           ['[Variable](/docs/variables#own)', 'Un secreto del canal, como la clave de una API.', '`API_KEY`'],
           ['[Alerta](/docs/overlay)', 'Lo que se ve y se oye en tu stream, en OBS.', 'Un texto y un sonido cuando alguien te sigue.'],
           ['[Música](/docs/music)', 'Las canciones que pide tu chat.', '`!sr bohemian rhapsody`'],
-          ['[Sorteo](/docs/giveaways)', 'Todos los que se anotan luchan contra una calamidad en pantalla, y el último en pie gana.', '`!participar`'],
+          ['[Sorteo épico](/docs/giveaways)', 'Todos los que se anotan luchan contra una calamidad en pantalla, y el último en pie gana.', '`!participar`'],
         ],
       },
       { type: 'heading', id: 'templates', text: 'Plantillas: texto con partes que cambian' },
@@ -939,10 +939,10 @@ export const PAGES_ES: Record<GuidePageId, DocsPage> = {
     ],
   },
   giveaways: {
-    title: 'Sorteos',
+    title: 'Sorteos épicos',
     summary: 'Todos los que se anotan luchan contra una calamidad en tu overlay, y el último en pie gana.',
     blocks: [
-      { type: 'paragraph', text: 'En **Sorteos**, tu chat se anota con un comando que tú eliges. Cuando empiezas la pelea, todos van contra una calamidad en tu [overlay](/docs/overlay), cada uno con su avatar de Twitch, hasta que queda uno: el ganador. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y la pelea solo lo muestra.' },
+      { type: 'paragraph', text: '**Un sorteo épico es un sorteo que tu chat pelea en tu stream.** En **Sorteos**, tu chat se anota con un comando que tú eliges. Cuando empiezas la pelea, todos van contra una calamidad en tu [overlay](/docs/overlay), cada uno con su avatar de Twitch, hasta que queda uno: el ganador. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y la pelea solo lo muestra.' },
       { type: 'heading', id: 'create', text: 'Hacer un sorteo' },
       { type: 'list', ordered: true, items: ['Si todavía no tienes el overlay en OBS, [agrégalo](/docs/overlay#setup). La pelea usa la misma fuente que tus alertas.', 'En el panel, abre **Sorteos** y elige una pelea. La vista previa muestra cómo es cada una.', 'Escribe qué sorteas, el comando para participar y quién puede hacerlo, y presiona **Abrir la inscripción**. El bot lo anuncia en el chat.', 'La gente escribe el comando. El bot no le responde a cada uno, así no llena el chat: aparecen en el panel y en el overlay.', 'Presiona **¡A pelear!** cuando quieras. El bot dice quién ganó.', 'Después, empieza uno nuevo, o sortea otro premio entre las mismas personas, sin que se anoten otra vez.'] },
       { type: 'note', tone: 'tip', text: 'Con **Probar en el overlay** ves en tu OBS una pelea con gente inventada, sin avisar nada en el chat.' },

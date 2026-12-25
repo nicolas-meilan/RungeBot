@@ -9,16 +9,23 @@ import { LANDING_BASE, LANDING_SITE } from './site.mjs';
 const alerts = fileURLToPath(new URL('../alerts/', import.meta.url));
 const ALERT_FILE = /^\/(alert|clipviewer)\/(index\.html|robot\.webp)$/;
 
-/** The home page shows the alert page, which scripts/join-site.mjs only adds to the published site: `yarn dev:landing` serves it from its app. */
-const alertPages = {
-  name: 'alert-pages',
+const giveaways = fileURLToPath(new URL('../giveaways/', import.meta.url));
+const BATTLE_FILE = /^\/giveaways\/((?:engine|[a-z]+)\/[a-z-]+\.(html|js|css|woff2))$/;
+/** @type {Record<string, string>} */
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp' };
+
+/** The home page shows the alert page and a battle, which scripts/join-site.mjs only adds to the published site: `yarn dev:landing` serves them from their apps. */
+const overlayPages = {
+  name: 'overlay-pages',
   /** @param {import('vite').ViteDevServer} server */
   configureServer(server) {
     server.middlewares.use((request, response, next) => {
-      const file = ALERT_FILE.exec(new URL(request.url ?? '/', 'http://localhost').pathname);
-      const path = file && `${alerts}${file[1]}/${file[2]}`;
+      const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+      const alert = ALERT_FILE.exec(pathname);
+      const battle = BATTLE_FILE.exec(pathname);
+      const path = alert ? `${alerts}${alert[1]}/${alert[2]}` : battle && `${giveaways}${battle[1]}`;
       if (!path || !existsSync(path)) return next();
-      response.setHeader('Content-Type', path.endsWith('.html') ? 'text/html' : 'image/webp');
+      response.setHeader('Content-Type', TYPES[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream');
       createReadStream(path).pipe(response);
     });
   },
@@ -37,6 +44,6 @@ export default defineConfig({
     sitemap({ i18n: { defaultLocale: 'en', locales: { en: 'en', es: 'es' } } }),
   ],
   vite: {
-    plugins: [tailwindcss(), alertPages],
+    plugins: [tailwindcss(), overlayPages],
   },
 });

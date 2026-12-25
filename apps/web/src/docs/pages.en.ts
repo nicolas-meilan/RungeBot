@@ -8,7 +8,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     title: 'Getting started',
     summary: 'What the bot can do, how each piece is built, and how to read this guide.',
     blocks: [
-      { type: 'paragraph', text: 'RungeBot answers in your Twitch channel\'s chat. Everything it says comes from what you set up in the panel: commands people type, reactions to what is said in the chat, automatic messages for follows, subs, or raids, messages every few minutes, and lists for queues, giveaways, or rankings.' },
+      { type: 'paragraph', text: 'RungeBot answers in your Twitch channel\'s chat. Everything it says comes from what you set up in the panel: commands people type, reactions to what is said in the chat, automatic messages for follows, subs, or raids, messages every few minutes, epic giveaways, and lists for queues, counters, or rankings.' },
       { type: 'heading', id: 'pieces', text: 'The pieces' },
       {
         type: 'table',
@@ -23,7 +23,7 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
           ['[Variable](/docs/variables#own)', 'A secret of the channel, such as an API key.', '`API_KEY`'],
           ['[Alert](/docs/overlay)', 'What is seen and heard on stream, in OBS.', 'A text and a sound when somebody follows you.'],
           ['[Music](/docs/music)', 'The songs that your chat asks for.', '`!sr bohemian rhapsody`'],
-          ['[Giveaway](/docs/giveaways)', 'Everybody who joins fights a boss on screen, and the last one standing wins.', '`!join`'],
+          ['[Epic giveaway](/docs/giveaways)', 'Everybody who joins fights a boss on screen, and the last one standing wins.', '`!join`'],
         ],
       },
       { type: 'heading', id: 'templates', text: 'Templates: text with parts that change' },
@@ -938,10 +938,10 @@ export const PAGES_EN: Record<GuidePageId, DocsPage> = {
     ],
   },
   giveaways: {
-    title: 'Giveaways',
+    title: 'Epic giveaways',
     summary: 'Everybody who joins fights a boss in your overlay, and the last one standing wins.',
     blocks: [
-      { type: 'paragraph', text: 'In **Giveaways**, your chat joins with a command that you choose. When you start the fight, everybody goes against a boss in your [overlay](/docs/overlay), each one with their Twitch avatar, until one is left: the winner. RungeBot draws the winner at random when the fight begins, with the same chance for everybody, and the battle only shows it.' },
+      { type: 'paragraph', text: '**An epic giveaway is one that your chat fights on your stream.** In **Giveaways**, your chat joins with a command that you choose. When you start the fight, everybody goes against a boss in your [overlay](/docs/overlay), each one with their Twitch avatar, until one is left: the winner. RungeBot draws the winner at random when the fight begins, with the same chance for everybody, and the battle only shows it.' },
       { type: 'heading', id: 'create', text: 'Do a giveaway' },
       { type: 'list', ordered: true, items: ['If you do not have the overlay in OBS yet, [add it](/docs/overlay#setup). The battle uses the same source as your alerts.', 'In the panel, open **Giveaways** and choose a battle. The preview shows how each one is.', 'Write what you are giving away, the command to join, and who can join, and press **Open the sign-up**. The bot announces it in the chat.', 'People write the command. The bot does not answer each one, so it does not flood the chat: they appear in the panel and in the overlay.', 'Press **Fight!** when you want. The bot says who won.', 'After it, start a new one, or give away another prize among the same people, without joining again.'] },
       { type: 'note', tone: 'tip', text: 'With **Try it in the overlay** you see a battle of made-up people in your OBS, without telling the chat anything.' },
