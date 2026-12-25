@@ -349,7 +349,7 @@ export const en: Messages = {
       {
         title: 'Song requests and YouTube',
         paragraphs: [
-          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link and sends it the name of a song to search for it (with your YouTube key, if you save one), and the panel asks its player for the videos of a playlist you import. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
+          'Song requests are off until you turn them on. They use YouTube API Services: the overlay plays each song in YouTube\'s own player, RungeBot asks YouTube for the title of a link and sends it the name of a song to search for it (with your YouTube key, if you save one), and the panel asks its player for the videos of a playlist you import; if the player gives none, RungeBot asks YouTube for that list, sending it only the playlist. YouTube never gets who asked for a song. Its player may use cookies and collects data as it does on any site.',
           'What YouTube does with that data is in the Google Privacy Policy: https://policies.google.com/privacy. You can delete your key in Music, and revoke it in your Google account.',
         ],
       },
