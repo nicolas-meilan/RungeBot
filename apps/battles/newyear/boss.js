@@ -35,7 +35,15 @@ const X = 376,
 const height = (p) => lerp(BOTTOM, TOP, clamp(p.life));
 const PEOPLE = Array.from({ length: 74 }, (_, i) => {
   const r = rng(i * 97 + 5);
-  return { x: (i % 37) * 13.4 + r() * 8 - 4, row: i < 37 ? 0 : 1, beat: r() * 6, color: SPARKS[(r() * 6) | 0], hat: r(), arms: r() > 0.45, light: r() > 0.72 };
+  return {
+    x: (i % 37) * 13.4 + r() * 8 - 4,
+    row: i < 37 ? 0 : 1,
+    beat: r() * 6,
+    color: SPARKS[(r() * 6) | 0],
+    hat: r(),
+    arms: r() > 0.45,
+    light: r() > 0.72,
+  };
 });
 /** One firework: it opens, falls, and goes out. `k` goes from 0 to 1. */
 const firework = (x, y, k, size, color, seed, thick = 1) => {
@@ -67,7 +75,7 @@ export const boss = {
       ['#2a1f5c', 24, 74, 50, 0.72],
       ['#17123c', 34, 96, 58, 0.6],
     ])
-      for (let x = -8; x < W; ) {
+      for (let x = -8; x < W;) {
         const w = width * (0.7 + r() * 0.7),
           y = base - r() * tall + Math.abs(x - 230) * 0.06;
         rect(x, y, w, 180 - y, color);
@@ -121,7 +129,15 @@ export const boss = {
         k = clock - turn,
         r = rng(turn * 53 + i * 17);
       if (clock < 0) continue;
-      firework(finale ? 30 + r() * 420 : 180 + r() * 120, (finale ? 34 : 40) + r() * (finale ? 70 : 24), k, (finale ? 34 : 14) + r() * (finale ? 24 : 6), SPARKS[(r() * 6) | 0], r() * 3, finale && i % 2 ? 2 : 1);
+      firework(
+        finale ? 30 + r() * 420 : 180 + r() * 120,
+        (finale ? 34 : 40) + r() * (finale ? 70 : 24),
+        k,
+        (finale ? 34 : 14) + r() * (finale ? 24 : 6),
+        SPARKS[(r() * 6) | 0],
+        r() * 3,
+        finale && i % 2 ? 2 : 1,
+      );
     }
     for (const q of PEOPLE) {
       const jump = Math.max(0, sin(t * (finale ? 9 : 5) + q.beat)) * (finale ? 5 : 2.5),

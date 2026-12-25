@@ -18,6 +18,38 @@
       "thumbnail": "https://rungebot.app/battles/kraken/thumbnail.webp"
     },
     {
+      "id": "cat",
+      "contract": 1,
+      "name": { "es": "Michi", "en": "Kitty" },
+      "fighters": { "es": "Ratones", "en": "Mice" },
+      "url": "https://rungebot.app/battles/cat/",
+      "thumbnail": "https://rungebot.app/battles/cat/thumbnail.webp"
+    },
+    {
+      "id": "alien",
+      "contract": 1,
+      "name": { "es": "Nave", "en": "Alien" },
+      "fighters": { "es": "Granjeros", "en": "Farmers" },
+      "url": "https://rungebot.app/battles/alien/",
+      "thumbnail": "https://rungebot.app/battles/alien/thumbnail.webp"
+    },
+    {
+      "id": "oni",
+      "contract": 1,
+      "name": { "es": "Oni", "en": "Oni" },
+      "fighters": { "es": "Ninjas", "en": "Ninjas" },
+      "url": "https://rungebot.app/battles/oni/",
+      "thumbnail": "https://rungebot.app/battles/oni/thumbnail.webp"
+    },
+    {
+      "id": "pharaoh",
+      "contract": 1,
+      "name": { "es": "Faraón", "en": "Pharaoh" },
+      "fighters": { "es": "Exploradores", "en": "Explorers" },
+      "url": "https://rungebot.app/battles/pharaoh/",
+      "thumbnail": "https://rungebot.app/battles/pharaoh/thumbnail.webp"
+    },
+    {
       "id": "titan",
       "contract": 1,
       "name": { "es": "Titán", "en": "Titan" },

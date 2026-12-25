@@ -17,6 +17,12 @@ describe('the published catalog of battles', () => {
     expect((catalog as { battles: { contract: number }[] }).battles.every(({ contract }) => contract === BATTLE_CONTRACT)).toBe(true);
   });
 
+  it('starts with the dragon and the kraken, and ends with the holidays: the panel shows them in this order', () => {
+    const ids = battles.map(({ id }) => id);
+    expect(ids.slice(0, 2)).toEqual(['dragon', 'kraken']);
+    expect(ids.slice(-2)).toEqual(['santa', 'newyear']);
+  });
+
   it.each(battles)('$id has its page, its picture, and its names', ({ id, url, thumbnail, name, fighters }) => {
     expect(url).toBe(`https://rungebot.app/battles/${id}/`);
     expect(thumbnail).toBe(`https://rungebot.app/battles/${id}/thumbnail.webp`);
