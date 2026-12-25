@@ -78,7 +78,8 @@ const canvas = document.getElementById('battle'),
 const world = newCanvas(W, H),
   fx = newCanvas(W, H),
   layer = newCanvas(W, H),
-  back = newCanvas(W, H);
+  back = newCanvas(W, H),
+  sky = newCanvas(W, 1);
 let S;
 const reset = () => {
   S = {
@@ -823,6 +824,87 @@ const CAMERA = { w: 164, h: 98 };
 
 /* The texts, on top, at the size of the screen. Coordinates are the world's. */
 let K = 1;
+/* Where the 16:9 stage begins on the view: a canvas of another shape has something at its sides, or above and below. */
+let ox = 0,
+  oy = 0;
+/**
+ * Each pixel of the world takes a whole number of the view's (4 on 1920 x 1080), so all of them are the same size, and the
+ * browser fits the view to a canvas that is not a multiple. Without it some rows are wider than others and it looks stretched.
+ */
+const measure = () => {
+  const dpr = Math.min(2, devicePixelRatio || 1),
+    fit = Math.min(innerWidth / W, innerHeight / H) * dpr || 1;
+  K = clamp(Math.ceil(fit - 0.02), 1, 8);
+  const cw = Math.max(W * K, R(((innerWidth * dpr) / fit) * K)),
+    ch = Math.max(H * K, R(((innerHeight * dpr) / fit) * K));
+  if (canvas.width !== cw || canvas.height !== ch) {
+    canvas.width = cw;
+    canvas.height = ch;
+  }
+  ox = Math.floor((cw - W * K) / 2);
+  // The sign of the lobby stays at the bottom of the screen.
+  oy = S.phase === 'lobby' ? ch - H * K : Math.floor((ch - H * K) / 2);
+};
+/** Paints over the whole view, whatever its shape. */
+const cover = (style) => {
+  view.fillStyle = style;
+  view.fillRect(-ox, -oy, canvas.width, canvas.height);
+};
+/** Below it there is only ground, in every battle. */
+const GROUND = 182;
+/** The top row of the background, without its stars: they would be lines. */
+const clearSky = () => {
+  sky.drawImage(back.canvas, 0, 0);
+  const row = sky.getImageData(0, 0, W, 1),
+    px = new Uint32Array(row.data.buffer);
+  for (let x = 1; x < W - 2; x++) {
+    if (px[x] === px[x - 1]) continue;
+    if (px[x + 1] === px[x - 1] || px[x + 2] === px[x - 1]) px[x] = px[x - 1];
+  }
+  sky.putImageData(row, 0, 0);
+};
+/** What a canvas that is not 16:9 shows around the stage: the ground and the sides mirrored, the sky going on up, and all of it darker. */
+const surround = (x, y, w, h) => {
+  const tile = (dx, flip) => {
+    view.save();
+    view.translate(dx + (flip ? w : 0), y);
+    view.scale(flip ? -1 : 1, 1);
+    view.drawImage(back.canvas, 0, 0, w, h);
+    view.restore();
+  };
+  const fade = (x0, y0, x1, y1) => {
+    const g = view.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, '#0b071200');
+    g.addColorStop(1, '#0b0712d9');
+    return g;
+  };
+  if (ox) {
+    for (let n = 1; n * w < ox + w; n++) {
+      tile(x - n * w, n % 2);
+      tile(x + n * w, n % 2);
+    }
+    view.fillStyle = fade(0, 0, -ox, 0);
+    view.fillRect(-ox, 0, ox, H * K);
+    view.fillStyle = fade(W * K, 0, W * K + ox, 0);
+    view.fillRect(W * K, 0, ox + 1, H * K);
+  }
+  if (oy) {
+    view.drawImage(sky.canvas, x, -oy, w, y + oy + 1);
+    // Only the ground, back and forth: what stands on it would be upside down.
+    const floor = (h * (H - GROUND)) / H;
+    for (let n = 0; y + h + n * floor < H * K + oy; n++) {
+      view.save();
+      view.translate(x, y + h + (n % 2 ? n : n + 1) * floor);
+      view.scale(1, n % 2 ? 1 : -1);
+      view.drawImage(back.canvas, 0, GROUND, W, H - GROUND, 0, 0, w, floor);
+      view.restore();
+    }
+    view.fillStyle = fade(0, 0, 0, -oy);
+    view.fillRect(0, -oy, W * K, oy);
+    view.fillStyle = fade(0, H * K, 0, H * K + oy);
+    view.fillRect(0, H * K, W * K, oy + 1);
+  }
+};
 const text = (value, x, y, size, color = '#fff', { align = 'center', stroke = '#0b0712', max = 0, width = 0.22 } = {}) => {
   view.font = `${size * K}px Pixel, "Segoe UI Emoji", system-ui, sans-serif`;
   view.textAlign = align;
@@ -894,27 +976,22 @@ const names = () => {
   }
 };
 const draw = () => {
-  const scale = Math.min(innerWidth / 16, innerHeight / 9) / 30,
-    dpr = Math.min(2, devicePixelRatio || 1),
-    cw = Math.max(1, R(W * scale * dpr)),
-    ch = Math.max(1, R(H * scale * dpr));
-  if (canvas.width !== cw || canvas.height !== ch) {
-    canvas.width = cw;
-    canvas.height = ch;
-    canvas.style.width = `${cw / dpr}px`;
-    canvas.style.height = `${ch / dpr}px`;
-  }
-  K = cw / W;
+  measure();
+  const cw = W * K,
+    ch = H * K;
   paintWorld();
   view.imageSmoothingEnabled = false;
   view.setTransform(1, 0, 0, 1, 0, 0);
   view.globalAlpha = 1;
-  view.clearRect(0, 0, cw, ch);
+  view.clearRect(0, 0, canvas.width, canvas.height);
+  view.setTransform(1, 0, 0, 1, ox, oy);
   if (S.phase === 'lobby') {
     paintLobby();
     return;
   }
   if (S.phase === 'end') return;
+  /* Long enough for the rays to reach the corners of any canvas. */
+  const far = K * Math.max(1, canvas.width / cw, canvas.height / ch);
   const champ = S.fighters[0],
     close =
       S.phase === 'duel'
@@ -935,18 +1012,19 @@ const draw = () => {
     vh = H / z,
     vx = clamp(cx - vw / 2 + sx, 0, W - vw),
     vy = clamp(cy - vh / 2 + sy, 0, H - vh);
-  view.drawImage(world.canvas, vx, vy, vw, vh, 0, 0, cw, ch);
+  const whole = [-vx * z * K, -vy * z * K, W * z * K, H * z * K];
+  surround(...whole);
+  view.drawImage(world.canvas, ...whole);
   const at = (x, y) => [(x - vx) * z, (y - vy) * z];
   const dim = S.phase === 'duel' || S.phase === 'finish' ? close * 0.45 : 0;
   if (dim) {
     const g = view.createRadialGradient(cw * 0.5, ch * 0.6, ch * 0.3, cw * 0.5, ch * 0.6, ch * 1.05);
     g.addColorStop(0, 'transparent');
     g.addColorStop(1, `rgba(8,4,14,${dim * 2})`);
-    view.fillStyle = g;
-    view.fillRect(0, 0, cw, ch);
+    cover(g);
   }
   paintFighters(at, z);
-  view.drawImage(fx.canvas, vx, vy, vw, vh, 0, 0, cw, ch);
+  view.drawImage(fx.canvas, ...whole);
   names();
   bar();
   for (const q of S.nums) {
@@ -1036,8 +1114,7 @@ const draw = () => {
   }
   if (S.phase === 'win') {
     const k = ease(S.t * 2);
-    view.fillStyle = `rgba(14,8,24,${0.72 * k})`;
-    view.fillRect(0, 0, cw, ch);
+    cover(`rgba(14,8,24,${0.72 * k})`);
     view.save();
     view.translate(cw / 2, 158 * K);
     for (let i = 0; i < 14; i++) {
@@ -1045,8 +1122,8 @@ const draw = () => {
       view.fillStyle = i % 2 ? '#ffd75e22' : '#ffd75e12';
       view.beginPath();
       view.moveTo(0, 0);
-      view.lineTo(420 * K, -46 * K);
-      view.lineTo(420 * K, 46 * K);
+      view.lineTo(420 * far, -46 * far);
+      view.lineTo(420 * far, 46 * far);
       view.fill();
       if (i === 0) view.rotate(S.t * 0.15);
     }
@@ -1072,8 +1149,7 @@ const draw = () => {
   }
   if (S.phase === 'lose' && S.t > 2.2) {
     const k = ease((S.t - 2.2) * 2);
-    view.fillStyle = `rgba(30,4,12,${0.5 * k})`;
-    view.fillRect(0, 0, cw, ch);
+    cover(`rgba(30,4,12,${0.5 * k})`);
     text(T.lose, 130, 134, 32 * (1.5 - 0.5 * k), '#ff5b5b', { max: 236 });
     text(champ.name, 130, 158, 18, '#fff', { max: 230 });
     text(T.lose2, 130, 171, 10, '#f2c9cf', { max: 230 });
@@ -1081,8 +1157,7 @@ const draw = () => {
   if (S.phase === 'rematch') {
     const name = S.fallen?.name ?? '',
       dark = S.t < 4.4 ? 0.72 : 0.72 * (1 - ease((S.t - 4.4) / 0.8));
-    view.fillStyle = `rgba(10,6,22,${dark})`;
-    view.fillRect(0, 0, cw, ch);
+    cover(`rgba(10,6,22,${dark})`);
     if (S.t < 4.4 && S.fallen) {
       const k = ease(S.t / 1.3),
         x = lerp(S.fallen.x, 240, k),
@@ -1092,8 +1167,7 @@ const draw = () => {
       g.addColorStop(0, '#fff2b0');
       g.addColorStop(0.3, '#ffd75e88');
       g.addColorStop(1, 'transparent');
-      view.fillStyle = g;
-      view.fillRect(0, 0, cw, ch);
+      cover(g);
       view.drawImage(fx.canvas, 0, 0, cw, ch);
       view.save();
       view.globalAlpha = 0.92;
@@ -1117,8 +1191,8 @@ const draw = () => {
         view.fillStyle = '#ffd75e1c';
         view.beginPath();
         view.moveTo(0, 0);
-        view.lineTo(500 * K, -40 * K);
-        view.lineTo(500 * K, 40 * K);
+        view.lineTo(500 * far, -40 * far);
+        view.lineTo(500 * far, 40 * far);
         view.fill();
       }
       view.restore();
@@ -1128,8 +1202,7 @@ const draw = () => {
     }
   }
   if (S.flash > 0) {
-    view.fillStyle = `rgba(255,255,255,${S.flash})`;
-    view.fillRect(0, 0, cw, ch);
+    cover(`rgba(255,255,255,${S.flash})`);
   }
 };
 
@@ -1264,6 +1337,7 @@ const demo = async () => {
 export const startBattle = async (boss) => {
   B = boss;
   on(back, () => B.background());
+  clearSky();
   await document.fonts.load('20px Pixel', 'Añ').catch(() => undefined);
   const alone = parent === window || params.has('demo');
   addEventListener('message', (e) => {

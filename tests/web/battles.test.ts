@@ -30,6 +30,7 @@ const load = async <T>(file: string): Promise<T> => (await import(/* @vite-ignor
 const CAMERA = { width: 164, height: 98 };
 const FRAME = 0.05;
 
+let pictures: { width: number; height: number; to: number[] }[];
 let texts: { value: string; x: number; y: number }[];
 let frames: ((now: number) => void)[];
 let now: number;
@@ -42,6 +43,7 @@ const fakeContext = (canvas: HTMLCanvasElement) =>
       if (key === 'measureText') return (value: string) => ({ width: value.length * 6 });
       if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => ({ addColorStop: () => undefined });
       if (key === 'getImageData') return (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) });
+      if (key === 'drawImage') return (from: HTMLCanvasElement, ...to: number[]) => void (canvas.id && pictures.push({ width: from.width, height: from.height, to }));
       if (key === 'fillText') return (value: string, x: number, y: number) => void texts.push({ value, x, y });
       return () => undefined;
     },
@@ -50,6 +52,7 @@ const fakeContext = (canvas: HTMLCanvasElement) =>
 beforeEach(() => {
   vi.resetModules();
   texts = [];
+  pictures = [];
   frames = [];
   now = 0;
   overlay = { postMessage: vi.fn() };
@@ -114,6 +117,31 @@ describe('the fight', () => {
     page.pass(1);
     expect(page.shows('!sorteo')).toBe(true);
     expect(page.poses).toHaveLength(0);
+  });
+
+  it.each([
+    ['1280 x 720', 1280, 720, 3, 1440, 810],
+    ['1920 x 1080', 1920, 1080, 4, 1920, 1080],
+    ['2560 x 1440', 2560, 1440, 6, 2880, 1620],
+    ['3840 x 2160', 3840, 2160, 8, 3840, 2160],
+    ['ultrawide', 2560, 1080, 4, 2560, 1080],
+    ['vertical', 1080, 1920, 3, 1440, 2560],
+    ['the size OBS gives a new source', 800, 600, 2, 960, 720],
+  ])('fills a canvas of %s without stretching: every pixel of the world is the same size', async (_name, width, height, unit, viewWidth, viewHeight) => {
+    vi.stubGlobal('innerWidth', width);
+    vi.stubGlobal('innerHeight', height);
+    const page = await open(await scene('dragon'));
+    page.send(fight(5));
+    page.pass(3);
+    pictures = [];
+    page.pass(FRAME);
+    const canvas = document.querySelector('canvas')!;
+    expect([canvas.width, canvas.height]).toEqual([viewWidth, viewHeight]);
+    // The same shape as the screen, so the browser does not stretch it either.
+    expect(canvas.width / canvas.height).toBeCloseTo(width / height, 2);
+    const worlds = pictures.filter((picture) => picture.width === 480 && picture.height === 270 && picture.to.length === 4).map(({ to }) => to.slice(2));
+    expect(worlds.length).toBeGreaterThan(0);
+    for (const size of worlds) expect(size).toEqual([480 * unit, 270 * unit]);
   });
 
   it.each([1, 2, 14, 300])('takes life from the boss only when a blow lands, with %i people', async (count) => {
