@@ -258,6 +258,10 @@ const SHOT = {
   fire: ['#fff2ae', '#ffb347', '#ff7a2f', '#c2371f'],
   ink: ['#cf95e4', '#7a3fa0', '#3a1c5a', '#37d3c4'],
   plasma: ['#ffffff', '#ffb3c8', '#ff3d6e', '#8f1238'],
+  yarn: ['#ffd9ec', '#ff8cc0', '#e0508f', '#a02a63'],
+  foxfire: ['#ffffff', '#a8f0ff', '#46a6ff', '#2b4bd0'],
+  ray: ['#ffffff', '#d4ff9a', '#6fe03a', '#2a8a2a'],
+  curse: ['#f6ffd0', '#7dffb0', '#1fc98a', '#d8a531'],
   bolt: ['#ffffff', '#fff6b0', '#7fe0ff', '#4a7dff'],
   ice: ['#ffffff', '#cfeaff', '#7fbcf5', '#3f6fc0'],
 };

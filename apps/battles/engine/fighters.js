@@ -1,7 +1,7 @@
-import { G, newCanvas, on, sin, rng, hash, rect, ell, poly, shade } from './pixels.js';
+import { G, newCanvas, on, sin, rng, hash, rect, ell, poly, limb, shade } from './pixels.js';
 /*
  * Who fights: a body drawn here, with the Twitch avatar of each one as its face, and their chat color on what they wear. Each battle has its own
- * kind: soldiers, pirates, elves, partygoers, or ships. Without an avatar (or until it loads) the face is a drawn one.
+ * kind: soldiers, pirates, mice, ninjas, elves, ships, and so on. Without an avatar (or until it loads) the face is a drawn one.
  */
 export const SW = 30,
   SH = 34,
@@ -17,6 +17,18 @@ export const legs = (step, a, b, boot) => {
   rect(13 + k, 26, 3, 5, b);
   rect(8 + l, 29, 4, 2, boot);
   rect(13 + k, 29, 4, 2, boot);
+};
+/** What is held upright, and points ahead in a blow; `tip` paints its end. */
+const held = {
+  stick(hit, y, c, tip) {
+    if (hit) {
+      rect(16, y, 10, 1, c);
+      tip(26, y, true);
+    } else {
+      rect(21, 10, 1, 18, c);
+      tip(21, 9, false);
+    }
+  },
 };
 /** `body` goes under the face and `over` on top of it. */
 export const KINDS = {
@@ -274,6 +286,239 @@ export const KINDS = {
       }
     },
   },
+
+  mouse: {
+    weapons: ['needle', 'fork', 'cheese'],
+    ranged: ['cheese'],
+    shot: 'ball',
+    body(o, step, hit) {
+      limb(
+        [
+          [8, 26],
+          [3, 28],
+          [1, 23],
+          [3, 19],
+        ],
+        0.8,
+        0.6,
+        '#f0a0b4',
+        20,
+      );
+      legs(step, '#8d8a9c', '#aaa7ba', '#f0a0b4');
+      rect(7, 19, 11, 8, '#aaa7ba');
+      rect(7, 19, 11, 5, o.color);
+      rect(11, 19, 3, 8, '#e6e3f0');
+      rect(7, 24, 11, 1, shade(o.color, -0.35));
+      const y = hit ? 20 : 22;
+      rect(16, y, 4, 2, '#aaa7ba');
+      if (o.weapon === 'needle') {
+        if (hit) {
+          rect(19, y, 10, 1, '#eef2ff');
+          rect(19, y - 1, 2, 3, '#ff5a7a');
+        } else {
+          rect(20, 9, 1, 13, '#eef2ff');
+          rect(19, 21, 3, 2, '#ff5a7a');
+        }
+      }
+      if (o.weapon === 'fork')
+        held.stick(hit, y, '#d7ddec', (x, q, flat) => {
+          for (const i of [-2, 0, 2])
+            if (flat) rect(x - 1, q + i, 4, 1, '#eef2ff');
+            else rect(x + i, q - 4, 1, 5, '#eef2ff');
+          if (flat) rect(x - 1, q - 2, 1, 5, '#eef2ff');
+          else rect(x - 2, q, 5, 1, '#eef2ff');
+        });
+      if (o.weapon === 'cheese') {
+        poly(
+          [
+            [18, y + 2],
+            [27, y - 3],
+            [27, y + 3],
+            [18, y + 3],
+          ],
+          '#ffce4a',
+        );
+        rect(22, y + 1, 1, 1, '#c98a1e');
+        rect(25, y, 1, 1, '#c98a1e');
+      }
+    },
+    over(o) {
+      for (const x of [4, 21]) {
+        ell(x, 5, 4.5, 4.5, '#aaa7ba');
+        ell(x, 5, 2.6, 2.6, '#f7b0c2');
+      }
+      rect(7, 3, 11, 3, '#aaa7ba');
+      rect(7, 3, 11, 1, '#cbc8d8');
+      if (o.r < 0.5) {
+        rect(9, 1, 7, 3, o.color);
+        rect(7, 3, 11, 1, shade(o.color, -0.3));
+      }
+      for (const x of [2, 19]) {
+        rect(x, 14, 4, 1, '#ffffffaa');
+        rect(x, 17, 4, 1, '#ffffffaa');
+      }
+    },
+  },
+  ninja: {
+    weapons: ['katana', 'kunai', 'staff', 'katana'],
+    ranged: ['kunai'],
+    shot: 'bow',
+    body(o, step, hit) {
+      const c = '#4a4a78',
+        l = '#6d6ea6';
+      legs(step, c, l, '#24223c');
+      rect(7, 19, 11, 8, c);
+      poly(
+        [
+          [8, 19],
+          [13, 25],
+          [17, 19],
+        ],
+        l,
+      );
+      rect(7, 24, 11, 2, o.color);
+      rect(5, 24, 2, 5, o.color);
+      const y = hit ? 20 : 22;
+      rect(16, y, 4, 2, l);
+      if (o.weapon === 'katana') {
+        if (hit) {
+          rect(19, y - 1, 1, 4, '#ffd75e');
+          rect(20, y, 10, 1, '#f4f8ff');
+          rect(20, y + 1, 9, 1, '#9aa6c4');
+        } else {
+          rect(20, 9, 1, 12, '#f4f8ff');
+          rect(21, 8, 1, 12, '#9aa6c4');
+          rect(19, 21, 4, 1, '#ffd75e');
+          rect(20, 22, 1, 3, o.color);
+        }
+      }
+      if (o.weapon === 'kunai') {
+        rect(20, y, 3, 1, '#8a5a34');
+        poly(
+          [
+            [23, y - 1],
+            [28, y + 0.5],
+            [23, y + 2],
+          ],
+          '#d7ddec',
+        );
+      }
+      if (o.weapon === 'staff') held.stick(hit, y, '#c98544', (x, q) => rect(x, q, 2, 2, '#ffd75e'));
+    },
+    over(o) {
+      rect(4, 3, 16, 4, '#4a4a78');
+      rect(4, 3, 16, 1, '#8384bd');
+      rect(4, 6, 3, 13, '#4a4a78');
+      rect(18, 6, 2, 13, '#4a4a78');
+      rect(4, 7, 16, 2, o.color);
+      rect(10, 6, 5, 3, '#c3ccdf');
+      rect(1, 7, 3, 2, o.color);
+      rect(0, 9, 2, 4, shade(o.color, -0.25));
+      rect(6, 17, 13, 2, '#4a4a78');
+    },
+  },
+  farmer: {
+    weapons: ['pitchfork', 'shovel', 'corn', 'pitchfork'],
+    ranged: ['corn'],
+    shot: 'ball',
+    body(o, step, hit) {
+      legs(step, '#33589a', '#4470b8', '#5b3a22');
+      rect(7, 19, 11, 8, o.color);
+      rect(8, 21, 9, 6, '#4470b8');
+      rect(8, 19, 2, 3, '#4470b8');
+      rect(15, 19, 2, 3, '#4470b8');
+      rect(9, 21, 1, 1, '#ffd75e');
+      rect(15, 21, 1, 1, '#ffd75e');
+      rect(11, 23, 3, 2, '#33589a');
+      const y = hit ? 20 : 22;
+      rect(16, y, 4, 2, o.color);
+      if (o.weapon === 'pitchfork')
+        held.stick(hit, y, '#a9713f', (x, q, flat) => {
+          for (const i of [-3, 0, 3])
+            if (flat) rect(x - 2, q + i, 5, 1, '#d7ddec');
+            else rect(x + i, q - 5, 1, 6, '#d7ddec');
+          if (flat) rect(x - 2, q - 3, 1, 7, '#d7ddec');
+          else rect(x - 3, q, 7, 1, '#d7ddec');
+        });
+      if (o.weapon === 'shovel')
+        held.stick(hit, y, '#a9713f', (x, q, flat) => {
+          if (flat) rect(x - 2, q - 2, 5, 5, '#aab4cb');
+          else rect(x - 2, q - 5, 5, 6, '#aab4cb');
+        });
+      if (o.weapon === 'corn') {
+        rect(19, y - 1, 7, 3, '#ffd24a');
+        for (let i = 0; i < 3; i++) rect(20 + i * 2, y, 1, 1, '#d89a1e');
+        rect(17, y - 1, 3, 3, '#5f9440');
+        if (hit) rect(27, y, 2, 1, '#fff');
+      }
+    },
+    over(o) {
+      ell(12, 6, 13, 2.4, '#c99a34');
+      ell(12, 5, 13, 2, '#f0cc66');
+      rect(6, 0, 13, 5, '#f0cc66');
+      rect(6, 0, 13, 1, '#ffe89a');
+      rect(6, 3, 13, 2, o.r < 0.5 ? '#a8323a' : o.color);
+    },
+  },
+  explorer: {
+    weapons: ['torch', 'pistol', 'pick', 'torch'],
+    ranged: ['pistol'],
+    shot: 'ball',
+    body(o, step, hit) {
+      legs(step, '#8a6a40', '#a5824f', '#4a2c1a');
+      rect(5, 19, 3, 8, '#6b4426');
+      rect(7, 19, 11, 8, '#d8bc84');
+      rect(7, 19, 3, 8, '#b89a62');
+      poly(
+        [
+          [8, 19],
+          [13, 23],
+          [17, 19],
+        ],
+        o.color,
+      );
+      rect(7, 25, 11, 1, '#5b2f1c');
+      rect(12, 25, 2, 1, '#ffd75e');
+      const y = hit ? 20 : 22;
+      rect(16, y, 4, 2, '#d8bc84');
+      if (o.weapon === 'torch') {
+        const [x, q] = hit ? [27, y] : [21, 13];
+        if (hit) rect(19, y, 7, 2, '#7a4a2a');
+        else rect(20, 15, 2, 9, '#7a4a2a');
+        ell(x, q, 3, 3.6, '#ff7a2f');
+        ell(x, q + 1, 1.6, 2.2, '#ffe08a');
+      }
+      if (o.weapon === 'pistol') {
+        rect(19, y - 1, 7, 2, '#8b95ad');
+        rect(19, y + 1, 2, 3, '#7a4a2a');
+        if (hit) rect(26, y - 2, 3, 4, '#ffe08a');
+      }
+      if (o.weapon === 'pick')
+        held.stick(hit, y, '#8a5a34', (x, q, flat) => {
+          if (flat) {
+            rect(x, q - 4, 2, 9, '#aab4cb');
+            rect(x - 1, q - 5, 2, 2, '#eef2ff');
+          } else {
+            rect(x - 4, q, 9, 2, '#aab4cb');
+            rect(x + 4, q + 1, 2, 2, '#eef2ff');
+          }
+        });
+    },
+    over(o) {
+      if (o.r < 0.55) {
+        ell(12, 6, 12, 1.8, '#6b4426');
+        rect(6, 0, 13, 6, '#8a5a34');
+        rect(6, 0, 13, 1, '#b07a48');
+        rect(11, 0, 3, 1, '#6b4426');
+        rect(6, 4, 13, 2, o.color);
+      } else {
+        ell(12, 6, 11, 1.8, '#c9b282');
+        ell(12, 4, 8, 4, '#eadbb0');
+        rect(5, 5, 15, 1, o.color);
+      }
+    },
+  },
+
   ship: {
     weapons: ['laser', 'laser', 'ram'],
     ranged: ['laser'],
@@ -365,6 +610,48 @@ export const GRAVES = {
     rect(x - 5, y - 2 * k, 10, 1, gold ? '#fff2b0' : '#4fe0c8');
     rect(x - 1, y - 14 * k, 3, 3, '#fff2ae');
   },
+
+  mouse(x, y, k, gold) {
+    poly(
+      [
+        [x - 7, y],
+        [x + 6, y - 9 * k],
+        [x + 7, y],
+      ],
+      gold ? '#ffd75e' : '#f0b83a',
+    );
+    poly(
+      [
+        [x - 7, y],
+        [x + 7, y - 3 * k],
+        [x + 7, y],
+      ],
+      gold ? '#fff2b0' : '#ffd76a',
+    );
+    rect(x + 2, y - 6 * k, 2, 2, '#b87a1e');
+  },
+  ninja(x, y, k, gold) {
+    rect(x, y - 13 * k, 2, 9 * k, gold ? '#fff2b0' : '#c9d3e6');
+    rect(x - 2, y - 13 * k, 6, 1, '#ffd75e');
+    rect(x, y - 17 * k, 2, 4, gold ? '#ffd75e' : '#5a2a8a');
+    rect(x + 2, y - 16 * k, 4, 1, '#ee5a55');
+    ell(x, y - 1, 6, 2, '#454268');
+  },
+  farmer(x, y, k, gold) {
+    ell(x, y - 2 * k, 8, 4 * k, gold ? '#ffd75e' : '#d8a840');
+    ell(x, y - 5 * k, 6, 1.4, '#f0cc66');
+    rect(x - 3, y - 9 * k, 6, 4 * k, '#f0cc66');
+    rect(x - 3, y - 6 * k, 6, 1, '#a8323a');
+  },
+  explorer(x, y, k, gold) {
+    ell(x, y - 1, 7, 2, '#b98a46');
+    ell(x, y - 5 * k, 4, 4 * k, gold ? '#ffd75e' : '#f0ead8');
+    rect(x - 3, y - 6 * k, 2, 2, '#2a180c');
+    rect(x + 1, y - 6 * k, 2, 2, '#2a180c');
+    ell(x, y - 9 * k, 7, 1.4, '#6b4426');
+    rect(x - 4, y - 12 * k, 8, 3 * k, '#8a5a34');
+  },
+
   ship(x, y, k, gold, clock) {
     poly(
       [
