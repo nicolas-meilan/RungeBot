@@ -72,15 +72,17 @@ export const es: Messages = {
       followAlert: '💜 ¡Gracias por el follow, {DATA.user_name}! ✨ ¡Qué bueno verte por aquí! 🎮',
     },
     features: {
-      title: 'Todo lo que tu stream necesita, en una app',
+      title: 'Todo lo que tu stream de Twitch necesita, en una app',
       lead: 'Sin suscripciones, sin código. Lo editas todo desde un panel pensado para streamers y sus mods.',
       commands: {
         title: 'Comandos que hacen más que responder',
+        guide: 'Cómo crear un comando',
         text: 'Arma respuestas con variables, elecciones al azar, condiciones y llamadas a cualquier API. Cooldowns, comandos solo para mods y alias, a un click.',
         ticks: ['Plantillas con {USER.displayName}, {random}, {if} y listas', 'Llama APIs externas y usa la respuesta en el chat'],
       },
       events: {
         title: 'Cada follow, sub y raid se nota',
+        guide: 'Cómo agradecer follows, subs y raids',
         text: 'Reacciona a follows, suscripciones, bits, raids y recompensas de puntos con mensajes, alertas en el overlay y texto a voz.',
         ticks: ['Eventos de Twitch y canjes de puntos del canal', 'Timers que solo corren mientras estás en vivo'],
         follow: 'empezó a seguirte',
@@ -89,6 +91,7 @@ export const es: Messages = {
       },
       botName: {
         title: 'Tu bot, con el nombre que quieras',
+        guide: 'Cómo ponerle nombre a tu bot',
         text: 'El bot es una cuenta de Twitch que tú eliges: puede llevar el nombre de tu canal, el de tu comunidad o ser tu propia cuenta. Sin pagar extra y sin quedar atado a un nombre fijo.',
         ticks: ['Cualquier cuenta de Twitch que vincules: una segunda cuenta o la tuya', 'Con su foto y su color: en el chat se ve tu marca, no la nuestra'],
         weather: '21° en Buenos Aires, @sofi.exe',
@@ -98,11 +101,12 @@ export const es: Messages = {
       },
       lists: {
         title: 'Colas, contadores y rankings, sin planillas',
+        guide: 'Cómo armar un contador de muertes',
         text: 'Las listas guardan quién juega después contigo, cuántas veces moriste, el ranking de un torneo o lo que necesites. Tus comandos las leen y las cambian.',
         playing: 'jugando',
       },
       giveaways: {
-        title: 'Sorteos épicos: tu chat pelea y el último en pie gana',
+        title: 'Sorteos épicos en Twitch: tu chat pelea y el último en pie gana',
         text: 'Tus espectadores se anotan con un comando y aparecen en tu stream con su avatar de Twitch, todos contra una calamidad. Van cayendo hasta que queda uno: el ganador. Se sortea al azar, con la misma probabilidad para todos.',
         ticks: ['Un dragón, un kraken, una nave: elige la pelea y pruébala antes', 'Grito final: el último en pie escribe en el chat para ganar; si no está, gana la calamidad', 'Sale por la misma fuente de OBS que tus alertas, sin armar nada'],
         guide: 'Cómo hacer un sorteo épico',
@@ -118,7 +122,8 @@ export const es: Messages = {
         fight: '⚔️ ¡Empieza la pelea! El último en pie gana.',
       },
       music: {
-        title: 'Tu chat elige la música',
+        title: 'Pedidos de música: tu chat elige qué suena',
+        guide: 'Cómo activar los pedidos de música',
         text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
         ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Importa tu playlist de YouTube y suena sola entre pedidos', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
@@ -133,6 +138,7 @@ export const es: Messages = {
       },
       overlay: {
         title: 'Alertas con voz, directo a OBS',
+        guide: 'Cómo poner las alertas en OBS',
         text: 'Diseña tu overlay con imágenes, videos, texto enriquecido y texto a voz, y pega una sola URL en OBS como fuente de navegador. Pruébalo desde el panel antes de salir en vivo.',
         subAlert: '⭐ ¡Gracias por suscribirte, {DATA.user_name}! 💜 ¡Eres increíble! 🎉',
       },

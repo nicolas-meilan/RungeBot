@@ -11,7 +11,11 @@ interface Props {
 
 const { t } = Astro.props;
 const f = t.features;
-const guideOf = (key: string): string => guidePageUrl(toLocale(Astro.currentLocale), key === 'giveaways' ? 'giveaways' : 'ai');
+const locale = toLocale(Astro.currentLocale);
+/** The page of the guide each feature links to. */
+const GUIDES: Record<string, string> = {
+  giveaways: 'giveaways', overlay: 'overlay', aiHelper: 'ai', music: 'music', ai: 'ai', commands: 'commands', events: 'events', lists: 'recipes/death-counter', botName: 'channel',
+};
 
 // Stored command texts are in Spanish in every language, as in the bot.
 const COMMANDS = [
@@ -51,7 +55,7 @@ const SMALL = new Set(['commands', 'events', 'lists', 'botName']);
           <h3>{feature.title}</h3>
           <p>{feature.text}</p>
           {feature.ticks && <ul class="ticks">{feature.ticks.map((tick) => <li>{tick}</li>)}</ul>}
-          {feature.guide && <a class="mt-5 inline-block font-medium" href={guideOf(key)}>{feature.guide} →</a>}
+          {feature.guide && <a class="mt-5 inline-block font-medium" href={guidePageUrl(locale, GUIDES[key]!)}>{feature.guide} →</a>}
         </div>
         {key === 'commands' && (
           <div class="mock reveal delay-1" aria-hidden="true">

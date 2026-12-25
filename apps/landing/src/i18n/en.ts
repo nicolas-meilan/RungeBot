@@ -72,15 +72,17 @@ export const en: Messages = {
       followAlert: '💜 Thanks for the follow, {DATA.user_name}! ✨ Great to see you here! 🎮',
     },
     features: {
-      title: 'Everything your stream needs, in one app',
+      title: 'Everything your Twitch stream needs, in one app',
       lead: 'No subscriptions, no code. Edit it all from a panel built for streamers and their mods.',
       commands: {
         title: 'Commands that do more than reply',
+        guide: 'How to create a command',
         text: 'Write answers with variables, random picks, conditions, and calls to any API. Cooldowns, mod-only commands, and aliases are one click away.',
         ticks: ['Templates with {USER.displayName}, {random}, {if}, and lists', 'Call external APIs and use the answer in chat'],
       },
       events: {
         title: 'Every follow, sub, and raid gets noticed',
+        guide: 'How to thank follows, subs, and raids',
         text: 'React to follows, subscriptions, cheers, raids, and channel point rewards with chat messages, overlay alerts, and text to speech.',
         ticks: ['Twitch events and channel point redemptions', 'Timers that only run while you are live'],
         follow: 'followed',
@@ -89,6 +91,7 @@ export const en: Messages = {
       },
       botName: {
         title: 'Your bot, with any name you want',
+        guide: 'How to name your bot',
         text: 'The bot is a Twitch account you choose: it can carry your channel\'s name, your community\'s, or be your own account. No extra fee and no fixed name to live with.',
         ticks: ['Any Twitch account you link: a second account or your own', 'With its own picture and color: chat sees your brand, not ours'],
         weather: '21° in Buenos Aires, @sofi.exe',
@@ -98,11 +101,12 @@ export const en: Messages = {
       },
       lists: {
         title: 'Queues, counters, and rankings without spreadsheets',
+        guide: 'How to make a death counter',
         text: 'Lists keep who plays with you next, how many times you died, the ranking of a tournament, or anything you need. Your commands read and change them.',
         playing: 'playing',
       },
       giveaways: {
-        title: 'Epic giveaways: your chat fights, and the last one standing wins',
+        title: 'Epic Twitch giveaways: your chat fights, and the last one standing wins',
         text: 'Viewers join with a command and appear on your stream with their Twitch avatar, all of them against a boss. They fall until one is left: the winner. It is drawn at random, with the same chance for everybody.',
         ticks: ['A dragon, a kraken, an alien ship: choose the battle and try it first', 'Battle cry: the last one standing writes in the chat to win; if they are not there, the boss wins', 'It shows in the same OBS source as your alerts, with nothing to set up'],
         guide: 'How to do an epic giveaway',
@@ -118,7 +122,8 @@ export const en: Messages = {
         fight: '⚔️ The fight begins! The last one standing wins.',
       },
       music: {
-        title: 'Your chat picks the music',
+        title: 'Song requests: your chat picks the music',
+        guide: 'How to turn on song requests',
         text: 'Viewers ask for YouTube songs with !sr, and they play in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume. Its audio can go on its own track, to leave it out of your VOD.',
         ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Import your YouTube playlist, and it plays on its own between requests', 'Limits per person and per song length'],
         ask: '!sr youtu.be/…',
@@ -133,6 +138,7 @@ export const en: Messages = {
       },
       overlay: {
         title: 'Alerts with voice, straight into OBS',
+        guide: 'How to add the alerts to OBS',
         text: 'Design your overlay with images, videos, rich text, and text to speech, then paste one URL into OBS as a browser source. Test it from the panel before going live.',
         subAlert: '⭐ Thanks for subscribing, {DATA.user_name}! 💜 You are amazing! 🎉',
       },
