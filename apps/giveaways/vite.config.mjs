@@ -1,4 +1,4 @@
-// The battles of the giveaways (https://rungebot.app/battles/): pages that open inside the overlay. Each folder with an
+// The battles of the giveaways (https://rungebot.app/giveaways/): pages that open inside the overlay. Each folder with an
 // index.html is one battle, built with hashed files at the same address. The catalog and the pictures are in public/.
 import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

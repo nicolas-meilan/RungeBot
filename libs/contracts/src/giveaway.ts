@@ -6,7 +6,7 @@ import { BATTLE_CONTRACT, isBattleUrl } from './battle';
  * (/api/channels/:channelId/giveaways/...). The core checks the rules; these schemas check shapes.
  */
 
-export const BATTLE_CATALOG_URL = 'https://rungebot.app/battles/catalog.json';
+export const BATTLE_CATALOG_URL = 'https://rungebot.app/giveaways/catalog.json';
 export const BATTLE_CATALOG_VERSION = 1;
 const MAX_BATTLES = 100;
 

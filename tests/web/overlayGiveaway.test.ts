@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BattleStage } from '@runge-bot/contracts/battle';
 import { createGiveawayPlayer, isGiveawayMessage } from '../../apps/overlay/src/giveaway';
 
-const URL_A = 'https://rungebot.app/battles/dragon/';
+const URL_A = 'https://rungebot.app/giveaways/dragon/';
 const stage = (changes: Partial<BattleStage> = {}): BattleStage => ({
   round: '1-0', url: URL_A, lang: 'es', phase: 'lobby', title: 'Key', command: '!join', count: 2, players: [{ name: 'Ana' }, { name: 'Beto' }], seconds: 24, cry: 45, elapsed: 0, ...changes,
 });
@@ -44,7 +44,7 @@ describe('the battle of a giveaway in the overlay', () => {
   it('only opens pages of the website, behind the alerts', () => {
     expect(isGiveawayMessage({ type: 'GIVEAWAY_STATE', stage: stage() })).toBe(true);
     expect(isGiveawayMessage({ type: 'GIVEAWAY_STATE', stage: null })).toBe(true);
-    expect(isGiveawayMessage({ type: 'GIVEAWAY_STATE', stage: stage({ url: 'https://evil.example/battles/dragon/' }) })).toBe(false);
+    expect(isGiveawayMessage({ type: 'GIVEAWAY_STATE', stage: stage({ url: 'https://evil.example/giveaways/dragon/' }) })).toBe(false);
     expect(isGiveawayMessage({ type: 'GIVEAWAY_TEST', url: 'javascript:alert(1)', lang: 'es' })).toBe(false);
     show(stage());
     expect(document.body.firstElementChild).toBe(frame());

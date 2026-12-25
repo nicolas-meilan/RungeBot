@@ -3419,14 +3419,6 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@runge-bot/battles@workspace:apps/battles":
-  version: 0.0.0-use.local
-  resolution: "@runge-bot/battles@workspace:apps/battles"
-  dependencies:
-    vite: "npm:^8.4.1"
-  languageName: unknown
-  linkType: soft
-
 "@runge-bot/cli@workspace:apps/cli":
   version: 0.0.0-use.local
   resolution: "@runge-bot/cli@workspace:apps/cli"
@@ -3487,6 +3479,14 @@ __metadata:
     electron-builder: "npm:26.18.0"
     electron-updater: "npm:^6.8.12"
     posthog-node: "npm:^6.9.0"
+  languageName: unknown
+  linkType: soft
+
+"@runge-bot/giveaways@workspace:apps/giveaways":
+  version: 0.0.0-use.local
+  resolution: "@runge-bot/giveaways@workspace:apps/giveaways"
+  dependencies:
+    vite: "npm:^8.4.1"
   languageName: unknown
   linkType: soft
 

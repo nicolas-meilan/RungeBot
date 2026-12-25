@@ -221,8 +221,8 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn build` | Compile every workspace (`tsc -b`) into its own `dist/`. Run the server with `node apps/server/dist/start.js`. |
 | `yarn build:web` | Type-check and build the [panel](#panel) into `apps/web/dist/`. |
 | `yarn build:overlay` | Build the OBS overlay runtime into `apps/overlay/dist/`. |
-| `yarn dev:battles` | Serve the [battle pages](#battle-pages) of the giveaways from `apps/battles` with hot reload (Vite). `?demo=24&lang=en` plays one by itself. |
-| `yarn build:battles` | Build the battle pages into `apps/battles/dist/`. |
+| `yarn dev:giveaways` | Serve the [battle pages](#battle-pages) of the giveaways from `apps/giveaways` with hot reload (Vite). `?demo=24&lang=en` plays one by itself. |
+| `yarn build:giveaways` | Build the battle pages into `apps/giveaways/dist/`. |
 | `yarn build:site` | Build everything that is published at `rungebot.app` into `apps/landing/dist/`: the landing, the pages for alerts (`apps/alerts`, plain files), and the battles. |
 | `yarn build:landing` | Build the public site alone into `apps/landing/dist/`. The workflow publishes `yarn build:site` to GitHub Pages on every push to `main` that changes any of its parts. With `CLOUDFLARE_ANALYTICS_TOKEN` (the workflow takes it from the repository variable of that name), every page counts visits with Cloudflare Web Analytics; without it, none does. |
 | `yarn indexnow <text>... \| --all` | Tell Bing and the other search engines of IndexNow which published pages are new or changed (Google does not take part). Run it after the site is published. |
@@ -239,7 +239,7 @@ In every script, `<username>`, `<broadcaster>`, and `<bot>` are Twitch logins (w
 | `yarn lint` / `yarn lint:fix` | Run ESLint / apply automatic fixes. |
 | `yarn typecheck` | Type-check the source and the tests. |
 | `yarn test` | Run all the tests (Vitest). Also `yarn test:unit`, `yarn test:integration`, `yarn test:web`, `yarn test:watch`, and `yarn test:coverage`. |
-| `yarn test:e2e` | Run a whole giveaway in a real browser, on a phone and on a computer: the server, the panel, the overlay, and the battles, with only Twitch made up. It uses Chrome or Edge of this computer (or `E2E_BROWSER=<path>`), after `yarn build:web`, `yarn build:overlay`, and `yarn build:battles`. `E2E_SHOTS=<folder>` saves a picture of each moment. |
+| `yarn test:e2e` | Run a whole giveaway in a real browser, on a phone and on a computer: the server, the panel, the overlay, and the battles, with only Twitch made up. It uses Chrome or Edge of this computer (or `E2E_BROWSER=<path>`), after `yarn build:web`, `yarn build:overlay`, and `yarn build:giveaways`. `E2E_SHOTS=<folder>` saves a picture of each moment. |
 | `yarn verify` | Run lint, build (the panel too), typecheck, and tests. |
 
 ### Channel settings
@@ -1080,9 +1080,9 @@ In the panel's **Giveaways** page, the broadcaster (or a moderator) says what th
 
 ### Battle pages
 
-The battles are web pages of [apps/battles](apps/battles), published at `https://rungebot.app/battles/`. The server reads their catalog (`https://rungebot.app/battles/catalog.json`), so a new one shows up in the panel without updating RungeBot. They share a contract, [battle.ts](libs/contracts/src/battle.ts): the overlay opens the page in an iframe and tells it each phase with `postMessage`. [docs/ROADMAP-J.md](docs/ROADMAP-J.md) has it whole, with the rules every battle follows. Each one keeps its top left corner free of anything important, for the streamer's camera.
+The battles are web pages of [apps/giveaways](apps/giveaways), published at `https://rungebot.app/giveaways/`. The server reads their catalog (`https://rungebot.app/giveaways/catalog.json`), so a new one shows up in the panel without updating RungeBot. They share a contract, [battle.ts](libs/contracts/src/battle.ts): the overlay opens the page in an iframe and tells it each phase with `postMessage`. [docs/ROADMAP-J.md](docs/ROADMAP-J.md) has it whole, with the rules every battle follows. Each one keeps its top left corner free of anything important, for the streamer's camera.
 
-To add one: a folder in `apps/battles` with its `index.html` and its boss, its entry in [catalog.json](apps/battles/public/catalog.json), and its thumbnail. The battles must be published before a release of the app that needs them.
+To add one: a folder in `apps/giveaways` with its `index.html` and its boss, its entry in [catalog.json](apps/giveaways/public/catalog.json), and its thumbnail. The battles must be published before a release of the app that needs them.
 
 ## Export and import
 
@@ -1642,7 +1642,7 @@ apps/                           Programs that wire the libraries together
     services/                   Channel contexts from the database, the HTTP client for command requests, the WebSocket that sends each channel's events to its overlays, and the in-memory event bus of the panel
   overlay/                      The overlay page (plain TypeScript and Tailwind, Vite): connects to /events/<token>, loads the config, and plays the elements. Built into overlay/dist/, served at /overlay/<token>
   cli/src/                      CLI scripts (channel:add, channel:config, overlay:url, export, import, backup, variables, chat-text, deleteUserTokens)
-  battles/                      The battle pages of the giveaways (plain JavaScript and Canvas, Vite): engine/ (what all share), a folder per battle, and public/ (the catalog and the thumbnails). Published at rungebot.app/battles/
+  giveaways/                    The battle pages of the giveaways (plain JavaScript and Canvas, Vite): engine/ (what all share), a folder per battle, and public/ (the catalog and the thumbnails). Published at rungebot.app/giveaways/
   alerts/                       The pages for alerts, plain files: alert/ and clipviewer/. Published at rungebot.app/alert/ and rungebot.app/clipviewer/
   web/                          The panel (React, Vite, TanStack Query and Router): aiHelper/ (the AI helper's button and chat), api/ (HTTP client and query keys), session/ (login, username), setup/ (add a channel), layout/, channel/ (the channel's home), content/ (commands, reactions, events, timers, lists, variables, music, giveaways), channelAdmin/ (settings, overlay, export and import), events/ (the live events WebSocket), ui/ and styles/ (the Midnight tokens). Built into web/dist/, served by the server at /
 tests/

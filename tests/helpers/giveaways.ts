@@ -7,8 +7,8 @@ export const DRAGON = {
   id: 'dragon',
   name: { es: 'Dragón', en: 'Dragon' },
   fighters: { es: 'Soldados', en: 'Soldiers' },
-  url: 'https://rungebot.app/battles/dragon/',
-  thumbnail: 'https://rungebot.app/battles/dragon/thumbnail.webp',
+  url: 'https://rungebot.app/giveaways/dragon/',
+  thumbnail: 'https://rungebot.app/giveaways/dragon/thumbnail.webp',
 };
 
 /** The website answers with one battle; counts how many times it was asked. */

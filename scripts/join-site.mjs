@@ -1,4 +1,4 @@
-// Puts the pages that open inside the overlay (apps/alerts, apps/battles) into the landing's build, so the whole website is
+// Puts the pages that open inside the overlay (apps/alerts, apps/giveaways) into the landing's build, so the whole website is
 // published at once: GitHub Pages replaces everything on each deploy. Their addresses are saved in the alerts of every
 // channel, so they never change. Run it after building the landing and the battles (`yarn build:site`).
 import { cp, readdir } from 'node:fs/promises';
@@ -13,7 +13,7 @@ const site = join(repo, 'apps/landing/dist');
 const FOLDERS = {
   alert: join(repo, 'apps/alerts/alert'),
   clipviewer: join(repo, 'apps/alerts/clipviewer'),
-  battles: join(repo, 'apps/battles/dist'),
+  giveaways: join(repo, 'apps/giveaways/dist'),
 };
 
 if (!existsSync(join(site, 'index.html'))) throw new Error('Build the landing first (yarn build:landing).');

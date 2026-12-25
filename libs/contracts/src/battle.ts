@@ -1,7 +1,7 @@
 /*
  * The battles of the giveaways: web pages of rungebot.app that show a fight whose result the server already drew, and the
  * messages the overlay and the panel send them. No Zod here: the overlay page imports this file. The pages are in
- * apps/battles, and the contract is explained in docs/ROADMAP-J.md: a page already published has to keep working.
+ * apps/giveaways, and the contract is explained in docs/ROADMAP-J.md: a page already published has to keep working.
  */
 
 /** The version of the messages. A battle of the catalog that asks for another is not offered. */
@@ -78,7 +78,7 @@ export const BATTLE_LOW_VOLUME = 12;
 export const isBattleUrl = (value: string): boolean => {
   try {
     const url = new URL(value);
-    return url.origin === BATTLE_ORIGIN && !url.username && !url.password && url.pathname.startsWith('/battles/') && url.href === value;
+    return url.origin === BATTLE_ORIGIN && !url.username && !url.password && url.pathname.startsWith('/giveaways/') && url.href === value;
   } catch {
     return false;
   }

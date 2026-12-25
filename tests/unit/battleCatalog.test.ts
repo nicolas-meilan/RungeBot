@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BATTLE_CONTRACT } from '@runge-bot/contracts/battle';
 import { BATTLE_CATALOG_VERSION, readBattleCatalog } from '@runge-bot/contracts/giveaway';
 
-const app = path.resolve(process.cwd(), 'apps/battles');
+const app = path.resolve(process.cwd(), 'apps/giveaways');
 const catalog: unknown = JSON.parse(readFileSync(path.join(app, 'public/catalog.json'), 'utf8'));
 
 describe('the published catalog of battles', () => {
@@ -24,8 +24,8 @@ describe('the published catalog of battles', () => {
   });
 
   it.each(battles)('$id has its page, its picture, and its names', ({ id, url, thumbnail, name, fighters }) => {
-    expect(url).toBe(`https://rungebot.app/battles/${id}/`);
-    expect(thumbnail).toBe(`https://rungebot.app/battles/${id}/thumbnail.webp`);
+    expect(url).toBe(`https://rungebot.app/giveaways/${id}/`);
+    expect(thumbnail).toBe(`https://rungebot.app/giveaways/${id}/thumbnail.webp`);
     expect(existsSync(path.join(app, id, 'index.html'))).toBe(true);
     expect(existsSync(path.join(app, 'public', id, 'thumbnail.webp'))).toBe(true);
     expect([name.es, name.en, fighters.es, fighters.en].every(Boolean)).toBe(true);

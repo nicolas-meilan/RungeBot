@@ -10,7 +10,7 @@ on:
     paths:
       - apps/landing/**
       - apps/alerts/**
-      - apps/battles/**
+      - apps/giveaways/**
       - apps/web/**
       - libs/contracts/**
       - scripts/build-docs-site.mjs

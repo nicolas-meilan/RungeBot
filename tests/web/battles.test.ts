@@ -3,10 +3,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
- * The battle pages (apps/battles) as the overlay sees them: messages go in, and what is checked is what they paint. The canvas is a fake one that
+ * The battle pages (apps/giveaways) as the overlay sees them: messages go in, and what is checked is what they paint. The canvas is a fake one that
  * keeps the texts; the boss tells its life, because the engine gives it to its drawing.
  */
-const app = path.resolve(process.cwd(), 'apps/battles');
+const app = path.resolve(process.cwd(), 'apps/giveaways');
 const scenes = readdirSync(app).filter((name) => existsSync(path.join(app, name, 'boss.js')));
 
 interface Pose {

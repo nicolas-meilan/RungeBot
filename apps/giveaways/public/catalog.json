@@ -6,72 +6,72 @@
       "contract": 1,
       "name": { "es": "Dragón", "en": "Dragon" },
       "fighters": { "es": "Soldados", "en": "Soldiers" },
-      "url": "https://rungebot.app/battles/dragon/",
-      "thumbnail": "https://rungebot.app/battles/dragon/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/dragon/",
+      "thumbnail": "https://rungebot.app/giveaways/dragon/thumbnail.webp"
     },
     {
       "id": "kraken",
       "contract": 1,
       "name": { "es": "Kraken", "en": "Kraken" },
       "fighters": { "es": "Piratas", "en": "Pirates" },
-      "url": "https://rungebot.app/battles/kraken/",
-      "thumbnail": "https://rungebot.app/battles/kraken/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/kraken/",
+      "thumbnail": "https://rungebot.app/giveaways/kraken/thumbnail.webp"
     },
     {
       "id": "oni",
       "contract": 1,
       "name": { "es": "Oni", "en": "Oni" },
       "fighters": { "es": "Ninjas", "en": "Ninjas" },
-      "url": "https://rungebot.app/battles/oni/",
-      "thumbnail": "https://rungebot.app/battles/oni/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/oni/",
+      "thumbnail": "https://rungebot.app/giveaways/oni/thumbnail.webp"
     },
     {
       "id": "alien",
       "contract": 1,
       "name": { "es": "Nave", "en": "Alien" },
       "fighters": { "es": "Granjeros", "en": "Farmers" },
-      "url": "https://rungebot.app/battles/alien/",
-      "thumbnail": "https://rungebot.app/battles/alien/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/alien/",
+      "thumbnail": "https://rungebot.app/giveaways/alien/thumbnail.webp"
     },
     {
       "id": "cat",
       "contract": 1,
       "name": { "es": "Michi", "en": "Kitty" },
       "fighters": { "es": "Ratones", "en": "Mice" },
-      "url": "https://rungebot.app/battles/cat/",
-      "thumbnail": "https://rungebot.app/battles/cat/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/cat/",
+      "thumbnail": "https://rungebot.app/giveaways/cat/thumbnail.webp"
     },
     {
       "id": "pharaoh",
       "contract": 1,
       "name": { "es": "Faraón", "en": "Pharaoh" },
       "fighters": { "es": "Exploradores", "en": "Explorers" },
-      "url": "https://rungebot.app/battles/pharaoh/",
-      "thumbnail": "https://rungebot.app/battles/pharaoh/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/pharaoh/",
+      "thumbnail": "https://rungebot.app/giveaways/pharaoh/thumbnail.webp"
     },
     {
       "id": "titan",
       "contract": 1,
       "name": { "es": "Titán", "en": "Titan" },
       "fighters": { "es": "Naves", "en": "Ships" },
-      "url": "https://rungebot.app/battles/titan/",
-      "thumbnail": "https://rungebot.app/battles/titan/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/titan/",
+      "thumbnail": "https://rungebot.app/giveaways/titan/thumbnail.webp"
     },
     {
       "id": "santa",
       "contract": 1,
       "name": { "es": "Navidad", "en": "Christmas" },
       "fighters": { "es": "Duendes", "en": "Elves" },
-      "url": "https://rungebot.app/battles/santa/",
-      "thumbnail": "https://rungebot.app/battles/santa/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/santa/",
+      "thumbnail": "https://rungebot.app/giveaways/santa/thumbnail.webp"
     },
     {
       "id": "newyear",
       "contract": 1,
       "name": { "es": "Año Nuevo", "en": "New Year" },
       "fighters": { "es": "Fiesteros", "en": "Partygoers" },
-      "url": "https://rungebot.app/battles/newyear/",
-      "thumbnail": "https://rungebot.app/battles/newyear/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/newyear/",
+      "thumbnail": "https://rungebot.app/giveaways/newyear/thumbnail.webp"
     }
   ]
 }

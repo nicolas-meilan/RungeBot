@@ -10,7 +10,7 @@ const CHANNEL = '00000000-0000-4000-8000-000000000001';
 const GUIDE_DONE = `runge_bot_manual_giveaways_created:${CHANNEL}`;
 
 const battle = (id: string, es: string, en: string): Battle => ({
-  id, name: { es, en }, fighters: { es: 'Soldados', en: 'Soldiers' }, url: `https://rungebot.app/battles/${id}/`, thumbnail: `https://rungebot.app/battles/${id}/thumbnail.webp`,
+  id, name: { es, en }, fighters: { es: 'Soldados', en: 'Soldiers' }, url: `https://rungebot.app/giveaways/${id}/`, thumbnail: `https://rungebot.app/giveaways/${id}/thumbnail.webp`,
 });
 const BATTLES = [battle('dragon', 'Dragón', 'Dragon'), battle('kraken', 'Kraken', 'Kraken')];
 
@@ -55,7 +55,7 @@ describe('a new giveaway', () => {
     const writes = mockGiveaways(state());
     await openPage();
     await userEvent.click(await screen.findByRole('radio', { name: /Kraken/ }));
-    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/battles/kraken/?demo=24&lang=en&volume=0');
+    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/giveaways/kraken/?demo=24&lang=en&volume=0');
     await userEvent.type(screen.getByLabelText('What are you giving away?'), 'Keyboard');
     expect(screen.getByLabelText('Command to join')).toHaveProperty('value', '!join');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Subscribers' }));

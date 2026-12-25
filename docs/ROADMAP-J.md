@@ -21,13 +21,13 @@ Viewers join with a command, everybody who joined fights a boss in the overlay, 
 | How many at once | One giveaway per channel. The previous ones stay in a list with their winner. | One stage in the overlay and one command in the chat. |
 | Answers in the chat | One message when it opens, one when it closes, one that calls the finalist by name, and one with the result. No answer to each person who joins: they see themselves on the sign. | Fifty answers in a row hit Twitch's message limits and bury the chat. |
 | Language | Spanish or English, chosen for each giveaway: the battle and the bot's messages of that giveaway. | The panel may be in another language than the stream. |
-| Where the battles are | Web pages on `rungebot.app/battles/`, listed in a catalog the app reads. | A new battle needs no new version of the app. |
+| Where the battles are | Web pages on `rungebot.app/giveaways/`, listed in a catalog the app reads. | A new battle needs no new version of the app. |
 
 ## Contract with the battle pages
 
 ### Catalog
 
-`https://rungebot.app/battles/catalog.json`, read by the server, not by the panel or the overlay:
+`https://rungebot.app/giveaways/catalog.json`, read by the server, not by the panel or the overlay:
 
 ```json
 {
@@ -38,8 +38,8 @@ Viewers join with a command, everybody who joined fights a boss in the overlay, 
       "contract": 1,
       "name": { "es": "Dragón", "en": "Dragon" },
       "fighters": { "es": "Soldados", "en": "Soldiers" },
-      "url": "https://rungebot.app/battles/dragon/",
-      "thumbnail": "https://rungebot.app/battles/dragon/thumbnail.webp"
+      "url": "https://rungebot.app/giveaways/dragon/",
+      "thumbnail": "https://rungebot.app/giveaways/dragon/thumbnail.webp"
     }
   ]
 }
@@ -47,7 +47,7 @@ Viewers join with a command, everybody who joined fights a boss in the overlay, 
 
 - `contract` is the version of the messages the page understands. The app hides battles with a version it does not know, so an old app never offers one it cannot run.
 - Each entry is validated on its own: a wrong one is left out and the rest stay. An `id` never changes meaning and is never reused.
-- Both addresses must be `https://rungebot.app/battles/…` after resolving them (no credentials, no redirects to another host). Anything else is left out.
+- Both addresses must be `https://rungebot.app/giveaways/…` after resolving them (no credentials, no redirects to another host). Anything else is left out.
 - It is read when the Giveaways page opens and kept in memory for an hour, with a 5 s timeout and a size limit. When it cannot be read, the last good answer of this run is used. Without one, the panel says so and offers to try again or to run the giveaway in the chat only.
 - When the chosen battle is no longer in the catalog, the panel selects the first one.
 
@@ -118,7 +118,7 @@ A new section, **Giveaways**, below Music, for the broadcaster and the moderator
 | `apps/server` | New `services/giveawayStage.ts` (like `musicPlayers.ts`: state to every overlay, the clock, what to do after a restart), `services/battleCatalog.ts`, and `channels/giveawaysController.ts`. `musicPlayers.ts`: the hold. `botEvents.ts`: more than one listener. `index.ts`, `sharedModule.ts`, `apiModule.ts`: the wiring. |
 | `apps/overlay` | New `giveaway.ts` (the iframe, the messages, the time limits). `main.ts`: hold the alerts. |
 | `apps/web` | New `content/giveaways/`, the route, the section, `resources.ts`, texts in both languages, and the guide. The recipe that builds a giveaway with a list and two commands points to it. |
-| `apps/battles`, `apps/alerts` | Two workspaces: the battles (the catalog, a shared engine, and a folder for each one) and the pages for alerts, which were in the landing. `yarn build:site` joins them with the landing at the same addresses. |
+| `apps/giveaways`, `apps/alerts` | Two workspaces: the battles (the catalog, a shared engine, and a folder for each one) and the pages for alerts, which were in the landing. `yarn build:site` joins them with the landing at the same addresses. |
 | `apps/landing` | The home page and the comparisons when it ships. |
 | Docs | README (ER diagram, commands), CLAUDE.md, IMPROVEMENTS.md. |
 

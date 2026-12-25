@@ -102,7 +102,7 @@ export default [
   },
   {
     // The battles of the giveaways, which open inside the overlay: plain browser modules, without our workspaces.
-    files: ["apps/battles/**/*.js"],
+    files: ["apps/giveaways/**/*.js"],
     languageOptions: { globals: globals.browser },
     rules: {
       // Drawing code, laid out by Prettier: it breaks long expressions its own way.

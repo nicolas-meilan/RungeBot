@@ -30,7 +30,7 @@ const openOverlay = (stage: Stage, source: OverlayConnection['source'] = 'alerts
 };
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const open = (changes: Partial<GiveawaySettings> = {}) => giveaways.open(OWNER_USER_ID, {
-  prize: 'Key', command: 'join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: 'dragon', url: 'https://rungebot.app/battles/dragon/' }, crySeconds: 45, ...changes,
+  prize: 'Key', command: 'join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: 'dragon', url: 'https://rungebot.app/giveaways/dragon/' }, crySeconds: 45, ...changes,
 });
 const join = async (count: number) => {
   for (let i = 0; i < count; i += 1) await giveaways.join(OWNER_USER_ID, { twitchId: `9${i}`, name: `User${i}`, color: null });
@@ -151,7 +151,7 @@ describe('the clock of a giveaway', () => {
 
   it('says who won when the battle shows it, or at once when there is no battle', async () => {
     const stage = start();
-    for (const [battle, wait] of [[{ id: 'dragon', url: 'https://rungebot.app/battles/dragon/' }, 5000], [null, 0]] as const) {
+    for (const [battle, wait] of [[{ id: 'dragon', url: 'https://rungebot.app/giveaways/dragon/' }, 5000], [null, 0]] as const) {
       await open({ battle });
       await join(1);
       await giveaways.fight(OWNER_USER_ID);

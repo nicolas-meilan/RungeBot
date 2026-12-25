@@ -292,7 +292,7 @@ describe('overlay browser runtime', () => {
     it('keeps every alert until the battle of a giveaway ends, and then shows them one at a time', async () => {
       await startQueue();
       const battle = (phase: string) => MockWebSocket.instance!.onmessage?.({ data: JSON.stringify({ type: 'GIVEAWAY_STATE', stage: {
-        round: '1-1', url: 'https://rungebot.app/battles/dragon/', lang: 'es', phase, title: 'Key', command: '!join', count: 2, players: [{ name: 'Ana' }], seconds: 24, cry: 45, elapsed: 0,
+        round: '1-1', url: 'https://rungebot.app/giveaways/dragon/', lang: 'es', phase, title: 'Key', command: '!join', count: 2, players: [{ name: 'Ana' }], seconds: 24, cry: 45, elapsed: 0,
       } }) } as MessageEvent);
       // The page of the battle opened: without it, the alerts would go on.
       const ready = () => pageDoneAs('RUNGE_BATTLE_READY');

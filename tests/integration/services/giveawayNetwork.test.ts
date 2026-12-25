@@ -58,9 +58,9 @@ describe('the catalog of battles', () => {
     const entry = { ...DRAGON, contract: 1 };
     network.use(http.get(BATTLE_CATALOG_URL, () => HttpResponse.json({ version: 1, battles: [
       { ...entry, id: 'future', contract: 2 },
-      { ...entry, id: 'elsewhere', url: 'https://evil.example/battles/dragon/' },
-      { ...entry, id: 'outside', url: 'https://rungebot.app/battles/../alert/' },
-      { ...entry, id: 'plain', url: 'http://rungebot.app/battles/dragon/' },
+      { ...entry, id: 'elsewhere', url: 'https://evil.example/giveaways/dragon/' },
+      { ...entry, id: 'outside', url: 'https://rungebot.app/giveaways/../alert/' },
+      { ...entry, id: 'plain', url: 'http://rungebot.app/giveaways/dragon/' },
       { ...entry, id: 'nameless', name: { es: 'Solo español' } },
       null, entry, { ...entry, name: { es: 'Otro', en: 'Other' } },
     ] })));
