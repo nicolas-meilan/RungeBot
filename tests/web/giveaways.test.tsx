@@ -102,7 +102,7 @@ describe('a new giveaway', () => {
   });
 
   it('tests the battle in the overlay only when one is open, and lists the previous ones', async () => {
-    const writes = mockGiveaways(state({ past: [{ id: 1, prize: 'Mug', winner: 'Ana', people: 1, endedAt: 0 }, { id: 2, prize: 'Cap', winner: null, people: 9, endedAt: 0 }] }));
+    const writes = mockGiveaways(state({ past: [{ id: 1, prize: 'Mug', winner: 'Ana', cancelled: false, people: 1, endedAt: 0 }, { id: 2, prize: 'Cap', winner: null, cancelled: false, people: 9, endedAt: 0 }, { id: 3, prize: 'Hat', winner: null, cancelled: true, people: 4, endedAt: 0 }] }));
     await openPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Try it in the overlay' }));
     await findToast('The test is in your overlay.');
@@ -110,6 +110,7 @@ describe('a new giveaway', () => {
     const past = within(screen.getByRole('region', { name: 'Previous giveaways' })).getAllByRole('listitem');
     expect(past[0]?.textContent).toMatch(/Mug.*Ana.*1 person/);
     expect(past[1]?.textContent).toMatch(/Cap.*No winner.*9 people/);
+    expect(past[2]?.textContent).toMatch(/Hat.*Cancelled.*4 people/);
   });
 });
 

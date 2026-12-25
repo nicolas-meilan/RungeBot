@@ -52,6 +52,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('tells the chat when a giveaway is cancelled, and clears the overlay', async () => {
+  const stage = start();
+  const overlay = openOverlay(stage);
+  await open({ language: 'es', prize: 'un teclado' });
+  await join(3);
+  await giveaways.fight(OWNER_USER_ID);
+  stage.sync(OWNER_USER_ID);
+  await pass(1000);
+  stage.cancelled(OWNER_USER_ID, await giveaways.cancel(OWNER_USER_ID));
+  stage.sync(OWNER_USER_ID);
+  await pass(1000);
+  expect(said().at(-1)).toBe('🚫 Se canceló el sorteo de un teclado.');
+  expect(overlay.last()).toBeNull();
+});
+
 describe('the clock of a giveaway', () => {
   it('goes by itself from the fight to the cry and to the defeat, and tells the chat each one once', async () => {
     const stage = start();

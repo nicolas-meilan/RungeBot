@@ -71,7 +71,7 @@ export class GiveawaysController {
       case 'win': return giveaways.decide(databaseId, true);
       case 'lose': return giveaways.decide(databaseId, false);
       case 'finish': return giveaways.finish(databaseId);
-      case 'cancel': return giveaways.cancel(databaseId);
+      case 'cancel': return this.stage.cancelled(databaseId, await giveaways.cancel(databaseId));
       case 'again': await giveaways.again(databaseId, body.prize);
       }
     });

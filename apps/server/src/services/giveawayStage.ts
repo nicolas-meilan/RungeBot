@@ -1,7 +1,7 @@
 import { CRY_BLOW_SECONDS, GIVEAWAY_READY, MAX_BATTLE_PLAYERS, MAX_LOBBY_PLAYERS, VICTORY_SECONDS, type BattlePlayer, type BattleStage, type GiveawayOverlayMessage } from '@runge-bot/contracts/battle';
 import type { Giveaway, GiveawayEntry } from '@runge-bot/core/domain/giveaway';
 import type { GiveawayRepository } from '@runge-bot/core/domain/ports';
-import { describeGiveawayPhase } from '@runge-bot/core/services/giveaways/giveawayChat';
+import { describeGiveawayCancelled, describeGiveawayPhase } from '@runge-bot/core/services/giveaways/giveawayChat';
 import { giveawayPhaseEnd, type GiveawayService } from '@runge-bot/core/useCases/giveaways';
 import logger from '@runge-bot/core/utils/logger';
 import type { OverlayConnection, OverlayListener } from './botEvents';
@@ -101,6 +101,11 @@ export class GiveawayStage implements OverlayListener {
   /** A fight of made-up people in the overlays of the channel. */
   test(channelId: number, url: string, lang: 'es' | 'en'): void {
     this.send(this.channelOf(channelId).overlays, { type: 'GIVEAWAY_TEST', url, lang });
+  }
+
+  /** Tells the chat, which was waiting for a winner. */
+  cancelled(channelId: number, giveaway: Giveaway): void {
+    this.options.announce?.(channelId, describeGiveawayCancelled(giveaway));
   }
 
   /** What a page has to show now; null when there is nothing. */

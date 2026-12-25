@@ -238,6 +238,72 @@ describe('the fight', () => {
   });
 });
 
+describe('nobody moves the draw unseen', () => {
+  it('forgets one cancelled before the draw, and keeps one cancelled after it', async () => {
+    await open();
+    await join(3);
+    await expect(giveaways.cancel(OWNER_USER_ID)).resolves.toMatchObject({ prize: 'a keyboard' });
+    await expect(giveaways.getPast(OWNER_USER_ID)).resolves.toEqual([]);
+    await open();
+    await join(3);
+    await giveaways.fight(OWNER_USER_ID);
+    await giveaways.cancel(OWNER_USER_ID);
+    await expect(giveaways.getCurrent(OWNER_USER_ID)).resolves.toBeUndefined();
+    await expect(giveaways.getPast(OWNER_USER_ID)).resolves.toMatchObject([{ prize: 'a keyboard', winner: null, cancelled: true, people: 3 }]);
+  });
+
+  it('does not call cancelled the one the boss won', async () => {
+    await open();
+    await join(3);
+    await fightUntilCry();
+    await giveaways.decide(OWNER_USER_ID, false);
+    await giveaways.finish(OWNER_USER_ID);
+    await expect(giveaways.getPast(OWNER_USER_ID)).resolves.toMatchObject([{ winner: null, cancelled: false }]);
+  });
+
+  it('draws once when two people press at the same time', async () => {
+    await open();
+    await join(5);
+    const results = await Promise.allSettled([giveaways.fight(OWNER_USER_ID), giveaways.fight(OWNER_USER_ID)]);
+    expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    await expect(current()).resolves.toMatchObject({ round: 1, phase: 'fight' });
+  });
+
+  it('keeps the victory when the cancel arrives together with the cry', async () => {
+    await open();
+    await join(2);
+    await fightUntilCry();
+    const [cry, cancel] = await Promise.allSettled([giveaways.cry(OWNER_USER_ID, 'here'), giveaways.cancel(OWNER_USER_ID)]);
+    expect(cry).toMatchObject({ value: true });
+    expect(cancel.status).toBe('rejected');
+    await expect(current()).resolves.toMatchObject({ phase: 'won', cry: 'here' });
+  });
+
+  it('draws among everybody who is in when the fight begins', async () => {
+    await open();
+    await join(2);
+    await Promise.all([
+      giveaways.fight(OWNER_USER_ID),
+      giveaways.join(OWNER_USER_ID, { twitchId: '999', name: 'Late', color: null }).then(async (joined) => {
+        const giveaway = await current();
+        const fighters = await giveaways.getFighters(giveaway, 100);
+        expect(fighters.some(({ twitchId }) => twitchId === '999')).toBe(joined);
+      }),
+    ]);
+  });
+
+  it('removes nobody once the fight began', async () => {
+    await open();
+    await join(3);
+    const [person] = await giveaways.getLastPeople(await current(), 1);
+    const repo = getBootedRepos().giveaways;
+    const { id } = await current();
+    await giveaways.fight(OWNER_USER_ID);
+    await expect(repo.removePerson(id, person.id)).resolves.toBe(false);
+    await expect(giveaways.countPeople(await current())).resolves.toBe(3);
+  });
+});
+
 it('says each phase in the language of the giveaway', async () => {
   await open({ language: 'es', prize: 'un teclado', allowedRoles: [UserRole.SUBSCRIPTOR, UserRole.VIP] });
   expect(describePhase(await current())).toBe('🎁 ¡Sorteo de un teclado! Escribe !join para participar (solo suscriptores y VIP).');

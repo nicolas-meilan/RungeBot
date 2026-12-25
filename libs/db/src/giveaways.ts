@@ -69,10 +69,12 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
       return row && toSettings(row);
     },
     getPast: async (channelId, limit) => (
-      await kysely.selectFrom('giveaway').select(['id', 'prize', 'winner_name', 'people', 'ended_at'])
+      await kysely.selectFrom('giveaway').select(['id', 'prize', 'phase', 'winner_name', 'people', 'ended_at'])
         .where('user_id', '=', channelId).where('ended_at', 'is not', null)
         .orderBy('ended_at', 'desc').orderBy('id', 'desc').limit(limit).execute()
-    ).map(({ id, prize, winner_name: winner, people, ended_at: endedAt }) => ({ id, prize, winner, people, endedAt: endedAt ?? 0 })),
+    ).map(({ id, prize, phase, winner_name: winner, people, ended_at: endedAt }) => ({
+      id, prize, winner, cancelled: phase !== 'won' && phase !== 'lost', people, endedAt: endedAt ?? 0,
+    })),
     create: (channelId, settings, now, { copyFrom } = {}) => db.transaction(async (trx) => {
       const { insertId } = await trx.insertInto('giveaway').values({
         user_id: channelId,
@@ -106,10 +108,12 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
         .executeTakeFirst();
       return numUpdatedRows > 0n;
     },
-    startFight: (giveawayId, from, { order, seconds }, now) => db.transaction(async (trx) => {
+    startFight: (giveawayId, from, draw, now) => db.transaction(async (trx) => {
       const row = await trx.selectFrom('giveaway').select(['phase', 'finalist_id', 'round'])
         .where('id', '=', giveawayId).where('ended_at', 'is', null).executeTakeFirst();
       if (!row || !from.includes(row.phase)) return false;
+      const people = await fighters(trx, giveawayId).select('id').orderBy('id').execute();
+      const { order, seconds } = draw(people.map(({ id }) => id));
       const fallen = row.phase === 'lost' ? row.finalist_id : null;
       if (fallen !== null) await trx.updateTable('giveaway_entry').set({ fallen: 1, place: null }).where('id', '=', fallen).execute();
       for (const [place, id] of order.entries()) {
@@ -122,14 +126,18 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
       }).where('id', '=', giveawayId).execute();
       return true;
     }),
-    finish: (giveawayId, now) => db.transaction(async (trx) => {
-      const row = await trx.selectFrom('giveaway').select(['phase', 'finalist_id']).where('id', '=', giveawayId).executeTakeFirst();
-      if (!row) return;
+    finish: (giveawayId, from, now) => db.transaction(async (trx) => {
+      const row = await trx.selectFrom('giveaway').select(['phase', 'finalist_id'])
+        .where('id', '=', giveawayId).where('ended_at', 'is', null).executeTakeFirst();
+      if (!row || !from.includes(row.phase)) return false;
       const winner = row.phase === 'won' ? await findEntry(trx, row.finalist_id) : null;
       await trx.updateTable('giveaway').set({ ended_at: now, winner_name: winner?.name ?? null }).where('id', '=', giveawayId).execute();
+      return true;
     }),
-    remove: async (giveawayId) => {
-      await kysely.deleteFrom('giveaway').where('id', '=', giveawayId).execute();
+    remove: async (giveawayId, from) => {
+      const { numDeletedRows } = await kysely.deleteFrom('giveaway')
+        .where('id', '=', giveawayId).where('ended_at', 'is', null).where('phase', 'in', from).executeTakeFirst();
+      return numDeletedRows > 0n;
     },
     addPerson: (giveawayId, { twitchId, name, color }, now) => db.transaction(async (trx) => {
       const open = await trx.selectFrom('giveaway').select('id')
@@ -142,11 +150,12 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
       return (numInsertedOrUpdatedRows ?? 0n) > 0n;
     }),
     removePerson: async (giveawayId, entryId) => {
-      const { numDeletedRows } = await kysely.deleteFrom('giveaway_entry').where('giveaway_id', '=', giveawayId).where('id', '=', entryId).executeTakeFirst();
+      const { numDeletedRows } = await kysely.deleteFrom('giveaway_entry').where('id', '=', entryId)
+        .where('giveaway_id', 'in', kysely.selectFrom('giveaway').select('id').where('id', '=', giveawayId).where('phase', 'in', ['open', 'closed']))
+        .executeTakeFirst();
       return numDeletedRows > 0n;
     },
     countPeople: (giveawayId) => countPeople(kysely, giveawayId),
-    getPeopleIds: async (giveawayId) => (await fighters(kysely, giveawayId).select('id').orderBy('id').execute()).map(({ id }) => id),
     getLastPeople: async (giveawayId, limit) => (await fighters(kysely, giveawayId).selectAll().orderBy('id', 'desc').limit(limit).execute()).map(toEntry),
     getFighters: async (giveawayId, limit) => (
       await fighters(kysely, giveawayId).selectAll().where('place', 'is not', null).orderBy('place').limit(limit).execute()

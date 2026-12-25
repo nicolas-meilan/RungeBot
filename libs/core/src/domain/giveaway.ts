@@ -80,8 +80,10 @@ export interface Giveaway extends GiveawaySettings {
 export interface PastGiveaway {
   id: number;
   prize: string;
-  /** Null when the boss won. */
+  /** Null when the boss won, or when it was cancelled. */
   winner: string | null;
+  /** Cancelled after the draw. */
+  cancelled: boolean;
   people: number;
   endedAt: number;
 }

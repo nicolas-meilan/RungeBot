@@ -106,8 +106,10 @@ export type Giveaway = z.infer<typeof giveawaySchema>;
 export const pastGiveawaySchema = z.object({
   id: z.number().int(),
   prize: z.string(),
-  /** Null: the boss won. */
+  /** Null: the boss won, or it was cancelled. */
   winner: z.string().nullable(),
+  /** Cancelled after the draw. */
+  cancelled: z.boolean(),
   people: z.number().int(),
   endedAt: z.number(),
 });

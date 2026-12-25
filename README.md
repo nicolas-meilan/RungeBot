@@ -1237,7 +1237,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `GET /giveaways` | broadcaster, mods | [Giveaways](#giveaways): `current` (its settings, `phase`, `count`, the last people, the finalist, `secondsLeft`, and the `stage` the overlay shows), `last` (the settings of the last one), `past`, and `overlayConnected`. |
 | `GET /giveaways/battles` | broadcaster, mods | The battles of the [catalog](#battle-pages), and `failed` when it could not be read. |
 | `POST /giveaways` | broadcaster, mods | Opens one: `{ prize, command, allowedRoles, language, battleId, crySeconds }`. `battleId: null` does it only in the chat; `crySeconds: 0` is without the battle cry. |
-| `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel`, or `again` with its new `prize`. |
+| `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel` (the bot says it in the chat; after the draw it stays in `past`, with `cancelled`), or `again` with its new `prize`. |
 | `DELETE /giveaways/current/people/<id>` | broadcaster, mods | Removes somebody during the sign-up. |
 | `POST /giveaways/test` | broadcaster, mods | Plays a battle of made-up people in the open overlays: `{ battleId, language }`. |
 | `GET /export`, `POST /import` | broadcaster | The [export file](#export-and-import); `POST` takes `{ data, force?, replaceCommands? }` and answers, per part, `{ added, skipped }` (plus `replaced` for commands when requested). JSON bodies may be up to 5 MB. |

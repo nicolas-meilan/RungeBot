@@ -300,19 +300,23 @@ export interface GiveawayRepository {
   /** Opens a giveaway and forgets the people of the previous ones, except when they are `copied` to this one. */
   create: (channelId: number, settings: GiveawaySettings, now: number, options?: { copyFrom?: number }) => Promise<Giveaway>;
   setPhase: (giveawayId: number, from: readonly GiveawayPhase[], phase: GiveawayPhase, now: number, changes?: { cry?: string }) => Promise<boolean>;
-  /** Saves the order they fall in, the first one last, and begins the fight. In a rematch the finalist of the one before is left out. */
+  /**
+   * Draws among everybody who is in at that moment and begins the fight: `draw` gives the order, the one who wins first and
+   * the first one to fall last. In a rematch the finalist of the one before is left out.
+   */
   startFight: (
-    giveawayId: number, from: readonly GiveawayPhase[], fight: { order: readonly number[]; seconds: number }, now: number,
+    giveawayId: number, from: readonly GiveawayPhase[], draw: (people: number[]) => { order: readonly number[]; seconds: number }, now: number,
   ) => Promise<boolean>;
-  /** Keeps it as a previous one. */
-  finish: (giveawayId: number, now: number) => Promise<void>;
-  remove: (giveawayId: number) => Promise<void>;
+  /** Keeps it as a previous one. False when it is in another phase. */
+  finish: (giveawayId: number, from: readonly GiveawayPhase[], now: number) => Promise<boolean>;
+  /** Forgets it. False when it is in another phase. */
+  remove: (giveawayId: number, from: readonly GiveawayPhase[]) => Promise<boolean>;
   /** Only while it is open. False when they are already in. */
   addPerson: (giveawayId: number, person: GiveawayPerson, now: number) => Promise<boolean>;
+  /** Only before the fight. False when they are no longer in. */
   removePerson: (giveawayId: number, entryId: number) => Promise<boolean>;
   /** Who can fight: without the ones who did not write. */
   countPeople: (giveawayId: number) => Promise<number>;
-  getPeopleIds: (giveawayId: number) => Promise<number[]>;
   /** The newest first. */
   getLastPeople: (giveawayId: number, limit: number) => Promise<GiveawayEntry[]>;
   /** In the order of the draw: the finalist first. */

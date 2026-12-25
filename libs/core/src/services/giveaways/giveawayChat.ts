@@ -50,6 +50,11 @@ export const describeGiveawayPhase = (giveaway: Giveaway): string | undefined =>
   }
 };
 
+/** What the bot says when a giveaway is cancelled, so nobody waits for it and nobody draws again unseen. */
+export const describeGiveawayCancelled = ({ prize, language }: Giveaway): string => (
+  language === 'es' ? `🚫 Se canceló el sorteo de ${prize}.` : `🚫 The giveaway of ${prize} was cancelled.`
+);
+
 /** The answers to people who cannot join, by channel: one every so often, or a crowd would fill the chat. */
 const REFUSAL_WAIT_MS = 10_000;
 const refusedAt = new WeakMap<ChannelContext, number>();

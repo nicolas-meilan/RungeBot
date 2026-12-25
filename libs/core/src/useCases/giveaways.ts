@@ -25,6 +25,7 @@ const CRY_GRACE_SECONDS = 1;
 const PAST_GIVEAWAYS = 20;
 
 const JOINING: readonly GiveawayPhase[] = ['open', 'closed'];
+const DRAWN: readonly GiveawayPhase[] = ['fight', 'cry'];
 
 const oneLine = (text: string): string => sanitizeChatMessageText(text).replace(/\s+/g, ' ').trim();
 
@@ -61,8 +62,8 @@ export interface GiveawayService {
   decide: (channelId: number, wins: boolean) => Promise<void>;
   /** Leaves one that ended, with or without a winner. */
   finish: (channelId: number) => Promise<void>;
-  /** Forgets one that has no winner yet. */
-  cancel: (channelId: number) => Promise<void>;
+  /** Leaves one that has no winner yet, and gives it. One that was already drawn stays among the previous ones, so nobody can draw again unseen. */
+  cancel: (channelId: number) => Promise<Giveaway>;
   /** Moves on a phase whose time ended. False when there was nothing to move. */
   advance: (channelId: number) => Promise<boolean>;
   /** After a restart: who had to write could not be heard meanwhile, so their time starts again. */
@@ -129,13 +130,13 @@ export const createGiveawayService = (
       const command = normalizeCommand(channelId, settings.command);
       const allowedRoles = normalizeAllowedRoles(settings.allowedRoles);
       if (!GIVEAWAY_CRY_SECONDS.includes(settings.crySeconds)) throw new GiveawayError('That time to write is not valid.');
-      if (current) await giveaways.finish(current.id, now());
+      if (current) requireChange(await giveaways.finish(current.id, ['won'], now()));
       return giveaways.create(channelId, { ...settings, prize, command, allowedRoles }, now());
     },
     again: async (channelId, rawPrize) => {
       const { id, command, allowedRoles, language, battle, crySeconds } = await requireCurrent(channelId, ['won']);
       const prize = normalizePrize(rawPrize);
-      await giveaways.finish(id, now());
+      requireChange(await giveaways.finish(id, ['won'], now()));
       return giveaways.create(channelId, { prize, command, allowedRoles, language, battle, crySeconds }, now(), { copyFrom: id });
     },
     join: async (channelId, person) => {
@@ -154,11 +155,13 @@ export const createGiveawayService = (
     fight: async (channelId) => {
       const current = await requireCurrent(channelId, [...JOINING, 'lost']);
       const { id, phase, finalist, battle } = current;
-      const people = (await giveaways.getPeopleIds(id)).filter((person) => phase !== 'lost' || person !== finalist?.id);
-      if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
-      if (!people.length) throw new GiveawayError('Nobody joined yet.');
-      const seconds = battle ? (phase === 'lost' || people.length < FEW_PEOPLE ? SHORT_FIGHT_SECONDS : FIGHT_SECONDS) : CHAT_FIGHT_SECONDS;
-      requireChange(await giveaways.startFight(id, [phase], { order: shuffle(people), seconds }, now()));
+      requireChange(await giveaways.startFight(id, [phase], (everybody) => {
+        const people = everybody.filter((person) => phase !== 'lost' || person !== finalist?.id);
+        if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
+        if (!people.length) throw new GiveawayError('Nobody joined yet.');
+        const seconds = battle ? (phase === 'lost' || people.length < FEW_PEOPLE ? SHORT_FIGHT_SECONDS : FIGHT_SECONDS) : CHAT_FIGHT_SECONDS;
+        return { order: shuffle(people), seconds };
+      }, now()));
     },
     cry: async (channelId, raw) => {
       const current = await giveaways.getCurrent(channelId);
@@ -171,11 +174,14 @@ export const createGiveawayService = (
     },
     finish: async (channelId) => {
       const { id } = await requireCurrent(channelId, ['won', 'lost']);
-      await giveaways.finish(id, now());
+      requireChange(await giveaways.finish(id, ['won', 'lost'], now()));
     },
     cancel: async (channelId) => {
-      const { id } = await requireCurrent(channelId, [...JOINING, 'fight', 'cry']);
-      await giveaways.remove(id);
+      const current = await requireCurrent(channelId, [...JOINING, ...DRAWN]);
+      requireChange(DRAWN.includes(current.phase)
+        ? await giveaways.finish(current.id, DRAWN, now())
+        : await giveaways.remove(current.id, JOINING));
+      return current;
     },
     advance: async (channelId) => {
       const current = await giveaways.getCurrent(channelId);
