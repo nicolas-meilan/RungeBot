@@ -77,6 +77,8 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
   const [cookieName, value] = cookie.split('=') as [string, string];
   await panel.addCookies([{ name: cookieName, value, url }]);
   const [overlay, page] = await Promise.all([obs.newPage(), panel.newPage()]);
+  // Counts the frames each page asks for.
+  for (const tab of [overlay, page]) await tab.addInitScript('{ const ask = window.requestAnimationFrame.bind(window); window.asked = 0; window.requestAnimationFrame = (draw) => { window.asked += 1; return ask(draw); }; }');
   const failures: string[] = [];
   for (const [where, tab] of [['overlay', overlay], ['panel', page]] as const) tab.on('pageerror', (error) => failures.push(`${where}: ${error.message}`));
   page.setDefaultTimeout(10_000);
@@ -154,6 +156,29 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
   await page.getByText(texts.people).waitFor();
   await overlay.locator('#battle').waitFor();
   await look('sign-up');
+
+  // The panel draws the battle at half the pace, and only while its window is in use. The overlay never slows down or stops.
+  const battleIn = (tab: typeof page) => tab.frames().find((frame) => frame.url().startsWith('https://rungebot.app/giveaways/'));
+  // On a phone the page may be further down.
+  await page.locator('.aspect-video').first().scrollIntoViewIfNeeded();
+  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
+  const framesIn2s = async (tab: typeof page) => {
+    const count = () => battleIn(tab)!.evaluate<number>('window.asked');
+    const before = await count();
+    await tab.waitForTimeout(2000);
+    return await count() - before;
+  };
+  const [inOverlay, inPanel] = await Promise.all([framesIn2s(overlay), framesIn2s(page)]);
+  expect(new URL(battleIn(overlay)!.url()).search).toBe('');
+  expect(inPanel).toBeGreaterThan(10);
+  expect(inPanel).toBeLessThan(70);
+  expect(inOverlay).toBeGreaterThan(inPanel * 1.2);
+  const loseFocus = 'document.hasFocus = () => false; window.dispatchEvent(new Event("blur"))';
+  await Promise.all([overlay.evaluate(loseFocus), battleIn(overlay)!.evaluate(loseFocus), page.evaluate(loseFocus)]);
+  await vi.waitFor(() => expect(battleIn(page)).toBeUndefined());
+  expect(await framesIn2s(overlay)).toBeGreaterThan(inPanel * 1.2);
+  await page.evaluate('delete document.hasFocus; window.dispatchEvent(new Event("focus"))');
+  await vi.waitFor(() => expect(battleIn(page)).toBeDefined());
 
   const current = async () => (await giveaways.getCurrent(OWNER_USER_ID))!;
   const reachCry = async (heardBefore: number) => {

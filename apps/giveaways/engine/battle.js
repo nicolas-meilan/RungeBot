@@ -17,6 +17,8 @@ import { Sound } from './sound.js';
  * It answers { type: 'RUNGE_BATTLE_READY', v: 1 } once loaded, and { type: 'RUNGE_BATTLE_DONE' } when it has nothing else to show.
  */
 const params = new URLSearchParams(location.search);
+/** `?fps=30`: fewer pictures a second, for the small ones of the panel. Without it, as many as the screen shows. */
+const PAUSE = Number(params.get('fps')) > 0 ? 1000 / Number(params.get('fps')) : 0;
 /**
  * The battle: the boss.js of its folder. `background()` and `weather(t)` paint the place, `draw(p)` the boss: p has the clock `t`, the wind-up
  * of an attack `wind`, and the attack itself `hit` (0 to 1), its `life` (0 to 1), and `off`, the seconds since the last blow (-1 before it).
@@ -1312,6 +1314,8 @@ const receive = (m) => {
 let last = 0,
   rest = 0;
 const loop = (now) => {
+  // Not `now`: the browser may call well after the time it says, and the wait would come out short.
+  const began = PAUSE && performance.now();
   rest += Math.min(0.1, (now - last) / 1000);
   last = now;
   let moved = false;
@@ -1321,7 +1325,9 @@ const loop = (now) => {
     moved = true;
   }
   if (moved) draw();
-  requestAnimationFrame(loop);
+  // A frame that is not asked for costs nothing, so the wait goes before asking; it ends a little early, not to miss the screen's own.
+  if (PAUSE) setTimeout(() => requestAnimationFrame(loop), Math.max(0, PAUSE - (performance.now() - began) - 4));
+  else requestAnimationFrame(loop);
 };
 /** Opened by itself, or in the picker of the panel: a fight of made-up people, again and again. */
 const demo = async () => {

@@ -109,6 +109,26 @@ const scene = async (id: string) => (await load<{ boss: Boss }>(`${id}/boss.js`)
 const fight = (count: number, more = {}) => ({ phase: 'fight', title: 'Teclado', count, players: people(count), seconds: 30, cry: 45, ...more });
 const blowNumbers = () => texts.filter(({ value, x, y }) => /^\d+$/.test(value) && !(x < 200 && y < 60)).length;
 
+describe('the pace', () => {
+  afterEach(() => window.history.replaceState(null, '', window.location.pathname));
+
+  it('takes every frame of the screen, as an overlay asks for it, and waits between them only with fps', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const overlayPage = await open(await scene('dragon'));
+    overlayPage.pass(FRAME);
+    expect(frames).toHaveLength(1);
+
+    vi.resetModules();
+    frames = [];
+    window.history.replaceState(null, '', '?fps=30');
+    const panelPage = await open(await scene('dragon'));
+    panelPage.pass(FRAME);
+    expect(frames).toHaveLength(0);
+    vi.advanceTimersByTime(34);
+    expect(frames).toHaveLength(1);
+  });
+});
+
 describe('the fight', () => {
   it('says it is ready, and shows how to join', async () => {
     const page = await open(await scene('dragon'));
