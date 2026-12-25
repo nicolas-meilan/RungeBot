@@ -110,6 +110,8 @@ export interface MusicService {
   /** Plays a song of the playlist now, instead of the one that plays. The ones that wait go on after it. */
   playFromPlaylist: (channelId: number, itemId: number) => Promise<void>;
   addToPlaylist: (channelId: number, input: string) => Promise<MusicPlaylistItem>;
+  /** The songs of a playlist that the panel could not read with the provider's player. */
+  readPlaylist: (provider: MusicProviderId, playlistId: string) => Promise<string[]>;
   /** Adds the songs of a playlist of the provider, in its order. The ones that cannot be added are counted, not an error. */
   importPlaylist: (channelId: number, provider: MusicProviderId, trackIds: readonly string[]) => Promise<MusicImportResult>;
   /** Saves the song that plays in the playlist. */
@@ -212,6 +214,11 @@ export const createMusicService = (
     const added = await music.addToPlaylist(channelId, song);
     if (!added) throw new MusicError(`"${song.title}" is already in the playlist.`);
     return added;
+  };
+
+  const readPlaylist: MusicService['readPlaylist'] = async (provider, playlistId) => {
+    if (!http) throw new Error('The music service has no HTTP client.');
+    return MUSIC_PROVIDERS[provider].readPlaylist(http, playlistId);
   };
 
   const importPlaylist = async (channelId: number, provider: MusicProviderId, trackIds: readonly string[]): Promise<MusicImportResult> => {
@@ -366,6 +373,7 @@ export const createMusicService = (
       if (paused) await music.saveSettings(channelId, { paused: false });
     },
     addToPlaylist: async (channelId, input) => addToPlaylist(channelId, await findSong(channelId, input)),
+    readPlaylist,
     importPlaylist,
     saveCurrent: async (channelId) => {
       const [current] = await music.getQueue(channelId);

@@ -485,14 +485,26 @@ describe('importing a playlist of YouTube', () => {
     await findToast('200 songs added to your playlist. YouTube only gives the first 200 of each playlist.');
   });
 
-  it('says so when it is private or empty, and keeps the link', async () => {
+  it('leaves the ones the player refuses to the server', async () => {
     mockPlayer([]);
     mockMusic(musicState());
-    const bodies = mockImport({});
+    const bodies = mockImport({ added: 13, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 });
     await openPage();
     await writeLink();
-    await findToast('That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.');
-    expect(bodies).toEqual([]);
+    await findToast('13 songs added to your playlist.');
+    expect(bodies).toEqual([{ provider: 'youtube', playlistId: 'PLmine' }]);
+  });
+
+  it.each([
+    ['That playlist is private, empty, or does not exist.', 'That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.'],
+    ['YouTube does not let that playlist be read outside its site.', 'YouTube does not let that playlist be read outside its site. Whoever made it can allow embedding it in its settings on YouTube, or you can add its songs one by one.'],
+  ])('says why it could not be read, and keeps the link (%s)', async (message, toast) => {
+    mockPlayer([]);
+    mockMusic(musicState());
+    network.use(http.post('/api/channels/:id/music/playlist/import', () => HttpResponse.json({ message }, { status: 400 })));
+    await openPage();
+    await writeLink();
+    await findToast(toast);
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe(LINK);
   });
 });

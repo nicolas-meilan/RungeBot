@@ -15,6 +15,18 @@ export const mockYouTube = (network: SetupServer, { missing = [] }: { missing?: 
   }),
 );
 
+/** A page of a playlist as YouTube's own page gets it, with these videos; `next` asks for the following ones. */
+export const playlistPage = (ids: string[], next?: string) => ({
+  contents: { sectionListRenderer: { contents: [
+    { itemSectionRenderer: { contents: [
+      ...ids.map((contentId) => ({ lockupViewModel: { contentId } })),
+      ...(next ? [{ continuationItemViewModel: { continuationCommand: { innertubeCommand: { continuationCommand: { token: next } } } } }] : []),
+    ] } },
+    // What asks for the suggestions, never for more songs.
+    { continuationItemViewModel: { continuationCommand: { innertubeCommand: { continuationCommand: { token: 'suggestions' } } } } },
+  ] } },
+});
+
 /** The page of results of YouTube's own search, with these videos: `live` ones have no length. */
 export const searchResults = (videos: { id: string; live?: boolean }[]) => ({
   contents: { twoColumnSearchResultsRenderer: { primaryContents: { sectionListRenderer: { contents: [{

@@ -20,7 +20,7 @@ import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
 import { readYoutubePlaylist, YOUTUBE_PLAYLIST_LIMIT, youtubePlaylist } from './youtubePlaylist';
 
-/** Brings a whole YouTube playlist to the channel's: YouTube's player says its videos here, and the server reads each one. */
+/** Brings a whole YouTube playlist to the channel's: YouTube's player says its videos here, and the server reads each one. The server also reads the playlists that player refuses. */
 const useImportPlaylist = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
@@ -36,16 +36,13 @@ const useImportPlaylist = () => {
       showToast({ tone: 'error', title: t('music.import.unreachable') });
       return false;
     }
-    if (!trackIds.length) {
-      showToast({ tone: 'error', title: t('music.import.nothing') });
-      return false;
-    }
     try {
-      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body: { provider: 'youtube', trackIds } });
+      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body: { provider: 'youtube', ...(trackIds.length ? { trackIds } : { playlistId: list }) } });
+      const total = result.added + result.repeated + result.unplayable + result.noRoom + result.failed;
       const parts = [
         t('music.import.added', { count: result.added }),
         ...(['repeated', 'unplayable', 'noRoom', 'failed'] as const).flatMap((kind) => (result[kind] ? [t(`music.import.${kind}`, { count: result[kind] })] : [])),
-        ...(trackIds.length >= YOUTUBE_PLAYLIST_LIMIT ? [t('music.import.limit', { max: YOUTUBE_PLAYLIST_LIMIT })] : []),
+        ...(total >= YOUTUBE_PLAYLIST_LIMIT ? [t('music.import.limit', { max: YOUTUBE_PLAYLIST_LIMIT })] : []),
       ];
       showToast({ tone: result.added || !(result.noRoom || result.failed) ? 'success' : 'error', title: parts.join(' ') });
       return true;

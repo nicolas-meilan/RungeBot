@@ -11,6 +11,9 @@ const MAX_RESPONSE_BYTES = 256 * 1024;
 /** The page of results comes whole: usually about 300 KB, 500 KB the largest seen. */
 const MAX_RESULTS_BYTES = 4 * 1024 * 1024;
 const MAX_RESULTS = 3;
+const PLAYLIST_ID = /^[\w-]{2,100}$/;
+/** The same the panel gets of the others, with YouTube's player. Its page gives 100 at a time. */
+const MAX_PLAYLIST_VIDEOS = 200;
 const MAX_TITLE_LENGTH = 200;
 
 const parseUrl = (text: string): URL | undefined => {
@@ -90,6 +93,9 @@ const searchWithKey = async (http: HttpClient, name: string, apiKey: string): Pr
   return items.map((item) => (isRecord(item) && isRecord(item.id) ? item.id.videoId : undefined)).filter(isVideoId);
 };
 
+/** Who YouTube's own page says it is. */
+const WEB_CONTEXT = { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00' } };
+
 /** The videos of a page of results, in its order, wherever it puts them. */
 const findVideos = (node: unknown): Record<string, unknown>[] => {
   if (Array.isArray(node)) return node.flatMap(findVideos);
@@ -106,7 +112,7 @@ const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[
     method: 'POST',
     url: 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
     // The filter is "only videos".
-    body: { context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00' } }, query: name, params: 'EgIQAQ%3D%3D' },
+    body: { context: WEB_CONTEXT, query: name, params: 'EgIQAQ%3D%3D' },
     maxBytes: MAX_RESULTS_BYTES,
   });
   if (status !== 200 || !isRecord(data) || !isRecord(data.contents)) throw new MusicError('The search is not working now. Use a YouTube link.', true);
@@ -115,11 +121,54 @@ const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[
 
 const search: MusicProvider['search'] = (http, name, apiKey) => (apiKey ? searchWithKey(http, name, apiKey) : searchWithoutKey(http, name));
 
+/** What is at the end of those keys, if anything is. */
+const dig = (node: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), node);
+
+/** The rows of a page of a playlist, wherever it puts them: its videos and, when there are more, what asks for the next ones. */
+const findPlaylistRows = (node: unknown): unknown[] => {
+  if (Array.isArray(node)) return node.some((row) => dig(row, 'lockupViewModel')) ? node : node.flatMap(findPlaylistRows);
+  return isRecord(node) ? Object.values(node).flatMap(findPlaylistRows) : [];
+};
+
+/** Why a playlist gave no video, by what oEmbed says of it: 401 when it cannot be embedded. */
+const explainNoVideos = async (http: HttpClient, playlistId: string): Promise<MusicError> => {
+  const url = `https://www.youtube.com/playlist?list=${playlistId}`;
+  const { status } = await request(http, { url: `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}` });
+  if (status === 401 || status === 403) return new MusicError('YouTube does not let that playlist be read outside its site.');
+  if (status === 200 || status === 400 || status === 404) return new MusicError('That playlist is private, empty, or does not exist.');
+  return new MusicError('YouTube is not answering. Try again in a moment.', true);
+};
+
+/**
+ * As YouTube's own page reads a playlist, without any key: for the ones its player refuses because they cannot be embedded,
+ * though their videos can. Like the search, it is not an official API and can change.
+ */
+const readPlaylist = async (http: HttpClient, playlistId: string): Promise<string[]> => {
+  if (!PLAYLIST_ID.test(playlistId)) throw new MusicError('That is not a playlist.');
+  const videos: string[] = [];
+  let page: Record<string, unknown> | undefined = { browseId: `VL${playlistId}` };
+  while (page && videos.length < MAX_PLAYLIST_VIDEOS) {
+    const { status, data } = await request(http, {
+      method: 'POST', url: 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', body: { context: WEB_CONTEXT, ...page }, maxBytes: MAX_RESULTS_BYTES,
+    });
+    if (status !== 200 && videos.length) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
+    const rows = status === 200 ? findPlaylistRows(data) : [];
+    const found = rows.map((row) => dig(row, 'lockupViewModel', 'contentId')).filter(isVideoId);
+    videos.push(...found);
+    const next = rows.map((row) => dig(row, 'continuationItemViewModel', 'continuationCommand', 'innertubeCommand', 'continuationCommand', 'token'))
+      .find((token) => typeof token === 'string');
+    page = found.length && next ? { continuation: next } : undefined;
+  }
+  if (!videos.length) throw await explainNoVideos(http, playlistId);
+  return videos.slice(0, MAX_PLAYLIST_VIDEOS);
+};
+
 /** Songs of YouTube: a video by its link or ID, or by its name. */
 export const youtubeProvider: MusicProvider = {
   parse,
   isTrackId: (value) => VIDEO_ID.test(value),
   read,
   search,
+  readPlaylist,
   url: (videoId) => `https://youtu.be/${videoId}`,
 };
