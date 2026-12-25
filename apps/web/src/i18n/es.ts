@@ -526,7 +526,8 @@ export const es: Translation = {
     } },
     giveaways: { steps: {
       battle: { title: 'Elige la pelea', text: 'Todos los que se anotan luchan contra esta calamidad en tu overlay, cada uno con su avatar de Twitch. Elige una y mírala arriba: se reproduce sola, y puedes ponerle sonido.' },
-      overlay: { title: 'Se ve en tu overlay', text: 'Usa la misma fuente que tus alertas. Si ya la tienes en OBS, no hay que hacer nada. Si no, agrégala con su URL. Con el overlay abierto puedes probar la pelea ahí, sin avisar nada en tu chat.' },
+      source: { title: 'Se ve en tu overlay', text: 'Usa la misma fuente que tus alertas. Si ya la tienes en OBS, no hay que hacer nada. Si no, abre «Fuente de navegador» aquí, copia su URL y agrégala.' },
+      overlay: { title: 'Pruébala antes de empezar', text: 'Aquí ves si tu overlay está abierto. Cuando lo está, puedes probar la pelea ahí, sin avisar nada en tu chat.' },
       prize: { title: '¿Qué sorteas?', text: 'El bot lo dice en el chat cuando se abre la inscripción, y se ve en el overlay.' },
       command: { title: 'El comando para participar', text: 'Lo que escribe tu chat para anotarse. Si ya tienes un comando con ese nombre, te avisa aquí para que elijas otro.' },
       who: { title: 'Quién puede participar', text: 'Todos, o solo los roles que elijas, igual que en tus comandos.' },
@@ -671,6 +672,7 @@ export const es: Translation = {
     sound: 'Con sonido',
     mute: 'Sin sonido',
     test: 'Probar en el overlay',
+    testShort: 'Probar',
     testSent: 'La prueba está en tu overlay.',
     testOffline: 'Abre el overlay en OBS para probarla ahí.',
     battlesFailed: 'No se pudieron cargar las peleas. Igual puedes hacer el sorteo en el chat, sin la animación.',

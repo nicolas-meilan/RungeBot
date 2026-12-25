@@ -524,7 +524,8 @@ export const en = {
     } },
     giveaways: { steps: {
       battle: { title: 'Choose the battle', text: 'Everybody who joins fights this boss in your overlay, each one with their Twitch avatar. Pick one and look at it above: it plays by itself, and you can turn its sound on.' },
-      overlay: { title: 'It shows in your overlay', text: 'It uses the same source as your alerts. If you already have it in OBS, there is nothing to do. If not, add it with its URL. With the overlay open you can try the battle there, and your chat is told nothing.' },
+      source: { title: 'It shows in your overlay', text: 'It uses the same source as your alerts. If you already have it in OBS, there is nothing to do. If not, open "Browser source" here, copy its URL, and add it.' },
+      overlay: { title: 'Try it before you start', text: 'Here you see whether your overlay is open. When it is, you can try the battle there, and your chat is told nothing.' },
       prize: { title: 'What are you giving away?', text: 'The bot says it in the chat when the sign-up opens, and it shows in the overlay.' },
       command: { title: 'The command to join', text: 'What your chat writes to be in. If you already have a command with that name, it tells you here so you can choose another.' },
       who: { title: 'Who can join', text: 'Everyone, or only the roles you choose, the same as in your commands.' },
@@ -669,6 +670,7 @@ export const en = {
     sound: 'Sound on',
     mute: 'Sound off',
     test: 'Try it in the overlay',
+    testShort: 'Try it',
     testSent: 'The test is in your overlay.',
     testOffline: 'Open the overlay in OBS to try it there.',
     battlesFailed: 'The battles could not be loaded. The giveaway can still be done in the chat, without the animation.',

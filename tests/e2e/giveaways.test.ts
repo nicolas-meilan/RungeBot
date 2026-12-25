@@ -105,10 +105,10 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
 
   // The guide starts by itself, and every step is whole on the screen, with what it talks about, which its text does not cover.
   const guide = page.getByRole('dialog');
-  const guided = ['battle', 'overlay', 'prize', 'command', 'who', 'cry', 'open'];
-  for (let step = 1; step <= 7; step += 1) {
+  const guided = ['battle', 'source', 'overlay', 'prize', 'command', 'who', 'cry', 'open'];
+  for (let step = 1; step <= 8; step += 1) {
     const target = page.locator(`[data-first-create="giveaways-${guided[step - 1]}"]`);
-    await guide.getByText(new RegExp(`${step} (?:de|of) 7`, 'i')).waitFor();
+    await guide.getByText(new RegExp(`${step} (?:de|of) 8`, 'i')).waitFor();
     await vi.waitFor(async () => {
       const [box, part] = [(await guide.boundingBox())!, (await target.boundingBox())!];
       for (const { x, y, width: wide, height: tall } of [box, part]) {
@@ -128,7 +128,7 @@ it.each(VARIANTS)('goes from the guide to the winner $name', async ({ locale, wi
       expect([await guide.boundingBox(), await target.boundingBox()]).toEqual(before);
     }
     await look(`guide-${step}`);
-    await guide.getByRole('button', { name: step < 7 ? texts.next : texts.finish }).click();
+    await guide.getByRole('button', { name: step < 8 ? texts.next : texts.finish }).click();
   }
 
   await page.locator(`[role=radio] img[src*="/${battle}/"]`).click();

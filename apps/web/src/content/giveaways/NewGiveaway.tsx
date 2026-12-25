@@ -66,19 +66,19 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
     <Card className={cn('grid gap-x-8 gap-y-6', battle && '@min-[820px]:grid-cols-[minmax(0,1fr)_340px]')}>
       {battle && (
         <div className="flex min-w-0 flex-col gap-3">
+          <div data-first-create="giveaways-overlay" className="flex min-h-8 items-center justify-between gap-2">
+            <ConnectionPill connected={overlayConnected} />
+            <Button size="sm" disabled={!overlayConnected || pending} title={overlayConnected ? undefined : t('giveaways.testOffline')} aria-label={t('giveaways.test')}
+              onClick={() => void test({ battleId: battle.id, language }, t('giveaways.testSent'))}>
+              <Play aria-hidden /><span className="max-sm:hidden">{t('giveaways.test')}</span><span className="sm:hidden">{t('giveaways.testShort')}</span>
+            </Button>
+          </div>
           <BattlePreview key={battle.id} url={battle.url} thumbnail={battle.thumbnail} title={t('giveaways.preview')} language={language} sound={sound} />
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-first-create="giveaways-source" className="flex min-h-8 items-center justify-between gap-2 max-sm:[&_button]:px-2">
             <Button size="sm" aria-pressed={sound} onClick={() => setSound(!sound)}>
               {sound ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}{t(sound ? 'giveaways.mute' : 'giveaways.sound')}
             </Button>
-            <div data-first-create="giveaways-overlay" className="flex flex-1 flex-wrap items-center gap-2">
-            <Button size="sm" disabled={!overlayConnected || pending} title={overlayConnected ? undefined : t('giveaways.testOffline')}
-              onClick={() => void test({ battleId: battle.id, language }, t('giveaways.testSent'))}>
-              <Play aria-hidden />{t('giveaways.test')}
-            </Button>
-            {isBroadcaster && <OverlaySource onOpenChange={onSourceOpenChange} guideTarget="giveaways-source" />}
-            <span className="ml-auto"><ConnectionPill connected={overlayConnected} /></span>
-            </div>
+            {isBroadcaster && <OverlaySource outlined onOpenChange={onSourceOpenChange} />}
           </div>
           <BattlePicker battles={battles} chosen={battle.id} language={language} onChoose={setChosen} />
         </div>

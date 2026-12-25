@@ -120,7 +120,7 @@ const steps: Record<GuidedResource, readonly string[]> = {
   timers: ['name', 'reply', 'variables', 'save'],
   lists: ['name', 'save'],
   overlay: ['alerts', 'source', 'test'],
-  giveaways: ['battle', 'overlay', 'prize', 'command', 'who', 'cry', 'open'],
+  giveaways: ['battle', 'source', 'overlay', 'prize', 'command', 'who', 'cry', 'open'],
   music: ['enable', 'source', 'song', 'video', 'commands'],
   ai: ['aiUrl', 'aiApiKey', 'aiModel', 'aiHelperEnabled', 'aiChatEnabled', 'aiMemoryMessages', 'aiCooldownSeconds', 'aiChatLanguage', 'aiTrigger'],
 };
@@ -178,6 +178,7 @@ const guideCopy: Record<GuidedResource, readonly StepCopy[]> = {
   ],
   giveaways: [
     { title: 'firstCreateGuides.giveaways.steps.battle.title', text: 'firstCreateGuides.giveaways.steps.battle.text' },
+    { title: 'firstCreateGuides.giveaways.steps.source.title', text: 'firstCreateGuides.giveaways.steps.source.text' },
     { title: 'firstCreateGuides.giveaways.steps.overlay.title', text: 'firstCreateGuides.giveaways.steps.overlay.text' },
     { title: 'firstCreateGuides.giveaways.steps.prize.title', text: 'firstCreateGuides.giveaways.steps.prize.text' },
     { title: 'firstCreateGuides.giveaways.steps.command.title', text: 'firstCreateGuides.giveaways.steps.command.text' },

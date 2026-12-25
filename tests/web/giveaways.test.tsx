@@ -148,7 +148,7 @@ describe('the guide of the page', () => {
     localStorage.removeItem(GUIDE_DONE);
     mockGiveaways(state());
     await openPage();
-    for (const title of ['Choose the battle', 'It shows in your overlay', 'What are you giving away?', 'The command to join', 'Who can join', 'Is the winner there?', 'Open the sign-up']) {
+    for (const title of ['Choose the battle', 'It shows in your overlay', 'Try it before you start', 'What are you giving away?', 'The command to join', 'Who can join', 'Is the winner there?', 'Open the sign-up']) {
       const step = within(await screen.findByRole('dialog', { name: title }));
       await userEvent.click(step.getByRole('button', { name: title === 'Open the sign-up' ? 'Finish guide' : 'Next' }));
     }
