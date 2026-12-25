@@ -201,6 +201,8 @@ export interface Recipe {
   group: RecipeGroup;
   /** The documentation pages it relates to. */
   topics: DocsPageId[];
+  /** The panel's Twitch presets that create these commands, by ID: the page says they come ready. */
+  presets?: string[];
   /** The stream is live while it runs (timers and clips need it). */
   online?: boolean;
   api?: ApiAnswer[];
@@ -226,7 +228,8 @@ export interface ExampleBlock {
 export type Block =
   | { type: 'heading'; id: string; text: string; level?: 2 | 3 }
   | { type: 'paragraph'; text: string }
-  | { type: 'image'; src: string; alt: string; caption: string }
+  /** width and height: the file's own, in pixels, so the page does not move when it loads. */
+  | { type: 'image'; src: string; alt: string; caption: string; width: number; height: number }
   | { type: 'list'; items: string[]; ordered?: boolean }
   | { type: 'code'; code: string; caption?: string }
   | { type: 'table'; head: string[]; rows: string[][] }
@@ -260,8 +263,9 @@ export type ComparisonPageId = typeof COMPARISON_PAGE_IDS[number];
 export type DocsPageId = typeof DOCS_PAGE_IDS[number];
 
 export interface DocsPage {
+  /** Its heading, in the words people look for it with. */
   title: string;
-  /** Its name in the index, when the title is too long for it. */
+  /** Its name in the index and in the links to it, when the title is too long for them. */
   menu?: string;
   /** One line under the title, also in the index. */
   summary: string;
@@ -269,5 +273,8 @@ export interface DocsPage {
   checked?: string;
   blocks: Block[];
 }
+
+/** The short name of a page: how the index and the links name it. */
+export const pageNameOf = ({ menu, title }: Pick<DocsPage, 'menu' | 'title'>): string => menu ?? title;
 
 export const isDocsPageId = (value: string): value is DocsPageId => (DOCS_PAGE_IDS as readonly string[]).includes(value);

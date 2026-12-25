@@ -16,7 +16,7 @@ describe('documentation', () => {
   it('opens without a session, with a way to log in', async () => {
     mockSession(null);
     const { history } = renderApp('/docs');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started with your Twitch bot' })).toBeTruthy();
     expect(history.location.pathname).toBe('/docs/start');
     expect(screen.getByRole('link', { name: 'Log in' }).getAttribute('href')).toBe('/');
     await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
@@ -29,7 +29,7 @@ describe('documentation', () => {
     const { history } = renderApp('/docs/start');
     const menu = (await screen.findAllByRole('navigation', { name: 'Documentation' }))[0];
     await userEvent.click(within(menu).getByRole('link', { name: 'Lists' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How to make queues, counters, and rankings on Twitch' })).toBeTruthy();
     expect(history.location.pathname).toBe('/docs/lists');
 
     expect(within(menu).queryByRole('link', { name: 'A greeting with two names' })).toBeNull();
@@ -45,7 +45,7 @@ describe('documentation', () => {
   it('lists the sections and parts of the open page in its index', async () => {
     mockSession(null);
     renderApp('/docs/functions');
-    await screen.findByRole('heading', { level: 1, name: 'Functions' });
+    await screen.findByRole('heading', { level: 1, name: 'Functions for Twitch commands' });
     const menu = screen.getAllByRole('navigation', { name: 'Documentation' })[0];
     expect(within(menu).getByRole('link', { name: 'Choosing and calculating' }).getAttribute('href')).toBe('/docs/functions#choose');
     expect(within(menu).getByRole('link', { name: 'if: pick a text' }).getAttribute('href')).toBe('/docs/functions#if');
@@ -56,7 +56,7 @@ describe('documentation', () => {
   it('explains how to connect the channel and the bot', async () => {
     mockSession(null);
     renderApp('/docs/channel');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your channel and the bot' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How to connect your Twitch channel and the bot' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: /With a separate account/ })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /Moderators/ })).toBeTruthy();
   });
@@ -70,9 +70,9 @@ describe('documentation', () => {
   it('follows the language picked in its header', async () => {
     mockSession(null);
     renderApp('/docs/lists');
-    await screen.findByRole('heading', { level: 1, name: 'Lists' });
+    await screen.findByRole('heading', { level: 1, name: 'How to make queues, counters, and rankings on Twitch' });
     await chooseOption('Language', 'Español');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Listas' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cómo hacer colas, contadores y rankings en Twitch' })).toBeTruthy();
   });
 
   it('offers the panel to a session', async () => {

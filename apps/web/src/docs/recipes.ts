@@ -1,4 +1,6 @@
-import type { Recipe } from './model';
+import type { CreateCommand } from '@runge-bot/contracts/channels';
+import { twitchPreset } from '../content/commands/twitchPresets';
+import type { CommandRole, CommandStep, DocsLanguage, Recipe } from './model';
 
 /*
  * Complete, working setups. tests/integration/docs/recipes.test.ts creates each one in a channel and
@@ -7,6 +9,22 @@ import type { Recipe } from './model';
 
 const TWITCH_HEADERS_USER = { Authorization: 'Bearer {TWITCH_USER_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
 const TWITCH_HEADERS_BOT = { Authorization: 'Bearer {TWITCH_BOT_ACCESS_TOKEN}', 'Client-Id': '{TWITCH_APP_CLIENT_ID}' };
+
+const presetStep = ({ aliases, description, allowedRoles, isSubcommand, definition }: CreateCommand): CommandStep => ({
+  kind: 'command',
+  aliases,
+  description,
+  response: definition.response,
+  ...(allowedRoles && !allowedRoles.includes('BASIC') ? { roles: allowedRoles as CommandRole[] } : {}),
+  ...(isSubcommand ? { subcommand: true } : {}),
+  ...(definition.request ? { request: definition.request as CommandStep['request'] } : {}),
+});
+
+/** The commands of the panel's own Twitch presets, each after the subcommands it calls, so a recipe never differs from them. */
+const presetSteps = (language: DocsLanguage, ids: string[]): CommandStep[] => ids.flatMap((id) => {
+  const { command, subcommands } = twitchPreset(language, id);
+  return [...subcommands, command].map(presetStep);
+});
 
 export const RECIPES: Recipe[] = [
   {
@@ -1057,9 +1075,108 @@ export const RECIPES: Recipe[] = [
     },
   },
   {
+    id: 'followage',
+    group: 'apis',
+    topics: ['commands', 'requests'],
+    presets: ['followage', 'followage-of'],
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/users', status: 200, json: { data: [{ id: '9001', login: 'beto', display_name: 'Beto' }] } },
+      { method: 'GET', url: 'https://api.twitch.tv/helix/channels/followers', status: 200, json: { total: 128, data: [{ user_id: '9001', user_name: 'Beto', followed_at: '2024-08-14T21:05:00Z' }] } },
+    ],
+    content: {
+      es: {
+        title: 'Comando !followage: hace cuánto te siguen',
+        summary: 'Cada persona ve hace cuánto sigue tu canal con !followage, y consulta a otra con !followagede.',
+        steps: presetSteps('es', ['followage', 'followage-of']),
+        conversation: [
+          {
+            kind: 'chat', user: 'viewer', message: '!followage',
+            replies: [{ shown: '💜 ¡@ana sigue a @streamer desde hace 2 años, 4 meses, 11 días, 1 hora, 20 minutos y 8 segundos! Gracias por ser parte de la comunidad.', pattern: '^💜 ¡@ana sigue a @streamer desde hace \\d+ años?.* y \\d+ [a-zí]+! Gracias por ser parte de la comunidad\\.$' }],
+          },
+          { kind: 'chat', user: 'broadcaster', message: '!followage', replies: ['¡Eres quien creó el canal, no puedes seguirte a ti mismo! 😄'] },
+          {
+            kind: 'chat', user: 'viewer', message: '!followagede beto',
+            replies: [{ shown: '💜 beto sigue el canal desde hace 2 años, 4 meses, 11 días, 1 hora, 21 minutos y 3 segundos', pattern: '^💜 beto sigue el canal desde hace \\d+ años?.* y \\d+ [a-zí]+$' }],
+          },
+        ],
+        notes: [
+          'Le pregunta a Twitch desde cuándo sigue el canal esa persona, con [Get Channel Followers](https://dev.twitch.tv/docs/api/reference/#get-channel-followers) y tu token, que ya tiene el permiso.',
+          '[`compareDate`](/docs/functions#compareDate) escribe el tiempo que pasó hasta ahora. A quien todavía no te sigue, el comando se lo dice.',
+          'Para consultar a otra persona Twitch pide su ID, no su nombre: el [subcomando](/docs/subcommands) `!idusuario` lo busca. No hace falta escribir la `@`.',
+          'Para cambiar el mensaje, edita solo el texto: lo que está entre llaves es lo que el bot completa.',
+        ],
+      },
+      en: {
+        title: '!followage command: how long they have followed you',
+        summary: 'Viewers see how long they have followed your channel with !followage, and look up someone else with !followageof.',
+        steps: presetSteps('en', ['followage', 'followage-of']),
+        conversation: [
+          {
+            kind: 'chat', user: 'viewer', message: '!followage',
+            replies: [{ shown: '💜 @ana has followed @streamer for 2 years, 4 months, 11 days, 1 hour, 20 minutes and 8 seconds! Thanks for being part of the community.', pattern: '^💜 @ana has followed @streamer for \\d+ years?.* and \\d+ [a-z]+! Thanks for being part of the community\\.$' }],
+          },
+          { kind: 'chat', user: 'broadcaster', message: '!followage', replies: ['You own this channel, so you cannot follow yourself! 😄'] },
+          {
+            kind: 'chat', user: 'viewer', message: '!followageof beto',
+            replies: [{ shown: '💜 beto has followed the channel for 2 years, 4 months, 11 days, 1 hour, 21 minutes and 3 seconds', pattern: '^💜 beto has followed the channel for \\d+ years?.* and \\d+ [a-z]+$' }],
+          },
+        ],
+        notes: [
+          'It asks Twitch since when that person follows the channel, with [Get Channel Followers](https://dev.twitch.tv/docs/api/reference/#get-channel-followers) and your token, which already has the permission.',
+          '[`compareDate`](/docs/functions#compareDate) writes the time that has passed until now. Whoever does not follow you yet is told so.',
+          'To look up someone else, Twitch wants their ID, not their name: the [subcommand](/docs/subcommands) `!userid` finds it. The `@` is not needed.',
+          'To change the message, edit only the text: what is in braces is what the bot fills in.',
+        ],
+      },
+    },
+  },
+  {
+    id: 'uptime',
+    group: 'apis',
+    topics: ['commands', 'requests'],
+    presets: ['uptime', 'viewers'],
+    online: true,
+    api: [
+      { method: 'GET', url: 'https://api.twitch.tv/helix/streams', status: 200, json: { data: [{ user_login: 'streamer', type: 'live', viewer_count: 42, started_at: '2026-12-20T20:00:00Z' }] } },
+    ],
+    content: {
+      es: {
+        title: 'Comando !uptime: hace cuánto estás en vivo',
+        summary: 'Tu chat ve hace cuánto empezó el stream con !uptime y cuánta gente lo mira con !viewers.',
+        steps: presetSteps('es', ['uptime', 'viewers']),
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!uptime', replies: [{ shown: '🔴 En vivo desde hace 2 horas, 13 minutos y 40 segundos', pattern: '^🔴 En vivo desde hace .*\\d+ [a-zí]+$' }] },
+          { kind: 'chat', user: 'viewer2', message: '!viewers', replies: ['👀 Espectadores: 42'] },
+        ],
+        notes: [
+          'Los dos le preguntan a Twitch por tu stream con [Get Streams](https://dev.twitch.tv/docs/api/reference/#get-streams), que no necesita ningún permiso.',
+          'Si no estás en vivo, Twitch no devuelve nada y el [`if`](/docs/functions#if) responde «El stream está offline».',
+          '[`compareDate`](/docs/functions#compareDate) escribe el tiempo desde que empezó el stream.',
+          'Twitch puede tardar unos minutos en contar que empezaste o terminaste, y en actualizar cuánta gente te mira.',
+        ],
+      },
+      en: {
+        title: '!uptime command: how long you have been live',
+        summary: 'Your chat sees how long ago the stream started with !uptime, and how many people are watching with !viewers.',
+        steps: presetSteps('en', ['uptime', 'viewers']),
+        conversation: [
+          { kind: 'chat', user: 'viewer', message: '!uptime', replies: [{ shown: '🔴 Live for 2 hours, 13 minutes and 40 seconds', pattern: '^🔴 Live for .*\\d+ [a-z]+$' }] },
+          { kind: 'chat', user: 'viewer2', message: '!viewers', replies: ['👀 Viewers: 42'] },
+        ],
+        notes: [
+          'Both ask Twitch about your stream with [Get Streams](https://dev.twitch.tv/docs/api/reference/#get-streams), which needs no permission.',
+          'When you are not live, Twitch returns nothing and the [`if`](/docs/functions#if) answers "The stream is offline".',
+          '[`compareDate`](/docs/functions#compareDate) writes the time since the stream started.',
+          'Twitch may take a few minutes to say that you started or ended, and to update how many people are watching.',
+        ],
+      },
+    },
+  },
+  {
     id: 'stream-info',
     group: 'apis',
-    topics: ['requests', 'subcommands'],
+    topics: ['commands', 'requests', 'subcommands'],
+    presets: ['title', 'category'],
     api: [
       { method: 'GET', url: 'https://api.twitch.tv/helix/games', status: 200, json: { data: [{ id: '516575', name: 'VALORANT', box_art_url: '' }] } },
       { method: 'PATCH', url: 'https://api.twitch.tv/helix/channels', status: 204 },
@@ -1068,44 +1185,7 @@ export const RECIPES: Recipe[] = [
       es: {
         title: 'Cambiar el título y la categoría desde el chat',
         summary: 'Dos comandos para moderadores que usan la API de Twitch con tu cuenta, uno de ellos con un subcomando en el body.',
-        steps: [
-          {
-            kind: 'command',
-            aliases: ['titulo'],
-            roles: ['MOD'],
-            response: '✏️ Título nuevo: {titulo}',
-            description: 'Cambia el título del stream',
-            request: {
-              method: 'PATCH',
-              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_USER,
-              body: { title: '{titulo}' },
-              error: 'No pude cambiar el título (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          {
-            kind: 'command',
-            aliases: ['idjuego'],
-            subcommand: true,
-            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'El ID de Twitch de una categoría',
-            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={juego}', headers: TWITCH_HEADERS_BOT, error: 'No encontré la categoría {juego}' },
-          },
-          {
-            kind: 'command',
-            aliases: ['juego'],
-            roles: ['MOD'],
-            response: '🎮 Categoría nueva: {juego}',
-            description: 'Cambia la categoría del stream',
-            request: {
-              method: 'PATCH',
-              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_USER,
-              body: { game_id: '{command=(!idjuego {juego})}' },
-              error: 'No pude cambiar la categoría (error {ENDPOINT_ERROR.status})',
-            },
-          },
-        ],
+        steps: presetSteps('es', ['title', 'category']),
         conversation: [
           { kind: 'chat', user: 'mod', message: '!titulo Rankeds con el chat', replies: ['✏️ Título nuevo: Rankeds con el chat'] },
           { kind: 'chat', user: 'mod', message: '!juego VALORANT', replies: ['🎮 Categoría nueva: VALORANT'] },
@@ -1113,50 +1193,13 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Los dos llaman a [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) de Twitch con tu token (`{TWITCH_USER_ACCESS_TOKEN}`), que tiene el permiso `channel:manage:broadcast`. En el header `Authorization`, el token va después de `Bearer` y un espacio: el bot no lo agrega.',
           'Twitch pide el ID de la categoría, no su nombre: el subcomando `!idjuego` lo busca con [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) y `!juego` lo usa en el body con `{command=(!idjuego {juego})}`. Si la categoría no existe responde `unknown`, que Twitch rechaza: así `!juego` avisa del error y no cambia nada.',
-          'El título es un solo argumento: no puede tener `/`, porque `/` separa argumentos. Si lo necesitas, cambia el separador del comando.',
+          '`{VALUE}` es todo lo que escribiste después de `!titulo`, así que el título también puede tener `/`.',
         ],
       },
       en: {
         title: 'Change the title and category from the chat',
         summary: 'Two moderator commands that use the Twitch API with your account, one of them with a subcommand in its body.',
-        steps: [
-          {
-            kind: 'command',
-            aliases: ['title'],
-            roles: ['MOD'],
-            response: '✏️ New title: {title}',
-            description: 'Changes the stream title',
-            request: {
-              method: 'PATCH',
-              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_USER,
-              body: { title: '{title}' },
-              error: 'Could not change the title (error {ENDPOINT_ERROR.status})',
-            },
-          },
-          {
-            kind: 'command',
-            aliases: ['gameid'],
-            subcommand: true,
-            response: '{if=({ENDPOINT_RESPONSE.data.0.id} == void / unknown / {ENDPOINT_RESPONSE.data.0.id})}',
-            description: 'The Twitch ID of a category',
-            request: { method: 'GET', url: 'https://api.twitch.tv/helix/games?name={game}', headers: TWITCH_HEADERS_BOT, error: 'Could not find the category {game}' },
-          },
-          {
-            kind: 'command',
-            aliases: ['game'],
-            roles: ['MOD'],
-            response: '🎮 New category: {game}',
-            description: 'Changes the stream category',
-            request: {
-              method: 'PATCH',
-              url: 'https://api.twitch.tv/helix/channels?broadcaster_id={TWITCH_BROADCASTER_ID}',
-              headers: TWITCH_HEADERS_USER,
-              body: { game_id: '{command=(!gameid {game})}' },
-              error: 'Could not change the category (error {ENDPOINT_ERROR.status})',
-            },
-          },
-        ],
+        steps: presetSteps('en', ['title', 'category']),
         conversation: [
           { kind: 'chat', user: 'mod', message: '!title Ranked with chat', replies: ['✏️ New title: Ranked with chat'] },
           { kind: 'chat', user: 'mod', message: '!game VALORANT', replies: ['🎮 New category: VALORANT'] },
@@ -1164,7 +1207,7 @@ export const RECIPES: Recipe[] = [
         notes: [
           'Both call Twitch\'s [Modify Channel Information](https://dev.twitch.tv/docs/api/reference/#modify-channel-information) with your token (`{TWITCH_USER_ACCESS_TOKEN}`), which has the `channel:manage:broadcast` permission. In the `Authorization` header, the token goes after `Bearer` and a space: the bot does not add it.',
           'Twitch wants the category ID, not its name: the `!gameid` subcommand finds it with [Get Games](https://dev.twitch.tv/docs/api/reference/#get-games) and `!game` uses it in the body with `{command=(!gameid {game})}`. When the category does not exist it answers `unknown`, which Twitch refuses: so `!game` shows its error and changes nothing.',
-          'The title is a single argument: it cannot contain `/`, because `/` separates arguments. If you need it, change the command\'s separator.',
+          '`{VALUE}` is everything typed after `!title`, so the title can also contain `/`.',
         ],
       },
     },

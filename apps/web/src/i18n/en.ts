@@ -1609,6 +1609,15 @@ export const en = {
     varies: 'changes every time',
     noReply: 'The bot does not answer.',
     sectionLink: 'Link to this section',
+    readyInPresets: '**They come ready.** In **Commands → New command → See presets**, look for {{names}} and create the one you want. Below is what they fill in, in case you want to change it.',
+    recipeIntro: 'This recipe is for RungeBot, a free bot for your Twitch chat that you install on your PC.',
+    recipeIntroLink: 'See what it does and download it.',
+    recipeDownload: {
+      title: 'Try it on your channel',
+      text: 'Install RungeBot, log in with your Twitch account, and copy this recipe. It is free, for Windows and Linux.',
+      button: 'Download RungeBot',
+      start: 'Getting started',
+    },
     steps: {
       command: 'Command {{name}}',
       ai: '{{provider}} AI',

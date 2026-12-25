@@ -586,18 +586,18 @@ describe('commands', () => {
     await writeTemplate('Response', 'Draft still unsaved');
 
     await userEvent.click(screen.getByRole('link', { name: 'Guide' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Commands' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How to create Twitch commands' })).toBeTruthy();
     await act(async () => { await history.back(); });
 
     expect(await screen.findByLabelText('Response')).toBeTruthy();
     expect(await templateValue('Response')).toBe('Draft still unsaved');
 
     await userEvent.click(screen.getAllByRole('link', { name: 'Documentation' })[0]!);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Getting started with your Twitch bot' })).toBeTruthy();
     await userEvent.click(screen.getAllByRole('link', { name: 'Lists' })[0]!);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lists' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How to make queues, counters, and rankings on Twitch' })).toBeTruthy();
     await userEvent.click(screen.getAllByRole('link', { name: 'Events' })[0]!);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'How to thank follows, subs, bits, and raids on Twitch' })).toBeTruthy();
 
     // The memory router drives the rendered app; model Electron's browser history index and go().
     // DocsLink captured the panel entry at index 0; the guide now has three entries after it.

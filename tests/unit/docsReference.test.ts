@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EVENTSUB_EVENT_KEYS } from '@runge-bot/contracts/channels';
 import { getAdminCommands, getInfoCommands, LIST_FUNCTION_NAMES } from '@runge-bot/core/configuration/builtinCommands';
@@ -157,6 +159,16 @@ describe('documentation pages', () => {
         expect(DOCS_PAGE_IDS, `${language}: /docs/${path}`).toContain(page);
         if (recipe) expect(page === 'recipes' && recipeIds.has(recipe), `${language}: /docs/${path}`).toBe(true);
         if (anchor) expect(headingIds(language, page as DocsPageId), `${language}: /docs/${path}#${anchor}`).toContain(anchor);
+      }
+    }
+  });
+
+  it('show images that exist, with a text for who cannot see them', () => {
+    for (const language of LANGUAGES) {
+      for (const block of Object.values(DOCS_PAGES[language]).flatMap(({ blocks }) => blocks)) {
+        if (block.type !== 'image') continue;
+        expect(existsSync(path.resolve(process.cwd(), 'apps/web/public/docs', block.src)), block.src).toBe(true);
+        expect(block.alt, block.src).not.toBe('');
       }
     }
   });
