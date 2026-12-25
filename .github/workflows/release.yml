@@ -41,8 +41,37 @@ jobs:
           printf '**Download, guide, and help: [RungeBot website](%s)**\n\n%s\n' "$HOME_URL" "$body" > notes.md
           gh release edit "$TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
 
+  # The app has the guide inside: its pictures are taken once, from the tag's code, for every platform. Nothing here holds
+  # back a release: without them the app takes the ones in the repository, which CI checks.
+  pictures:
+    name: Pictures of the guide
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Node 25 and later do not ship Corepack.
+      - name: Take the pictures
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          npm install --global corepack && corepack enable
+          yarn install --immutable
+          yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: guide-pictures
+          path: apps/web/public/docs/assets/*.webp
+          if-no-files-found: error
+
   windows:
     name: Windows x64 (setup, portable, and Store package)
+    needs: pictures
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -80,6 +109,14 @@ jobs:
           node-version-file: .nvmrc
       # Node 25 and later do not ship Corepack. Run it from npx so npm does not try to replace the runner's yarn.cmd.
       - run: npx --yes corepack@0.34.5 yarn install --immutable
+
+      # Only what the pictures job left: without it, the ones in the repository.
+      - name: Get the pictures of the guide
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: guide-pictures
+          path: apps/web/public/docs/assets
 
       - name: Set the app version from the tag
         run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
@@ -145,6 +182,8 @@ jobs:
 
   linux:
     name: Linux x64 (AppImage and .deb)
+    needs: pictures
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -176,6 +215,14 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npx --yes corepack@0.34.5 yarn install --immutable
+
+      # Only what the pictures job left: without it, the ones in the repository.
+      - name: Get the pictures of the guide
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: guide-pictures
+          path: apps/web/public/docs/assets
 
       - name: Set the app version from the tag
         run: node -e "const fs=require('fs');const f='apps/desktop/package.json';const p=JSON.parse(fs.readFileSync(f,'utf8'));p.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
@@ -241,6 +288,7 @@ jobs:
   store:
     name: Microsoft Store submission
     needs: windows
+    if: ${{ !cancelled() && needs.windows.result == 'success' }}
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}

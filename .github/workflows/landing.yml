@@ -12,9 +12,11 @@ on:
       - apps/alerts/**
       - apps/giveaways/**
       - apps/web/**
+      - apps/overlay/**
       - libs/contracts/**
       - scripts/build-docs-site.mjs
       - scripts/join-site.mjs
+      - tests/pictures/**
       - .github/workflows/landing.yml
   workflow_dispatch:
 
@@ -42,6 +44,12 @@ jobs:
       - run: yarn install --immutable
       - id: pages
         uses: actions/configure-pages@v5
+      # The guide's pictures of this very code. Without them the site goes out with the ones in the repository: CI already
+      # checks that they can be taken.
+      - name: Take the pictures of the guide
+        continue-on-error: true
+        timeout-minutes: 10
+        run: yarn build:web && yarn build:overlay && yarn build:giveaways && yarn docs:pictures
       # The Pages URL decides where the site lives: the custom domain (rungebot.app) at its root.
       - run: yarn build:site
         env:
