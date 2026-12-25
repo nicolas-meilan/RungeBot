@@ -82,6 +82,8 @@ export const es: Translation = {
       musicUnavailable: 'YouTube no responde. Prueba de nuevo en un momento.',
       musicSearchBusy: 'Hubo muchas búsquedas en un minuto. Prueba en un momento, o usa un enlace de YouTube.',
       musicSearchDown: 'La búsqueda no funciona ahora. Usa un enlace de YouTube.',
+      musicPlaylistMissing: 'No se pudo leer esa playlist: es privada, está vacía o no existe. Ponla como pública o no listada en YouTube.',
+      musicPlaylistBlocked: 'YouTube no deja leer esa playlist fuera de su sitio. Quien la creó puede permitir que se inserte, en la configuración de la playlist en YouTube, o puedes agregar sus canciones una por una.',
       musicNoResults: 'No se encontró ninguna canción con ese nombre.',
       musicKeyInvalid: 'Eso no parece una clave de API.',
       musicQueueFull: 'La cola está llena.',
@@ -808,7 +810,6 @@ export const es: Translation = {
       failed_one: '{{count}} quedó afuera porque YouTube dejó de responder: vuelve a importarla en un momento.',
       failed_other: '{{count}} quedaron afuera porque YouTube dejó de responder: vuelve a importarla en un momento.',
       limit: 'YouTube solo da las primeras {{max}} de cada playlist.',
-      nothing: 'No se pudo leer esa playlist: es privada, está vacía o no existe. Ponla como pública o no listada en YouTube.',
       unreachable: 'No se pudo conectar con YouTube. Revisa tu conexión o si algo lo bloquea en tu navegador.',
     },
     video: {

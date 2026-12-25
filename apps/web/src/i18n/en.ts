@@ -80,6 +80,8 @@ export const en = {
       musicUnavailable: 'YouTube is not answering. Try again in a moment.',
       musicSearchBusy: 'There were many searches in a minute. Try again in a moment, or use a YouTube link.',
       musicSearchDown: 'The search is not working now. Use a YouTube link.',
+      musicPlaylistMissing: 'That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.',
+      musicPlaylistBlocked: 'YouTube does not let that playlist be read outside its site. Whoever made it can allow embedding it in its settings on YouTube, or you can add its songs one by one.',
       musicNoResults: 'No song was found with that name.',
       musicKeyInvalid: 'That does not look like an API key.',
       musicQueueFull: 'The queue is full.',
@@ -806,7 +808,6 @@ export const en = {
       failed_one: '{{count}} was left out because YouTube stopped answering: import it again in a moment.',
       failed_other: '{{count}} were left out because YouTube stopped answering: import it again in a moment.',
       limit: 'YouTube only gives the first {{max}} of each playlist.',
-      nothing: 'That playlist could not be read: it is private, empty, or does not exist. Make it public or unlisted on YouTube.',
       unreachable: 'YouTube could not be reached. Check your connection, or whether something blocks it in your browser.',
     },
     video: {

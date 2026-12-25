@@ -174,9 +174,12 @@ export class MusicController {
   @HttpCode(200)
   importPlaylist(
     @CurrentChannel() channel: PanelChannel,
-    @Body(new ZodBody(musicImportSchema)) { provider, trackIds }: MusicImport,
+    @Body(new ZodBody(musicImportSchema)) songs: MusicImport,
   ): Promise<MusicImportResult> {
-    return runUseCase(() => this.services.music.importPlaylist(channel.databaseId, provider, trackIds));
+    const { music } = this.services;
+    return runUseCase(async () => music.importPlaylist(
+      channel.databaseId, songs.provider, 'trackIds' in songs ? songs.trackIds : await music.readPlaylist(songs.provider, songs.playlistId),
+    ));
   }
 
   @Post('playlist/:itemId/play')
