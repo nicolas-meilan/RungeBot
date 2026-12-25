@@ -63,6 +63,8 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^YouTube is not answering\. Try again in a moment\.$/, 'musicUnavailable'],
   [/^Too many searches in a minute\. Try again in a moment, or use a YouTube link\.$/, 'musicSearchBusy'],
   [/^The search is not working now\. Use a YouTube link\.$/, 'musicSearchDown'],
+  [/^That playlist is private, empty, or does not exist\.$/, 'musicPlaylistMissing'],
+  [/^YouTube does not let that playlist be read outside its site\.$/, 'musicPlaylistBlocked'],
   [/^No song was found with that name\.$/, 'musicNoResults'],
   [/^That is not an API key\.$/, 'musicKeyInvalid'],
   [/^The queue is full\.$/, 'musicQueueFull'],

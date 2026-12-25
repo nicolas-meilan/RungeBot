@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import type { MusicPlayerMessage } from '@runge-bot/contracts/music';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
-import { mockYouTube, videoId, videoLink } from '../../helpers/music';
+import { mockYouTube, playlistPage, videoId, videoLink } from '../../helpers/music';
 import { useMockNetwork } from '../../helpers/network';
 import { createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, type TestRequest } from '../../helpers/server';
 
@@ -93,6 +93,13 @@ describe('the music of the panel', () => {
     expect(answer.body.providers).toEqual([{ id: 'youtube', hasKey: true }]);
     expect(answer.text).not.toContain('my-secret');
     await expect(api('/providers/spotify/key', { method: 'PUT', body: { key: 'x' } })).resolves.toMatchObject({ status: 404 });
+  });
+
+  it('reads the playlist itself when the panel could not', async () => {
+    network.use(http.post('https://www.youtube.com/youtubei/v1/browse', () => HttpResponse.json(playlistPage([videoId(1), videoId(2)]))));
+    const imported = await api('/playlist/import', { method: 'POST', body: { provider: 'youtube', playlistId: 'PLmine' } });
+    expect(imported).toMatchObject({ status: 200, body: { added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 } });
+    await expect(api('/playlist/import', { method: 'POST', body: { provider: 'youtube', playlistId: 'https://evil.test' } })).resolves.toMatchObject({ status: 400 });
   });
 
   it('imports a playlist and empties each list', async () => {

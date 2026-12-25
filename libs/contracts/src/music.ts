@@ -105,11 +105,14 @@ export type MusicRequest = z.infer<typeof musicRequestSchema>;
 /** Songs of a playlist imported at once; the same as the core's MAX_MUSIC_PLAYLIST. */
 export const MAX_MUSIC_IMPORT = 500;
 
-/** POST /music/playlist/import: the songs of a playlist, which the panel reads with the provider's own player, without any key. */
-export const musicImportSchema = z.object({
-  provider: musicProviderSchema,
-  trackIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_MUSIC_IMPORT),
-}).strict();
+/**
+ * POST /music/playlist/import: the songs of a playlist, which the panel reads with the provider's own player, without any key,
+ * or the playlist when that player does not give them, for the server to read it.
+ */
+export const musicImportSchema = z.union([
+  z.object({ provider: musicProviderSchema, trackIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_MUSIC_IMPORT) }).strict(),
+  z.object({ provider: musicProviderSchema, playlistId: z.string().min(1).max(100) }).strict(),
+]);
 export type MusicImport = z.infer<typeof musicImportSchema>;
 
 export const musicImportResultSchema = z.object({

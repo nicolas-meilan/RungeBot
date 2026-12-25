@@ -15,8 +15,8 @@ type ApiWindow = Omit<Window, 'YT' | 'onYouTubeIframeAPIReady'> & { YT?: Partial
 /** The player gives this many videos of a playlist at most. */
 export const YOUTUBE_PLAYLIST_LIMIT = 200;
 const API_URL = 'https://www.youtube.com/iframe_api';
-/** A playlist that is private or does not exist gets no answer at all, not an error. */
-const READ_TIMEOUT_MS = 12_000;
+/** A playlist that is private, does not exist, or cannot be embedded gets no answer at all, not an error. */
+const READ_TIMEOUT_MS = 6_000;
 /** Between the playlist being ready and its list of videos. */
 const LIST_DELAY_MS = 300;
 const CUED = 5;
@@ -68,7 +68,7 @@ const loadApi = (): Promise<YouTubeApi> => {
 
 /**
  * The videos of a playlist, in its order, read with YouTube's own player: it needs no key, and nothing plays. Empty when the
- * playlist is private, empty, or does not exist (the player does not tell which); rejects when YouTube cannot be reached.
+ * playlist is private, empty, does not exist, or cannot be embedded (the player does not tell which); rejects when YouTube cannot be reached.
  */
 export const readYoutubePlaylist = async (list: string): Promise<string[]> => {
   const { Player } = await loadApi();

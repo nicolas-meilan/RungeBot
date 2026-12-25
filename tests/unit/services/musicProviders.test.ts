@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { HttpClient, HttpResponse } from '@runge-bot/core/domain/http';
 import { parseSongQuery, songUrl } from '@runge-bot/core/services/music/providers';
 import { youtubeProvider } from '@runge-bot/core/services/music/youtube';
-import { searchResults } from '../../helpers/music';
+import { playlistPage, searchResults, videoId } from '../../helpers/music';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -120,5 +120,52 @@ describe('the YouTube provider', () => {
 
   it.each([[{ status: 403 }], [{ status: 429 }], [{ status: 200, data: '<html>' }], [{ status: 200, data: { changed: true } }]])('asks for a link when the page answers something else (%j)', async (response) => {
     await expect(youtubeProvider.search(answering(response), 'x')).rejects.toThrow('The search is not working now. Use a YouTube link.');
+  });
+});
+
+describe('reading a playlist of YouTube', () => {
+  const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => videoId(from + index));
+
+  /** Each answer in its turn. */
+  const answeringInTurn = (...responses: Partial<HttpResponse>[]) => {
+    const http = answering({});
+    for (const response of responses) http.request.mockResolvedValueOnce({ status: 200, headers: {}, data: undefined, ...response } as HttpResponse);
+    return http;
+  };
+
+  it('asks for it as the page of YouTube does, and leaves the suggestions out', async () => {
+    const http = answeringInTurn({ data: playlistPage([ID, '"><script>', videoId(1)]) });
+    await expect(youtubeProvider.readPlaylist(http, 'PLmine')).resolves.toEqual([ID, videoId(1)]);
+    expect(http.request).toHaveBeenCalledOnce();
+    const [{ url, body }] = http.request.mock.calls[0]!;
+    expect(url).toBe('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false');
+    expect(body).toMatchObject({ browseId: 'VLPLmine' });
+  });
+
+  it('reads a long one page by page, 200 songs at most', async () => {
+    const http = answeringInTurn({ data: playlistPage(ids(1, 100), 'second') }, { data: { actions: [playlistPage(ids(101, 201), 'third')] } });
+    await expect(youtubeProvider.readPlaylist(http, 'PLmine')).resolves.toEqual(ids(1, 200));
+    expect(http.request.mock.calls.map(([{ body }]) => (body as { continuation?: string }).continuation)).toEqual([undefined, 'second']);
+  });
+
+  it('does not take half of it for the whole when YouTube stops answering', async () => {
+    const http = answeringInTurn({ data: playlistPage(ids(1, 100), 'second') }, { status: 429 });
+    await expect(youtubeProvider.readPlaylist(http, 'PLmine')).rejects.toThrow('YouTube is not answering. Try again in a moment.');
+  });
+
+  it.each([
+    [200, 401, 'YouTube does not let that playlist be read outside its site.'],
+    [400, 401, 'YouTube does not let that playlist be read outside its site.'],
+    [200, 404, 'That playlist is private, empty, or does not exist.'],
+    [200, 200, 'That playlist is private, empty, or does not exist.'],
+    [429, 500, 'YouTube is not answering. Try again in a moment.'],
+  ])('says why there is no song to read (page %i, oEmbed %i)', async (page, embed, message) => {
+    await expect(youtubeProvider.readPlaylist(answeringInTurn({ status: page, data: { changed: true } }, { status: embed }), 'PLmine')).rejects.toThrow(message);
+  });
+
+  it('refuses what is not the ID of a playlist, without asking', async () => {
+    const http = answering({});
+    await expect(youtubeProvider.readPlaylist(http, 'https://evil.test')).rejects.toThrow('That is not a playlist.');
+    expect(http.request).not.toHaveBeenCalled();
   });
 });

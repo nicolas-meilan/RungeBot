@@ -22,6 +22,8 @@ export interface MusicProvider {
   read: (http: HttpClient, trackId: string) => Promise<MusicSong>;
   /** The songs it finds for a name, best first; none when there is not one. With the channel's own key, or without it as its page does. */
   search: (http: HttpClient, name: string, apiKey?: string) => Promise<string[]>;
+  /** The songs of a playlist, in its order. Throws the MusicError the panel shows when there is none to read. */
+  readPlaylist: (http: HttpClient, playlistId: string) => Promise<string[]>;
   /** The address of the song, for the chat. */
   url: (trackId: string) => string;
 }
