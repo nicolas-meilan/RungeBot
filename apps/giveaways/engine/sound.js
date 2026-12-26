@@ -1,6 +1,8 @@
 /* The sounds and the music, composed here and played by the browser: no audio files and no noise, only notes. */
 export const Sound = (() => {
   const LOOKAHEAD = 0.15;
+  /** How loud everything is, after the limiter: before it, the limiter would take most of it back. */
+  const LOUDNESS = 1.5;
   let ctx,
     out,
     bus,
@@ -19,7 +21,10 @@ export const Sound = (() => {
       out = ctx.createGain();
       const limit = ctx.createDynamicsCompressor();
       out.connect(limit);
-      limit.connect(ctx.destination);
+      const loud = ctx.createGain();
+      loud.gain.value = LOUDNESS;
+      limit.connect(loud);
+      loud.connect(ctx.destination);
       bus = ctx.createGain();
       bus.connect(out);
       next = ctx.currentTime + 0.05;
