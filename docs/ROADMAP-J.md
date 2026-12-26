@@ -86,6 +86,7 @@ Rules for every page:
 - An avatar that is missing or does not load is replaced by a drawn face. Nothing waits for it.
 - It handles from 1 to 500 players in the time it is given. A crowd is drawn small, without names; the names show when about 12 are left.
 - Unknown fields and phases are ignored, so version 1 can grow. A change that breaks a page is version 2, and pages of version 1 stay published.
+- `?fps=30` draws fewer pictures a second. Only the panel asks for it; the overlay never does.
 - Opened by itself, or with `?demo=24&lang=en`, it plays a fight of made-up people: the preview of the panel, and something to share.
 
 The overlay sends only to the origin `https://rungebot.app` and listens only to the window of that iframe, which is sandboxed (`allow-scripts allow-same-origin`, on another origin than the overlay's).

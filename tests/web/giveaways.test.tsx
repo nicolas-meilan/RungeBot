@@ -55,7 +55,7 @@ describe('a new giveaway', () => {
     const writes = mockGiveaways(state());
     await openPage();
     await userEvent.click(await screen.findByRole('radio', { name: /Kraken/ }));
-    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/giveaways/kraken/?demo=24&lang=en&volume=0');
+    expect(screen.getByTitle('Preview of the battle').getAttribute('src')).toBe('https://rungebot.app/giveaways/kraken/?demo=24&lang=en&volume=0&fps=30');
     await userEvent.type(screen.getByLabelText('What are you giving away?'), 'Keyboard');
     expect(screen.getByLabelText('Command to join')).toHaveProperty('value', '!join');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Subscribers' }));
@@ -95,7 +95,7 @@ describe('a new giveaway', () => {
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Dragon/ }));
   });
 
-  it('takes the battle out of the page while the window is hidden', async () => {
+  it('takes the battle out of the page while the window is hidden or not in use', async () => {
     mockGiveaways(state());
     await openPage();
     expect(await screen.findByTitle('Preview of the battle')).toBeTruthy();
@@ -104,6 +104,12 @@ describe('a new giveaway', () => {
     expect(screen.queryByTitle('Preview of the battle')).toBeNull();
     hidden.mockRestore();
     fireEvent(document, new Event('visibilitychange'));
+    expect(screen.getByTitle('Preview of the battle')).toBeTruthy();
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(window);
+    expect(screen.queryByTitle('Preview of the battle')).toBeNull();
+    focused.mockRestore();
+    fireEvent.focus(window);
     expect(screen.getByTitle('Preview of the battle')).toBeTruthy();
   });
 
@@ -173,7 +179,7 @@ describe('the giveaway that goes on', () => {
     const writes = mockGiveaways(state({ current: giveaway() }));
     await openPage();
     expect(await screen.findByText('2 people joined')).toBeTruthy();
-    expect(screen.getByTitle('The battle, live').getAttribute('src')).toBe(BATTLES[0]!.url);
+    expect(screen.getByTitle('The battle, live').getAttribute('src')).toBe('https://rungebot.app/giveaways/dragon/?fps=30');
     await userEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
     await userEvent.click(screen.getByRole('button', { name: 'Close the sign-up' }));
     await userEvent.click(screen.getByRole('button', { name: 'Fight!' }));
