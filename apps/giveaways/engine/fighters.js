@@ -109,6 +109,134 @@ export const KINDS = {
       } else rect(10, 1, 4, 2, '#eef2ff');
     },
   },
+  knight: {
+    weapons: ['sword', 'lance', 'mace', 'crossbow', 'axe'],
+    ranged: ['crossbow'],
+    shot: 'bow',
+    body(o, step, hit) {
+      const c = o.color,
+        dark = shade(c, -0.35);
+      /* A cape for some. */
+      if (o.r > 0.45)
+        poly(
+          [
+            [8, 19],
+            [1, 28],
+            [9, 29],
+          ],
+          dark,
+        );
+      legs(step, '#8f9ab4', '#b4bed4', '#5a6480');
+      rect(7, 19, 11, 8, '#b4bed4');
+      rect(7, 19, 11, 1, '#eef2ff');
+      rect(9, 20, 8, 7, c);
+      rect(12, 20, 2, 7, '#fff6d8');
+      rect(9, 22, 8, 2, '#fff6d8');
+      rect(8, 27, 3, 2, c);
+      rect(14, 27, 3, 2, dark);
+      const y = hit ? 20 : 22,
+        w = o.weapon;
+      if (w === 'sword') {
+        if (hit) {
+          rect(20, y - 2, 1, 6, '#ffd75e');
+          rect(21, y, 9, 2, '#f4f8ff');
+          rect(21, y + 1, 8, 1, '#9aa6c4');
+        } else {
+          rect(20, 8, 2, 13, '#f4f8ff');
+          rect(21, 8, 1, 13, '#9aa6c4');
+          rect(18, 21, 6, 1, '#ffd75e');
+          rect(20, 22, 2, 3, '#6b3a1e');
+        }
+      }
+      if (w === 'lance') {
+        if (hit) {
+          rect(12, y + 1, 18, 1, '#f4ead2');
+          rect(16, y - 1, 2, 5, '#9aa6c4');
+        } else {
+          rect(21, 3, 1, 26, '#f4ead2');
+          for (let i = 0; i < 6; i++) rect(21, 5 + i * 4, 1, 2, c);
+          rect(22, 4, 5, 3, c);
+          rect(22, 7, 3, 1, dark);
+        }
+      }
+      if (w === 'mace') {
+        const [x, q] = hit ? [26, y + 1] : [21, 11];
+        if (hit) rect(19, y + 1, 6, 1, '#8a5a34');
+        else rect(21, 13, 1, 13, '#8a5a34');
+        rect(x - 3, q, 7, 1, '#d7ddec');
+        rect(x, q - 3, 1, 7, '#d7ddec');
+        rect(x - 2, q - 2, 5, 5, '#8f98ad');
+        rect(x - 1, q - 1, 2, 2, '#eef2ff');
+      }
+      if (w === 'axe') {
+        if (hit) {
+          rect(18, y + 1, 11, 1, '#8a5a34');
+          rect(25, y - 2, 3, 3, '#8f98ad');
+          rect(24, y + 2, 5, 3, '#d7ddec');
+          rect(23, y + 5, 7, 1, '#f4f8ff');
+        } else {
+          rect(21, 9, 1, 18, '#8a5a34');
+          rect(22, 11, 2, 3, '#8f98ad');
+          rect(24, 10, 2, 5, '#d7ddec');
+          rect(26, 8, 1, 9, '#f4f8ff');
+          rect(19, 11, 2, 3, '#8f98ad');
+        }
+      }
+      if (w === 'crossbow') {
+        rect(18, y, 9, 2, '#8a5a34');
+        rect(25, y - 4, 1, 10, '#c98544');
+        rect(hit ? 25 : 21, y - 3, 1, 8, '#e9e4d8');
+      }
+      rect(16, y, 4, 3, '#d7ddec');
+      /* The shield, with their color. */
+      poly(
+        [
+          [2, 19],
+          [9, 19],
+          [9, 25],
+          [5.5, 29],
+          [2, 25],
+        ],
+        '#eef2ff',
+      );
+      poly(
+        [
+          [3, 20],
+          [8, 20],
+          [8, 25],
+          [5.5, 28],
+          [3, 25],
+        ],
+        c,
+      );
+      rect(5, 20, 1, 7, '#fff6d8');
+      rect(3, 22, 5, 1, '#fff6d8');
+    },
+    over(o) {
+      /* A great helmet with its visor up, and feathers. */
+      rect(4, 3, 16, 4, '#c3ccdf');
+      rect(5, 2, 14, 1, '#eef2ff');
+      rect(4, 6, 17, 2, '#8f9ab4');
+      rect(4, 6, 17, 1, '#f4f8ff');
+      for (let i = 0; i < 4; i++) rect(8 + i * 3, 4, 1, 2, '#3b4258');
+      rect(4, 8, 2, 11, '#aab4cb');
+      rect(3, 8, 1, 10, '#7f8aa3');
+      rect(18, 8, 2, 4, '#aab4cb');
+      rect(5, 17, 14, 2, '#aab4cb');
+      rect(5, 17, 14, 1, '#d7ddec');
+      if (o.r < 0.7) {
+        rect(9, 0, 6, 2, o.color);
+        rect(5, 0, 5, 3, shade(o.color, 0.25));
+        rect(2, 1, 4, 5, o.color);
+        rect(1, 4, 2, 5, shade(o.color, -0.3));
+      } else {
+        rect(4, 0, 2, 4, '#f0ead8');
+        rect(2, 0, 2, 2, '#f0ead8');
+        rect(18, 0, 2, 4, '#f0ead8');
+        rect(20, 0, 2, 2, '#f0ead8');
+      }
+    },
+  },
   pirate: {
     weapons: ['cutlass', 'pistol', 'hook', 'cutlass'],
     ranged: ['pistol'],
@@ -583,6 +711,15 @@ export const GRAVES = {
     rect(x - 4, y - 10 * k, 2, 10 * k, b);
     rect(x, y - 8 * k, 1, 5 * k, '#4b4d60');
     rect(x - 1, y - 7 * k, 3, 1, '#4b4d60');
+  },
+  knight(x, y, k, gold) {
+    /* Their sword, and the helmet on it. */
+    rect(x, y - 12 * k, 2, 12 * k, gold ? '#fff2b0' : '#d7ddec');
+    rect(x - 3, y - 7 * k, 8, 1, '#ffd75e');
+    rect(x - 3, y - 15 * k, 8, 6 * k, gold ? '#ffd75e' : '#aab4cb');
+    rect(x - 3, y - 15 * k, 8, 1, gold ? '#fff2b0' : '#eef2ff');
+    rect(x - 2, y - 12 * k, 6, 1, '#1a1220');
+    ell(x + 1, y - 1, 6, 2, '#46324f');
   },
   pirate(x, y, k, gold) {
     rect(x - 1, y - 13 * k, 3, 13 * k, gold ? '#ffd75e' : '#4a2c1a');

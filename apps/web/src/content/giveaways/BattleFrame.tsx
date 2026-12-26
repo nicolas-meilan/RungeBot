@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BATTLE_CONTRACT, BATTLE_DONE, BATTLE_ORIGIN, BATTLE_READY, BATTLE_VOLUME, battleDemoUrl, createBattleDriver, type BattleLanguage, type BattleStage,
+  BATTLE_CONTRACT, BATTLE_DONE, BATTLE_ORIGIN, BATTLE_READY, BATTLE_VOLUME, battleDemoUrl, createBattleDriver, type BattleLanguage, type BattleStage, type BattleStreamer,
 } from '@runge-bot/contracts/battle';
 
 const isPageInUse = () => !document.hidden && document.hasFocus();
@@ -53,13 +53,13 @@ const pageProps = {
 } as const;
 
 /** A battle of made-up people that plays by itself while it is seen. Give it a `key` per battle; the language and the sound change without starting again. */
-export const BattlePreview = ({ url, thumbnail, title, language, sound }: { url: string; thumbnail: string; title: string; language: BattleLanguage; sound: boolean }) => {
+export const BattlePreview = ({ url, thumbnail, title, language, sound, streamer }: { url: string; thumbnail: string; title: string; language: BattleLanguage; sound: boolean; streamer?: BattleStreamer }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const seen = useSeen(box);
   // Another address would start the battle again: it changes only when the battle comes back into sight.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const address = useMemo(() => atPanelPace(battleDemoUrl(url, language, sound ? BATTLE_VOLUME : 0)), [url, seen]);
+  const address = useMemo(() => atPanelPace(battleDemoUrl(url, language, sound ? BATTLE_VOLUME : 0, streamer)), [url, seen]);
   useEffect(() => {
     frame.current?.contentWindow?.postMessage({ type: 'RUNGE_BATTLE', v: BATTLE_CONTRACT, lang: language, volume: sound ? BATTLE_VOLUME : 0 }, BATTLE_ORIGIN);
   }, [language, sound]);

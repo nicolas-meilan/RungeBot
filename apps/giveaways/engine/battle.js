@@ -12,6 +12,7 @@ import { Sound } from './sound.js';
  *            'lost'   nobody wrote in time: the boss wins. It stays, with sad music, until the rematch or the 'end'
  *            'end'    leave the screen
  *   players  { name, color, avatar } each; the avatar is an image address
+ *   streamer { name, avatar } of the owner of the channel, in the lobby and in the fight: only a battle with a `face` shows it
  *   round    another text for each fight: it moves everybody to other places
  *   elapsed  seconds since the phase began, so a page that opens late takes it from there
  * Nothing on the screen may tell who wins before the end: where each one stands, what they do, and how they look never depend on their order.
@@ -26,7 +27,8 @@ const PAUSE = Number(params.get('fps')) > 0 ? 1000 / Number(params.get('fps')) :
  * of an attack `wind`, and the attack itself `hit` (0 to 1), its `life` (0 to 1), and `off`, the seconds since the last blow (-1 before it).
  * `mouth(p)` is where its shots leave from, `core` where it is hit (or `core(p)`, for one that moves), `close` the height the camera looks at in
  * the duel, `music` the root note of its song, `fighters` one of KINDS, and `shot` one of SHOT. With `stays`, the last blow does not break it to
- * pieces: it draws its own end, with `off`. `weather` gets the same p.
+ * pieces: it draws its own end, with `off`. With `face(p)`, the boss is the streamer: it says where their picture goes, its size, and its turn.
+ * `weather` gets the same p.
  */
 let B;
 const TEXTS = {
@@ -317,6 +319,7 @@ const SHOT = {
   curse: ['#f6ffd0', '#7dffb0', '#1fc98a', '#d8a531'],
   bolt: ['#ffffff', '#fff6b0', '#7fe0ff', '#4a7dff'],
   ice: ['#ffffff', '#cfeaff', '#7fbcf5', '#3f6fc0'],
+  light: ['#ffffff', '#fff2a8', '#ffc93c', '#d9821a'],
 };
 const say = (text) => {
   S.feed.unshift({ text, at: S.clock });
@@ -719,6 +722,67 @@ const explode = () => {
   S.gone = true;
 };
 
+/** Who the boss is, for one with a `face`: { name, avatar }. Their picture goes on it once it loads. */
+let streamer = null,
+  portrait = null;
+const meet = (next) => {
+  if (next?.avatar !== streamer?.avatar) {
+    portrait = null;
+    if (next?.avatar) {
+      const image = new Image();
+      image.onload = () => {
+        if (streamer?.avatar === next.avatar) portrait = image;
+      };
+      image.src = next.avatar;
+    }
+  }
+  streamer = next;
+};
+const nameOf = () => (B.face && streamer?.name) || B.names[lang];
+/** How the boss is stamped now: moved, and with some of a flat color over it. */
+let stance = {};
+/** On the view, as the faces of the fighters: it keeps its detail. */
+const paintFace = (at, zoom) => {
+  if (!B.face || !portrait || S.gone) return;
+  const {
+      at: [x, y],
+      size,
+      turn,
+    } = B.face(state()),
+    [a, b] = at(x + stance.dx, y + stance.dy),
+    u = zoom * K,
+    h = size / 2;
+  view.save();
+  view.translate(a * K, b * K);
+  view.rotate(turn);
+  view.scale(u, u);
+  /* In steps, as the helmet around it. */
+  view.beginPath();
+  for (const [cut, from, to] of [
+    [3, 0, 1],
+    [1, 1, 3],
+    [0, 3, size - 6],
+    [2, size - 6, size - 3],
+    [5, size - 3, size],
+  ])
+    view.rect(cut - h, from - h, size - cut * 2, to - from);
+  view.clip();
+  view.imageSmoothingEnabled = true;
+  view.imageSmoothingQuality = 'high';
+  view.drawImage(portrait, -h, -h, size, size);
+  view.imageSmoothingEnabled = false;
+  /* The shadow of the helmet, and the color of a blow or of the entrance. */
+  view.fillStyle = '#1a0a1055';
+  view.fillRect(-h, -h, size, 3);
+  view.fillRect(-h, -h, 2, size);
+  if (stance.flash > 0) {
+    view.globalAlpha = stance.flash;
+    view.fillStyle = stance.flashColor;
+    view.fillRect(-h, -h, size, size);
+  }
+  view.restore();
+};
+
 const paintBoss = () => {
   layer.clearRect(0, 0, W, H);
   on(layer, () => B.draw(state()));
@@ -737,15 +801,15 @@ const paintWorld = () => {
       paintBoss();
       const enter = S.phase === 'intro' ? ease(S.t / 1.4) : 1;
       const dy = R(lerp(26, 0, enter));
-      stamp(g, layer, {
+      /* From the last blow until it breaks; one that throws its rider is then left alone, to be seen. */
+      const struck = S.phase === 'finish' && S.t > 1.7 && !(B.face && S.off >= 0);
+      stance = {
         dy,
-        dx: S.phase === 'finish' && S.t > 1.7 ? R((Math.random() - 0.5) * 6) : 0,
-        flash:
-          S.phase === 'intro'
-            ? 0.82 * (1 - enter)
-            : Math.min(0.55, S.hurt * 0.4) + (S.phase === 'finish' && S.t > 1.7 ? 0.4 * (R(S.t * 20) % 2) : 0),
+        dx: struck ? R((Math.random() - 0.5) * 6) : 0,
+        flash: S.phase === 'intro' ? 0.82 * (1 - enter) : Math.min(0.55, S.hurt * 0.4) + (struck ? 0.4 * (R(S.t * 20) % 2) : 0),
         flashColor: S.phase === 'intro' ? '#0b0712' : '#ffffff',
-      });
+      };
+      stamp(g, layer, stance);
     }
     if (S.fighters.length <= 80)
       for (const f of S.fallen ? [...S.fighters, S.fallen] : S.fighters) {
@@ -769,7 +833,8 @@ const paintWorld = () => {
           if (q.kind === 'rocket') {
             rect(q.x - 4, q.y, 6, 2, q.c);
             rect(q.x + 2, q.y, 2, 2, '#ffffff');
-            for (let i = 0; i < 4; i++) rect(q.x - 6 - i * 3, q.y + ((i + R(S.clock * 30)) % 2), 2, 1, ['#fff6c8', '#ffd75e', '#ff9a3f', '#ff5a3f'][i]);
+            for (let i = 0; i < 4; i++)
+              rect(q.x - 6 - i * 3, q.y + ((i + R(S.clock * 30)) % 2), 2, 1, ['#fff6c8', '#ffd75e', '#ff9a3f', '#ff5a3f'][i]);
           } else if (q.kind === 'laser') {
             rect(q.x - 7, q.y, 14, 2, q.c);
             rect(q.x - 3, q.y, 8, 1, '#fff');
@@ -1007,7 +1072,7 @@ const bar = () => {
   const x = CAMERA.w + 12,
     y = 20,
     w = W - 16 - x;
-  text(B.names[lang], x + w, y - 5, 10, '#fff', { align: 'right' });
+  text(nameOf(), x + w, y - 5, 10, '#fff', { align: 'right' });
   panel(x - 2, y - 2, w + 4, 12);
   const f = S.phase === 'intro' ? a : S.shown,
     z = S.phase === 'intro' ? a : S.hp;
@@ -1069,6 +1134,7 @@ const draw = () => {
   surround(...whole);
   view.drawImage(world.canvas, ...whole);
   const at = (x, y) => [(x - vx) * z, (y - vy) * z];
+  paintFace(at, z);
   const dim = S.phase === 'duel' || S.phase === 'finish' ? close * 0.45 : 0;
   if (dim) {
     const g = view.createRadialGradient(cw * 0.5, ch * 0.6, ch * 0.3, cw * 0.5, ch * 0.6, ch * 1.05);
@@ -1089,6 +1155,7 @@ const draw = () => {
     const k = ease((S.t - 1.9) * 5);
     text(B.names[lang].toUpperCase(), W / 2, 132, 34 * (2 - k), '#fff', { max: 460 });
     box(W / 2 - 120 * k, 142, 240 * k, 2, B.accent);
+    if (nameOf() !== B.names[lang]) text(nameOf(), W / 2, 162, 18, B.accent, { max: 300 });
   }
   if (S.phase === 'fight') {
     const x = CAMERA.w + 11;
@@ -1188,13 +1255,7 @@ const draw = () => {
     view.beginPath();
     view.ellipse(cw / 2, 206 * K, 34 * K, 6 * K, 0, 0, PI * 2);
     view.fill();
-    view.drawImage(
-      champ.look.frame(R(S.t * 4) % 2 ? 4 : 0, true, S.power),
-      (W / 2 - FX * s) * K,
-      (206 - hop - FY * s) * K,
-      SW * s * K,
-      SH * s * K,
-    );
+    view.drawImage(champ.look.frame(R(S.t * 4) % 2 ? 4 : 0, true, S.power), (W / 2 - FX * s) * K, (206 - hop - FY * s) * K, SW * s * K, SH * s * K);
     text(T.win, W / 2 + 14, 52, 34 * (1.5 - 0.5 * k), '#ffd75e');
     text(champ.name, W / 2, 231, 28, '#fff', { max: 440 });
     text(T.winner, W / 2, 246, 11, '#ffd75e');
@@ -1298,6 +1359,7 @@ const reachDuel = () => {
 const receive = (m) => {
   if (m.lang) speak(m.lang);
   if (m.volume !== undefined) Sound.volume(clamp(m.volume / 100) * 0.7);
+  if (m.streamer !== undefined) meet(m.streamer);
   if (m.phase === 'lobby') {
     if (S.phase !== 'lobby') {
       reset();
@@ -1388,12 +1450,27 @@ const loop = (now) => {
   if (PAUSE) setTimeout(() => requestAnimationFrame(loop), Math.max(0, PAUSE - (performance.now() - began) - 4));
   else requestAnimationFrame(loop);
 };
+/** Who the demo is of, when the panel or the overlay says it in the address. The picture can only be one of Twitch. */
+const demoStreamer = () => {
+  const name = params.get('streamer')?.slice(0, 25),
+    avatar = params.get('avatar');
+  return name ? { name, avatar: avatar?.startsWith('https://static-cdn.jtvnw.net/') ? avatar : undefined } : null;
+};
 /** Opened by itself, or in the picker of the panel: a fight of made-up people, again and again. */
 const demo = async () => {
   const { demoPlayers } = await import('./demo.js');
+  meet(demoStreamer());
   const people = clamp(Number(params.get('demo')) || 24, 1, 500);
   for (;;) {
-    receive({ phase: 'fight', title: '', players: demoPlayers(people), round: String(Math.random()), seconds: 26, cry: 0, volume: Number(params.get('volume')) || 0 });
+    receive({
+      phase: 'fight',
+      title: '',
+      players: demoPlayers(people),
+      round: String(Math.random()),
+      seconds: 26,
+      cry: 0,
+      volume: Number(params.get('volume')) || 0,
+    });
     await new Promise((done) => setTimeout(done, 46_000));
   }
 };

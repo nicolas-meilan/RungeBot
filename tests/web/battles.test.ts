@@ -368,6 +368,26 @@ describe('the scenes', () => {
     }
   });
 
+  it('streamer shows the picture of the streamer and their name, and the others leave them out', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('Image', class {
+      set src(value: string) { asked.push(value); }
+    });
+    const streamer = { name: 'nico', avatar: 'https://static-cdn.jtvnw.net/nico.png' };
+    const page = await open(await scene('streamer'));
+    page.send(fight(3, { streamer }));
+    page.pass(6);
+    expect(asked).toContain(streamer.avatar);
+    expect(page.shows('nico')).toBe(true);
+
+    vi.resetModules();
+    frames = [];
+    const other = await open(await scene('dragon'));
+    other.send(fight(3, { streamer }));
+    other.pass(6);
+    expect(other.shows('nico')).toBe(false);
+  });
+
   it('newyear lowers the ball as it loses life', async () => {
     const { core } = await scene('newyear');
     const height = (life: number) => (core as (pose: Pose) => [number, number])({ t: 0, life, off: -1, wind: 0, hit: 0 })[1];

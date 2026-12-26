@@ -28,7 +28,7 @@ const DEFAULT_COMMANDS = { es: 'participar', en: 'join' };
 const COMMAND_ERROR = /^(?:!\S+ is |The command to join )/;
 
 /** The form of a new giveaway, with the settings of the last one, beside a preview of each battle. */
-export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { battles, failed }, onSourceOpenChange, onOpened }: {
+export const NewGiveaway = ({ state: { last, overlayConnected, streamer }, battles: { battles, failed }, onSourceOpenChange, onOpened }: {
   state: GiveawayState;
   battles: BattleList;
   /** The dialog of the overlay's source opened or closed. */
@@ -78,7 +78,7 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
               <Play aria-hidden /><span className="max-sm:hidden">{t('giveaways.test')}</span><span className="sm:hidden">{t('giveaways.testShort')}</span>
             </Button>
           </div>
-          <BattlePreview key={battle.id} url={battle.url} thumbnail={battle.thumbnail} title={t('giveaways.preview')} language={language} sound={sound} />
+          <BattlePreview key={battle.id} url={battle.url} thumbnail={battle.thumbnail} title={t('giveaways.preview')} language={language} sound={sound} streamer={streamer} />
           <div data-first-create="giveaways-source" className="flex min-h-8 items-center justify-between gap-2 max-sm:[&_button]:px-2">
             <Button size="sm" aria-pressed={sound} onClick={() => setSound(!sound)}>
               {sound ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}{t(sound ? 'giveaways.mute' : 'giveaways.sound')}

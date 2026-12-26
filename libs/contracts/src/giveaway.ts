@@ -59,6 +59,8 @@ export type GiveawayPerson = z.infer<typeof personSchema>;
 
 const battlePlayerSchema = z.object({ name: z.string(), color: z.string().optional(), avatar: z.string().optional() });
 
+const battleStreamerSchema = z.object({ name: z.string(), avatar: z.string().optional() });
+
 /** What the panel's own battle page shows: the shape of BattleStage (battle.ts). */
 export const battleStageSchema = z.object({
   round: z.string(),
@@ -67,6 +69,7 @@ export const battleStageSchema = z.object({
   phase: z.enum(['lobby', 'fight', 'won', 'lost']),
   title: z.string(),
   command: z.string(),
+  streamer: battleStreamerSchema.optional(),
   count: z.number().int(),
   players: z.array(battlePlayerSchema),
   seconds: z.number(),
@@ -124,6 +127,8 @@ export const giveawayStateSchema = z.object({
   /** The settings of the last one, for the next. */
   last: giveawaySchema.pick({ command: true, allowedRoles: true, language: true, battleId: true, crySeconds: true, durationSeconds: true }).nullable(),
   overlayConnected: z.boolean(),
+  /** The owner of the channel, for the previews of the battles. */
+  streamer: battleStreamerSchema.optional(),
 });
 export type GiveawayState = z.infer<typeof giveawayStateSchema>;
 

@@ -10,6 +10,9 @@ import { DRAGON, mockBattleCatalog } from '../../helpers/giveaways';
 import { useMockNetwork } from '../../helpers/network';
 import { createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, type TestRequest } from '../../helpers/server';
 
+/** The owner of the channel, whom every battle gets. */
+const STREAMER = { name: 'streamer', avatar: 'https://static-cdn.jtvnw.net/1001-300x300.png' };
+
 const network = useMockNetwork();
 const supervisor = createSupervisorMock();
 let application: RunningApplication | undefined;
@@ -94,10 +97,10 @@ describe('giveaways API', () => {
 
     await join(3);
     await act('close');
-    await vi.waitFor(() => expect(overlay.received.at(-1)?.stage).toMatchObject({ phase: 'lobby', count: 3, url: DRAGON.url }), { timeout: 3000 });
+    await vi.waitFor(() => expect(overlay.received.at(-1)?.stage).toMatchObject({ phase: 'lobby', count: 3, url: DRAGON.url, streamer: STREAMER }), { timeout: 3000 });
     // Their faces come a moment later.
     await vi.waitFor(() => expect(overlay.received.at(-1)?.stage?.players[0]).toEqual({ name: 'User0', avatar: 'https://static-cdn.jtvnw.net/90-300x300.png' }), { timeout: 3000 });
-    await expect(state()).resolves.toMatchObject({ overlayConnected: true, current: { phase: 'closed', count: 3, finalist: null, people: [{ name: 'User2' }, {}, {}] } });
+    await expect(state()).resolves.toMatchObject({ overlayConnected: true, streamer: STREAMER, current: { phase: 'closed', count: 3, finalist: null, people: [{ name: 'User2' }, {}, {}] } });
 
     await expect(act('fight')).resolves.toMatchObject({ status: 204 });
     await vi.waitFor(() => expect(overlay.phase()).toBe('fight'), { timeout: 3000 });
@@ -151,7 +154,7 @@ describe('giveaways API', () => {
     const music = await openOverlay('?source=music');
     music.send({ type: 'GIVEAWAY_READY' });
     await expect(api('/test', { method: 'POST', body: { battleId: 'dragon', language: 'es' } })).resolves.toMatchObject({ status: 204 });
-    await vi.waitFor(() => expect(overlay.received.at(-1)).toEqual({ type: 'GIVEAWAY_TEST', url: DRAGON.url, lang: 'es' }));
+    await vi.waitFor(() => expect(overlay.received.at(-1)).toEqual({ type: 'GIVEAWAY_TEST', url: DRAGON.url, lang: 'es', streamer: STREAMER }));
     expect(music.received).toEqual([]);
     await open();
     await expect(api('/test', { method: 'POST', body: { battleId: 'dragon', language: 'es' } })).resolves.toMatchObject({ status: 400 });

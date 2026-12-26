@@ -1,4 +1,4 @@
-import { CRY_BLOW_SECONDS, GIVEAWAY_READY, MAX_BATTLE_PLAYERS, MAX_LOBBY_PLAYERS, VICTORY_SECONDS, type BattlePlayer, type BattleStage, type GiveawayOverlayMessage } from '@runge-bot/contracts/battle';
+import { CRY_BLOW_SECONDS, GIVEAWAY_READY, MAX_BATTLE_PLAYERS, MAX_LOBBY_PLAYERS, VICTORY_SECONDS, type BattlePlayer, type BattleStage, type BattleStreamer, type GiveawayOverlayMessage } from '@runge-bot/contracts/battle';
 import type { Giveaway, GiveawayEntry } from '@runge-bot/core/domain/giveaway';
 import type { GiveawayRepository } from '@runge-bot/core/domain/ports';
 import { describeGiveawayCancelled, describeGiveawayPhase, describeGiveawayRemoved } from '@runge-bot/core/services/giveaways/giveawayChat';
@@ -13,6 +13,10 @@ const REMOVED_WAIT_MS = 5000;
 const AVATARS_AT_ONCE = 100;
 /** When Twitch does not answer, the drawn faces stay a while. */
 const AVATARS_RETRY_MS = 30_000;
+/** The picture of the streamer is asked again after a while, and sooner when Twitch did not give it. */
+const STREAMER_FRESH_MS = 60 * 60_000;
+/** The battle does not wait longer for Twitch to say who the streamer is. */
+const STREAMER_WAIT_MS = 2_000;
 /** With this many people each one is drawn small: their big picture would only be more to download. */
 const CROWD = 60;
 /** An overlay that opens later than this has nothing left to see of a victory. */
@@ -35,6 +39,9 @@ interface ChannelStage {
   told: string | undefined;
   /** What the overlays have. */
   shown: string | undefined;
+  streamer: BattleStreamer | undefined;
+  streamerAt: number;
+  askingStreamer: Promise<void> | undefined;
   avatarsAt: number;
   askingAvatars: boolean;
 }
@@ -47,6 +54,8 @@ export interface GiveawayStageOptions {
   holdMusic?: (channelId: number, hold: boolean) => void;
   /** The avatars of up to 100 accounts by Twitch ID; undefined when they cannot be asked now. */
   fetchAvatars?: (channelId: number, twitchIds: string[]) => Promise<ReadonlyMap<string, string | null> | undefined>;
+  /** The owner of the channel, whom a battle may show; without the picture when it cannot be asked now. */
+  fetchStreamer?: (channelId: number) => Promise<BattleStreamer | undefined>;
 }
 
 const smaller = (url: string): string => url.replace(/-300x300(\.\w+)$/, '-70x70$1');
@@ -105,8 +114,32 @@ export class GiveawayStage implements OverlayListener {
   }
 
   /** A fight of made-up people in the overlays of the channel. */
-  test(channelId: number, url: string, lang: 'es' | 'en'): void {
-    this.send(this.channelOf(channelId).overlays, { type: 'GIVEAWAY_TEST', url, lang });
+  async test(channelId: number, url: string, lang: 'es' | 'en'): Promise<void> {
+    const streamer = await this.getStreamer(channelId);
+    this.send(this.channelOf(channelId).overlays, { type: 'GIVEAWAY_TEST', url, lang, ...(streamer ? { streamer } : {}) });
+  }
+
+  /** The owner of the channel, as Twitch shows them. It never fails nor takes long: a late picture comes with the next change. */
+  async getStreamer(channelId: number): Promise<BattleStreamer | undefined> {
+    const channel = this.channelOf(channelId);
+    const fresh = channel.streamer?.avatar ? STREAMER_FRESH_MS : AVATARS_RETRY_MS;
+    if (this.options.fetchStreamer && !channel.askingStreamer && Date.now() - channel.streamerAt >= fresh) {
+      channel.askingStreamer = this.options.fetchStreamer(channelId).then((streamer) => {
+        // Without a picture now, the one from before is still good.
+        if (streamer?.avatar || !channel.streamer?.avatar) channel.streamer = streamer;
+      }).catch((error: unknown) => {
+        logger.warn('Could not read who the streamer of a giveaway is:', error instanceof Error ? error.message : error);
+      }).finally(() => {
+        channel.streamerAt = Date.now();
+        channel.askingStreamer = undefined;
+      });
+    }
+    if (channel.askingStreamer && !channel.streamer) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([channel.askingStreamer, new Promise<void>((resolve) => { timer = setTimeout(resolve, STREAMER_WAIT_MS); })]);
+      clearTimeout(timer);
+    }
+    return channel.streamer;
   }
 
   /** Tells the chat, when it was already waiting for a winner. */
@@ -125,13 +158,14 @@ export class GiveawayStage implements OverlayListener {
   }
 
   /** What a page has to show now; null when there is nothing. */
-  async getStage(giveaway: Giveaway): Promise<BattleStage | null> {
+  async getStage(channelId: number, giveaway: Giveaway): Promise<BattleStage | null> {
     const { round, battle, language, phase, prize, command, fightSeconds, crySeconds, foughtAt, fallen, cry } = giveaway;
     if (!battle) return null;
     const lobby = phase === 'open' || phase === 'closed';
-    const [count, people] = await Promise.all([
+    const [count, people, streamer] = await Promise.all([
       this.giveaways.countPeople(giveaway),
       lobby ? this.giveaways.getLastPeople(giveaway, MAX_LOBBY_PLAYERS).then((last) => last.reverse()) : this.giveaways.getFighters(giveaway, MAX_BATTLE_PLAYERS),
+      this.getStreamer(channelId),
     ]);
     return {
       round: `${giveaway.createdAt}-${round}`,
@@ -140,6 +174,7 @@ export class GiveawayStage implements OverlayListener {
       phase: lobby ? 'lobby' : phase === 'cry' ? 'fight' : phase,
       title: prize,
       command: `!${command}`,
+      ...(streamer ? { streamer } : {}),
       count,
       players: people.map((entry, index) => toPlayer(entry, !lobby && index > 0 && people.length > CROWD)),
       seconds: fightSeconds,
@@ -156,7 +191,7 @@ export class GiveawayStage implements OverlayListener {
     channel.overlays.add(connection);
     this.run(channel, async () => {
       const current = await this.giveaways.getCurrent(channelId);
-      this.send([connection], { type: 'GIVEAWAY_STATE', stage: current ? await this.visibleStage(current) : null });
+      this.send([connection], { type: 'GIVEAWAY_STATE', stage: current ? await this.visibleStage(channelId, current) : null });
       this.holdMusic(channelId, channel, current);
     });
   }
@@ -172,7 +207,7 @@ export class GiveawayStage implements OverlayListener {
     if (!channel) {
       channel = {
         overlays: new Set(), pending: Promise.resolve(), waiting: undefined, syncedAt: 0, clock: undefined, voice: undefined, removed: [], removing: undefined, told: undefined, shown: undefined,
-        avatarsAt: 0, askingAvatars: false,
+        streamer: undefined, streamerAt: 0, askingStreamer: undefined, avatarsAt: 0, askingAvatars: false,
       };
       this.channels.set(channelId, channel);
     }
@@ -191,8 +226,8 @@ export class GiveawayStage implements OverlayListener {
   }
 
   /** What an overlay that opens now has to show: not a victory that already ended. */
-  private async visibleStage(giveaway: Giveaway): Promise<BattleStage | null> {
-    return giveaway.phase === 'won' && Date.now() - giveaway.phaseAt > VICTORY_SHOWN_MS ? null : this.getStage(giveaway);
+  private async visibleStage(channelId: number, giveaway: Giveaway): Promise<BattleStage | null> {
+    return giveaway.phase === 'won' && Date.now() - giveaway.phaseAt > VICTORY_SHOWN_MS ? null : this.getStage(channelId, giveaway);
   }
 
   private keyOf({ createdAt, round, phase }: Giveaway): string {
@@ -208,7 +243,7 @@ export class GiveawayStage implements OverlayListener {
 
     this.announce(channelId, channel, current);
     if (channel.overlays.size) {
-      const stage = current ? await this.visibleStage(current) : null;
+      const stage = current ? await this.visibleStage(channelId, current) : null;
       // Of a fight nothing changes but its time, which each page keeps.
       const shown = JSON.stringify(stage && { ...stage, elapsed: 0 });
       if (shown !== channel.shown) this.send(channel.overlays, { type: 'GIVEAWAY_STATE', stage });

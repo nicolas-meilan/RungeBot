@@ -92,6 +92,14 @@ describe('the battle of a giveaway in the overlay', () => {
     expect(sent).toMatchObject([{ phase: 'fight', elapsed: 50 }, { phase: 'won', text: 'mine!' }]);
   });
 
+  it('tells the page who the streamer is, in the sign-up and in the fight', () => {
+    const streamer = { name: 'nico', avatar: 'https://static-cdn.jtvnw.net/a.png' };
+    show(stage({ streamer }));
+    ready();
+    show(stage({ round: '1-1', phase: 'fight', streamer }));
+    expect(sent).toMatchObject([{ phase: 'lobby', streamer }, { phase: 'fight', streamer }]);
+  });
+
   it('gives the alerts back when the page does not open or never says it ended', () => {
     show(stage({ round: '1-1', phase: 'fight' }));
     vi.advanceTimersByTime(8_000);
@@ -127,7 +135,9 @@ describe('the battle of a giveaway in the overlay', () => {
     player.apply(test);
     expect(frame()!.src).toBe(URL_A);
     show(null);
-    player.apply(test);
+    player.apply({ ...test, streamer: { name: 'nico', avatar: 'https://static-cdn.jtvnw.net/a.png' } });
+    expect(new URL(frame()!.src).searchParams.get('streamer')).toBe('nico');
+    expect(new URL(frame()!.src).searchParams.get('avatar')).toBe('https://static-cdn.jtvnw.net/a.png');
     vi.advanceTimersByTime(45_000);
     expect(frame()).toBeNull();
   });

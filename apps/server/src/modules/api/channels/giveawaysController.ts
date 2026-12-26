@@ -33,17 +33,18 @@ export class GiveawaysController {
   @Get()
   async state(@CurrentChannel() { databaseId }: PanelChannel): Promise<GiveawayState> {
     const { giveaways } = this.services;
-    const [current, past, last] = await Promise.all([
-      giveaways.getCurrent(databaseId), giveaways.getPast(databaseId), giveaways.getLastSettings(databaseId),
+    const [current, past, last, streamer] = await Promise.all([
+      giveaways.getCurrent(databaseId), giveaways.getPast(databaseId), giveaways.getLastSettings(databaseId), this.stage.getStreamer(databaseId),
     ]);
     return {
-      current: current ? await this.toAnswer(current) : null,
+      current: current ? await this.toAnswer(databaseId, current) : null,
       past,
       last: last ? {
         command: last.command, allowedRoles: last.allowedRoles, language: last.language, battleId: last.battle?.id ?? null, crySeconds: last.crySeconds,
         durationSeconds: last.durationSeconds,
       } : null,
       overlayConnected: this.overlays.getConnections(databaseId).alerts,
+      ...(streamer ? { streamer } : {}),
     };
   }
 
@@ -93,7 +94,7 @@ export class GiveawaysController {
     await runUseCase(async () => {
       // It would take the place of the real one.
       if (await this.services.giveaways.getCurrent(databaseId)) throw new GiveawayError('Another giveaway goes on. Finish it first.');
-      this.stage.test(databaseId, (await this.findBattle(battleId)).url, language);
+      await this.stage.test(databaseId, (await this.findBattle(battleId)).url, language);
     });
   }
 
@@ -103,11 +104,11 @@ export class GiveawaysController {
     return { id: battle.id, url: battle.url };
   }
 
-  private async toAnswer(giveaway: Giveaway): Promise<GiveawayAnswer> {
+  private async toAnswer(channelId: number, giveaway: Giveaway): Promise<GiveawayAnswer> {
     const { giveaways } = this.services;
     const { id, prize, command, allowedRoles, language, battle, crySeconds, durationSeconds, phase, phaseAt, finalist, cry } = giveaway;
     const [count, people, stage] = await Promise.all([
-      giveaways.countPeople(giveaway), giveaways.getLastPeople(giveaway, LISTED_PEOPLE), this.stage.getStage(giveaway),
+      giveaways.countPeople(giveaway), giveaways.getLastPeople(giveaway, LISTED_PEOPLE), this.stage.getStage(channelId, giveaway),
     ]);
     return {
       id, prize, command, allowedRoles, language, battleId: battle?.id ?? null, crySeconds, durationSeconds, phase, count,

@@ -34,6 +34,13 @@ export interface BattlePlayer {
   avatar?: string;
 }
 
+/** The owner of the channel. Every battle gets it, and only the ones that need it show it. */
+export interface BattleStreamer {
+  name: string;
+  /** The address of the Twitch avatar. */
+  avatar?: string;
+}
+
 /** What a page has to show, whole every time. */
 export interface BattleStage {
   /** Another for each fight: a rematch is a new round. */
@@ -44,6 +51,8 @@ export interface BattleStage {
   phase: 'lobby' | 'fight' | 'won' | 'lost';
   title: string;
   command: string;
+  /** Missing when Twitch did not say who it is. */
+  streamer?: BattleStreamer;
   /** How many people there are; `players` may have less. */
   count: number;
   /** In a fight, the first one is the finalist and the last one falls first. */
@@ -65,7 +74,7 @@ export type GiveawayOverlayMessage =
   /** Null: there is nothing to show (any more). */
   | { type: 'GIVEAWAY_STATE'; stage: BattleStage | null }
   /** A fight of made-up people, once. */
-  | { type: 'GIVEAWAY_TEST'; url: string; lang: BattleLanguage };
+  | { type: 'GIVEAWAY_TEST'; url: string; lang: BattleLanguage; streamer?: BattleStreamer };
 
 /** What an overlay sends when it connects, to get the state. */
 export const GIVEAWAY_READY = 'GIVEAWAY_READY';
@@ -85,9 +94,11 @@ export const isBattleUrl = (value: string): boolean => {
 };
 
 /** The address where a battle plays by itself, with made-up people. */
-export const battleDemoUrl = (url: string, lang: BattleLanguage, volume = 0): string => {
+export const battleDemoUrl = (url: string, lang: BattleLanguage, volume = 0, streamer?: BattleStreamer): string => {
   const demo = new URL(url);
-  demo.search = new URLSearchParams({ demo: '24', lang, volume: String(volume) }).toString();
+  demo.search = new URLSearchParams({
+    demo: '24', lang, volume: String(volume), ...(streamer ? { streamer: streamer.name } : {}), ...(streamer?.avatar ? { avatar: streamer.avatar } : {}),
+  }).toString();
   return demo.href;
 };
 
@@ -108,12 +119,13 @@ export const createBattleDriver = (post: (message: Record<string, unknown>) => v
   const flush = (): void => {
     if (!ready || !stage) return;
     const { round, phase, lang, title, command, count, players, seconds, cry, fallen, text } = stage;
+    const streamer = stage.streamer ? { streamer: stage.streamer } : {};
     if (phase === 'lobby') {
-      send({ phase, lang, title, command, count, players });
+      send({ phase, lang, title, command, count, players, ...streamer });
     } else {
       if (shown?.round !== round || shown.phase === 'lobby') {
         const elapsed = Math.min(stage.elapsed + (now() - receivedAt) / 1000, seconds + cry);
-        send({ phase: 'fight', round, lang, title, count, players, seconds, cry, elapsed: elapsed < 1 ? 0 : elapsed, ...(fallen ? { fallen } : {}) });
+        send({ phase: 'fight', round, lang, title, count, players, seconds, cry, elapsed: elapsed < 1 ? 0 : elapsed, ...streamer, ...(fallen ? { fallen } : {}) });
         shown = { round, phase: 'fight' };
       }
       if (phase !== shown.phase) send(phase === 'won' ? { phase, lang, text: text ?? '' } : { phase, lang });

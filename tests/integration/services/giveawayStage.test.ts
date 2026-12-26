@@ -16,8 +16,8 @@ const announce = vi.fn<(channelId: number, message: string) => void>();
 const holdMusic = vi.fn<(channelId: number, hold: boolean) => void>();
 const fetchAvatars = vi.fn<NonNullable<GiveawayStageOptions['fetchAvatars']>>();
 
-const start = () => {
-  const stage = new GiveawayStage(giveaways, getBootedRepos().giveaways, { announce, holdMusic, fetchAvatars });
+const start = (more: GiveawayStageOptions = {}) => {
+  const stage = new GiveawayStage(giveaways, getBootedRepos().giveaways, { announce, holdMusic, fetchAvatars, ...more });
   stages.push(stage);
   return stage;
 };
@@ -96,6 +96,34 @@ it('tells the chat when a giveaway is cancelled after the draw, and clears the o
   await pass(1000);
   expect(said().at(-1)).toBe('⚠️ Se canceló el sorteo de un teclado con la pelea ya empezada. No hay ganador.');
   expect(overlay.last()).toBeNull();
+});
+
+describe('the streamer', () => {
+  const nico = { name: 'nico', avatar: 'https://static-cdn.jtvnw.net/nico.png' };
+
+  it('goes to the battle, asked once', async () => {
+    const fetchStreamer = vi.fn(async () => nico);
+    const stage = start({ fetchStreamer });
+    const overlay = openOverlay(stage);
+    await open();
+    await join(2);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    expect(overlay.last()).toMatchObject({ phase: 'lobby', streamer: nico });
+    await giveaways.fight(OWNER_USER_ID);
+    stage.sync(OWNER_USER_ID);
+    await pass(1000);
+    expect(overlay.last()).toMatchObject({ phase: 'fight', streamer: nico });
+    expect(fetchStreamer).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not stop the giveaway when Twitch fails or never answers', async () => {
+    for (const fetchStreamer of [() => Promise.reject(new Error('down')), () => new Promise<undefined>(() => undefined)]) {
+      const asked = start({ fetchStreamer }).getStreamer(OWNER_USER_ID);
+      await pass(2000);
+      await expect(asked).resolves.toBeUndefined();
+    }
+  });
 });
 
 describe('the clock of a giveaway', () => {
