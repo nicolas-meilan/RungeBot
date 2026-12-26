@@ -521,6 +521,20 @@ describe('getAccountTokens', () => {
     await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toMatchObject({ refresh_token: 'user-a-r' });
   });
 
+  it('does not spend the refresh token when Twitch could not say whether the access token is valid', async () => {
+    let refreshes = 0;
+    network.use(http.post(TOKEN_URL, () => {
+      refreshes += 1;
+      return HttpResponse.json({ access_token: 'new', refresh_token: 'new-r' });
+    }));
+    for (const answer of [() => HttpResponse.error(), () => HttpResponse.json({}, { status: 503 })]) {
+      network.use(http.get(VALIDATE_URL, answer));
+      await expect(auth.getAccountTokens(getBootedRepos(), BROADCASTER_ACCOUNT)).rejects.toThrow();
+    }
+    expect(refreshes).toBe(0);
+    await expect(getBootedRepos().tokens.loadAccountTokens('1001')).resolves.toMatchObject({ refresh_token: 'user-a-r' });
+  });
+
   it('returns nothing when Twitch rejects the refresh token the way it does (400, Invalid refresh token)', async () => {
     validTokens({});
     tokenEndpoint({ error: 'Bad Request', status: 400, message: 'Invalid refresh token' });

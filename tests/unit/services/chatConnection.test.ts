@@ -2,7 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
 
-const tmi = vi.hoisted(() => ({ clients: [] as unknown[], failConnect: { value: false } }));
+const tmi = vi.hoisted(() => ({ clients: [] as unknown[], failConnect: { value: false }, hangConnect: { value: false } }));
 
 vi.mock('tmi.js', async () => {
   const { EventEmitter: Emitter } = await import('node:events');
@@ -10,6 +10,7 @@ vi.mock('tmi.js', async () => {
     state = 'CLOSED';
 
     connect = vi.fn(async () => {
+      if (tmi.hangConnect.value) await new Promise(() => undefined);
       if (tmi.failConnect.value) throw new Error('cannot connect');
       this.state = 'OPEN';
       return ['irc.chat.twitch.tv', 443];
@@ -66,6 +67,7 @@ beforeEach(async () => {
   vi.resetModules();
   tmi.clients.splice(0);
   tmi.failConnect.value = false;
+  tmi.hangConnect.value = false;
   accessTokens.get.mockReset().mockResolvedValue('bot-token');
   system.delay.mockClear();
   onNewMessage.mockReset();
@@ -89,6 +91,7 @@ describe('ChatConnection', () => {
     expect(clients()[0].options).toEqual({
       identity: { username: 'botty', password: 'oauth:bot-token' },
       channels: ['streamer'],
+      connection: { reconnect: false },
     });
     expect(clients()[0].connect).toHaveBeenCalledOnce();
     expect(logger.info).toHaveBeenCalledWith('Connecting to Twitch chat for channel: streamer...');
@@ -140,13 +143,13 @@ describe('ChatConnection', () => {
     expect(clients()[0].say).toHaveBeenLastCalledWith('streamer', 'otra');
   });
 
-  it('reconnects after a disconnection, waiting ten seconds, even though the old socket cannot be closed', async () => {
+  it('reconnects after a disconnection, even though the old socket cannot be closed', async () => {
     await initialize();
     const [first] = clients();
     dropConnection(first);
     expect(logger.warn).toHaveBeenCalledWith('Twitch chat disconnected: network');
     await vi.waitFor(() => expect(clients()).toHaveLength(2));
-    expect(system.delay).toHaveBeenCalledWith(10000);
+    expect(system.delay).toHaveBeenCalledWith(1_000);
     expect(first.disconnect).toHaveBeenCalled();
     expect(first.listenerCount('message')).toBe(0);
     expect(clients()[1].connect).toHaveBeenCalled();
@@ -169,23 +172,29 @@ describe('ChatConnection', () => {
     first.state = 'CLOSED';
     first.say.mockRejectedValueOnce(new Error('closed'));
     await connection.chat.say('streamer', 'hola');
-    expect(clients()).toHaveLength(2);
+    await vi.waitFor(() => expect(clients()).toHaveLength(2));
     expect(logger.error).not.toHaveBeenCalledWith('Error sending a Twitch chat message:', expect.anything());
   });
 
-  it('gives up after three reconnections without messages, and starts counting again after a message', async () => {
+  it('never stops trying, waiting longer each time, and starts over after a connection that lasted', async () => {
     await initialize();
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      dropConnection();
-      await vi.waitFor(() => expect(clients()).toHaveLength(attempt + 1));
-    }
+    const now = vi.spyOn(Date, 'now');
+    tmi.failConnect.value = true;
+    system.delay.mockImplementation(async () => {
+      if (system.delay.mock.calls.length === 9) tmi.failConnect.value = false;
+      return undefined;
+    });
     dropConnection();
-    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledWith('Error connecting chat'));
-    expect(clients()).toHaveLength(4);
+    await vi.waitFor(() => expect(clients()).toHaveLength(10));
+    expect(system.delay.mock.calls.flat()).toEqual([1_000, 2_000, 5_000, 10_000, 20_000, 30_000, 60_000, 60_000, 60_000]);
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledTimes(12));
 
-    lastClient().emit('message', '#streamer', {}, 'hola', false);
+    now.mockReturnValue(Date.now() + 60_000);
     dropConnection();
-    await vi.waitFor(() => expect(clients()).toHaveLength(5));
+    await vi.waitFor(() => expect(clients()).toHaveLength(11));
+    expect(system.delay).toHaveBeenLastCalledWith(1_000);
+    now.mockRestore();
+    system.delay.mockReset().mockResolvedValue(undefined);
   });
 
   it('ignores a disconnection while it is already reconnecting', async () => {
@@ -201,14 +210,62 @@ describe('ChatConnection', () => {
     expect(system.delay).toHaveBeenCalledOnce();
   });
 
-  it('retries a failing first connection up to three times', async () => {
+  it('does not make the start wait for a chat that cannot connect: it keeps trying in the background', async () => {
     tmi.failConnect.value = true;
+    let release: () => void = () => undefined;
+    system.delay.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(undefined); }));
     await initialize();
-    expect(clients()).toHaveLength(4);
-    expect(system.delay).toHaveBeenCalledTimes(3);
+    expect(clients()).toHaveLength(1);
     expect(logger.error).toHaveBeenCalledWith('Chat error');
-    expect(logger.error).toHaveBeenLastCalledWith('Error connecting chat');
-    expect(logger.info).not.toHaveBeenCalledWith('Successfully connected to Twitch chat.');
+    tmi.failConnect.value = false;
+    release();
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Successfully connected to Twitch chat.'));
+    expect(clients()).toHaveLength(2);
+  });
+
+  it('gives up a connection that Twitch never answers and tries another one', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      tmi.hangConnect.value = true;
+      const starting = initialize();
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(clients()).toHaveLength(1);
+      tmi.hangConnect.value = false;
+      await vi.advanceTimersByTimeAsync(1);
+      await starting;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(clients()).toHaveLength(2);
+      expect(logger.info).toHaveBeenCalledWith('Successfully connected to Twitch chat.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('replaces a connection that got stuck closing and never says that it disconnected', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      await initialize();
+      const [hung] = clients();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(clients()).toHaveLength(1);
+
+      hung.state = 'CLOSING';
+      hung.disconnect.mockImplementation(() => new Promise(() => undefined));
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(logger.warn).toHaveBeenCalledWith('Twitch chat stopped answering.');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(clients()).toHaveLength(2);
+      expect(hung.listenerCount('message')).toBe(0);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(clients()).toHaveLength(2);
+      await connection.stop();
+      lastClient().state = 'CLOSING';
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(clients()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stops retrying as soon as a connection works', async () => {
@@ -218,16 +275,15 @@ describe('ChatConnection', () => {
       return undefined;
     });
     await initialize();
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('Successfully connected to Twitch chat.'));
     expect(clients()).toHaveLength(2);
-    expect(logger.info).toHaveBeenCalledWith('Successfully connected to Twitch chat.');
-    expect(logger.error).not.toHaveBeenCalledWith('Error connecting chat');
   });
 
   it('retries when the bot tokens cannot be loaded', async () => {
     accessTokens.get.mockRejectedValueOnce(new Error('db down'));
     await initialize();
     expect(logger.error).toHaveBeenCalledWith('Chat error');
-    expect(clients()).toHaveLength(1);
+    await vi.waitFor(() => expect(clients()).toHaveLength(1));
   });
 
   it('joins every registered channel with one client and routes each message to its channel', async () => {
@@ -295,7 +351,7 @@ describe('ChatConnection', () => {
       return undefined;
     });
     await initialize();
+    await new Promise((resolve) => setImmediate(resolve));
     expect(clients()).toHaveLength(1);
-    expect(logger.error).not.toHaveBeenCalledWith('Error connecting chat');
   });
 });

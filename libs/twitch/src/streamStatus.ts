@@ -4,6 +4,8 @@ import { BASE_URL } from '@runge-bot/core/configuration/constants';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 import { ChannelContext } from '@runge-bot/core/domain/channel';
 
+const REQUEST_TIMEOUT_MS = 10_000;
+
 /** Asks Twitch whether the channel is live and stores the answer in channel.stream. Returns undefined without broadcaster tokens. */
 export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolean | undefined> => {
   const accessToken = await channel.accessTokens.get(channel.broadcaster);
@@ -20,6 +22,7 @@ export const fetchStreamOnline = async (channel: ChannelContext): Promise<boolea
         'Client-ID': getAppConfig().twitch.clientId,
         'Authorization': `Bearer ${accessToken}`,
       },
+      timeout: REQUEST_TIMEOUT_MS,
     });
 
     channel.stream.isOnline = !!response.data.data.length;
