@@ -73,6 +73,8 @@ The overlay opens the page in an iframe and they talk with `postMessage`. Names 
 | (none) | | Only `volume` changes: the overlay lowers the page while an alert shows. |
 | `end` | | Leave the screen now (cancelled). |
 
+`lobby` and `fight` also have `streamer` (`{ name, avatar? }`), the owner of the channel: every battle gets it and only the ones that need it show it, as `streamer`, where they are the boss. It is missing in versions of the app before 0.8.4 and when Twitch does not answer, so a page must look right without it. The demo takes it from its address (`&streamer=<name>&avatar=<address>`, only pictures of `static-cdn.jtvnw.net`).
+
 A player is `{ name, color, avatar? }`: the display name, the chat color, and the address of the Twitch avatar. `players` has 500 at most and always the finalist; `count` is how many there really are, and the draw is over all of them.
 
 Rules for every page:

@@ -82,7 +82,7 @@ export const createGiveawayPlayer = (parent: HTMLElement, onHold: (held: boolean
       if (message.type === 'GIVEAWAY_TEST') {
         // The real one is never replaced.
         if (page?.driver) return;
-        const frame = open(battleDemoUrl(message.url, message.lang, BATTLE_VOLUME));
+        const frame = open(battleDemoUrl(message.url, message.lang, BATTLE_VOLUME, message.streamer));
         page = { frame, url: message.url, driver: undefined };
         timer = window.setTimeout(close, TEST_MS);
         return;

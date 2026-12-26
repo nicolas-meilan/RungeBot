@@ -18,6 +18,14 @@
       "thumbnail": "https://rungebot.app/giveaways/kraken/thumbnail.webp"
     },
     {
+      "id": "streamer",
+      "contract": 1,
+      "name": { "es": "Streamer", "en": "Streamer" },
+      "fighters": { "es": "Caballeros", "en": "Knights" },
+      "url": "https://rungebot.app/giveaways/streamer/",
+      "thumbnail": "https://rungebot.app/giveaways/streamer/thumbnail.webp"
+    },
+    {
       "id": "oni",
       "contract": 1,
       "name": { "es": "Oni", "en": "Oni" },

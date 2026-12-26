@@ -31,6 +31,7 @@ const RUN_COUNTERS: Record<CommandExecutedEvent['source'], UsageCounter> = {
 @Module({})
 export class SharedModule {
   static register(repos: Repositories, notices: ServerNotices, telemetry: ServerTelemetry, usage: UsageStats): DynamicModule {
+    const readyChannel = async (channelId: number) => (await repos.channels.getReadyChannels()).find(({ broadcaster }) => broadcaster.id === channelId);
     return {
       module: SharedModule,
       providers: [
@@ -78,9 +79,17 @@ export class SharedModule {
               onChange: (channelId) => events.publish({ type: 'channel.changed', channelId, resource: 'giveaways' }),
               holdMusic: (channelId, hold) => players.hold(channelId, hold),
               fetchAvatars: async (channelId, twitchIds) => {
-                const channel = (await repos.channels.getReadyChannels()).find(({ broadcaster }) => broadcaster.id === channelId);
+                const channel = await readyChannel(channelId);
                 const accessToken = channel && (await tokens.get(channel.bot))?.access_token;
                 return accessToken ? fetchAvatars(twitchIds, accessToken) : undefined;
+              },
+              fetchStreamer: async (channelId) => {
+                const channel = await readyChannel(channelId);
+                if (!channel) return undefined;
+                const { twitchId, twitchUsername } = channel.broadcaster;
+                const accessToken = (await tokens.get(channel.bot))?.access_token;
+                const avatar = accessToken ? (await fetchAvatars([twitchId], accessToken))?.get(twitchId) : undefined;
+                return { name: twitchUsername, ...(avatar ? { avatar } : {}) };
               },
             })
           ),
