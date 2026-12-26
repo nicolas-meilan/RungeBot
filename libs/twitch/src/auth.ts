@@ -22,6 +22,11 @@ const TOKENS_GENERATION_ENDPOINT = '/oauth2/token';
 const TOKEN_VALIDATION_ENDPOINT = '/oauth2/validate';
 const TOKEN_REVOCATION_ENDPOINT = '/oauth2/revoke';
 
+/** A request on a cut connection may never answer, and the rest of the account waits for it. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Longer: a refresh whose answer is lost may spend the refresh token. */
+const REFRESH_TIMEOUT_MS = 30_000;
+
 /** Lets the panel read which channels the account moderates (its panel login is the broadcaster login). */
 export const MODERATED_CHANNELS_SCOPE = 'user:read:moderated_channels';
 
@@ -224,12 +229,17 @@ export const pollDeviceAuthorization = async (deviceCode: string, scopes: string
 /**
  * The account and the scopes of an access token, or undefined when Twitch does not accept it or it
  * belongs to another Twitch app (tokens stored by the other distribution): that account logs in again.
+ * `throwWithoutAnswer` throws when Twitch could not be asked, which says nothing about the token.
  */
-export const validateAccessToken = async (accessToken: string): Promise<ValidIdentity | undefined> => {
+export const validateAccessToken = async (
+  accessToken: string,
+  { throwWithoutAnswer = false } = {},
+): Promise<ValidIdentity | undefined> => {
   try {
     logger.info('Validating access token...');
     const response = await axios.get<ValidatedToken>(`${BASE_AUTH_URL}${TOKEN_VALIDATION_ENDPOINT}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      timeout: REQUEST_TIMEOUT_MS,
     });
     const { user_id: userId, login, scopes, client_id: tokenClientId } = response.data;
     if (!userId || !login) {
@@ -241,8 +251,10 @@ export const validateAccessToken = async (accessToken: string): Promise<ValidIde
     }
     logger.info('Access token is valid.');
     return { user_id: userId, login: login.toLowerCase(), scopes: Array.isArray(scopes) ? scopes : [] };
-  } catch {
+  } catch (error) {
     logger.info('Access token validation failed.');
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (throwWithoutAnswer && axios.isAxiosError(error) && (status === undefined || status >= 500)) throw error;
     return undefined;
   }
 };
@@ -276,6 +288,7 @@ export const refreshAccessToken = async (refreshToken: string): Promise<Tokens> 
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     },
+    timeout: REFRESH_TIMEOUT_MS,
   });
   return { access_token: response.data.access_token, refresh_token: response.data.refresh_token };
 };
@@ -331,7 +344,9 @@ const loadValidTokens = async (
   const tokens = await repos.tokens.loadAccountTokens(account.twitchId);
   if (!tokens) return undefined;
 
-  const identity = await validateAccessToken(tokens.access_token);
+  // Without an answer nothing is refreshed: the public app's refresh token works once, and a network
+  // that fails could lose the new one.
+  const identity = await validateAccessToken(tokens.access_token, { throwWithoutAnswer: true });
   if (identity) {
     assertTokenAccount(account, identity);
     return { tokens, identity };

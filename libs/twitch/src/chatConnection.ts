@@ -4,11 +4,29 @@ import { delay } from '@runge-bot/core/utils/system';
 import { ChatMessage, ChatPort } from '@runge-bot/core/domain/chat';
 import type { AccessTokens, TwitchAccount } from '@runge-bot/core/domain/channel';
 import { toChatMessage } from './chatMapper';
+import { ReconnectionDelays } from './reconnectionDelays';
+
+/** Rejects when the work takes longer than `ms`. */
+const withTimeout = async <T>(work: Promise<T>, ms: number): Promise<T> => {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('Twitch chat did not answer.')), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+};
 
 export type OnNewMessage = (message: ChatMessage) => void | Promise<void>;
 
-const RECONNECTION_RETRIES = 3;
-const RECONNECTION_TIME = 10000; // 10 seconds
+/** On a cut connection Twitch may never answer the login. */
+const CONNECTION_TIMEOUT_MS = 30_000;
+const CLOSE_TIMEOUT_MS = 2_000;
+const STATE_CHECK_MS = 10_000;
 
 /**
  * The tmi.js connection of one bot account. It joins every channel registered with join() and
@@ -23,7 +41,8 @@ export class ChatConnection {
 
   private client?: tmi.Client;
   private reconnecting = false;
-  private currentRetries = 0;
+  private watcher?: ReturnType<typeof setInterval>;
+  private readonly delays = new ReconnectionDelays();
   private stopped = false;
   private readonly handlers = new Map<string, OnNewMessage>();
 
@@ -58,15 +77,16 @@ export class ChatConnection {
     return this.handlers.size;
   }
 
-  /** Connects to every joined channel, retrying up to three times. */
+  /** Connects to every joined channel. If it fails, it returns and keeps trying in the background until it works. */
   public async connect(): Promise<void> {
     this.stopped = false;
-    if (!(await this.tryConnect())) await this.retryConnection();
+    if (!(await this.tryConnect())) void this.retryConnection();
   }
 
   /** Disconnects for good: no more reconnections or messages. */
   public async stop(): Promise<void> {
     this.stopped = true;
+    clearInterval(this.watcher);
     const client = this.client;
     this.client = undefined;
     await this.closeClient(client);
@@ -77,13 +97,10 @@ export class ChatConnection {
     this.reconnecting = true;
 
     try {
-      while (this.currentRetries < RECONNECTION_RETRIES) {
-        await delay(RECONNECTION_TIME);
-        if (this.stopped) return;
-        this.currentRetries += 1;
-        if (await this.tryConnect()) return;
+      while (!this.stopped) {
+        await delay(this.delays.next());
+        if (this.stopped || await this.tryConnect()) return;
       }
-      logger.error('Error connecting chat');
     } finally {
       this.reconnecting = false;
     }
@@ -100,7 +117,7 @@ export class ChatConnection {
       await client.say(channel, message);
     } catch (error) {
       if (client.readyState() === 'CLOSED') {
-        await this.retryConnection();
+        void this.retryConnection();
       } else {
         logger.error('Error sending a Twitch chat message:', error);
       }
@@ -111,10 +128,25 @@ export class ChatConnection {
     if (!client) return;
     client.removeAllListeners();
     try {
-      await client.disconnect();
+      await withTimeout(client.disconnect(), CLOSE_TIMEOUT_MS);
     } catch {
-      // tmi.js rejects disconnect() when the socket is already closed.
+      // tmi.js rejects disconnect() when the socket is already closed, and a cut connection never closes.
     }
+  }
+
+  /**
+   * tmi.js closes a connection that stops answering its pings, but Node's WebSocket then waits for an
+   * answer that never comes, so no 'disconnected' is emitted: the state is what tells it is lost.
+   */
+  private watch(client: tmi.Client): void {
+    clearInterval(this.watcher);
+    this.watcher = setInterval(() => {
+      if (client.readyState() === 'OPEN') return;
+      clearInterval(this.watcher);
+      logger.warn('Twitch chat stopped answering.');
+      void this.retryConnection();
+    }, STATE_CHECK_MS);
+    this.watcher.unref();
   }
 
   private handleMessage(message: ChatMessage): void {
@@ -145,10 +177,12 @@ export class ChatConnection {
           password: `oauth:${accessToken}`,
         },
         channels,
+        // This class reconnects: a client that did it too would come back next to its replacement.
+        connection: { reconnect: false },
       });
 
       try {
-        await client.connect();
+        await withTimeout(client.connect(), CONNECTION_TIMEOUT_MS);
       } catch (error) {
         await this.closeClient(client);
         throw error;
@@ -159,10 +193,10 @@ export class ChatConnection {
       }
 
       this.client = client;
+      this.delays.connected();
       logger.info('Successfully connected to Twitch chat.');
 
       client.on('message', (channel, tags, message, self) => {
-        this.currentRetries = 0;
         this.handleMessage(toChatMessage(channel, tags, message, self));
       });
 
@@ -170,6 +204,8 @@ export class ChatConnection {
         logger.warn(`Twitch chat disconnected: ${reason}`);
         void this.retryConnection();
       });
+
+      this.watch(client);
 
       return true;
     } catch {

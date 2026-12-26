@@ -1,7 +1,7 @@
-import WebSocket from 'ws';
 import axios from 'axios';
 
 import logger from '@runge-bot/core/utils/logger';
+import { delay } from '@runge-bot/core/utils/system';
 import { BASE_URL } from '@runge-bot/core/configuration/constants';
 import executeTwitchEvent from '@runge-bot/core/actions/eventActions';
 import { TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE } from '@runge-bot/core/configuration/chatEvents';
@@ -10,11 +10,16 @@ import { TwitchEvent } from '@runge-bot/core/domain/twitchEvent';
 import { ChannelContext } from '@runge-bot/core/domain/channel';
 import { ChatPort } from '@runge-bot/core/domain/chat';
 import { toTwitchEvent } from './eventSubMapper';
+import { EventSubFrame, EventSubSocket } from './eventSubSocket';
+import { ReconnectionDelays } from './reconnectionDelays';
+import { fetchStreamOnline } from './streamStatus';
 
 export type EventCallback = (principalData?: string, extraData?: any) => void;
 
-const RECONNECTION_TIME = 10000; // 10 seconds
-const RECONNECTION_RETRIES = 3;
+/** Waits before asking again for the subscriptions that Twitch could not take. */
+const SUBSCRIPTION_RETRY_DELAYS_MS = [2_000, 10_000, 30_000, 60_000];
+/** A request on a cut connection may never answer. */
+const REQUEST_TIMEOUT_MS = 10_000;
 const PROCESSED_MESSAGE_IDS_LIMIT = 1_000;
 
 const REGISTER_EVENT_SUBSCRIPTION_URL = `${BASE_URL}/helix/eventsub/subscriptions`;
@@ -37,11 +42,20 @@ const subscriptionErrorMessage = (error: unknown): string => {
   return error.response?.status ? `HTTP ${error.response.status}: ${detail}` : detail;
 };
 
-const EVENT_SUB_SUBSCRIPTIONS: {
+/** No answer, a failure of Twitch, or too many requests: asking again may work. */
+const isTemporaryError = (error: unknown): boolean => {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === undefined || status === 429 || status >= 500;
+};
+
+interface EventSubSubscription {
   type: string;
   version: string;
   condition: EventSubCondition;
-}[] = [{
+}
+
+const EVENT_SUB_SUBSCRIPTIONS: EventSubSubscription[] = [{
   type: 'channel.follow',
   version: '2',
   condition: followCondition,
@@ -86,6 +100,7 @@ const deleteExistingSubscriptions = async (accessToken: string, broadcasterTwitc
         'Client-ID': getAppConfig().twitch.clientId,
         'Authorization': `Bearer ${accessToken}`,
       },
+      timeout: REQUEST_TIMEOUT_MS,
     });
 
     const subscriptions = response.data.data;
@@ -111,6 +126,7 @@ const deleteExistingSubscriptions = async (accessToken: string, broadcasterTwitc
           'Client-ID': getAppConfig().twitch.clientId,
           'Authorization': `Bearer ${accessToken}`,
         },
+        timeout: REQUEST_TIMEOUT_MS,
       });
       logger.info(`Deleted subscription with ID: ${sub.id}`);
     }
@@ -119,14 +135,21 @@ const deleteExistingSubscriptions = async (accessToken: string, broadcasterTwitc
   }
 };
 
-const registerEventSubSubscriptions = async (accessToken: string, sessionId: string, broadcasterTwitchId: string) => {
+/** Subscribes the session to each type. Returns the ones that failed but may work if asked again. */
+const registerEventSubSubscriptions = async (
+  subscriptions: EventSubSubscription[],
+  accessToken: string,
+  sessionId: string,
+  broadcasterTwitchId: string,
+): Promise<EventSubSubscription[]> => {
   const headers = {
     'Client-ID': getAppConfig().twitch.clientId,
     'Authorization': `Bearer ${accessToken}`,
     'Content-Type': 'application/json',
   };
 
-  await Promise.all(EVENT_SUB_SUBSCRIPTIONS.map(async (eventSub) => {
+  const toRetry: EventSubSubscription[] = [];
+  await Promise.all(subscriptions.map(async (eventSub) => {
     try {
       await axios.post(REGISTER_EVENT_SUBSCRIPTION_URL, {
         type: eventSub.type,
@@ -136,24 +159,33 @@ const registerEventSubSubscriptions = async (accessToken: string, sessionId: str
           method: 'websocket',
           session_id: sessionId,
         },
-      }, { headers });
+      }, { headers, timeout: REQUEST_TIMEOUT_MS });
     } catch (error) {
       logger.error(`Failed to register Twitch EventSub ${eventSub.type}: ${subscriptionErrorMessage(error)}`);
+      if (isTemporaryError(error)) toRetry.push(eventSub);
     }
   }));
+  return toRetry;
 };
 
 /**
- * The EventSub WebSocket of one channel: it subscribes with the broadcaster's token, runs each
- * notification once (deduplicated by message id), and reconnects up to three times in a row.
+ * The EventSub connection of one channel: it subscribes with the broadcaster's token and runs each
+ * notification once (deduplicated by message id). When the connection is lost it opens another one,
+ * for as long as it takes, and then asks Twitch again whether the channel is live.
  */
 export class EventSubConnection {
-  private reconnectionCurrentRetries = 0;
+  private readonly delays = new ReconnectionDelays();
   private readonly processedMessageIds = new Set<string>();
   private readonly processedMessageOrder: string[] = [];
-  private socket?: WebSocket;
+  private socket?: EventSubSocket;
+  /** The socket that replaces the current one at Twitch's request, until Twitch welcomes it. */
+  private replacement?: EventSubSocket;
   private reconnectionTimeout?: ReturnType<typeof setTimeout>;
   private stopped = false;
+  /** The connection was down: a stream may have started or ended meanwhile. */
+  private streamMayHaveChanged = false;
+  /** What the last stream.online or stream.offline said. */
+  private notifiedOnline?: boolean;
 
   public constructor(
     private readonly channel: ChannelContext,
@@ -168,20 +200,20 @@ export class EventSubConnection {
   /** Closes the socket for good: no more notifications or reconnections. */
   public stop(): void {
     this.stopped = true;
-    if (this.reconnectionTimeout) clearTimeout(this.reconnectionTimeout);
+    clearTimeout(this.reconnectionTimeout);
     this.reconnectionTimeout = undefined;
-    const socket = this.socket;
+    const sockets = [this.socket, this.replacement];
     this.socket = undefined;
-    if (socket) {
-      socket.removeAllListeners();
-      socket.close();
-    }
+    this.replacement = undefined;
+    for (const socket of sockets) socket?.close();
   }
 
   private async runHandler(twitchEvent: TwitchEvent): Promise<void> {
     if (!TWITCH_EVENT_KEY_BY_SUBSCRIPTION_TYPE[twitchEvent.type]) return;
 
     logger.info(`Received Twitch event ${twitchEvent.type}.`);
+    if (twitchEvent.type === 'stream.online') this.notifiedOnline = true;
+    if (twitchEvent.type === 'stream.offline') this.notifiedOnline = false;
     await executeTwitchEvent({ chat: this.chat, channel: this.channel, event: twitchEvent });
   }
 
@@ -205,67 +237,106 @@ export class EventSubConnection {
 
       await deleteExistingSubscriptions(accessToken, channel.broadcaster.twitchId);
       if (this.stopped) return;
-      const ws = new WebSocket(WEB_SOCKET_URL);
-      this.socket = ws;
 
-      ws.on('open', () => {
-        logger.info('Twitch websocket connected');
+      const socket: EventSubSocket = new EventSubSocket(WEB_SOCKET_URL, {
+        onFrame: async (frame) => {
+          if (frame.metadata?.message_type !== 'session_welcome') return this.handleFrame(socket, frame);
+          this.delays.connected();
+          await this.subscribe(socket, accessToken, String(frame.payload?.session?.id));
+        },
+        onLost: () => this.handleLost(socket),
       });
-
-      ws.on('message', async (message) => {
-        try {
-          this.reconnectionCurrentRetries = 0;
-          const data = JSON.parse(message.toString());
-
-          if (data.type === 'PING') ws.send(JSON.stringify({ type: 'PONG' }));
-
-          if (data.metadata && data.metadata.message_type === 'session_welcome') {
-            const sessionId = data.payload.session.id;
-            logger.info('Session ID received:', sessionId);
-
-            await registerEventSubSubscriptions(accessToken, sessionId, channel.broadcaster.twitchId);
-          }
-
-          if (data.metadata?.message_type !== 'notification') return;
-
-          const messageId = typeof data.metadata.message_id === 'string'
-            ? data.metadata.message_id
-            : undefined;
-          if (messageId && !this.markProcessed(messageId)) return;
-
-          await this.runHandler(toTwitchEvent(data.payload?.subscription?.type, data.payload?.event, messageId));
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Unknown websocket processing error.';
-          logger.error(`Error processing Twitch websocket message: ${errorMessage}`);
-        }
-      });
-
-      ws.on('error', () => {
-        logger.error('Error in webSocket');
-      });
-
-      ws.on('close', async (code) => {
-        if (code === 4004) logger.error('Token expired');
-
-        this.scheduleReconnection();
-      });
+      this.socket = socket;
     } catch {
       this.scheduleReconnection();
     }
   }
 
+  /** Subscribes a new session, asking again for what failed for a moment while the socket is in use. */
+  private async subscribe(socket: EventSubSocket, accessToken: string, sessionId: string): Promise<void> {
+    logger.info('Session ID received:', sessionId);
+    const register = (subscriptions: EventSubSubscription[]) => (
+      registerEventSubSubscriptions(subscriptions, accessToken, sessionId, this.channel.broadcaster.twitchId)
+    );
+
+    let pending = await register(EVENT_SUB_SUBSCRIPTIONS);
+    if (this.streamMayHaveChanged && this.socket === socket) await this.refreshStream();
+    for (const wait of SUBSCRIPTION_RETRY_DELAYS_MS) {
+      if (!pending.length) return;
+      await delay(wait);
+      // Lost or replaced: this session ID is no longer the one to use.
+      if (this.socket !== socket) return;
+      pending = await register(pending);
+    }
+  }
+
+  /** Reads whether the channel is live. A notification that arrives meanwhile is newer than the answer. */
+  private async refreshStream(): Promise<void> {
+    this.notifiedOnline = undefined;
+    try {
+      await fetchStreamOnline(this.channel);
+      this.streamMayHaveChanged = false;
+    } catch {/* The stream keeps its last known state; fetchStreamOnline logged the error. */}
+    if (this.notifiedOnline !== undefined) this.channel.stream.isOnline = this.notifiedOnline;
+  }
+
+  private async handleFrame(socket: EventSubSocket, { type, metadata, payload }: EventSubFrame): Promise<void> {
+    if (type === 'PING') socket.send({ type: 'PONG' });
+
+    if (metadata?.message_type === 'session_reconnect') {
+      const url = payload?.session?.reconnect_url;
+      if (typeof url === 'string' && socket === this.socket && !this.replacement) this.replaceSocket(url);
+      return;
+    }
+    if (metadata?.message_type === 'revocation') {
+      logger.warn(`Twitch ended the subscription to ${String(payload?.subscription?.type)}: ${String(payload?.subscription?.status)}.`);
+      return;
+    }
+    if (metadata?.message_type !== 'notification') return;
+
+    const messageId = typeof metadata.message_id === 'string' ? metadata.message_id : undefined;
+    if (messageId && !this.markProcessed(messageId)) return;
+
+    await this.runHandler(toTwitchEvent(payload?.subscription?.type, payload?.event, messageId));
+  }
+
+  /**
+   * Twitch is about to close the socket and gives the address of the next one, which keeps the
+   * subscriptions. The current one still gets the events until Twitch welcomes the new one.
+   */
+  private replaceSocket(url: string): void {
+    logger.info('Twitch asked to move to another websocket...');
+    const replacement: EventSubSocket = new EventSubSocket(url, {
+      onFrame: async (frame) => {
+        if (frame.metadata?.message_type !== 'session_welcome') return this.handleFrame(replacement, frame);
+        if (this.replacement !== replacement) return;
+        const previous = this.socket;
+        this.socket = replacement;
+        this.replacement = undefined;
+        previous?.close();
+        this.delays.connected();
+      },
+      onLost: () => this.handleLost(replacement),
+    });
+    this.replacement = replacement;
+  }
+
+  private handleLost(socket: EventSubSocket): void {
+    if (this.socket === socket) this.socket = undefined;
+    if (this.replacement === socket) this.replacement = undefined;
+    // While the other one lives, it takes over or gets lost too.
+    if (!this.socket && !this.replacement) this.scheduleReconnection();
+  }
+
   private scheduleReconnection(): void {
     if (this.stopped) return;
+    this.streamMayHaveChanged = true;
+    const wait = this.delays.next();
+    logger.info(`Reconnecting websocket in ${wait / 1_000} seconds...`);
+    clearTimeout(this.reconnectionTimeout);
     this.reconnectionTimeout = setTimeout(() => {
       this.reconnectionTimeout = undefined;
-      if (this.reconnectionCurrentRetries >= RECONNECTION_RETRIES) {
-        logger.error('Error connecting websocket');
-        return;
-      }
-
-      logger.info('Reconnecting websocket...');
       void this.connect();
-      this.reconnectionCurrentRetries += 1;
-    }, RECONNECTION_TIME);
+    }, wait);
   }
 }
