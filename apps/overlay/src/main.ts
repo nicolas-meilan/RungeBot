@@ -46,7 +46,7 @@ export const PREVIEW_CHANNEL = 'runge-overlay-preview';
 /** What a web page element posts to the overlay when it has nothing else to show, so the queue goes on. */
 const PAGE_DONE = 'RUNGE_PAGE_DONE';
 const MAX_ACTIVE_ELEMENTS = 40;
-/** Alerts waiting for their turn; the ones that come after are dropped. */
+/** Alerts waiting for their turn; the ones that come after are dropped. The ones a battle holds are never dropped, and do not count. */
 const MAX_WAITING_ALERTS = 20;
 const POLICY_VIOLATION = 1008;
 
@@ -71,6 +71,8 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   const waiting: Array<() => void> = [];
   /** The battle of a giveaway goes on: every alert, queued or not, waits for its end, and then they show one at a time. */
   let holding = false;
+  /** The first alerts of `waiting` that a battle held. */
+  let held = 0;
   let queueBusy = false;
   let nextId = 0;
   let config: OverlayConfig | undefined;
@@ -85,6 +87,8 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const giveaway = createGiveawayPlayer(document.body, (next) => {
     holding = next;
+    // Once it ends, the ones that waited leave room for the new ones.
+    if (!next) held = waiting.length;
     if (!next && !queueBusy) playNext();
   });
 
@@ -151,6 +155,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const playNext = (): void => {
     const next = holding ? undefined : waiting.shift();
+    if (next && held > 0) held -= 1;
     queueBusy = !!next;
     next?.();
   };
@@ -163,7 +168,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
       if (!trigger.enabled || !fired.has(trigger.key)) continue;
       if (test || (!trigger.queued && !holding)) {
         play(trigger, canvas, message, () => undefined);
-      } else if (trigger.elements.length && waiting.length < MAX_WAITING_ALERTS) {
+      } else if (trigger.elements.length && (holding || waiting.length - held < MAX_WAITING_ALERTS)) {
         waiting.push(() => play(trigger, canvas, message, playNext));
         if (!queueBusy) playNext();
       }

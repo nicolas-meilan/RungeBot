@@ -20,6 +20,9 @@ import { useGiveawayWrite } from './useGiveaways';
 
 const CRY_SECONDS = [30, 45, 60];
 const DEFAULT_CRY_SECONDS = 45;
+/** The rule of the server, in minutes. */
+const MIN_MINUTES = 1;
+const MAX_MINUTES = 10;
 const DEFAULT_COMMANDS = { es: 'participar', en: 'join' };
 /** The server's messages about the command, which go beside it: a taken name, or one that is not valid. */
 const COMMAND_ERROR = /^(?:!\S+ is |The command to join )/;
@@ -42,6 +45,7 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
   const [allowedRoles, setAllowedRoles] = useState<string[]>(last?.allowedRoles ?? ['BASIC']);
   const [cry, setCry] = useState(last?.crySeconds !== 0);
   const [crySeconds, setCrySeconds] = useState(last?.crySeconds || DEFAULT_CRY_SECONDS);
+  const [minutes, setMinutes] = useState(String((last?.durationSeconds ?? MIN_MINUTES * 60) / 60));
   const [chosen, setChosen] = useState(last?.battleId);
   const [sound, setSound] = useState(false);
   const [commandError, setCommandError] = useState<string>();
@@ -54,6 +58,7 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
     try {
       await open({
         prize, command, allowedRoles: allowedRoles as GiveawayInput['allowedRoles'], language, battleId: battle?.id ?? null, crySeconds: cry ? crySeconds : 0,
+        durationSeconds: Number(minutes) * 60,
       });
       onOpened();
     } catch (error) {
@@ -98,6 +103,13 @@ export const NewGiveaway = ({ state: { last, overlayConnected }, battles: { batt
           <Select id="giveaway-language" value={language} onValueChange={(value) => setLanguage(value === 'es' ? 'es' : 'en')}
             options={[{ value: 'es', label: 'Español' }, { value: 'en', label: 'English' }]} />
         </Field>
+        {battle && (
+          <Field label={t('giveaways.duration')} htmlFor="giveaway-duration">
+            <Input id="giveaway-duration" type="number" required min={MIN_MINUTES} max={MAX_MINUTES} step={1} value={minutes} aria-describedby="giveaway-duration-hint"
+              onChange={(event) => setMinutes(event.target.value)} />
+            <Hint id="giveaway-duration-hint">{t('giveaways.durationHint')}</Hint>
+          </Field>
+        )}
         <div data-first-create="giveaways-cry" className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">

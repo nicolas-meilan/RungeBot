@@ -210,6 +210,75 @@ describe('the fight', () => {
   });
 });
 
+describe('who wins', () => {
+  const names = () => texts.filter(({ value }) => value.startsWith('viewer')).map(({ value, x, y }) => ({ value, x, y }));
+  /** What the screen shows of the people, a moment after they come in and when they are all in their places. */
+  const seen = async (players: object[], more = {}) => {
+    vi.resetModules();
+    frames = [];
+    const page = await open(await scene('dragon'));
+    page.send({ ...fight(players.length, more), players });
+    page.pass(1);
+    const entering = names();
+    page.pass(3);
+    return { entering, placed: names() };
+  };
+
+  it.each([3, 12, 20])('is not told by the places of %i people, nor by whose name is in front', async (count) => {
+    const list = people(count);
+    const first = await seen(list, { round: '1-1' });
+    expect(first.placed).toHaveLength(count);
+    // The same people with another winner, and with the opposite order: nothing moves.
+    expect(await seen([...list.slice(1), list[0]!], { round: '1-1' })).toEqual(first);
+    expect(await seen([...list].reverse(), { round: '1-1' })).toEqual(first);
+  });
+
+  it('stands in another place in each fight', async () => {
+    const places = new Set<string>();
+    for (let round = 1; round <= 20; round++) {
+      const { placed } = await seen(people(12), { round: `1-${round}` });
+      const winner = placed.find(({ value }) => value === 'viewer0')!;
+      places.add(`${Math.round(winner.x)},${Math.round(winner.y)}`);
+    }
+    expect(places.size).toBeGreaterThan(6);
+  });
+
+  it('is not told by a better picture: the big one of the finalist comes with the duel', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('Image', class {
+      set src(value: string) { asked.push(value); }
+    });
+    const page = await open(await scene('dragon'));
+    const players = people(70).map((player, i) => ({ ...player, avatar: `https://cdn.example/${i}-${i ? '70x70' : '300x300'}.png` }));
+    page.send({ ...fight(70), players });
+    page.pass(28);
+    // The pages of the tests before this one hear the message too.
+    const before = asked.length;
+    expect(new Set(asked).size).toBe(70);
+    expect(asked.every((url) => url.endsWith('-70x70.png'))).toBe(true);
+    page.pass(4);
+    expect(asked.slice(before)).toEqual(['https://cdn.example/0-300x300.png']);
+  });
+});
+
+describe('a long fight', () => {
+  it.each([1, 3, 40])('keeps the boss attacking all the time, with %i people', async (count) => {
+    const page = await open(await scene('dragon'));
+    page.send(fight(count, { seconds: 300 }));
+    page.pass(8);
+    let quiet = 0,
+      longest = 0;
+    page.pass(288, () => {
+      quiet = page.pose().hit > 0.5 ? 0 : quiet + FRAME;
+      longest = Math.max(longest, quiet);
+    });
+    expect(longest).toBeLessThan(5);
+    expect(page.shows('ESCRIBE EN EL CHAT')).toBe(false);
+    page.pass(6);
+    expect(page.shows('ESCRIBE EN EL CHAT')).toBe(true);
+  });
+});
+
 describe('the end', () => {
   it('calls the first of the list, and gives them the victory with their cry', async () => {
     const page = await open(await scene('dragon'));

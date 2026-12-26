@@ -685,14 +685,14 @@ export const drawnFace = (h) => {
   });
   return g.canvas;
 };
-export const lookOf = (player, kind, crowd) => {
+export const lookOf = (player, kind, crowd, before) => {
   const h = hash(player.name),
     r = rng(h),
     K0 = KINDS[kind],
     weapon = K0.weapons[(r() * K0.weapons.length) | 0];
   const o = { color: player.color || '#a98bff', weapon, r: r(), ranged: K0.ranged.includes(weapon), shot: K0.shot };
-  let face = drawnFace(h),
-    loaded = false;
+  let face = before?.face() ?? drawnFace(h),
+    loaded = before?.loaded() ?? false;
   const cache = new Map();
   if (player.avatar) {
     const image = new Image();
@@ -743,5 +743,5 @@ export const lookOf = (player, kind, crowd) => {
     cache.set(key, out.canvas);
     return out.canvas;
   };
-  return { ...o, frame, face: () => face };
+  return { ...o, frame, face: () => face, loaded: () => loaded };
 };

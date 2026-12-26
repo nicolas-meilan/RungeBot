@@ -32,6 +32,7 @@ import { overlayTriggerQueuedMigration } from './030_overlay_trigger_queued';
 import { musicMigration } from './031_music';
 import { musicCooldownMigration } from './032_music_cooldown';
 import { giveawaysMigration } from './033_giveaways';
+import { giveawayDurationMigration } from './034_giveaway_duration';
 
 /** Name of the migration that holds the schema from before versioned migrations. */
 export const INITIAL_MIGRATION = '001_initial';
@@ -74,4 +75,5 @@ export const MIGRATIONS: Record<string, Migration> = {
   '031_music': musicMigration,
   '032_music_cooldown': musicCooldownMigration,
   '033_giveaways': giveawaysMigration,
+  '034_giveaway_duration': giveawayDurationMigration,
 };

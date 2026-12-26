@@ -26,6 +26,9 @@ export const MAX_GIVEAWAY_CRY_LENGTH = 200;
 export const MAX_GIVEAWAY_PEOPLE = 20_000;
 /** The times the finalist may have to write; 0: they do not have to. */
 export const GIVEAWAY_CRY_SECONDS: readonly number[] = [0, 30, 45, 60];
+/** How long a fight may last until one is left; the battle cry comes after it. */
+export const MIN_GIVEAWAY_SECONDS = 60;
+export const MAX_GIVEAWAY_SECONDS = 600;
 
 /** Whoever joined, as Twitch identifies them. */
 export interface GiveawayPerson {
@@ -55,6 +58,8 @@ export interface GiveawaySettings {
   /** Null: it goes only in the chat. */
   battle: GiveawayBattle | null;
   crySeconds: number;
+  /** How long the fight lasts until one is left. */
+  durationSeconds: number;
 }
 
 export interface Giveaway extends GiveawaySettings {
@@ -68,7 +73,7 @@ export interface Giveaway extends GiveawaySettings {
   foughtAt: number;
   /** The fights so far: more than one means a rematch. */
   round: number;
-  /** How long the fight lasts until one is left. */
+  /** How long the last fight lasts: a rematch, or one without a battle, is shorter than the settings say. */
   fightSeconds: number;
   /** Drawn when the fight begins, so nobody should be told before it is over. */
   finalist: GiveawayEntry | null;

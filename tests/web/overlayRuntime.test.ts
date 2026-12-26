@@ -373,6 +373,23 @@ describe('overlay browser runtime', () => {
       expect(alerts).toBe(21);
     });
 
+    it('loses no alert of a battle, however many wait, and then takes 20 more as always', async () => {
+      await startQueue();
+      const stage = { round: '1-1', url: 'https://rungebot.app/giveaways/dragon/', lang: 'es', phase: 'fight', title: '', command: '!join', count: 1, players: [{ name: 'Ana' }], seconds: 60, cry: 0, elapsed: 0 };
+      const send = (message: object) => MockWebSocket.instance!.onmessage?.({ data: JSON.stringify(message) } as MessageEvent);
+      send({ type: 'GIVEAWAY_STATE', stage });
+      for (let count = 0; count < 50; count += 1) fire('eventsub:onfollow');
+      expect(shown()).toEqual([]);
+      send({ type: 'GIVEAWAY_STATE', stage: null });
+      for (let count = 0; count < 30; count += 1) fire('eventsub:onfollow');
+      let alerts = 0;
+      while (shown().length && alerts < 100) {
+        alerts += 1;
+        vi.advanceTimersByTime(8000);
+      }
+      expect(alerts).toBe(70);
+    });
+
     it('goes on when an element cannot be shown', async () => {
       await startQueue();
       const broken = vi.spyOn(document, 'createElement').mockImplementation(() => { throw new Error('broken'); });

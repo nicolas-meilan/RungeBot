@@ -682,6 +682,8 @@ export const es: Translation = {
     who: 'Quién puede participar',
     whoHint: 'Funciona como los roles de un comando.',
     language: 'Idioma de la pelea y del bot',
+    duration: 'Duración de la pelea (minutos)',
+    durationHint: 'De 1 a 10. El tiempo del grito final se suma después.',
     cry: 'Grito final',
     cryHint: 'El último en pie escribe en el chat para dar el golpe final. Si no escribe, gana la calamidad.',
     cryTime: 'Tiempo para escribir',

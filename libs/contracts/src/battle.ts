@@ -113,7 +113,7 @@ export const createBattleDriver = (post: (message: Record<string, unknown>) => v
     } else {
       if (shown?.round !== round || shown.phase === 'lobby') {
         const elapsed = Math.min(stage.elapsed + (now() - receivedAt) / 1000, seconds + cry);
-        send({ phase: 'fight', lang, title, count, players, seconds, cry, elapsed: elapsed < 1 ? 0 : elapsed, ...(fallen ? { fallen } : {}) });
+        send({ phase: 'fight', round, lang, title, count, players, seconds, cry, elapsed: elapsed < 1 ? 0 : elapsed, ...(fallen ? { fallen } : {}) });
         shown = { round, phase: 'fight' };
       }
       if (phase !== shown.phase) send(phase === 'won' ? { phase, lang, text: text ?? '' } : { phase, lang });

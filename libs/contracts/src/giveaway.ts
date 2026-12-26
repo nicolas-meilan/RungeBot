@@ -88,6 +88,8 @@ export const giveawaySchema = z.object({
   /** Null: it goes only in the chat. */
   battleId: z.string().nullable(),
   crySeconds: z.number().int(),
+  /** How long the fight lasts until one is left. */
+  durationSeconds: z.number().int(),
   phase: giveawayPhaseSchema,
   /** Who is in: in a rematch, without the ones who did not write. */
   count: z.number().int(),
@@ -120,7 +122,7 @@ export const giveawayStateSchema = z.object({
   current: giveawaySchema.nullable(),
   past: z.array(pastGiveawaySchema),
   /** The settings of the last one, for the next. */
-  last: giveawaySchema.pick({ command: true, allowedRoles: true, language: true, battleId: true, crySeconds: true }).nullable(),
+  last: giveawaySchema.pick({ command: true, allowedRoles: true, language: true, battleId: true, crySeconds: true, durationSeconds: true }).nullable(),
   overlayConnected: z.boolean(),
 });
 export type GiveawayState = z.infer<typeof giveawayStateSchema>;
@@ -133,6 +135,7 @@ export const giveawayInputSchema = z.object({
   language: giveawayLanguageSchema,
   battleId: z.string().max(40).nullable(),
   crySeconds: z.number().int(),
+  durationSeconds: z.number().int(),
 }).strict();
 export type GiveawayInput = z.infer<typeof giveawayInputSchema>;
 

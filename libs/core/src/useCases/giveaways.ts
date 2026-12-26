@@ -3,7 +3,7 @@ import { normalizeAllowedRoles } from '../actions/userRoles';
 import { MUSIC_COMMAND, MUSIC_SHORTCUT_NAMES } from '../configuration/musicCommands';
 import { stripCommandPrefix } from '../configuration/commandPrefix';
 import {
-  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH,
+  GIVEAWAY_CRY_SECONDS, GiveawayError, MAX_GIVEAWAY_COMMAND_LENGTH, MAX_GIVEAWAY_CRY_LENGTH, MAX_GIVEAWAY_PEOPLE, MAX_GIVEAWAY_PRIZE_LENGTH, MAX_GIVEAWAY_SECONDS, MIN_GIVEAWAY_SECONDS,
   type Giveaway, type GiveawayEntry, type GiveawayPerson, type GiveawayPhase, type GiveawaySettings, type PastGiveaway,
 } from '../domain/giveaway';
 import { isChatName } from '../domain/names';
@@ -11,11 +11,8 @@ import type { ChatCommandRepository, GiveawayRepository } from '../domain/ports'
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 import { isBuiltinChatCommandAlias } from './commands';
 
-/** How long a fight lasts until one is left: the same for 10 people as for 500. */
-const FIGHT_SECONDS = 34;
-/** With so few, or in a rematch, the long one would drag. */
-const SHORT_FIGHT_SECONDS = 24;
-const FEW_PEOPLE = 6;
+/** Everybody already saw the long one. */
+const REMATCH_SECONDS = MIN_GIVEAWAY_SECONDS;
 /** Without a battle on the screen nobody has anything to look at. */
 const CHAT_FIGHT_SECONDS = 5;
 /** From the duel to the victory when nobody has to write: the page needs it (FINAL_BLOW_SECONDS of the contracts). */
@@ -131,14 +128,17 @@ export const createGiveawayService = (
       const command = normalizeCommand(channelId, settings.command);
       const allowedRoles = normalizeAllowedRoles(settings.allowedRoles);
       if (!GIVEAWAY_CRY_SECONDS.includes(settings.crySeconds)) throw new GiveawayError('That time to write is not valid.');
+      if (!Number.isInteger(settings.durationSeconds) || settings.durationSeconds < MIN_GIVEAWAY_SECONDS || settings.durationSeconds > MAX_GIVEAWAY_SECONDS) {
+        throw new GiveawayError(`The fight lasts from ${MIN_GIVEAWAY_SECONDS / 60} to ${MAX_GIVEAWAY_SECONDS / 60} minutes.`);
+      }
       if (current) requireChange(await giveaways.finish(current.id, ['won'], now()));
       return giveaways.create(channelId, { ...settings, prize, command, allowedRoles }, now());
     },
     again: async (channelId, rawPrize) => {
-      const { id, command, allowedRoles, language, battle, crySeconds } = await requireCurrent(channelId, ['won']);
+      const { id, command, allowedRoles, language, battle, crySeconds, durationSeconds } = await requireCurrent(channelId, ['won']);
       const prize = normalizePrize(rawPrize);
       requireChange(await giveaways.finish(id, ['won'], now()));
-      return giveaways.create(channelId, { prize, command, allowedRoles, language, battle, crySeconds }, now(), { copyFrom: id });
+      return giveaways.create(channelId, { prize, command, allowedRoles, language, battle, crySeconds, durationSeconds }, now(), { copyFrom: id });
     },
     join: async (channelId, person) => {
       const current = await giveaways.getCurrent(channelId);
@@ -157,12 +157,12 @@ export const createGiveawayService = (
     },
     fight: async (channelId) => {
       const current = await requireCurrent(channelId, [...JOINING, 'lost']);
-      const { id, phase, finalist, battle } = current;
+      const { id, phase, finalist, battle, durationSeconds } = current;
       requireChange(await giveaways.startFight(id, [phase], (everybody) => {
         const people = everybody.filter((person) => phase !== 'lost' || person !== finalist?.id);
         if (!people.length && phase === 'lost') throw new GiveawayError('Nobody is left for a rematch.');
         if (!people.length) throw new GiveawayError('Nobody joined yet.');
-        const seconds = battle ? (phase === 'lost' || people.length < FEW_PEOPLE ? SHORT_FIGHT_SECONDS : FIGHT_SECONDS) : CHAT_FIGHT_SECONDS;
+        const seconds = !battle ? CHAT_FIGHT_SECONDS : phase === 'lost' ? REMATCH_SECONDS : durationSeconds;
         return { order: shuffle(people), seconds };
       }, now()));
     },

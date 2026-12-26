@@ -341,7 +341,7 @@ To try it before submitting it:
 3. Install it from a folder named as Windows names the package's folder (`<name>_<version>.0_x64__<publisher ID>`): the app finds its data folder from that name. `navqaxpbnpw3a` is the ID of the publisher in `build.appx.publisher`, as in the package family name `Rungekutta.RungeBot_navqaxpbnpw3a` that Partner Center shows. Windows runs the app from that folder: keep it while the package is installed.
 
    ```powershell
-   $version = '0.8.2'   # the package's version
+   $version = '0.8.3'   # the package's version
    Get-AppxPackage *RungeBot* | Remove-AppxPackage   # a previous test, with its data
    $dir = "$env:USERPROFILE\RungeBotStoreTest\Rungekutta.RungeBot_$version.0_x64__navqaxpbnpw3a"
    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1072,6 +1072,8 @@ In the panel's **Giveaways** page, the broadcaster (or a moderator) says what th
 
 - **The draw** is the server's: when the fight starts it draws the whole order with `crypto.randomInt`, once, and the battle only shows it. A page that closes or fails changes nothing, and without a battle the giveaway goes on only in the chat.
 - **The command to join** follows the rules of a command's alias and works with the same roles. It cannot be one in use (a command of the channel, a built-in, or the music's), and while the giveaway goes on no command can take it. `!commands` includes it during the sign-up. The bot does not answer each person who joins.
+- **How long it lasts**: from 1 to 10 minutes until one is left (1 unless it is changed), and then the battle cry, apart. A rematch lasts a minute, and a giveaway without a battle a few seconds.
+- **Nothing tells who wins** before the end: people stand in random places, different in each fight, and the boss also attacks without hitting anybody.
 - **Battle cry** (optional): the last one standing has 30, 45, or 60 seconds to write anything, which lands the final blow. If they do not, the boss wins and there is no winner: a **rematch** draws again among the others, who come back stronger, without a new sign-up. The panel can also give the win, or not wait.
 - **Alerts and music** wait only while the fight goes on (the battle cry included). During the sign-up, whose background is transparent, and after a defeat, alerts show as always.
 - **One at a time** per channel. It is in the database, so it survives a restart: a battle cry that was waiting starts its time again.
@@ -1237,7 +1239,7 @@ Every route below is under `/api/channels/<channelId>`, where `<channelId>` is t
 | `POST /music/playlist/import` | broadcaster, mods | Adds many songs by ID, `{ provider, trackIds }` (up to 500), and answers how many were `added`, `repeated`, `unplayable`, `noRoom`, and `failed` (YouTube stopped answering). |
 | `GET /giveaways` | broadcaster, mods | [Giveaways](#giveaways): `current` (its settings, `phase`, `count`, the last people, the finalist, `secondsLeft`, and the `stage` the overlay shows), `last` (the settings of the last one), `past`, and `overlayConnected`. |
 | `GET /giveaways/battles` | broadcaster, mods | The battles of the [catalog](#battle-pages), and `failed` when it could not be read. |
-| `POST /giveaways` | broadcaster, mods | Opens one: `{ prize, command, allowedRoles, language, battleId, crySeconds }`. `battleId: null` does it only in the chat; `crySeconds: 0` is without the battle cry. |
+| `POST /giveaways` | broadcaster, mods | Opens one: `{ prize, command, allowedRoles, language, battleId, crySeconds, durationSeconds }`. `battleId: null` does it only in the chat; `crySeconds: 0` is without the battle cry. |
 | `POST /giveaways/current` | broadcaster, mods | `{ action }`: `close`, `reopen`, `fight`, `win`, `lose`, `rematch`, `finish`, `cancel` (after the draw the bot says it in the chat, and it stays in `past` with `cancelled`), or `again` with its new `prize`. |
 | `DELETE /giveaways/current/people/<id>` | broadcaster, mods | Removes somebody during the sign-up. |
 | `POST /giveaways/test` | broadcaster, mods | Plays a battle of made-up people in the open overlays: `{ battleId, language }`. |
@@ -1575,11 +1577,12 @@ erDiagram
         string battle_id "nullable: only in the chat"
         string battle_url "nullable"
         int cry_seconds "0 to 600; 0: without the battle cry"
+        int duration_seconds "of the fight, as it was chosen"
         string phase "open, closed, fight, cry, won, or lost"
         int phase_at "milliseconds"
         int fought_at "milliseconds"
         int round "0, then one more per rematch"
-        int fight_seconds
+        int fight_seconds "of the last fight: a rematch lasts a minute"
         int finalist_id "nullable"
         int fallen_id "nullable: who did not write"
         string cry "nullable: what the finalist wrote"
