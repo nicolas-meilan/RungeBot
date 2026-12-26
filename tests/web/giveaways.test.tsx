@@ -16,7 +16,7 @@ const BATTLES = [battle('dragon', 'Dragón', 'Dragon'), battle('kraken', 'Kraken
 
 const person = (id: number, name: string) => ({ id, name, color: null, avatar: null });
 const giveaway = (changes: Partial<Giveaway> = {}): Giveaway => ({
-  id: 1, prize: 'Keyboard', command: 'join', allowedRoles: ['BASIC'], language: 'en', battleId: 'dragon', crySeconds: 45, phase: 'open', count: 2,
+  id: 1, prize: 'Keyboard', command: 'join', allowedRoles: ['BASIC'], language: 'en', battleId: 'dragon', crySeconds: 45, durationSeconds: 60, phase: 'open', count: 2,
   people: [person(2, 'Beto'), person(1, 'Ana')], finalist: null, cry: null, secondsLeft: null,
   stage: { round: '1-0', url: BATTLES[0]!.url, lang: 'en', phase: 'lobby', title: 'Keyboard', command: '!join', count: 2, players: [], seconds: 0, cry: 45, elapsed: 0 },
   ...changes,
@@ -62,12 +62,12 @@ describe('a new giveaway', () => {
     await chooseOption('Time to write', '60 seconds');
     await userEvent.click(screen.getByRole('button', { name: 'Open the sign-up' }));
     await waitFor(() => expect(writes).toEqual([{
-      method: 'POST', path: '', body: { prize: 'Keyboard', command: '!join', allowedRoles: ['SUBSCRIPTOR'], language: 'en', battleId: 'kraken', crySeconds: 60 },
+      method: 'POST', path: '', body: { prize: 'Keyboard', command: '!join', allowedRoles: ['SUBSCRIPTOR'], language: 'en', battleId: 'kraken', crySeconds: 60, durationSeconds: 60 },
     }]));
   });
 
   it('starts with the settings of the last one, and the battle cry is optional', async () => {
-    const writes = mockGiveaways(state({ last: { command: 'enter', allowedRoles: ['VIP'], language: 'es', battleId: 'kraken', crySeconds: 30 } }));
+    const writes = mockGiveaways(state({ last: { command: 'enter', allowedRoles: ['VIP'], language: 'es', battleId: 'kraken', crySeconds: 30, durationSeconds: 300 } }));
     await openPage();
     expect((await screen.findByRole('radio', { name: /Kraken/ })).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByLabelText('Command to join')).toHaveProperty('value', '!enter');
@@ -75,7 +75,7 @@ describe('a new giveaway', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Battle cry' }));
     expect(screen.queryByRole('combobox', { name: 'Time to write' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Open the sign-up' }));
-    await waitFor(() => expect(writes[0]?.body).toMatchObject({ allowedRoles: ['VIP'], language: 'es', crySeconds: 0 }));
+    await waitFor(() => expect(writes[0]?.body).toMatchObject({ allowedRoles: ['VIP'], language: 'es', crySeconds: 0, durationSeconds: 300 }));
   });
 
   it('goes through the battles with the arrows and the keyboard, around the ends', async () => {

@@ -42,7 +42,7 @@ afterEach(async () => {
 });
 
 const api = (path = '', options: TestRequest = {}) => request(url, `${base}${path}`, { ...options, cookie });
-const input = { prize: 'Key', command: '!join', allowedRoles: ['BASIC'], language: 'en', battleId: 'dragon', crySeconds: 45 };
+const input = { prize: 'Key', command: '!join', allowedRoles: ['BASIC'], language: 'en', battleId: 'dragon', crySeconds: 45, durationSeconds: 60 };
 const open = (changes: object = {}) => api('', { method: 'POST', body: { ...input, ...changes } });
 const act = (action: string, more: object = {}) => api('/current', { method: 'POST', body: { action, ...more } });
 const state = async () => (await api()).body;

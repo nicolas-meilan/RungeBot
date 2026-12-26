@@ -16,7 +16,7 @@ let describePhase: typeof import('@runge-bot/core/services/giveaways/giveawayCha
 let now = 1_000_000;
 
 const settings = (changes: Partial<GiveawaySettings> = {}): GiveawaySettings => ({
-  prize: 'a keyboard', command: '!join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: DRAGON.id, url: DRAGON.url }, crySeconds: 45, ...changes,
+  prize: 'a keyboard', command: '!join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: DRAGON.id, url: DRAGON.url }, crySeconds: 45, durationSeconds: 60, ...changes,
 });
 const current = async () => (await giveaways.getCurrent(OWNER_USER_ID))!;
 const open = (changes?: Partial<GiveawaySettings>) => giveaways.open(OWNER_USER_ID, settings(changes));
@@ -85,6 +85,7 @@ describe('opening a giveaway', () => {
     await expect(open({ prize: '  ' })).rejects.toThrow('Write what the giveaway is for.');
     await expect(open({ prize: 'x'.repeat(101) })).rejects.toThrow('The prize has at most 100 characters.');
     await expect(open({ crySeconds: 7 })).rejects.toThrow('That time to write is not valid.');
+    for (const durationSeconds of [34, 60.5, 601]) await expect(open({ durationSeconds })).rejects.toThrow('The fight lasts from 1 to 10 minutes.');
   });
 });
 
@@ -133,6 +134,18 @@ describe('joining from the chat', () => {
 });
 
 describe('the fight', () => {
+  it('lasts what was chosen, and a rematch a minute', async () => {
+    await open({ durationSeconds: 300 });
+    await join(3);
+    await giveaways.fight(OWNER_USER_ID);
+    await expect(pass(299)).resolves.toBe(false);
+    await expect(pass(1)).resolves.toBe(true);
+    await expect(current()).resolves.toMatchObject({ phase: 'cry', fightSeconds: 300 });
+    await giveaways.decide(OWNER_USER_ID, false);
+    await giveaways.fight(OWNER_USER_ID);
+    await expect(current()).resolves.toMatchObject({ phase: 'fight', fightSeconds: 60, durationSeconds: 300 });
+  });
+
   it('needs somebody, draws them all, and waits for the battle cry of the last one', async () => {
     await open();
     await expect(giveaways.fight(OWNER_USER_ID)).rejects.toThrow('Nobody joined yet.');

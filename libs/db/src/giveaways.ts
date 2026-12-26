@@ -26,6 +26,7 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
     language: row.language,
     battle: row.battle_id !== null && row.battle_url !== null ? { id: row.battle_id, url: row.battle_url } : null,
     crySeconds: row.cry_seconds,
+    durationSeconds: row.duration_seconds,
   });
 
   const findEntry = async (query: Kysely<Tables>, id: number | null): Promise<GiveawayEntry | null> => {
@@ -85,6 +86,7 @@ export const createGiveawayRepository = (db: Database, { permissions }: { permis
         battle_id: settings.battle?.id ?? null,
         battle_url: settings.battle?.url ?? null,
         cry_seconds: settings.crySeconds,
+        duration_seconds: settings.durationSeconds,
         phase: 'open',
         phase_at: now,
         created_at: now,

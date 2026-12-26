@@ -296,6 +296,8 @@ export interface GiveawayTable {
   battle_id: string | null;
   battle_url: string | null;
   cry_seconds: number;
+  /** What was chosen; `fight_seconds` is what the last fight lasts. */
+  duration_seconds: Generated<number>;
   phase: 'open' | 'closed' | 'fight' | 'cry' | 'won' | 'lost';
   phase_at: number;
   fought_at: Generated<number>;

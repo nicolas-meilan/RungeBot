@@ -30,7 +30,7 @@ const openOverlay = (stage: Stage, source: OverlayConnection['source'] = 'alerts
 };
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const open = (changes: Partial<GiveawaySettings> = {}) => giveaways.open(OWNER_USER_ID, {
-  prize: 'Key', command: 'join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: 'dragon', url: 'https://rungebot.app/giveaways/dragon/' }, crySeconds: 45, ...changes,
+  prize: 'Key', command: 'join', allowedRoles: [UserRole.BASIC], language: 'en', battle: { id: 'dragon', url: 'https://rungebot.app/giveaways/dragon/' }, crySeconds: 45, durationSeconds: 60, ...changes,
 });
 const join = async (count: number) => {
   for (let i = 0; i < count; i += 1) await giveaways.join(OWNER_USER_ID, { twitchId: `9${i}`, name: `User${i}`, color: null });
@@ -134,7 +134,7 @@ describe('the clock of a giveaway', () => {
     await join(2);
     await giveaways.fight(OWNER_USER_ID);
     before.sync(OWNER_USER_ID);
-    await pass(60_000);
+    await pass(65_000);
     expect((await giveaways.getCurrent(OWNER_USER_ID))!.phase).toBe('cry');
     before.beforeApplicationShutdown();
     announce.mockClear();

@@ -45,7 +45,7 @@ describe('command lists', () => {
 
   it('!commands has the one to join a giveaway while people can join', async () => {
     const { giveaways } = getBootedServices();
-    await giveaways.open(OWNER_USER_ID, { prize: 'Key', command: 'boss', allowedRoles: [UserRole.BASIC], language: 'en', battle: null, crySeconds: 0 });
+    await giveaways.open(OWNER_USER_ID, { prize: 'Key', command: 'boss', allowedRoles: [UserRole.BASIC], language: 'en', battle: null, crySeconds: 0, durationSeconds: 60 });
     expect((await send('!commands'))[0]).toContain('💻 !alfa 💻 !boss 💻 !commands');
     chat.clear();
     await giveaways.setOpen(OWNER_USER_ID, false);

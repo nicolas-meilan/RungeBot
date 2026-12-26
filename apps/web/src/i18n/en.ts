@@ -680,6 +680,8 @@ export const en = {
     who: 'Who can join',
     whoHint: 'It works like the roles of a command.',
     language: 'Language of the battle and the bot',
+    duration: 'Length of the fight (minutes)',
+    durationHint: 'From 1 to 10. The time for the battle cry comes after it.',
     cry: 'Battle cry',
     cryHint: 'The last one standing writes in the chat to land the final blow. If they do not, the boss wins.',
     cryTime: 'Time to write',

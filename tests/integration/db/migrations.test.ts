@@ -845,7 +845,7 @@ describe('023_list_names', () => {
       await sql`INSERT INTO chat_list_item (list_id, position, data_json, created_at) VALUES (${id}, 0, '{"key":"a","value":"A"}', 1)`.execute(db.kysely);
     }
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['023_list_names', '024_ai_cooldown', '025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways', '034_giveaway_duration'] });
     expect(await rows(db, 'SELECT id, user_id, name FROM chat_list ORDER BY id')).toEqual([
       { id: 10, user_id: 1, name: 'cola' },
       { id: 12, user_id: 1, name: 'cancion_de_ano' },
@@ -876,7 +876,7 @@ describe('025_ai_chat_enabled', () => {
     const upTo024 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '025'));
     await migrateDatabase(db, { backupDir, migrations: upTo024 });
     await sql`INSERT INTO chat_channel_settings (user_id) VALUES (1)`.execute(db.kysely);
-    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways'] });
+    await expect(migrateDatabase(db, { backupDir})).resolves.toMatchObject({ applied: ['025_ai_chat_enabled', '026_ai_chat_language', '027_ai_helper_enabled', '028_chat_reactions', '029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways', '034_giveaway_duration'] });
     expect(await rows(db, 'SELECT ai_helper_enabled, ai_chat_enabled, ai_chat_language FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ ai_helper_enabled: null, ai_chat_enabled: null, ai_chat_language: null }]);
 
     const fresh = await open();
@@ -891,7 +891,7 @@ describe('029_drop_command_prefix', () => {
     const upTo028 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '029'));
     await migrateDatabase(db, { backupDir, migrations: upTo028 });
     await sql`INSERT INTO chat_channel_settings (user_id, ai_trigger, allow_mod_panel, command_prefix) VALUES (1, '@ia', 1, '+')`.execute(db.kysely);
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['029_drop_command_prefix', '030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways', '034_giveaway_duration'] });
     expect(await rows(db, 'SELECT user_id, ai_trigger, allow_mod_panel FROM chat_channel_settings WHERE user_id = 1')).toEqual([{ user_id: 1, ai_trigger: '@ia', allow_mod_panel: 1 }]);
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
 
@@ -910,11 +910,28 @@ describe('030_overlay_trigger_queued', () => {
     await sql`INSERT INTO overlay_trigger (id, overlay_id, source_type, event_key, enabled, cooldown_seconds) VALUES (1, 1, 'eventsub', 'onfollow', 1, 30)`.execute(db.kysely);
     await sql`INSERT INTO overlay_element (overlay_trigger_id, position, type, duration_seconds, config_json) VALUES (1, 0, 'iframe', 8, '{"url":"https://example.com"}')`.execute(db.kysely);
 
-    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways'] });
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['030_overlay_trigger_queued', '031_music', '032_music_cooldown', '033_giveaways', '034_giveaway_duration'] });
     expect(await rows(db, 'SELECT id, event_key, enabled, cooldown_seconds, queued FROM overlay_trigger')).toEqual([
       { id: 1, event_key: 'onfollow', enabled: 1, cooldown_seconds: 30, queued: null },
     ]);
     expect(await rows(db, 'SELECT type FROM overlay_element WHERE overlay_trigger_id = 1')).toEqual([{ type: 'iframe' }]);
+    expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+
+    const fresh = await open();
+    await migrateDatabase(fresh, { backupDir });
+    expect(await schemaOf(db)).toEqual(await schemaOf(fresh));
+  });
+});
+
+describe('034_giveaway_duration', () => {
+  it('gives a minute to the giveaways from before, also the one that goes on', async () => {
+    const db = await openLegacyDatabase();
+    const upTo033 = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < '034'));
+    await migrateDatabase(db, { backupDir, migrations: upTo033 });
+    await sql`INSERT INTO giveaway (user_id, prize, command, allowed_roles, language, cry_seconds, phase, phase_at, created_at) VALUES (1, 'Key', 'join', '[]', 'en', 45, 'open', 1, 1)`.execute(db.kysely);
+
+    await expect(migrateDatabase(db, { backupDir })).resolves.toMatchObject({ applied: ['034_giveaway_duration'] });
+    expect(await rows(db, 'SELECT prize, phase, cry_seconds, duration_seconds FROM giveaway')).toEqual([{ prize: 'Key', phase: 'open', cry_seconds: 45, duration_seconds: 60 }]);
     expect(await rows(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
 
     const fresh = await open();

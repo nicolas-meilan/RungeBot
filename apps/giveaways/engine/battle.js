@@ -12,7 +12,9 @@ import { Sound } from './sound.js';
  *            'lost'   nobody wrote in time: the boss wins. It stays, with sad music, until the rematch or the 'end'
  *            'end'    leave the screen
  *   players  { name, color, avatar } each; the avatar is an image address
+ *   round    another text for each fight: it moves everybody to other places
  *   elapsed  seconds since the phase began, so a page that opens late takes it from there
+ * Nothing on the screen may tell who wins before the end: where each one stands, what they do, and how they look never depend on their order.
  * Without a `phase` only `lang` and `volume` change. `count` is how many people there are: in the lobby `players` has the last ones only.
  * It answers { type: 'RUNGE_BATTLE_READY', v: 1 } once loaded, and { type: 'RUNGE_BATTLE_DONE' } when it has nothing else to show.
  */
@@ -94,6 +96,8 @@ const reset = () => {
     cry: true,
     seconds: 45,
     fighters: [],
+    /* The same people in the order of their places, which says nothing of who falls. */
+    places: [],
     byName: new Map(),
     shots: [],
     parts: [],
@@ -137,7 +141,7 @@ const halton = (i, b) => {
 };
 const SIGN = 228;
 const homes = () => {
-  const list = S.fighters,
+  const list = S.phase === 'lobby' ? S.fighters : S.places,
     n = list.length;
   /* While people join, the last ones stand on the sign and the rest wait out of view. */
   if (S.phase === 'lobby') {
@@ -178,7 +182,24 @@ const homes = () => {
     }
   });
 };
-const dress = (f, p) => Object.assign(f, { avatar: p.avatar, look: lookOf({ ...p, color: colorOf(p.color) }, B.fighters, S.crowd) });
+/** With more people each one is drawn small, and all of them get the small picture: a better one would tell who wins. */
+const BIG_PICTURES = 60;
+const smaller = (avatar) => avatar?.replace(/-300x300(\.\w+)$/, '-70x70$1');
+/** Puts on their clothes and their picture. The one they had stays until the new one loads. */
+const dress = (f, p) => Object.assign(f, { avatar: p.avatar, look: lookOf({ ...p, color: colorOf(p.color) }, B.fighters, S.crowd, f.look) });
+/**
+ * Where each one stands in a fight: at random, but the same in every page that shows it, and in one that opens late. It starts from the names in
+ * alphabetical order, so the order of the draw, which says who wins, cannot change it.
+ */
+const scatter = (players, round) => {
+  const list = [...players].sort((a, b) => (a.name < b.name ? -1 : 1)),
+    r = rng(hash(`${round}|${list.map((p) => p.name).join('|')}`));
+  for (let i = list.length - 1; i > 0; i--) {
+    const k = (r() * (i + 1)) | 0;
+    [list[i], list[k]] = [list[k], list[i]];
+  }
+  return list;
+};
 const addFighter = (p) => {
   const h = rng(hash(p.name));
   const f = {
@@ -218,26 +239,55 @@ const sync = (players) => {
   homes();
 };
 
-/** When each one falls: big waves first, the last ones one by one. */
-const plan = (n) => {
+/** Seconds between two attacks of the boss, more or less, and the least people that fall one by one at the end. */
+const ATTACK_EVERY = 3.2,
+  ONE_BY_ONE = 4;
+/**
+ * The attacks of the boss. With a crowd, big waves first and the last ones one by one. In a long fight, or with few people, there are more attacks
+ * than people to fall: the rest miss, so the time between two falls is never empty.
+ */
+const plan = (seed) => {
   const victims = S.fighters.slice(1).reverse(),
-    waves = [],
-    solo = Math.min(n <= 6 ? victims.length : 4, victims.length),
-    many = victims.length - solo;
-  const groups = Math.min(5, Math.ceil(many / 2));
-  let i = 0;
-  for (let g = 0; g < groups; g++) {
-    const take =
-      g === groups - 1
-        ? many - i
-        : Math.max(1, R((many * [0.3, 0.26, 0.2, 0.14, 0.1][g]) / [1, 0.56, 0.76, 0.9, 1][Math.min(groups - 1, 4) === 4 ? 4 : groups - 1]));
-    waves.push(victims.slice(i, Math.min(many, i + take)));
-    i = Math.min(many, i + take);
+    time = S.length - 4,
+    total = Math.max(1, Math.min(9, victims.length), R(time / ATTACK_EVERY)),
+    solo = Math.min(ONE_BY_ONE, victims.length),
+    many = victims.length - solo,
+    groups = Math.min(many, total - solo),
+    waves = [];
+  /* The first group is about three times the last. */
+  const until = (g) => R((many * g * (3 - g / groups)) / (2 * groups));
+  for (let g = 0; g < groups; g++) waves.push(victims.slice(until(g), until(g + 1)));
+  for (let i = many; i < victims.length; i++) waves.push([victims[i]]);
+  const falls = waves.filter((who) => who.length),
+    r = rng(seed),
+    attacks = Array.from({ length: total }, () => []);
+  /* Each fall in a part of the fight of its own, at any of its attacks; the last one, at the end. */
+  falls.forEach((who, k) => {
+    const from = Math.floor((k * total) / falls.length),
+      to = Math.floor(((k + 1) * total) / falls.length);
+    attacks[k === falls.length - 1 ? total - 1 : from + ((r() * (to - from)) | 0)] = who;
+  });
+  return attacks.map((who, k) => ({ at: Math.min(2.4, S.length * 0.12) + (time / total) * (k + 0.4), who, done: false }));
+};
+/** Shots that hit the ground, beside some of the ones who stand: whoever they are. */
+const miss = (x, y, live) => {
+  for (let i = Math.min(3, live.length); i > 0; i--) {
+    const near = live[(Math.random() * live.length) | 0],
+      side = Math.random() < 0.5 ? -1 : 1;
+    S.shots.push({
+      boss: true,
+      x,
+      y,
+      sx: x,
+      sy: y,
+      tx: clamp(near.x + side * (18 + Math.random() * 14), 8, 290),
+      ty: clamp(near.y + (Math.random() - 0.5) * 16, 0, 264),
+      age: -Math.random() * 0.5,
+      dur: 0.5,
+      big: true,
+      sound: true,
+    });
   }
-  for (let s = 0; s < solo; s++) waves.push([victims[many + s]]);
-  const list = waves.filter((w) => w.length),
-    gap = (S.length - 4) / Math.max(1, list.length);
-  return list.map((who, k) => ({ at: Math.min(2.4, S.length * 0.12) + gap * (k + 0.4), who, done: false }));
 };
 const burst = (x, y, n, colors, speed = 60, life = 0.7, size = 2, grav = 120) => {
   for (let i = 0; i < n && S.parts.length < 1400; i++) {
@@ -281,8 +331,7 @@ const kill = (f) => {
   f.vz = 130 + Math.random() * 70;
   f.spin = (Math.random() - 0.5) * 16;
   f.angle = 0;
-  f.z = 0;
-  burst(f.x, f.y - 8, S.crowd ? 4 : 14, SHOT[B.shot], 70);
+  burst(f.x, f.y - 8 - f.z, S.crowd ? 4 : 14, SHOT[B.shot], 70);
   say(f.name);
   Sound.fall();
   S.shake = Math.max(S.shake, 2);
@@ -330,12 +379,13 @@ const tick = (dt) => {
         Sound.roar();
         S.shake = 5;
         const [mx, my] = B.mouth(state({ wind: 0, hit: 1 }));
+        if (!w.who.length) miss(mx, my, live);
         w.who.forEach((f, i) => {
-          f.doomed = true;
           const delay = w.who.length > 12 ? clamp((262 - f.x) / 250) * 1.5 + r() * 0.15 : w.who.length > 1 ? r() * 0.6 : 0;
-          S.shots.push({ x: mx, y: my, sx: mx, sy: my, f, age: -delay, dur: 0.5, big: w.who.length < 4, sound: i < 5 });
+          S.shots.push({ boss: true, x: mx, y: my, sx: mx, sy: my, f, age: -delay, dur: 0.5, big: w.who.length < 4, sound: i < 5 });
         });
-        for (const f of live) if (!f.doomed && f.state === 'idle' && r() < 0.75) f.jump = 0.25 + r() * 0.5;
+        /* Also the ones it aims at: who does not jump would be who falls. */
+        for (const f of live) if (f.state === 'idle' && r() < 0.75) f.jump = 0.25 + r() * 0.5;
       }
     }
     if (S.t >= S.length) {
@@ -343,6 +393,7 @@ const tick = (dt) => {
       go('duel');
       Sound.music('duel', B.music);
       champ.state = 'idle';
+      if (champ.portrait && champ.portrait !== champ.avatar) dress(champ, { ...champ, avatar: champ.portrait });
     }
   }
   if (S.phase === 'duel') {
@@ -396,7 +447,7 @@ const tick = (dt) => {
       S.from = 0.6;
       S.hp = 0.6;
       for (const f of S.fighters) {
-        Object.assign(f, { state: 'idle', doomed: false, x: f.hx, y: f.hy, z: 0, vz: 90 + r() * 60, at: 0, next: r() * 2, moving: false });
+        Object.assign(f, { state: 'idle', x: f.hx, y: f.hy, z: 0, vz: 90 + r() * 60, at: 0, next: r() * 2, moving: false });
         if (!S.crowd || r() < 0.3) burst(f.x, f.y - 8, S.crowd ? 3 : 12, GOLD, 60, 0.9, 3, -40);
       }
     }
@@ -431,8 +482,7 @@ const tick = (dt) => {
     if (S.t > 0.8 && S.t - dt <= 0.8) {
       Sound.roar();
       const [mx, my] = B.mouth(state({ wind: 0, hit: 1 }));
-      S.shots.push({ x: mx, y: my, sx: mx, sy: my, f: champ, age: 0, dur: 0.45, big: true, sound: true });
-      champ.doomed = true;
+      S.shots.push({ boss: true, x: mx, y: my, sx: mx, sy: my, f: champ, age: 0, dur: 0.45, big: true, sound: true });
     }
   }
   if (S.phase === 'win' && S.parts.length < 260 && r() < 0.6)
@@ -571,8 +621,8 @@ const tick = (dt) => {
     const tx = q.f ? q.f.x : q.tx,
       ty = q.f ? q.f.y - 8 : q.ty;
     q.x = lerp(q.sx, tx, u);
-    q.y = lerp(q.sy, ty, u) - sin(u * PI) * (q.f ? 14 : 18);
-    if (q.f && S.shots.length < 40)
+    q.y = lerp(q.sy, ty, u) - sin(u * PI) * (q.boss ? 14 : 18);
+    if (q.boss && S.shots.length < 40)
       S.parts.push({
         x: q.x,
         y: q.y,
@@ -586,8 +636,8 @@ const tick = (dt) => {
       });
     if (u >= 1) {
       q.end = true;
-      if (q.f) {
-        kill(q.f);
+      if (q.boss) {
+        if (q.f) kill(q.f);
         if (q.sound) Sound.boom();
         if (q.big) {
           burst(tx, ty, 40, SHOT[B.shot], 110, 0.8, 4);
@@ -737,7 +787,7 @@ const paintWorld = () => {
             [2, q.big ? 5 : 3],
             [0, q.big ? 2 : 1],
           ]) {
-            const zigzag = rng(R(S.clock * 24) * 31 + R(q.sx + q.f.x * 7));
+            const zigzag = rng(R(S.clock * 24) * 31 + R(q.sx + (q.f?.x ?? q.tx) * 7));
             let [x0, y0] = [q.sx, q.sy];
             for (let i = 1; i <= 8; i++) {
               const jag = i < 8 ? 18 : 0,
@@ -764,7 +814,7 @@ const paintWorld = () => {
 const paintFighters = (at, zoom) => {
   if (S.phase === 'win') return;
   const place = (f) => (f.state === 'lunge' && f.lx !== undefined ? f.ly : f.y);
-  for (const f of [...S.fighters].sort((a, b) => place(a) - place(b))) {
+  for (const f of [...(S.phase === 'lobby' ? S.fighters : S.places)].sort((a, b) => place(a) - place(b))) {
     if (f.hidden) continue;
     const lunge = f.state === 'lunge' && f.lx !== undefined;
     let x = lunge ? f.lx : f.x,
@@ -968,7 +1018,8 @@ const bar = () => {
   view.globalAlpha = 1;
 };
 const names = () => {
-  const live = alive(),
+  /* In the order of their places: where two names overlap, the one behind says nothing. */
+  const live = (S.phase === 'lobby' ? S.fighters : S.places).filter((f) => f.state !== 'dead'),
     few = S.fighters.length <= 20 || live.length <= 12;
   if (S.phase === 'finish' || S.phase === 'win' || S.phase === 'duel' || S.phase === 'lose' || (S.phase === 'rematch' && S.t < 4.4)) return;
   for (const f of live) {
@@ -1258,11 +1309,16 @@ const receive = (m) => {
     sync(m.players);
   }
   if (m.phase === 'fight') {
-    const again = !!m.fallen;
+    const again = !!m.fallen,
+      small = m.players.length > BIG_PICTURES,
+      round = m.round ?? m.title ?? '',
+      places = scatter(m.players, round).map((p) => ({ ...p, avatar: small ? smaller(p.avatar) : p.avatar }));
     if (again && S.phase !== 'lose') {
       reset();
       S.phase = 'rematch';
-      for (const p of [...m.players, m.fallen]) addFighter(p);
+      for (const p of [...places, m.fallen]) addFighter(p);
+      S.places = places.map((p) => S.byName.get(p.name));
+      S.fighters = [...S.places, S.byName.get(m.fallen.name)];
       homes();
       for (const f of S.fighters) Object.assign(f, { x: f.hx, y: f.hy, state: 'dead', at: 9 });
     }
@@ -1276,12 +1332,15 @@ const receive = (m) => {
     S.cry = m.cry > 0;
     S.seconds = m.cry || 0;
     S.crowd = m.players.length > 90;
-    for (const p of m.players) {
+    for (const p of places) {
       const f = S.byName.get(p.name);
       if (!f) addFighter(p);
       else if (p.avatar && p.avatar !== f.avatar) dress(f, p);
     }
+    S.places = places.map((p) => S.byName.get(p.name));
     S.fighters = m.players.map((p) => S.byName.get(p.name));
+    /* Their best picture, for the end. */
+    S.fighters[0].portrait = m.players[0].avatar;
     go(again ? 'rematch' : 'intro');
     homes();
     if (!again)
@@ -1290,7 +1349,7 @@ const receive = (m) => {
         f.y = f.hy;
       }
     S.length = Math.max(3, m.seconds - (again ? REMATCH : INTRO));
-    S.waves = plan(S.fighters.length);
+    S.waves = plan(hash(`${round}|${places.map((p) => p.name).join('|')}`));
     if (again) {
       Sound.music('');
       Sound.sacrifice();
@@ -1334,7 +1393,7 @@ const demo = async () => {
   const { demoPlayers } = await import('./demo.js');
   const people = clamp(Number(params.get('demo')) || 24, 1, 500);
   for (;;) {
-    receive({ phase: 'fight', title: '', players: demoPlayers(people), seconds: 26, cry: 0, volume: Number(params.get('volume')) || 0 });
+    receive({ phase: 'fight', title: '', players: demoPlayers(people), round: String(Math.random()), seconds: 26, cry: 0, volume: Number(params.get('volume')) || 0 });
     await new Promise((done) => setTimeout(done, 46_000));
   }
 };

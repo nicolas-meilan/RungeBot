@@ -41,6 +41,7 @@ export class GiveawaysController {
       past,
       last: last ? {
         command: last.command, allowedRoles: last.allowedRoles, language: last.language, battleId: last.battle?.id ?? null, crySeconds: last.crySeconds,
+        durationSeconds: last.durationSeconds,
       } : null,
       overlayConnected: this.overlays.getConnections(databaseId).alerts,
     };
@@ -104,12 +105,12 @@ export class GiveawaysController {
 
   private async toAnswer(giveaway: Giveaway): Promise<GiveawayAnswer> {
     const { giveaways } = this.services;
-    const { id, prize, command, allowedRoles, language, battle, crySeconds, phase, phaseAt, finalist, cry } = giveaway;
+    const { id, prize, command, allowedRoles, language, battle, crySeconds, durationSeconds, phase, phaseAt, finalist, cry } = giveaway;
     const [count, people, stage] = await Promise.all([
       giveaways.countPeople(giveaway), giveaways.getLastPeople(giveaway, LISTED_PEOPLE), this.stage.getStage(giveaway),
     ]);
     return {
-      id, prize, command, allowedRoles, language, battleId: battle?.id ?? null, crySeconds, phase, count,
+      id, prize, command, allowedRoles, language, battleId: battle?.id ?? null, crySeconds, durationSeconds, phase, count,
       people: people.map(toPerson),
       // Until the fight is over nobody is told who is left.
       finalist: finalist && ['cry', 'won', 'lost'].includes(phase) ? toPerson(finalist) : null,
