@@ -508,12 +508,21 @@ describe('listening in RungeBot', () => {
     expect(sessionStorage.getItem(LISTENING)).toBeNull();
   });
 
-  it('says why it cannot be turned on, and that it sounds in another window', async () => {
-    mockListen(musicState(), { fail: 'You are live: the music plays in your stream.' });
+  it('says why it cannot be turned on', async () => {
+    mockListen(musicState(), { fail: 'The channel has no overlay.' });
     await openPage();
     await userEvent.click(await toggle());
-    await findToast('You are live, so the music plays in your stream. You can listen to it here when you finish.');
+    await findToast('The channel has no overlay.');
     expect(player()).toBeNull();
+  });
+
+  it.each([true, false])('says that the overlay is silent only while live (%s)', async (online) => {
+    mockListen(musicState({ queue: [song(1)], listening: true }));
+    network.use(http.get('/api/channels/:channelId/status', () => HttpResponse.json({ running: true, online, paused: null })));
+    await openPage();
+    await screen.findByText('Playing in RungeBot');
+    if (online) await screen.findByText(/^You are live: your stream only has this music/);
+    else expect(screen.queryByText(/^You are live/)).toBeNull();
   });
 
   it('shows it on, without a player, while another window plays', async () => {
@@ -537,7 +546,7 @@ describe('listening in RungeBot', () => {
 
   it('asks only once when it cannot take it, and not while the other window may come back', async () => {
     const state = musicState({ queue: [song(1)], listening: true, playerConnected: false });
-    const asked = mockListen(state, { fail: 'You are live: the music plays in your stream.' });
+    const asked = mockListen(state, { fail: 'The channel has no overlay.' });
     const events = mockPanelEvents();
     await openPage();
     await toggle();

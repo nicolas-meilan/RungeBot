@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bot, ExternalLink, Pause, Play, RefreshCw, UserRound, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { TwitchLoginAction } from '../session/TwitchLoginAction';
 import { BotStatusPill } from './BotStatusPill';
 import { useCurrentChannel } from './currentChannel';
+import { useChannelStatus } from './useChannelStatus';
 import { GuideLink } from '../docs/GuideLink';
 import { trackPanelEvent } from '../telemetry/telemetryClient';
 
@@ -26,12 +27,6 @@ const Detail = ({ label, children }: { label: string; children: ReactNode }) => 
     <dd className="m-0 flex min-w-0 flex-wrap items-center gap-2">{children}</dd>
   </div>
 );
-
-/** The bot's status in the channel: the same the channel's home reads (panel events keep it current). */
-const useChannelStatus = (channelId: string) => useQuery({
-  queryKey: channelResourceKey(channelId, 'status'),
-  queryFn: () => apiRequest(`/api/channels/${channelId}/status`, channelStatusSchema),
-});
 
 /** Whether the bot is in the chat now. */
 const RunningState = ({ channelId }: { channelId: string }) => {

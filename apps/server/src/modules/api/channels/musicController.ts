@@ -89,7 +89,6 @@ export class MusicController {
     }
     const token = await this.repos.channels.getOverlayToken(databaseId);
     return runUseCase(async () => {
-      if (this.bot?.getChannelStatus(databaseId).online) throw new MusicError('You are live: the music plays in your stream.');
       if (!token) throw new MusicError('The channel has no overlay.');
       const query = new URLSearchParams({ [OVERLAY_SOURCE_PARAM]: 'panel', [OVERLAY_KEY_PARAM]: this.players.listen(databaseId) });
       this.usage.count(databaseId, 'music_listens');

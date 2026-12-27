@@ -505,7 +505,7 @@ describe('listening in RungeBot', () => {
     await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: false, settings: { paused: true } }));
   });
 
-  it('goes back to the stream when the channel goes live, and cannot be turned on then', async () => {
+  it('goes back to the stream when it starts, and can be turned on again while live', async () => {
     const alerts = await openOverlay();
     const panel = await openPanel(await turnOnHere());
     await panel.plays(1);
@@ -515,7 +515,17 @@ describe('listening in RungeBot', () => {
     await alerts.plays(1);
     expect(alerts.last().paused).toBe(false);
     await vi.waitFor(() => expect(panel.socket.readyState).toBe(WebSocket.CLOSED));
-    await expect(listen(true)).resolves.toMatchObject({ status: 400, body: { message: 'You are live: the music plays in your stream.' } });
     await expect(state()).resolves.toMatchObject({ listening: false });
+    const again = await openPanel(await turnOnHere());
+    await Promise.all([again.plays(1), alerts.plays(null)]);
+    // Another change of the status while live does not take it away; the next stream does.
+    supervisor.options.onStatusChange!(OWNER_USER_ID, online);
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    await expect(state()).resolves.toMatchObject({ listening: true });
+    expect(alerts.last().song).toBeNull();
+    supervisor.options.onStatusChange!(OWNER_USER_ID, { ...online, online: false });
+    await expect(state()).resolves.toMatchObject({ listening: true });
+    supervisor.options.onStatusChange!(OWNER_USER_ID, online);
+    await alerts.plays(1);
   });
 });

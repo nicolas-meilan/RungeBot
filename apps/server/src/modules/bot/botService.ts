@@ -24,6 +24,7 @@ import type { BotControl } from './botControl';
 export class BotService implements BotControl, OnApplicationBootstrap, BeforeApplicationShutdown {
   private supervisor: BotSupervisor | undefined;
   private stopListening: (() => void) | undefined;
+  private readonly liveChannels = new Set<number>();
   private stopWatchingLive: (() => void) | undefined;
 
   constructor(
@@ -50,8 +51,10 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
       overlays: this.botEvents,
       tokens: this.tokens,
       onStatusChange: (channelId, status) => {
-        // The stream is never left without its music.
-        if (status.online) this.musicPlayers.stopListening(channelId);
+        // A stream starts with its music. Who listens in RungeBot once it is live chose it: other changes of the status leave it.
+        if (status.online && !this.liveChannels.has(channelId)) this.musicPlayers.stopListening(channelId);
+        if (status.online) this.liveChannels.add(channelId);
+        else this.liveChannels.delete(channelId);
         this.events.publish({ type: 'channel.status', channelId, status });
       },
       onMusicUsage: this.usage.count,
