@@ -418,7 +418,7 @@ describe('commands chosen by the AI', () => {
     await mention('@botty hola');
     const prompt = completions[1].messages[0].content;
     expect(prompt).toContain('- (!songs skip): skips the song that is playing; usage: !songs skip; permission: moderadores');
-    expect(prompt).toContain('!sr <YouTube link or song name>');
+    expect(prompt).toContain('!sr <YouTube or Spotify link, or song name>');
     expect(prompt).not.toContain('!songs save');
   });
 

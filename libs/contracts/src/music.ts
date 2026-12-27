@@ -80,8 +80,17 @@ export const musicStateSchema = z.object({
   playerConnected: z.boolean(),
   /** The overlay of the alerts is open. */
   overlayConnected: z.boolean(),
+  /** The music sounds in RungeBot, not in the overlay: `playerConnected` is then of that player. */
+  listening: z.boolean(),
 });
 export type MusicState = z.infer<typeof musicStateSchema>;
+
+/** PUT /music/listen: hear the music in RungeBot instead of the overlay, until it is turned off or the channel goes live. */
+export const musicListenInputSchema = z.object({ on: z.boolean() }).strict();
+export type MusicListenInput = z.infer<typeof musicListenInputSchema>;
+/** Its answer: the page that plays it, or null when it was turned off. */
+export const musicListenSchema = z.object({ url: z.url().nullable() });
+export type MusicListen = z.infer<typeof musicListenSchema>;
 
 /** PUT /music/settings: only what changes. */
 export const musicSettingsChangesSchema = musicSettingsSchema.omit({ volume: true, paused: true }).partial().strict();
@@ -107,11 +116,13 @@ export const MAX_MUSIC_IMPORT = 500;
 
 /**
  * POST /music/playlist/import: the songs of a playlist, which the panel reads with the provider's own player, without any key,
- * or the playlist when that player does not give them, for the server to read it.
+ * or the playlist when that player does not give them, for the server to read it. One of Spotify is always read by the server,
+ * which finds its songs on YouTube.
  */
 export const musicImportSchema = z.union([
   z.object({ provider: musicProviderSchema, trackIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_MUSIC_IMPORT) }).strict(),
   z.object({ provider: musicProviderSchema, playlistId: z.string().min(1).max(100) }).strict(),
+  z.object({ spotifyPlaylistId: z.string().regex(/^[A-Za-z0-9]{22}$/) }).strict(),
 ]);
 export type MusicImport = z.infer<typeof musicImportSchema>;
 

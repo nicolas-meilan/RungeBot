@@ -123,13 +123,14 @@ describe('BotSupervisor', () => {
     expect(fakes.calls).toEqual([]);
   });
 
-  it('loads the channels with the overlays, the token store, and the change listener it is given', async () => {
+  it('loads the channels with the overlays, the token store, and the listeners it is given', async () => {
     fakes.contexts = [channelWithBot('uno', '10', 'botty')];
     const overlays = { forChannel: () => ({ commandExecuted: async () => undefined }) };
     const tokens = { load: vi.fn(), get: vi.fn(), onLoginExpired: vi.fn() };
     const onChannelChange = vi.fn();
-    await BotSupervisor.load(repos, { overlays, tokens, onChannelChange });
-    expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays, tokens, onChannelChange);
+    const onMusicUsage = vi.fn();
+    await BotSupervisor.load(repos, { overlays, tokens, onChannelChange, onMusicUsage });
+    expect(loadReadyChannelContexts).toHaveBeenCalledWith(repos, overlays, tokens, onChannelChange, onMusicUsage);
   });
 
   it('shares one chat connection per bot and gives every channel its own runtime', async () => {

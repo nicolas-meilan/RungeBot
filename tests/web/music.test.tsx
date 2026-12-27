@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
 import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { spotifyPlaylist } from '../../apps/web/src/content/music/spotifyPlaylist';
 import { youtubePlaylist } from '../../apps/web/src/content/music/youtubePlaylist';
-import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
+import { findToast, mockPanelEvents, mockSession, mockStatus, network, renderApp } from './helpers';
 
 const CHANNEL = '00000000-0000-4000-8000-000000000001';
 const FRIEND = '00000000-0000-4000-8000-000000000007';
@@ -23,6 +24,7 @@ const musicState = (changes: Omit<Partial<MusicState>, 'settings'> & { settings?
   hasPrevious: false,
   playerConnected: true,
   overlayConnected: true,
+  listening: false,
   ...changes,
   settings: {
     enabled: true, videoVisible: true, separateSource: false, layout: { x: 1400, y: 770, width: 480, height: 270 }, volume: 50, paused: false, queueLimit: 20, userLimit: 3,
@@ -403,6 +405,177 @@ describe('the numbers of the music page', () => {
     }) as unknown as OverlayCatalogItem;
     const boxes = alertBoxes([alert('help', 0), alert('commands', 0), alert('uptime', 300)], [], 1920, 1080);
     expect(boxes.map(({ names }) => names)).toEqual([['!help', '!commands'], ['!uptime']]);
+  });
+});
+
+describe('listening in RungeBot', () => {
+  const PLAYER = 'http://localhost:6789/overlay/token?source=panel&key=k1';
+  const LISTENING = 'runge-bot-listening';
+  /** The API of a channel that can be turned to the panel; `state` is what it says from then on. */
+  const mockListen = (state: MusicState, { fail }: { fail?: string } = {}) => {
+    mockMusic(state);
+    const asked: boolean[] = [];
+    network.use(
+      http.get('/api/channels/:id/music', () => HttpResponse.json(state)),
+      http.put('/api/channels/:id/music/listen', async ({ request }) => {
+        const { on } = await request.json() as { on: boolean };
+        asked.push(on);
+        if (fail) return HttpResponse.json({ statusCode: 400, message: fail }, { status: 400 });
+        state.listening = on;
+        return HttpResponse.json({ url: on ? PLAYER : null });
+      }),
+    );
+    return asked;
+  };
+  const player = () => screen.queryByTitle<HTMLIFrameElement>('Music player');
+  const toggle = () => screen.findByRole('switch', { name: 'Listen in RungeBot' });
+
+  afterEach(() => { sessionStorage.clear(); localStorage.removeItem('runge-bot-music-player'); });
+
+  it('puts the video in the place of the canvas, and gives the music back when it is turned off', async () => {
+    const asked = mockListen(musicState({ queue: [song(1)] }));
+    await openPage();
+    await screen.findByRole('switch', { name: 'Show the video' });
+    await userEvent.click(await toggle());
+    await waitFor(() => expect(player()?.src).toBe(PLAYER));
+    expect(player()!.allow).toBe('autoplay *');
+    expect(screen.queryByRole('switch', { name: 'Show the video' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Browser source' })).toBeNull();
+    screen.getByText('Playing in RungeBot');
+    // In Music it has no bar of its own.
+    expect(screen.queryByRole('button', { name: 'Stop listening in RungeBot' })).toBeNull();
+    await userEvent.click(await toggle());
+    await waitFor(() => expect(player()).toBeNull());
+    await screen.findByRole('switch', { name: 'Show the video' });
+    expect(asked).toEqual([true, false]);
+    expect(sessionStorage.getItem(LISTENING)).toBeNull();
+  });
+
+  it('goes on in the other sections, small, without loading again, and can be moved and closed', async () => {
+    mockListen(musicState({ queue: [song(1)] }));
+    network.use(http.get('/api/channels/:id/lists', () => HttpResponse.json([])));
+    await openPage();
+    await userEvent.click(await toggle());
+    await waitFor(() => expect(player()).toBeTruthy());
+    expect(screen.queryByText('It is playing in another window of RungeBot.')).toBeNull();
+    const frame = player();
+    await userEvent.click(screen.getByRole('link', { name: 'Lists' }));
+    const close = await screen.findByRole('button', { name: 'Stop listening in RungeBot' });
+    expect(player()).toBe(frame);
+    const box = screen.getByRole('region', { name: 'Music player' });
+    within(box).getByText('Song 1');
+    expect(parseInt(box.style.width, 10)).toBeGreaterThanOrEqual(200);
+    expect(parseInt(box.style.height, 10)).toBeGreaterThanOrEqual(200);
+    const bar = close.parentElement!;
+    bar.setPointerCapture = () => undefined;
+    const { left, top } = box.style;
+    fireEvent.pointerDown(bar, { clientX: parseInt(left, 10) + 10, clientY: parseInt(top, 10) + 10, pointerId: 1 });
+    fireEvent.pointerMove(bar, { clientX: 110, clientY: 90, pointerId: 1 });
+    fireEvent.pointerUp(bar, { clientX: 110, clientY: 90, pointerId: 1 });
+    expect([box.style.left, box.style.top]).toEqual(['100px', '80px']);
+    // Its corner makes it larger, with the same shape, and never too small.
+    const corner = screen.getByTestId('music-player-resize');
+    corner.setPointerCapture = () => undefined;
+    const pull = (x: number) => {
+      fireEvent.pointerDown(corner, { clientX: 400, clientY: 300, pointerId: 1 });
+      fireEvent.pointerMove(corner, { clientX: 400 + x, clientY: 300, pointerId: 1 });
+      fireEvent.pointerUp(corner, { clientX: 400 + x, clientY: 300, pointerId: 1 });
+      return [box.style.left, box.style.top, box.style.width, box.style.height];
+    };
+    expect(pull(160)).toEqual(['100px', '80px', '480px', '336px']);
+    expect(pull(-900)).toEqual(['100px', '80px', '320px', '236px']);
+    // Never outside the window, wherever it is dropped.
+    fireEvent.pointerDown(bar, { clientX: 110, clientY: 90, pointerId: 1 });
+    fireEvent.pointerMove(bar, { clientX: 9000, clientY: -500, pointerId: 1 });
+    fireEvent.pointerUp(bar, { clientX: 9000, clientY: -500, pointerId: 1 });
+    expect(parseInt(box.style.left, 10) + parseInt(box.style.width, 10)).toBeLessThanOrEqual(window.innerWidth);
+    expect(parseInt(box.style.top, 10)).toBeGreaterThanOrEqual(0);
+    await userEvent.click(close);
+    await waitFor(() => expect(player()).toBeNull());
+  });
+
+  it('goes on after the page is loaded again, and stops when the server says it is over', async () => {
+    sessionStorage.setItem(LISTENING, JSON.stringify({ channelId: CHANNEL, url: PLAYER }));
+    const state = musicState({ queue: [song(1)], listening: true });
+    mockListen(state);
+    const events = mockPanelEvents();
+    await openPage();
+    await waitFor(() => expect(player()?.src).toBe(PLAYER));
+    // The channel went live.
+    state.listening = false;
+    events.send({ type: 'channel.changed', channelId: CHANNEL, resource: 'music' });
+    await waitFor(() => expect(player()).toBeNull(), { timeout: 3_000 });
+    expect(sessionStorage.getItem(LISTENING)).toBeNull();
+  });
+
+  it('says why it cannot be turned on, and that it sounds in another window', async () => {
+    mockListen(musicState(), { fail: 'You are live: the music plays in your stream.' });
+    await openPage();
+    await userEvent.click(await toggle());
+    await findToast('You are live, so the music plays in your stream. You can listen to it here when you finish.');
+    expect(player()).toBeNull();
+  });
+
+  it('shows it on, without a player, while another window plays', async () => {
+    mockListen(musicState({ queue: [song(1)], listening: true }));
+    await openPage();
+    await screen.findByText('It is playing in another window of RungeBot.');
+    expect(player()).toBeNull();
+    expect((await toggle()).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('takes the music from the floating window of the desktop app, and tells it what plays', async () => {
+    const setListening = vi.fn(async () => undefined);
+    vi.stubGlobal('rungeDesktop', { takeListening: async () => ({ channelId: CHANNEL, url: PLAYER }), setListening, getUpdate: async () => ({ status: 'none' }), onUpdate: () => () => undefined, onCloseRequested: () => () => undefined, setUnsavedChanges: async () => undefined });
+    mockListen(musicState({ queue: [song(1)], listening: true }));
+    await openPage();
+    await waitFor(() => expect(player()?.src).toBe(PLAYER));
+    expect(setListening).toHaveBeenLastCalledWith({ channelId: CHANNEL, url: PLAYER }, 'RungeBot · Music');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('importing a playlist of Spotify', () => {
+  const ID = '37i9dQZF1DXcBWIGoYBM5M';
+
+  it('knows the links of playlists', () => {
+    for (const link of [
+      `https://open.spotify.com/playlist/${ID}`, ` https://open.spotify.com/intl-es/playlist/${ID}?si=abc `, `open.spotify.com/playlist/${ID}`,
+      `https://open.spotify.com/embed/playlist/${ID}`, `https://open.spotify.com/user/somebody/playlist/${ID}`, `spotify:playlist:${ID}`,
+    ]) expect(spotifyPlaylist(link)).toBe(ID);
+    for (const text of [`https://open.spotify.com/track/${ID}`, `https://evil.test/playlist/${ID}`, `https://open.spotify.com/playlist/${ID}x`, 'https://open.spotify.com/playlist/1', 'never gonna', '']) {
+      expect(spotifyPlaylist(text)).toBeUndefined();
+    }
+  });
+
+  const send = async (result: () => Response) => {
+    mockMusic(musicState());
+    const bodies: unknown[] = [];
+    network.use(http.post('/api/channels/:id/music/playlist/import', async ({ request }) => { bodies.push(await request.json()); return result(); }));
+    await openPage();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Song name or link' }), `https://open.spotify.com/playlist/${ID}`);
+    expect(screen.queryByRole('button', { name: 'To the queue' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Import the playlist into mine' }));
+    return bodies;
+  };
+
+  it('adds everything at once and says how many of them were added', async () => {
+    const bodies = await send(() => HttpResponse.json({ added: 15, repeated: 0, unplayable: 5, noRoom: 0, failed: 0 }));
+    await findToast('15 of 20 songs added to your playlist.');
+    expect(bodies).toEqual([{ spotifyPlaylistId: ID }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe('');
+  });
+
+  it('says that Spotify only gives the first ones', async () => {
+    await send(() => HttpResponse.json({ added: 97, repeated: 1, unplayable: 2, noRoom: 0, failed: 0 }));
+    await findToast('97 of 100 songs added to your playlist. 1 was already there. Spotify only gives the first 100 of each playlist.');
+  });
+
+  it('keeps the link when it could not be read', async () => {
+    await send(() => HttpResponse.json({ message: 'That Spotify playlist is private or does not exist.' }, { status: 400 }));
+    await findToast('That Spotify playlist is private or does not exist.');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toContain(ID);
   });
 });
 

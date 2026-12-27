@@ -1,20 +1,25 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, UseGuards,
+  BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, Inject, NotFoundException, Optional, Param, Post, Put, UseGuards,
 } from '@nestjs/common';
 import {
-  musicCommandInputSchema, musicImportSchema, musicPlayerActionSchema, musicRequestSchema, musicSettingsChangesSchema, musicShortcutInputSchema, musicProviderKeySchema,
-  type MusicCommandInput, type MusicImport, type MusicImportResult, type MusicPlayerAction, type MusicPlaylist, type MusicQueueItem as MusicQueueItemAnswer, type MusicRequest,
+  musicCommandInputSchema, musicImportSchema, musicListenInputSchema, musicPlayerActionSchema, musicRequestSchema, musicSettingsChangesSchema, musicShortcutInputSchema, musicProviderKeySchema,
+  type MusicCommandInput, type MusicImport, type MusicImportResult, type MusicListen, type MusicListenInput, type MusicPlayerAction, type MusicPlaylist, type MusicQueueItem as MusicQueueItemAnswer, type MusicRequest,
   type MusicSettingsChanges, type MusicShortcutInput, type MusicSong, type MusicState, type MusicProviderKey,
 } from '@runge-bot/contracts/music';
+import { OVERLAY_KEY_PARAM, OVERLAY_SOURCE_PARAM } from '@runge-bot/contracts/overlay';
 import type { UserRole } from '@runge-bot/core/actions/userRoles';
 import { isMusicCommandName, isMusicShortcutName } from '@runge-bot/core/configuration/musicCommands';
 import {
-  isMusicProviderId, MUSIC_PROVIDER_IDS, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem, type MusicSettings,
+  isMusicProviderId, MUSIC_PROVIDER_IDS, MusicError, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem, type MusicSettings,
 } from '@runge-bot/core/domain/music';
+import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { Services } from '@runge-bot/core/useCases/index';
+import type { BotControl } from '../../bot/botControl';
 import { BotEventsServer } from '../../../services/botEvents';
 import { MusicPlayers } from '../../../services/musicPlayers';
-import { SERVICES } from '../../tokens';
+import type { UsageStats } from '../../../services/usageStats';
+import { BOT_CONTROL, REPOSITORIES, SERVICES, USAGE_STATS } from '../../tokens';
+import { getOverlayPageUrlFor } from '../overlayPage';
 import type { AuthorizedPanelChannel as PanelChannel } from '../panelAccess';
 import { BroadcasterOnly, CurrentChannel, CurrentSession, PanelGuard } from '../panelGuard';
 import type { PanelSession } from '../panelSessions';
@@ -42,6 +47,9 @@ export class MusicController {
     @Inject(SERVICES) private readonly services: Services,
     @Inject(MusicPlayers) private readonly players: MusicPlayers,
     @Inject(BotEventsServer) private readonly overlays: BotEventsServer,
+    @Inject(REPOSITORIES) private readonly repos: Repositories,
+    @Inject(USAGE_STATS) private readonly usage: UsageStats,
+    @Optional() @Inject(BOT_CONTROL) private readonly bot: BotControl | undefined,
   ) {}
 
   @Get()
@@ -63,7 +71,30 @@ export class MusicController {
       hasPrevious,
       playerConnected: this.players.isConnected(databaseId),
       overlayConnected: this.overlays.getConnections(databaseId).alerts,
+      listening: this.players.isListening(databaseId),
     };
+  }
+
+  /** The broadcaster's only: it takes the music out of the stream. */
+  @Put('listen')
+  @BroadcasterOnly()
+  async listen(
+    @CurrentChannel() { databaseId }: PanelChannel,
+    @Headers('host') host: string | undefined,
+    @Body(new ZodBody(musicListenInputSchema)) { on }: MusicListenInput,
+  ): Promise<MusicListen> {
+    if (!on) {
+      this.players.stopListening(databaseId);
+      return { url: null };
+    }
+    const token = await this.repos.channels.getOverlayToken(databaseId);
+    return runUseCase(async () => {
+      if (this.bot?.getChannelStatus(databaseId).online) throw new MusicError('You are live: the music plays in your stream.');
+      if (!token) throw new MusicError('The channel has no overlay.');
+      const query = new URLSearchParams({ [OVERLAY_SOURCE_PARAM]: 'panel', [OVERLAY_KEY_PARAM]: this.players.listen(databaseId) });
+      this.usage.count(databaseId, 'music_listens');
+      return { url: `${getOverlayPageUrlFor(token, host)}?${query}` };
+    });
   }
 
   @Put('settings')
@@ -177,8 +208,9 @@ export class MusicController {
     @Body(new ZodBody(musicImportSchema)) songs: MusicImport,
   ): Promise<MusicImportResult> {
     const { music } = this.services;
+    if ('spotifyPlaylistId' in songs) return runUseCase(() => music.importSpotifyPlaylist(channel.databaseId, songs.spotifyPlaylistId));
     return runUseCase(async () => music.importPlaylist(
-      channel.databaseId, songs.provider, 'trackIds' in songs ? songs.trackIds : await music.readPlaylist(songs.provider, songs.playlistId),
+      channel.databaseId, songs.provider, 'trackIds' in songs ? songs.trackIds : await music.readPlaylist(channel.databaseId, songs.provider, songs.playlistId),
     ));
   }
 

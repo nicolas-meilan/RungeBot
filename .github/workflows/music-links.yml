@@ -1,0 +1,29 @@
+name: Music links
+
+# Once a day, apart from the pull requests: whether the links and names of songs still work with the real services. A failure
+# means that a reader has to be updated; a service that does not answer is only a warning.
+on:
+  schedule:
+    - cron: '20 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-links
+
+jobs:
+  check:
+    name: Music links check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global corepack && corepack enable
+      - run: yarn install --immutable
+      - run: yarn build
+      - run: yarn check:music-links

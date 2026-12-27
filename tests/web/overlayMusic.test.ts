@@ -194,3 +194,20 @@ describe('the music player of the overlay', () => {
     expect(FakePlayer.last.loadVideoById).not.toHaveBeenCalled();
   });
 });
+
+describe('the player of RungeBot', () => {
+  it('fills its page whatever the place on the canvas is, and is small while nobody sees it', async () => {
+    const { createMusicPlayer } = await import('../../apps/overlay/src/music');
+    music = createMusicPlayer(document.body, () => undefined, send, true);
+    await open(state({ visible: false, paused: true }));
+    const { style } = layer()!;
+    expect([style.left, style.top, style.width, style.height, style.visibility]).toEqual(['0px', '0px', '100%', '100%', '']);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect([style.width, style.height]).toEqual(['200px', '200px']);
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect([style.width, style.height]).toEqual(['100%', '100%']);
+    visibility.mockRestore();
+  });
+});

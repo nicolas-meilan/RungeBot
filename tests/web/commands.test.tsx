@@ -111,6 +111,8 @@ describe('commands', () => {
       getUpdate: async () => ({ status: 'none' }),
       setUnsavedChanges: vi.fn(async () => undefined),
       onCloseRequested: (listener: () => void) => { requestClose = listener; return () => undefined; },
+      setListening: async () => undefined,
+      takeListening: async () => null,
       confirmClose: vi.fn(async () => undefined),
     };
     (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
@@ -580,6 +582,8 @@ describe('commands', () => {
       getUpdate: async () => ({ status: 'none' }),
       setUnsavedChanges: async () => undefined,
       onCloseRequested: () => () => undefined,
+      setListening: async () => undefined,
+      takeListening: async () => null,
     };
     const { history } = renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/rango');
     window.history.replaceState({ __TSR_index: 0 }, '');

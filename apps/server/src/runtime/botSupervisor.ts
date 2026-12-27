@@ -2,6 +2,7 @@ import type { ChannelStatus } from '@runge-bot/contracts/channels';
 import { getAppConfig } from '@runge-bot/config/appConfig';
 import type { ChannelPauseReason } from '@runge-bot/core/domain/accounts';
 import { ChannelContext, ChannelOverlays } from '@runge-bot/core/domain/channel';
+import type { MusicUsageListener } from '@runge-bot/core/domain/music';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { isChannelInactive } from '@runge-bot/core/useCases/channels';
 import { createServices, type ChannelChangeListener, type Services } from '@runge-bot/core/useCases/index';
@@ -26,6 +27,8 @@ export interface BotSupervisorOptions {
   onStatusChange?: (channelId: number, status: ChannelStatus) => void;
   /** Called after the chat (built-ins) or the runtime (expired list items) changes a channel's content. */
   onChannelChange?: ChannelChangeListener;
+  /** Hears what the chat's song requests count for the anonymous statistics. */
+  onMusicUsage?: MusicUsageListener;
   /** Called when a ready channel fails to start. */
   onChannelFailed?: (channel: ChannelContext, error: unknown) => void;
 }
@@ -63,7 +66,7 @@ export class BotSupervisor {
 
   /** Loads the ready channels, each with its overlay. There may be none yet. */
   public static async load(repos: Repositories, options: BotSupervisorOptions = {}): Promise<BotSupervisor> {
-    const channels = await loadReadyChannelContexts(repos, options.overlays, options.tokens, options.onChannelChange);
+    const channels = await loadReadyChannelContexts(repos, options.overlays, options.tokens, options.onChannelChange, options.onMusicUsage);
     return new BotSupervisor(repos, options, channels);
   }
 

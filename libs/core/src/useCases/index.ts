@@ -1,4 +1,5 @@
 import type { HttpClient } from '../domain/http';
+import type { MusicUsageListener } from '../domain/music';
 import type { Repositories } from '../domain/ports';
 import { createAccountService, type AccountService } from './accounts';
 import { createChannelService, type ChannelService } from './channels';
@@ -42,6 +43,8 @@ export interface ServicesOptions {
   onChange?: ChannelChangeListener;
   /** Looks up songs on YouTube; without it no song can be added. */
   http?: HttpClient;
+  /** Hears what is counted of the music for the anonymous statistics. It must not throw. */
+  onMusicUsage?: MusicUsageListener;
 }
 
 type ChannelWrite<T> = {
@@ -68,7 +71,7 @@ const notifying = <T extends object>(
   return wrapped as T;
 };
 
-export const createServices = (repos: Repositories, { onChange, http }: ServicesOptions = {}): Services => ({
+export const createServices = (repos: Repositories, { onChange, http, onMusicUsage }: ServicesOptions = {}): Services => ({
   commands: notifying(createCommandService(repos), 'commands', [
     'addCommand', 'updateCommand', 'updateDescription', 'removeCommand', 'setDefaultValues', 'addDefaultValue', 'removeDefaultValues',
   ], onChange),
@@ -85,7 +88,7 @@ export const createServices = (repos: Repositories, { onChange, http }: Services
   channels: createChannelService(repos),
   accounts: createAccountService(repos),
   overlay: createOverlayService({ overlay: repos.overlay, chatCommands: repos.chatCommands }),
-  music: notifying(createMusicService(repos, http), 'music', [
+  music: notifying(createMusicService(repos, http, undefined, onMusicUsage), 'music', [
     'saveSettings', 'saveCommand', 'saveShortcut', 'setProviderKey', 'request', 'remove', 'promote', 'skip', 'finish',
     'clearQueue', 'previous', 'playFromPlaylist', 'addToPlaylist', 'importPlaylist', 'saveCurrent', 'removeFromPlaylist', 'clearPlaylist',
   ], onChange),

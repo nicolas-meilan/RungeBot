@@ -46,7 +46,7 @@ export const parseMusicCommand = (
 
 /** What each command does and how it is written after `!songs`: for !help and the AI. */
 export const MUSIC_COMMAND_DESCRIPTIONS: Readonly<Record<MusicCommandName, { description: string; argument: string }>> = {
-  request: { description: 'adds a song to the queue', argument: '<YouTube link or song name>' },
+  request: { description: 'adds a song to the queue', argument: '<YouTube or Spotify link, or song name>' },
   current: { description: 'says which song is playing, who asked for it, and its link', argument: '' },
   next: { description: 'says which song plays next', argument: '' },
   list: { description: 'lists the songs waiting, with their numbers', argument: '' },

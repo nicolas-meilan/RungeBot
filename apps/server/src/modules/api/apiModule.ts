@@ -12,7 +12,8 @@ import { createAxiosHttpClient } from '../../services/httpClient';
 import { GiveawayStage } from '../../services/giveawayStage';
 import { MusicPlayers } from '../../services/musicPlayers';
 import type { BotControl } from '../bot/botControl';
-import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES } from '../tokens';
+import type { UsageStats } from '../../services/usageStats';
+import { ACCOUNT_TOKENS, BOT_CONTROL, OVERLAY_ASSETS, REPOSITORIES, SERVICES, USAGE_STATS } from '../tokens';
 import { AccountLoginGuard } from './accountLoginGuard';
 import { AuthController } from './authController';
 import { ChannelChanges } from './channelChanges';
@@ -89,14 +90,15 @@ const createLoginFlow = (repos: Repositories, tokens: AccountTokenStore, bot?: B
     {
       provide: SERVICES,
       // The interceptor tells the panels of every change; the overlay has to hear of the ones of the music and the giveaways.
-      useFactory: (repos: Repositories, players: MusicPlayers, giveaways: GiveawayStage) => createServices(repos, {
+      useFactory: (repos: Repositories, players: MusicPlayers, giveaways: GiveawayStage, usage: UsageStats) => createServices(repos, {
         http: createAxiosHttpClient(),
+        onMusicUsage: usage.count,
         onChange: (channelId, change) => {
           if (change === 'music') void players.sync(channelId);
           else if (change === 'giveaways') giveaways.sync(channelId);
         },
       }),
-      inject: [REPOSITORIES, MusicPlayers, GiveawayStage],
+      inject: [REPOSITORIES, MusicPlayers, GiveawayStage, USAGE_STATS],
     },
     {
       provide: LoginFlow,

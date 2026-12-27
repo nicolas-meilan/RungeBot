@@ -108,6 +108,7 @@ export class SharedModule {
               usage.count(channelId, RUN_COUNTERS[source]);
               events.publish({ type: 'command.executed', channelId, command, source, response });
             },
+            isPanelKey: (channelId, key) => players.isPanelKey(channelId, key),
             onOverlayAlert: (channelId) => usage.count(channelId, 'overlay_alerts'),
           }),
           inject: [EventBus, MusicPlayers, GiveawayStage],

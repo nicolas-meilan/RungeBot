@@ -75,8 +75,9 @@ export const isMusicState = (value: unknown): value is MusicState => {
 /**
  * Plays the YouTube songs in a layer of its own, in front of the alerts (nothing may cover YouTube's player). `send` tells the
  * server how the song goes. When the connection drops the song goes on, and the next state finds it playing.
+ * `fills`: the page is only this player (the one of RungeBot), which the place on the canvas and hiding it do not touch.
  */
-export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas | undefined, send: (message: Record<string, unknown>) => void) => {
+export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas | undefined, send: (message: Record<string, unknown>) => void, fills = false) => {
   let state: MusicState | undefined;
   let layer: HTMLElement | undefined;
   let player: YouTubePlayer | undefined;
@@ -88,6 +89,12 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
   let active = document.visibilityState !== 'hidden';
 
   const place = (): void => {
+    if (fills) {
+      // While nobody sees it, it is as small as YouTube allows, which then has no reason to send a large video.
+      const size = document.visibilityState === 'hidden' ? `${MIN_SIZE}px` : '100%';
+      if (layer) Object.assign(layer.style, { left: '0', top: '0', width: size, height: size });
+      return;
+    }
     const canvas = getCanvas();
     if (!layer || !state || !canvas) return;
     const width = Math.min(canvas.width, Math.max(MIN_SIZE, (MIN_SIZE * canvas.width) / window.innerWidth, state.layout.width));
@@ -205,6 +212,7 @@ export const createMusicPlayer = (parent: HTMLElement, getCanvas: () => Canvas |
     if (typeof detail?.active === 'boolean') setActive(detail.active);
   });
   window.addEventListener('resize', place);
+  if (fills) document.addEventListener('visibilitychange', place);
   if (!window.obsstudio) document.addEventListener('visibilitychange', () => setActive(document.visibilityState !== 'hidden'));
 
   return {

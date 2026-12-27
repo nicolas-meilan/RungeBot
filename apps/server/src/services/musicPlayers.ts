@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { musicOverlayMessageSchema, type MusicOverlayMessage, type MusicPlayerMessage } from '@runge-bot/contracts/music';
 import type { MusicQueueItem, MusicSettings } from '@runge-bot/core/domain/music';
 import { quoteSong } from '@runge-bot/core/services/music/musicChat';
@@ -8,6 +9,10 @@ import type { OverlayConnection, OverlayListener } from './botEvents';
 
 /** Playlist songs in a row that cannot be played before it stops trying (until something changes). */
 const MAX_FAILED_PLAYLIST_SONGS = 5;
+/** How long the player of RungeBot may be missing (it opens, the page reloads, the music moves to the floating window) before the music pauses. */
+const PANEL_PLAYER_WAIT_MS = 15_000;
+/** The player says where the song goes this often at most (apps/overlay/src/music.ts). */
+const MAX_PROGRESS_AGE_SECONDS = 5;
 
 interface Player {
   connection: OverlayConnection;
@@ -22,9 +27,11 @@ interface ChannelPlayers {
   /** The one that plays: a channel may have the overlay open in several scenes. */
   chosen: Player | undefined;
   /** Where the song goes, so another overlay, or the same one when OBS opens it again, takes it from there. */
-  progress: { itemId: number; seconds: number } | undefined;
+  progress: { itemId: number; seconds: number; at: number } | undefined;
   lastSong: MusicQueueItem | undefined;
   failedPlaylistSongs: number;
+  /** The music sounds in RungeBot, in the page that has this key, and in no overlay. */
+  listening: { key: string; timer: ReturnType<typeof setTimeout> | undefined } | undefined;
   /** The syncs of the channel, one at a time. */
   pending: Promise<void>;
 }
@@ -38,7 +45,8 @@ export interface MusicPlayersOptions {
 
 /**
  * Plays the queue of each channel in its overlays. The queue lives in the database: this only tells one of the open
- * overlays what to play (`sync`, after every change) and moves on when it says the song ended or failed.
+ * overlays what to play (`sync`, after every change) and moves on when it says the song ended or failed. The broadcaster may
+ * hear it in RungeBot instead (`listen`): the panel's player is then the only one, and no overlay sounds.
  */
 export class MusicPlayers implements OverlayListener {
   private readonly channels = new Map<number, ChannelPlayers>();
@@ -47,9 +55,65 @@ export class MusicPlayers implements OverlayListener {
 
   constructor(private readonly music: MusicService, private readonly options: MusicPlayersOptions = {}) {}
 
-  /** Whether the overlay that plays is open: when the music has its own source, that one. */
+  /** Whether the page that plays is open: the overlay, the music's own source, or the player of RungeBot. */
   public isConnected(channelId: number): boolean {
     return this.channels.get(channelId)?.chosen !== undefined;
+  }
+
+  public isListening(channelId: number): boolean {
+    return this.channels.get(channelId)?.listening !== undefined;
+  }
+
+  /** Whether a page may play the music in RungeBot: the overlay's token alone, which OBS has, is not enough. */
+  public isPanelKey(channelId: number, key: string | null): boolean {
+    const listening = this.channels.get(channelId)?.listening;
+    return listening !== undefined && listening.key === key;
+  }
+
+  /** Moves the music to RungeBot, at the second it goes by. Answers the key of the only page that may play it. */
+  public listen(channelId: number): string {
+    const channel = this.channelOf(channelId);
+    this.closePanelPlayers(channel);
+    const key = randomBytes(16).toString('hex');
+    channel.listening = { key, timer: undefined };
+    this.waitForPanelPlayer(channelId, channel);
+    void this.sync(channelId);
+    this.options.onChange?.(channelId);
+    return key;
+  }
+
+  /** Gives the music back to the overlay. */
+  public stopListening(channelId: number): void {
+    const channel = this.channels.get(channelId);
+    if (!channel?.listening) return;
+    clearTimeout(channel.listening.timer);
+    channel.listening = undefined;
+    this.closePanelPlayers(channel);
+    void this.sync(channelId);
+    this.options.onChange?.(channelId);
+  }
+
+  private closePanelPlayers(channel: ChannelPlayers): void {
+    clearTimeout(channel.listening?.timer);
+    for (const { connection } of channel.players.values()) if (connection.source === 'panel') connection.close();
+  }
+
+  /** Its player closed: unless another opens soon, the music pauses. It never starts to sound in the overlay by itself. */
+  private waitForPanelPlayer(channelId: number, channel: ChannelPlayers): void {
+    if (!channel.listening) return;
+    clearTimeout(channel.listening.timer);
+    channel.listening.timer = setTimeout(() => this.losePanelPlayer(channelId, channel), PANEL_PLAYER_WAIT_MS);
+    channel.listening.timer.unref();
+  }
+
+  private losePanelPlayer(channelId: number, channel: ChannelPlayers): void {
+    const { listening } = channel;
+    if (!listening) return;
+    this.music.saveSettings(channelId, { paused: true }).then(() => {
+      if (channel.listening === listening) this.stopListening(channelId);
+    }).catch((error: unknown) => {
+      logger.error('Could not pause the music of the panel:', error instanceof Error ? error.message : error);
+    });
   }
 
   /** Stops the music while something else sounds, without touching the pause of the channel. */
@@ -81,6 +145,7 @@ export class MusicPlayers implements OverlayListener {
   public overlayClosed(channelId: number, connection: OverlayConnection): void {
     const channel = this.channels.get(channelId);
     if (!channel?.players.delete(connection)) return;
+    if (connection.source === 'panel' && ![...channel.players.keys()].some(({ source }) => source === 'panel')) this.waitForPanelPlayer(channelId, channel);
     if (channel.chosen?.connection === connection) {
       channel.chosen = undefined;
       // Another one takes the song, or the panel says there is none.
@@ -92,6 +157,7 @@ export class MusicPlayers implements OverlayListener {
   private async handle(channelId: number, connection: OverlayConnection, message: MusicOverlayMessage): Promise<void> {
     if (message.type === 'MUSIC_READY') {
       const channel = this.channelOf(channelId);
+      if (connection.source === 'panel') clearTimeout(channel.listening?.timer);
       const known = channel.players.get(connection);
       if (known?.active === message.active) return;
       if (known) known.active = message.active;
@@ -107,6 +173,7 @@ export class MusicPlayers implements OverlayListener {
     if (!channel || !player) return;
     if (message.type === 'MUSIC_BLOCKED') {
       player.blocked = true;
+      if (connection.source === 'panel') this.losePanelPlayer(channelId, channel);
       await this.sync(channelId);
       return;
     }
@@ -116,7 +183,7 @@ export class MusicPlayers implements OverlayListener {
     if (current?.id !== message.id) return;
     switch (message.type) {
     case 'MUSIC_PROGRESS':
-      channel.progress = { itemId: current.id, seconds: message.seconds };
+      channel.progress = { itemId: current.id, seconds: message.seconds, at: Date.now() };
       break;
     case 'MUSIC_STARTED':
       await this.checkStarted(channelId, channel, current, message);
@@ -150,7 +217,7 @@ export class MusicPlayers implements OverlayListener {
   private channelOf(channelId: number): ChannelPlayers {
     let channel = this.channels.get(channelId);
     if (!channel) {
-      channel = { players: new Map(), chosen: undefined, progress: undefined, lastSong: undefined, failedPlaylistSongs: 0, pending: Promise.resolve() };
+      channel = { players: new Map(), chosen: undefined, progress: undefined, lastSong: undefined, failedPlaylistSongs: 0, listening: undefined, pending: Promise.resolve() };
       this.channels.set(channelId, channel);
     }
     return channel;
@@ -169,7 +236,7 @@ export class MusicPlayers implements OverlayListener {
 
   private async send(channelId: number, channel: ChannelPlayers): Promise<void> {
     const settings = await this.music.getSettings(channelId);
-    this.choose(channelId, channel, settings.separateSource ? 'music' : 'alerts');
+    this.choose(channelId, channel, channel.listening ? 'panel' : settings.separateSource ? 'music' : 'alerts');
     let current: MusicQueueItem | undefined;
     if (settings.enabled) {
       [current] = await this.music.getQueue(channelId);
@@ -184,8 +251,12 @@ export class MusicPlayers implements OverlayListener {
       channel.failedPlaylistSongs = 0;
     }
     if (channel.progress?.itemId !== current?.id) channel.progress = undefined;
+    const paused = settings.paused || this.held.has(channelId);
+    const { seconds = 0, at = 0 } = channel.progress ?? {};
+    // Since the last time the player said where it goes.
+    const startSeconds = seconds + (paused || !at ? 0 : Math.min(MAX_PROGRESS_AGE_SECONDS, Math.floor((Date.now() - at) / 1000)));
     for (const player of channel.players.values()) {
-      player.connection.send(JSON.stringify(this.message(this.held.has(channelId) ? { ...settings, paused: true } : settings, player === channel.chosen ? current : undefined, channel.progress?.seconds ?? 0)));
+      player.connection.send(JSON.stringify(this.message({ ...settings, paused }, player === channel.chosen ? current : undefined, startSeconds)));
     }
   }
 

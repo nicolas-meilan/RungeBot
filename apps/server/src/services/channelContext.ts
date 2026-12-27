@@ -1,6 +1,7 @@
 import {
   AccessTokens, ChannelContext, ChannelOverlay, ChannelOverlays, ChannelTimers, TwitchAccount,
 } from '@runge-bot/core/domain/channel';
+import type { MusicUsageListener } from '@runge-bot/core/domain/music';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import { AccountTokenStore, createAccountTokenStore } from '@runge-bot/twitch/auth';
 import { createChatters } from '@runge-bot/twitch/chatters';
@@ -87,10 +88,11 @@ export const loadReadyChannelContexts = async (
   overlays: ChannelOverlays = NO_OVERLAYS,
   tokens: AccountTokenStore = createAccountTokenStore(repos),
   onChange?: ChannelChangeListener,
+  onMusicUsage?: MusicUsageListener,
 ): Promise<ChannelContext[]> => {
   const accessTokens = createAccessTokens(tokens);
   const http = createAxiosHttpClient();
-  const services = createServices(repos, { onChange, http });
+  const services = createServices(repos, { onChange, http, onMusicUsage });
   const twitchClientId = getAppConfig().twitch.clientId;
   return (await repos.channels.getReadyChannels()).map(({ broadcaster, bot }) => ({
     id: broadcaster.id,

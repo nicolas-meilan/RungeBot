@@ -46,6 +46,8 @@ const installBridge = (startWithSystem = false, update: UpdateState = { status: 
     setUnsavedChanges: vi.fn(async () => undefined),
     onCloseRequested: () => () => undefined,
     confirmClose: vi.fn(async () => undefined),
+    setListening: vi.fn(async () => undefined),
+    takeListening: vi.fn(async () => null),
     emitUpdate: (state) => { listeners.forEach((listener) => listener(state)); },
     ...changes,
   };
