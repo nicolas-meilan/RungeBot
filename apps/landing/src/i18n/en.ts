@@ -173,6 +173,7 @@ export const en: Messages = {
       rows: [
         { label: 'Your own', highlight: 'artificial intelligence, free', detail: 'It answers in your chat and builds your commands and alerts. No cost with Groq\'s free plan or a model on your computer.', bots: 'no', alerts: 'limited' },
         { label: 'Epic giveaways:', highlight: 'your chat fights on your stream', detail: 'Every viewer fights a boss with their avatar, and the last one standing wins. Almost all the others do giveaways too, but we found a battle like this in none of them.', bots: 'no', alerts: 'no' },
+        { label: 'Song requests:', highlight: 'with your alerts or in their own OBS source', detail: 'They play in the same overlay as your alerts, with nothing to add in OBS, or in a separate source to handle their audio on its own. They take YouTube or Spotify links. The others have requests too, but Nightbot and Moobot play them in their dashboard, and we found Spotify links in none of them.', bots: 'limited', alerts: 'limited' },
         { label: 'Commands, timers, and lists', bots: 'limited', alerts: 'limited' },
         { label: 'Your bot with any name you want,', highlight: 'free', bots: 'no', alerts: 'no' },
         { label: 'OBS alerts for events and for', highlight: 'commands', bots: 'no', alerts: 'limited' },

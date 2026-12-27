@@ -173,6 +173,7 @@ export const es: Messages = {
       rows: [
         { label: 'Tu propia', highlight: 'inteligencia artificial, gratis', detail: 'Responde en tu chat y arma tus comandos y alertas. Sin costo con el plan gratuito de Groq o un modelo en tu computadora.', bots: 'no', alerts: 'limited' },
         { label: 'Sorteos épicos:', highlight: 'tu chat pelea en tu stream', detail: 'Cada espectador pelea con su avatar contra una calamidad, y el último en pie gana. Casi todos los demás también sortean, pero en ninguno encontramos una pelea así.', bots: 'no', alerts: 'no' },
+        { label: 'Pedidos de música:', highlight: 'en tus alertas o en su propia fuente de OBS', detail: 'Suenan en el mismo overlay de tus alertas, sin agregar nada en OBS, o en una fuente aparte para manejar su audio por separado. Aceptan enlaces de YouTube o Spotify. Los otros también tienen pedidos, pero Nightbot y Moobot suenan en su panel, y en ninguno encontramos enlaces de Spotify.', bots: 'limited', alerts: 'limited' },
         { label: 'Comandos, timers y listas', bots: 'limited', alerts: 'limited' },
         { label: 'El bot con el nombre que quieras,', highlight: 'gratis', bots: 'no', alerts: 'no' },
         { label: 'Alertas en OBS por eventos y por', highlight: 'comandos', bots: 'no', alerts: 'limited' },
