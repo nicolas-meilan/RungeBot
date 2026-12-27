@@ -524,6 +524,33 @@ describe('listening in RungeBot', () => {
     expect((await toggle()).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('takes the music, paused, when the window that played it was closed', async () => {
+    const state = musicState({ queue: [song(1)], listening: true, playerConnected: false, settings: { paused: true } });
+    const asked = mockListen(state);
+    await openPage();
+    await waitFor(() => expect(player()?.src).toBe(PLAYER), { timeout: 3_000 });
+    expect(asked).toEqual([true]);
+    expect(screen.queryByText('It is playing in another window of RungeBot.')).toBeNull();
+    expect((await toggle()).getAttribute('aria-checked')).toBe('true');
+    screen.getByRole('button', { name: 'Play' });
+  });
+
+  it('asks only once when it cannot take it, and not while the other window may come back', async () => {
+    const state = musicState({ queue: [song(1)], listening: true, playerConnected: false });
+    const asked = mockListen(state, { fail: 'You are live: the music plays in your stream.' });
+    const events = mockPanelEvents();
+    await openPage();
+    await toggle();
+    expect(screen.queryByText('It is playing in another window of RungeBot.')).toBeNull();
+    await new Promise((resolve) => { setTimeout(resolve, 1_200); });
+    expect(asked).toEqual([]);
+    state.settings.paused = true;
+    events.send({ type: 'channel.changed', channelId: CHANNEL, resource: 'music' });
+    await waitFor(() => expect(asked).toEqual([true]), { timeout: 3_000 });
+    await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+    expect(asked).toEqual([true]);
+  });
+
   it('takes the music from the floating window of the desktop app, and tells it what plays', async () => {
     const setListening = vi.fn(async () => undefined);
     vi.stubGlobal('rungeDesktop', { takeListening: async () => ({ channelId: CHANNEL, url: PLAYER }), setListening, getUpdate: async () => ({ status: 'none' }), onUpdate: () => () => undefined, onCloseRequested: () => () => undefined, setUnsavedChanges: async () => undefined });
@@ -576,6 +603,33 @@ describe('importing a playlist of Spotify', () => {
     await send(() => HttpResponse.json({ message: 'That Spotify playlist is private or does not exist.' }, { status: 400 }));
     await findToast('That Spotify playlist is private or does not exist.');
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toContain(ID);
+  });
+});
+
+describe('exporting the playlist', () => {
+  const open = async (songs: object[]) => {
+    mockMusic(musicState());
+    network.use(http.get('/api/channels/:id/music/playlist', () => HttpResponse.json(songs)));
+    await openPage();
+    await screen.findByRole('textbox', { name: 'Song name or link' });
+  };
+
+  it('saves a file that the import takes', async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:playlist'; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await open([{ id: 1, provider: 'youtube', trackId: 'Song-000001', title: 'Song 1', artist: 'Artist' }]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Export your playlist' }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(JSON.parse(await blobs[0]!.text())).toEqual({
+      music: { commands: [], disabledShortcuts: [], playlist: [{ provider: 'youtube', trackId: 'Song-000001', title: 'Song 1', artist: 'Artist' }] },
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('is not offered without songs', async () => {
+    await open([]);
+    expect(screen.queryByRole('button', { name: 'Export your playlist' })).toBeNull();
   });
 });
 

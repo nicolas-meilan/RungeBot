@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadMusicWindow, MUSIC_WINDOW_FILE, parseListening, saveMusicWindow } from '../../../apps/desktop/src/musicWindow';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadMusicWindow, MUSIC_WINDOW_FILE, parseListening, pauseListening, saveMusicWindow } from '../../../apps/desktop/src/musicWindow';
 
 const ORIGIN = 'http://localhost:6789';
 const SCREENS = [{ x: 0, y: 0, width: 1920, height: 1040 }, { x: 1920, y: 0, width: 1280, height: 1000 }];
@@ -18,6 +18,27 @@ describe('parseListening', () => {
       expect(parseListening({ channelId: 'c', url }, ORIGIN), url).toBeUndefined();
     }
     for (const value of [null, undefined, 'x', { url: listening.url }]) expect(parseListening(value, ORIGIN)).toBeUndefined();
+  });
+});
+
+describe('pauseListening', () => {
+  const run = async (state: Response, pause = new Response('{}')) => {
+    const request = vi.fn(async (_url: string, init?: Parameters<typeof fetch>[1]) => (init ? pause : state));
+    const done = await pauseListening(ORIGIN, 'chan', request).then(() => 'done', (error: Error) => error.message);
+    return { done, asked: request.mock.calls.map(([url, init]) => [url, init?.method, init?.body]) };
+  };
+  const music = `${ORIGIN}/api/channels/chan/music`;
+
+  it('pauses the music that sounded in RungeBot, and says when it could not', async () => {
+    const asked = [[music, undefined, undefined], [`${music}/player`, 'POST', '{"action":"pause"}']];
+    await expect(run(Response.json({ listening: true }))).resolves.toEqual({ done: 'done', asked });
+    await expect(run(Response.json({ listening: true }), new Response('', { status: 500 }))).resolves.toEqual({ done: 'The server answered 500.', asked });
+  });
+
+  it('leaves the music of the stream alone, when going live closed the window', async () => {
+    const asked = [[music, undefined, undefined]];
+    await expect(run(Response.json({ listening: false }))).resolves.toEqual({ done: 'done', asked });
+    await expect(run(new Response('', { status: 401 }))).resolves.toEqual({ done: 'done', asked });
   });
 });
 

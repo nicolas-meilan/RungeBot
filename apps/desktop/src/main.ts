@@ -42,7 +42,7 @@ import {
 } from './encryptionKey';
 import { buildAppMenu, buildTrayMenu, trayTooltip, type HelpActions, type TrayState } from './menus';
 import { getMessages } from './messages';
-import { loadMusicWindow, MUSIC_WINDOW_MIN, parseListening, saveMusicWindow } from './musicWindow';
+import { loadMusicWindow, MUSIC_WINDOW_MIN, parseListening, pauseListening, saveMusicWindow } from './musicWindow';
 import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './navigation';
 import { createNoticeThrottle } from './noticeThrottle';
 import { identifyPortHolder, portInUseDialog } from './portInUse';
@@ -633,7 +633,7 @@ const saveWindow = (window: BrowserWindow) => {
   }
 };
 
-/** Goes on with the music of the panel, which is closing. Its X pauses the music: the server notices that nobody plays it. */
+/** Goes on with the music of the panel, which is closing. After its X the music waits, paused, for the panel to take it. */
 const openMusicWindow = ({ url, title }: { url: string; title: string }) => {
   musicWindow?.close();
   const window = new BrowserWindow({
@@ -662,7 +662,9 @@ const openMusicWindow = ({ url, title }: { url: string; title: string }) => {
   window.on('closed', () => {
     if (musicWindow !== window) return;
     musicWindow = undefined;
+    const closed = listening;
     listening = undefined;
+    if (closed && !quitting) pauseListening(APP_ORIGIN, closed.channelId, (url, init) => session.defaultSession.fetch(url, init)).catch(logError('Could not pause the music'));
   });
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   // YouTube's player may link to its site.

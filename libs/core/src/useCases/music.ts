@@ -210,7 +210,7 @@ export const createMusicService = (
 
   /** A song of Spotify in the providers. */
   const matchSong = (http: HttpClient, wanted: WantedSong): Promise<MusicSong> => (
-    readFirst(http, (provider) => MUSIC_PROVIDERS[provider].match(http, wanted), new MusicError('That song was not found on YouTube. Use a YouTube link.'))
+    readFirst(http, (provider) => MUSIC_PROVIDERS[provider].match(http, wanted), new MusicError('That song was not found. Try another link.'))
   );
 
   const readSpotify = async (link: Extract<SongQuery, { kind: 'spotify' }>['link']): Promise<WantedSong | undefined> => {

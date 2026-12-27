@@ -333,7 +333,7 @@ describe('links of Spotify', () => {
     mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 3', ['Artist'], 214) });
     mockSearch({ missing: [3] });
     await turnOn();
-    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer That song was not found on YouTube. Use a YouTube link.');
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer That song was not found. Try another link.');
     await expect(say(`!sr https://open.spotify.com/track/${spotifyId(2)}`)).resolves.toBe('@Viewer That song is not on Spotify.');
     for (const path of ['album', 'playlist', 'artist', 'episode']) {
       await expect(say(`!sr https://open.spotify.com/${path}/${SPOTIFY_ID}`)).resolves.toBe('@Viewer Only links of a song on YouTube or Spotify work.');
@@ -617,9 +617,21 @@ describe('exporting and importing the music', () => {
     await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
     await expect(transfer().importUserData(OWNER_USER_ID, parse(data), false)).resolves.toMatchObject({ music: { added: 0, skipped: 1 } });
     await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 5 });
+    // A file from before there was music removes nothing.
+    await transfer().importUserData(OWNER_USER_ID, parse({ commands: [] }), false);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(2);
     await transfer().importUserData(OWNER_USER_ID, parse(data), true);
     await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 50 });
     await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(1);
+  });
+
+  it('takes a playlist alone, as the panel exports it, without touching the rest', async () => {
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(1));
+    const playlist = [1, 2].map((number) => ({ provider: 'youtube', trackId: videoId(number), title: `Song ${number}`, artist: 'Artist' }));
+    const before = await music().getSettings(OWNER_USER_ID);
+    await transfer().importUserData(OWNER_USER_ID, parse({ music: { commands: [], disabledShortcuts: [], playlist } }), false);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toMatchObject(playlist);
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toEqual(before);
   });
 
   it('never shares a name: a taken one stays off, and a command that wants one in use is skipped', async () => {
@@ -655,7 +667,7 @@ describe('a canvas that became smaller', () => {
     await expect(music().saveSettings(OWNER_USER_ID, { volume: 10 })).resolves.toMatchObject({ volume: 10 });
     const data = await getBootedRepos().dataTransfer.exportUserData(OWNER_USER_ID);
     const parsed = channel.services.channels.parseExportedData(JSON.parse(JSON.stringify(data)));
-    expect(parsed.music!.settings.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
+    expect(parsed.music!.settings!.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
   });
 });
 
