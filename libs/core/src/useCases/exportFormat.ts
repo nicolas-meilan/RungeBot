@@ -397,7 +397,8 @@ const parseMusicSettings = (raw: unknown, canvas: { width: number; height: numbe
 
 const parseMusic = (raw: unknown, overlay: ExportedOverlay | undefined, permissions: CommandPermissionRepository): ExportedMusic => {
   if (!isRecord(raw)) throw new Error('"music" must be an object.');
-  const settings = parseMusicSettings(raw.settings, overlay ?? { width: 1920, height: 1080 }, permissions);
+  // The panel also exports the playlist alone.
+  const settings = raw.settings === undefined ? undefined : parseMusicSettings(raw.settings, overlay ?? { width: 1920, height: 1080 }, permissions);
   const commands = asArray(raw.commands, 'music commands').map((entry): MusicCommand => {
     if (!isRecord(entry) || typeof entry.name !== 'string' || !isMusicCommandName(entry.name) || typeof entry.enabled !== 'boolean') {
       throw new Error('Music commands need a known name and "enabled".');

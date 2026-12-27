@@ -804,6 +804,7 @@ export const en = {
       clear: 'Clear your playlist',
       clearQuestion: 'Remove the {{count}} songs of your playlist?',
       remove: 'Remove {{title}} from the playlist',
+      export: 'Export your playlist',
       removeQuestion: 'Remove “{{title}}” from the playlist?',
     },
     import: {

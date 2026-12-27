@@ -625,6 +625,15 @@ describe('exporting and importing the music', () => {
     await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(1);
   });
 
+  it('takes a playlist alone, as the panel exports it, without touching the rest', async () => {
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(1));
+    const playlist = [1, 2].map((number) => ({ provider: 'youtube', trackId: videoId(number), title: `Song ${number}`, artist: 'Artist' }));
+    const before = await music().getSettings(OWNER_USER_ID);
+    await transfer().importUserData(OWNER_USER_ID, parse({ music: { commands: [], disabledShortcuts: [], playlist } }), false);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toMatchObject(playlist);
+    await expect(music().getSettings(OWNER_USER_ID)).resolves.toEqual(before);
+  });
+
   it('never shares a name: a taken one stays off, and a command that wants one in use is skipped', async () => {
     await turnOn();
     const data = await transfer().exportUserData(OWNER_USER_ID);
@@ -658,7 +667,7 @@ describe('a canvas that became smaller', () => {
     await expect(music().saveSettings(OWNER_USER_ID, { volume: 10 })).resolves.toMatchObject({ volume: 10 });
     const data = await getBootedRepos().dataTransfer.exportUserData(OWNER_USER_ID);
     const parsed = channel.services.channels.parseExportedData(JSON.parse(JSON.stringify(data)));
-    expect(parsed.music!.settings.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
+    expect(parsed.music!.settings!.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
   });
 });
 

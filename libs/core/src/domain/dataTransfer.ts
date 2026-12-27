@@ -95,7 +95,8 @@ export type ExportedOverlay = {
 
 /** Song requests, without the queue (it is of the moment) or the YouTube key (it is a secret). */
 export type ExportedMusic = {
-  settings: MusicSettings;
+  /** Missing when only the playlist was exported. */
+  settings?: MusicSettings;
   /** Only the commands the channel changed. */
   commands: MusicCommand[];
   /** `sr` and `currentsong`, when they are off. */

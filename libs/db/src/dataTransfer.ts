@@ -466,7 +466,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
     const configured = await trx.selectFrom('music_settings').select('user_id').where('user_id', '=', userId).executeTakeFirst()
       ?? await trx.selectFrom('music_command').select('user_id').where('user_id', '=', userId).executeTakeFirst();
     let changed = false;
-    if (force || !configured) {
+    if (music.settings && (force || !configured)) {
       const taken = new Set((await trx.selectFrom('chat_command_alias').select('alias').where('user_id', '=', userId).execute()).map(({ alias }) => alias));
       const enabled = music.settings.enabled && !taken.has(MUSIC_COMMAND.slice(1));
       await saveMusicSettings(trx, permissions, userId, { ...music.settings, enabled });

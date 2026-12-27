@@ -806,6 +806,7 @@ export const es: Translation = {
       clear: 'Vaciar tu lista',
       clearQuestion: '¿Quitar las {{count}} canciones de tu lista?',
       remove: 'Quitar {{title}} de la lista de reproducción',
+      export: 'Exportar tu lista',
       removeQuestion: '¿Quitar “{{title}}” de la lista de reproducción?',
     },
     import: {

@@ -606,6 +606,33 @@ describe('importing a playlist of Spotify', () => {
   });
 });
 
+describe('exporting the playlist', () => {
+  const open = async (songs: object[]) => {
+    mockMusic(musicState());
+    network.use(http.get('/api/channels/:id/music/playlist', () => HttpResponse.json(songs)));
+    await openPage();
+    await screen.findByRole('textbox', { name: 'Song name or link' });
+  };
+
+  it('saves a file that the import takes', async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:playlist'; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await open([{ id: 1, provider: 'youtube', trackId: 'Song-000001', title: 'Song 1', artist: 'Artist' }]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Export your playlist' }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(JSON.parse(await blobs[0]!.text())).toEqual({
+      music: { commands: [], disabledShortcuts: [], playlist: [{ provider: 'youtube', trackId: 'Song-000001', title: 'Song 1', artist: 'Artist' }] },
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('is not offered without songs', async () => {
+    await open([]);
+    expect(screen.queryByRole('button', { name: 'Export your playlist' })).toBeNull();
+  });
+});
+
 describe('importing a playlist of YouTube', () => {
   const LINK = 'https://www.youtube.com/playlist?list=PLmine';
   const destroyed = vi.fn();
