@@ -65,9 +65,9 @@ An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utility
 
 Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes and the contract with the battle pages are in [ROADMAP-J.md](ROADMAP-J.md).
 
-## Plan K: Spotify links in song requests (planned)
+## Plan K: Spotify links, and listening in RungeBot (planned)
 
-The link of a Spotify song, and then of a whole playlist, finds the same songs on YouTube and plays them from there. The stages, what each one changes, and how it is tested are in [ROADMAP-K.md](ROADMAP-K.md).
+The link of a Spotify song, and then of a whole playlist, finds the same songs on YouTube and plays them from there. Apart from that, a switch makes the music sound in the panel instead of the overlay. The stages, what each one changes, and how it is tested are in [ROADMAP-K.md](ROADMAP-K.md).
 
 ## Plan H: usage and error statistics (done)
 
