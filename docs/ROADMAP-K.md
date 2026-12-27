@@ -2,7 +2,7 @@
 
 People paste a Spotify link where today they paste a YouTube one, and RungeBot finds the same song on YouTube and plays it from there. First the link of a song (K1), then a whole playlist (K2). The general roadmap is [ROADMAP.md](ROADMAP.md).
 
-**State: planned, nothing coded.**
+**State: planned, nothing coded. Part of K0 is checked.**
 
 ## How it goes
 
@@ -20,7 +20,7 @@ People paste a Spotify link where today they paste a YouTube one, and RungeBot f
 | What Spotify is | A place links come from, not a `MusicProvider`: everything stored and played is a YouTube song. | No migration, and the queue, the export, and the overlay do not change. |
 | How it is read | The server reads the public page of the embedded player (`open.spotify.com/embed/track/<id>` and `/embed/playlist/<id>`), without an account or a key. | It has the title, the artists, and the length together. The documented oEmbed gives the title but not the artist. |
 | Not official | The page can change without notice. Its reader is one file, validates every field, and fails with a message that offers the name of the song or a YouTube link. The rest of the music never depends on it. | The same rule as the YouTube search without a key. |
-| Longest playlist | What that page gives: 100 songs as reported by others, to be confirmed in K0. The panel says when the playlist may have more. | Going past it needs the internal API of Spotify's web player, whose parameters change with its releases. |
+| Longest playlist | The first 100, all that page gives (checked with one that has more). It does not say the total, so with exactly 100 the panel says that there may be more. | Going past it needs the internal API of Spotify's web player, whose parameters change with its releases. |
 | Who decides that it is the same song | A pure function that scores each video by title, artist, length, and words such as live, cover, karaoke, or remix that only one side has. It answers sure, in doubt, or not found. | It can be tested with hundreds of cases without a network. |
 | In the chat | The best video, unless none is close enough: then the bot asks for a YouTube link. | Nobody is there to review it, and a wrong song on stream is worse than asking again. |
 | Playlist searches | Without the channel's YouTube key, few at a time, one import per channel, with their own limit. | Today's limit is 20 searches a minute among all channels: one playlist would use it up and leave the chat without searches. The official search has a small daily quota. |
@@ -29,15 +29,21 @@ People paste a Spotify link where today they paste a YouTube one, and RungeBot f
 
 ## K0. Check the ground
 
-Before writing the feature, with real links, from a home connection:
+Checked on 2026-12-27, from a data center:
 
-- [ ] The fields of the page of a song and of a playlist, their size, and what a private, deleted, or empty one answers.
-- [ ] How many songs a playlist of 150 gives, and whether the page says the total.
-- [ ] `/intl-es/` links, `spotify:track:` addresses, and the short ones of the phone (`spotify.link`), which oEmbed may resolve: the HTTP client follows no redirects.
-- [ ] Save trimmed answers, without tokens, as the fixtures of the tests.
-- [ ] Try the scoring on at least 100 songs of different kinds, compared by hand.
+- [x] The page of a song gives its title, every artist, and its length (about 11 KB). The one of a playlist gives its name and, for each song, the title, the artists in one text, and the length (about 160 KB with 100 songs). Both are JSON inside the page.
+- [x] What does not exist answers 200, with a 404 inside that JSON: the status of the answer alone says nothing.
+- [x] oEmbed gives the title and not the artist, for songs and playlists.
+- [x] A first try of the scoring with 70 songs of two playlists of Spotify: for all of them, one of the first 3 videos had the title and the artist and no word of another version. 5 of those videos differed by more than a minute in length, because official videos are often cut or longer, so length alone never rejects a video: it puts it in doubt. The searches took 8 seconds, 4 at a time, and none was refused. These were well-known songs, looked at by title and not by ear, and nobody checked whether those videos can be embedded.
 
-If the page does not give title and artist, the plan stops here and is thought again.
+Left, before writing the feature, from a home connection:
+
+- [ ] A private playlist, an empty one, and the ones that people make, not Spotify's own.
+- [ ] `spotify:track:` addresses and the short links of the phone (`spotify.link`), which oEmbed may resolve: the HTTP client follows no redirects.
+- [ ] Trimmed answers, without tokens, as the fixtures of the tests.
+- [ ] The scoring with less known songs, in Spanish too, compared by hand, and whether each video can be embedded.
+
+If something here fails, the plan is thought again before going on.
 
 ## K1. The link of a song
 
