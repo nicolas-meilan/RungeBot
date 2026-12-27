@@ -333,7 +333,7 @@ describe('links of Spotify', () => {
     mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 3', ['Artist'], 214) });
     mockSearch({ missing: [3] });
     await turnOn();
-    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer That song was not found on YouTube. Use a YouTube link.');
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer That song was not found. Try another link.');
     await expect(say(`!sr https://open.spotify.com/track/${spotifyId(2)}`)).resolves.toBe('@Viewer That song is not on Spotify.');
     for (const path of ['album', 'playlist', 'artist', 'episode']) {
       await expect(say(`!sr https://open.spotify.com/${path}/${SPOTIFY_ID}`)).resolves.toBe('@Viewer Only links of a song on YouTube or Spotify work.');

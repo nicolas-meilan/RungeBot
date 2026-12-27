@@ -67,7 +67,7 @@ Viewers join with a command, fight a boss in the overlay, and the last one stand
 
 ## Plan K: Spotify links, and listening in RungeBot (done)
 
-The link of a Spotify song or of a whole playlist finds the same songs on YouTube and plays them from there. Apart from that, a switch makes the music sound in the panel instead of the overlay. The decisions, and how it is tested, are in [ROADMAP-K.md](ROADMAP-K.md).
+The link of a Spotify song or of a whole playlist works where a YouTube one does. Apart from that, a switch makes the music sound in the panel instead of the overlay. The decisions, and how it is tested, are in [ROADMAP-K.md](ROADMAP-K.md).
 
 ## Plan H: usage and error statistics (done)
 

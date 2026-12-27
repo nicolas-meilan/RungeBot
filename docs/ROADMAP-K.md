@@ -1,6 +1,6 @@
 # Plan K: Spotify links, and listening in RungeBot
 
-People paste a Spotify link where they pasted a YouTube one, and RungeBot finds the same song on YouTube and plays it from there: the link of a song (K1) or a whole playlist (K2). Apart from Spotify, a switch makes the music sound in RungeBot instead of the overlay (K3). The general roadmap is [ROADMAP.md](ROADMAP.md).
+RungeBot takes Spotify links where it took the ones of YouTube: the link of a song (K1) or a whole playlist (K2). Apart from Spotify, a switch makes the music sound in RungeBot instead of the overlay (K3). The general roadmap is [ROADMAP.md](ROADMAP.md).
 
 **State: done. What is left is the check in the packaged app, at the end.**
 
