@@ -1,16 +1,13 @@
-import { Download, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { musicPlaylistSchema, type MusicState } from '@runge-bot/contracts/music';
-import { useCurrentChannel } from '../../channel/currentChannel';
+import type { MusicState } from '@runge-bot/contracts/music';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Toggle } from '../../ui/Switch';
 import { Volume } from '../../ui/Volume';
-import { saveFile } from '../exportArchive';
 import { OverlaySource } from '../overlay/OverlaySource';
 import { ConnectionPill } from '../overlay/ConnectionStatus';
-import { channelPath, useChannelQuery } from '../resources';
 import { useListen } from './listen';
 import { MusicVideo } from './MusicVideo';
 import { Song } from './Song';
@@ -36,20 +33,6 @@ const VolumeControl = ({ volume }: { volume: number }) => {
     }, VOLUME_DELAY_MS);
   };
   return <Volume inline id={id} label={t('music.volume', { volume: value })} value={value} onChange={change} />;
-};
-
-/** Saves the playlist, alone, as an export file: Export & import adds its songs to a channel. Nothing without songs. */
-const ExportPlaylist = () => {
-  const { t } = useTranslation();
-  const channel = useCurrentChannel();
-  const { data: playlist = [] } = useChannelQuery(channel.id, 'music', channelPath(channel.id, 'music', 'playlist'), musicPlaylistSchema);
-  if (!playlist.length) return null;
-  const save = () => {
-    const songs = playlist.map(({ provider, trackId, title, artist }) => ({ provider, trackId, title, artist }));
-    const data = { music: { commands: [], disabledShortcuts: [], playlist: songs } };
-    saveFile(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'runge-bot-playlist.json');
-  };
-  return <div className="basis-full"><Button variant="ghost" size="sm" className="-ml-3" onClick={save}><Download aria-hidden />{t('music.playlist.export')}</Button></div>;
 };
 
 /** How long the page that plays may be missing (it loads again, it moves to another window) before this one takes the music. */
@@ -124,7 +107,6 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
         <ConnectionPill connected={playerConnected || listening}>{source}</ConnectionPill>
         {onSourceOpenChange && !listening && <OverlaySource guideTarget="music-source" onOpenChange={onSourceOpenChange} />}
         {enabled && !playerConnected && !listening && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
-        <ExportPlaylist />
       </div>
     </Card>
   );

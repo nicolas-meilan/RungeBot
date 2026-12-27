@@ -9,6 +9,7 @@ import { ErrorMessage } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { OnOffPill } from '../../ui/Switch';
 import { FirstCreateCoach, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
+import { ExportPlaylist } from './ExportPlaylist';
 import { MUSIC_COMMAND } from './music';
 import { MusicPlayer } from './MusicPlayer';
 import { MusicSettings } from './MusicSettings';
@@ -73,6 +74,7 @@ export const MusicPage = () => {
           <p role="note" className="m-0 flex items-start gap-2 text-xs text-fg-muted">
             <Copyright aria-hidden className="mt-px size-3.5 shrink-0" />{t('music.copyright')}
           </p>
+          <ExportPlaylist />
         </div>
       )}
       <FirstCreateCoach resource="music" active={guided && !sourceOpen} again={guide.again} onStep={showStep} onClose={endGuide(guide.dismiss)} onFinish={endGuide(guide.complete)} />
