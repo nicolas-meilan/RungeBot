@@ -65,6 +65,10 @@ An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utility
 
 Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes and the contract with the battle pages are in [ROADMAP-J.md](ROADMAP-J.md).
 
+## Plan K: Spotify links in song requests (planned)
+
+The link of a Spotify song, and then of a whole playlist, finds the same songs on YouTube and plays them from there. The stages, what each one changes, and how it is tested are in [ROADMAP-K.md](ROADMAP-K.md).
+
 ## Plan H: usage and error statistics (done)
 
 PostHog Cloud (EU) behind a `Telemetry` port of the core, the same in the desktop app, the web version, the server, and the website. Anonymous (random installation and channel IDs, no Twitch data, no IP addresses), with counters added up in a daily heartbeat. Opt-out in every mode (`TELEMETRY`, on by default), nothing sent until an account accepts the terms in the panel, with a switch per account and one per installation. The website counts visits with Cloudflare Web Analytics and downloads with GitHub's counters. The step-by-step plan is in the git history (`docs/ROADMAP-H.md`).

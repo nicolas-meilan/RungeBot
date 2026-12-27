@@ -1,0 +1,140 @@
+# Plan K: Spotify links in song requests
+
+People paste a Spotify link where today they paste a YouTube one, and RungeBot finds the same song on YouTube and plays it from there. First the link of a song (K1), then a whole playlist (K2). The general roadmap is [ROADMAP.md](ROADMAP.md).
+
+**State: planned, nothing coded.**
+
+## How it goes
+
+1. **A song, in the panel or the chat.** `!sr https://open.spotify.com/track/...`, or the link in the field of **Music**, with the same two buttons as today (to the queue, to the playlist). The bot answers with the title of the video it found, as when a song is asked for by name.
+2. **A playlist, in the panel only.** The link changes the two buttons for one, **Find its songs**, which counts while it searches ("Finding 7 of 12 songs..."). Then a dialog shows what was found, and nothing is saved before the person accepts it:
+   - first, the songs in doubt, each with a select of up to 3 videos;
+   - then the ones that were not found, only named;
+   - last, the ones found, which can be unticked.
+3. **When it cannot be read**, a toast says why (private or missing, Spotify not answering, a link that is not a song or a playlist), and what was pasted stays in the field.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| What Spotify is | A place links come from, not a `MusicProvider`: everything stored and played is a YouTube song. | No migration, and the queue, the export, and the overlay do not change. |
+| How it is read | The server reads the public page of the embedded player (`open.spotify.com/embed/track/<id>` and `/embed/playlist/<id>`), without an account or a key. | It has the title, the artists, and the length together. The documented oEmbed gives the title but not the artist. |
+| Not official | The page can change without notice. Its reader is one file, validates every field, and fails with a message that offers the name of the song or a YouTube link. The rest of the music never depends on it. | The same rule as the YouTube search without a key. |
+| Longest playlist | What that page gives: 100 songs as reported by others, to be confirmed in K0. The panel says when the playlist may have more. | Going past it needs the internal API of Spotify's web player, whose parameters change with its releases. |
+| Who decides that it is the same song | A pure function that scores each video by title, artist, length, and words such as live, cover, karaoke, or remix that only one side has. It answers sure, in doubt, or not found. | It can be tested with hundreds of cases without a network. |
+| In the chat | The best video, unless none is close enough: then the bot asks for a YouTube link. | Nobody is there to review it, and a wrong song on stream is worse than asking again. |
+| Playlist searches | Without the channel's YouTube key, few at a time, one import per channel, with their own limit. | Today's limit is 20 searches a minute among all channels: one playlist would use it up and leave the chat without searches. The official search has a small daily quota. |
+| Who drives a playlist | The panel: it asks for the list, then for the videos in groups of 5, then saves with the import that exists. | Real progress, cancelling is closing the page, and no job is left running in the server. |
+| Left out | Albums, artists, podcasts, private playlists, Spotify sign-in, and playing from Spotify. | None is needed for the two goals. An album could come later with the same reader. |
+
+## K0. Check the ground
+
+Before writing the feature, with real links, from a home connection:
+
+- [ ] The fields of the page of a song and of a playlist, their size, and what a private, deleted, or empty one answers.
+- [ ] How many songs a playlist of 150 gives, and whether the page says the total.
+- [ ] `/intl-es/` links, `spotify:track:` addresses, and the short ones of the phone (`spotify.link`), which oEmbed may resolve: the HTTP client follows no redirects.
+- [ ] Save trimmed answers, without tokens, as the fixtures of the tests.
+- [ ] Try the scoring on at least 100 songs of different kinds, compared by hand.
+
+If the page does not give title and artist, the plan stops here and is thought again.
+
+## K1. The link of a song
+
+**Core** (`libs/core/src`)
+
+- `services/music/spotify.ts` (new): recognizes the links (only `spotify.com` hosts, an ID of 22 letters and digits) and reads a song. The address is always built from the ID, never from what was written; timeout, size limit, and every text cleaned as the titles of YouTube are. It never logs the page, which carries a temporary token.
+- `services/music/songMatch.ts` (new): the scoring, without I/O.
+- `services/music/youtube.ts`: the search gives the title, the channel, and the length it already receives and drops today; with a key, it asks for the title and the channel too. What searches by name keeps its order and results.
+- `services/music/providers.ts`: `MusicProvider.search` returns those candidates, and `parseSongQuery` recognizes a Spotify song, a playlist, and other Spotify links.
+- `useCases/music.ts`: `findSong` reads the song and picks the video; `findNamed` and `findInPlaylist` compare its title and artist with the channel's playlist first, so "only songs of my playlist" works with Spotify links too. The limits of the queue and of each person are checked before asking Spotify anything, as today.
+- `configuration/musicCommands.ts`: the help of `!songs request` and `!sr`.
+- `services/aiHelper/prompt.ts`: the topic `music`, within its size limit.
+
+**Panel** (`apps/web/src`)
+
+- `api/serverErrors.ts`, `i18n/en.ts`, `i18n/es.ts`: the new messages, and every "YouTube link" that is now either (the empty field, the guide's step, the command's description).
+- The field needs nothing else: it already sends what is written.
+
+**Nothing to change**: database, export and import, overlay page, desktop app.
+
+## K2. A whole playlist
+
+**Core**
+
+- `services/music/spotify.ts`: reads a playlist: name and songs, in order, without episodes, local files, or repeated ones.
+- `useCases/music.ts`: `readSpotifyPlaylist(id)` and `matchSongs(songs)` with their own limit of searches; both stop at the first sign that YouTube or Spotify stopped answering instead of going on for each song.
+
+**Contracts and server**
+
+- `libs/contracts/src/music.ts`: the schemas of the two requests (up to 5 songs in a group, lengths capped) and their answers.
+- `musicController.ts`: `POST /music/spotify/playlist` and `POST /music/spotify/matches`, for the broadcaster and the moderators, as the import of today. Saving uses `POST /music/playlist/import`, which already skips repeated songs, checks each video, and respects the 500 of the playlist.
+
+**Panel**
+
+- `content/music/spotifyImport.ts` (new): recognizes the link and runs the groups; a failed group can be tried again without starting over.
+- `content/music/SpotifyReview.tsx` (new): the dialog.
+- `content/music/MusicSongs.tsx`: the button, the progress, and the dialog. The YouTube import stays as it is.
+- `i18n/en.ts`, `i18n/es.ts`.
+
+## Guide, website, and texts
+
+In the same pull request as the stage that brings each thing, in English and Spanish:
+
+- **Guide**: `docs/pages.{en,es}.ts` (Music: turning it on, commands, asking by link, the playlist, and "if it does not sound": the wrong version, a private playlist, the limit), `docs/site/seo.ts` (title and description of Music), `docs/aiGuide.ts` (within its 4,700 tokens), and `docs/comparisons.{en,es}.ts` (checking every source again if its date moves).
+- **Website** (`apps/landing/src/i18n/{en,es}.ts`): the text and ticks of the music section and the question about music. It says that songs play from YouTube, so nobody expects Spotify's sound. No Spotify logo.
+- **Privacy policy**: Spotify gets the link that was pasted and nothing about who asked; YouTube gets the title and artist. This moves `LEGAL_VERSION` and both dates, so every account accepts the terms again: once, with K1, written to cover K2.
+- **README** (Song requests, the table of the API), **CLAUDE.md**, **ROADMAP.md**, and **IMPROVEMENTS.md**.
+- A picture of the review dialog in the guide, taken by `yarn docs:pictures`.
+
+## Tests
+
+### Automatic, in every change
+
+| What | Where |
+|---|---|
+| Links: `/track/`, `/intl-xx/track/`, `?si=`, `spotify:`, with and without `https`, short ones; and what must not pass: other hosts, `open.spotify.com.example.com`, wrong IDs, albums, podcasts | `tests/unit/services/spotify.test.ts` (new) |
+| Reading: the saved real answers, missing or changed fields, a page that is not the expected one, too large, slow, 403, 404, 429; the token of the page never reaches the logs or an answer | same |
+| Scoring: at least 100 real songs with their right video and tempting wrong ones: live, cover, karaoke, sped up, remix, remaster, several artists, accents, other alphabets, one-word titles, equal titles of different artists | `tests/unit/services/songMatch.test.ts` (new) |
+| YouTube's search gives the same songs as before | `musicProviders.test.ts` |
+| Chat: `!sr` and `!songs request` with a link, limits, cooldown, roles, only my playlist, nothing close enough, Spotify down | `music.test.ts` |
+| API: both routes, sessions, moderators, wrong bodies, the limit of searches; an import does not leave the chat without searches | `musicApi.test.ts` |
+| Panel: the button, the progress, the dialog, changing a video, unticking, cancelling saves nothing, trying a failed group again, each error, a moderator | `tests/web/music.test.tsx` |
+| Everything together in a real browser: paste, review, save, and the song reaches the overlay | `tests/e2e/music.test.ts` (new) |
+| Guide and website: the tests that keep their texts, sizes, and dates in order | the ones that exist |
+
+Plus the whole `yarn verify`, `yarn build:overlay`, `yarn test:e2e`, and `yarn docs:pictures`. The tests of music that exist today must pass with changes only where a text changed.
+
+### Against the real Spotify and YouTube, before each release
+
+`yarn check:spotify` (new, not in CI: a data center gets refused more than a home does) reads a fixed set of public links and writes a report: how many were read, found, in doubt, and wrong. To pass:
+
+- every public song and playlist of the set is read, and private and deleted ones say so;
+- of 100 songs or more, at least 95 get the right video, and no more than 1 wrong one is called sure;
+- a playlist of 40 songs finishes without YouTube refusing it, three times in a row.
+
+A person compares the report by hand once per set: the script cannot know by itself that a video is the right one.
+
+### In the packaged app, before publishing
+
+With the installer of the release, on Windows, in a separate profile and a separate OBS, without going live:
+
+- [ ] A song by link from the panel and from the chat, until it sounds in OBS.
+- [ ] A playlist from the link to playing by itself, and again after restarting the app.
+- [ ] A private playlist and a link that does not exist.
+- [ ] Without internet: the message shows, and the queue goes on working once it is back.
+- [ ] YouTube links, names, and YouTube playlists as before.
+- [ ] Updating from the previous version keeps the queue, the playlist, and the settings.
+
+### What no test can assure
+
+- That Spotify or YouTube will not change their pages later. Links would stop working, with a message, until an update; YouTube links and the rest of the music go on.
+- That each song is the exact version: that is why the playlist is reviewed, and why the chat only takes a close match.
+- That YouTube answers every connection the same: it may refuse searches for a while.
+- Private playlists, and songs past what the page gives.
+
+## Order
+
+1. K0, and its results written here.
+2. K1 with its tests, guide, website, and privacy text; real check; packaged app; release.
+3. K2 the same way, in a release of its own, so a problem in one does not hold the other.
