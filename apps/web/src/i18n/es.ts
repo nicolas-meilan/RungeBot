@@ -1581,12 +1581,12 @@ export const es: Translation = {
     description: 'Guarda una copia de los datos del canal en un archivo, o carga uno.',
     export: {
       title: 'Exportar',
-      description: 'Un archivo ZIP con la configuración, los comandos, reacciones, eventos, timers, listas y alertas del canal, con sus archivos. Las variables quedan afuera: sus valores son secretos.',
+      description: 'Un archivo ZIP con la configuración, los comandos, reacciones, eventos, timers, listas, alertas con sus archivos y música del canal, con tu lista de reproducción. Las variables quedan afuera: sus valores son secretos.',
       download: 'Descargar exportación',
     },
     import: {
       title: 'Importar',
-      description: 'Carga un archivo exportado (.zip, o el .json de exportaciones anteriores) en este canal.',
+      description: 'Carga un archivo .zip o .json exportado desde RungeBot. Puede traer configuración, comandos, reacciones, eventos, timers, listas, alertas con sus archivos y música con su lista de reproducción.',
       formLabel: 'Importar un archivo',
       file: 'Archivo exportado',
       replaceCommands: 'Reemplazar comandos existentes',

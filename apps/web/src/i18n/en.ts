@@ -1579,12 +1579,12 @@ export const en = {
     description: "Back up the channel's data as a file, or load one.",
     export: {
       title: 'Export',
-      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, and alerts of the channel, with their files. Variables stay out: their values are secret.',
+      description: 'A ZIP file with the settings, commands, reactions, events, timers, lists, alerts with their files, and music of the channel, with your playlist. Variables stay out: their values are secret.',
       download: 'Download export',
     },
     import: {
       title: 'Import',
-      description: 'Load an export file (.zip, or the .json of older exports) into this channel.',
+      description: 'Load a .zip or .json file exported from RungeBot. It can bring settings, commands, reactions, events, timers, lists, alerts with their files, and music with its playlist.',
       formLabel: 'Import a file',
       file: 'Export file',
       replaceCommands: 'Replace existing commands',

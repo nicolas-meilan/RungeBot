@@ -617,6 +617,9 @@ describe('exporting and importing the music', () => {
     await music().addToPlaylist(OWNER_USER_ID, videoLink(2));
     await expect(transfer().importUserData(OWNER_USER_ID, parse(data), false)).resolves.toMatchObject({ music: { added: 0, skipped: 1 } });
     await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 5 });
+    // A file from before there was music removes nothing.
+    await transfer().importUserData(OWNER_USER_ID, parse({ commands: [] }), false);
+    await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(2);
     await transfer().importUserData(OWNER_USER_ID, parse(data), true);
     await expect(music().getSettings(OWNER_USER_ID)).resolves.toMatchObject({ volume: 50 });
     await expect(music().getPlaylist(OWNER_USER_ID)).resolves.toHaveLength(1);
