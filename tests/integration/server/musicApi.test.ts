@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import type { MusicPlayerMessage } from '@runge-bot/contracts/music';
 import type { RunningApplication } from '../../../apps/server/src/index';
 import { bootApp, getBootedRepos, OWNER_USER_ID } from '../../helpers/app';
-import { mockYouTube, playlistPage, videoId, videoLink } from '../../helpers/music';
+import { mockYouTube, playlistPage, videoId, videoLink, mockSpotify, spotifyId, spotifyPlaylist, searchResults } from '../../helpers/music';
 import { useMockNetwork } from '../../helpers/network';
 import { createSupervisorMock, mockTwitchAccounts, panelLogin, request, startTestServer, stubServerEnv, type TestRequest } from '../../helpers/server';
 
@@ -100,6 +100,15 @@ describe('the music of the panel', () => {
     const imported = await api('/playlist/import', { method: 'POST', body: { provider: 'youtube', playlistId: 'PLmine' } });
     expect(imported).toMatchObject({ status: 200, body: { added: 2, repeated: 0, unplayable: 0, noRoom: 0, failed: 0 } });
     await expect(api('/playlist/import', { method: 'POST', body: { provider: 'youtube', playlistId: 'https://evil.test' } })).resolves.toMatchObject({ status: 400 });
+  });
+
+  it('imports a playlist of Spotify by its ID, and says what is wrong', async () => {
+    mockSpotify(network, { [spotifyId(1)]: spotifyPlaylist([{ title: 'Song 1', artists: 'Artist' }, { title: 'Nowhere', artists: 'Artist' }]) });
+    network.use(http.post('https://www.youtube.com/youtubei/v1/search', () => HttpResponse.json(searchResults([{ id: videoId(1), title: 'Song 1', channel: 'Artist' }]))));
+    const send = (spotifyPlaylistId: string) => api('/playlist/import', { method: 'POST', body: { spotifyPlaylistId } });
+    await expect(send(spotifyId(1))).resolves.toMatchObject({ status: 200, body: { added: 1, repeated: 0, unplayable: 1, noRoom: 0, failed: 0 } });
+    await expect(send(spotifyId(2))).resolves.toMatchObject({ status: 400, body: { message: 'That Spotify playlist is private or does not exist.' } });
+    await expect(send('https://evil.test')).resolves.toMatchObject({ status: 400 });
   });
 
   it('imports a playlist and empties each list', async () => {

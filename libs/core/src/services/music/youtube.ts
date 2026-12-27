@@ -2,6 +2,7 @@ import type { HttpClient, HttpRequest, HttpResponse } from '../../domain/http';
 import { MusicError, type MusicSong } from '../../domain/music';
 import { sanitizeChatMessageText } from '../../utils/chatMessage';
 import type { MusicProvider, ParsedTrack } from './providers';
+import { rankMatches, searchTextOf, type SongCandidate } from './songMatch';
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const VIDEO_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'www.youtube-nocookie.com']);
@@ -11,6 +12,8 @@ const MAX_RESPONSE_BYTES = 256 * 1024;
 /** The page of results comes whole: usually about 300 KB, 500 KB the largest seen. */
 const MAX_RESULTS_BYTES = 4 * 1024 * 1024;
 const MAX_RESULTS = 3;
+/** The ones compared with a song of Spotify. */
+const MAX_CANDIDATES = 10;
 const PLAYLIST_ID = /^[\w-]{2,100}$/;
 /** The same the panel gets of the others, with YouTube's player. Its page gives 100 at a time. */
 const MAX_PLAYLIST_VIDEOS = 200;
@@ -93,6 +96,20 @@ const searchWithKey = async (http: HttpClient, name: string, apiKey: string): Pr
   return items.map((item) => (isRecord(item) && isRecord(item.id) ? item.id.videoId : undefined)).filter(isVideoId);
 };
 
+/** What is at the end of those keys, if anything is. */
+const dig = (node: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), node);
+
+/** A text of the page, which comes in pieces. */
+const textOf = (node: unknown): string => {
+  const runs = dig(node, 'runs');
+  return cleanTitle(Array.isArray(runs) ? runs.map((run) => dig(run, 'text')).join('') : undefined);
+};
+
+/** "1:02:03" in seconds. */
+const secondsOf = (length: unknown): number | undefined => (
+  typeof length === 'string' && /^\d+(?::\d{2}){1,2}$/.test(length) ? length.split(':').reduce((total, part) => total * 60 + Number(part), 0) : undefined
+);
+
 /** Who YouTube's own page says it is. */
 const WEB_CONTEXT = { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00' } };
 
@@ -107,7 +124,7 @@ const findVideos = (node: unknown): Record<string, unknown>[] => {
  * As YouTube's own page searches, without any key. It is not an official API: it can change or stop answering, and then the
  * chat is asked for a link. Live streams, the videos without a length, are left out: the player skips them.
  */
-const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[]> => {
+const searchVideos = async (http: HttpClient, name: string): Promise<SongCandidate[]> => {
   const { status, data } = await request(http, {
     method: 'POST',
     url: 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
@@ -116,13 +133,19 @@ const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[
     maxBytes: MAX_RESULTS_BYTES,
   });
   if (status !== 200 || !isRecord(data) || !isRecord(data.contents)) throw new MusicError('The search is not working now. Use a YouTube link.', true);
-  return findVideos(data.contents).filter(({ lengthText }) => lengthText !== undefined).map(({ videoId }) => videoId).filter(isVideoId).slice(0, MAX_RESULTS);
+  return findVideos(data.contents).flatMap(({ videoId, lengthText, title, ownerText }) => (lengthText !== undefined && isVideoId(videoId)
+    ? [{ trackId: videoId, title: textOf(title), artist: textOf(ownerText), seconds: secondsOf(dig(lengthText, 'simpleText')) }] : []));
 };
 
-const search: MusicProvider['search'] = (http, name, apiKey) => (apiKey ? searchWithKey(http, name, apiKey) : searchWithoutKey(http, name));
+const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[]> => (
+  (await searchVideos(http, name)).slice(0, MAX_RESULTS).map(({ trackId }) => trackId)
+);
 
-/** What is at the end of those keys, if anything is. */
-const dig = (node: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), node);
+const match: MusicProvider['match'] = async (http, song) => (
+  rankMatches(song, (await searchVideos(http, searchTextOf(song))).slice(0, MAX_CANDIDATES)).slice(0, MAX_RESULTS).map(({ trackId }) => trackId)
+);
+
+const search: MusicProvider['search'] = (http, name, apiKey) => (apiKey ? searchWithKey(http, name, apiKey) : searchWithoutKey(http, name));
 
 /** The rows of a page of a playlist, wherever it puts them: its videos and, when there are more, what asks for the next ones. */
 const findPlaylistRows = (node: unknown): unknown[] => {
@@ -169,6 +192,7 @@ export const youtubeProvider: MusicProvider = {
   isTrackId: (value) => VIDEO_ID.test(value),
   read,
   search,
+  match,
   readPlaylist,
   url: (videoId) => `https://youtu.be/${videoId}`,
 };

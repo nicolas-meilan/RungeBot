@@ -124,8 +124,8 @@ export const es: Messages = {
       music: {
         title: 'Pedidos de música: tu chat elige qué suena',
         guide: 'Cómo activar los pedidos de música',
-        text: 'Tus espectadores piden canciones de YouTube con !sr y suenan en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
-        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Importa tu playlist de YouTube y suena sola entre pedidos', 'Límites por persona y por duración de la canción'],
+        text: 'Tus espectadores piden canciones con !sr, por nombre o con un enlace de YouTube o de Spotify, y suenan desde YouTube en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
+        ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Importa tu playlist de YouTube o de Spotify y suena sola entre pedidos', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
         page: 'Música',
         fromPlaylist: 'de tu lista',
@@ -253,7 +253,7 @@ export const es: Messages = {
         { question: '¿Es gratis?', answer: 'Sí. Es gratis para streamers, con la licencia PolyForm Noncommercial. Las donaciones ayudan a seguirlo.' },
         { question: '¿Es una alternativa a Nightbot, StreamElements o Streamlabs?', answer: 'Sí. Cubre lo que más usan los streamers: comandos, timers, sorteos épicos, alertas de follow, sub y raid en OBS, y texto a voz, en una sola app. También puede correr junto a Nightbot, Moobot, Fossabot, Wizebot o cualquier otro bot mientras pasas tus comandos. A diferencia de ellos, corre en tu computadora, así que tiene que estar encendida.' },
         { question: '¿La IA puede crear mis comandos?', answer: 'Sí. Conecta un proveedor de IA en el panel y escribe lo que quieres, por ejemplo "crea un comando !dado que tire un número del 1 al 6". Crea comandos, eventos, timers, listas y alertas, y te pregunta antes de reemplazar o borrar algo. Puede equivocarse: revisa lo que armó.' },
-        { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones de YouTube con !sr y el nombre, o un enlace. Suenan en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Si quieres, la música tiene su propia fuente en OBS, para que su audio vaya en otra pista.' },
+        { question: '¿Mi chat puede pedir música?', answer: 'Sí. Activa Música en el panel y tu chat pide canciones con !sr y el nombre, o un enlace de YouTube o de Spotify. Suenan siempre desde YouTube, en el overlay que ya tienes en OBS, y tú eliges dónde va el video. Si quieres, la música tiene su propia fuente en OBS, para que su audio vaya en otra pista.' },
         { question: '¿Cómo son los sorteos épicos?', answer: 'Escribes qué sorteas y eliges una pelea. Tu chat se anota con un comando, y cada persona pelea en tu overlay con su avatar de Twitch contra una calamidad, hasta que queda una: gana el sorteo. RungeBot lo sortea al azar cuando empieza la pelea, con la misma probabilidad para todos, y puedes pedirle a quien gana que escriba en el chat, para saber que está presente.' },
         { question: '¿Necesito saber programar?', answer: 'No. Todo se arma desde el panel: comandos, eventos, timers, listas, alertas y sorteos. Las variables como {USER.displayName} son opcionales, y la guía tiene ejemplos listos para copiar.' },
         { question: '¿Funciona con OBS?', answer: 'Sí. Copias la URL del overlay y la agregas como fuente de navegador en OBS, o en cualquier programa de streaming que acepte fuentes de navegador.' },
@@ -285,7 +285,7 @@ export const es: Messages = {
   privacy: {
     title: 'Política de privacidad',
     description: 'Qué guarda la app de RungeBot, qué manda y a quién, y qué junta este sitio.',
-    updated: 'Última actualización: 26 de diciembre de 2026',
+    updated: 'Última actualización: 27 de diciembre de 2026',
     intro: 'RungeBot es un bot de chat con overlay para OBS que corre en tu propia computadora. Esta página explica qué guarda la app de escritorio, con quién se conecta y qué junta este sitio. En corto: tus datos quedan en tu computadora. El proyecto RungeBot solo recibe estadísticas anónimas de uso y reportes de errores, que nunca incluyen tus cuentas de Twitch, tu chat ni tu configuración, y que puedes apagar.',
     sections: [
       {
@@ -341,7 +341,7 @@ export const es: Messages = {
           'GitHub: al iniciar, para ver si hay una versión nueva.',
           'PostHog, en la Unión Europea: las estadísticas anónimas y los errores de arriba, salvo que los apagues.',
           'Las direcciones que pongas en tus comandos, eventos y timers, y el servidor de IA que configures, si hay uno. Reciben lo que configures, y rigen sus propias políticas.',
-          'YouTube, solo si usas los pedidos de música: mira la sección siguiente.',
+          'YouTube, y Spotify cuando un enlace es de ahí, solo si usas los pedidos de música: mira la sección siguiente.',
           'Este sitio, rungebot.app: de aquí salen la lista de peleas de los sorteos y las páginas que muestran las peleas y las alertas ya hechas. Las peleas se abren en el overlay de tu computadora, que les da ahí mismo los nombres, los avatares y el premio, y no se los mandan a nadie. Los avatares y los clips vienen de Twitch.',
           'OBS, en tu propia computadora, para mostrar el overlay.',
         ],
@@ -349,7 +349,7 @@ export const es: Messages = {
       {
         title: 'Pedidos de música y YouTube',
         paragraphs: [
-          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y le envía el nombre de una canción para buscarla (con tu clave de YouTube, si guardas una), y el panel le pide a su reproductor los videos de una playlist que importas; si el reproductor no los da, RungeBot le pide esa lista a YouTube, enviándole solo la playlist. YouTube nunca recibe quién pidió una canción. Su reproductor puede usar cookies y recopila datos como en cualquier sitio.',
+          'Los pedidos de música están apagados hasta que los activas. Usan los Servicios de la API de YouTube: el overlay reproduce cada canción en el reproductor de YouTube, RungeBot le pide a YouTube el título de un enlace y le envía el nombre de una canción para buscarla (con tu clave de YouTube, si guardas una), y el panel le pide a su reproductor los videos de una playlist que importas; si el reproductor no los da, RungeBot le pide esa lista a YouTube, enviándole solo la playlist. Si un enlace es de Spotify, RungeBot le pide a Spotify el título, los artistas y la duración de esa canción o playlist, y los busca en YouTube. Ni YouTube ni Spotify reciben quién pidió una canción. El reproductor de YouTube puede usar cookies y recopila datos como en cualquier sitio.',
           'Qué hace YouTube con esos datos está en la Política de Privacidad de Google: https://policies.google.com/privacy. Puedes borrar tu clave en Música y revocarla en tu cuenta de Google.',
         ],
       },
@@ -399,7 +399,7 @@ export const es: Messages = {
   terms: {
     title: 'Términos de uso',
     description: 'Los términos con los que se ofrece RungeBot.',
-    updated: 'Última actualización: 26 de diciembre de 2026',
+    updated: 'Última actualización: 27 de diciembre de 2026',
     intro: 'Estos términos cubren la app RungeBot y este sitio. Cada cuenta los acepta, junto con la política de privacidad, la primera vez que abre el panel; al usar RungeBot, los aceptas.',
     sections: [
       {

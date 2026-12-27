@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MusicState } from '@runge-bot/contracts/music';
 import type { OverlayCatalogItem } from '@runge-bot/contracts/overlay';
 import { alertBoxes, coveredAlerts, minutesToSeconds, secondsToMinutes } from '../../apps/web/src/content/music/music';
+import { spotifyPlaylist } from '../../apps/web/src/content/music/spotifyPlaylist';
 import { youtubePlaylist } from '../../apps/web/src/content/music/youtubePlaylist';
 import { findToast, mockSession, mockStatus, network, renderApp } from './helpers';
 
@@ -403,6 +404,50 @@ describe('the numbers of the music page', () => {
     }) as unknown as OverlayCatalogItem;
     const boxes = alertBoxes([alert('help', 0), alert('commands', 0), alert('uptime', 300)], [], 1920, 1080);
     expect(boxes.map(({ names }) => names)).toEqual([['!help', '!commands'], ['!uptime']]);
+  });
+});
+
+describe('importing a playlist of Spotify', () => {
+  const ID = '37i9dQZF1DXcBWIGoYBM5M';
+
+  it('knows the links of playlists', () => {
+    for (const link of [
+      `https://open.spotify.com/playlist/${ID}`, ` https://open.spotify.com/intl-es/playlist/${ID}?si=abc `, `open.spotify.com/playlist/${ID}`,
+      `https://open.spotify.com/embed/playlist/${ID}`, `https://open.spotify.com/user/somebody/playlist/${ID}`, `spotify:playlist:${ID}`,
+    ]) expect(spotifyPlaylist(link)).toBe(ID);
+    for (const text of [`https://open.spotify.com/track/${ID}`, `https://evil.test/playlist/${ID}`, `https://open.spotify.com/playlist/${ID}x`, 'https://open.spotify.com/playlist/1', 'never gonna', '']) {
+      expect(spotifyPlaylist(text)).toBeUndefined();
+    }
+  });
+
+  const send = async (result: () => Response) => {
+    mockMusic(musicState());
+    const bodies: unknown[] = [];
+    network.use(http.post('/api/channels/:id/music/playlist/import', async ({ request }) => { bodies.push(await request.json()); return result(); }));
+    await openPage();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Song name or link' }), `https://open.spotify.com/playlist/${ID}`);
+    expect(screen.queryByRole('button', { name: 'To the queue' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Import the playlist into mine' }));
+    return bodies;
+  };
+
+  it('adds everything at once and says how many of them were added', async () => {
+    const bodies = await send(() => HttpResponse.json({ added: 15, repeated: 0, unplayable: 5, noRoom: 0, failed: 0 }));
+    await findToast('15 of 20 songs added to your playlist.');
+    expect(bodies).toEqual([{ spotifyPlaylistId: ID }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toBe('');
+  });
+
+  it('says that Spotify only gives the first ones', async () => {
+    await send(() => HttpResponse.json({ added: 97, repeated: 1, unplayable: 2, noRoom: 0, failed: 0 }));
+    await findToast('97 of 100 songs added to your playlist. 1 was already there. Spotify only gives the first 100 of each playlist.');
+  });
+
+  it('keeps the link when it could not be read', async () => {
+    await send(() => HttpResponse.json({ message: 'That Spotify playlist is private or does not exist.' }, { status: 400 }));
+    await findToast('That Spotify playlist is private or does not exist.');
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Song name or link' }).value).toContain(ID);
   });
 });
 

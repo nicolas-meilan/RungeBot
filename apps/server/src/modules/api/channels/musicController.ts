@@ -177,6 +177,7 @@ export class MusicController {
     @Body(new ZodBody(musicImportSchema)) songs: MusicImport,
   ): Promise<MusicImportResult> {
     const { music } = this.services;
+    if ('spotifyPlaylistId' in songs) return runUseCase(() => music.importSpotifyPlaylist(channel.databaseId, songs.spotifyPlaylistId));
     return runUseCase(async () => music.importPlaylist(
       channel.databaseId, songs.provider, 'trackIds' in songs ? songs.trackIds : await music.readPlaylist(songs.provider, songs.playlistId),
     ));

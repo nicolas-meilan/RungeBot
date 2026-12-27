@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowUpToLine, AudioLines, ListMusic, Play } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { musicImportResultSchema, musicPlaylistSchema, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
+import { musicImportResultSchema, musicPlaylistSchema, type MusicImport, type MusicPlaylist, type MusicState } from '@runge-bot/contracts/music';
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -17,10 +17,22 @@ import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { useResultToast } from '../resultToast';
 import { MUSIC_COMMAND } from './music';
 import { Song } from './Song';
+import { SPOTIFY_PLAYLIST_LIMIT, spotifyPlaylist } from './spotifyPlaylist';
 import { useMusicWrite } from './useMusic';
 import { readYoutubePlaylist, YOUTUBE_PLAYLIST_LIMIT, youtubePlaylist } from './youtubePlaylist';
 
-/** Brings a whole YouTube playlist to the channel's: YouTube's player says its videos here, and the server reads each one. The server also reads the playlists that player refuses. */
+/** The playlist of a link: `whole` when it is imported at once, and otherwise only offered. */
+const playlistOf = (text: string) => {
+  const id = spotifyPlaylist(text);
+  if (id) return { from: 'spotify' as const, id, whole: true };
+  const playlist = youtubePlaylist(text);
+  return playlist && { from: 'youtube' as const, ...playlist };
+};
+
+/**
+ * Brings a whole playlist to the channel's. YouTube's player says the videos of its own here, and the server reads each one, and
+ * the playlists that player refuses. The ones of Spotify are read by the server, which looks for each song on YouTube.
+ */
 const useImportPlaylist = () => {
   const { t } = useTranslation();
   const channel = useCurrentChannel();
@@ -28,21 +40,26 @@ const useImportPlaylist = () => {
   const { failed } = useResultToast();
   const write = useChannelWrite(channel.id, 'music', musicImportResultSchema);
   /** Whether it went well, so the link can go. */
-  return async (list: string): Promise<boolean> => {
-    let trackIds: string[];
-    try {
-      trackIds = await readYoutubePlaylist(list);
-    } catch {
-      showToast({ tone: 'error', title: t('music.import.unreachable') });
-      return false;
+  return async ({ from, id }: { from: 'youtube' | 'spotify'; id: string }): Promise<boolean> => {
+    let body: MusicImport = { spotifyPlaylistId: id };
+    if (from === 'youtube') {
+      try {
+        const trackIds = await readYoutubePlaylist(id);
+        body = { provider: 'youtube', ...(trackIds.length ? { trackIds } : { playlistId: id }) };
+      } catch {
+        showToast({ tone: 'error', title: t('music.import.unreachable') });
+        return false;
+      }
     }
     try {
-      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body: { provider: 'youtube', ...(trackIds.length ? { trackIds } : { playlistId: list }) } });
+      const result = await write.mutateAsync({ path: channelPath(channel.id, 'music', 'playlist', 'import'), method: 'POST', body });
       const total = result.added + result.repeated + result.unplayable + result.noRoom + result.failed;
+      const max = from === 'spotify' ? SPOTIFY_PLAYLIST_LIMIT : YOUTUBE_PLAYLIST_LIMIT;
       const parts = [
-        t('music.import.added', { count: result.added }),
-        ...(['repeated', 'unplayable', 'noRoom', 'failed'] as const).flatMap((kind) => (result[kind] ? [t(`music.import.${kind}`, { count: result[kind] })] : [])),
-        ...(total >= YOUTUBE_PLAYLIST_LIMIT ? [t('music.import.limit', { max: YOUTUBE_PLAYLIST_LIMIT })] : []),
+        from === 'spotify' ? t('music.import.found', { count: total, added: result.added }) : t('music.import.added', { count: result.added }),
+        // How many were not found on YouTube is already in the "15 of 20".
+        ...(['repeated', 'unplayable', 'noRoom', 'failed'] as const).flatMap((kind) => (result[kind] && !(from === 'spotify' && kind === 'unplayable') ? [t(`music.import.${kind}`, { count: result[kind] })] : [])),
+        ...(total >= max ? [t('music.import.limit', { max, site: from === 'spotify' ? 'Spotify' : 'YouTube' })] : []),
       ];
       showToast({ tone: result.added || !(result.noRoom || result.failed) ? 'success' : 'error', title: parts.join(' ') });
       return true;
@@ -64,23 +81,23 @@ const AddSong = () => {
   const [pending, setPending] = useState(false);
   const [importing, setImporting] = useState(false);
   const importPlaylist = useImportPlaylist();
-  const playlist = youtubePlaylist(song);
+  const playlist = playlistOf(song);
   const add = async (list: 'queue' | 'playlist') => {
     setPending(true);
     // What was refused stays written, to correct it.
     if (await send('POST', [list], { song: song.trim() }, t(list === 'queue' ? 'music.toast.queued' : 'music.toast.listed'))) setSong('');
     setPending(false);
   };
-  const importWhole = async (id: string) => {
+  const importWhole = async (list: NonNullable<ReturnType<typeof playlistOf>>) => {
     setPending(true);
     setImporting(true);
-    if (await importPlaylist(id)) setSong('');
+    if (await importPlaylist(list)) setSong('');
     setImporting(false);
     setPending(false);
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void (playlist?.whole ? importWhole(playlist.id) : add('queue'));
+    void (playlist?.whole ? importWhole(playlist) : add('queue'));
   };
   const label = t('music.songOrLink');
   const disabled = pending || !song.trim();
@@ -93,7 +110,7 @@ const AddSong = () => {
           <>
             <Button type="submit" className="flex-1" disabled={disabled}>{t('music.queue.add')}</Button>
             <Button className="flex-1" disabled={disabled} onClick={() => void add('playlist')}>{t('music.playlist.add')}</Button>
-            {playlist && <Button className="basis-full" disabled={disabled} onClick={() => void importWhole(playlist.id)}>{t(importing ? 'music.import.pending' : 'music.import.whole')}</Button>}
+            {playlist && <Button className="basis-full" disabled={disabled} onClick={() => void importWhole(playlist)}>{t(importing ? 'music.import.pending' : 'music.import.whole')}</Button>}
           </>
         )}
     </form>

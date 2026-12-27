@@ -42,11 +42,17 @@ describe('parseSongQuery', () => {
     'https://www.youtube.com/playlist?list=PL123',
     'https://www.youtube.com/@channel',
     'https://youtu.be/short',
-    'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT',
+    'https://open.spotify.com/album/4cOdK2wGLETKBW3PvgPWqT',
+    'https://open.spotify.com/track/1',
     `https://youtube.com.evil.example/watch?v=${ID}`,
     `https://evil.example/?u=youtube.com/watch?v=${ID}`,
   ])('knows that %s is a link but not a song', (link) => {
     expect(parseSongQuery(link)).toEqual({ kind: 'unsupported-link' });
+  });
+
+  it('knows the links of songs of Spotify, which a provider has to find', () => {
+    expect(parseSongQuery('<https://open.spotify.com/intl-es/track/4cOdK2wGLETKBW3PvgPWqT?si=x>')).toEqual({ kind: 'spotify', link: { kind: 'track', id: '4cOdK2wGLETKBW3PvgPWqT' } });
+    expect(parseSongQuery('https://spotify.link/hRkBrwub9xb')).toEqual({ kind: 'spotify', link: { kind: 'short', code: 'hRkBrwub9xb' } });
   });
 
   it('leaves anything else as a name', () => {

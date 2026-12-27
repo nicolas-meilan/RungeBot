@@ -28,6 +28,7 @@
     "dist:desktop:windows": "yarn workspace @runge-bot/desktop dist:windows",
     "dist:desktop:store": "yarn workspace @runge-bot/desktop dist:store",
     "smoke:desktop": "node scripts/smoke-desktop-package.mjs",
+    "check:spotify": "node scripts/check-spotify.mjs",
     "downloads": "node scripts/release-downloads.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "start": "yarn build && yarn build:web && yarn build:overlay && node apps/server/dist/start.js",

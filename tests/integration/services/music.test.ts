@@ -5,7 +5,7 @@ import type { ChannelContext } from '@runge-bot/core/domain/channel';
 import type { ChatUser } from '@runge-bot/core/domain/chat';
 import { bootApp, createTestChannel, getBootedRepos, OWNER_USER_ID, query } from '../../helpers/app';
 import { CHAT_USERS, chatUser, createFakeChat, type FakeChat } from '../../helpers/chat';
-import { mockYouTube, searchResults, videoId, videoLink } from '../../helpers/music';
+import { mockSpotify, mockYouTube, SPOTIFY_ID, spotifyId, spotifyPlaylist, spotifyTrack, searchResults, videoId, videoLink } from '../../helpers/music';
 import { useMockNetwork } from '../../helpers/network';
 
 const network = useMockNetwork();
@@ -84,9 +84,9 @@ describe('music commands in chat', () => {
     await expect(say('!help songs')).resolves.toBe('!songs: request songs and control the music; usage: '
       + '!songs request|current|next|list|playlist|skip|delete|promote|pause|play|volume|save. See one with !help !songs skip.');
     await expect(say('!help !songs skip')).resolves.toBe('!songs skip: skips the song that is playing; usage: !songs skip; permission: moderadores.');
-    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube link or song name> or !sr <YouTube link or song name>; permission: todos.');
+    await expect(say('!help sr')).resolves.toBe('!sr: adds a song to the queue; usage: !songs request <YouTube or Spotify link, or song name> or !sr <YouTube or Spotify link, or song name>; permission: todos.');
     await music().saveCommand(OWNER_USER_ID, 'request', { enabled: true, allowedRoles: [UserRole.VIP, UserRole.MOD] });
-    await expect(say('!help songs request')).resolves.toMatch(/usage: !songs request <YouTube link or song name> .*permission: vips, moderadores\.$/i);
+    await expect(say('!help songs request')).resolves.toMatch(/usage: !songs request <YouTube or Spotify link, or song name> .*permission: vips, moderadores\.$/i);
     await music().saveCommand(OWNER_USER_ID, 'skip', { enabled: false, allowedRoles: [] });
     await expect(say('!help songs skip')).resolves.toBe('!songs skip is off in this channel.');
     await music().saveShortcut(OWNER_USER_ID, 'sr', false);
@@ -213,8 +213,8 @@ describe('searching by name', () => {
     await expect(say('!sr qwpoei zxcmnb')).resolves.toBe('@Viewer No song was found with that name.');
     network.use(http.post(SEARCH, () => new HttpResponse(null, { status: 403 })));
     await expect(say('!sr qwpoei zxcmnb')).resolves.toBe('@Viewer The search is not working now. Use a YouTube link.');
-    await expect(say('!sr')).resolves.toBe('@Viewer Write the name of a song or a YouTube link after the command.');
-    await expect(say('!sr https://open.spotify.com/track/1')).resolves.toBe('@Viewer Only YouTube links of a video work.');
+    await expect(say('!sr')).resolves.toBe('@Viewer Write the name of a song, or its YouTube or Spotify link, after the command.');
+    await expect(say('!sr https://open.spotify.com/track/1')).resolves.toBe('@Viewer Only links of a song on YouTube or Spotify work.');
   });
 
   it('takes the song from the playlist when it is surely that one', async () => {
@@ -269,6 +269,128 @@ describe('searching by name', () => {
     mockYouTube(network, { missing: [4] });
     await turnOn();
     await expect(say(`!sr ${videoLink(4)}`)).resolves.toBe('@Viewer That video does not exist.');
+  });
+});
+
+describe('links of Spotify', () => {
+  const SEARCH = 'https://www.youtube.com/youtubei/v1/search';
+  const LINK = `https://open.spotify.com/track/${SPOTIFY_ID}?si=abc`;
+  const PLAYLIST = spotifyId(1);
+  /** YouTube's search has every song of "Artist" called "Song <number>", but the ones in `missing`. */
+  const mockSearch = ({ missing = [] as number[] } = {}) => {
+    const asked: string[] = [];
+    network.use(http.post(SEARCH, async ({ request }) => {
+      const { query: name } = await request.json() as { query: string };
+      asked.push(name);
+      const number = Number(/\d+/.exec(name)?.[0]);
+      return HttpResponse.json(searchResults(missing.includes(number) ? [{ id: videoId(999), title: 'Another thing' }] : [
+        { id: videoId(900 + number), title: `Song ${number} (Live)`, channel: 'Artist' }, { id: videoId(number), title: `Song ${number}`, channel: 'Artist - Topic' },
+      ]));
+    }));
+    return asked;
+  };
+  const songs = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => ({ title: `Song ${from + index}`, artists: 'Artist' }));
+  const importMine = () => music().importSpotifyPlaylist(OWNER_USER_ID, PLAYLIST);
+  const saved = async () => (await music().getPlaylist(OWNER_USER_ID)).map(({ title }) => title);
+
+  it('request the song of YouTube, from the chat and from the panel', async () => {
+    mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 5', ['Artist'], 214) });
+    const asked = mockSearch();
+    await turnOn();
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer "Song 5" plays now.');
+    expect(asked).toEqual(['Song 5 Artist']);
+    await expect(say('!currentsong')).resolves.toBe(`Now playing: "Song 5" by Artist, requested by Viewer ${videoLink(5)}`);
+    await music().addToPlaylist(OWNER_USER_ID, LINK);
+    await expect(saved()).resolves.toEqual(['Song 5']);
+  });
+
+  it('take the song from the playlist without looking for it, also when only its songs can be asked for', async () => {
+    mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 7 - 2011 Remaster', ['Artist'], 214), [spotifyId(8)]: spotifyTrack('Song 8', ['Artist'], 214, spotifyId(8)) });
+    const asked = mockSearch();
+    await turnOn();
+    await music().saveSettings(OWNER_USER_ID, { playlistOnly: true });
+    await music().addToPlaylist(OWNER_USER_ID, videoLink(7));
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer "Song 7" plays now.');
+    await expect(say(`!sr https://open.spotify.com/track/${spotifyId(8)}`)).resolves.toMatch(/playlist/);
+    expect(asked).toEqual([]);
+  });
+
+  it('follow the short ones of the phone', async () => {
+    mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 5', ['Artist'], 214) });
+    mockSearch();
+    await turnOn();
+    const leadTo = (path: string) => network.use(http.get('https://open.spotify.com/oembed', ({ request }) => {
+      expect(new URL(request.url).searchParams.get('url')).toBe('https://spotify.link/hRkBrwub9xb');
+      return HttpResponse.json({ iframe_url: `https://open.spotify.com/embed/${path}?utm_source=oembed` });
+    }));
+    leadTo(`track/${SPOTIFY_ID}`);
+    await expect(say('!sr https://spotify.link/hRkBrwub9xb')).resolves.toBe('@Viewer "Song 5" plays now.');
+    leadTo(`playlist/${PLAYLIST}`);
+    await expect(say('!sr https://spotify.link/hRkBrwub9xb')).resolves.toBe('@Viewer Only links of a song on YouTube or Spotify work.');
+  });
+
+  it('say what is wrong, and the rest goes on without Spotify', async () => {
+    mockSpotify(network, { [SPOTIFY_ID]: spotifyTrack('Song 3', ['Artist'], 214) });
+    mockSearch({ missing: [3] });
+    await turnOn();
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer That song was not found on YouTube. Use a YouTube link.');
+    await expect(say(`!sr https://open.spotify.com/track/${spotifyId(2)}`)).resolves.toBe('@Viewer That song is not on Spotify.');
+    for (const path of ['album', 'playlist', 'artist', 'episode']) {
+      await expect(say(`!sr https://open.spotify.com/${path}/${SPOTIFY_ID}`)).resolves.toBe('@Viewer Only links of a song on YouTube or Spotify work.');
+    }
+    network.use(http.get('https://open.spotify.com/embed/:kind/:id', () => new HttpResponse('changed', { status: 200 })));
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer Spotify is not answering. Use the name of the song or a YouTube link.');
+    await expect(titles()).resolves.toEqual([]);
+    await expect(say(`!sr ${videoLink(1)}`)).resolves.toBe('@Viewer "Song 1" plays now.');
+  });
+
+  it('are not read for who has no room left, nor without end', async () => {
+    let read = 0;
+    network.use(http.get('https://open.spotify.com/embed/:kind/:id', () => { read += 1; return new HttpResponse(null, { status: 404 }); }));
+    await turnOn();
+    for (const number of [1, 2]) await say(`!sr ${videoLink(number)}`);
+    await music().saveSettings(OWNER_USER_ID, { userLimit: 1 });
+    await expect(say(`!sr ${LINK}`)).resolves.toBe('@Viewer You already have 1 song waiting.');
+    expect(read).toBe(0);
+    const ask = () => music().request(OWNER_USER_ID, LINK, { twitchId: null, name: 'x' }, { limit: 'none' });
+    for (let turn = 0; turn < 20; turn += 1) await expect(ask()).rejects.toThrow('That song is not on Spotify.');
+    await expect(ask()).rejects.toThrow('Too many searches in a minute.');
+    expect(read).toBe(20);
+  });
+
+  it('add a whole playlist in its order, without the ones that are not found', async () => {
+    mockSpotify(network, { [PLAYLIST]: spotifyPlaylist([...songs(1, 20), { title: 'A podcast', artists: 'Somebody', type: 'episode' }]) });
+    const asked = mockSearch({ missing: [4, 7, 9, 13, 20] });
+    await expect(importMine()).resolves.toEqual({ added: 15, repeated: 0, unplayable: 5, noRoom: 0, failed: 0 });
+    await expect(saved()).resolves.toEqual([1, 2, 3, 5, 6, 8, 10, 11, 12, 14, 15, 16, 17, 18, 19].map((number) => `Song ${number}`));
+    // Again, only the ones that it does not have are looked for.
+    asked.length = 0;
+    await expect(importMine()).resolves.toEqual({ added: 0, repeated: 15, unplayable: 5, noRoom: 0, failed: 0 });
+    expect(asked).toHaveLength(5);
+  });
+
+  it('stop at the most songs a playlist has, and when YouTube stops answering', async () => {
+    mockSpotify(network, { [PLAYLIST]: spotifyPlaylist(songs(601, 610)) });
+    const asked = mockSearch();
+    await music().importPlaylist(OWNER_USER_ID, 'youtube', Array.from({ length: 498 }, (_, index) => videoId(index + 1)));
+    await expect(importMine()).resolves.toEqual({ added: 2, repeated: 0, unplayable: 0, noRoom: 8, failed: 0 });
+    expect(asked).toHaveLength(2);
+    await music().clearPlaylist(OWNER_USER_ID);
+    network.use(http.post(SEARCH, () => { asked.push('refused'); return new HttpResponse(null, { status: 429 }); }));
+    asked.length = 0;
+    await expect(importMine()).resolves.toEqual({ added: 0, repeated: 0, unplayable: 0, noRoom: 0, failed: 10 });
+    expect(asked).toHaveLength(4);
+  });
+
+  it('bring one playlist at a time, and say when it cannot be read', async () => {
+    mockSpotify(network, { [PLAYLIST]: spotifyPlaylist(songs(1, 3)), [spotifyId(2)]: spotifyPlaylist([], spotifyId(2)) });
+    mockSearch();
+    const first = importMine();
+    await expect(importMine()).rejects.toThrow('Another Spotify playlist is being added.');
+    await expect(first).resolves.toMatchObject({ added: 3 });
+    await expect(music().importSpotifyPlaylist(OWNER_USER_ID, spotifyId(2))).rejects.toThrow('That Spotify playlist has no songs.');
+    await expect(music().importSpotifyPlaylist(OWNER_USER_ID, spotifyId(3))).rejects.toThrow('That Spotify playlist is private or does not exist.');
+    await expect(importMine()).resolves.toMatchObject({ repeated: 3 });
   });
 });
 
