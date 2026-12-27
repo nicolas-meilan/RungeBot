@@ -62,6 +62,8 @@ const notification = (type: string, event: unknown, messageId?: string) => ({
 
 beforeEach(async () => {
   vi.resetModules();
+  // The longest wait of each step; reconnectionDelays.test.ts checks how they spread.
+  vi.spyOn(Math, 'random').mockReturnValue(1);
   sockets.splice(0);
   registered.splice(0);
   deleted.splice(0);
@@ -102,6 +104,7 @@ beforeEach(async () => {
 afterEach(() => {
   connection.stop();
   vi.useRealTimers();
+  vi.mocked(Math.random).mockRestore();
 });
 
 describe('Twitch EventSub connection', () => {
@@ -317,6 +320,30 @@ describe('a lost connection', () => {
     socket().emit('close', 1006);
     await wait(1_000);
     await waitForSockets(count + 1);
+  });
+
+  it('brings the channels of a server back at different times after they all lose the connection at once', async () => {
+    let next = 0;
+    vi.mocked(Math.random).mockImplementation(() => (next++ % 50) / 50);
+    const connections = Array.from({ length: 50 }, (_, index) => (
+      new EventSubConnection(createTestChannel({ name: `channel${index}`, accessTokens }), chatClient)
+    ));
+    try {
+      await Promise.all(connections.map((each) => each.start()));
+      expect(sockets).toHaveLength(50);
+      for (const each of [...sockets] as FakeSocket[]) each.emit('close', 1006);
+      // Loading the token is the first thing each one does when its wait ends.
+      accessTokens.get.mockClear();
+      const came: number[] = [];
+      for (const ms of [499, 100, 100, 100, 100, 100]) {
+        await vi.advanceTimersByTimeAsync(ms);
+        came.push(accessTokens.get.mock.calls.length);
+      }
+      expect(came).toEqual([0, 10, 20, 30, 40, 50]);
+      await waitForSockets(100);
+    } finally {
+      for (const each of connections) each.stop();
+    }
   });
 
   it('opens one connection when the socket fails and closes at once', async () => {

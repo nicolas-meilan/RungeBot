@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'node:events';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import logger from '@runge-bot/core/utils/logger';
 
 const tmi = vi.hoisted(() => ({ clients: [] as unknown[], failConnect: { value: false }, hangConnect: { value: false } }));
@@ -65,6 +65,8 @@ const dropConnection = (client = lastClient()) => {
 
 beforeEach(async () => {
   vi.resetModules();
+  // The longest wait of each step; reconnectionDelays.test.ts checks how they spread.
+  vi.spyOn(Math, 'random').mockReturnValue(1);
   tmi.clients.splice(0);
   tmi.failConnect.value = false;
   tmi.hangConnect.value = false;
@@ -76,6 +78,10 @@ beforeEach(async () => {
   vi.mocked(logger.error).mockClear();
   ({ ChatConnection } = await import('@runge-bot/twitch/chatConnection'));
   connection = new ChatConnection({ twitchId: '2002', twitchUsername: 'botty' }, accessTokens);
+});
+
+afterEach(() => {
+  vi.mocked(Math.random).mockRestore();
 });
 
 const initialize = () => {
