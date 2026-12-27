@@ -1,6 +1,6 @@
 {
   "name": "runge-bot",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "repository": "https://github.com/nicolas-meilan/RungeBot.git",
   "author": "nicolas-meilan <sebastian.nicolas.meilan@gmail.com>",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -28,6 +28,7 @@
     "dist:desktop:windows": "yarn workspace @runge-bot/desktop dist:windows",
     "dist:desktop:store": "yarn workspace @runge-bot/desktop dist:store",
     "smoke:desktop": "node scripts/smoke-desktop-package.mjs",
+    "check:music-links": "node scripts/check-music-links.mjs",
     "check:spotify": "node scripts/check-spotify.mjs",
     "downloads": "node scripts/release-downloads.mjs",
     "indexnow": "node scripts/indexnow.mjs",
