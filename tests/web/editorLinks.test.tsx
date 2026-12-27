@@ -71,6 +71,8 @@ const desktop = () => {
     getUpdate: async () => ({ status: 'none' }),
     setUnsavedChanges: async () => undefined,
     onCloseRequested: () => () => undefined,
+    setListening: async () => undefined,
+    takeListening: async () => null,
     confirmClose: async () => undefined,
   };
 };

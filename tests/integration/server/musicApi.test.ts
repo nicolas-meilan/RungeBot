@@ -374,3 +374,122 @@ describe('the overlay that plays', () => {
     expect((await state()).queue).toHaveLength(1);
   });
 });
+
+describe('listening in RungeBot', () => {
+  const listen = (on: boolean, as = cookie) => request(url, `${base}/listen`, { method: 'PUT', body: { on }, cookie: as });
+  /** Opens the page it answered, as the panel or the floating window does. */
+  const openPanel = async (address: string) => openOverlay(true, new URL(address).search);
+  const turnOnHere = async () => {
+    const { body } = await listen(true);
+    return (body as { url: string }).url;
+  };
+
+  beforeEach(async () => {
+    await turnOn();
+    await add(1);
+    await add(2);
+    await api('/player', { method: 'POST', body: { action: 'play' } });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    supervisor.getChannelStatus.mockReturnValue({ running: true, online: false, paused: null });
+  });
+
+  it.each([false, true])('silences every overlay, and goes on from the same second both ways (own source: %s)', async (separateSource) => {
+    await api('/settings', { method: 'PUT', body: { separateSource } });
+    const alerts = await openOverlay();
+    const own = await openOverlay(true, '?source=music');
+    const stream = separateSource ? own : alerts;
+    await stream.plays(1);
+    stream.send({ type: 'MUSIC_PROGRESS', id: stream.last().song!.id, seconds: 42 });
+    const address = await turnOnHere();
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: true }));
+    await Promise.all([alerts.plays(null), own.plays(null)]);
+    const panel = await openPanel(address);
+    await panel.plays(1);
+    expect(panel.last().song!.startSeconds).toBeGreaterThanOrEqual(42);
+    expect(panel.last().song!.startSeconds).toBeLessThan(48);
+    // An overlay that opens meanwhile stays silent, and so does the next song.
+    const another = await openOverlay(true, separateSource ? '?source=music' : '');
+    panel.send({ type: 'MUSIC_ENDED', id: panel.last().song!.id });
+    await panel.plays(2);
+    expect([alerts.last().song, own.last().song, another.last().song]).toEqual([null, null, null]);
+    panel.send({ type: 'MUSIC_PROGRESS', id: panel.last().song!.id, seconds: 10 });
+    await expect(listen(false)).resolves.toMatchObject({ status: 200, body: { url: null } });
+    await stream.plays(2);
+    expect(stream.last()).toMatchObject({ paused: false });
+    expect(stream.last().song!.startSeconds).toBeGreaterThanOrEqual(10);
+    await vi.waitFor(() => expect(panel.socket.readyState).toBe(WebSocket.CLOSED));
+    await expect(state()).resolves.toMatchObject({ listening: false });
+  });
+
+  it('is only for the broadcaster, and only for the page that has its key', async () => {
+    await expect(request(url, `${base}/listen`, { method: 'PUT', body: { on: true } })).resolves.toMatchObject({ status: 401 });
+    const address = await turnOnHere();
+    const token = await getBootedRepos().channels.getOverlayToken(OWNER_USER_ID);
+    for (const query of ['?source=panel', '?source=panel&key=wrong']) {
+      const socket = new WebSocket(`${url.replace('http', 'ws')}/events/${token}${query}`);
+      await expect(new Promise((resolve) => { socket.once('close', resolve); })).resolves.toBe(1008);
+    }
+    // Turned on again in another window: the first one lets go.
+    const first = await openPanel(address);
+    await first.plays(1);
+    const second = await openPanel(await turnOnHere());
+    await second.plays(1);
+    await vi.waitFor(() => expect(first.socket.readyState).toBe(WebSocket.CLOSED));
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    await expect(state()).resolves.toMatchObject({ listening: true, settings: { paused: false } });
+  });
+
+  it('pauses the music when its player closes and none opens again, instead of sounding in the overlay', async () => {
+    const alerts = await openOverlay();
+    const address = await turnOnHere();
+    const panel = await openPanel(address);
+    await panel.plays(1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const closed = new Promise((resolve) => { panel.socket.once('close', resolve); });
+    panel.socket.close();
+    await closed;
+    await vi.waitFor(async () => { expect((await state()).playerConnected).toBe(false); });
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(alerts.last().song).toBeNull();
+    await expect(state()).resolves.toMatchObject({ listening: true, settings: { paused: false } });
+    await vi.advanceTimersByTimeAsync(2_000);
+    vi.useRealTimers();
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: false, settings: { paused: true } }));
+    await alerts.plays(1);
+    expect(alerts.last().paused).toBe(true);
+  });
+
+  it('goes on when its page loads again or moves to the floating window', async () => {
+    const address = await turnOnHere();
+    const panel = await openPanel(address);
+    await panel.plays(1);
+    panel.socket.close();
+    const floating = await openPanel(address);
+    await floating.plays(1);
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    await expect(state()).resolves.toMatchObject({ listening: true, playerConnected: true, settings: { paused: false } });
+  });
+
+  it('pauses when the browser does not let it sound', async () => {
+    const panel = await openPanel(await turnOnHere());
+    await panel.plays(1);
+    panel.send({ type: 'MUSIC_BLOCKED' });
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: false, settings: { paused: true } }));
+  });
+
+  it('goes back to the stream when the channel goes live, and cannot be turned on then', async () => {
+    const alerts = await openOverlay();
+    const panel = await openPanel(await turnOnHere());
+    await panel.plays(1);
+    const online = { running: true, online: true, paused: null };
+    supervisor.getChannelStatus.mockReturnValue(online);
+    supervisor.options.onStatusChange!(OWNER_USER_ID, online);
+    await alerts.plays(1);
+    expect(alerts.last().paused).toBe(false);
+    await vi.waitFor(() => expect(panel.socket.readyState).toBe(WebSocket.CLOSED));
+    await expect(listen(true)).resolves.toMatchObject({ status: 400, body: { message: 'You are live: the music plays in your stream.' } });
+    await expect(state()).resolves.toMatchObject({ listening: false });
+  });
+});

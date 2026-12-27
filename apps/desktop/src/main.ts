@@ -19,7 +19,7 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron';
-import { DESKTOP_IPC, type UpdateState } from '@runge-bot/contracts/desktop';
+import { DESKTOP_IPC, type MusicListening, type UpdateState } from '@runge-bot/contracts/desktop';
 import type { OverlayUrl, ServerNotice } from '@runge-bot/contracts/serverProcess';
 import { DEFAULT_TELEMETRY_HOST } from '@runge-bot/contracts/telemetry';
 import {
@@ -42,6 +42,7 @@ import {
 } from './encryptionKey';
 import { buildAppMenu, buildTrayMenu, trayTooltip, type HelpActions, type TrayState } from './menus';
 import { getMessages } from './messages';
+import { loadMusicWindow, MUSIC_WINDOW_MIN, parseListening, saveMusicWindow } from './musicWindow';
 import { decideNavigation, decideNewWindow, isAppUrl, isExternalUrl } from './navigation';
 import { createNoticeThrottle } from './noticeThrottle';
 import { identifyPortHolder, portInUseDialog } from './portInUse';
@@ -127,6 +128,10 @@ const startedHidden = process.argv.includes(HIDDEN_ARGUMENT)
   || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
 
 let mainWindow: BrowserWindow | undefined;
+/** The floating window that plays the music while the panel is closed (musicWindow.ts). */
+let musicWindow: BrowserWindow | undefined;
+/** What the panel, or that window, plays. */
+let listening: (MusicListening & { title: string }) | undefined;
 let tray: Tray | undefined;
 let server: ServerHost | undefined;
 let preferences: Preferences = loadPreferences(userData);
@@ -628,6 +633,46 @@ const saveWindow = (window: BrowserWindow) => {
   }
 };
 
+/** Goes on with the music of the panel, which is closing. Its X pauses the music: the server notices that nobody plays it. */
+const openMusicWindow = ({ url, title }: { url: string; title: string }) => {
+  musicWindow?.close();
+  const window = new BrowserWindow({
+    ...loadMusicWindow(userData, [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((display) => display.workArea)),
+    minWidth: MUSIC_WINDOW_MIN.width,
+    minHeight: MUSIC_WINDOW_MIN.height,
+    title,
+    icon: appIcon(),
+    backgroundColor: '#000000',
+    alwaysOnTop: true,
+    maximizable: false,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  window.removeMenu();
+  musicWindow = window;
+  window.on('page-title-updated', (event) => event.preventDefault());
+  window.on('close', () => {
+    try {
+      saveMusicWindow(userData, window.getNormalBounds());
+    } catch (error) {
+      logError('Could not save the place of the music window')(error);
+    }
+  });
+  window.on('closed', () => {
+    if (musicWindow !== window) return;
+    musicWindow = undefined;
+    listening = undefined;
+  });
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  // YouTube's player may link to its site.
+  window.webContents.setWindowOpenHandler(({ url: link }) => {
+    if (decideNewWindow(link, APP_ORIGIN) === 'external') openExternal(link);
+    return { action: 'deny' };
+  });
+  void window.loadURL(url).catch(logError('Could not open the music window'));
+};
+
 const createWindow = (): BrowserWindow => {
   const state = loadWindowState(userData, screen.getAllDisplays().map((display) => display.workArea));
   const window = new BrowserWindow({
@@ -680,6 +725,7 @@ const createWindow = (): BrowserWindow => {
     // window is destroyed, not hidden, so the panel's renderer does not hold memory while the bot runs (during a
     // stream, a game).
     if (action !== 'background') return;
+    if (listening) openMusicWindow(listening);
     if (!preferences.trayHintShown) {
       const { title, body } = messages().trayHint;
       notify(title, body);
@@ -800,6 +846,20 @@ const start = async () => {
     unsavedChanges = false;
     mainWindow.close();
   });
+  ipcMain.handle(DESKTOP_IPC.setListening, (event, value: unknown, title: unknown) => {
+    // While the floating window plays, the panel that opens has nothing to say until it takes the music.
+    if (!fromPanel(event) || event.sender !== mainWindow?.webContents || musicWindow) return;
+    const parsed = parseListening(value, APP_ORIGIN);
+    listening = parsed && { ...parsed, title: typeof title === 'string' && title ? title.slice(0, 100) : 'RungeBot' };
+  });
+  ipcMain.handle(DESKTOP_IPC.takeListening, (event): MusicListening | null => {
+    if (!fromPanel(event) || event.sender !== mainWindow?.webContents || !musicWindow || !listening) return null;
+    const { channelId, url } = listening;
+    const window = musicWindow;
+    musicWindow = undefined;
+    window.close();
+    return { channelId, url };
+  });
   ipcMain.handle(DESKTOP_IPC.getTelemetry, (event) => fromPanel(event) && preferences.telemetryEnabled);
   ipcMain.handle(DESKTOP_IPC.setTelemetry, (event, enabled: unknown) => (
     fromPanel(event) && typeof enabled === 'boolean' ? setTelemetryEnabled(enabled) : preferences.telemetryEnabled
@@ -883,6 +943,7 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     if (quitting) return;
     quitting = true;
+    musicWindow?.close();
     const stopping = server ? server.stop(SHUTDOWN_TIMEOUT_MS) : Promise.resolve();
     void stopping
       .catch(logError('Could not stop the server'))

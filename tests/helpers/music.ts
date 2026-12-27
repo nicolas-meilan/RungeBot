@@ -19,7 +19,7 @@ export const mockYouTube = (network: SetupServer, { missing = [] }: { missing?: 
 export const playlistPage = (ids: string[], next?: string) => ({
   contents: { sectionListRenderer: { contents: [
     { itemSectionRenderer: { contents: [
-      ...ids.map((contentId) => ({ lockupViewModel: { contentId } })),
+      ...ids.map((contentId) => ({ lockupViewModel: { contentId, metadata: { lockupMetadataViewModel: { title: { content: `Video ${contentId}` } } } } })),
       ...(next ? [{ continuationItemViewModel: { continuationCommand: { innertubeCommand: { continuationCommand: { token: next } } } } }] : []),
     ] } },
     // What asks for the suggestions, never for more songs.

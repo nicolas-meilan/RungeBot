@@ -124,7 +124,7 @@ export const en: Messages = {
       music: {
         title: 'Song requests: your chat picks the music',
         guide: 'How to turn on song requests',
-        text: 'Viewers ask for songs with !sr, by name or with a YouTube or Spotify link, and they play from YouTube in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume. Its audio can go on its own track, to leave it out of your VOD.',
+        text: 'Viewers ask for songs with !sr, by name or with a YouTube or Spotify link, and they play from YouTube in the same overlay you already have in OBS. You choose where the video goes, and you or your mods skip, pause, or change the volume. Its audio can go on its own track, to leave it out of your VOD. And when you are not live, you can listen to it in RungeBot, without OBS.',
         ticks: ['The same commands as Nightbot: !songs, !sr, and !currentsong', 'Import your YouTube or Spotify playlist, and it plays on its own between requests', 'Limits per person and per song length'],
         ask: '!sr youtu.be/…',
         page: 'Music',
@@ -313,7 +313,7 @@ export const en: Messages = {
         items: [
           'Two random identifiers, created on your computer and unrelated to Twitch: one for the installation and one for each account. They show how many installations and channels are active, not who you are.',
           'The app version, how it runs (desktop, web, or server), the operating system and its architecture, and the panel language.',
-          'Counts, once a day per channel: how many commands, events, timers, lists, and overlay elements are set up; how many commands ran, events arrived, and alerts showed that day; whether the channel was live or the bot paused; and the platform (Twitch today).',
+          'Counts, once a day per channel: how many commands, events, timers, lists, and overlay elements are set up; how many commands ran, events arrived, and alerts showed that day; how many songs and playlists were added and where they came from (a YouTube link, a Spotify link, or a name), how many could not be read, and how many times the music was heard in RungeBot, never which songs or who asked for them; whether the channel was live or the bot paused; and the platform (Twitch today).',
           'Which panel pages are opened and which actions are used (for example, creating a command or uploading a file), without their content.',
           'Errors: their type, message, and the place in the code where they happened, after removing tokens, addresses, logins, and the paths with your system user.',
         ],

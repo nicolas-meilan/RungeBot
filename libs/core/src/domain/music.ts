@@ -1,10 +1,22 @@
 import { UserRole, type AllowedRoles } from '../actions/userRoles';
 import type { MusicCommandName, MusicShortcutName } from '../configuration/musicCommands';
 
+/** Why a page of songs could not be read: the service did not answer, or it answered something that was not understood. */
+export type MusicReadFailure = `${'youtube' | 'spotify'}_${'unanswered' | 'unreadable'}`;
+
+/** What is counted of the music, for the anonymous statistics: only how many, never which songs or whose. */
+export type MusicUsage =
+  /** Songs added, by where they came from. */
+  | 'songs_youtube_link' | 'songs_spotify_link' | 'songs_by_name'
+  /** Playlists added, and how many of their songs were (`playlist_songs_added` of `playlist_songs`). */
+  | 'playlists_youtube' | 'playlists_spotify' | 'playlist_songs' | 'playlist_songs_added'
+  | MusicReadFailure;
+export type MusicUsageListener = (channelId: number, usage: MusicUsage, count: number) => void;
+
 /** A user-facing music error: the chat and the panel show its message. */
 export class MusicError extends Error {
   /** `temporary`: the provider did not answer, so the song may be fine. */
-  constructor(message: string, public readonly temporary = false) {
+  constructor(message: string, public readonly temporary = false, public readonly failure?: MusicReadFailure) {
     super(message);
     this.name = 'MusicError';
   }

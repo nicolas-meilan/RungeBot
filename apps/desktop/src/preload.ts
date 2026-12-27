@@ -3,6 +3,7 @@ import {
   DESKTOP_BRIDGE_KEY,
   DESKTOP_IPC,
   desktopInfoSchema,
+  musicListeningSchema,
   updateStateSchema,
   type DesktopBridge,
   type UpdateState,
@@ -57,6 +58,8 @@ if (info.success && window.location.origin === argument('app-origin')) {
       return () => { ipcRenderer.removeListener(DESKTOP_IPC.closeRequested, handler); };
     },
     confirmClose: async () => { await ipcRenderer.invoke(DESKTOP_IPC.confirmClose); },
+    setListening: async (listening, title) => { await ipcRenderer.invoke(DESKTOP_IPC.setListening, listening, String(title)); },
+    takeListening: async () => musicListeningSchema.nullable().catch(null).parse(await ipcRenderer.invoke(DESKTOP_IPC.takeListening)),
   };
   contextBridge.exposeInMainWorld(DESKTOP_BRIDGE_KEY, bridge);
 }

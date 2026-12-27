@@ -132,6 +132,7 @@ describe('index', () => {
       overlays: expect.objectContaining({ forChannel: expect.any(Function) }),
       tokens: expect.objectContaining({ get: expect.any(Function), load: expect.any(Function) }),
       onStatusChange: expect.any(Function),
+      onMusicUsage: expect.any(Function),
       onChannelChange: expect.any(Function),
       onChannelFailed: expect.any(Function),
     });

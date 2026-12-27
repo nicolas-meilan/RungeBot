@@ -8,6 +8,7 @@ import { Toggle } from '../../ui/Switch';
 import { Volume } from '../../ui/Volume';
 import { OverlaySource } from '../overlay/OverlaySource';
 import { ConnectionPill } from '../overlay/ConnectionStatus';
+import { useListen } from './listen';
 import { MusicVideo } from './MusicVideo';
 import { Song } from './Song';
 import { useMusicWrite } from './useMusic';
@@ -38,12 +39,13 @@ const VolumeControl = ({ volume }: { volume: number }) => {
 export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; onSourceOpenChange?: (open: boolean) => void }) => {
   const { t } = useTranslation();
   const id = useId();
-  const { send, saveSettings, pending } = useMusicWrite();
-  const { settings, queue: [current], hasPrevious, playerConnected, overlayConnected } = state;
-  const { enabled, paused, separateSource, videoVisible } = settings;
+  const { send, pending } = useMusicWrite();
+  const { listen, pending: moving, here, setSlot } = useListen();
+  const { settings, queue: [current], hasPrevious, playerConnected, overlayConnected, listening } = state;
+  const { enabled, paused, separateSource } = settings;
   // With a source of its own, the overlay can be open and the music still have nowhere to play.
   const missing = !separateSource ? 'openOverlay' : overlayConnected ? 'addSource' : 'openSource';
-  const source = separateSource ? t(playerConnected ? 'music.separate.connected' : 'music.separate.disconnected') : undefined;
+  const source = listening ? t('music.listen.here') : separateSource ? t(playerConnected ? 'music.separate.connected' : 'music.separate.disconnected') : undefined;
   const playLabel = t(paused ? 'music.play' : 'music.pause');
   const PlayIcon = enabled && !paused ? Pause : Play;
   return (
@@ -74,22 +76,22 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
           </Button>
         </div>}
       </div>
-      {onSourceOpenChange && <MusicVideo state={state} />}
+      {onSourceOpenChange && (listening
+        ? <div ref={setSlot} className="grid aspect-video w-full place-items-center rounded-xl bg-black p-4 text-center text-sm text-white/70">{!current ? t('music.listen.nothing') : !here && t('music.listen.elsewhere')}</div>
+        : <MusicVideo state={state} />)}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-w-xs flex-[1_1_14rem]"><VolumeControl volume={settings.volume} /></div>
         {onSourceOpenChange && (
-          <div className="flex items-center gap-2.5" title={t('music.video.visibleHint')}>
-            <label htmlFor={`${id}-visible`} className="cursor-pointer text-sm text-fg-soft">{t('music.video.visible')}</label>
-            <Toggle id={`${id}-visible`} aria-describedby={videoVisible ? undefined : `${id}-visible-hint`} checked={videoVisible} disabled={pending}
-              onCheckedChange={(checked) => void saveSettings({ videoVisible: checked })} />
+          <div className="flex items-center gap-2.5" title={t('music.listen.hint')}>
+            <Toggle id={`${id}-listen`} checked={listening} disabled={moving || (!enabled && !listening)} onCheckedChange={(on) => void listen(on)} />
+            <label htmlFor={`${id}-listen`} className="cursor-pointer text-sm text-fg-soft">{t('music.listen.label')}</label>
           </div>
         )}
+        <div className="min-w-0 max-w-xs flex-[1_1_12rem]"><VolumeControl volume={settings.volume} /></div>
       </div>
-      {onSourceOpenChange && !videoVisible && <p id={`${id}-visible-hint`} className="-mt-3 mb-0 text-right text-xs text-fg-muted">{t('music.video.visibleHint')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-3.5">
-        <ConnectionPill connected={playerConnected}>{source}</ConnectionPill>
-        {onSourceOpenChange && <OverlaySource guideTarget="music-source" onOpenChange={onSourceOpenChange} />}
-        {enabled && !playerConnected && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
+        <ConnectionPill connected={playerConnected || listening}>{source}</ConnectionPill>
+        {onSourceOpenChange && !listening && <OverlaySource guideTarget="music-source" onOpenChange={onSourceOpenChange} />}
+        {enabled && !playerConnected && !listening && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
       </div>
     </Card>
   );

@@ -23,11 +23,15 @@ export const overlayTriggerKey = (ref: OverlayTriggerRef): string => {
   }
 };
 
-/** What an open page of the overlay is for: everything, or only the music (when it has a source of its own). */
-export const overlaySourceSchema = z.enum(['alerts', 'music']);
+/**
+ * What an open page of the overlay is for: everything, only the music (when it has a source of its own), or listening to the
+ * music in RungeBot (`panel`), which needs the key that turning it on gave (PUT /music/listen).
+ */
+export const overlaySourceSchema = z.enum(['alerts', 'music', 'panel']);
 export type OverlaySource = z.infer<typeof overlaySourceSchema>;
 /** The query parameter with the source, in the page's address and in the one of its events: /overlay/<token>?source=music */
 export const OVERLAY_SOURCE_PARAM = 'source';
+export const OVERLAY_KEY_PARAM = 'key';
 
 /** GET /overlay/connections: which pages are open now, in any program or browser. `music` is null while it has no source of its own. */
 export const overlayConnectionsSchema = z.object({ alerts: z.boolean(), music: z.boolean().nullable() });

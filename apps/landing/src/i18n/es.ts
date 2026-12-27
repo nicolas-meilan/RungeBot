@@ -124,7 +124,7 @@ export const es: Messages = {
       music: {
         title: 'Pedidos de música: tu chat elige qué suena',
         guide: 'Cómo activar los pedidos de música',
-        text: 'Tus espectadores piden canciones con !sr, por nombre o con un enlace de YouTube o de Spotify, y suenan desde YouTube en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD.',
+        text: 'Tus espectadores piden canciones con !sr, por nombre o con un enlace de YouTube o de Spotify, y suenan desde YouTube en el mismo overlay que ya tienes en OBS. Tú eliges dónde va el video, y tú o tus mods saltan, pausan o cambian el volumen. Su audio puede ir en una pista aparte, para dejarlo fuera de tu VOD. Y cuando no estás en vivo, puedes escucharla en RungeBot, sin OBS.',
         ticks: ['Los mismos comandos que Nightbot: !songs, !sr y !currentsong', 'Importa tu playlist de YouTube o de Spotify y suena sola entre pedidos', 'Límites por persona y por duración de la canción'],
         ask: '!sr youtu.be/…',
         page: 'Música',
@@ -313,7 +313,7 @@ export const es: Messages = {
         items: [
           'Dos identificadores aleatorios, creados en tu computadora y sin relación con Twitch: uno de la instalación y uno de cada cuenta. Sirven para contar cuántas instalaciones y canales están activos, no para saber quién eres.',
           'La versión de la app, cómo corre (escritorio, web o servidor), el sistema operativo y su arquitectura, y el idioma del panel.',
-          'Cantidades, una vez por día y por canal: cuántos comandos, eventos, timers, listas y elementos de overlay hay configurados; cuántos comandos se ejecutaron, eventos llegaron y alertas se mostraron ese día; si el canal estuvo en vivo o el bot en pausa, y la plataforma (hoy, Twitch).',
+          'Cantidades, una vez por día y por canal: cuántos comandos, eventos, timers, listas y elementos de overlay hay configurados; cuántos comandos se ejecutaron, eventos llegaron y alertas se mostraron ese día; cuántas canciones y playlists se agregaron y de dónde vinieron (un enlace de YouTube, uno de Spotify o un nombre), cuántas no se pudieron leer y cuántas veces se escuchó la música en RungeBot, nunca qué canciones ni quién las pidió; si el canal estuvo en vivo o el bot en pausa, y la plataforma (hoy, Twitch).',
           'Qué páginas del panel se abren y qué acciones se usan (por ejemplo, crear un comando o subir un archivo), sin su contenido.',
           'Errores: su tipo, su mensaje y el lugar del código donde pasaron, después de sacarles tokens, direcciones, logins y las rutas con tu usuario del sistema.',
         ],

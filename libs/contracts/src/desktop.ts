@@ -45,6 +45,10 @@ export const updateStateSchema = z.discriminatedUnion('status', [
 ]);
 export type UpdateState = z.infer<typeof updateStateSchema>;
 
+/** The music the panel plays (PUT /music/listen): the app goes on with it in a floating window when the panel closes. */
+export const musicListeningSchema = z.object({ channelId: z.string(), url: z.string() });
+export type MusicListening = z.infer<typeof musicListeningSchema>;
+
 /** IPC channels between the preload script and the main process. */
 export const DESKTOP_IPC = {
   openExternal: 'runge-desktop:open-external',
@@ -60,6 +64,8 @@ export const DESKTOP_IPC = {
   setKeepRunningOnClose: 'runge-desktop:set-keep-running-on-close',
   setUnsavedChanges: 'runge-desktop:set-unsaved-changes',
   confirmClose: 'runge-desktop:confirm-close',
+  setListening: 'runge-desktop:set-listening',
+  takeListening: 'runge-desktop:take-listening',
   /** From the main process: the new UpdateState. */
   updateChanged: 'runge-desktop:update-changed',
   /** From the main process: the window's X was clicked while the panel had unsaved changes. */
@@ -97,4 +103,8 @@ export interface DesktopBridge extends DesktopInfo {
   onCloseRequested: (listener: () => void) => () => void;
   /** The person chose to leave without saving: the window closes as its X does. */
   confirmClose: () => Promise<void>;
+  /** What the panel plays, or null, and the title of the floating window that goes on with it when the panel closes. */
+  setListening: (listening: MusicListening | null, title: string) => Promise<void>;
+  /** Closes the floating window and answers what it was playing, for the panel to go on with it. */
+  takeListening: () => Promise<MusicListening | null>;
 }

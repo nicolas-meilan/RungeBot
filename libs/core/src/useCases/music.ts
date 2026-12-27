@@ -6,7 +6,7 @@ import type { HttpClient } from '../domain/http';
 import {
   isMusicError, isSameSong, reachedQueueLimit, MAX_MUSIC_DURATION_SECONDS, MAX_MUSIC_QUEUE, MIN_MUSIC_DURATION_SECONDS, MIN_MUSIC_VIDEO_SIZE, MUSIC_PROVIDER_IDS, MusicError,
   MAX_MUSIC_PLAYLIST, type MusicCommand, type MusicCommandSettings, type MusicImportResult, type MusicLayout, type MusicPlaylistItem, type MusicProviderId, type MusicQueueItem, type MusicQueueLimit,
-  type MusicRequester, type MusicSettings, type MusicShortcut, type MusicSong,
+  type MusicRequester, type MusicUsage, type MusicUsageListener, type MusicSettings, type MusicShortcut, type MusicSong,
 } from '../domain/music';
 import { DEFAULT_OVERLAY_HEIGHT, DEFAULT_OVERLAY_WIDTH } from '../domain/overlay';
 import type { ChatCommandRepository, MusicRepository, OverlayRepository } from '../domain/ports';
@@ -115,7 +115,7 @@ export interface MusicService {
   playFromPlaylist: (channelId: number, itemId: number) => Promise<void>;
   addToPlaylist: (channelId: number, input: string) => Promise<MusicPlaylistItem>;
   /** The songs of a playlist that the panel could not read with the provider's player. */
-  readPlaylist: (provider: MusicProviderId, playlistId: string) => Promise<string[]>;
+  readPlaylist: (channelId: number, provider: MusicProviderId, playlistId: string) => Promise<string[]>;
   /** Adds the songs of a playlist of the provider, in its order. The ones that cannot be added are counted, not an error. */
   importPlaylist: (channelId: number, provider: MusicProviderId, trackIds: readonly string[]) => Promise<MusicImportResult>;
   /**
@@ -137,8 +137,32 @@ export const createMusicService = (
   },
   http?: HttpClient,
   random: () => number = Math.random,
+  onUsage: MusicUsageListener = () => undefined,
 ): MusicService => {
   const isTaken = (channelId: number, name: string): boolean => chatCommands.getChatCommand(channelId, name) !== undefined;
+
+  const countFailure = (channelId: number, error: unknown): void => {
+    if (isMusicError(error) && error.failure) onUsage(channelId, error.failure, 1);
+  };
+  /** Counts what could not be read, and fails the same. */
+  const countingFailures = async <T>(channelId: number, work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      countFailure(channelId, error);
+      throw error;
+    }
+  };
+  const countSong = (channelId: number, input: string): void => {
+    const usages: Partial<Record<SongQuery['kind'], MusicUsage>> = { track: 'songs_youtube_link', spotify: 'songs_spotify_link', name: 'songs_by_name' };
+    const usage = usages[parseSongQuery(input).kind];
+    if (usage) onUsage(channelId, usage, 1);
+  };
+  const countPlaylist = (channelId: number, usage: 'playlists_youtube' | 'playlists_spotify', songs: number, { added }: MusicImportResult): void => {
+    onUsage(channelId, usage, 1);
+    onUsage(channelId, 'playlist_songs', songs);
+    onUsage(channelId, 'playlist_songs_added', added);
+  };
 
   let searchedAt: number[] = [];
   const importingSpotify = new Set<number>();
@@ -257,9 +281,9 @@ export const createMusicService = (
     return added;
   };
 
-  const readPlaylist: MusicService['readPlaylist'] = async (provider, playlistId) => {
+  const readPlaylist: MusicService['readPlaylist'] = async (channelId, provider, playlistId) => {
     if (!http) throw new Error('The music service has no HTTP client.');
-    return MUSIC_PROVIDERS[provider].readPlaylist(http, playlistId);
+    return countingFailures(channelId, () => MUSIC_PROVIDERS[provider].readPlaylist(http, playlistId));
   };
 
   const importPlaylist = async (channelId: number, provider: MusicProviderId, trackIds: readonly string[]): Promise<MusicImportResult> => {
@@ -283,11 +307,15 @@ export const createMusicService = (
             room -= 1;
           } else result.repeated += 1;
         } else if (!isMusicError(song.reason)) throw song.reason;
-        else if (song.reason.temporary) result.failed += 1;
+        else if (song.reason.temporary) {
+          countFailure(channelId, song.reason);
+          result.failed += 1;
+        }
         else result.unplayable += 1;
       }
     }
     result[room > 0 ? 'failed' : 'noRoom'] += missing.length - next;
+    countPlaylist(channelId, 'playlists_youtube', trackIds.length, result);
     return result;
   };
 
@@ -296,7 +324,7 @@ export const createMusicService = (
     if (importingSpotify.has(channelId)) throw new MusicError('Another Spotify playlist is being added. Wait for it to finish.');
     importingSpotify.add(channelId);
     try {
-      const wanted = await readSpotifyPlaylist(http, playlistId);
+      const wanted = await countingFailures(channelId, () => readSpotifyPlaylist(http, playlistId));
       const playlist = await music.getPlaylist(channelId);
       // The ones it has are not looked for again, whatever their video is.
       const songs = wanted.filter((song) => !playlist.some((saved) => isSameSongAs(song, saved)));
@@ -314,11 +342,15 @@ export const createMusicService = (
               room -= 1;
             } else result.repeated += 1;
           } else if (!isMusicError(found.reason)) throw found.reason;
-          else if (found.reason.temporary) result.failed += 1;
+          else if (found.reason.temporary) {
+            countFailure(channelId, found.reason);
+            result.failed += 1;
+          }
           else result.unplayable += 1;
         }
       }
       result[room > 0 ? 'failed' : 'noRoom'] += songs.length - next;
+      countPlaylist(channelId, 'playlists_spotify', wanted.length, result);
       return result;
     } finally {
       importingSpotify.delete(channelId);
@@ -398,13 +430,16 @@ export const createMusicService = (
       // Before searching: who has no room left cannot make the bot ask YouTube over and over.
       const reached = ['name', 'spotify'].includes(parseSongQuery(input).kind) && reachedQueueLimit(await music.getQueue(channelId), requester, limits);
       if (reached) throw limitError(reached);
-      const query = await readQuery(input);
-      const song = settings.playlistOnly && limit !== 'none'
-        ? await findInPlaylist(channelId, input, query)
-        : await findNamed(channelId, query) ?? await findSong(channelId, query);
+      const song = await countingFailures(channelId, async () => {
+        const query = await readQuery(input);
+        return settings.playlistOnly && limit !== 'none'
+          ? findInPlaylist(channelId, input, query)
+          : await findNamed(channelId, query) ?? findSong(channelId, query);
+      });
       const added = await music.addToQueue(channelId, song, requester, limits);
       if (added === 'queue-full' || added === 'user-limit') throw limitError(added);
       if (added === 'repeated') throw new MusicError(`"${song.title}" is already in the queue.`);
+      countSong(channelId, input);
       return added;
     },
     remove: async (channelId, itemId) => {
@@ -448,7 +483,12 @@ export const createMusicService = (
       rememberPlayed(channelId, await music.playNow(channelId, song));
       if (paused) await music.saveSettings(channelId, { paused: false });
     },
-    addToPlaylist: async (channelId, input) => addToPlaylist(channelId, await findSong(channelId, await readQuery(input))),
+    addToPlaylist: async (channelId, input) => {
+      const song = await countingFailures(channelId, async () => findSong(channelId, await readQuery(input)));
+      const added = await addToPlaylist(channelId, song);
+      countSong(channelId, input);
+      return added;
+    },
     readPlaylist,
     importPlaylist,
     importSpotifyPlaylist,

@@ -1,6 +1,6 @@
 import type { HttpClient, HttpRequest, HttpResponse } from '../../domain/http';
 import { MusicError, type MusicSong } from '../../domain/music';
-import { sanitizeChatMessageText } from '../../utils/chatMessage';
+import { cleanText, inside, isRecord, valuesOf, type Json } from './pageData';
 import type { MusicProvider, ParsedTrack } from './providers';
 import { rankMatches, searchTextOf, type SongCandidate } from './songMatch';
 
@@ -17,7 +17,6 @@ const MAX_CANDIDATES = 10;
 const PLAYLIST_ID = /^[\w-]{2,100}$/;
 /** The same the panel gets of the others, with YouTube's player. Its page gives 100 at a time. */
 const MAX_PLAYLIST_VIDEOS = 200;
-const MAX_TITLE_LENGTH = 200;
 
 const parseUrl = (text: string): URL | undefined => {
   const isLink = /^https?:\/\//i.test(text);
@@ -56,21 +55,15 @@ const parse = (text: string): ParsedTrack | undefined => {
   return looksLikeVideoId(text) ? { kind: 'track', trackId: text, bare: true } : undefined;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
-
 const request = async (http: HttpClient, options: Pick<HttpRequest, 'url'> & Partial<HttpRequest>): Promise<HttpResponse> => {
   try {
     return await http.request({
       method: 'GET', timeoutMs: REQUEST_TIMEOUT_MS, maxBytes: MAX_RESPONSE_BYTES, ...options, headers: { Accept: 'application/json', ...options.headers },
     });
   } catch {
-    throw new MusicError('YouTube is not answering. Try again in a moment.', true);
+    throw new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
   }
 };
-
-const cleanTitle = (value: unknown): string => (
-  typeof value === 'string' ? sanitizeChatMessageText(value).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH) : ''
-);
 
 /** The title and channel of a video, without any key (oEmbed). Fails when it does not exist or cannot play outside YouTube. */
 const read = async (http: HttpClient, videoId: string): Promise<MusicSong> => {
@@ -78,9 +71,9 @@ const read = async (http: HttpClient, videoId: string): Promise<MusicSong> => {
   const { status, data } = await request(http, { url: `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}` });
   if (status === 401 || status === 403) throw new MusicError('That video cannot be played outside YouTube.');
   if (status === 400 || status === 404) throw new MusicError('That video does not exist.');
-  const title = isRecord(data) ? cleanTitle(data.title) : '';
-  if (status !== 200 || !title) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
-  return { provider: 'youtube', trackId: videoId, title, artist: cleanTitle((data as Record<string, unknown>).author_name) };
+  const title = isRecord(data) ? cleanText(data.title) : '';
+  if (status !== 200 || !title) throw new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
+  return { provider: 'youtube', trackId: videoId, title, artist: cleanText((data as Json).author_name) };
 };
 
 const isVideoId = (value: unknown): value is string => typeof value === 'string' && VIDEO_ID.test(value);
@@ -91,18 +84,9 @@ const searchWithKey = async (http: HttpClient, name: string, apiKey: string): Pr
   const { status, data } = await request(http, { url: `https://www.googleapis.com/youtube/v3/search?${query.toString()}`, headers: { 'X-Goog-Api-Key': apiKey } });
   if (status === 403 || status === 429) throw new MusicError('The YouTube search limit of today was reached.');
   if (status === 400 || status === 401) throw new MusicError('YouTube rejected the API key of this channel.');
-  if (status !== 200 || !isRecord(data)) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
+  if (status !== 200 || !isRecord(data)) throw new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
   const items = Array.isArray(data.items) ? data.items as unknown[] : [];
   return items.map((item) => (isRecord(item) && isRecord(item.id) ? item.id.videoId : undefined)).filter(isVideoId);
-};
-
-/** What is at the end of those keys, if anything is. */
-const dig = (node: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), node);
-
-/** A text of the page, which comes in pieces. */
-const textOf = (node: unknown): string => {
-  const runs = dig(node, 'runs');
-  return cleanTitle(Array.isArray(runs) ? runs.map((run) => dig(run, 'text')).join('') : undefined);
 };
 
 /** "1:02:03" in seconds. */
@@ -113,16 +97,72 @@ const secondsOf = (length: unknown): number | undefined => (
 /** Who YouTube's own page says it is. */
 const WEB_CONTEXT = { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00' } };
 
-/** The videos of a page of results, in its order, wherever it puts them. */
-const findVideos = (node: unknown): Record<string, unknown>[] => {
+/*
+ * What those pages have is found by its shape: a video is what has the ID of one with a title inside. The names of the keys are
+ * only hints of which text is which, and what is not recognized is not taken: saying that the search does not work is better
+ * than adding something else.
+ */
+
+const TITLE = /title|headline/i;
+const CHANNEL = /owner|byline|channel|author/i;
+const LENGTH = /length|duration/i;
+/** What is an ad, or a video shown inside another result. */
+const NOT_A_RESULT = /^(?:ads?[A-Z]|inFeedAd|promoted|child)/;
+
+/** A text of the page: whole, or in pieces. */
+const textOf = (node: unknown): string => {
+  if (typeof node === 'string') return cleanText(node);
+  if (Array.isArray(node)) return cleanText(node.map((piece) => (isRecord(piece) && typeof piece.text === 'string' ? piece.text : '')).join(''));
+  if (!isRecord(node)) return '';
+  return Object.entries(node).filter(([key]) => /^(?:runs|simpleText|content|text)$/.test(key)).map(([, value]) => textOf(value)).find(Boolean) ?? '';
+};
+
+const firstText = (record: Json, key: RegExp): string => valuesOf(record, key).map(textOf).find(Boolean) ?? '';
+
+/** The same inside of it, for a page that does not have it at first hand. */
+const textInside = (record: Json, key: RegExp): string => {
+  for (const node of inside(record)) {
+    const text = isRecord(node) && firstText(node, key);
+    if (text) return text;
+  }
+  return '';
+};
+
+const videoIdOf = (record: Json): string | undefined => valuesOf(record, /(?:video|content|item|entity)_?Id$/i).find(isVideoId) ?? valuesOf(record, /^id$/i).find(isVideoId);
+const isVideo = (node: unknown): node is Json => isRecord(node) && !!videoIdOf(node) && !!textInside(node, TITLE);
+
+/** The videos inside, in their order, wherever they are. What a video has inside (its menu, its links) is not another one. */
+const findVideos = (node: unknown): Json[] => {
   if (Array.isArray(node)) return node.flatMap(findVideos);
   if (!isRecord(node)) return [];
-  return isRecord(node.videoRenderer) ? [node.videoRenderer] : Object.values(node).flatMap(findVideos);
+  if (isVideo(node)) return [node];
+  return Object.entries(node).flatMap(([key, value]) => (NOT_A_RESULT.test(key) ? [] : findVideos(value)));
+};
+
+/** Whether a page where no video was recognized has some: then it is the page that changed. */
+const hasUnknownVideos = (data: unknown): boolean => /\/vi\/[\w-]{11}\/|\/watch\?v=/.test(JSON.stringify(data) ?? '');
+
+/** The length of a video, from any text inside that is only a length ("3:34"). */
+const lengthInside = (video: Json): string | undefined => {
+  for (const node of inside(video)) {
+    const length = Object.values(node).find((value) => secondsOf(value) !== undefined);
+    if (length) return length as string;
+  }
+  return undefined;
+};
+
+/** Who the channel is: the text that leads to one. */
+const channelInside = (video: Json): string => {
+  for (const node of [...inside(video)].reverse()) {
+    const text = isRecord(node) && textOf(node);
+    if (text && [...inside(node)].some((link) => Object.values(link).some((value) => typeof value === 'string' && /^UC[\w-]{22}$/.test(value)))) return text;
+  }
+  return '';
 };
 
 /**
- * As YouTube's own page searches, without any key. It is not an official API: it can change or stop answering, and then the
- * chat is asked for a link. Live streams, the videos without a length, are left out: the player skips them.
+ * The videos of a search by name, without any key. When it does not answer, the chat is asked for a link. Live streams, the
+ * videos without a length, are left out: the player skips them.
  */
 const searchVideos = async (http: HttpClient, name: string): Promise<SongCandidate[]> => {
   const { status, data } = await request(http, {
@@ -132,9 +172,18 @@ const searchVideos = async (http: HttpClient, name: string): Promise<SongCandida
     body: { context: WEB_CONTEXT, query: name, params: 'EgIQAQ%3D%3D' },
     maxBytes: MAX_RESULTS_BYTES,
   });
-  if (status !== 200 || !isRecord(data) || !isRecord(data.contents)) throw new MusicError('The search is not working now. Use a YouTube link.', true);
-  return findVideos(data.contents).flatMap(({ videoId, lengthText, title, ownerText }) => (lengthText !== undefined && isVideoId(videoId)
-    ? [{ trackId: videoId, title: textOf(title), artist: textOf(ownerText), seconds: secondsOf(dig(lengthText, 'simpleText')) }] : []));
+  const videos = status === 200 ? findVideos(data) : [];
+  if (!videos.length && (status !== 200 || !isRecord(data) || !isRecord(data.contents) || hasUnknownVideos(data))) {
+    throw new MusicError('The search is not working now. Use a YouTube link.', true, status === 200 ? 'youtube_unreadable' : 'youtube_unanswered');
+  }
+  // Other lengths inside a video (of its chapters) are looked at only when no video says its own at first hand.
+  const saysLength = videos.some((video) => valuesOf(video, LENGTH).length);
+  return videos.flatMap((video) => {
+    const length = saysLength ? firstText(video, LENGTH) : lengthInside(video);
+    return length ? [{
+      trackId: videoIdOf(video)!, title: textInside(video, TITLE), artist: firstText(video, CHANNEL) || channelInside(video), seconds: secondsOf(length),
+    }] : [];
+  });
 };
 
 const searchWithoutKey = async (http: HttpClient, name: string): Promise<string[]> => (
@@ -147,11 +196,17 @@ const match: MusicProvider['match'] = async (http, song) => (
 
 const search: MusicProvider['search'] = (http, name, apiKey) => (apiKey ? searchWithKey(http, name, apiKey) : searchWithoutKey(http, name));
 
+/** The video of a row of a playlist, which may come inside something else. */
+const videoOfRow = (row: unknown): Json | undefined => (isVideo(row) ? row : isRecord(row) ? Object.values(row).find(isVideo) : undefined);
+
 /** The rows of a page of a playlist, wherever it puts them: its videos and, when there are more, what asks for the next ones. */
 const findPlaylistRows = (node: unknown): unknown[] => {
-  if (Array.isArray(node)) return node.some((row) => dig(row, 'lockupViewModel')) ? node : node.flatMap(findPlaylistRows);
+  if (Array.isArray(node)) return node.some(videoOfRow) ? node : node.flatMap(findPlaylistRows);
   return isRecord(node) ? Object.values(node).flatMap(findPlaylistRows) : [];
 };
+
+const nextPageOf = (row: unknown): string | undefined => [...inside(row)].flatMap((node) => (isRecord(node) ? valuesOf(node, /^(?:continuation|token)$/i) : []))
+  .find((token): token is string => typeof token === 'string' && !!token);
 
 /** Why a playlist gave no video, by what oEmbed says of it: 401 when it cannot be embedded. */
 const explainNoVideos = async (http: HttpClient, playlistId: string): Promise<MusicError> => {
@@ -159,27 +214,24 @@ const explainNoVideos = async (http: HttpClient, playlistId: string): Promise<Mu
   const { status } = await request(http, { url: `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}` });
   if (status === 401 || status === 403) return new MusicError('YouTube does not let that playlist be read outside its site.');
   if (status === 200 || status === 400 || status === 404) return new MusicError('That playlist is private, empty, or does not exist.');
-  return new MusicError('YouTube is not answering. Try again in a moment.', true);
+  return new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
 };
 
-/**
- * As YouTube's own page reads a playlist, without any key: for the ones its player refuses because they cannot be embedded,
- * though their videos can. Like the search, it is not an official API and can change.
- */
+/** The videos of a playlist, without any key: for the ones that YouTube's player refuses because they cannot be embedded, though their videos can. */
 const readPlaylist = async (http: HttpClient, playlistId: string): Promise<string[]> => {
   if (!PLAYLIST_ID.test(playlistId)) throw new MusicError('That is not a playlist.');
   const videos: string[] = [];
-  let page: Record<string, unknown> | undefined = { browseId: `VL${playlistId}` };
+  let page: Json | undefined = { browseId: `VL${playlistId}` };
   while (page && videos.length < MAX_PLAYLIST_VIDEOS) {
     const { status, data } = await request(http, {
       method: 'POST', url: 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', body: { context: WEB_CONTEXT, ...page }, maxBytes: MAX_RESULTS_BYTES,
     });
-    if (status !== 200 && videos.length) throw new MusicError('YouTube is not answering. Try again in a moment.', true);
+    if (status !== 200 && videos.length) throw new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unanswered');
     const rows = status === 200 ? findPlaylistRows(data) : [];
-    const found = rows.map((row) => dig(row, 'lockupViewModel', 'contentId')).filter(isVideoId);
+    if (status === 200 && !rows.length && hasUnknownVideos(data)) throw new MusicError('YouTube is not answering. Try again in a moment.', true, 'youtube_unreadable');
+    const found = rows.map(videoOfRow).filter((video) => video !== undefined).map((video) => videoIdOf(video)!);
     videos.push(...found);
-    const next = rows.map((row) => dig(row, 'continuationItemViewModel', 'continuationCommand', 'innertubeCommand', 'continuationCommand', 'token'))
-      .find((token) => typeof token === 'string');
+    const next = rows.filter((row) => !videoOfRow(row)).map(nextPageOf).find(Boolean);
     page = found.length && next ? { continuation: next } : undefined;
   }
   if (!videos.length) throw await explainNoVideos(http, playlistId);

@@ -49,7 +49,12 @@ export class BotService implements BotControl, OnApplicationBootstrap, BeforeApp
     const supervisor = await BotSupervisor.load(this.repos, {
       overlays: this.botEvents,
       tokens: this.tokens,
-      onStatusChange: (channelId, status) => this.events.publish({ type: 'channel.status', channelId, status }),
+      onStatusChange: (channelId, status) => {
+        // The stream is never left without its music.
+        if (status.online) this.musicPlayers.stopListening(channelId);
+        this.events.publish({ type: 'channel.status', channelId, status });
+      },
+      onMusicUsage: this.usage.count,
       onChannelChange: (channelId, resource) => {
         // The stage tells the panels, not at each person who joins.
         if (resource === 'giveaways') {

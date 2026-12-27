@@ -65,8 +65,10 @@ const isPreview = (value: unknown, token: string): value is PreviewMessage => {
 const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
   const params = new URLSearchParams(window.location.search);
   const previewMode = params.get('preview') === '1';
-  /** This page is only for the music, in a source of its own (contracts/overlay.ts, overlaySourceSchema): the server sends it no alerts. */
-  const musicOnly = params.get('source') === 'music';
+  /** What this page is for (contracts/overlay.ts, overlaySourceSchema). Only the music, in a source of its own or in RungeBot: the server sends it no alerts. */
+  const source = params.get('source');
+  const inPanel = source === 'panel';
+  const musicOnly = inPanel || source === 'music';
   const active = new Map<number, { node: HTMLElement; done: () => void }>();
   const waiting: Array<() => void> = [];
   /** The battle of a giveaway goes on: every alert, queued or not, waits for its end, and then they show one at a time. */
@@ -83,7 +85,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const music = createMusicPlayer(document.body, () => config, (message) => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-  });
+  }, inPanel);
 
   const giveaway = createGiveawayPlayer(document.body, (next) => {
     holding = next;
@@ -177,7 +179,7 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
 
   const connect = (): void => {
     if (stopped) return;
-    socket = new WebSocket(musicOnly ? `${runtime.eventsUrl}?source=music` : runtime.eventsUrl);
+    socket = new WebSocket(inPanel ? `${runtime.eventsUrl}?${new URLSearchParams({ source, key: params.get('key') ?? '' })}` : musicOnly ? `${runtime.eventsUrl}?source=music` : runtime.eventsUrl);
     socket.onopen = () => {
       reconnectDelay = 500;
       music.announce();
@@ -200,6 +202,8 @@ const start = (root: HTMLElement, runtime: OverlayRuntime): void => {
         music.stop();
         giveaway.stop();
         document.body.dataset.state = 'token-expired';
+        // The floating window of the desktop app: the music plays somewhere else now.
+        if (inPanel && window.top === window) window.close();
         return;
       }
       const delay = reconnectDelay;

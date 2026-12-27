@@ -1,12 +1,11 @@
 import type { HttpClient } from '../../domain/http';
-import { MusicError } from '../../domain/music';
-import { sanitizeChatMessageText } from '../../utils/chatMessage';
+import { MusicError, type MusicReadFailure } from '../../domain/music';
+import { cleanText, inside, isRecord, valuesOf, type Json } from './pageData';
 import type { WantedSong } from './songMatch';
 
 /*
  * Spotify is only where links come from: every song that is stored and played is of a provider (providers.ts). Its links are
- * read as its embedded player reads them, without an account or a key. It is not an official API and can change: this file is all that
- * depends on it, and when it fails the rest of the music goes on.
+ * read from its embedded player. This file is all that depends on it, and when it fails the rest of the music goes on.
  */
 
 /** What a link of Spotify leads to. `short`: one the phone shares, which does not say it; `other`: an album, an artist, or a podcast. */
@@ -19,8 +18,7 @@ const SHORT_CODE = /^[A-Za-z0-9]{5,30}$/;
 const REQUEST_TIMEOUT_MS = 8_000;
 /** The page of a playlist with 100 songs takes about 160 KB. */
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
-const MAX_TEXT_LENGTH = 200;
-/** All its page gives of a playlist, without saying how many songs there are. */
+/** What the embedded player gives of a playlist, without saying how many songs there are. */
 export const SPOTIFY_PLAYLIST_LIMIT = 100;
 
 const linkOf = (parts: string[]): SpotifyLink => {
@@ -46,20 +44,14 @@ export const parseSpotifyLink = (text: string): SpotifyLink | undefined => {
   }
 };
 
-type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value);
-const cleanText = (value: unknown): string => (
-  typeof value === 'string' ? sanitizeChatMessageText(value).replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_LENGTH) : ''
-);
-
-const unavailable = () => new MusicError('Spotify is not answering. Use the name of the song or a YouTube link.', true);
+const unavailable = (failure: MusicReadFailure = 'spotify_unreadable') => new MusicError('Spotify is not answering. Use the name of the song or a YouTube link.', true, failure);
 
 /** A GET to Spotify, whatever its status is; without an answer, it is not answering. */
 const get = async (http: HttpClient, url: string, accept: string) => {
   try {
     return await http.request({ method: 'GET', url, headers: { Accept: accept }, timeoutMs: REQUEST_TIMEOUT_MS, maxBytes: MAX_PAGE_BYTES });
   } catch {
-    throw unavailable();
+    throw unavailable('spotify_unanswered');
   }
 };
 
@@ -68,7 +60,7 @@ export const readSpotifyShortLink = async (http: HttpClient, code: string): Prom
   if (!SHORT_CODE.test(code)) return { kind: 'other' };
   const { status, data } = await get(http, `https://open.spotify.com/oembed?url=${encodeURIComponent(`https://spotify.link/${code}`)}`, 'application/json');
   if (status === 400 || status === 404) return { kind: 'other' };
-  if (status !== 200 || !isRecord(data)) throw unavailable();
+  if (status !== 200 || !isRecord(data)) throw unavailable(status === 200 ? undefined : 'spotify_unanswered');
   const [link] = /https:\/\/open\.spotify\.com\/embed\/[\w/]+/.exec(JSON.stringify(data)) ?? [];
   return (link && parseSpotifyLink(link)) || { kind: 'other' };
 };
@@ -79,19 +71,10 @@ export const readSpotifyShortLink = async (http: HttpClient, code: string): Prom
  * saying that Spotify does not answer is better than adding something else.
  */
 
-/** Everything inside, itself first. */
-const inside = function* (node: unknown): Generator<Json | unknown[]> {
-  if (Array.isArray(node)) yield node;
-  else if (isRecord(node)) yield node;
-  else return;
-  for (const child of Object.values(node)) yield* inside(child);
-};
-
 const TITLE = /^(?:track|song)?_?(?:title|name)$/i;
 const ARTISTS = /artist|subtitle|performer|byline/i;
 const DURATION = /duration|length/i;
 
-const valuesOf = (record: Json, key: RegExp): unknown[] => Object.keys(record).filter((name) => key.test(name)).map((name) => record[name]);
 const titleOf = (record: Json): string => valuesOf(record, TITLE).map(cleanText).find(Boolean) ?? '';
 
 /** The ID of the song this is, or undefined. */
@@ -131,7 +114,7 @@ const readPage = async (http: HttpClient, kind: 'track' | 'playlist', id: string
   if (!ID.test(id)) throw missing();
   const { status, data } = await get(http, `https://open.spotify.com/embed/${kind}/${id}`, 'text/html');
   if (status === 404) throw missing();
-  if (status !== 200 || typeof data !== 'string') throw unavailable();
+  if (status !== 200 || typeof data !== 'string') throw unavailable(status === 200 ? undefined : 'spotify_unanswered');
   const nodes = [...data.matchAll(/<script[^>]*>\s*([[{].*?)<\/script>/gs)].flatMap(([, json]) => {
     try {
       return [...inside(JSON.parse(json!))];

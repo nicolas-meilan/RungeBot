@@ -71,6 +71,8 @@ describe('createUsageStats', () => {
     first.count(OWNER_USER_ID, 'chat_commands');
     first.count(OWNER_USER_ID, 'chat_commands');
     first.count(OWNER_USER_ID, 'overlay_alerts');
+    first.count(OWNER_USER_ID, 'playlist_songs', 20);
+    first.count(OWNER_USER_ID, 'playlist_songs_added', 0);
     await first.stop();
     expect(telemetry.track).not.toHaveBeenCalled();
 
@@ -89,6 +91,9 @@ describe('createUsageStats', () => {
       other_runs: 0,
       overlay_alerts: 1,
       live_hours: 1,
+      playlist_songs: 20,
+      playlist_songs_added: 0,
+      songs_spotify_link: 0,
       was_live: true,
     }));
     for (const [, properties] of telemetry.track.mock.calls) {

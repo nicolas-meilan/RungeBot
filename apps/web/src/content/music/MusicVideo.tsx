@@ -6,6 +6,7 @@ import { overlayAssetSchema, overlayCatalogSchema, overlaySettingsSchema } from 
 import { useCurrentChannel } from '../../channel/currentChannel';
 import { Button } from '../../ui/Button';
 import { ErrorMessage } from '../../ui/messages';
+import { Toggle } from '../../ui/Switch';
 import { Skeleton } from '../../ui/Skeleton';
 import { CanvasStage } from '../overlay/CanvasStage';
 import { LayoutFields } from '../overlay/LayoutFields';
@@ -23,7 +24,7 @@ export const MusicVideo = ({ state }: { state: MusicState }) => {
   const { t } = useTranslation();
   const id = useId();
   const channel = useCurrentChannel();
-  const { saveSettings } = useMusicWrite();
+  const { saveSettings, pending } = useMusicWrite();
   const canvas = useChannelQuery(channel.id, 'overlay', channelPath(channel.id, 'overlay', 'settings'), overlaySettingsSchema);
   const catalog = useChannelQuery(channel.id, 'overlay', channelPath(channel.id, 'overlay', 'catalog'), overlayCatalogSchema);
   const assets = useChannelQuery(channel.id, 'overlay', channelPath(channel.id, 'overlay', 'assets'), overlayAssetSchema.array());
@@ -77,13 +78,19 @@ export const MusicVideo = ({ state }: { state: MusicState }) => {
           ]}
         />
       </div>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex items-center gap-2.5" title={t('music.video.visibleHint')}>
+          <Toggle id={`${id}-visible`} aria-describedby={videoVisible ? undefined : `${id}-visible-hint`} checked={videoVisible} disabled={pending}
+            onCheckedChange={(checked) => void saveSettings({ videoVisible: checked })} />
+          <label htmlFor={`${id}-visible`} className="cursor-pointer text-sm text-fg-soft">{t('music.video.visible')}</label>
+        </div>
+        <Button variant="ghost" size="sm" className="text-xs text-fg-muted" aria-expanded={exact} aria-controls={`${id}-exact`} onClick={() => setExact(!exact)}><Move aria-hidden />{t('music.video.exact')}</Button>
+        {!videoVisible && <p id={`${id}-visible-hint`} className="m-0 basis-full text-xs text-fg-muted">{t('music.video.visibleHint')}</p>}
         {covered.length > 0 && (
-          <p role="note" className="m-0 flex min-w-0 flex-[1_1_16rem] items-start gap-1.5 pt-2 text-xs text-fg-soft">
+          <p role="note" className="m-0 flex min-w-0 basis-full items-start gap-1.5 text-xs text-fg-soft">
             <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-warn" />{t('music.video.covers', { alerts: covered.join(', ') })}
           </p>
         )}
-        <Button variant="ghost" size="sm" className="ml-auto text-xs text-fg-muted" aria-expanded={exact} aria-controls={`${id}-exact`} onClick={() => setExact(!exact)}><Move aria-hidden />{t('music.video.exact')}</Button>
       </div>
       <div id={`${id}-exact`} hidden={!exact}>
         <LayoutFields id={`${id}-layout`} name={t('music.video.name')} layout={box} width={width} height={height} minSize={MIN_VIDEO_SIZE} onChange={(layout) => {

@@ -3,7 +3,7 @@ import type { Duplex } from 'stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import logger from '@runge-bot/core/utils/logger';
 import { BOT_EVENT_COMMAND_EXECUTED } from '@runge-bot/core/configuration/botEvents';
-import { OVERLAY_SOURCE_PARAM, overlaySourceSchema, type OverlayPreview, type OverlaySource } from '@runge-bot/contracts/overlay';
+import { OVERLAY_KEY_PARAM, OVERLAY_SOURCE_PARAM, overlaySourceSchema, type OverlayPreview, type OverlaySource } from '@runge-bot/contracts/overlay';
 import type { ChannelOverlay, ChannelOverlays, CommandExecutedEvent, DelayedResponse } from '@runge-bot/core/domain/channel';
 import type { ChannelRepository, OverlayRepository } from '@runge-bot/core/domain/ports';
 import { overlayTriggerKey } from '@runge-bot/contracts/overlay';
@@ -19,9 +19,26 @@ const MAX_OVERLAY_MESSAGE_BYTES = 4 * 1024;
 const EVENTS_PATH = /^\/events\/([^/?#]+)$/;
 
 /** What a connection is for, from the query of its address: the alerts unless it says something else. */
-const readSource = (query: string): OverlaySource => {
-  const parsed = overlaySourceSchema.safeParse(new URLSearchParams(query).get(OVERLAY_SOURCE_PARAM));
+const readSource = (query: URLSearchParams): OverlaySource => {
+  const parsed = overlaySourceSchema.safeParse(query.get(OVERLAY_SOURCE_PARAM));
   return parsed.success ? parsed.data : 'alerts';
+};
+
+const PING_MS = 15_000;
+
+/** Ends a connection that no longer answers. */
+const watchConnection = (ws: WebSocket): ReturnType<typeof setInterval> => {
+  let alive = true;
+  ws.on('pong', () => { alive = true; });
+  const timer = setInterval(() => {
+    if (!alive) {
+      ws.terminate();
+      return;
+    }
+    alive = false;
+    ws.ping();
+  }, PING_MS);
+  return timer.unref();
 };
 
 const sanitizeCommandEventText = (value: string, limit: number): string => value
@@ -116,6 +133,8 @@ const serializeCommandEvent = (event: CommandExecutedEvent, overlayTriggers: str
 export interface OverlayConnection {
   source: OverlaySource;
   send: (payload: string) => void;
+  /** Closes it for good: the page does not connect again. */
+  close: () => void;
 }
 
 /** Hears what the open overlays say. */
@@ -133,6 +152,8 @@ export interface BotEventsServerOptions {
   onConnectionsChange?: (channelId: number) => void;
   /** Told when an alert reached at least one overlay of the channel. */
   onOverlayAlert?: (channelId: number) => void;
+  /** Whether this key opens the player of RungeBot (`source=panel`), which nobody else may be. */
+  isPanelKey?: (channelId: number, key: string | null) => boolean;
 }
 
 /**
@@ -180,7 +201,7 @@ export class BotEventsServer implements ChannelOverlays {
   }
 
   /** Which pages of the overlay are open. The panel's own preview never connects. */
-  public getConnections(channelId: number): Record<OverlaySource, boolean> {
+  public getConnections(channelId: number): { alerts: boolean; music: boolean } {
     const open = [...this.overlays.get(channelId)?.values() ?? []];
     return { alerts: open.some(({ source }) => source === 'alerts'), music: open.some(({ source }) => source === 'music') };
   }
@@ -286,13 +307,18 @@ export class BotEventsServer implements ChannelOverlays {
 
   /** Registers a connection under its channel when its path has a known overlay token, or closes it. */
   private async accept(wss: WebSocketServer, ws: WebSocket, request: IncomingMessage): Promise<void> {
-    const [pathname = '', query = ''] = (request.url ?? '').split('?', 2);
+    const [pathname = '', search = ''] = (request.url ?? '').split('?', 2);
     const token = EVENTS_PATH.exec(pathname)?.[1];
+    const query = new URLSearchParams(search);
     const source = readSource(query);
     const channelId = token ? await this.channels.getChannelIdByOverlayToken(token) : undefined;
     if (!token || channelId === undefined) {
       logger.error('Overlay connection with an unknown token. Disconnecting.');
       ws.close(POLICY_VIOLATION, 'Unknown overlay token');
+      return;
+    }
+    if (source === 'panel' && !this.options.isPanelKey?.(channelId, query.get(OVERLAY_KEY_PARAM))) {
+      ws.close(POLICY_VIOLATION, 'The music does not play here any more');
       return;
     }
     // The server stopped, or the overlay left, while the token was looked up.
@@ -311,6 +337,7 @@ export class BotEventsServer implements ChannelOverlays {
       send: (payload) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(payload, (error) => { if (error) logger.error('Could not send to the overlay:', error.message); });
       },
+      close: () => ws.close(POLICY_VIOLATION, 'The music does not play here any more'),
     };
     ws.on('message', (data, isBinary) => {
       // One whose token was regenerated is closing: it says nothing about the channel any more.
@@ -319,7 +346,10 @@ export class BotEventsServer implements ChannelOverlays {
       try { message = JSON.parse(String(data)); } catch { return; }
       for (const listener of listeners) listener.overlayMessage(channelId, connection, message);
     });
+    // While it plays no overlay does: one that is gone without a word (a computer that went to sleep) must not keep them silent.
+    const check = source === 'panel' ? watchConnection(ws) : undefined;
     ws.on('close', () => {
+      clearInterval(check);
       this.forget(channelId, ws);
       for (const listener of listeners) listener.overlayClosed(channelId, connection);
       this.options.onConnectionsChange?.(channelId);

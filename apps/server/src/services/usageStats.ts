@@ -1,3 +1,4 @@
+import type { MusicUsage } from '@runge-bot/core/domain/music';
 import type { Repositories } from '@runge-bot/core/domain/ports';
 import type { ChannelUsage, Telemetry, UsageCount } from '@runge-bot/core/domain/telemetry';
 import logger from '@runge-bot/core/utils/logger';
@@ -13,14 +14,21 @@ export type UsageCounter =
   /** An overlay alert was shown (sent to at least one open overlay). */
   | 'overlay_alerts'
   /** An hourly check found the stream live. */
-  | 'live_hours';
+  | 'live_hours'
+  /** The music was turned on in RungeBot instead of the overlay. */
+  | 'music_listens'
+  | MusicUsage;
 
-export const USAGE_COUNTERS: readonly UsageCounter[] = ['chat_commands', 'twitch_events', 'other_runs', 'overlay_alerts', 'live_hours'];
+export const USAGE_COUNTERS: readonly UsageCounter[] = [
+  'chat_commands', 'twitch_events', 'other_runs', 'overlay_alerts', 'live_hours', 'music_listens',
+  'songs_youtube_link', 'songs_spotify_link', 'songs_by_name', 'playlists_youtube', 'playlists_spotify', 'playlist_songs', 'playlist_songs_added',
+  'youtube_unanswered', 'youtube_unreadable', 'spotify_unanswered', 'spotify_unreadable',
+];
 
 /** Counts usage per channel and sends the daily heartbeats. */
 export interface UsageStats {
   /** Adds to a channel's counter (nothing while telemetry does not send). Never throws, never waits. */
-  count: (channelId: number, counter: UsageCounter) => void;
+  count: (channelId: number, counter: UsageCounter, by?: number) => void;
   /** Tells which channels are live right now, for the hourly check; returns the function that stops it. */
   watchLiveChannels: (probe: () => readonly number[]) => () => void;
   /** Saves the counters now and then, checks the live channels hourly, and sends a heartbeat when one is due. */
@@ -151,9 +159,9 @@ export const createUsageStats = ({ telemetry, repos, now = Date.now }: UsageStat
   }, 'Could not send the usage heartbeat');
 
   return {
-    count: (channelId, counter) => {
-      if (!telemetry.isActive()) return;
-      add(channelId, counter);
+    count: (channelId, counter, by = 1) => {
+      if (!telemetry.isActive() || by < 1) return;
+      add(channelId, counter, by);
     },
     watchLiveChannels: (probe) => {
       liveProbe = probe;

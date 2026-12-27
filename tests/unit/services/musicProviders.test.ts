@@ -175,3 +175,71 @@ describe('reading a playlist of YouTube', () => {
     expect(http.request).not.toHaveBeenCalled();
   });
 });
+
+/** The same data with other names for its keys, or in another place. */
+const renamed = (data: unknown, names: Record<string, string>): unknown => {
+  const text = Object.entries(names).reduce((json, [from, to]) => json.replaceAll(`"${from}":`, `"${to}":`), JSON.stringify(data));
+  return JSON.parse(text) as unknown;
+};
+
+describe('a page of YouTube arranged in another way', () => {
+  const wanted = { title: 'The Song', artists: ['The Band'], seconds: 200 };
+  const results = searchResults([
+    { id: videoId(1), title: 'The Band - The Song (Live)', channel: 'The Band', length: '5:00' },
+    { id: videoId(2), live: true, title: 'The Band - The Song', channel: 'The Band' },
+    { id: videoId(3), title: 'The Band - The Song', channel: 'The Band', length: '3:20' },
+  ]);
+  const lockup = (id: string, title: string, channel: string, length?: string) => ({ lockupViewModel: {
+    contentId: id,
+    contentImage: { thumbnailViewModel: { overlays: length ? [{ badge: { text: length } }] : [{ badge: { text: 'LIVE' } }] } },
+    metadata: { lockupMetadataViewModel: {
+      title: { content: title },
+      rows: [{ parts: [{ text: { content: channel, commandRuns: [{ onTap: { browseId: `UC${'a'.repeat(22)}` } }] } }, { text: { content: '10 views' } }] }],
+    } },
+  } });
+
+  it.each([
+    ['as it is today', results],
+    ['with other names for its boxes', renamed(results, { videoRenderer: 'videoCard', itemSectionRenderer: 'section', twoColumnSearchResultsRenderer: 'columns' })],
+    ['with other names for its texts', renamed(results, { ownerText: 'shortBylineText', lengthText: 'durationLabel', title: 'headline', runs: 'content', simpleText: 'content' })],
+    ['somewhere else', { header: {}, onResponseReceived: [{ items: [results.contents] }] }],
+    ['with the boxes of its playlists', { contents: [[
+      lockup(videoId(1), 'The Band - The Song (Live)', 'The Band', '5:00'), lockup(videoId(2), 'The Band - The Song', 'The Band'), lockup(videoId(3), 'The Band - The Song', 'The Band', '3:20'),
+    ]] }],
+  ])('still finds the songs, %s', async (_, data) => {
+    await expect(youtubeProvider.search(answering({ data }), 'the song')).resolves.toEqual([videoId(1), videoId(3)]);
+    await expect(youtubeProvider.match(answering({ data }), wanted)).resolves.toEqual([videoId(3)]);
+  });
+
+  it('takes neither the ads nor the videos inside another result', async () => {
+    const video = (videoId_: string) => ({ videoId: videoId_, title: { simpleText: 'Buy' }, lengthText: { simpleText: '0:30' } });
+    const data = { contents: [{ adSlotRenderer: { ad: video(videoId(8)) } }, { promotedVideoRenderer: video(videoId(9)) }, { mix: { videos: [{ childVideoRenderer: video(videoId(7)) }] } }, results.contents] };
+    await expect(youtubeProvider.search(answering({ data }), 'the song')).resolves.toEqual([videoId(1), videoId(3)]);
+  });
+
+  it.each([
+    ['the videos have no title', { contents: [{ box: { videoId: videoId(1), image: `https://i.ytimg.com/vi/${videoId(1)}/default.jpg` } }] }],
+    ['their IDs are somewhere unknown', { contents: [{ title: 'The Song', link: `/watch?v=${videoId(1)}` }] }],
+    ['there is nothing known', { other: true }],
+    ['it is not data', '<html></html>'],
+  ])('says that it does not work, instead of adding something else, when %s', async (_, data) => {
+    await expect(youtubeProvider.search(answering({ data }), 'the song')).rejects.toThrow('The search is not working now.');
+  });
+
+  const page = playlistPage([videoId(1), videoId(2)], 'more');
+  const last = playlistPage([videoId(3)]);
+  it.each([
+    ['with other names', { lockupViewModel: 'card', contentId: 'videoId', continuationItemViewModel: 'more', token: 'continuation', itemSectionRenderer: 'rows' }],
+    ['without a box around its videos', { sectionListRenderer: 'list' }],
+  ])('still reads a playlist, %s', async (_, names) => {
+    const { request } = answering();
+    request.mockResolvedValueOnce({ status: 200, data: renamed(page, names) }).mockResolvedValueOnce({ status: 200, data: renamed(last, names) });
+    await expect(youtubeProvider.readPlaylist({ request }, 'PLmine')).resolves.toEqual([videoId(1), videoId(2), videoId(3)]);
+    expect(request.mock.calls[1]![0].body).toMatchObject({ continuation: 'more' });
+  });
+
+  it('does not say that a playlist is private when its videos are there and were not understood', async () => {
+    const data = { contents: [{ thing: `https://i.ytimg.com/vi/${videoId(1)}/default.jpg` }] };
+    await expect(youtubeProvider.readPlaylist(answering({ data }), 'PLmine')).rejects.toThrow('YouTube is not answering.');
+  });
+});

@@ -65,9 +65,9 @@ An embeddable server bundled with esbuild, `apps/desktop` (Electron 45: `utility
 
 Viewers join with a command, fight a boss in the overlay, and the last one standing wins. How it goes and the contract with the battle pages are in [ROADMAP-J.md](ROADMAP-J.md).
 
-## Plan K: Spotify links, and listening in RungeBot (in progress)
+## Plan K: Spotify links, and listening in RungeBot (done)
 
-The link of a Spotify song or of a whole playlist finds the same songs on YouTube and plays them from there (done). Apart from that, a switch makes the music sound in the panel instead of the overlay. The stages, what each one changes, and how it is tested are in [ROADMAP-K.md](ROADMAP-K.md).
+The link of a Spotify song or of a whole playlist finds the same songs on YouTube and plays them from there. Apart from that, a switch makes the music sound in the panel instead of the overlay. The decisions, and how it is tested, are in [ROADMAP-K.md](ROADMAP-K.md).
 
 ## Plan H: usage and error statistics (done)
 
@@ -98,6 +98,7 @@ Steps:
 2. **F2. Postgres**: a Postgres dialect in `libs/db`, migrations running on both, and CI running the integration tests against Postgres. Known work: migrations `001` and `002` are raw SQLite DDL (Postgres needs its own baseline, with `GENERATED ... AS IDENTITY`), and the export orders by `rowid` (aliases, defaults, events, and timers need order columns).
 3. **F3. Split processes**: a bus over Postgres `LISTEN/NOTIFY` (or Redis), ECS (the API with N replicas, the bot with one task), RDS, and Secrets Manager. Panel sessions are already in the database (`panel_session`).
 4. **F4. Multi-tenant**: EventSub chat with a shared bot (`user:bot` / `channel:bot`) instead of tmi.js; endpoint commands with an allowlist or blocked private and metadata addresses, timeouts, a size limit, and quotas; sharding by channel.
+5. Review YouTube and Spotify for the web version: quotas, caching of found songs, and a queue per channel.
 
 ## Known limitations
 

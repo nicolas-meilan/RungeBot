@@ -658,3 +658,43 @@ describe('a canvas that became smaller', () => {
     expect(parsed.music!.settings.layout).toEqual({ x: 160, y: 90, width: 480, height: 270 });
   });
 });
+
+describe('what is counted of the music for the anonymous statistics', () => {
+  it('is how many songs and where they came from, and what could not be read: never which', async () => {
+    await turnOn();
+    const { createServices } = await import('@runge-bot/core/useCases/index');
+    const counted: Record<string, number> = {};
+    const onMusicUsage = vi.fn((channelId: number, usage: string, count: number) => {
+      expect(channelId).toBe(OWNER_USER_ID);
+      counted[usage] = (counted[usage] ?? 0) + count;
+    });
+    const service = createServices(getBootedRepos(), { http: channel.http, onMusicUsage }).music;
+    const requester = { twitchId: '1', name: 'viewer' };
+    mockSpotify(network, {
+      [SPOTIFY_ID]: spotifyTrack('Song', ['Artist'], 200),
+      [spotifyId(1)]: spotifyPlaylist([{ title: 'Song', artists: 'Artist' }, { title: 'Nothing like it', artists: 'Nobody' }]),
+    });
+    network.use(http.post('https://www.youtube.com/youtubei/v1/search', () => HttpResponse.json(searchResults([{ id: videoId(1), title: 'Artist - Song', channel: 'Artist', length: '3:20' }]))));
+    await service.request(OWNER_USER_ID, videoLink(2), requester, { limit: 'none' });
+    await service.request(OWNER_USER_ID, 'some song', requester, { limit: 'none' });
+    await service.addToPlaylist(OWNER_USER_ID, `spotify:track:${SPOTIFY_ID}`);
+    // One that was already there is not a song added.
+    await expect(service.addToPlaylist(OWNER_USER_ID, videoLink(1))).rejects.toThrow();
+    expect(counted).toEqual({ songs_youtube_link: 1, songs_by_name: 1, songs_spotify_link: 1 });
+
+    await service.clearPlaylist(OWNER_USER_ID);
+    await service.importSpotifyPlaylist(OWNER_USER_ID, spotifyId(1));
+    await service.importPlaylist(OWNER_USER_ID, 'youtube', [videoId(3), videoId(4)]);
+    expect(counted).toMatchObject({ playlists_spotify: 1, playlists_youtube: 1, playlist_songs: 4, playlist_songs_added: 3 });
+
+    network.use(
+      http.get('https://open.spotify.com/embed/:kind/:id', () => HttpResponse.html('<html>New</html>')),
+      http.post('https://www.youtube.com/youtubei/v1/search', () => new HttpResponse(null, { status: 429 })),
+    );
+    await expect(service.addToPlaylist(OWNER_USER_ID, `spotify:track:${SPOTIFY_ID}`)).rejects.toThrow('Spotify is not answering.');
+    await expect(service.addToPlaylist(OWNER_USER_ID, 'another song')).rejects.toThrow('The search is not working now.');
+    network.use(http.post('https://www.youtube.com/youtubei/v1/search', () => HttpResponse.json({})));
+    await expect(service.addToPlaylist(OWNER_USER_ID, 'another song')).rejects.toThrow('The search is not working now.');
+    expect(counted).toMatchObject({ spotify_unreadable: 1, youtube_unanswered: 1, youtube_unreadable: 1, songs_by_name: 1 });
+  });
+});

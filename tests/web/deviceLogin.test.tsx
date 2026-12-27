@@ -51,6 +51,8 @@ const installBridge = (): DesktopBridge => {
     setUnsavedChanges: vi.fn(async () => undefined),
     onCloseRequested: () => () => undefined,
     confirmClose: vi.fn(async () => undefined),
+    setListening: vi.fn(async () => undefined),
+    takeListening: vi.fn(async () => null),
   };
   (window as unknown as Record<string, unknown>)[DESKTOP_BRIDGE_KEY] = bridge;
   return bridge;

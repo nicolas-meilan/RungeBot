@@ -80,8 +80,17 @@ export const musicStateSchema = z.object({
   playerConnected: z.boolean(),
   /** The overlay of the alerts is open. */
   overlayConnected: z.boolean(),
+  /** The music sounds in RungeBot, not in the overlay: `playerConnected` is then of that player. */
+  listening: z.boolean(),
 });
 export type MusicState = z.infer<typeof musicStateSchema>;
+
+/** PUT /music/listen: hear the music in RungeBot instead of the overlay, until it is turned off or the channel goes live. */
+export const musicListenInputSchema = z.object({ on: z.boolean() }).strict();
+export type MusicListenInput = z.infer<typeof musicListenInputSchema>;
+/** Its answer: the page that plays it, or null when it was turned off. */
+export const musicListenSchema = z.object({ url: z.url().nullable() });
+export type MusicListen = z.infer<typeof musicListenSchema>;
 
 /** PUT /music/settings: only what changes. */
 export const musicSettingsChangesSchema = musicSettingsSchema.omit({ volume: true, paused: true }).partial().strict();
