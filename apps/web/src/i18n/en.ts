@@ -76,7 +76,6 @@ export const en = {
       musicLink: 'Write the link of a song on YouTube or Spotify.',
       musicSong: 'Write the name of a song, or its YouTube or Spotify link.',
       musicNoMatch: 'That song was not found. Try another link.',
-      musicLive: 'You are live, so the music plays in your stream. You can listen to it here when you finish.',
       spotifySongMissing: 'That song is not on Spotify.',
       spotifyPlaylistMissing: 'That Spotify playlist is private or does not exist.',
       spotifyPlaylistEmpty: 'That Spotify playlist has no songs.',
@@ -858,7 +857,8 @@ export const en = {
     },
     listen: {
       label: 'Listen in RungeBot',
-      hint: 'The music sounds here and not in your overlay. It goes back to the overlay when you turn this off or go live.',
+      hint: 'The music sounds here and not in your overlay. It goes back to the overlay when you turn this off or start a stream.',
+      live: 'You are live: your stream only has this music if it captures the sound of your PC.',
       here: 'Playing in RungeBot',
       stop: 'Stop listening in RungeBot',
       player: 'Music player',

@@ -2,6 +2,8 @@ import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MusicState } from '@runge-bot/contracts/music';
+import { useCurrentChannel } from '../../channel/currentChannel';
+import { useChannelStatus } from '../../channel/useChannelStatus';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Toggle } from '../../ui/Switch';
@@ -33,6 +35,14 @@ const VolumeControl = ({ volume }: { volume: number }) => {
     }, VOLUME_DELAY_MS);
   };
   return <Volume inline id={id} label={t('music.volume', { volume: value })} value={value} onChange={change} />;
+};
+
+/** While live, who listens here has to know that the overlay is silent. */
+const LiveNotice = () => {
+  const { t } = useTranslation();
+  const channel = useCurrentChannel();
+  const { data: status } = useChannelStatus(channel.id);
+  return status?.online ? <p className="m-0 basis-full text-[13px] text-fg-muted">{t('music.listen.live')}</p> : null;
 };
 
 /** How long the page that plays may be missing (it loads again, it moves to another window) before this one takes the music. */
@@ -107,6 +117,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
         <ConnectionPill connected={playerConnected || listening}>{source}</ConnectionPill>
         {onSourceOpenChange && !listening && <OverlaySource guideTarget="music-source" onOpenChange={onSourceOpenChange} />}
         {enabled && !playerConnected && !listening && <p className="m-0 basis-full text-[13px] text-fg-muted">{t(`music.player.${missing}`)}</p>}
+        {listening && <LiveNotice />}
       </div>
     </Card>
   );

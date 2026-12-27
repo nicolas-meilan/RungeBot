@@ -59,7 +59,6 @@ export const KNOWN_SERVER_ERRORS: ReadonlyArray<readonly [RegExp, KnownError]> =
   [/^Only links of a song on YouTube or Spotify work\.$/, 'musicLink'],
   [/^Write the name of a song, or its YouTube or Spotify link, after the command\.$/, 'musicSong'],
   [/^That song was not found\. Try another link\.$/, 'musicNoMatch'],
-  [/^You are live: the music plays in your stream\.$/, 'musicLive'],
   [/^That song is not on Spotify\.$/, 'spotifySongMissing'],
   [/^That Spotify playlist is private or does not exist\.$/, 'spotifyPlaylistMissing'],
   [/^That Spotify playlist has no songs\.$/, 'spotifyPlaylistEmpty'],

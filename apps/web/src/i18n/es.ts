@@ -78,7 +78,6 @@ export const es: Translation = {
       musicLink: 'Escribe el enlace de una canción de YouTube o de Spotify.',
       musicSong: 'Escribe el nombre de una canción, o su enlace de YouTube o de Spotify.',
       musicNoMatch: 'No se encontró esa canción. Prueba con otro enlace.',
-      musicLive: 'Estás en vivo, así que la música suena en tu stream. Podrás escucharla aquí cuando termines.',
       spotifySongMissing: 'Esa canción no está en Spotify.',
       spotifyPlaylistMissing: 'Esa playlist de Spotify es privada o no existe.',
       spotifyPlaylistEmpty: 'Esa playlist de Spotify no tiene canciones.',
@@ -861,6 +860,7 @@ export const es: Translation = {
     listen: {
       label: 'Escuchar en RungeBot',
       hint: 'La música suena aquí y no en tu overlay. Vuelve al overlay cuando lo apagas o empiezas un stream.',
+      live: 'Estás en vivo: tu stream solo tiene esta música si captura el sonido de tu PC.',
       here: 'Suena en RungeBot',
       stop: 'Dejar de escuchar en RungeBot',
       player: 'Reproductor de música',
