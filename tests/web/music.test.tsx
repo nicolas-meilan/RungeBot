@@ -524,6 +524,33 @@ describe('listening in RungeBot', () => {
     expect((await toggle()).getAttribute('aria-checked')).toBe('true');
   });
 
+  it('takes the music, paused, when the window that played it was closed', async () => {
+    const state = musicState({ queue: [song(1)], listening: true, playerConnected: false, settings: { paused: true } });
+    const asked = mockListen(state);
+    await openPage();
+    await waitFor(() => expect(player()?.src).toBe(PLAYER), { timeout: 3_000 });
+    expect(asked).toEqual([true]);
+    expect(screen.queryByText('It is playing in another window of RungeBot.')).toBeNull();
+    expect((await toggle()).getAttribute('aria-checked')).toBe('true');
+    screen.getByRole('button', { name: 'Play' });
+  });
+
+  it('asks only once when it cannot take it, and not while the other window may come back', async () => {
+    const state = musicState({ queue: [song(1)], listening: true, playerConnected: false });
+    const asked = mockListen(state, { fail: 'You are live: the music plays in your stream.' });
+    const events = mockPanelEvents();
+    await openPage();
+    await toggle();
+    expect(screen.queryByText('It is playing in another window of RungeBot.')).toBeNull();
+    await new Promise((resolve) => { setTimeout(resolve, 1_200); });
+    expect(asked).toEqual([]);
+    state.settings.paused = true;
+    events.send({ type: 'channel.changed', channelId: CHANNEL, resource: 'music' });
+    await waitFor(() => expect(asked).toEqual([true]), { timeout: 3_000 });
+    await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+    expect(asked).toEqual([true]);
+  });
+
   it('takes the music from the floating window of the desktop app, and tells it what plays', async () => {
     const setListening = vi.fn(async () => undefined);
     vi.stubGlobal('rungeDesktop', { takeListening: async () => ({ channelId: CHANNEL, url: PLAYER }), setListening, getUpdate: async () => ({ status: 'none' }), onUpdate: () => () => undefined, onCloseRequested: () => () => undefined, setUnsavedChanges: async () => undefined });

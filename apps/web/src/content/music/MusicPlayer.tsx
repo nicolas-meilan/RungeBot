@@ -35,6 +35,9 @@ const VolumeControl = ({ volume }: { volume: number }) => {
   return <Volume inline id={id} label={t('music.volume', { volume: value })} value={value} onChange={change} />;
 };
 
+/** How long the page that plays may be missing (it loads again, it moves to another window) before this one takes the music. */
+const TAKE_DELAY_MS = 1_000;
+
 /** What plays and its controls and, for the broadcaster, where its video shows. `onSourceOpenChange` is for the guide, which gives way to that dialog. */
 export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; onSourceOpenChange?: (open: boolean) => void }) => {
   const { t } = useTranslation();
@@ -43,6 +46,18 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
   const { listen, pending: moving, here, setSlot } = useListen();
   const { settings, queue: [current], hasPrevious, playerConnected, overlayConnected, listening } = state;
   const { enabled, paused, separateSource } = settings;
+  // The window that played it was closed: the music waits here, paused, for the person to go on.
+  const orphan = !!onSourceOpenChange && !!current && enabled && listening && paused && !playerConnected && !here && !moving;
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!listening || playerConnected) tried.current = false;
+    if (!orphan || tried.current) return undefined;
+    const timer = window.setTimeout(() => {
+      tried.current = true;
+      void listen(true);
+    }, TAKE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [orphan, listening, playerConnected, listen]);
   // With a source of its own, the overlay can be open and the music still have nowhere to play.
   const missing = !separateSource ? 'openOverlay' : overlayConnected ? 'addSource' : 'openSource';
   const source = listening ? t('music.listen.here') : separateSource ? t(playerConnected ? 'music.separate.connected' : 'music.separate.disconnected') : undefined;
@@ -77,7 +92,7 @@ export const MusicPlayer = ({ state, onSourceOpenChange }: { state: MusicState; 
         </div>}
       </div>
       {onSourceOpenChange && (listening
-        ? <div ref={setSlot} className="grid aspect-video w-full place-items-center rounded-xl bg-black p-4 text-center text-sm text-white/70">{!current ? t('music.listen.nothing') : !here && t('music.listen.elsewhere')}</div>
+        ? <div ref={setSlot} className="grid aspect-video w-full place-items-center rounded-xl bg-black p-4 text-center text-sm text-white/70">{!current ? t('music.listen.nothing') : !here && playerConnected && t('music.listen.elsewhere')}</div>
         : <MusicVideo state={state} />)}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         {onSourceOpenChange && (

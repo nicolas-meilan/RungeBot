@@ -93,27 +93,43 @@ export class MusicPlayers implements OverlayListener {
     this.options.onChange?.(channelId);
   }
 
+  private hasPanelPlayer(channel: ChannelPlayers): boolean {
+    return [...channel.players.keys()].some(({ source }) => source === 'panel');
+  }
+
   private closePanelPlayers(channel: ChannelPlayers): void {
     clearTimeout(channel.listening?.timer);
     for (const { connection } of channel.players.values()) if (connection.source === 'panel') connection.close();
   }
 
-  /** Its player closed: unless another opens soon, the music pauses. It never starts to sound in the overlay by itself. */
+  /**
+   * No page plays it: unless one opens soon, the music pauses where it was, still in RungeBot, for the panel to take it up.
+   * It never starts to sound in the overlay by itself.
+   */
   private waitForPanelPlayer(channelId: number, channel: ChannelPlayers): void {
     if (!channel.listening) return;
     clearTimeout(channel.listening.timer);
-    channel.listening.timer = setTimeout(() => this.losePanelPlayer(channelId, channel), PANEL_PLAYER_WAIT_MS);
-    channel.listening.timer.unref();
+    const { listening } = channel;
+    listening.timer = setTimeout(() => {
+      listening.timer = undefined;
+      void this.pausePanel(channelId);
+    }, PANEL_PLAYER_WAIT_MS);
+    listening.timer.unref();
   }
 
-  private losePanelPlayer(channelId: number, channel: ChannelPlayers): void {
-    const { listening } = channel;
-    if (!listening) return;
-    this.music.saveSettings(channelId, { paused: true }).then(() => {
-      if (channel.listening === listening) this.stopListening(channelId);
-    }).catch((error: unknown) => {
+  private async pausePanel(channelId: number): Promise<void> {
+    try {
+      await this.music.saveSettings(channelId, { paused: true });
+    } catch (error) {
       logger.error('Could not pause the music of the panel:', error instanceof Error ? error.message : error);
-    });
+    }
+  }
+
+  /** The browser refuses to play in the panel: the music pauses, and is the overlay's again. */
+  private async losePanelPlayer(channelId: number, { listening }: ChannelPlayers): Promise<void> {
+    if (!listening) return;
+    await this.pausePanel(channelId);
+    if (this.channels.get(channelId)?.listening === listening) this.stopListening(channelId);
   }
 
   /** Stops the music while something else sounds, without touching the pause of the channel. */
@@ -145,7 +161,7 @@ export class MusicPlayers implements OverlayListener {
   public overlayClosed(channelId: number, connection: OverlayConnection): void {
     const channel = this.channels.get(channelId);
     if (!channel?.players.delete(connection)) return;
-    if (connection.source === 'panel' && ![...channel.players.keys()].some(({ source }) => source === 'panel')) this.waitForPanelPlayer(channelId, channel);
+    if (connection.source === 'panel' && !this.hasPanelPlayer(channel)) this.waitForPanelPlayer(channelId, channel);
     if (channel.chosen?.connection === connection) {
       channel.chosen = undefined;
       // Another one takes the song, or the panel says there is none.
@@ -157,7 +173,10 @@ export class MusicPlayers implements OverlayListener {
   private async handle(channelId: number, connection: OverlayConnection, message: MusicOverlayMessage): Promise<void> {
     if (message.type === 'MUSIC_READY') {
       const channel = this.channelOf(channelId);
-      if (connection.source === 'panel') clearTimeout(channel.listening?.timer);
+      if (connection.source === 'panel' && channel.listening) {
+        clearTimeout(channel.listening.timer);
+        channel.listening.timer = undefined;
+      }
       const known = channel.players.get(connection);
       if (known?.active === message.active) return;
       if (known) known.active = message.active;
@@ -173,7 +192,7 @@ export class MusicPlayers implements OverlayListener {
     if (!channel || !player) return;
     if (message.type === 'MUSIC_BLOCKED') {
       player.blocked = true;
-      if (connection.source === 'panel') this.losePanelPlayer(channelId, channel);
+      if (connection.source === 'panel') await this.losePanelPlayer(channelId, channel);
       await this.sync(channelId);
       return;
     }
@@ -251,6 +270,8 @@ export class MusicPlayers implements OverlayListener {
       channel.failedPlaylistSongs = 0;
     }
     if (channel.progress?.itemId !== current?.id) channel.progress = undefined;
+    // Started from the chat while no page plays it.
+    if (channel.listening && !channel.listening.timer && !settings.paused && !this.hasPanelPlayer(channel)) this.waitForPanelPlayer(channelId, channel);
     const paused = settings.paused || this.held.has(channelId);
     const { seconds = 0, at = 0 } = channel.progress ?? {};
     // Since the last time the player said where it goes.

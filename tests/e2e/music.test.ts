@@ -96,8 +96,8 @@ it('sounds in RungeBot or in the overlay, never in both', async () => {
   const panelContext = await open(1360, 850);
   const [name, value] = cookie.split(';')[0]!.split('=');
   await panelContext.addCookies([{ name: name!, value: value!, url }]);
-  const panel = await panelContext.newPage();
-  await panel.addInitScript(`localStorage.setItem('runge_bot_manual_music_created:${publicId}', '1')`);
+  await panelContext.addInitScript(`localStorage.setItem('runge_bot_manual_music_created:${publicId}', '1')`);
+  let panel = await panelContext.newPage();
 
   let watching = true;
   let atOnce = 0;
@@ -124,7 +124,8 @@ it('sounds in RungeBot or in the overlay, never in both', async () => {
   try {
     await panel.goto(`${url}/channels/${publicId}/music`);
     await sounds(obs, 1);
-    const toggle = panel.getByRole('switch', { name: 'Escuchar en RungeBot' });
+    const toggleOf = (page: Page) => page.getByRole('switch', { name: 'Escuchar en RungeBot' });
+    const toggle = toggleOf(panel);
     await toggle.waitFor();
     await shot('1-off');
     // Its place in the row: the switch at the left, the volume at the right, on the same line.
@@ -165,6 +166,20 @@ it('sounds in RungeBot or in the overlay, never in both', async () => {
     await sounds(panel, 2);
     await silent(obs);
 
+    // Its page is closed: the music waits, paused, and the next one goes on with it.
+    await panel.close();
+    await vi.waitFor(async () => expect((await request(url, `/api/channels/${publicId}/music`, { cookie })).body).toMatchObject({ listening: true, settings: { paused: true } }), { timeout: 20_000 });
+    panel = await panelContext.newPage();
+    await panel.goto(`${url}/channels/${publicId}/music`);
+    await panel.getByTitle('Reproductor de música').waitFor();
+    await silent(panel);
+    await silent(obs);
+    expect(await panel.getByText('Está sonando en otra ventana de RungeBot.').count()).toBe(0);
+    await panel.getByRole('button', { name: 'Reproducir', exact: true }).click();
+    await sounds(panel, 2);
+    await silent(obs);
+    await panel.getByRole('link', { name: 'Comandos' }).click();
+
     // Off: back to the overlay.
     await panel.getByRole('button', { name: 'Dejar de escuchar en RungeBot' }).click();
     await sounds(obs, 2);
@@ -172,14 +187,14 @@ it('sounds in RungeBot or in the overlay, never in both', async () => {
 
     // On again, and the channel goes live: the stream has its music.
     await panel.getByRole('link', { name: 'Música' }).click();
-    await toggle.click();
+    await toggleOf(panel).click();
     await sounds(panel, 2);
     const online = { running: true, online: true, paused: null };
     supervisor.getChannelStatus.mockReturnValue(online);
     supervisor.options.onStatusChange!(OWNER_USER_ID, online);
     await sounds(obs, 2);
     await silent(panel);
-    await vi.waitFor(async () => expect(await toggle.getAttribute('aria-checked')).toBe('false'), { timeout: 5_000 });
+    await vi.waitFor(async () => expect(await toggleOf(panel).getAttribute('aria-checked')).toBe('false'), { timeout: 5_000 });
   } finally {
     watching = false;
     await watch;

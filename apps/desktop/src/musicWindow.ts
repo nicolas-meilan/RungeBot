@@ -23,6 +23,16 @@ export const parseListening = (value: unknown, appOrigin: string): MusicListenin
   return origin === appOrigin && /^\/overlay\/[\w-]+$/.test(pathname) && searchParams.get('source') === 'panel' ? parsed.data : undefined;
 };
 
+/** The person closed the window: the music pauses at once, instead of when the server notices that nobody plays it. */
+export const pauseListening = async (appOrigin: string, channelId: string, request: (url: string, init?: Parameters<typeof fetch>[1]) => Promise<Response>): Promise<void> => {
+  const music = `${appOrigin}/api/channels/${encodeURIComponent(channelId)}/music`;
+  const answer = await request(music);
+  // The window also closes when the stream takes the music back, which goes on.
+  if (!answer.ok || !(await answer.json() as { listening?: unknown }).listening) return;
+  const paused = await request(`${music}/player`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'pause' }) });
+  if (!paused.ok) throw new Error(`The server answered ${paused.status}.`);
+};
+
 /** Where it was left, whole inside a screen; the corner of the main one the first time, or when its screen is gone. */
 export const loadMusicWindow = (dir: string, workAreas: readonly Rectangle[]): Rectangle => {
   let saved: Partial<Rectangle> = {};

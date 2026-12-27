@@ -441,11 +441,12 @@ describe('listening in RungeBot', () => {
     await expect(state()).resolves.toMatchObject({ listening: true, settings: { paused: false } });
   });
 
-  it('pauses the music when its player closes and none opens again, instead of sounding in the overlay', async () => {
+  it('pauses the music when its player closes and none opens again, and the panel goes on from there', async () => {
     const alerts = await openOverlay();
     const address = await turnOnHere();
     const panel = await openPanel(address);
     await panel.plays(1);
+    panel.send({ type: 'MUSIC_PROGRESS', id: panel.last().song!.id, seconds: 42 });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const closed = new Promise((resolve) => { panel.socket.once('close', resolve); });
     panel.socket.close();
@@ -456,9 +457,34 @@ describe('listening in RungeBot', () => {
     await expect(state()).resolves.toMatchObject({ listening: true, settings: { paused: false } });
     await vi.advanceTimersByTimeAsync(2_000);
     vi.useRealTimers();
-    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: false, settings: { paused: true } }));
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: true, playerConnected: false, settings: { paused: true } }));
+    expect(alerts.last().song).toBeNull();
+    // Another window takes it: paused, at that second, until the person goes on.
+    const back = await openPanel(await turnOnHere());
+    await back.plays(1);
+    expect(back.last()).toMatchObject({ paused: true, song: { startSeconds: 42 } });
+    await api('/player', { method: 'POST', body: { action: 'play' } });
+    await vi.waitFor(() => expect(back.last().paused).toBe(false));
+    expect(alerts.last().song).toBeNull();
+    await listen(false);
     await alerts.plays(1);
-    expect(alerts.last().paused).toBe(true);
+  });
+
+  it('pauses again when it is started from the chat and no page plays it', async () => {
+    const panel = await openPanel(await turnOnHere());
+    await panel.plays(1);
+    await api('/player', { method: 'POST', body: { action: 'pause' } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const closed = new Promise((resolve) => { panel.socket.once('close', resolve); });
+    panel.socket.close();
+    await closed;
+    await vi.waitFor(async () => { expect((await state()).playerConnected).toBe(false); });
+    await vi.advanceTimersByTimeAsync(16_000);
+    await api('/player', { method: 'POST', body: { action: 'play' } });
+    await expect(state()).resolves.toMatchObject({ listening: true, settings: { paused: false } });
+    await vi.advanceTimersByTimeAsync(16_000);
+    vi.useRealTimers();
+    await vi.waitFor(async () => expect(await state()).toMatchObject({ listening: true, settings: { paused: true } }));
   });
 
   it('goes on when its page loads again or moves to the floating window', async () => {
