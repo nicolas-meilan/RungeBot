@@ -332,7 +332,7 @@ export class EventSubConnection {
     if (this.stopped) return;
     this.streamMayHaveChanged = true;
     const wait = this.delays.next();
-    logger.info(`Reconnecting websocket in ${wait / 1_000} seconds...`);
+    logger.info(`Reconnecting websocket in ${(wait / 1_000).toFixed(1)} seconds...`);
     clearTimeout(this.reconnectionTimeout);
     this.reconnectionTimeout = setTimeout(() => {
       this.reconnectionTimeout = undefined;
