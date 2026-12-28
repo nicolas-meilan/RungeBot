@@ -11,6 +11,8 @@ import type { OverlayConnection, OverlayListener } from './botEvents';
 const MAX_FAILED_PLAYLIST_SONGS = 5;
 /** How long the player of RungeBot may be missing (it opens, the page reloads, the music moves to the floating window) before the music pauses. */
 const PANEL_PLAYER_WAIT_MS = 15_000;
+/** What the page that stops gets to go silent before another one starts, so the music never sounds in both. */
+const HANDOVER_MS = 300;
 /** The player says where the song goes this often at most (apps/overlay/src/music.ts). */
 const MAX_PROGRESS_AGE_SECONDS = 5;
 
@@ -255,6 +257,7 @@ export class MusicPlayers implements OverlayListener {
 
   private async send(channelId: number, channel: ChannelPlayers): Promise<void> {
     const settings = await this.music.getSettings(channelId);
+    const previous = channel.chosen;
     this.choose(channelId, channel, channel.listening ? 'panel' : settings.separateSource ? 'music' : 'alerts');
     let current: MusicQueueItem | undefined;
     if (settings.enabled) {
@@ -276,9 +279,12 @@ export class MusicPlayers implements OverlayListener {
     const { seconds = 0, at = 0 } = channel.progress ?? {};
     // Since the last time the player said where it goes.
     const startSeconds = seconds + (paused || !at ? 0 : Math.min(MAX_PROGRESS_AGE_SECONDS, Math.floor((Date.now() - at) / 1000)));
-    for (const player of channel.players.values()) {
-      player.connection.send(JSON.stringify(this.message({ ...settings, paused }, player === channel.chosen ? current : undefined, startSeconds)));
-    }
+    const { chosen } = channel;
+    const tell = (player: Player, song?: MusicQueueItem) => player.connection.send(JSON.stringify(this.message({ ...settings, paused }, song, startSeconds)));
+    for (const player of channel.players.values()) if (player !== chosen) tell(player);
+    if (!chosen) return;
+    if (previous && previous !== chosen && current && !paused) await new Promise((resolve) => { setTimeout(resolve, HANDOVER_MS); });
+    tell(chosen, current);
   }
 
   private message(settings: MusicSettings, song: MusicQueueItem | undefined, startSeconds: number): MusicPlayerMessage {
