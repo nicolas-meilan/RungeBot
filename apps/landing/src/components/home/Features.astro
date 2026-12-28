@@ -31,18 +31,18 @@ const BOT_NAMES = ['runge', 'nicolas', 'LaCuevaBot'];
 
 const items: { key: string; feature: Feature }[] = [
   { key: 'giveaways', feature: f.giveaways },
-  { key: 'overlay', feature: f.overlay },
-  { key: 'aiHelper', feature: f.aiHelper },
   { key: 'music', feature: f.music },
+  { key: 'aiHelper', feature: f.aiHelper },
+  { key: 'commands', feature: f.commands },
+  { key: 'overlay', feature: f.overlay },
   { key: 'ai', feature: f.ai },
   // Two in a row, each with its example below.
-  { key: 'commands', feature: f.commands },
   { key: 'events', feature: f.events },
   { key: 'lists', feature: f.lists },
   { key: 'botName', feature: f.botName },
 ];
 const WIDE = new Set(['giveaways', 'music']);
-const SMALL = new Set(['commands', 'events', 'lists', 'botName']);
+const SMALL = new Set(['events', 'lists']);
 ---
 
 <section class="wrap band" id="features" aria-labelledby="features-title">

@@ -22,7 +22,7 @@ function revealOnScroll(): void {
   elements.forEach((element) => observer.observe(element));
 }
 
-/** The hero chat writes its messages one by one, then starts again. */
+/** The hero's AI window shows its lines one by one, then starts again. */
 function playChat(): void {
   const box = document.querySelector<HTMLElement>('[data-chat]');
   if (!box || reducedMotion()) return;
@@ -240,7 +240,9 @@ function openQuestionFromHash(): void {
 revealOnScroll();
 playChat();
 playLiveAlerts();
-playBattles();
+// After the page: the battle at the top must not slow down its texts.
+if (document.readyState === 'complete') playBattles();
+else addEventListener('load', playBattles, { once: true });
 rotateBotName();
 playMusic();
 setUpCopyButtons();

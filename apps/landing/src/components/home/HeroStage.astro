@@ -1,69 +1,54 @@
 ---
+import { Image } from 'astro:assets';
+import kraken from '../../../../giveaways/public/kraken/thumbnail.webp';
 import type { Messages } from '../../i18n/types';
+import { toLocale } from '../../i18n';
 import Icon from '../Icon.astro';
 
 interface Props {
   t: Messages['home'];
 }
 
+/** The stream with the real kraken battle (scripts/home.ts), the AI that builds a command the chat then uses, and the music the chat asked for. */
 const { t } = Astro.props;
+const { aiHelper, music } = t.features;
+const command = aiHelper.done.match(/!\w+/)![0];
+// index.html by name: the dev server does not serve a folder's index from another app.
+const demo = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}giveaways/kraken/index.html?demo=24&lang=${toLocale(Astro.currentLocale)}&volume=0&fps=30`;
 
-// Stored command texts are in Spanish in every language, as in the bot.
-const COMMANDS = [
-  { alias: '!discord', text: 'Únete al server: discord.gg/…', tag: '5s' },
-  { alias: '!so', text: 'Pasen a ver a {usuario} 💜', tag: 'mods' },
-  { alias: '!abrazo', text: '🤗 {USER.displayName} le da un abrazo a {persona}', tag: '10s' },
-  { alias: '!cola', text: '📋 Cola: {separator=({LIST.cola.value}, ", ")}', tag: '0s' },
+const songs = [
+  { title: music.requests[0], by: 'lunaplays' },
+  { title: music.requests[1], by: 'gonza_tv' },
 ];
-
-const CHAT = [
-  { user: 'sofi.exe', color: '#7ee2a8', text: '!abrazo @lunaplays' },
-  { user: 'RungeBot', bot: true, text: '🤗 sofi.exe le da un abrazo a lunaplays' },
-  // A reaction: a plain message, no command.
-  { user: 'gonza_tv', color: '#f0a8ff', text: 'buenas noches!' },
-  { user: 'RungeBot', bot: true, text: '¡Buenas, gonza_tv! 👋 Ponte cómodo' },
-  { user: 'MateoGG', color: '#fbbf77', text: '!sumarme' },
-  { user: 'RungeBot', bot: true, text: 'MateoGG, estás 3° en la cola' },
-  { user: 'lunaplays', color: '#7cc4ff', text: '@rungebot ¿a qué hora arranca?' },
-  { user: 'RungeBot', bot: true, text: 'Hoy a las 21, ¡no faltes! 💜' },
-];
-
-// The panel's menu, with its icons (lucide, as in the app); Commands is open and AI has its gradient.
-const MENU_ICONS = ['panelHome', 'panelCommands', 'panelReactions', 'panelEvents', 'panelTimers', 'panelLists', 'panelOverlay', 'panelMusic', 'panelGiveaways', 'panelAi', 'panelSettings'] as const;
-const MENU = t.hero.panelMenu.map((label, index) => ({ label, icon: MENU_ICONS[index], active: index === 1, ai: index === 9 }));
-
-const FOLLOWERS = ['lunaplays', 'gonza_tv', 'sofi.exe', 'MateoGG'];
 ---
 
 <div class="stage" role="img" aria-label={t.hero.stageLabel}>
-  <div class="win win-panel" aria-hidden="true">
-    <div class="win-top"><i></i><i></i><i></i><span>RungeBot</span></div>
-    <div class="win-body">
-      <div class="win-side">{MENU.map((item) => <span class:list={{ active: item.active, ai: item.ai }}><Icon name={item.icon} size={13} /><span>{item.label}</span></span>)}</div>
-      <div class="win-main">
-        <div class="row"><span class="dot"></span><span class="text-fg-soft">{t.hero.running}</span><span class="tag">live</span></div>
-        {COMMANDS.map((command) => (
-          <div class="row"><code>{command.alias}</code><em>{command.text}</em><span class="tag">{command.tag}</span></div>
-        ))}
-      </div>
-    </div>
-  </div>
-  <div class="win win-chat" aria-hidden="true">
-    <div class="win-top"><i></i><i></i><i></i><span>{t.hero.chat}</span></div>
-    <ul class="msgs" data-chat>
-      {CHAT.map((line) => (
-        <li class:list={['msg', { 'msg-bot': line.bot }]}>
-          <b style={`color:${line.bot ? 'var(--color-accent)' : line.color}`}>{line.user}:</b> {line.text}
-        </li>
-      ))}
-    </ul>
-  </div>
   <div class="win win-stream" aria-hidden="true">
     <div class="win-top"><i></i><i></i><i></i><span>{t.hero.stream}</span></div>
-    <div class="stream-scene">
+    <div class="battle" data-battle={demo}>
+      <Image src={kraken} alt="" width={kraken.width} loading="eager" />
       <span class="stream-live">{t.hero.live}</span>
       <span class="stream-viewers"><Icon name="people" size={12} />128</span>
-      <div class="live-alert" data-live-alert data-text={t.hero.followAlert} data-names={FOLLOWERS.join(',')}></div>
     </div>
+  </div>
+  <div class="win win-ai" aria-hidden="true">
+    <div class="win-top"><i></i><i></i><i></i><span>✦ {t.hero.ai}</span></div>
+    <div class="talk" data-chat>
+      <p class="talk-ask">{aiHelper.ask}</p>
+      <div class="row"><code>{command}</code><em>🎲 {'{USER.displayName}: {random=(1,6)}'}</em><Icon name="check" size={16} color="var(--color-ok)" /></div>
+      <p><b>sofi.exe:</b> {command}</p>
+      <p><b data-bot>RungeBot:</b> 🎲 sofi.exe: 4</p>
+    </div>
+  </div>
+  <div class="win win-music" aria-hidden="true">
+    <div class="win-top"><i></i><i></i><i></i><span>{music.page}</span></div>
+    <ol>
+      {songs.map((song, index) => (
+        <li class:list={{ on: index === 0 }}>
+          <span class="tile">{index === 0 ? <span class="waves"><i></i><i></i><i></i><i></i></span> : index}</span>
+          <div class="song"><b>{song.title}</b><span>{music.requestedBy.replace('{name}', song.by)}</span></div>
+        </li>
+      ))}
+    </ol>
   </div>
 </div>

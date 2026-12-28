@@ -108,13 +108,9 @@ export interface Messages {
       web: string;
       guide: string;
       stageLabel: string;
-      /** The panel's menu as it reads in the app: home, commands, reactions, events, timers, lists, alerts, music, giveaways, AI, settings. */
-      panelMenu: readonly [string, string, string, string, string, string, string, string, string, string, string];
-      running: string;
-      chat: string;
-      /** The panel's base follow alert (a test keeps it equal), shown by the real alert page. */
-      followAlert: string;
-      /** The stream window that shows the alert: its title and its live badge. */
+      /** The title of the window of the AI. */
+      ai: string;
+      /** The stream window that shows the battle: its title and its live badge. */
       stream: string;
       live: string;
     };
