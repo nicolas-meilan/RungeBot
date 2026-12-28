@@ -417,6 +417,8 @@ describe('listening in RungeBot', () => {
     panel.send({ type: 'MUSIC_PROGRESS', id: panel.last().song!.id, seconds: 10 });
     await expect(listen(false)).resolves.toMatchObject({ status: 200, body: { url: null } });
     await stream.plays(2);
+    // The page that sounded was told to stop well before.
+    expect(panel.socket.readyState).toBe(WebSocket.CLOSED);
     expect(stream.last()).toMatchObject({ paused: false });
     expect(stream.last().song!.startSeconds).toBeGreaterThanOrEqual(10);
     await vi.waitFor(() => expect(panel.socket.readyState).toBe(WebSocket.CLOSED));
