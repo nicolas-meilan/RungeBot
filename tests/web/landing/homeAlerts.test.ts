@@ -7,10 +7,9 @@ import { baseAlertMessage } from '../../../apps/web/src/content/overlay/baseAler
 const texts = (language: 'en' | 'es') => readFileSync(path.resolve(process.cwd(), `apps/landing/src/i18n/${language}.ts`), 'utf8');
 const quoted = (text: string) => `'${text.replace(/'/g, "\\'")}'`;
 
-describe('the alerts the home shows', () => {
-  // The home plays the real alert page with these texts: they must be the panel's base alerts, word for word.
-  it.each(['en', 'es'] as const)('are the panel\'s base follow and sub alerts in %s', (language) => {
-    expect(texts(language)).toContain(`followAlert: ${quoted(baseAlertMessage(language, 'onfollow'))},`);
+describe('the alert the home shows', () => {
+  // The home plays the real alert page with this text: it must be the panel's base alert, word for word.
+  it.each(['en', 'es'] as const)('are the panel\'s base sub alert in %s', (language) => {
     expect(texts(language)).toContain(`subAlert: ${quoted(baseAlertMessage(language, 'onsub'))},`);
   });
 });

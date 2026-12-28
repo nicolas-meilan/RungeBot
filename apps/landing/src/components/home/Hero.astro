@@ -15,11 +15,11 @@ const guide = guideUrl(toLocale(Astro.currentLocale));
 ---
 
 <section class="wrap hero" aria-labelledby="hero-title">
-  <div>
+  <div class="hero-text">
     <p class="kicker">{t.hero.kicker}</p>
     <h1 id="hero-title">{t.hero.title} <span class="shine">{t.hero.titleShine}</span></h1>
     <p class="lead mt-5">{t.hero.lead}</p>
-    <div class="mt-8 grid max-w-[490px] gap-3">
+    <div class="hero-download mt-8 grid max-w-[490px] gap-3">
       <DownloadButton t={t} />
       <div class="flex flex-wrap items-center gap-2">
         <a class="plat plat-ready" href={RELEASES_URL}><Icon name="linux" size={14} />Linux · {t.available}</a>

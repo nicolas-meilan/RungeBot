@@ -17,11 +17,11 @@ ${ABOUT.name} is a chat bot for Twitch with its own OBS overlay, in one desktop 
 ## What it does
 
 - ${features.giveaways.title}: ${features.giveaways.text}
+- ${features.music.title}: ${features.music.text}
 - ${features.commands.title}: ${features.commands.text}
 - ${features.events.title}: ${features.events.text}
 - ${features.botName.title}: ${features.botName.text}
 - ${features.lists.title}: ${features.lists.text}
-- ${features.music.title}: ${features.music.text}
 - ${features.overlay.title}: ${features.overlay.text}
 - ${features.aiHelper.title}: ${features.aiHelper.text}
 - ${features.ai.title}: ${features.ai.text}
