@@ -48,7 +48,7 @@ export const FirstRunPreview = ({ botName, language }: { botName: string; langua
     };
   }, [index, visible, online]);
 
-  const sample = { user: PREVIEW_SAMPLE.user_name, total: PREVIEW_SAMPLE.total, bits: PREVIEW_SAMPLE.bits, raider: PREVIEW_SAMPLE.from_broadcaster_user_name, viewers: PREVIEW_SAMPLE.viewers };
+  const sample = { user: PREVIEW_SAMPLE.user_name, total: PREVIEW_SAMPLE.total, months: PREVIEW_SAMPLE.cumulative_months, bits: PREVIEW_SAMPLE.bits, raider: PREVIEW_SAMPLE.from_broadcaster_user_name, viewers: PREVIEW_SAMPLE.viewers };
   const thanks = previewThanks(language, event);
   return (
     <div className="grid gap-3 sm:grid-cols-[1fr_1.15fr]">

@@ -8,7 +8,7 @@ import { centeredLayout } from './overlayModel';
  * (apps/alerts/alert, and clipviewer for the clip of a raid) with its message in the URL.
  */
 
-export const BASE_ALERT_EVENTS = ['onfollow', 'onsub', 'ongift', 'onbits', 'onraid'] as const;
+export const BASE_ALERT_EVENTS = ['onfollow', 'onsub', 'onresub', 'ongift', 'onbits', 'onraid'] as const;
 export type BaseAlertEvent = typeof BASE_ALERT_EVENTS[number];
 
 /** The tunes of the alert page (its `sound` parameter), as its own script names them. */
@@ -21,6 +21,7 @@ const MESSAGES: Record<Language, Record<BaseAlertEvent, string>> = {
   es: {
     onfollow: '💜 ¡Gracias por el follow, {DATA.user_name}! ✨ ¡Qué bueno verte por aquí! 🎮',
     onsub: '⭐ ¡Gracias por suscribirte, {DATA.user_name}! 💜 ¡Eres increíble! 🎉',
+    onresub: '⭐ ¡Gracias por renovar tu sub, {DATA.user_name}! 💜 ¡Ya van {DATA.cumulative_months} meses! 🎉',
     ongift: '🎁 ¡Gracias por regalar suscripciones, {DATA.user_name}! 💜 ¡Qué generosidad! 🎉',
     onbits: '💎 ¡Gracias por los {DATA.bits} bits, {DATA.user_name}! 🔥 ¡Qué locura! 💜',
     onraid: '💜 ¡Gracias por la raid, {DATA.from_broadcaster_user_name}! 🚀 ¡Bienvenidos todos! 🫶🎮',
@@ -28,6 +29,7 @@ const MESSAGES: Record<Language, Record<BaseAlertEvent, string>> = {
   en: {
     onfollow: '💜 Thanks for the follow, {DATA.user_name}! ✨ Great to see you here! 🎮',
     onsub: '⭐ Thanks for subscribing, {DATA.user_name}! 💜 You are amazing! 🎉',
+    onresub: '⭐ Thanks for resubscribing, {DATA.user_name}! 💜 {DATA.cumulative_months} months and counting! 🎉',
     ongift: '🎁 Thanks for gifting subs, {DATA.user_name}! 💜 So generous! 🎉',
     onbits: '💎 Thanks for the {DATA.bits} bits, {DATA.user_name}! 🔥 So awesome! 💜',
     onraid: '💜 Thanks for the raid, {DATA.from_broadcaster_user_name}! 🚀 Welcome, everyone! 🫶🎮',

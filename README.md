@@ -869,6 +869,7 @@ Events run an action when something happens on the channel. The action can be a 
 | --- | --- |
 | `onfollow` | New follower. |
 | `onsub` | New subscription. |
+| `onresub` | A resubscription shared in chat. |
 | `ongift` | Gifted subscriptions. |
 | `onraid` | Incoming raid. |
 | `onbits` | Bits cheered. |

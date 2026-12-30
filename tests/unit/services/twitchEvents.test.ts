@@ -141,7 +141,7 @@ describe('Twitch EventSub connection', () => {
   it('registers every subscription with the session id when Twitch welcomes the socket', async () => {
     await connection.start();
     await receive({ metadata: { message_type: 'session_welcome' }, payload: { session: { id: 'session-1' } } });
-    await vi.waitFor(() => expect(registered).toHaveLength(9));
+    await vi.waitFor(() => expect(registered).toHaveLength(10));
     expect(registered.map(({ type, version }) => `${type as string}@${version as string}`).sort()).toEqual([
       'channel.channel_points_custom_reward_redemption.add@1',
       'channel.cheer@1',
@@ -149,6 +149,7 @@ describe('Twitch EventSub connection', () => {
       'channel.raid@1',
       'channel.subscribe@1',
       'channel.subscription.gift@1',
+      'channel.subscription.message@1',
       'channel.update@2',
       'stream.offline@1',
       'stream.online@1',
@@ -252,7 +253,7 @@ describe('a lost connection', () => {
     await connection.start();
     const hung = socket();
     await send(welcome());
-    await vi.waitFor(() => expect(registered).toHaveLength(9));
+    await vi.waitFor(() => expect(registered).toHaveLength(10));
     expect(streamReads).toBe(0);
     for (let beat = 0; beat < 12; beat += 1) {
       await wait(10_000);
@@ -270,7 +271,7 @@ describe('a lost connection', () => {
     registered.splice(0);
     await send(welcome('session-2'));
     await vi.waitFor(() => expect(channel.stream.isOnline).toBe(true));
-    expect(registered.map(sessionOf)).toEqual(Array(9).fill('session-2'));
+    expect(registered.map(sessionOf)).toEqual(Array(10).fill('session-2'));
 
     // What the dead socket still had to say comes to nothing, and the new one works.
     hung.emit('message', Buffer.from(JSON.stringify(notification('channel.raid', {}, 'old'))));
@@ -387,13 +388,13 @@ describe('a lost connection', () => {
     }));
     await connection.start();
     await send(welcome());
-    await vi.waitFor(() => expect(attempts).toHaveLength(9));
-    await wait(2_000);
     await vi.waitFor(() => expect(attempts).toHaveLength(10));
+    await wait(2_000);
+    await vi.waitFor(() => expect(attempts).toHaveLength(11));
     await send(keepalive);
     await wait(10_000);
-    await vi.waitFor(() => expect(attempts).toHaveLength(11));
-    expect(attempts.slice(9)).toEqual(['channel.raid', 'channel.raid']);
+    await vi.waitFor(() => expect(attempts).toHaveLength(12));
+    expect(attempts.slice(10)).toEqual(['channel.raid', 'channel.raid']);
   });
 
   it('reconnects when the tokens cannot be loaded', async () => {
@@ -440,7 +441,7 @@ describe('a lost connection', () => {
       await connection.start();
       const previous = socket();
       await send(welcome());
-      await vi.waitFor(() => expect(registered).toHaveLength(9));
+      await vi.waitFor(() => expect(registered).toHaveLength(10));
       await send(reconnect);
       expect(sockets).toHaveLength(2);
       return { previous, next: socket() };
@@ -462,7 +463,7 @@ describe('a lost connection', () => {
       expect(executeTwitchEvent).toHaveBeenCalledTimes(2);
       await wait(10_000);
       expect(sockets).toHaveLength(2);
-      expect(registered).toHaveLength(9);
+      expect(registered).toHaveLength(10);
       expect(deleted).toEqual([]);
 
       next.emit('close', 1006);

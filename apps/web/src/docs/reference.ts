@@ -853,6 +853,22 @@ export const EVENTS: EventReference[] = [
     ],
   },
   {
+    key: 'onresub',
+    twitchType: 'channel.subscription.message',
+    description: { es: 'Alguien renovó su suscripción y lo compartió en el chat.', en: 'Someone resubscribed and shared it in the chat.' },
+    fields: [
+      { path: 'user_name', description: { es: 'El nombre de quien renovó, como se ve en el chat.', en: 'The name of the resubscriber, as the chat shows it.' } },
+      { path: 'user_login', description: { es: 'El usuario de Twitch de quien renovó, en minúsculas.', en: 'The Twitch login of the resubscriber, lowercase.' } },
+      { path: 'user_id', description: { es: 'El ID de Twitch de quien renovó.', en: 'The Twitch ID of the resubscriber.' } },
+      { path: 'tier', description: { es: 'El nivel: `1000`, `2000` o `3000` (1, 2 o 3).', en: 'The tier: `1000`, `2000`, or `3000` (1, 2, or 3).' } },
+      { path: 'cumulative_months', description: { es: 'Cuántos meses lleva suscrito en total.', en: 'How many months they have been subscribed in total.' } },
+      { path: 'streak_months', description: { es: 'Meses seguidos (vacío si no lo comparte).', en: 'Months in a row (empty when not shared).' } },
+      { path: 'duration_months', description: { es: 'Cuántos meses pagó esta vez.', en: 'How many months this subscription lasts.' } },
+      { path: 'message.text', description: { es: 'El mensaje que escribió (puede estar vacío).', en: 'The message they wrote (may be empty).' } },
+      ...CHANNEL_FIELDS,
+    ],
+  },
+  {
     key: 'ongift',
     twitchType: 'channel.subscription.gift',
     description: { es: 'Alguien regaló suscripciones.', en: 'Someone gifted subscriptions.' },

@@ -104,10 +104,10 @@ const byPlace = (entries: ReferenceEntry[]): string => {
 };
 
 /** The fields almost every event has: named once. */
-const CHANNEL_FIELD = /^broadcaster_user_/;
+const SHARED_FIELD = /^(broadcaster_)?user_(id|login|name)$/;
 
 const eventLines = (): string => EVENTS.map(({ key, description, fields }) => (
-  `- ${key}: ${description.en} ${fields.map(({ path }) => path).filter((path) => !CHANNEL_FIELD.test(path)).join(', ')}`
+  `- ${key}: ${description.en} ${fields.map(({ path }) => path).filter((path) => !SHARED_FIELD.test(path)).join(', ')}`
 )).join('\n');
 
 const overlayVariables = (): string => OVERLAY_VARIABLES.map(({ name }) => name).join(', ');
@@ -160,7 +160,7 @@ ${FUNCTIONS.map(entryLine).join('\n')}
 
 ## Events
 
-\`eventsub\` keys, and their \`{DATA.<field>}\` (most also have broadcaster_user_name, _login, _id):
+\`eventsub\` keys, and their \`{DATA.<field>}\` (most also have user_name, _login, _id, and broadcaster_user_name, _login, _id):
 ${eventLines()}
 
 \`powerup\`: \`eventKey\` is the exact title of a channel point reward, lowercase; same fields as onpowerup.

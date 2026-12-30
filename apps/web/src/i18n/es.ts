@@ -427,6 +427,7 @@ export const es: Translation = {
     alerts: {
       onfollow: { title: 'Alerta de follow', description: 'Muestra en pantalla a quien te sigue, con sonido.' },
       onsub: { title: 'Alerta de sub', description: 'Muestra en pantalla cada suscripción nueva.' },
+      onresub: { title: 'Alerta de resub', description: 'Muestra en pantalla quién renovó y cuántos meses lleva.' },
       ongift: { title: 'Alerta de subs regaladas', description: 'Muestra quién regaló suscripciones y cuántas.' },
       onbits: { title: 'Alerta de bits', description: 'Muestra los bits y quién los tiró.' },
       onraid: { title: 'Alerta de raid', description: 'Muestra el canal que llega y reproduce uno de sus clips.' },
@@ -436,6 +437,7 @@ export const es: Translation = {
   eventPresets: {
     onfollow: { title: 'Gracias por el follow', description: 'El bot agradece en el chat a quien te sigue.' },
     onsub: { title: 'Gracias por la sub', description: 'El bot agradece en el chat cada suscripción nueva.' },
+    onresub: { title: 'Gracias por la resub', description: 'El bot agradece a quien renueva su suscripción.' },
     ongift: { title: 'Gracias por las subs regaladas', description: 'El bot agradece a quien regala suscripciones, aunque sea anónimo.' },
     onbits: { title: 'Gracias por los bits', description: 'El bot agradece cada donación de bits, con la cantidad.' },
     onraid: { title: 'Gracias por la raid', description: 'El bot recibe la raid y comparte el canal que llega.' },
@@ -452,6 +454,7 @@ export const es: Translation = {
     preview: {
       onfollow: '{{user}} empezó a seguirte',
       onsub: '{{user}} se suscribió',
+      onresub: '{{user}} renovó su suscripción ({{months}} meses)',
       ongift: '{{user}} regaló {{total}} suscripciones',
       onbits: '{{user}} tiró {{bits}} bits',
       onraid: '{{raider}} llegó con una raid de {{viewers}} personas',
@@ -1081,6 +1084,7 @@ export const es: Translation = {
     labels: {
       onfollow: { label: 'Follow', when: 'Nuevo seguidor.' },
       onsub: { label: 'Suscripción', when: 'Nueva suscripción.' },
+      onresub: { label: 'Resub', when: 'Suscripción renovada.' },
       ongift: { label: 'Subs regaladas', when: 'Suscripciones regaladas.' },
       onbits: { label: 'Bits', when: 'Bits donados.' },
       onraid: { label: 'Raid', when: 'Raid entrante.' },
@@ -1771,7 +1775,7 @@ export const es: Translation = {
   templateAssist: {
     pieces: {
       user: 'Usuario', mentioned: 'Usuario mencionado', random: 'Random', counter: 'Contador', rest: 'Resto del mensaje',
-      raidChannel: 'Nombre del canal', raidViewers: 'Cantidad de espectadores', raidLink: 'Link del canal', bits: 'Cantidad de bits', gifts: 'Cantidad de subs',
+      raidChannel: 'Nombre del canal', raidViewers: 'Cantidad de espectadores', raidLink: 'Link del canal', bits: 'Cantidad de bits', gifts: 'Cantidad de subs', months: 'Cantidad de meses',
       message: 'Mensaje', tier: 'Nivel de la sub', title: 'Título', category: 'Categoría', reward: 'Recompensa', rewardText: 'Texto del canje',
     },
     inChat: 'En el chat',

@@ -65,10 +65,10 @@ describe('toTwitchEvent', () => {
     expect(toTwitchEvent('channel.cheer', { user_name: 'Ana', broadcaster_user_name: 'Streamer' }).username).toBe('Ana');
   });
 
-  it('takes the message from the redemption input or the cheer message', () => {
+  it('takes the message from the redemption input, the cheer message, or the resub one', () => {
     expect(toTwitchEvent('channel.cheer', { message: 'Cheer100 hola' }).message).toBe('Cheer100 hola');
     expect(toTwitchEvent('x', { user_input: 'texto', message: 'otro' }).message).toBe('texto');
-    expect(toTwitchEvent('channel.subscription.message', { message: { text: 'hola' } }).message).toBe('');
+    expect(toTwitchEvent('channel.subscription.message', { message: { text: 'hola' } }).message).toBe('hola');
   });
 
   it('reads the reward title of a redemption', () => {
