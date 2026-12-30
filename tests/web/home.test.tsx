@@ -47,7 +47,7 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
     http.post('/api/channels/:channelId/commands', async ({ request }) => {
       const body = await request.json() as CreateCommand;
       writes.commands.push(body);
-      return HttpResponse.json({ id: nextId++, aliases: body.aliases, definition: body.definition, description: body.description ?? '', allowedRoles: body.allowedRoles ?? [], isSubcommand: body.isSubcommand ?? false });
+      return HttpResponse.json({ id: nextId++, aliases: body.aliases, definition: body.definition, description: body.description ?? '', allowedRoles: body.allowedRoles ?? [], isSubcommand: body.isSubcommand ?? false, counter: 0 });
     }),
     http.put('/api/channels/:channelId/events/eventsub/:key', async ({ request, params }) => {
       const { action } = await request.json() as { action: string };
@@ -68,7 +68,7 @@ const mockChannel = ({ commands = [] as Command[], actions = {} as Record<string
 };
 
 const storedCommand = (id: number, alias: string): Command => ({
-  id, aliases: [alias], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false,
+  id, aliases: [alias], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0,
 });
 
 beforeEach(() => {

@@ -21,7 +21,7 @@ beforeEach(async () => {
 describe('AI guide', () => {
   it('stays small: agents pay for every token', () => {
     // About 4 characters per token.
-    expect(Math.ceil(aiGuide().length / 4)).toBeLessThanOrEqual(4700);
+    expect(Math.ceil(aiGuide().length / 4)).toBeLessThanOrEqual(4750);
   });
 
   it('names every variable, function, and event', () => {

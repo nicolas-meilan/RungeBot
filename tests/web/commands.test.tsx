@@ -8,7 +8,7 @@ import { twitchPreset } from '../../apps/web/src/content/commands/twitchPresets'
 import { chooseOption, findToast, mockPanelEvents, mockSession, network, renderApp, templateValue, writeTemplate } from './helpers';
 
 const HOLA: Command = {
-  id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false,
+  id: 1, aliases: ['hola', 'hi'], definition: { response: 'Hola {user}' }, description: 'Saluda', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0,
 };
 const RANGO: Command = {
   id: 2,
@@ -19,7 +19,7 @@ const RANGO: Command = {
   },
   description: '',
   allowedRoles: ['VIP', 'MOD'],
-  isSubcommand: true,
+  isSubcommand: true, counter: 0,
 };
 
 /** The commands API of channel 1 over an in-memory list; returns what it received. */
@@ -37,7 +37,7 @@ const mockCommands = (initial: Command[] = [HOLA, RANGO]) => {
     http.post('/api/channels/00000000-0000-4000-8000-000000000001/commands', async ({ request }) => {
       const body = await request.json() as Partial<Omit<Command, 'id'>> & Pick<Command, 'aliases' | 'definition'>;
       received.push({ method: 'POST', path: '/commands', body });
-      const created = { description: '', allowedRoles: ['BASIC'], isSubcommand: false, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
+      const created = { description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0, ...body, id: 9, aliases: body.aliases.map((alias) => alias.replace(/^!/, '')) };
       commands.push(created);
       return HttpResponse.json(created, { status: 201 });
     }),
@@ -71,6 +71,24 @@ afterEach(() => {
 });
 
 describe('commands', () => {
+  it('inserts the real variable with a button, shows how it reads, and corrects a mistake', async () => {
+    mockSession();
+    mockCommands();
+    network.use(http.post('/api/channels/:id/templates/preview', async ({ request }) => {
+      const { text } = await request.json() as { text: string };
+      return HttpResponse.json(text.includes('(1-100)')
+        ? { preview: null, problem: { code: 'random', name: '' }, fix: '{random=(1, 100)}' }
+        : { preview: 'Hola Lunita', problem: null, fix: null });
+    }));
+    renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
+    await writeTemplate('Response', '{random=(1-100)}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix it' }));
+    await waitFor(async () => expect(await templateValue('Response')).toBe('{random=(1, 100)}'));
+    await screen.findByText('Hola Lunita');
+    await userEvent.click(screen.getByRole('button', { name: 'User' }));
+    expect(await templateValue('Response')).toContain('{USER.displayName}');
+  });
+
   it('asks before leaving a changed command and discards its draft on confirmation', async () => {
     mockSession();
     mockCommands();
@@ -188,7 +206,7 @@ describe('commands', () => {
   });
 
   it('always lists the subcommands last, keeping the order of each group', async () => {
-    const CHAU: Command = { ...HOLA, id: 3, aliases: ['chau'], isSubcommand: false };
+    const CHAU: Command = { ...HOLA, id: 3, aliases: ['chau'], isSubcommand: false, counter: 0 };
     const SUB: Command = { ...RANGO, id: 4, aliases: ['sub'] };
     mockSession();
     mockCommands([RANGO, HOLA, SUB, CHAU]);
@@ -484,7 +502,7 @@ describe('commands', () => {
 
     it('reuses the same subcommand, and renames it when another command has its name', async () => {
       const { subcommands: [userId] } = twitchPreset('en', 'vip');
-      const stored: Command = { id: 5, aliases: ['userid'], description: '', allowedRoles: ['BASIC'], isSubcommand: true, definition: userId!.definition };
+      const stored: Command = { id: 5, aliases: ['userid'], description: '', allowedRoles: ['BASIC'], isSubcommand: true, counter: 0, definition: userId!.definition };
       mockSession();
       const api = mockCommands([stored]);
       let dialog = await openPresets();
@@ -669,8 +687,8 @@ describe('a simple command editor', () => {
   });
 
   it.each([
-    ['a request', { ...RANGO, isSubcommand: false }],
-    ['a subcommand', { ...HOLA, aliases: ['rango'], isSubcommand: true }],
+    ['a request', { ...RANGO, isSubcommand: false, counter: 0 }],
+    ['a subcommand', { ...HOLA, aliases: ['rango'], isSubcommand: true, counter: 0 }],
   ])('opens at once for %s', async (_case, stored) => {
     mockSession();
     mockCommands([stored]);
@@ -707,9 +725,9 @@ describe('a simple command editor', () => {
     mockSession();
     const api = mockCommands([command({ response: 'Hola' })]);
     edit('abrazo');
-    expect(await screen.findByText(/^Write \{name\} in the response/)).toBeTruthy();
+    expect(await screen.findByText(/^Want viewers to type something/)).toBeTruthy();
     await writeTemplate('Response', '{USER.displayName} abraza a {amigo}');
-    expect(screen.queryByText(/^Write \{name\} in the response/)).toBeNull();
+    expect(screen.queryByText(/^Want viewers to type something/)).toBeNull();
     expect(typed()!.textContent).toBe('Typed like this:!abrazo amigo');
     expect(screen.queryByRole('combobox', { name: 'Separator' })).toBeNull();
 

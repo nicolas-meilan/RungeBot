@@ -20,11 +20,12 @@ import { ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
-import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import type { TemplateContext } from '../../docs/model';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateAssist } from '../template/TemplateAssist';
 import { TemplateField } from '../template/TemplateField';
+import { CommandCounter } from './CommandCounter';
 import { channelPath, useChannelQuery } from '../resources';
 import { useItemForm } from '../useItemForm';
 import { firstCommandInitial } from './FirstCommandCoach';
@@ -127,6 +128,9 @@ const HeaderRows = ({ headers, onChange }: { headers: Header[]; onChange: (heade
   );
 };
 
+/** Whether the text shows the command's own counter, and not only that of another. */
+const showsCounter = (text: string): boolean => /(?<![\w.])COUNTER(?![\w.])/.test(text);
+
 /** What only some commands need: whoever starts out does not have to see it. */
 const usesAdvanced = ({ hasRequest, isSubcommand }: CommandForm): boolean => hasRequest || isSubcommand;
 
@@ -172,9 +176,11 @@ const readDraft = (key: string, initial: CommandForm, isNew: boolean): CommandFo
 };
 
 /** The fields of a command. The server checks the rules and answers with the chat's message. */
-const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, saving, firstTime = false, onVariablesOpenChange }: {
+const CommandFormView = ({ commandId, stored, initial, submitLabel, onSave, onError, saving, firstTime = false, onVariablesOpenChange }: {
   /** The command being edited; none for a new one. */
   commandId?: number;
+  /** As the channel has it now, for its counter. */
+  stored?: Command;
   initial: CommandForm;
   /** A new command: the help shows how to write it, not only its links. */
   firstTime?: boolean;
@@ -228,10 +234,6 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
   const nameOwner = form.preset && storedCommands.data?.find(({ aliases }) => aliases.some((alias) => typedAliases.includes(alias)));
   const takenName = nameOwner?.aliases.find((alias) => typedAliases.includes(alias));
 
-  const guide = (
-    <EditorGuide kind="command" contexts={responseContexts} target={responseTarget} compact={!firstTime} />
-  );
-
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} onDiscard={() => sessionStorage.removeItem(draftKey)} />
@@ -249,9 +251,7 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
           {form.preset.needsNewLogin && <p className="m-0">{t('twitchPresets.needsNewLogin')}</p>}
         </div>
       )}
-      {firstTime && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('commandEditor.formLabel')}>
-        {!firstTime && guide}
       <Card>
         <CardHeader title={t('commandEditor.commandSection.title')} icon={<SquareTerminal aria-hidden />} description={t('commandEditor.commandSection.description')} />
         <Field label={t('commandEditor.aliases')} htmlFor={`${id}-aliases`} hint={t('commandEditor.aliasesHint')}>
@@ -262,10 +262,17 @@ const CommandFormView = ({ commandId, initial, submitLabel, onSave, onError, sav
           label={t('commandEditor.response')}
           labelAction={<span data-first-create={firstTime ? 'commands-variables' : undefined}><TemplateHelp contexts={responseContexts} target={responseTarget} firstCreatePanelTarget={firstTime ? 'commands-variablesPanel' : undefined} onOpenChange={onVariablesOpenChange} /></span>}
           htmlFor={`${id}-response`}
-          hint={t(form.hasRequest ? 'commandEditor.responseRequestHint' : 'commandEditor.responseHint')}
+          hint={form.hasRequest ? t('commandEditor.responseRequestHint') : undefined}
         >
           <TemplateField ref={responseField} id={`${id}-response`} label={t('commandEditor.response')} contexts={responseContexts} data-first-create="commands-reply" value={form.response} onChange={(value) => set('response', value)} required />
         </Field>
+        <TemplateAssist
+          channelId={channel.id}
+          input={{ kind: 'command', text: form.response, hasRequest: form.hasRequest, alias: stored?.aliases[0] }}
+          target={responseTarget}
+          onFix={(text) => set('response', text)}
+          aside={stored && showsCounter(form.response) && <CommandCounter channelId={channel.id} alias={stored.aliases[0]!} counter={stored.counter} />}
+        />
         <CommandArguments form={form} onChange={set} />
         <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
           <Field label={t('common.description')} htmlFor={`${id}-description`} hint={t('commandEditor.descriptionHint')}>
@@ -407,6 +414,7 @@ const EditCommand = ({ channelId, command }: { channelId: string; command: Comma
     <Stack>
       <CommandFormView
         commandId={command.id}
+        stored={command}
         initial={toCommandForm(command)}
         submitLabel={t('common.save')}
         saving={save.isPending}

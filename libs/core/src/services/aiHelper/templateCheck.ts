@@ -42,7 +42,7 @@ type Where = 'command' | 'subcommand' | 'reaction' | 'event' | 'timer' | 'expira
 
 const EVERYWHERE: RuntimeVariable[] = ['BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'LIST', 'CHATTERS'];
 const VARIABLES: Record<Where, RuntimeVariable[]> = {
-  command: [...EVERYWHERE, 'USER', 'VALUE', 'DATA'],
+  command: [...EVERYWHERE, 'USER', 'VALUE', 'DATA', 'MENTIONED_USER'],
   // It has those of whatever calls it.
   subcommand: (Object.keys(RUNTIME_VARIABLES) as RuntimeVariable[]).filter((name) => !name.startsWith('ENDPOINT_')),
   // VALUE is what the message says after the phrase.
@@ -57,7 +57,7 @@ const USER_SAMPLE: Record<string, unknown> = {
 };
 
 /** A single value: a field of it is always empty. */
-const WITHOUT_FIELDS: RuntimeVariable[] = ['BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'VALUE', 'MESSAGE', 'EVENT_NAME', 'EVENT_TYPE', 'TIMER_NAME', 'LIST_NAME'];
+const WITHOUT_FIELDS: RuntimeVariable[] = ['MENTIONED_USER', 'BROADCASTER', 'TIMESTAMP', 'STREAM_IS_ONLINE', 'VALUE', 'MESSAGE', 'EVENT_NAME', 'EVENT_TYPE', 'TIMER_NAME', 'LIST_NAME'];
 /** What other bots call a request, or models make up for one. */
 const REQUEST_FUNCTION = /^(?:request|fetch|get|post|http|https|url|urlfetch|customapi|readapi|api|endpoint)$/i;
 /** What models make up to show an alert. */
@@ -131,6 +131,13 @@ const createRehearsal = async ({ channelId, repos, newLists = [] }: TemplateChec
     // What a missing value is compared with.
     if (path === 'void') return '';
     if (!fields.length && argumentNames.includes(root)) return REHEARSAL_SAMPLE;
+    if (root === 'COUNTER') {
+      if (fields.length === 0 && (scope.where === 'command' || scope.where === 'subcommand')) return REHEARSAL_SAMPLE;
+      if (fields.length === 1 && repos.chatCommands.getChatCommand(channelId, fields[0])) return REHEARSAL_SAMPLE;
+      throw new UnknownValueError(fields.length
+        ? `{${path}} does not exist: after COUNTER goes a command of the channel, as {COUNTER.name}.`
+        : '{COUNTER} is the counter of a command. Here write {COUNTER.name}, with the name of that command.');
+    }
     if (isRuntimeVariable(root)) {
       if (!allowed.includes(root)) {
         const ErrorType = root === 'ENDPOINT_RESPONSE' ? UnknownValueError : TemplateCheckError;

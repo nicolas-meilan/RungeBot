@@ -129,6 +129,32 @@ export const VARIABLES: ReferenceEntry[] = [
     anchor: 'value',
   },
   {
+    name: 'MENTIONED_USER',
+    insert: '{MENTIONED_USER}',
+    contexts: COMMAND,
+    group: 'message',
+    description: {
+      es: 'A quién nombran en el comando, sin la `@`: el primer `@usuario` o, si no hay, la primera palabra. Si no nombran a nadie, quien usó el comando.',
+      en: 'Whom the command names, without `@`; else whoever used it.',
+    },
+    example: { es: '{USER.displayName} abraza a {MENTIONED_USER}', en: '{USER.displayName} hugs {MENTIONED_USER}' },
+    page: 'variables',
+    anchor: 'mentioned-user',
+  },
+  {
+    name: 'COUNTER',
+    insert: '{COUNTER}',
+    contexts: COMMAND,
+    group: 'message',
+    description: {
+      es: 'El contador del comando: suma uno cada vez que se usa. `{COUNTER.nombre}` muestra el de otro comando sin sumar, también en eventos, reacciones y timers.',
+      en: 'Uses of the command, adding one. `{COUNTER.name}` reads another command\'s.',
+    },
+    example: { es: 'Muertes: {COUNTER}', en: 'Deaths: {COUNTER}' },
+    page: 'variables',
+    anchor: 'counter',
+  },
+  {
     name: 'DATA',
     insert: '{DATA.}',
     contexts: [...COMMAND, 'event'],

@@ -12,7 +12,7 @@ const OWN = '00000000-0000-4000-8000-000000000001';
 const BASE = `/api/channels/${OWN}`;
 
 const command = (id: number, alias: string, response: string): Command => ({
-  id, aliases: [alias], definition: { response }, description: '', allowedRoles: ['BASIC'], isSubcommand: false,
+  id, aliases: [alias], definition: { response }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0,
 });
 
 /** The channel's content, changed by the tests as the AI helper would, and the writes it received. */

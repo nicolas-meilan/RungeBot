@@ -22,6 +22,7 @@ import {
   getChatCommandPositionalArgumentNames,
   validateChatCommandDefinition,
 } from '../services/chatCommandExecutor';
+import { isCommandCounter, MAX_COMMAND_COUNTER } from '../services/commandCounters';
 import { sanitizeChatMessageText } from '../utils/chatMessage';
 
 type DefaultValues = Record<string, string | string[]>;
@@ -115,6 +116,8 @@ export interface CommandService {
   /** Replaces the aliases, definition, description, role, and subcommand flag of the command with that alias; its defaults stay. */
   updateCommand: (channelId: number, rawAlias: string, changes: ChatCommandChanges) => Promise<ChatCommand>;
   updateDescription: (channelId: number, rawAlias: string, description: string) => Promise<ChatCommand>;
+  /** Gives the counter of a command another number, 0 to start again. */
+  setCounter: (channelId: number, rawAlias: string, counter: number) => Promise<ChatCommand>;
   /** Removes one alias; the command goes too when it has no other. Undefined when the alias does not exist. */
   removeCommand: (channelId: number, rawAlias: string) => Promise<RemoveChatCommandResult | undefined>;
   /** Stores the default values of one lookup key, replacing the previous ones of that field. */
@@ -224,6 +227,14 @@ export const createCommandService = ({ chatCommands, permissions, music, giveawa
     return chatCommands.updateChatCommandDescription(command.id, normalizedDescription);
   };
 
+  const setCounter: CommandService['setCounter'] = async (channelId, rawAlias, counter) => {
+    const command = requireCommand(channelId, rawAlias);
+    if (!isCommandCounter(counter)) {
+      throw new ChatCommandError(`The counter must be a whole number between 0 and ${MAX_COMMAND_COUNTER}.`);
+    }
+    return chatCommands.setChatCommandCounter(command.id, counter);
+  };
+
   const removeCommand: CommandService['removeCommand'] = async (channelId, rawAlias) => {
     const alias = normalizeChatCommandAlias(rawAlias);
     if (isBuiltinChatCommandAlias(alias)) {
@@ -328,6 +339,7 @@ export const createCommandService = ({ chatCommands, permissions, music, giveawa
     addCommand,
     updateCommand,
     updateDescription,
+    setCounter,
     removeCommand,
     setDefaultValues,
     addDefaultValue,

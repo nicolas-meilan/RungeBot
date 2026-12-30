@@ -436,8 +436,11 @@ describe('listening in RungeBot', () => {
     const asked = mockListen(musicState({ queue: [song(1)] }));
     await openPage();
     await screen.findByRole('switch', { name: 'Show the video' });
+    // The guide is about OBS: there is nothing to ask it while the music sounds here.
+    expect(screen.getByRole('button', { name: 'Need a hand?' })).toBeTruthy();
     await userEvent.click(await toggle());
     await waitFor(() => expect(player()?.src).toBe(PLAYER));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Need a hand?' })).toBeNull());
     expect(player()!.allow).toBe('autoplay *');
     expect(screen.queryByRole('switch', { name: 'Show the video' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Browser source' })).toBeNull();

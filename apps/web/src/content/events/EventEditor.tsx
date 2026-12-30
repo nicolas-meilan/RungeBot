@@ -11,10 +11,10 @@ import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { eventVariablesFor } from '../../docs/reference';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
+import { TemplateAssist } from '../template/TemplateAssist';
 import { TemplateField } from '../template/TemplateField';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
 import { eventLabel, eventListSchema, eventSubWhen, isEventSource, type EventSource } from './events';
@@ -89,25 +89,27 @@ const EventForm = ({ channelId, sourceType, eventKey, event }: {
     );
   };
 
-  const guide = <EditorGuide kind="event" contexts={['event']} eventVariables={eventVariables} target={actionTarget} compact={!isAdding} />;
-
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} />
       {isAdding && <FirstCreateCoach resource="events" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && firstCreate.active && eventKey !== undefined && <p data-first-create="events-name" className="m-0 rounded-lg border border-accent/30 bg-accent-soft/10 px-3 py-2 text-sm text-fg-muted">{eventLabel(sourceType, eventKey)}</p>}
-      {isAdding && guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('eventEditor.formLabel')}>
-        {!isAdding && guide}
         <Card>
           {eventKey === undefined && (
             <Field label={t('eventEditor.reward')} htmlFor={`${id}-reward`} hint={t('eventEditor.rewardHint')}>
               <Input id={`${id}-reward`} data-first-create={firstCreate.active && eventKey === undefined ? 'events-name' : undefined} value={reward} onChange={(change) => set('reward', change.target.value)} required />
             </Field>
           )}
-          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} eventVariables={eventVariables} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('eventEditor.actionHint')}>
+          <Field label={t('common.action')} labelAction={<span data-first-create={firstCreate.active ? 'events-variables' : undefined}><TemplateHelp contexts={['event']} eventVariables={eventVariables} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'events-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`}>
             <TemplateField ref={actionField} id={`${id}-action`} label={t('common.action')} contexts={['event']} eventVariables={eventVariables} data-first-create={firstCreate.active ? 'events-reply' : undefined} className="min-h-36" value={action} onChange={(value) => set('action', value)} required />
           </Field>
+          <TemplateAssist
+            channelId={channelId}
+            input={{ kind: 'event', text: action, eventKey: (eventKey ?? reward.trim().toLowerCase()) || 'onpowerup' }}
+            target={actionTarget}
+            onFix={(text) => set('action', text)}
+          />
           <Field label={t('common.description')} htmlFor={`${id}-description`}>
             <Input id={`${id}-description`} value={description} onChange={(change) => set('description', change.target.value)} />
           </Field>

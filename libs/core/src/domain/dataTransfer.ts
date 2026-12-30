@@ -22,6 +22,8 @@ export type ExportedCommand = {
   /** Older exports: a single role, imported as that role alone. Read on import, never written. */
   requiredRole?: UserRole;
   isSubcommand?: boolean;
+  /** Absent when it is 0, and in the export of a single item. */
+  counter?: number;
   definition: ChatCommandDefinition;
   defaults?: ExportedCommandDefault[];
 };

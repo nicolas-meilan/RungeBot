@@ -44,6 +44,8 @@ const readErrorMessage = async (response: Response): Promise<string> => {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  /** A POST that writes nothing, so it is not counted as something the person did. */
+  silent?: boolean;
 }
 
 /**
@@ -61,7 +63,7 @@ export async function apiRequest<T>(path: string, schema?: z.ZodType<T>, options
     body: hasBody ? JSON.stringify(options.body) : undefined,
   });
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response));
-  if (options.method && options.method !== 'GET') trackApiAction(options.method, path);
+  if (options.method && options.method !== 'GET' && !options.silent) trackApiAction(options.method, path);
   if (!schema) return;
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
   if (!parsed.success) throw new ApiError(response.status, i18n.t('errors.badAnswer'));

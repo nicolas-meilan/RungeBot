@@ -53,7 +53,8 @@ export const MusicPage = () => {
           />
         )}
         actions={<>
-          {isBroadcaster && <GuideHelpButton channelId={channel.id} resource="music" />}
+          {/* The guide is about setting up the music in OBS: nothing for it while the music sounds here. */}
+          {isBroadcaster && !state?.listening && <GuideHelpButton channelId={channel.id} resource="music" />}
           {isBroadcaster && state && (
             <MusicSettings state={state} open={settingsOpen} guided={guided}
               onOpenChange={(open) => { if (!guided) setSettingsOpen(open); }} />

@@ -32,7 +32,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       .innerJoin('chat_command_value as command_values', 'command_values.id', 'aliases.chat_command_value_id')
       .select([
         'command_values.id', 'aliases.alias', 'command_values.value', 'command_values.description',
-        'command_values.is_subcommand',
+        'command_values.is_subcommand', 'command_values.counter',
       ])
       .where('aliases.user_id', '=', userId)
       .orderBy('command_values.id')
@@ -89,6 +89,7 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
         // Absent is everyone; an empty list is only the broadcaster.
         ...(allowedRoles.includes(UserRole.BASIC) ? {} : { allowedRoles }),
         ...(row.is_subcommand === 1 ? { isSubcommand: true } : {}),
+        ...(row.counter ? { counter: row.counter } : {}),
         definition: parseChatCommandDefinition(row.value),
         ...(defaults.length > 0 ? { defaults } : {}),
       });
@@ -266,6 +267,8 @@ export const createDataTransfer = (db: Database, { permissions }: { permissions:
       value: JSON.stringify(command.definition),
       description: command.description,
       is_subcommand: Number(command.isSubcommand === true),
+      // A file without it (an older one, or a single command) leaves the number that is there.
+      ...(command.counter === undefined ? {} : { counter: command.counter }),
     };
     let id: number;
     if (valueId === undefined) {

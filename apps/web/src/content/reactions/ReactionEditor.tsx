@@ -12,12 +12,12 @@ import { BackIcon, backLinkClass, PageHeader } from '../../ui/layout';
 import { Alert, ErrorMessage, explainError } from '../../ui/messages';
 import { FormSkeleton } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
-import { EditorGuide } from '../../docs/EditorGuide';
 import { GuideLink } from '../../docs/GuideLink';
 import { TemplateHelp, useTemplateField } from '../../docs/TemplateHelp';
 import { currentLanguage } from '../../i18n';
 import { FirstCreateCoach, firstCreateAction, firstReactionPhrases, GuideHelpButton, useFirstCreateGuide } from '../FirstCreateGuide';
 import { channelPath, useChannelQuery, useChannelWrite } from '../resources';
+import { TemplateAssist } from '../template/TemplateAssist';
 import { TemplateField } from '../template/TemplateField';
 import { useItemForm } from '../useItemForm';
 import { PhraseBubble, ReactionOrCommand } from './PhraseBubble';
@@ -134,14 +134,11 @@ const ReactionForm = ({ channelId, reaction }: { channelId: string; reaction?: R
     );
   };
 
-  const guide = <EditorGuide kind="reaction" contexts={['reaction']} target={actionTarget} compact={!isAdding} />;
-
   return (
     <div className="flex flex-col gap-5">
       <UnsavedChangesGuard dirty={dirty} />
       {isAdding && <FirstCreateCoach resource="reactions" active={firstCreate.active} again={firstCreate.again} onClose={firstCreate.dismiss} showVariablesPanel={variablesOpen} />}
       {isAdding && <ReactionOrCommand channelId={channelId} />}
-      {guide}
       <form className="flex min-w-0 flex-col gap-5" onSubmit={submit} aria-label={t('reactionEditor.formLabel')}>
         <Card>
           <Field label={t('reactionEditor.phrases')} htmlFor={`${id}-phrases`} hint={t('reactionEditor.phrasesHint')}>
@@ -155,9 +152,15 @@ const ReactionForm = ({ channelId, reaction }: { channelId: string; reaction?: R
             />
           </Field>
           <PhrasesPreview channelId={channelId} phrases={phrases} />
-          <Field label={t('reactionEditor.action')} labelAction={<span data-first-create={firstCreate.active ? 'reactions-variables' : undefined}><TemplateHelp contexts={['reaction']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'reactions-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`} hint={t('reactionEditor.actionHint')}>
+          <Field label={t('reactionEditor.action')} labelAction={<span data-first-create={firstCreate.active ? 'reactions-variables' : undefined}><TemplateHelp contexts={['reaction']} target={actionTarget} firstCreatePanelTarget={firstCreate.active ? 'reactions-variablesPanel' : undefined} onOpenChange={setVariablesOpen} /></span>} htmlFor={`${id}-action`}>
             <TemplateField ref={actionField} id={`${id}-action`} label={t('reactionEditor.action')} contexts={['reaction']} data-first-create={firstCreate.active ? 'reactions-reply' : undefined} className="min-h-36" value={form.action} onChange={(value) => set('action', value)} required />
           </Field>
+          <TemplateAssist
+            channelId={channelId}
+            input={{ kind: 'reaction', text: form.action }}
+            target={actionTarget}
+            onFix={(text) => set('action', text)}
+          />
           <FormRow>
             <Field label={t('reactionEditor.wait')} htmlFor={`${id}-cooldown`} hint={t('reactionEditor.waitHint')}>
               <Input id={`${id}-cooldown`} type="number" min={MIN_WAIT_SECONDS} max={MAX_WAIT_SECONDS} step={1} value={form.cooldown} placeholder={String(DEFAULT_WAIT_SECONDS)} onChange={(event) => set('cooldown', event.target.value)} />

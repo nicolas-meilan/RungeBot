@@ -54,7 +54,7 @@ describe('the presets a message may ask for', () => {
   });
 
   it('leaves alone a command of the channel that something else is asked about', () => {
-    const own = { id: 1, aliases: ['so'], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false };
+    const own = { id: 1, aliases: ['so'], definition: { response: 'x' }, description: '', allowedRoles: ['BASIC'], isSubcommand: false, counter: 0 };
     const offered = (text: string) => presetsFor(text, matchPresets(text), [own], 'es', () => (key) => key).map(({ id }) => id);
     expect(offered('hacé que !so también muestre una alerta')).not.toContain('shoutout-text');
     expect(offered('creá !so')[0]).toBe('shoutout-text');

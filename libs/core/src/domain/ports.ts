@@ -109,6 +109,9 @@ export interface ChatCommandRepository {
   addChatCommand: (channelId: number, command: NewChatCommand) => Promise<ChatCommand>;
   /** Replaces a command, keeping its ID and defaults. Rejects aliases that belong to another command of the channel. */
   updateChatCommand: (channelId: number, commandId: number, command: NewChatCommand) => Promise<ChatCommand>;
+  /** Adds one to the counter of a command, at once however many run together. Returns the new number. */
+  incrementChatCommandCounter: (commandId: number) => Promise<number>;
+  setChatCommandCounter: (commandId: number, counter: number) => Promise<ChatCommand>;
   updateChatCommandDescription: (commandId: number, description: string) => Promise<ChatCommand>;
   /** `alias` is normalized. Undefined when the channel has no such alias. */
   removeChatCommand: (channelId: number, alias: string) => Promise<RemoveChatCommandResult | undefined>;

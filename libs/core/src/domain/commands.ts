@@ -21,10 +21,12 @@ export type ChatCommand = {
   /** Who can run it, each role on its own (see AllowedRoles): BASIC alone is everyone, empty is only the broadcaster. */
   allowedRoles: UserRole[];
   isSubcommand: boolean;
+  /** How many times it ran with {COUNTER} in it, or the number the person gave it. */
+  counter: number;
 };
 
 /** A command ready to store: aliases normalized and the definition validated (CommandService does it). */
-export type NewChatCommand = Omit<ChatCommand, 'id' | 'channelId'>;
+export type NewChatCommand = Omit<ChatCommand, 'id' | 'channelId' | 'counter'>;
 
 export type ChatCommandDefaultValues = {
   result?: string;

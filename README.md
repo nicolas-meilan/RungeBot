@@ -583,6 +583,9 @@ Runtime values:
 | `{USER.username}`, `{USER.displayName}`, `{USER.id}` | Commands, reactions, events, timers | The user who triggered the action (in timers, the broadcaster). |
 | `{USER.isMod}`, `{USER.isVip}`, `{USER.isSub}`, `{USER.isBroadcaster}` | Commands, reactions, events, timers | The user's roles, as `true`/`false`. |
 | `{VALUE}` | Commands, reactions, events | The full text sent after the command, or after the phrase of the reaction. |
+| `{MENTIONED_USER}` | Commands | Whom the command names, without the `@`: the first `@user` or, without one, the first word; when it names nobody, whoever used it. |
+| `{COUNTER}` | Commands | Uses of the command: it adds one each time and shows the number, which the panel can change. |
+| `{COUNTER.name}` | Everywhere | The counter of the command `!name`, without adding. |
 | `{DATA...}` | Commands, events | JSON received by the command, or the Twitch event payload, e.g. `{DATA.user_name}`. |
 | `{BROADCASTER}` | Everywhere | The broadcaster's username. |
 | `{TIMESTAMP}` | Everywhere | Current time in milliseconds. |
@@ -636,7 +639,7 @@ User variables are never exported, because their values are secrets. Set them ag
 
 | Expression | Description | Example |
 | --- | --- | --- |
-| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
+| `if=(condition / then / else)` | Conditional. Text comparisons ignore case and surrounding spaces; numbers are compared numerically. The then and else values are text: a single word such as `yes` is shown as written, and variables need braces, as in `{VALUE}`. A text may have a `/` of its own, such as a link or `24/7`, when the slashes that separate the three parts have a space on each side. | `{if=({USER.isSub} == true / Thanks for subbing! / Consider subbing!)}` |
 | `math=(...)` | Arithmetic. Variables and arguments holding numeric text, such as `{VALUE}`, count as numbers. | `{math=(2 + 3 * 4)}` |
 | `random=(min,max)` | Random integer. | `{random=(1,6)}` |
 | `random=(a,b,c)` | One of the texts (2 to 20), all with the same chance. Two numbers are a range; a number and a text are an error. Quote a text that has a `:`. | `{random=(✅ Yes,❌ No)}` |
@@ -1380,6 +1383,7 @@ erDiagram
         string value "definition JSON"
         string description
         boolean is_subcommand "default false"
+        integer counter
     }
     chat_event {
         int user_id PK, FK

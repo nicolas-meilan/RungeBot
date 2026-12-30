@@ -1,4 +1,5 @@
 import { UserRole, allowedRolesFromRequiredRole, normalizeAllowedRoles } from '../actions/userRoles';
+import { isCommandCounter, MAX_COMMAND_COUNTER } from '../services/commandCounters';
 import { isChatName } from '../domain/names';
 import { normalizeChatEventKey } from '../configuration/chatEvents';
 import {
@@ -145,6 +146,9 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
     if (entry.isSubcommand !== undefined && typeof entry.isSubcommand !== 'boolean') {
       throw new Error('isSubcommand must be a boolean.');
     }
+    if (entry.counter !== undefined && !isCommandCounter(entry.counter)) {
+      throw new Error(`counter must be a whole number between 0 and ${MAX_COMMAND_COUNTER}.`);
+    }
     const rawDefinition = entry.definition as ChatCommandDefinition;
     validateChatCommandDefinition(rawDefinition);
     const definition = { ...rawDefinition, response: sanitizeChatMessageText(rawDefinition.response).trim() };
@@ -157,6 +161,7 @@ const parseCommand = (entry: unknown, seenAliases: Set<string>, permissions: Com
       isSubcommand: entry.isSubcommand === true,
       definition,
       defaults,
+      ...(entry.counter === undefined ? {} : { counter: entry.counter }),
     };
   } catch (error) {
     throw new Error(`Command ${label}: ${error instanceof Error ? error.message : String(error)}`);

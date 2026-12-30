@@ -106,10 +106,7 @@ describe('documentation in the panel', () => {
     mockPanelEvents();
     mockLists();
     renderApp('/channels/00000000-0000-4000-8000-000000000001/commands/new');
-    const help = await screen.findByRole('complementary', { name: 'Help' });
-    expect(within(help).getByRole('heading', { name: 'How do I write the response?' })).toBeTruthy();
-    expect(within(help).getByRole('link', { name: /Read the guide/ }).getAttribute('href')).toBe('/docs/commands#create');
-    await userEvent.click(within(help).getByRole('button', { name: 'See variables and functions' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Variables and functions' }));
     const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });
     await userEvent.type(within(panel).getByRole('searchbox', { name: 'Search' }), 'displayName');
     await userEvent.click(within(panel).getByRole('button', { name: 'Insert USER.displayName' }));
@@ -133,9 +130,6 @@ describe('template help in the editors', () => {
 
   it('lists only what an event action can use, and searches it', async () => {
     await openEventEditor();
-    const help = screen.getByRole('complementary', { name: 'Help' });
-    expect(within(help).queryByRole('heading')).toBeNull();
-    expect(within(help).getByRole('button', { name: 'See variables and functions' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Guide/ }).getAttribute('href')).toBe('/docs/events');
     await userEvent.click(screen.getByRole('button', { name: 'Variables and functions' }));
     const panel = await screen.findByRole('dialog', { name: 'Variables and functions' });

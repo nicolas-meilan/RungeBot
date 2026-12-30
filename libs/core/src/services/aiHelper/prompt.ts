@@ -160,7 +160,7 @@ export const getAiHelperPrompt = (broadcaster: string): string => [
 - Song requests and giveaways are already made: never write commands or lists for them, read their topic.
 - So, for each request, work out what must be remembered, what changes it, and what shows it. Save first what the others use.`,
   `TEMPLATES
-Variables: {USER.displayName} {USER.username} {USER.isMod} {USER.isVip} {USER.isSub} (who uses it), {VALUE} (all the text typed after the command), {BROADCASTER}. From Twitch, only in save_command and without a request: ${TWITCH_FACTS_TEXT}.
+Variables: {USER.displayName} {USER.username} {USER.isMod} {USER.isVip} {USER.isSub} (who uses it), {VALUE} (all the text typed after the command), {MENTIONED_USER} (whom they name), {COUNTER} (its uses), {BROADCASTER}. From Twitch, only in save_command and without a request: ${TWITCH_FACTS_TEXT}.
 A lowercase {name} is an argument the viewer must type; several are separated by /
 A function is {name=(parts)}: braces outside, all its parts inside the parentheses. Functions and variables keep their braces inside other functions. What opens must close: keep templates short, with as little nesting as possible.
 {if=(A == B / text when true / text when false)} also != > < >= <=. No then, no else. void is an empty or missing value, or an empty list

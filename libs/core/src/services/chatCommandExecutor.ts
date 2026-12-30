@@ -10,6 +10,7 @@ import {
   resolveChatCommandVariables,
 } from './chatCommandVariables';
 import { RUNTIME_VARIABLES } from '../configuration/chatCommandVariables';
+import type { TemplateCounters } from './commandCounters';
 import { ChannelContext, DelayedResponse } from '../domain/channel';
 import { ADMIN_COMMANDS, LIST_FUNCTION_NAMES, ListCommand } from '../configuration/builtinCommands';
 
@@ -61,7 +62,8 @@ export class ChatCommandArgumentError extends Error {}
 export type CommandSideOutput = { silent: string[]; delayed: DelayedResponse[] };
 export const createCommandSideOutput = (): CommandSideOutput => ({ silent: [], delayed: [] });
 
-export const splitTopLevelCommandSections = (value: string): string[] => {
+/** The parts of a text between slashes. With `spaced`, only a slash with a space (or an end) on each side separates. */
+export const splitTopLevelCommandSections = (value: string, { spaced = false } = {}): string[] => {
   const sections: string[] = [];
   let sectionStart = 0;
   let quote = '';
@@ -98,7 +100,10 @@ export const splitTopLevelCommandSections = (value: string): string[] => {
     } else if (character === ')') {
       depth -= 1;
       if (depth < 0) throw new Error('Command contains an unexpected closing parenthesis.');
-    } else if (character === COMMAND_DELIMITER && depth === 0) {
+    } else if (
+      character === COMMAND_DELIMITER && depth === 0
+      && (!spaced || (/^\s?$/.test(value[index - 1] ?? '') && /^\s?$/.test(value[index + 1] ?? '')))
+    ) {
       sections.push(value.slice(sectionStart, index).trim());
       sectionStart = index + 1;
     }
@@ -888,6 +893,11 @@ const resolveTemplateVariable = (path: string, context: Record<string, unknown>)
   const rootName = segments.shift() || '';
   // List names are stored in lowercase, so {LIST.Cola...} finds the list cola.
   if (rootName === 'LIST' && segments[0]) segments[0] = segments[0].toLowerCase();
+  if (rootName === RUNTIME_VARIABLES.COUNTER && context.COUNTER) {
+    const counters = context.COUNTER as TemplateCounters;
+    if (!segments.length) return counters.own;
+    return segments.length === 1 ? counters.of(segments[0]) : undefined;
+  }
   let current = context[rootName];
   if (current === undefined) {
     const argumentRecord = context.ENDPOINT_ARGUMENT;
@@ -1506,6 +1516,12 @@ const isMissingValue = (value: unknown): boolean => (
   value === undefined || value === null || value === 'void' || (Array.isArray(value) && !value.length)
 );
 
+/** The condition and both texts of an if. A text may have slashes (a link, 24/7) when the ones that separate have spaces. */
+const splitIfSections = (source: string): string[] => {
+  const sections = splitTopLevelCommandSections(source);
+  return sections.length > 3 ? splitTopLevelCommandSections(source, { spaced: true }) : sections;
+};
+
 const evaluateIfExpression = async (
   source: string,
   context: Record<string, unknown>,
@@ -1513,7 +1529,7 @@ const evaluateIfExpression = async (
   depth: number,
   resolveTemplateCommand?: TemplateCommandResolver,
 ): Promise<unknown> => {
-  const sections = splitTopLevelCommandSections(source);
+  const sections = splitIfSections(source);
   if (sections.length !== 3) throw new Error('if requires a condition and true/false values separated by /.');
   const comparison = findComparison(sections[0]);
   if (!comparison) throw new Error('if conditions require a comparison operator.');
